@@ -7,7 +7,7 @@ Three plottables use it:
 | Plottable | Pipeline | Transform | Kind |
 |---|---|---|---|
 | <a href="../api/classQCPGraph.html">QCPGraph</a> | `QCPGraphPipeline` | level-1 min/max summary for all columns, from 100 000 rows × columns | viewport-independent |
-| <a href="../api/classQCPColorMap2.html">QCPColorMap2</a> | `QCPColormapPipeline` | resampling onto a screen-resolution grid | viewport-dependent |
+| <a href="../api/classQCPColorMap.html">QCPColorMap</a> | `QCPColormapPipeline` | resampling onto a screen-resolution grid | viewport-dependent |
 | <a href="../api/classQCPHistogram2D.html">QCPHistogram2D</a> | `QCPHistogramPipeline` | binning of the point cloud | viewport-independent |
 
 ## Architecture
@@ -78,7 +78,7 @@ The level-1 binning inside a job is itself parallel. It uses a separate, process
 ```mermaid
 sequenceDiagram
     participant User as User Action<br/>(pan/zoom/new data)
-    participant Plottable as QCPColorMap2
+    participant Plottable as QCPColorMap
     participant Pipeline as QCPAsyncPipeline
     participant Scheduler as QCPPipelineScheduler
     participant Worker as Worker Thread
@@ -201,7 +201,7 @@ using TransformFn = std::function<
 
 The cache is moved into the job and handed back with the result, so it is never shared between threads. A data change clears it.
 
-This enables multi-level strategies where an expensive first pass is cached. `QCPGraph` works this way: their transform returns no result, it only fills the cache with the level-1 summary. On `finished()`, the plottable moves the summary out of the cache, and builds the cheap level 2 itself for each view (see [Adaptive Sampling](adaptive-sampling.md)). `QCPColorMap2` uses the cache to keep its scratch buffers and its Y-axis grid between resamples.
+This enables multi-level strategies where an expensive first pass is cached. `QCPGraph` works this way: their transform returns no result, it only fills the cache with the level-1 summary. On `finished()`, the plottable moves the summary out of the cache, and builds the cheap level 2 itself for each view (see [Adaptive Sampling](adaptive-sampling.md)). `QCPColorMap` uses the cache to keep its scratch buffers and its Y-axis grid between resamples.
 
 ## Errors
 
@@ -210,7 +210,7 @@ A transform may throw: `std::bad_alloc`, or an error of a user's data source. Th
 - The pipeline is no longer busy, and a waiting request starts. The failed request is not made again; the next data or viewport change makes a new one.
 - The cache of the job is dropped, it may be half made.
 - An earlier result stays when it was made from the same data. After a data change it goes, and so does its picture: old bins must not pass for the new data. The old picture stays only while a job is on its way.
-- `QCPColorMap2::draw()` does not ask again for a viewport whose job ended without an image.
+- `QCPColorMap::draw()` does not ask again for a viewport whose job ended without an image.
 - `QCPGraph` keeps the summary it has when that one knows every row. Without one, it draws its raw rows, also while a later job runs. A staged source without a summary is swapped in like one that has it.
 
 A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runOnPool()` warns too, and still calls `done`.
@@ -223,7 +223,7 @@ A job may also end without a result and without an error, when the data lies out
 
 An export (`toPixmap()`, `savePng()`, `savePdf()`, ...) draws without the event loop, so a queued result would never arrive in time. Two calls run the transform on the calling thread:
 
-- `makeFor(vp)` hands the result over and stores nothing. `QCPColorMap2` exports with it: its image is made for the export's size, and the screen keeps its own.
+- `makeFor(vp)` hands the result over and stores nothing. `QCPColorMap` exports with it: its image is made for the export's size, and the screen keeps its own.
 - `runSynchronously(vp)` stores the result. The histograms export with it: their bins do not depend on the size, so they are right for the screen too.
 
 `QCPGraph` builds the summary for an export itself: its pipeline may hold a staged source, not the shown one.

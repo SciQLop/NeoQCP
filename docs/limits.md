@@ -97,8 +97,8 @@ See {doc}`colormaps`.
 - **A colour map may use a colour scale of another axis rect.**
   Nothing checks it. The bar then sits next to the other rect.
   Prefer the rect's own scale, or one you place yourself next to the right rect.
-- **A colour map's legend icon stretches to the icon size.**
-  It no longer keeps its aspect ratio. You only see it with a non-default icon size.
+- **Arrays with one column or one row draw nothing.**
+  The width of that column is unknown. Workaround: a `QCPColorMapData` with one column, whose range says how wide it is.
 
 ## Items
 

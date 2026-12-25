@@ -543,7 +543,7 @@ The graph does not move its axes by itself: the program fits the key axis each t
 :language: cpp
 ```
 
-`QCPHistogram2D::feed()` works the same way, with `setData()`, `viewData()` and `setDataSource()`.
+`QCPHistogram2D::feed()` and `QCPColorMap::feed()` work the same way, with `setData()`, `viewData()` and `setDataSource()`.
 `QCPGraphFeed` has `setDataSource()` too.
 
 A feed is the only part of a plot you may use from another thread.

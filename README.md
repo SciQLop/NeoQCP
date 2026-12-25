@@ -31,7 +31,7 @@ space plasma data, and of its plotting library [SciQLopPlots](https://github.com
 ## What it adds to QCustomPlot
 
 - **GPU rendering.** It draws through Qt's QRhi: Metal on macOS, Vulkan on Linux, D3D on Windows and WebGL in the browser. Lines, fills, scatters, grids and spans are drawn by shaders, and panning moves cached geometry instead of redrawing it.
-- **Big data, no copy.** `QCPGraph` and `QCPColorMap2` plot from your own containers or raw pointers, in any numeric type. Background threads reduce the data to what the pixels can show, so panning and zooming stay fluid with millions of points.
+- **Big data, no copy.** `QCPGraph` and `QCPColorMap` plot from your own containers or raw pointers, in any numeric type. Background threads reduce the data to what the pixels can show, so panning and zooming stay fluid with millions of points.
 - **New plottables.** Graphs with many columns, colour maps with gap detection, log axes and contour lines, 2D histograms, waterfalls, and interval timelines (`QCPIntervals`).
 - **Items and interactions.** Shaded spans, click-and-drag item creation, trackpad and touch gestures, and a busy indicator.
 - **Styling.** Light and dark themes, also settable from a Qt stylesheet, and LaTeX in axis labels, legends and titles.

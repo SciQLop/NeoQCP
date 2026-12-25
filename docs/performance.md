@@ -16,12 +16,12 @@ These parts are drawn by GPU shaders:
 - Solid lines of `QCPGraph` and `QCPCurve`. The polyline is cut into triangles on the CPU; `QCPGraph` keeps those triangles across pans.
 - Solid-brush fills (under a graph, between columns, between graphs), error bars and error bands of a `QCPGraph`.
 - Scatter symbols of `QCPGraph`, as instanced sprites.
-- `QCPColorMap2` and `QCPHistogram2D` images, their contour lines and contour labels.
+- `QCPColorMap` and `QCPHistogram2D` images, their contour lines and contour labels.
 - `QCPHistogram` bars.
 - Grid lines and tick marks.
 - What a plottable or an item records as lines, rectangles, ellipses, polygons, scatter symbols or error bars: `QCPBars`, `QCPErrorBars`, `QCPFinancial`, `QCPStatisticalBox`, `QCPIntervals` bars, and the spans, lines, rectangles, ellipses and tracers among the items.
 
-Everything else goes through `QPainter`: text and tick labels, dashed or dotted lines, gradient and pattern brushes, the classic `QCPColorMap`, line endings, curve and bracket items (pixel paths), pixmap items, and the labels of `QCPIntervals`.
+Everything else goes through `QPainter`: text and tick labels, dashed or dotted lines, gradient and pattern brushes, line endings, curve and bracket items (pixel paths), pixmap items, and the labels of `QCPIntervals`.
 
 Lines on the GPU are antialiased by multisampling. The widget uses 4 samples on a normal screen and 1 on a HiDPI screen (device pixel ratio 2 or more), where pixels are already small. `setSampleCount()` (from `QRhiWidget`) overrides it.
 
@@ -33,7 +33,7 @@ Exports never touch the GPU. `savePng()`, `savePdf()`, `toPixmap()` and `toPaint
 
 A pan changes the axis range but not the shape of the data on screen. NeoQCP takes advantage of that.
 
-- `QCPGraph` and `QCPColorMap2` keep the geometry of their last draw. During a pan, the GPU moves it by the pan offset. Graphs recompute nothing. A colour map resamples the new range in the background and shows the shifted old image meanwhile.
+- `QCPGraph` and `QCPColorMap` keep the geometry of their last draw. During a pan, the GPU moves it by the pan offset. Graphs recompute nothing. A colour map resamples the new range in the background and shows the shifted old image meanwhile.
 - A layer whose plottables all agree on that offset is not repainted at all. Its old texture is shifted by the compositor, and clipped to the axis rect.
 - A layer that holds a painter slice is the exception: the slice is pixels of the viewport, and a shift would leave it where the old frame put it, so the layer is painted again. Each slice is one output-sized image upload per frame it is submitted.
 - A recording that interleaves GPU content and painter content keeps no geometry: every frame of a pan replays it, and its lines are extruded again.
@@ -64,7 +64,7 @@ Both delays are settings of the plot (<a href="api/classQCustomPlot.html">QCusto
 
 `requestDataSwap()` is public, but you normally do not call it: the graphs do. The first `setData()` on a graph that was never drawn is applied at once.
 
-`QCPColorMap2` does not stage data. It keeps showing its previous image until the new resample arrives.
+`QCPColorMap` does not stage data. It takes the arrays at once, and the cells edited through `data()` at the next replot. It keeps showing its previous image until the new resample arrives.
 
 ## The async pipeline
 
@@ -73,13 +73,13 @@ These plottables do their heavy work on worker threads:
 | Plottable | Work done off the GUI thread | Runs again when |
 |---|---|---|
 | `QCPGraph` | Coarse min/max summary of the data, for all columns at once (from 100 000 rows × columns) | the data changes, except for rows appended or removed at the front |
-| `QCPColorMap2` | Resampling onto a grid at screen resolution | the data or the visible range changes |
+| `QCPColorMap` | Resampling onto a grid at screen resolution | the data or the visible range changes |
 | `QCPHistogram2D` | Binning of the points | the data or the bins change |
 | `QCPHistogram` | Binning of the values | the data, the bins or the normalization change |
 
 Requests are coalesced. If a job is running, only the latest request waits behind it; the ones in between are dropped. Each plot owns one scheduler, shared by all its plottables, and every scheduler shares one process-wide pool. The pool uses half the machine's cores by default and lets idle threads exit after 30 seconds; `QCustomPlot::setMaxPipelineThreads()` changes its size for the whole process. The level-1 binning inside a job uses a separate pool, also with a 30-second idle timeout.
 
-The classic plottables (`QCPCurve`, `QCPColorMap`, ...) do all their work on the GUI thread, during `replot()`.
+The classic plottables (`QCPCurve`, `QCPBars`, ...) do all their work on the GUI thread, during `replot()`.
 
 {doc}`architecture/async-pipeline` explains the scheduling.
 
@@ -108,13 +108,13 @@ So do not rescale right after replacing the data of a visible graph. Wait for th
 :dedent:
 ```
 
-A one-shot version disconnects itself in the lambda. For `QCPColorMap2`, `pipeline().result()` is the resampled grid; it changes only when the result arrives.
+A one-shot version disconnects itself in the lambda. For `QCPColorMap`, `pipeline().result()` is the resampled grid; it changes only when the result arrives.
 
 Exports do not wait. When `savePng()` or `toPixmap()` meets a plottable whose worker result is missing, it computes it synchronously, so the picture is complete. Staged data that is not swapped in yet is not exported.
 
 ### Data from a worker thread
 
-`graph->feed()` and `histogram->feed()` let a worker thread send data ({doc}`graphs`). Each call is queued and runs on
+`graph->feed()`, `histogram->feed()` and `map->feed()` let a worker thread send data ({doc}`graphs`). Each call is queued and runs on
 the GUI thread.
 
 - Send rows in batches: each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about
@@ -195,7 +195,7 @@ A data source can feed several graphs. The samples are stored once. Here an over
 - Each graph still builds its own level-1 summary. Only the raw samples are shared.
 - A source that views your memory (`viewData()`, or a source over `std::span`) does not copy it. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the source. To show new values without a copy, fill another buffer and call `viewData()` on each graph.
 
-`QCPGraph` takes a `QCPMultiDataSource`, and `QCPColorMap2` a `QCPDataSource2D`. {doc}`graphs` and {doc}`colormaps` cover them.
+`QCPGraph` takes a `QCPMultiDataSource`, and `QCPColorMap` a `QCPDataSource2D`. {doc}`graphs` and {doc}`colormaps` cover them.
 
 ## Practical tips
 
@@ -209,11 +209,11 @@ When several parts of your code each want a replot, use `replot(QCustomPlot::rpQ
 
 ### Use the zero-copy plottables for big data
 
-| Data | Classic | Use instead |
-|---|---|---|
-| A 2-D grid | `QCPColorMap` | `QCPColorMap2` |
-| A point cloud to bin | — | `QCPHistogram2D` |
-| Values to bin into a 1-D histogram | — | `QCPHistogram` |
+| Data | Use |
+|---|---|
+| A 2-D grid | `QCPColorMap` with arrays |
+| A point cloud to bin | `QCPHistogram2D` |
+| Values to bin into a 1-D histogram | `QCPHistogram` |
 
 `QCPGraph` is already zero-copy: hand it moved containers, or a view with `viewData()`, and it reads them in place. A `QVector<double>` is copied once.
 The classic plottables copy your data into a container of `double`, and do all their work on the GUI thread. They are fine up to some tens of thousands of points. {doc}`graphs` shows the `QCPGraph` calls.
@@ -285,7 +285,7 @@ What you will see:
 
 - One frame per `QCustomPlot::render()` call.
 - The replot: `QCustomPlot::replot`, the layout pass, each `QCPLayer::drawToPaintBuffer`, and the paint buffer work.
-- The `draw()` of `QCPGraph`, `QCPColorMap2`, `QCPHistogram2D` and `QCPHistogram`. The `QCPGraph` zone carries the size of the data it drew from.
+- The `draw()` of `QCPGraph`, `QCPColorMap`, `QCPHistogram2D` and `QCPHistogram`. The `QCPGraph` zone carries the size of the data it drew from.
 - The data work: `buildL1Cache`, `resampleL2Multi`, `envelopeInto`, `summarize`, the colormap `resample`, line extrusion and fill tessellation.
 - The async pipeline: `Pipeline::onDataChanged`, `Pipeline::onViewportChanged`, `Pipeline::deliverResult`.
 - The GPU side: resource uploads and render calls of the plottable, scatter, colormap, span and grid layers.

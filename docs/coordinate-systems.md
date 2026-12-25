@@ -33,7 +33,7 @@ What the plottables need:
 |---|---|
 | `QCPGraph`, `QCPCurve` | `capStraightSegments` only |
 | `QCPPolarGraph` | nothing (it draws its own arcs) |
-| `QCPColorMap`, `QCPColorMap2`, `QCPHistogram2D` and the other colour-mapped types | a rectangle, a straight key, `capColourScale` |
+| `QCPColorMap`, `QCPHistogram2D` and the other colour-mapped types | a rectangle, a straight key, `capColourScale` |
 | `QCPWaterfallGraph` | a rectangle and a straight key (its offsets are pixel stacking) |
 | intervals | a rectangle, a straight key, `capLanes` |
 | `QCPBars`, `QCPErrorBars`, `QCPFinancial`, `QCPStatisticalBox`, `QCPHistogram`, everything else | `capRectangular` and `capStraightKey` |

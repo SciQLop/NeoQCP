@@ -143,7 +143,7 @@ The render loop iterates `mLayers` (not `mPaintBuffers`) because multiple layers
 
 ```mermaid
 flowchart LR
-    A["Paint buffer<br/>texture quad<br/>(text, axes, items, ...)"] --> B["Colormap<br/>texture quads<br/>(QCPColorMap2, QCPHistogram2D)"] --> C["Line and fill<br/>GPU geometry"] --> D["Scatter<br/>sprites"] --> E["Spans / grid / ticks<br/>(on their layer)"]
+    A["Paint buffer<br/>texture quad<br/>(text, axes, items, ...)"] --> B["Colormap<br/>texture quads<br/>(QCPColorMap, QCPHistogram2D)"] --> C["Line and fill<br/>GPU geometry"] --> D["Scatter<br/>sprites"] --> E["Spans / grid / ticks<br/>(on their layer)"]
 ```
 
 When a layer translates, its texture quad is scissored to the union of its plottables' clip rects, so the shifted texture does not spill over the axes.
@@ -159,7 +159,7 @@ NeoQCP has several rendering paths depending on what is being drawn:
 | **QPainter → texture composite** | Axis lines and labels, legend, text, line endings, curve and bracket items, pixmap items, dashed and dotted lines, gradient and pattern brushes, and classic plottables that do not record (QCPColorMap) | QPainter draws into QImage staging buffer; uploaded as GPU texture |
 | **GPU plottable geometry** (`QCPPlottableRhiLayer`) | Solid lines of QCPGraph and QCPCurve; QCPGraph fills | CPU extrudes polylines into triangles (`QCPLineExtruder`) or tessellates fills; uploaded as vertex buffer; rendered with scissor clipping. QCPGraph caches the extruded vertices across pans |
 | **GPU scatter sprites** (`QCPScatterRhiLayer`) | Scatter symbols of QCPGraph | One instanced quad per point; the symbol shape is computed in the fragment shader; optional per-point colour from a gradient texture |
-| **Recorded colour-map image** (`qcp::ImageCmd`) | QCPColorMap2 and QCPHistogram2D images, and their contour lines and labels | CPU colorizes resampled data into a QImage (`QCPColormapRenderer`); the plottable records it with data-space corners, and the replay path uploads it as a texture or draws it into the paint buffer |
+| **Recorded colour-map image** (`qcp::ImageCmd`) | QCPColorMap and QCPHistogram2D images, and their contour lines and labels | CPU colorizes resampled data into a QImage (`QCPColormapRenderer`); the plottable records it with data-space corners, and the replay path uploads it as a texture or draws it into the paint buffer |
 | **Recorded geometry** (`QCPDrawnCore` replay, `command-replay-rhi.cpp`) | Every plottable and item that records: bars, error bars, financial, statistical box, interval bars, spans, lines, rects, ellipses, tracers | The recording's lines, rects, ellipses, polygons, markers and error bars are resolved through the frame's transforms and drawn by the layer's GPU passes; a data-space recording is shifted on a pan, ratio and pixel positions are re-resolved |
 | **GPU grid** (`QCPGridRhiLayer`) | Grid lines and tick marks | Geometry rebuilt from the axes' tick vectors |
 

@@ -245,7 +245,7 @@ One place a removal is not allowed is inside a paint, layout or mapping virtual:
 ## Find the data point under the mouse
 
 `QCPDataLocator` answers "which data point is here?".
-It works with `QCPGraph`, `QCPCurve`, `QCPColorMap`, `QCPColorMap2` and `QCPHistogram2D`.
+It works with `QCPGraph`, `QCPCurve`, `QCPColorMap` and `QCPHistogram2D`.
 It has two ways to search:
 
 - `locate(pixelPos)`, after `setPlottable()`: the point nearest to a pixel position, found by the plottable's own hit test. For lines, the cursor must be inside the axis rect. For colour maps, it is the cell under the cursor.
@@ -283,7 +283,7 @@ A plottable can say "my data is not ready yet".
 When it stays busy for a moment, it fades, and its legend entry gets a `⟳` in front of its name.
 It comes back when it is no longer busy.
 
-Plottables that resample on worker threads (`QCPGraph`, `QCPColorMap2`, `QCPHistogram2D`) are busy on their own while they work.
+Plottables that resample on worker threads (`QCPGraph`, `QCPColorMap`, `QCPHistogram2D`) are busy on their own while they work.
 You can mark any plottable busy yourself, for example while its data downloads:
 
 ```{literalinclude} snippets/interactions.cpp

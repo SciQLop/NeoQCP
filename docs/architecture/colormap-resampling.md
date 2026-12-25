@@ -1,6 +1,6 @@
 # Colormap Resampling (2D Heatmaps)
 
-<a href="../api/classQCPColorMap2.html">QCPColorMap2</a> displays 2D datasets (spectrograms, heatmaps) where the source data can have millions of cells. The resampling algorithm bins source data onto a screen-resolution output grid, running asynchronously on a worker thread.
+<a href="../api/classQCPColorMap.html">QCPColorMap</a> displays 2D datasets (spectrograms, heatmaps) where the source data can have millions of cells. The resampling algorithm bins source data onto a screen-resolution output grid, running asynchronously on a worker thread.
 
 ## Overview
 
@@ -27,7 +27,7 @@ flowchart TB
 
 ## Data Model
 
-QCPColorMap2 accepts data via `QCPDataSource2D`, which represents a 2D grid of `(x, y, z)` values.
+QCPColorMap accepts data via `QCPDataSource2D`, which represents a 2D grid of `(x, y, z)` values.
 
 ### Y Dimensionality
 
@@ -45,14 +45,18 @@ Auto-detection: `mYSize = size(z) / size(x)`, then `yIs2D = (size(y) == size(z))
 Data can be owned or viewed:
 
 ```cpp
-// Owning: data is moved in, QCPColorMap2 manages lifetime
+// Owning: data is moved in, QCPColorMap manages lifetime
 colorMap->setData(std::move(timestamps), std::move(freqs), std::move(power));
 
-// Zero-copy view: caller manages lifetime
-colorMap->viewData(x_span, y_span, z_span);
+// Zero-copy view: the keeper holds the buffers
+colorMap->viewData(x_span, y_span, z_span, owner);
 ```
 
 Both paths use `QCPSoADataSource2D<XC, YC, ZC>`, a template that accepts any `IndexableNumericRange` (std::vector, std::span, etc.).
+
+### Cells
+
+The cells of `QCPColorMap::data()` are a regular grid, `QCPColorMapData`. An edit only marks the grid as changed. The next `replot()` hands it to the pipeline once, however many cells were edited: `QCPColorMap::takeEdits()` wraps a copy of the grid in a `QCPGridSource2D`. The copy shares the numbers. An edit made while a worker reads them gives the grid a buffer of its own first, so the two never meet.
 
 ## Resampling Algorithm
 
@@ -60,14 +64,16 @@ The algorithm lives in `qcp::algo2d::resample()`. It transforms the source grid 
 
 ### Step 1: Generate Output Axes
 
-The output grid covers the intersection of the viewport and the data extent, not the whole viewport. A grid spanning empty viewport space would have bins wider than the source spacing there, and most of them would stay empty.
+The output grid covers the intersection of the viewport and the cells, the outer ones whole (or cut at their centres with `setTightBoundary(true)`), not the whole viewport. A grid spanning empty viewport space would have bins wider than the source spacing there, and most of them would stay empty.
 
 Two 1D arrays define the output grid coordinates over that range:
 
 ```
 xAxis = linspace(xOut.lower, xOut.upper, targetWidth)
-yAxis = linspace(yOut.lower, yOut.upper, targetHeight)   // or logspace if yLogScale
+yAxis = linspace(yOut.lower, yOut.upper, targetHeight)
 ```
+
+On a log or symlog axis the values are evenly spaced as the axis shows them. The borders of the bins lie halfway between two of them, in the same space.
 
 `targetWidth` and `targetHeight` follow the source density in view, bounded by 1× and 4× the pixel size of that range (see [Output Resolution Selection](#output-resolution-selection)). The Y axis is cached between jobs and reused while its parameters don't change, which saves the `pow10` calls of a log Y axis on X-only pans.
 
@@ -81,12 +87,11 @@ Each source Y row maps to a range of output bins based on its local spacing. The
 
 ```
 For source Y index j:
-    halfSpacing = min(|y[j] - y[j-1]|, |y[j+1] - y[j]|) / 2   // first/last row: the one neighbour
-    yBinLo = findBin(y[j] - halfSpacing, yAxis)
-    yBinHi = findBinFloor(y[j] + halfSpacing, yAxis)
+    row = cellSpan(y[j-1], y[j], y[j+1])   // an outer row reaches as far outwards as inwards
+    [yBinLo, yBinHi] = binsOf(row, yEdges)
 ```
 
-The absolute values keep a descending Y (a frequency axis stored top of band first) from inverting the range. On a log Y axis the boundaries are the geometric means with each neighbour, `sqrt(y[j-1]·y[j])` and `sqrt(y[j]·y[j+1])`, so each row covers its share of the log scale.
+`cellSpan()` (`src/datasource/cell-span.h`) is the one place that says where a cell ends: halfway to its neighbours as the axis shows it. The drawn extent, clicks and the data locator use it too. A descending Y (a frequency axis stored top of band first) works the same.
 
 With 1D Y the ranges are computed once up front; with 2D Y, once per source column.
 
@@ -126,6 +131,10 @@ output[i][j] = 10 ^ (accumulated[i][j] / count[i][j])          // log colour sca
 
 The geometric mean keeps a log colour scale from being skewed toward the largest sample of a bin. Bins with zero contributions are set to NaN (rendered as transparent). On a log colour scale, a bin that only saw `z <= 0` samples is set to 0, so it still draws the lowest colour.
 
+Cells with an alpha are weighted by it: the value of a bin is the weighted mean, and its alpha the plain mean. A separate instance of the loop does this, so a map without alpha does not pay for it.
+
+With `setInterpolate(true)`, `smoothCells()` then writes the bins again. Along an axis where a bin holds two or more centres, it takes their mean. Along one where it holds fewer, it takes the value interpolated between the two centres around it. Where one of the cells it needs is NaN, or a gap lies between them, the bin keeps what it had.
+
 ### Step 6: Colorize
 
 Back on the main thread, `QCPColorGradient::colorize()` maps z values to RGBA pixels row by row, producing a `QImage` ready for GPU upload. This happens in `QCPColormapRenderer`, only when the resample, the gradient or the data range changed.
@@ -139,30 +148,7 @@ Output column i  ↔  xAxis[i]  ↔  data coordinate within xOut
 Output row j     ↔  yAxis[j]  ↔  data coordinate within yOut
 ```
 
-Two bin-finding functions handle the lower and upper bounds of fill ranges:
-
-- `findBin()` — nearest-neighbor: ties go to the **closer** bin (used for lower bounds)
-- `findBinFloor()` — ties go to the **lower** bin (used for upper bounds, giving exclusive-upper semantics)
-
-```cpp
-// Used for lower bounds (xBinLo, yBinLo)
-int findBin(double value, const vector<double>& axis) {
-    auto it = lower_bound(axis.begin(), axis.end(), value);
-    int idx = distance(axis.begin(), it);
-    if (idx > 0 && (value - axis[idx-1]) < (axis[idx] - value))
-        --idx;
-    return clamp(idx, 0, axis.size() - 1);
-}
-
-// Used for upper bounds (xBinHi, yBinHi)
-int findBinFloor(double value, const vector<double>& axis) {
-    auto it = lower_bound(axis.begin(), axis.end(), value);
-    int idx = distance(axis.begin(), it);
-    if (idx > 0 && (value - axis[idx-1]) <= (axis[idx] - value))
-        --idx;  // ties go low
-    return clamp(idx, 0, axis.size() - 1);
-}
-```
+`binsOf(cell, edges)` gives the bins a cell covers, from the borders of the bins. A cell that reaches less than a thousandth of a bin into the next one is not in it: two borders at the same place come out a rounding error apart, and the value of a cell must not leak into its neighbour for that.
 
 When rendering, the output image is positioned in the plot using axis coordinate-to-pixel conversion:
 
@@ -189,15 +175,15 @@ h = clamp(sourceRowsPerColumn,  pixH, 4 × pixH)
 
 The upper bound limits memory and work when the source is much denser than the screen. The lower bound keeps the output grid at least at screen resolution. Without it, small datasets (e.g., 20 source columns) would produce very coarse output when zoomed in — each output bin would cover many screen pixels, and the nearest-neighbor bin assignment would cause visible jumps when panning.
 
-The X axis of the grid is always linear. A logarithmic key axis is not supported by this resampler.
+A map under two pixels still gets two columns and two rows, so that the output has an extent.
 
 ## Async Integration
 
-QCPColorMap2 uses `QCPColormapPipeline` (an alias for `QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>`). See [Async Pipeline](async-pipeline.md) for the threading model.
+QCPColorMap uses `QCPColormapPipeline` (an alias for `QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>`). See [Async Pipeline](async-pipeline.md) for the threading model.
 
 The transform is viewport-dependent. Resampling is triggered by:
-- **New data** → `setDataSource()` / `dataChanged()` → `onDataChanged()` on the pipeline (Heavy priority)
-- **Settings that change the result** → `setGapThreshold()`, `setDataScale()` → the transform is re-installed with the new values captured, then `onDataChanged()`
+- **New data** → `setDataSource()`, or edited cells at the next replot → `onDataChanged()` on the pipeline (Heavy priority)
+- **Settings that change the result** → `setGapThreshold()`, `setTightBoundary()`, `setInterpolate()`, `setDataScale()` → the transform is re-installed with the new values captured, then `onDataChanged()`
 - **Pan/zoom** → key or value axis `rangeChanged` signal → `onViewportChanged()` (Fast priority)
 - **Scale change** → value axis `scaleChanged` signal → `onViewportChanged()`
 - **Resize** → a draw that finds the last resample made for another plot size requests a new one
@@ -218,8 +204,11 @@ Exports don't wait for the worker: a draw in export mode with no usable result r
 | File | Role |
 |---|---|
 | `src/datasource/resample.h/.cpp` | `qcp::algo2d::resample()` — core resampling algorithm |
+| `src/datasource/cell-span.h/.cpp` | Where a cell begins and ends, on any axis scale |
+| `src/datasource/smooth-cells.h/.cpp` | `setInterpolate(true)` |
+| `src/datasource/grid-source-2d.h` | `QCPGridSource2D`: the cells of a `QCPColorMapData` as a source |
 | `src/datasource/algorithms-2d.h` | Range queries and binary search for 2D data |
-| `src/plottables/plottable-colormap2.h/.cpp` | QCPColorMap2 plottable; the resample transform and output size selection |
+| `src/plottables/plottable-colormap.h/.cpp` | QCPColorMap plottable; the resample transform and output size selection |
 | `src/painting/colormap-renderer.h/.cpp` | Colorization and image management, shared with QCPHistogram2D |
 | `src/datasource/datasource-2d.h` | QCPDataSource2D interface |
 | `src/datasource/soa-datasource-2d.h` | QCPSoADataSource2D template |

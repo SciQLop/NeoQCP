@@ -1,52 +1,25 @@
 # Colormaps
 
 A colormap shows a value z over a 2D grid of (x, y), one colour per cell.
-NeoQCP has three plottables for this.
-<a href="api/classQCPColorMap.html">QCPColorMap</a> is the classic one from QCustomPlot: you fill a regular grid of cells yourself.
-<a href="api/classQCPColorMap2.html">QCPColorMap2</a> plots straight from your own arrays and resamples them on a worker thread. Use it for spectrograms and anything large.
+NeoQCP has two plottables for this.
+<a href="api/classQCPColorMap.html">QCPColorMap</a> shows the z you give it: three arrays, or a regular grid you fill cell by cell.
 <a href="api/classQCPHistogram2D.html">QCPHistogram2D</a> counts scattered (x, y) points into bins and shows the counts.
 
-All three map z to a colour through a <a href="api/classQCPColorGradient.html">QCPColorGradient</a>, over a *data range*.
+Both map z to a colour through a <a href="api/classQCPColorGradient.html">QCPColorGradient</a>, over a *data range*.
 A <a href="api/classQCPColorScale.html">QCPColorScale</a> shows that mapping next to the plot.
 
-## A classic colormap
+## From arrays
+
+`QCPColorMap` reads three arrays: x, y and z.
 
 ```{literalinclude} snippets/colormaps.cpp
-:start-after: // [colormaps_classic]
-:end-before: // [/colormaps_classic]
+:start-after: // [colormaps_arrays]
+:end-before: // [/colormaps_arrays]
 :language: cpp
 :dedent:
 ```
 
-![A colormap with a colour scale](images/colormaps-classic.png)
-
-The cells live in a <a href="api/classQCPColorMapData.html">QCPColorMapData</a>, reached with `data()`.
-
-- `setSize(keySize, valueSize)` sets the number of cells. It resets every cell to zero.
-- `setRange(keyRange, valueRange)` places the grid. The first cell is *centred* on the lower bound and the last cell on the upper bound. So the picture reaches half a cell beyond the range on each side. `setTightBoundary(true)` on the map clips it to the range instead.
-- `setCell(keyIndex, valueIndex, z)` writes one cell by index. `setData(key, value, z)` writes the cell that contains a coordinate. Prefer `setCell`: it skips the coordinate conversion.
-- `cellToCoord()` and `coordToCell()` convert between the two.
-- Cell (0, 0) is at the bottom left, unless an axis is reversed.
-
-`rescaleDataRange()` sets the data range to the smallest and largest z.
-`setCell()` only widens the bounds it remembers, it never shrinks them. After overwriting data with smaller values, call `rescaleDataRange(true)`: it scans every cell again.
-Non-finite values (NaN, infinity) are left out of the bounds.
-
-The grid is always regular in its coordinates. On a log axis the cells keep equal widths in data units, so they stretch on screen.
-For logarithmic data, use `QCPColorMap2` below.
-
-## Zero-copy colormaps: QCPColorMap2
-
-`QCPColorMap2` reads three arrays: x, y and z.
-
-```{literalinclude} snippets/colormaps.cpp
-:start-after: // [colormaps_colormap2]
-:end-before: // [/colormaps_colormap2]
-:language: cpp
-:dedent:
-```
-
-![A spectrogram with a data gap](images/colormaps-colormap2.png)
+![A spectrogram with a data gap](images/colormaps-arrays.png)
 
 The data layout is:
 
@@ -62,12 +35,52 @@ There are two ways to hand the arrays over:
 
 The map never draws your arrays directly.
 A worker thread resamples the visible part to the size of the plot, at one to four cells per pixel, and the map draws that.
+A cell that is smaller than a pixel is averaged with its neighbours.
 After a pan or a zoom it resamples again, in the background. Fast pans only resample the last position.
 {doc}`performance` explains the pipeline.
 
-### Gaps stay blank
+A worker thread of your own can send the arrays through `map->feed()`, as for a graph: {doc}`graphs` explains feeds.
 
-Between 40 s and 60 s above, nothing was recorded. The map leaves that interval blank instead of stretching the neighbouring columns over it.
+## Cell by cell
+
+`data()` gives a <a href="api/classQCPColorMapData.html">QCPColorMapData</a>, a regular grid of cells to fill one by one.
+
+```{literalinclude} snippets/colormaps.cpp
+:start-after: // [colormaps_cells]
+:end-before: // [/colormaps_cells]
+:language: cpp
+:dedent:
+```
+
+![A colormap with a colour scale](images/colormaps-cells.png)
+
+- `setSize(keySize, valueSize)` sets the number of cells. It resets every cell to zero.
+- `setRange(keyRange, valueRange)` places the grid. The first cell is *centred* on the lower bound and the last cell on the upper bound.
+- `setCell(keyIndex, valueIndex, z)` writes one cell by index. `setData(key, value, z)` writes the cell that contains a coordinate. Prefer `setCell`: it skips the coordinate conversion.
+- `setAlpha(keyIndex, valueIndex, alpha)` makes one cell see-through, from 255 (opaque) to 0.
+- `cellToCoord()` and `coordToCell()` convert between indexes and coordinates.
+- Cell (0, 0) is at the bottom left, unless an axis is reversed.
+
+A new map has no cells, and draws nothing.
+Edits show at the next replot, all at once: a loop over a million cells costs one update of the picture.
+
+A map shows one kind of data at a time. `setData(x, y, z)` replaces the cells and leaves the grid empty. A new size for the grid replaces the arrays.
+
+You can also fill a `QCPColorMapData` of your own and hand it over: `map->setData(cells)`, or `map->feed().setData(cells)` from a worker thread.
+Neither copies a number: the map and your grid share the cells until one of the two is edited.
+
+## The outer cells
+
+Every cell is drawn whole, up to halfway to its neighbours. An outer cell reaches as far on its outer side.
+So the picture goes half a cell beyond the outer centres. `setTightBoundary(true)` ends it at the centres instead.
+
+`rescaleAxes()` fits the axes to the centres. Zoom out a little to see the outer cells whole.
+
+A single column or row of cells fills the range you set for it. Arrays with one column or one row draw nothing, because the width of that column is unknown.
+
+## Gaps stay blank
+
+Between 40 s and 60 s in the first example, nothing was recorded. The map leaves that interval blank instead of stretching the neighbouring columns over it.
 
 A column is cut from its neighbour when the step between them is larger than `gapThreshold` times the smaller of the steps next to it.
 On a log or symlog key axis the step also has to be that much larger on the axis, so columns spaced evenly on it are not cut.
@@ -77,7 +90,7 @@ A column next to a gap is drawn half as wide as the step on its other side.
 Blank cells are transparent: the axis rect background shows through.
 This also covers NaN values in z, and pixels no column reaches.
 
-### Logarithmic y and z
+## Logarithmic axes and colours
 
 ```{literalinclude} snippets/colormaps.cpp
 :start-after: // [colormaps_log]
@@ -88,19 +101,22 @@ This also covers NaN values in z, and pixels no column reaches.
 
 ![A log-y, log-z spectrogram](images/colormaps-log.png)
 
-- A logarithmic **y** axis is supported. The rows are resampled in log space, so every channel keeps its true height on screen.
-- A logarithmic **x** axis is not: x is always resampled linearly.
+- On a logarithmic or symlog **x** or **y** axis, each cell sits at its own coordinate and reaches halfway to its neighbours as the axis shows it. A row or a column centred at or below zero is not drawn on a logarithmic axis.
 - For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean.
 - For a symlog **z**, pass `QCPScale::symlog(threshold)`. Each value is colourised where the scale puts it, so a range that straddles zero keeps its two signs apart and the linear band readable. The colour bar takes the same data scale.
 
 Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change the ticker.
 {doc}`axes` has the details.
 
-`rescaleDataRange(true)` reads the z range straight from your data, so it works right after `setData()`.
+## The range of the colours
 
-### One call: `ax->colorMap`
+`rescaleDataRange(true)` fits the data range to the smallest and largest z of your data, so it works right after `setData()` or `setCell()`.
+`rescaleDataRange()` fits it to the values on screen, which are averages when cells are smaller than a pixel. While the picture is still of older data, it reads your data too.
+NaN and infinite values are left out.
 
-`QCPAxisRect::colorMap(x, y, z, options)` is `add<QCPColorMap2>()` with the styling a caller would
+## One call: `ax->colorMap`
+
+`QCPAxisRect::colorMap(x, y, z, options)` is `add<QCPColorMap>()` with the styling a caller would
 apply right after, the way a one-call `ax->line()` is a graph with its pen. Flat `z` is x-major,
 `z[i * ny + j]`, as `setData()` reads it. `x` and `y` need a value each and `z` exactly
 `x.size() * y.size()` values: a grid that does not fit is refused with a warning, and no map is made
@@ -133,9 +149,9 @@ The bar belongs to the rect, not to the map: a second `colorMap()` on the same r
 same bar, so the first map changes with it. Give the second map a colour scale of its own with
 `setColorScale()` when the two need different gradients or ranges.
 
-### Contour lines
+## Contour lines
 
-`QCPColorMap2` can draw contour lines on top of the colours.
+`QCPColorMap` can draw contour lines on top of the colours.
 
 ```{literalinclude} snippets/colormaps.cpp
 :start-after: // [colormaps_contours]
@@ -167,7 +183,7 @@ On screen, the lines are traced on a grid of at most 300 by 300 cells, so they s
 
 ![A 2D histogram of correlated points](images/colormaps-histogram2d.png)
 
-- `setData(keys, values)` takes ownership, `viewData()` only keeps pointers and holds the keeper you pass, as for `QCPColorMap2`. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. The points need not be sorted. NaN and infinite points are skipped.
+- `setData(keys, values)` takes ownership, `viewData()` only keeps pointers and holds the keeper you pass, as for `QCPColorMap`. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. The points need not be sorted. NaN and infinite points are skipped.
 - `setBins(keyBins, valueBins)` sets the number of bins. The default is 100 by 100.
 - The bins cover the data, from its smallest to its largest value on each axis.
 - On a logarithmic axis the bins are evenly spaced in log, and points at or below zero are skipped. The histogram bins again when you change the axis scale type.
@@ -179,7 +195,7 @@ That is why the example connects it to the pipeline's `finished` signal.
 If you know the range in advance, `setDataRange()` works at any time.
 The `finished` signal is delivered by the event loop, so a program that saves a picture without running the loop never sees it. Such a program sets the range itself with `setDataRange()`, or runs the binning in step with itself: `setPipelineScheduler(nullptr)` keeps the transform on the calling thread, so the counts are there when `setData()` returns.
 
-A 2D histogram draws contour lines too, with the same functions as `QCPColorMap2`: `setContourLevels()`, `setAutoContourLevels()`, `setContourPen()` and `setContourLabelEnabled()`.
+A 2D histogram draws contour lines too, with the same functions as `QCPColorMap`: `setContourLevels()`, `setAutoContourLevels()`, `setContourPen()` and `setContourLabelEnabled()`.
 The levels apply to the values shown. With column normalization those are the column fractions, not the counts.
 
 ```{literalinclude} snippets/colormaps.cpp
@@ -233,7 +249,7 @@ So attach the scale first, then set the gradient and the range. Or set them on t
 
 A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as {doc}`layout` shows, to line their edges up.
 
-`QCPColorScale::rescaleDataRange()` fits the scale to every map attached to it, classic or not.
+`QCPColorScale::rescaleDataRange()` fits the scale to every map attached to it.
 For a `QCPHistogram2D`, call it once the counts exist (after `finished`, see above).
 
 ## Gradients
@@ -283,7 +299,8 @@ To build your own, start from an empty gradient and add colour stops between 0 a
 
 ## Interpolation
 
-A classic `QCPColorMap` smooths its cells when they are bigger than a pixel. Turn that off with `setInterpolate(false)` to see each cell as a sharp block:
+A colour map shows each cell as a sharp block of one colour: what was measured, and where.
+`setInterpolate(true)` blends the colours between the centres of the cells:
 
 ```{literalinclude} snippets/colormaps.cpp
 :start-after: // [colormaps_interpolation]
@@ -294,9 +311,9 @@ A classic `QCPColorMap` smooths its cells when they are bigger than a pixel. Tur
 
 ![The same 8 by 8 map, sharp and smoothed](images/colormaps-interpolation.png)
 
-Interpolation is on by default.
-`QCPColorMap2` and `QCPHistogram2D` have no such switch.
-`QCPColorMap2` resamples to the screen resolution anyway, and histogram bins are meant to look like blocks.
+The values are interpolated, then coloured. On a log axis or a log data scale they are interpolated as the scale shows them.
+Smoothing does not reach over a gap or a NaN cell: next to one, the cells stay sharp.
+`QCPHistogram2D` has no such switch: bins are meant to look like blocks.
 
 ## Missing values (NaN)
 
@@ -305,7 +322,7 @@ A gradient decides how NaN cells look, with `setNanHandling()`:
 - `nhTransparent`: the cell is not drawn.
 - `nhNanColor`: the cell takes the colour set with `setNanColor()`.
 - `nhLowestColor` or `nhHighestColor`: the cell takes an end colour of the gradient.
-- `nhNone`, the default: NaN is not checked for.
+- `nhNone`, the default: a colour map and a 2D histogram do not draw the cell, as with `nhTransparent`.
 
 ```{literalinclude} snippets/colormaps.cpp
 :start-after: // [colormaps_nan]
@@ -315,7 +332,3 @@ A gradient decides how NaN cells look, with `setNanHandling()`:
 ```
 
 ![A colormap with a grey hole of NaN cells](images/colormaps-nan.png)
-
-With `nhNone`, a NaN cell on a classic `QCPColorMap` gets an arbitrary colour.
-So whenever your data may hold NaN, choose a handling explicitly.
-`QCPColorMap2` and `QCPHistogram2D` replace `nhNone` with `nhTransparent` for you, so their missing cells are always blank.

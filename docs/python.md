@@ -88,7 +88,7 @@ The whole data is read in place only when every column can be, and the keys are 
 cannot, or a key is not finite or the keys are not sorted, the graph copies all of it to `float64` once. Lists,
 strided arrays, big-endian arrays and other formats are copied the same way.
 
-For `colorMap` and `QCPColorMap2.setData`, the `z` grid is read in place when it is a C-order 2-D array of those
+For `colorMap` and `QCPColorMap.setData`, the `z` grid is read in place when it is a C-order 2-D array of those
 types and `x` and `y` are finite and sorted. Otherwise it is copied once (Fortran order, transposed, strided,
 big-endian, or an axis that is unsorted or has a non-finite entry).
 
@@ -124,7 +124,7 @@ one key or the one value of a row, and `TypeError` when it is inside a list.
 
 Only the GUI thread may touch a plot. Call `graph.feed()` on the GUI thread, and give the feed to your worker.
 The worker calls `setData`, `addData`, `removeDataBefore`, `removeDataAfter` or `removeData` on it.
-`histogram.feed()` works the same way for `QCPHistogram2D`, with `setData`.
+`histogram.feed()` works the same way for `QCPHistogram2D`, and `cmap.feed()` for `QCPColorMap`, both with `setData`.
 {doc}`graphs` explains what a feed call does.
 
 What happens to your data differs from C++:
@@ -153,11 +153,11 @@ This program is a complete worker:
 
 ## Colour maps
 
-`rect.colorMap(x, y, z, gradient=QCPColorGradient.gpViridis)` makes a `QCPColorMap2`. `z` has shape
+`rect.colorMap(x, y, z, gradient=QCPColorGradient.gpViridis)` makes a `QCPColorMap`. `z` has shape
 `(len(x), len(y))`, x-major, so `z[i, j]` belongs to `x[i]` and `y[j]`. A flat sequence of `len(x) * len(y)` values
 is accepted too.
 
-The classic colour map works as in C++, with the cells set one by one:
+A map can also be filled cell by cell, as in C++:
 
 ```python
 cmap = plot.addColorMap()
@@ -334,9 +334,9 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   running), the report takes the same way and the program goes on. A report delivered while another Python error is
   pending is not lost: the pending error is restored after the report is delivered.
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
-  `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
+  `setData` and `addData`, `QCPColorMap.setData` and `rect.colorMap()`. A colour map's
   `data().setCell` is not guarded.
-  To send data from a thread to a graph or a 2-D histogram, use `graph.feed()` or `histogram.feed()`. Other plottables
+  To send data from a thread to a graph, a 2-D histogram or a colour map, use its `feed()`. Other plottables
   have no feed. For everything else, use a Qt signal to hand the work to the GUI thread.
   Every other NeoQCP call must come from the GUI thread too, as with any Qt widget; nothing checks it.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only

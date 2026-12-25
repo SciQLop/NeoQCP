@@ -22,7 +22,7 @@ With gap detection:      ●──●──●──●──●          ●─
 
 For colormaps, the issue is similar: without gap detection, source cells on either side of a gap would bleed their fill into the gap region.
 
-Gap detection is done by <a href="../api/classQCPGraph.html">QCPGraph</a> (and so `QCPWaterfallGraph`) and <a href="../api/classQCPColorMap2.html">QCPColorMap2</a>.
+Gap detection is done by <a href="../api/classQCPGraph.html">QCPGraph</a> (and so `QCPWaterfallGraph`) and <a href="../api/classQCPColorMap.html">QCPColorMap</a>.
 
 ## Algorithm: Local Neighbor-Based Detection
 
@@ -217,5 +217,5 @@ Source data with gap (threshold = 1.5):
 | `src/datasource/algorithms.h` | `detectKeyGaps()`, `StepRatioWalk`, `gapsFromStepRatios()`, `GapCache`, and their use in `linesInData()` |
 | `src/datasource/row-summary.h` | The gap ratio of each slot |
 | `src/datasource/graph-resampler.h`, `resampled-multi-datasource.h` | The gap ratio of each bin of a view; `DroppedBins` |
-| `src/plottables/plottable-colormap2.h` | `setGapThreshold()` / `gapThreshold()` API |
+| `src/plottables/plottable-colormap.h` | `setGapThreshold()` / `gapThreshold()` API |
 | `src/plottables/plottable-graph.h` | `setGapThreshold()` / `gapThreshold()` API for lines |

@@ -65,7 +65,7 @@ A spacecraft crosses an interplanetary shock.
 The magnetic field jumps and turns turbulent, and the cold ion beam heats into a broad distribution.
 
 - The field is one `QCPGraph` with four columns: four components, one key array, one legend entry expanded to a row per component ({doc}`graphs`).
-- The ion spectrogram is a `QCPColorMap2` with a log energy axis and a log colour scale ({doc}`colormaps`).
+- The ion spectrogram is a `QCPColorMap` with a log energy axis and a log colour scale ({doc}`colormaps`).
 - The two panels share a date axis: linked ranges, an alignment group, tick labels only below ({doc}`layout`).
 - A vertical `QCPItemSpan` marks the shock on both panels ({doc}`items`), and the dark theme styles everything ({doc}`styling`).
 
@@ -174,7 +174,7 @@ Try it online
 
 The electric potential of two charges and a small dipole, with 16 contour lines.
 
-- `QCPColorMap2` draws the contour lines itself, on the GPU ({doc}`colormaps`).
+- `QCPColorMap` draws the contour lines itself, on the GPU ({doc}`colormaps`).
 - A diverging gradient with a range symmetric around zero makes positive and negative regions read at a glance.
 
 ![An electric potential with contour lines](images/gallery-contours.png)

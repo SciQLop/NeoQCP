@@ -144,23 +144,23 @@ Most changes are confined to the new classes. A few touch existing code.
 - **Native pinch.** A macOS pinch that the plot does not zoom on is left to the parent widget. It used to be swallowed.
 - **Call order is screen order.** Painter-only content recorded after GPU content, a text or a painter callback in a recording, or a plain layerable added after a plottable, paints into a painter slice of its layer: a picture of the output submitted over that GPU content. A text recorded after a rect covers it on the screen as it already did in an export. A layer that holds a slice is not translated on a pan.
 - **A label's math text.** `QCPItemText` still measures and draws through the label renderer by default; the new `setMathText(false)` measures with the font's own metrics instead. `ax->text()` applies the style's `mathText`, whose default is off, so a label made with a default `QCPTextStyle` is plain: an item's own default is the renderer, a style's is not.
-- **New axes are followed.** `QCPGraph`, `QCPColorMap2`, `QCPHistogram2D` and `QCPHistogram` follow the scale and range of an axis given later with `setKeyAxis()` or `setValueAxis()`, not only the axes they were built with.
+- **New axes are followed.** `QCPGraph`, `QCPColorMap`, `QCPHistogram2D` and `QCPHistogram` follow the scale and range of an axis given later with `setKeyAxis()` or `setValueAxis()`, not only the axes they were built with.
 - **The first axis rect is the top-level one.** `axisRects()` lists the main layout's rects row after row, then nested rects breadth-first; upstream walked depth-first. With a hand-nested layout (a rect in a sub-grid at (0, 0), another rect at (1, 0)), `axisRect(0)`, the order of `axisRects()` and the rect `plot.add<...>()` puts a new plottable in are now the top-level rect at (1, 0), not the nested one.
 - **A grid takes its sides.** `setAxisRectGrid()` aligns every column's left and right sides and every row's top and bottom sides through `QCPAlignmentGroup`s, whether the axes are shared or not. A rect that was in another alignment group keeps only the sides the grid does not use: the grid's group takes it out of the old one on those sides. A cross-plot group over a column or row (SciQLopPlots' `VPlotsAlign`, for example) therefore stops aligning the rects of a grid it no longer belongs to.
 
-The classic plottables (`QCPCurve`, `QCPBars`, `QCPColorMap`, ...) keep their data model and behaviour. Their solid lines are drawn by the GPU now; dashed lines and scatters still use `QPainter`. `QCPGraph` is not classic any more: see "One graph" below.
+The classic plottables (`QCPCurve`, `QCPBars`, `QCPFinancial`, ...) keep their data model and behaviour. Their solid lines are drawn by the GPU now; dashed lines and scatters still use `QPainter`. `QCPGraph` and `QCPColorMap` are not classic any more: see "One graph" and "One colour map" below.
 
 The behaviours below belong to the new plottables only. Code that keeps using the classic ones is not affected.
 
-- **Gaps.** `QCPGraph` and `QCPColorMap2` detect missing stretches of data and leave them blank instead of joining them. 2.x only broke the line at NaN values. See {doc}`architecture/gap-detection`.
-- **Asynchronous resampling.** `QCPGraph`, `QCPColorMap2` and `QCPHistogram2D` do their heavy work on worker threads. The first picture of large data can come a moment after `replot()`.
+- **Gaps.** `QCPGraph` and `QCPColorMap` detect missing stretches of data and leave them blank instead of joining them. 2.x only broke the line at NaN values. See {doc}`architecture/gap-detection`.
+- **Asynchronous resampling.** `QCPGraph`, `QCPColorMap` and `QCPHistogram2D` do their heavy work on worker threads. The first picture of large data can come a moment after `replot()`.
 - **Deferred data swap.** New data on a `QCPGraph` that is already on screen is shown after a short window (200 ms by default), not at once. Until then the graph reports the old data.
 - **Busy state.** These plottables report `busy()` and emit `busyChanged()`. A plottable busy for long is drawn faded, with a ⟳ in its legend entry.
 
 - **Legend of a graph with several columns.** The legend row of a `QCPGraph` shows only the components in `legendComponents()`. The bound columns of error bars leave it on their own; `setComponentInLegend()` changes that.
 - **Empty data on a graph.** A data source with no rows keeps the components, with their names and styles. It used to reset their number.
 - **Lane layouts.** `QCPLaneLayout` setters and `QCPIntervals::setCategoryOrder()` emit nothing, and restack nothing, when the value does not change.
-- **First colour map frame.** `QCPColorMap2` resamples one event-loop turn after it is shown or resized, not inside the paint. Exports still resample at once: an export of a map that is busy makes its image on the GUI thread, even when an older image is on screen.
+- **First colour map frame.** `QCPColorMap` resamples one event-loop turn after it is shown or resized, not inside the paint. Exports still resample at once: an export of a map that is busy makes its image on the GUI thread, even when an older image is on screen.
 - **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange(true)` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
 - **A plottable of your own that waits for content.** When its `canProduceContent()` answers false, its last frame stays on screen only while it is busy. Call `setBusy(true)` while you prepare the new content, and `setBusy(false)` when it is ready. Without that, a layer whose plottables all have nothing to draw is cleared.
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
@@ -289,22 +289,53 @@ Behaviour that changed:
 - **Fills between lines.** A fill between two lines or two components is a plottable of its own, made by `axisRect()->fillBetween()`. It stays when a line is deleted, drawing nothing until `setLines()` names live lines again. A fill is not tinted by its line's selection: 2.x drew the selected part of a channel fill with the owner's selection brush, and a `QCPFillBetween` keeps its own brush over the whole band.
 - **Removing points.** `removeData(from, to)` removes nothing when `from >= to`, as 2.x.
 - **Equal values.** `setPen()` with the pen the graph already has does not repaint.
-- **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap2` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
+- **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
 - **Edits from Python of a shared source.** C++ code can give a graph a growable source of its own with `setDataSource()`. When Python then calls `addData()` or removes rows on that graph, the graph copies the rows and edits its copy. It was refused before. Rows that the C++ code adds to its source later do not show on that graph any more. In C++, such an edit is still refused.
 - **New virtual.** `QCPPlottable::assignSelection(const QCPDataSelection&)` is a new protected virtual, called when the selection is set. A plottable of your own that has a method of that name must rename it.
+
+## One colour map
+
+NeoQCP 3.0 has one colour map class, `QCPColorMap`.
+It is what NeoQCP 2 called `QCPColorMap2`: arrays or cells, resampled on a worker thread.
+`data()`, `setCell()` and the rest of `QCPColorMapData` work as before.
+
+| 2.x, or a NeoQCP 3.0 preview | 3.0 |
+|---|---|
+| `QCPColorMap2` | `QCPColorMap`, with the same calls |
+| `setData(QCPColorMapData*, bool copy)`, `setData(std::unique_ptr<QCPColorMapData>)` | `setData(cells)`, which takes a `QCPColorMapData` and copies no number |
+| Writing through `data()->rawData()` | fill a `QVector<double>`, move it into a `QCPColorMapData` and hand that to `setData()`. `rawData()` is read-only |
+| `updateLegendIcon()` | nothing: the legend shows the gradient |
+
+If you used the 2.x `QCPColorMap`:
+
+- **Sharp cells.** `interpolate` is off by default. Call `setInterpolate(true)` to smooth the picture as before.
+- **An empty start.** A new map has no cells and draws nothing. It had 10 by 10 cells at zero.
+- **Log axes are right.** A cell is drawn at its own coordinate on a log axis. The 2.x picture stretched the whole grid evenly.
+- **NaN cells are transparent**, whatever the gradient. 2.x gave them any colour until you called `setNanHandling()`.
+- **One update per replot.** The picture follows the cells at the next replot, once its job is done. An export shows them at once.
+- **Clicks** select on the whole picture, with the outer half cells.
+
+If you used `QCPColorMap2`:
+
+- **Whole outer cells.** The picture goes half a cell beyond the outer centres. `setTightBoundary(true)` ends it at the centres, as before. The axes still fit the centres.
+- **Log-spaced columns** on a log key axis are not taken for gaps any more.
+- **Averages on a log axis.** A pixel averages the cells that lie in it as the axis shows it. It used to take some of its neighbour's.
+- **`getValueRange()`** with a key range outside the data finds nothing.
+- **The data locator** finds nothing in a gap.
+- **`QCPColorScale::colorMaps()`** lists every colour map. It left `QCPColorMap2` out.
 
 ## Data from a worker thread
 
 Only the GUI thread may touch a plot. Make `setData()`, `addData()` and every other call on a graph from the GUI
 thread. Only some overloads refuse a wrong thread: the others do not check it.
-A worker sends its data through `graph->feed()` or `histogram->feed()` instead: each call is queued and runs on the
+A worker sends its data through the `feed()` of a graph, a 2D histogram or a colour map instead: each call is queued and runs on the
 GUI thread. {doc}`graphs` explains it.
 
 ## Non-owning data takes a keeper
 
 Data sources that view buffers no longer take an optional `std::shared_ptr<const void>` as a guard.
 The guard parameter is gone.
-Every non-owning path now requires a `qcp::Keeper` as its last argument: `viewData()` and `viewRowMajorData()` on `QCPGraph`, `QCPColorMap2` and `QCPHistogram2D`, the `QCPRowMajorMultiDataSource` constructor, and the SoA source constructors when any of their containers views memory.
+Every non-owning path now requires a `qcp::Keeper` as its last argument: `viewData()` and `viewRowMajorData()` on `QCPGraph`, `QCPColorMap` and `QCPHistogram2D`, the `QCPRowMajorMultiDataSource` constructor, and the SoA source constructors when any of their containers views memory.
 Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. `qcp::keep(owner1, owner2)` holds several owners.
 A SoA source whose containers all own their storage takes no keeper.
 
@@ -359,7 +390,7 @@ Plottables:
 
 - <a href="api/classQCPGraph.html">QCPGraph</a> is rebuilt: one key column and any number of value columns, from your own containers in their own numeric type, without copying. Resamples large data on a worker thread. Each component has its own pen, name and selection. Can colour lines by a scalar, fill under a component or between two, and draw error bars. See {doc}`graphs` and the next section.
 - <a href="api/classQCPWaterfallGraph.html">QCPWaterfallGraph</a>: a `QCPGraph` that stacks its traces with offsets, optionally normalised.
-- <a href="api/classQCPColorMap2.html">QCPColorMap2</a>: a colour map over zero-copy data, resampled on a worker thread, with gaps, log axes and GPU contour lines with labels. See {doc}`colormaps`.
+- <a href="api/classQCPColorMap.html">QCPColorMap</a> is rebuilt: it reads your own arrays without copying, or a grid of cells as before, and resamples them on a worker thread. It leaves gaps blank, follows log axes, and draws contour lines with labels on the GPU. See {doc}`colormaps` and "One colour map" above.
 - <a href="api/classQCPHistogram2D.html">QCPHistogram2D</a>: bins a point cloud into a colour map, on a worker thread, with contour lines.
 - <a href="api/classQCPHistogram.html">QCPHistogram</a>: a 1-D histogram of every column of a data source, on shared bins, binned on a worker thread. See {doc}`plottables`.
 - <a href="api/classQCPIntervals.html">QCPIntervals</a>: a timeline of intervals on lanes, editable with the mouse and the keyboard. See {doc}`plottables`.
@@ -674,7 +705,7 @@ Every built-in plottable takes its data in the constructor now, in the ranges it
 ```cpp
 customPlot->add<QCPGraph>(keys, values);
 customPlot->add<QCPFinancial>(keys, open, high, low, close);
-customPlot->add<QCPColorMap>(&mapData, true /* copy */);
+customPlot->add<QCPColorMap>(mapData);   // a QCPColorMapData, or x, y and z
 rect->add<QCPIntervals>(columns, lanes);
 ```
 
