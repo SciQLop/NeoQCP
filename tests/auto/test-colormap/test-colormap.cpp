@@ -2180,3 +2180,224 @@ void TestColorMap::aColourMapFitLeavesTheMarginOnTheSideAGraphReaches()
     QCOMPARE(mPlot->yAxis->range().lower, 100.0);
     QCOMPARE(mPlot->yAxis->range().upper, 310.0);
 }
+
+namespace
+{
+//! Three by three black cells on a white plot of 400 x 400 pixels, evenly spaced on axes of one
+//! scale. Positions count in cells from the first centre: the view goes from -1 to 3.
+struct NineCells
+{
+    QCustomPlot plot;
+    QCPScale scale;
+    QCPAxis* keyAxis;
+    QCPAxis* valueAxis;
+    QCPColorMap2* map;
+
+    explicit NineCells(const QCPScale& axisScale, bool vertical = false, bool reversed = false)
+            : scale(axisScale)
+            , keyAxis(vertical ? plot.yAxis : plot.xAxis)
+            , valueAxis(vertical ? plot.xAxis : plot.yAxis)
+    {
+        plot.resize(400, 400);
+        plot.axisRect()->setAutoMargins(QCP::msNone);
+        plot.axisRect()->setMargins(QMargins(0, 0, 0, 0));
+        for (QCPAxis* axis : { keyAxis, valueAxis })
+        {
+            axis->setScale(scale);
+            axis->setVisible(false);
+            axis->grid()->setVisible(false);
+            axis->setRangeReversed(reversed);
+        }
+        look(-1, 3, -1, 3);
+        map = plot.axisRect()
+                  ->add<QCPColorMap2>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
+                  .get();
+        const std::vector<double> centres { at(0), at(1), at(2) };
+        map->setData(centres, centres, std::vector<double>(9, 1.0));
+        map->setColorScale(nullptr);
+        map->setGradient(QCPColorGradient::gpGrayscale);
+        map->setDataRange(QCPRange(1, 2));
+        plot.replot(); // lays the plot out
+    }
+
+    //! The coordinate \a position cells after the first centre. 1, 10, 100 on a log axis.
+    [[nodiscard]] double at(double position) const
+    {
+        const double first = scale.isLinear() ? 10 : scale.isLog() ? 1 : -9;
+        const double second = scale.isLinear() ? 20 : scale.isLog() ? 10 : 0;
+        return scale.fromScale(scale.toScale(first)
+                               + position * (scale.toScale(second) - scale.toScale(first)));
+    }
+
+    void look(double keyFrom, double keyTo, double valueFrom, double valueTo) const
+    {
+        keyAxis->setRange(at(keyFrom), at(keyTo));
+        valueAxis->setRange(at(valueFrom), at(valueTo));
+    }
+
+    [[nodiscard]] QPoint pixel(double key, double value) const
+    {
+        return QPointF(map->coordsToPixels(at(key), at(value))).toPoint();
+    }
+
+    [[nodiscard]] bool isDrawn(double key, double value)
+    {
+        const QImage image = plot.toPixmap(400, 400, 1).toImage();
+        return qGray(image.pixel(pixel(key, value))) < 128;
+    }
+};
+
+void addAxisLayouts()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<bool>("vertical");
+    QTest::addColumn<bool>("reversed");
+    for (const auto& [name, scale] : { std::pair { "linear", QCPScale::linear() },
+                                       std::pair { "log", QCPScale::log() },
+                                       std::pair { "symlog", QCPScale::symlog(1) } })
+        for (const bool vertical : { false, true })
+            for (const bool reversed : { false, true })
+                QTest::addRow("%s%s%s", name, vertical ? ", vertical key" : "",
+                              reversed ? ", reversed" : "")
+                    << scale << vertical << reversed;
+}
+}
+
+void TestColorMap::theOuterCellsAreWhole_data() { addAxisLayouts(); }
+
+void TestColorMap::theOuterCellsAreWhole()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(bool, vertical);
+    QFETCH(bool, reversed);
+    NineCells cells(scale, vertical, reversed);
+    for (const double inside : { -0.45, 0.0, 1.0, 2.0, 2.45 })
+    {
+        QVERIFY2(cells.isDrawn(inside, 1), qPrintable(QString("key %1").arg(inside)));
+        QVERIFY2(cells.isDrawn(1, inside), qPrintable(QString("value %1").arg(inside)));
+    }
+    for (const double outside : { -0.55, 2.55 })
+    {
+        QVERIFY2(!cells.isDrawn(outside, 1), qPrintable(QString("key %1").arg(outside)));
+        QVERIFY2(!cells.isDrawn(1, outside), qPrintable(QString("value %1").arg(outside)));
+    }
+}
+
+void TestColorMap::aTightBoundaryEndsAtTheCentres_data() { addAxisLayouts(); }
+
+void TestColorMap::aTightBoundaryEndsAtTheCentres()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(bool, vertical);
+    QFETCH(bool, reversed);
+    NineCells cells(scale, vertical, reversed);
+    cells.map->setTightBoundary(true);
+    for (const double inside : { 0.05, 1.0, 1.95 })
+    {
+        QVERIFY2(cells.isDrawn(inside, 1), qPrintable(QString("key %1").arg(inside)));
+        QVERIFY2(cells.isDrawn(1, inside), qPrintable(QString("value %1").arg(inside)));
+    }
+    for (const double outside : { -0.05, 2.05 })
+    {
+        QVERIFY2(!cells.isDrawn(outside, 1), qPrintable(QString("key %1").arg(outside)));
+        QVERIFY2(!cells.isDrawn(1, outside), qPrintable(QString("value %1").arg(outside)));
+    }
+}
+
+void TestColorMap::aViewInsideAnOuterHalfCellShowsIt_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<double>("key");
+    QTest::addColumn<double>("value");
+    for (const auto& [name, scale] : { std::pair { "linear", QCPScale::linear() },
+                                       std::pair { "log", QCPScale::log() },
+                                       std::pair { "symlog", QCPScale::symlog(1) } })
+    {
+        QTest::addRow("%s, before the first column", name) << scale << -0.25 << 1.0;
+        QTest::addRow("%s, after the last column", name) << scale << 2.25 << 1.0;
+        QTest::addRow("%s, below the first row", name) << scale << 1.0 << -0.25;
+        QTest::addRow("%s, above the last row", name) << scale << 1.0 << 2.25;
+        QTest::addRow("%s, in a corner", name) << scale << -0.25 << 2.25;
+    }
+}
+
+void TestColorMap::aViewInsideAnOuterHalfCellShowsIt()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(double, key);
+    QFETCH(double, value);
+    NineCells cells(scale);
+    cells.look(key - 0.1, key + 0.1, value - 0.1, value + 0.1);
+    QVERIFY(cells.isDrawn(key, value));
+    QVERIFY(cells.isDrawn(key - 0.09, value - 0.09));
+    QVERIFY(cells.isDrawn(key + 0.09, value + 0.09));
+}
+
+void TestColorMap::aFitStaysOnTheCentres()
+{
+    NineCells cells(QCPScale::linear());
+    cells.plot.rescaleAxes();
+    QCOMPARE(cells.keyAxis->range(), QCPRange(10, 30));
+    QCOMPARE(cells.valueAxis->range(), QCPRange(10, 30));
+}
+
+void TestColorMap::aClickOnAnOuterHalfCellHits()
+{
+    NineCells cells(QCPScale::log());
+    QVariant details;
+    QVERIFY(cells.map->selectTest(cells.pixel(-0.45, 1), false, &details) >= 0);
+    QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
+    QVERIFY(cells.map->selectTest(cells.pixel(1, 2.45), false) >= 0);
+    QVERIFY(cells.map->selectTest(cells.pixel(-0.55, 1), false) < 0);
+    QVERIFY(cells.map->selectTest(cells.pixel(1, 2.55), false) < 0);
+
+    cells.map->setTightBoundary(true);
+    QVERIFY(cells.map->selectTest(cells.pixel(-0.45, 1), false) < 0);
+    QVERIFY(cells.map->selectTest(cells.pixel(0.05, 1), false) >= 0);
+}
+
+void TestColorMap::driftingChannelsKeepTheirOuterRows()
+{
+    NineCells cells(QCPScale::linear());
+    cells.map->setData(std::vector<double> { 10, 20 }, std::vector<double> { 10, 20, 15, 25 },
+                       std::vector<double>(4, 1.0));
+    QVERIFY(cells.isDrawn(0, -0.45)); // the first column's rows end at 5 and 25
+    QVERIFY(!cells.isDrawn(0, -0.55));
+    QVERIFY(!cells.isDrawn(0, 1.6));
+    QVERIFY(cells.isDrawn(1, 1.95)); // the second one's at 10 and 30
+    QVERIFY(!cells.isDrawn(1, 2.05));
+    QVERIFY(!cells.isDrawn(1, -0.1));
+}
+
+void TestColorMap::rowsFromTheTopDownAreWholeToo()
+{
+    NineCells cells(QCPScale::log());
+    cells.map->setData(std::vector<double> { 1, 10, 100 }, std::vector<double> { 100, 10, 1 },
+                       std::vector<double>(9, 1.0));
+    QVERIFY(cells.isDrawn(1, -0.45));
+    QVERIFY(cells.isDrawn(1, 2.45));
+    QVERIFY(!cells.isDrawn(1, 2.55));
+}
+
+void TestColorMap::tightBoundaryIsAProperty()
+{
+    NineCells cells(QCPScale::linear());
+    QVERIFY(!cells.map->tightBoundary());
+    QSignalSpy changed(cells.map, &QCPColorMap2::tightBoundaryChanged);
+    cells.map->setTightBoundary(true);
+    cells.map->setTightBoundary(true);
+    QVERIFY(cells.map->tightBoundary());
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().toBool(), true);
+}
+
+void TestColorMap::aMapThinnerThanAPixelIsStillDrawn()
+{
+    NineCells cells(QCPScale::linear());
+    cells.look(-500, 502, -1, 3);
+    const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+    int darkest = 255;
+    for (int x = 0; x < image.width(); ++x)
+        darkest = std::min(darkest, qGray(image.pixel(x, 200)));
+    QVERIFY(darkest < 200);
+}

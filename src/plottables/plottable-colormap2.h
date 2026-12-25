@@ -4,6 +4,7 @@
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
+#include <datasource/cell-span.h>
 #include <datasource/keeper.h>
 #include <datasource/soa-datasource-2d.h>
 #include <drawable.h>
@@ -32,7 +33,10 @@ class QCP_LIB_DECL QCPColorMap2 : public QCPColorMapped
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
     Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
                    contourLabelEnabledChanged)
+    Q_PROPERTY(
+        bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
     /// \endcond
+    friend class QCPDataLocator;
     friend class TestColorMap;
     friend class TestPipeline;
 
@@ -92,6 +96,10 @@ public:
     void setGapThreshold(double threshold);
     [[nodiscard]] double gapThreshold() const { return mGapThreshold; }
 
+    //! Ends the picture at the centres of the outer cells, which are drawn whole otherwise.
+    void setTightBoundary(bool enabled);
+    [[nodiscard]] bool tightBoundary() const { return mTightBoundary; }
+
     using QCPColorMapped::colorDataBounds;
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     //! The resampled view's range, or all the data's when \a recalc.
@@ -135,9 +143,9 @@ public:
     [[nodiscard]] const QVector<ContourLabel>& lastContourLabels() const { return mContours.lastLabels(); }
 
     using QCPColorMapped::drawLegendIcon;
+    //! A hit anywhere on the cells takes the whole map.
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 public Q_SLOTS:
-    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
-
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
@@ -149,6 +157,7 @@ public Q_SLOTS:
 
 signals:
     void gapThresholdChanged(double gapThreshold);
+    void tightBoundaryChanged(bool tightBoundary);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
     void contourLabelEnabledChanged(bool contourLabelEnabled);
@@ -182,11 +191,16 @@ private:
     //! Made for the export's own size, beside what the screen shows.
     void recordExport(QCPDrawContext& context);
     void installResampleTransform();
+    void resampleAgain();
+    [[nodiscard]] qcp::algo2d::CellLayout cellLayout() const;
+    //! The cell drawn at \a pos, or within a pixel of it.
+    [[nodiscard]] std::optional<qcp::algo2d::CellIndex> cellAt(const QPointF& pos) const;
 
     std::shared_ptr<QCPDataSource2D> mDataSource;
-    // Captured by value in the pipeline transform (re-baked by setGapThreshold / setDataScale)
+    // Captured by value in the pipeline transform (re-baked by the setters and setDataScale)
     // so background jobs never reference this object's memory.
     double mGapThreshold = 1.5;
+    bool mTightBoundary = false;
     QCPColormapPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
@@ -232,6 +246,10 @@ public:
     Ret setGapThreshold(double threshold)
     {
         return this->apply([&](T& p) { p.setGapThreshold(threshold); });
+    }
+    Ret setTightBoundary(bool enabled)
+    {
+        return this->apply([&](T& p) { p.setTightBoundary(enabled); });
     }
     Ret setContourLevels(const QVector<double>& levels)
     {

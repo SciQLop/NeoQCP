@@ -247,7 +247,7 @@ void QCPColorMapData::setSize(int keySize, int valueSize)
     const qsizetype count = qsizetype { keySize } * valueSize;
     // Grids get large fast: one that does not fit in memory leaves an empty map, not a dead program.
     if (tryAllocating([&] {
-            mCells = QVector<double>(count, 0.0);
+            mCells = QVector<double>(count); // zeros, made faster than by a fill
             mAlpha = hadAlpha ? QVector<unsigned char>(count, 255) : QVector<unsigned char>();
         }))
     {
@@ -560,8 +560,10 @@ void QCPColorMapData::cellToCoord(int keyIndex, int valueIndex, double* key, dou
 // setData and this function all mark), so a cell-by-cell fill costs one mark, not one per cell.
 void QCPColorMapData::dataChanged()
 {
-    const bool repaintPending = std::exchange(mDataModified, true);
-    if (mOwner && !repaintPending)
+    if (mDataModified)
+        return;
+    mDataModified = true;
+    if (mOwner)
         mOwner->update();
 }
 

@@ -86,6 +86,13 @@ private slots:
     void oneRowFillsItsRange();
     void oneColumnOfArraysHasNoWidth();
 
+    // How far a cell reaches
+    void rowsOutsideTheViewStayOut();
+    void aMissingChannelLeavesItsNeighbourInPlace();
+    void aGapBesideTheViewIsStillAGap();
+    void columnsEvenOnTheAxisOrInTheDataHaveNoGap_data();
+    void columnsEvenOnTheAxisOrInTheDataHaveNoGap();
+
 private:
     QCustomPlot* mPlot = nullptr;
 };

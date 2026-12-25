@@ -167,3 +167,49 @@ void TestDataLocator::locateAtKeyOnAMultiGraphWithoutColumns()
     QVERIFY(!locator.locateAtKey(QCPHandle<QCPPlottable>(mg), 2.0));
     QVERIFY(!locator.isValid());
 }
+
+void TestDataLocator::theLocatorNamesTheCellDrawnThere()
+{
+    // Between two rows a log axis draws the border at their geometric mean, 100 here.
+    mPlot->yAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(0, 3);
+    mPlot->yAxis->setRange(1, 10000);
+    auto* map = mPlot->add<QCPColorMap2>().get();
+    map->setData(std::vector<double> { 1, 2 }, std::vector<double> { 10, 1000 },
+                 std::vector<double> { 1, 2, 3, 4 });
+    mPlot->replot();
+    QCPDataLocator locator;
+    locator.setPlottable(QCPHandle<QCPPlottable>(map));
+
+    QVERIFY(locator.locate(map->coordsToPixels(1, 300)));
+    QCOMPARE(locator.data(), 2.0);
+    QVERIFY(locator.locate(map->coordsToPixels(1, 90)));
+    QCOMPARE(locator.data(), 1.0);
+    QVERIFY(locator.locateAtKey(QCPHandle<QCPPlottable>(map), 2, 300));
+    QCOMPARE(locator.data(), 4.0);
+    QCOMPARE(locator.value(), 1000.0);
+    QVERIFY(locator.locateAtKey(QCPHandle<QCPPlottable>(map), 2.4, 1.5)); // the outer halves are drawn too
+    QCOMPARE(locator.data(), 3.0);
+}
+
+void TestDataLocator::theLocatorFindsNothingWhereNothingIsDrawn()
+{
+    mPlot->xAxis->setRange(-2, 12);
+    mPlot->yAxis->setRange(-2, 4);
+    auto* map = mPlot->add<QCPColorMap2>().get();
+    // Nothing was recorded between 2 and 8.
+    map->setData(std::vector<double> { 0, 1, 2, 8, 9, 10 }, std::vector<double> { 0, 1 },
+                 std::vector<double>(12, 1.0));
+    mPlot->replot();
+    QCPDataLocator locator;
+    locator.setPlottable(QCPHandle<QCPPlottable>(map));
+    QVERIFY(locator.locate(map->coordsToPixels(2.4, 0)));
+    for (const QPointF nowhere : { QPointF(-0.7, 0), QPointF(5, 0), QPointF(3, 0), QPointF(10.7, 0),
+                                   QPointF(1, -0.7), QPointF(1, 1.7) })
+    {
+        QVERIFY(!locator.locate(map->coordsToPixels(nowhere.x(), nowhere.y())));
+        QVERIFY(!locator.locateAtKey(QCPHandle<QCPPlottable>(map), nowhere.x(), nowhere.y()));
+    }
+    map->setGapThreshold(0); // no gaps: the columns beside the hole reach towards each other
+    QVERIFY(locator.locateAtKey(QCPHandle<QCPPlottable>(map), 2.4, 0));
+}

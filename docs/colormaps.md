@@ -70,6 +70,7 @@ After a pan or a zoom it resamples again, in the background. Fast pans only resa
 Between 40 s and 60 s above, nothing was recorded. The map leaves that interval blank instead of stretching the neighbouring columns over it.
 
 A column is cut from its neighbour when the step between them is larger than `gapThreshold` times the smaller of the steps next to it.
+On a log or symlog key axis the step also has to be that much larger on the axis, so columns spaced evenly on it are not cut.
 The default threshold is 1.5. `setGapThreshold()` changes it, and `setGapThreshold(0)` turns detection off.
 A column next to a gap is drawn half as wide as the step on its other side.
 

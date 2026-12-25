@@ -1849,3 +1849,69 @@ void TestDataSource2D::oneColumnOfArraysHasNoWidth()
                                    QCPScale(), QCPScale(), 1.5),
              nullptr);
 }
+
+void TestDataSource2D::rowsOutsideTheViewStayOut()
+{
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(
+        { 0, 1 }, { 0, 1, 2, 3, 4 }, { 100, 100, 5, 100, 100, 100, 100, 5, 100, 100 });
+    const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
+        source, 0, 2, QCPRange(0, 1), QCPRange(1.6, 2.4), 2, 9, QCPScale(), QCPScale(), 1.5));
+    QVERIFY(out);
+    for (int j = 0; j < 9; ++j)
+        QCOMPARE(out->cell(0, j), 5.0);
+}
+
+void TestDataSource2D::aMissingChannelLeavesItsNeighbourInPlace()
+{
+    const double nan = std::nan("");
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(
+        { 0, 1 }, { 0, 10, 20, 30, nan, 10, 20, 30 }, { 1, 2, 3, 4, 1, 2, 3, 4 });
+    const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
+        source, 0, 2, QCPRange(0, 1), QCPRange(0, 30), 2, 31, QCPScale(), QCPScale(), 1.5));
+    QVERIFY(out);
+    QCOMPARE(out->cell(0, 0), 1.0);
+    QVERIFY(std::isnan(out->cell(1, 0)));
+    QCOMPARE(out->cell(1, 7), 2.0); // half a row below its centre at 10
+    QCOMPARE(out->cell(1, 13), 2.0);
+}
+
+void TestDataSource2D::aGapBesideTheViewIsStillAGap()
+{
+    // The view lies between the columns at 2 and 8, where nothing was recorded.
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(
+        { 0, 1, 2, 8, 9, 10 }, { 0, 1 }, std::vector<double>(12, 1.0));
+    const std::unique_ptr<QCPColorMapData> out(
+        qcp::algo2d::resample(source, source.findXBegin(3), source.findXEnd(7), QCPRange(3, 7),
+                              QCPRange(0, 1), 9, 2, QCPScale(), QCPScale(), 1.5));
+    QVERIFY(out);
+    for (int i = 0; i < 9; ++i)
+        QVERIFY2(std::isnan(out->cell(i, 0)), qPrintable(QString::number(i)));
+}
+
+void TestDataSource2D::columnsEvenOnTheAxisOrInTheDataHaveNoGap_data()
+{
+    QTest::addColumn<std::vector<double>>("x");
+    QTest::addColumn<bool>("hasGap");
+    QTest::newRow("even on the axis") << std::vector<double> { 1, 10, 100, 1000 } << false;
+    QTest::newRow("even in the data") << std::vector<double> { 1, 2, 3, 4 } << false;
+    QTest::newRow("a hole") << std::vector<double> { 1, 2, 3, 100, 101, 102 } << true;
+    QTest::newRow("a hole in decades") << std::vector<double> { 1, 10, 100, 1e6, 1e7, 1e8 } << true;
+}
+
+void TestDataSource2D::columnsEvenOnTheAxisOrInTheDataHaveNoGap()
+{
+    QFETCH(std::vector<double>, x);
+    QFETCH(bool, hasGap);
+    const qsizetype columns = qsizetype(x.size());
+    const QCPRange keys(x.front(), x.back());
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(
+        x, { 0, 1 }, std::vector<double>(2 * x.size(), 1.0));
+    const std::unique_ptr<QCPColorMapData> out(
+        qcp::algo2d::resample(source, 0, columns, keys, QCPRange(0, 1), 200, 2, QCPScale(),
+                              QCPScale(), 1.5, nullptr, false, QCPScale::log()));
+    QVERIFY(out);
+    bool foundHole = false;
+    for (int i = 0; i < 200; ++i)
+        foundHole = foundHole || std::isnan(out->cell(i, 0));
+    QCOMPARE(foundHole, hasGap);
+}

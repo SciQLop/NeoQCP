@@ -108,28 +108,15 @@ bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
     double key, value;
     cm2->pixelsToCoords(pixelPos, key, value);
 
-    QCPDataSource2D* src = cm2->dataSource().get();
-    if (!src || src->xSize() == 0 || src->ySize() == 0)
+    const auto cell = cm2->cellAt(pixelPos);
+    if (!cell)
         return false;
-
-    // findXBegin uses expandedRange (for viewport rendering), so it may be one
-    // index before the actual nearest. Compare with neighbor to find true nearest.
-    qsizetype xi = std::clamp(src->findXBegin(key), qsizetype{0}, src->xSize() - 1);
-    if (xi + 1 < src->xSize()
-        && std::abs(src->xAt(xi + 1) - key) < std::abs(src->xAt(xi) - key))
-        ++xi;
-    qsizetype yj = 0;
-    double bestDy = std::numeric_limits<double>::max();
-    for (qsizetype j = 0; j < src->ySize(); ++j)
-    {
-        double dy = std::abs(src->yAt(xi, j) - value);
-        if (dy < bestDy) { bestDy = dy; yj = j; }
-    }
+    const QCPDataSource2D* src = cm2->dataSource().get();
 
     mKey = key;
     mValue = value;
-    mData = src->zAt(xi, yj);
-    mDataIndex = xi * src->ySize() + yj;
+    mData = src->zAt(cell->column, cell->row);
+    mDataIndex = cell->column * src->ySize() + cell->row;
     mHitPlottable = mPlottable;
     mValid = true;
     return true;
@@ -249,35 +236,15 @@ bool QCPDataLocator::locateGraphAtKey(double key)
 bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
 {
     auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable.get());
-    QCPDataSource2D* src = cm2->dataSource().get();
-    if (!src || src->xSize() == 0 || src->ySize() == 0)
+    const auto cell = cm2->cellAt(cm2->coordsToPixels(key, value));
+    if (!cell)
         return false;
+    const QCPDataSource2D* src = cm2->dataSource().get();
 
-    bool foundX = false, foundY = false;
-    const QCPRange xr = src->xRange(foundX);
-    const QCPRange yr = src->yRange(foundY);
-    if (foundX && (key < xr.lower || key > xr.upper))
-        return false;
-    if (foundY && (value < yr.lower || value > yr.upper))
-        return false;
-
-    qsizetype xi = std::clamp(src->findXBegin(key), qsizetype{0}, src->xSize() - 1);
-    if (xi + 1 < src->xSize()
-        && std::abs(src->xAt(xi + 1) - key) < std::abs(src->xAt(xi) - key))
-        ++xi;
-
-    qsizetype yj = 0;
-    double bestDy = std::numeric_limits<double>::max();
-    for (qsizetype j = 0; j < src->ySize(); ++j)
-    {
-        double dy = std::abs(src->yAt(xi, j) - value);
-        if (dy < bestDy) { bestDy = dy; yj = j; }
-    }
-
-    mKey = src->xAt(xi);
-    mValue = src->yAt(xi, yj);
-    mData = src->zAt(xi, yj);
-    mDataIndex = xi * src->ySize() + yj;
+    mKey = src->xAt(cell->column);
+    mValue = src->yAt(cell->column, cell->row);
+    mData = src->zAt(cell->column, cell->row);
+    mDataIndex = cell->column * src->ySize() + cell->row;
     mHitPlottable = mPlottable;
     mValid = true;
     return true;

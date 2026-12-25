@@ -12,6 +12,8 @@ private slots:
     void locateOnAOneColumnMultiGraph();
     void locateOnCurve();
     void locateOnColorMap();
+    void theLocatorNamesTheCellDrawnThere();
+    void theLocatorFindsNothingWhereNothingIsDrawn();
     void locateOnEmptyPlottable();
     void locateWithNullPlottable();
     void locateOnMultiGraphSelectsClosestComponent();

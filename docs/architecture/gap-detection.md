@@ -50,6 +50,9 @@ refDx = min(
 
 At the edges of the data (first or last pair), only the available neighbor is used.
 
+A color map on a log or symlog key axis repeats the test with the positions on the axis, and a gap needs both.
+So columns spaced evenly in the data or on the axis are never cut, while a real hole is long in both.
+
 ### Why Local Reference?
 
 An earlier implementation used a **sequential** algorithm where the previous `dx` was carried forward as the reference. This caused a critical bug: when the viewport included a gap, the large gap distance contaminated the reference value for subsequent pairs, causing gaps to appear and disappear depending on the viewport position.
@@ -72,12 +75,12 @@ The local algorithm only compares to immediate neighbors, so a gap's large dista
 
 ### Colormap Gap Detection
 
-In `qcp::algo2d::resample()`, the source range is extended by 1 column on each side as *context* for gap detection and fill spacing. This ensures that when zoomed in at a gap boundary (where only 2 visible columns straddle the gap), there are still neighbors available for the local-reference comparison.
+In `qcp::algo2d::resample()`, the source range is extended by 2 columns on each side as *context*: the neighbour a column shares its border with, and the step beyond it, which tells whether a gap lies between. This ensures that when zoomed in at a gap boundary (where only 2 visible columns straddle the gap), there are still neighbors available for the local-reference comparison.
 
 ```
 // Extend range for gap detection context
-int ctxBegin = max(0, xBegin - 1);
-int ctxEnd = min(xSize, xEnd + 1);
+int ctxBegin = max(0, xBegin - 2);
+int ctxEnd = min(xSize, xEnd + 2);
 
 // Gap detection uses the wider context range
 std::vector<bool> gapBetween(ctxCount, false);
@@ -108,7 +111,7 @@ Zoomed in at gap boundary (no context):
                     x=4 fills left half    x=10 fills right half
                     → entire viewport colored (wrong!)
 
-With context columns (x=3, x=11):
+With context columns (x=3, x=11, and one more on each side):
 
   Context:          ●(x=3) ●(x=4)          ●(x=10) ●(x=11)
   Gap detection:    dx(4→10)=6, refDx=min(1,1)=1, 6>1.5 → GAP

@@ -77,6 +77,18 @@ private slots:
   void theHotCellLandsInItsCornerOnEveryAxisLayout();
   void aColourMapFitLeavesNoMarginOnAnySide();
   void aColourMapFitLeavesTheMarginOnTheSideAGraphReaches();
+  void theOuterCellsAreWhole_data();
+  void theOuterCellsAreWhole();
+  void aTightBoundaryEndsAtTheCentres_data();
+  void aTightBoundaryEndsAtTheCentres();
+  void aViewInsideAnOuterHalfCellShowsIt_data();
+  void aViewInsideAnOuterHalfCellShowsIt();
+  void aFitStaysOnTheCentres();
+  void aClickOnAnOuterHalfCellHits();
+  void driftingChannelsKeepTheirOuterRows();
+  void rowsFromTheTopDownAreWholeToo();
+  void tightBoundaryIsAProperty();
+  void aMapThinnerThanAPixelIsStillDrawn();
 
 private:
   QCustomPlot *mPlot;

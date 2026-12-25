@@ -20,6 +20,12 @@
   signals.
 */
 
+/*! \fn void QCPColorMap2::tightBoundaryChanged(bool tightBoundary)
+
+  This signal is emitted when \ref tightBoundary changes, after the plot delivers its deferred
+  signals.
+*/
+
 /*! \fn void QCPColorMap2::contourLevelsChanged(const QVector<double>& contourLevels)
 
   This signal is emitted when \ref contourLevels changes, after the plot delivers its deferred
@@ -124,30 +130,30 @@ void QCPColorMap2::followAxes()
 void QCPColorMap2::installResampleTransform()
 {
     mPipeline.setTransform(TransformKind::ViewportDependent,
-        [gapThreshold = mGapThreshold,
+        [gapThreshold = mGapThreshold, tightBoundary = mTightBoundary,
          zScale = mRenderer.dataScale()](
             const QCPDataSource2D& src,
             const ViewportParams& vp,
             std::any& cache) -> std::shared_ptr<QCPColorMapData> {
-            if (src.xSize() < 2) return nullptr;
-
-            bool found = false;
-            auto xRange = src.xRange(found);
-            if (!found) return nullptr;
-            auto yRange = src.yRange(found);
-            if (!found) return nullptr;
+            const qcp::algo2d::CellLayout layout { { vp.keyScale, vp.keyRange },
+                                                   { vp.valueScale, vp.valueRange },
+                                                   gapThreshold, tightBoundary };
+            const auto columns = qcp::algo2d::columnsExtent(src, layout);
+            if (!columns) return nullptr;
+            const auto rows = qcp::algo2d::rowsExtent(src, layout);
+            if (!rows) return nullptr;
 
             qsizetype xBegin = src.findXBegin(vp.keyRange.lower);
             qsizetype xEnd = src.findXEnd(vp.keyRange.upper);
             if (xEnd <= xBegin) return nullptr;
 
-            // Clamp output grid to intersection of viewport and data extent.
+            // Clamp output grid to intersection of viewport and cells.
             // Without this, zooming out creates a grid spanning the full viewport
             // with bins wider than source spacing, leaving most bins empty (black).
-            QCPRange xOut(std::max(vp.keyRange.lower, xRange.lower),
-                          std::min(vp.keyRange.upper, xRange.upper));
-            QCPRange yOut(std::max(vp.valueRange.lower, yRange.lower),
-                          std::min(vp.valueRange.upper, yRange.upper));
+            QCPRange xOut(std::max(vp.keyRange.lower, columns->lower),
+                          std::min(vp.keyRange.upper, columns->upper));
+            QCPRange yOut(std::max(vp.valueRange.lower, rows->lower),
+                          std::min(vp.valueRange.upper, rows->upper));
             if (xOut.lower >= xOut.upper || yOut.lower >= yOut.upper)
                 return nullptr;
 
@@ -176,9 +182,9 @@ void QCPColorMap2::installResampleTransform()
             int pixW = std::clamp(static_cast<int>(vp.plotWidthPx * xFrac), 1, 32768);
             int pixH = std::clamp(static_cast<int>(vp.plotHeightPx * yFrac), 1, 32768);
 
-            const int w = qcp::algo2d::resampleExtent(xEnd - xBegin, pixW);
-            const int h = qcp::algo2d::resampleExtent(src.ySize(), pixH);
-            if (w <= 0 || h <= 0) return nullptr;
+            // The output spans from its first centre to its last: a single one would cover nothing.
+            const int w = std::max(2, qcp::algo2d::resampleExtent(xEnd - xBegin, pixW));
+            const int h = std::max(2, qcp::algo2d::resampleExtent(src.ySize(), pixH));
 
             if (!cache.has_value())
                 cache = qcp::algo2d::ResampleCache{};
@@ -198,13 +204,29 @@ void QCPColorMap2::setGapThreshold(double threshold)
     const QCPEmissionScope scope;
     update();
     mGapThreshold = threshold;
+    resampleAgain();
+    qcpEmit(this, mParentPlot, &QCPColorMap2::gapThresholdChanged, mGapThreshold);
+}
+
+void QCPColorMap2::setTightBoundary(bool enabled)
+{
+    if (mTightBoundary == enabled)
+        return;
+    // As in setGapThreshold().
+    const QCPEmissionScope scope;
+    update();
+    mTightBoundary = enabled;
+    resampleAgain();
+    qcpEmit(this, mParentPlot, &QCPColorMap2::tightBoundaryChanged, mTightBoundary);
+}
+
+//! A new setting shows now, not on the next pan. Without a source there is no job to run, and
+//! onDataChanged() would bump the pipeline's generation for nothing, leaving isBusy() stuck true.
+void QCPColorMap2::resampleAgain()
+{
     installResampleTransform();
-    // Re-resample so the new threshold shows now, not on the next pan. Without
-    // a source there is no job to run and onDataChanged() would bump the
-    // pipeline generation for nothing, leaving isBusy() stuck true.
     if (mDataSource)
         mPipeline.onDataChanged();
-    qcpEmit(this, mParentPlot, &QCPColorMap2::gapThresholdChanged, mGapThreshold);
 }
 
 QCPDataSource2DOps QCPColorMap2::dataSource() const
@@ -276,9 +298,7 @@ void QCPColorMap2::colorMappingChanged()
     {
         // The resample transform captured the old colour scale type; a job may delete this map.
         const QPointer<QCPColorMap2> alive(this);
-        installResampleTransform();
-        if (mDataSource)
-            mPipeline.onDataChanged();
+        resampleAgain();
         if (!alive)
             return;
     }
@@ -413,31 +433,41 @@ QCPRange QCPColorMap2::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
     return mDataSource->yRange(foundRange, inSignDomain);
 }
 
-double QCPColorMap2::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const
+qcp::algo2d::CellLayout QCPColorMap2::cellLayout() const
 {
-    if (onlySelectable && !mSelectable)
-        return -1;
+    return { { keyAxisRaw()->scale(), keyAxisRaw()->range() },
+             { valueAxisRaw()->scale(), valueAxisRaw()->range() },
+             mGapThreshold,
+             mTightBoundary };
+}
+
+std::optional<double> QCPColorMap2::hitTest(QCP::Pixels at, QVariant* details) const
+{
     if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource)
-        return -1;
+        return std::nullopt;
+    double key = 0, value = 0;
+    pixelsToCoords(QPointF(at.x, at.y), key, value);
+    const auto columns = qcp::algo2d::columnsExtent(*mDataSource, cellLayout());
+    if (!columns || !columns->contains(key))
+        return std::nullopt;
+    const auto rows = qcp::algo2d::rowsExtent(*mDataSource, cellLayout());
+    if (!rows || !rows->contains(value))
+        return std::nullopt;
+    if (details)
+        details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
+    return (mParentPlot ? mParentPlot->selectionTolerance() : 5.0) * 0.99;
+}
 
-    if (!axisRectOf(keyAxisRaw())->rect().contains(pos.toPoint())
-        && !mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
-        return -1;
-
-    double key, value;
+std::optional<qcp::algo2d::CellIndex> QCPColorMap2::cellAt(const QPointF& pos) const
+{
+    if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource)
+        return std::nullopt;
+    double key = 0, value = 0, keyBefore = 0, valueBefore = 0, keyAfter = 0, valueAfter = 0;
     pixelsToCoords(pos, key, value);
-
-    bool foundKey = false, foundValue = false;
-    auto kr = mDataSource->xRange(foundKey);
-    auto vr = mDataSource->yRange(foundValue);
-
-    if (foundKey && foundValue && kr.contains(key) && vr.contains(value))
-    {
-        if (details)
-            details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
-        return mParentPlot->selectionTolerance() * 0.99;
-    }
-    return -1;
+    pixelsToCoords(pos - QPointF(1, 1), keyBefore, valueBefore);
+    pixelsToCoords(pos + QPointF(1, 1), keyAfter, valueAfter);
+    return qcp::algo2d::cellAt(*mDataSource, cellLayout(), key, value, QCPRange(keyBefore, keyAfter),
+                               QCPRange(valueBefore, valueAfter));
 }
 
 void QCPColorMap2::contoursChanged()
