@@ -100,6 +100,10 @@ private slots:
     void aGraphWithoutViewedRowsCopiesNothing();
     void aSlotDeletesTheGraphDuringTheTakeOver_data();
     void aSlotDeletesTheGraphDuringTheTakeOver();
+    void aCopyOfRowsThatChangedMeanwhileIsDropped();
+    void theTakeOverIsDoneWhenItSignals_data();
+    void theTakeOverIsDoneWhenItSignals();
+    void aHeldFeedGoesOnAfterADirectTakeOver();
     void theFeedGoesOnWhateverHappensDuringTheCopy_data();
     void theFeedGoesOnWhateverHappensDuringTheCopy();
     void failingJobsDoNotHoldUpTheSwap_data();

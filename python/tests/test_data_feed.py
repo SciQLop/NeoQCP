@@ -14,9 +14,11 @@ from decimal import Decimal
 import numpy as np
 import pytest
 import shiboken6
+from PySide6.QtGui import QColor
 
 import NeoQCP
 from NeoQCP import MisuseWarning, QCustomPlot
+from pictures import pixels
 
 
 def in_a_thread(work):
@@ -238,6 +240,11 @@ def viewed_line(qapp, plot, rows):
     return graph
 
 
+def has_red(image):
+    red, green, blue = (pixels(image)[..., channel].astype(int) for channel in range(3))
+    return bool(np.any((red > 150) & (green < 120) & (blue < 120)))
+
+
 # Of a graph of so many rows. None of them reaches a row far from the ends.
 FIRST_EDITS = pytest.mark.parametrize("edit", [
     lambda target, rows: target.addData(np.array([float(rows)]), np.array([7.0])),
@@ -255,10 +262,12 @@ def test_the_first_append_copies_nothing_on_the_plots_thread(qapp, plot, edit):
         graph = viewed_line(qapp, plot, rows)
         edit(graph.feed(), rows)
         longest, last = 0.0, time.perf_counter()
-        while graph.dataCount() == rows:
+        deadline = last + 30
+        while graph.dataCount() == rows and last < deadline:
             qapp.processEvents()
             now = time.perf_counter()
             longest, last = max(longest, now - last), now
+        assert graph.dataCount() != rows
         plot.removePlottable(graph)
         return longest
 
@@ -274,21 +283,29 @@ def test_the_first_append_copies_nothing_on_the_plots_thread(qapp, plot, edit):
 @FIRST_EDITS
 def test_the_line_stays_while_the_graph_takes_over_its_rows(qapp, plot, edit):
     rows = 1_000_000
+    plot.resize(200, 150)
+    plot.show()
+    # Alone on its layer, a graph with nothing to draw yet would leave the old frame on screen.
+    plot.axisRect().line(np.array([0.0, 1.0]), np.array([0.0, 0.0]))
     graph = viewed_line(qapp, plot, rows)
-    assert graph.canProduceContent()
-    edit(graph.feed(), rows)
-    has_a_line = []
+    graph.setPen(QColor("red"))
 
-    def look():
+    def shows_the_line():
         qapp.processEvents()
         plot.replot(QCustomPlot.rpImmediateRefresh)
-        has_a_line.append(graph.canProduceContent())
+        frame = plot.grabFramebuffer()
+        # The offscreen platform has no screen to look at: ask what a frame would draw from.
+        return graph.canProduceContent() if frame.isNull() else has_red(frame)
 
-    while graph.dataCount() == rows:
-        look()
-    for _ in range(20):
-        look()
-    assert all(has_a_line), has_a_line.count(False)
+    assert shows_the_line()
+    edit(graph.feed(), rows)
+    looks = []
+    deadline = time.monotonic() + 30
+    while graph.dataCount() == rows and time.monotonic() < deadline:
+        looks.append(shows_the_line())
+    assert graph.dataCount() != rows
+    looks += [shows_the_line() for _ in range(20)]
+    assert all(looks), (looks.count(False), len(looks))
 
 
 @FIRST_EDITS

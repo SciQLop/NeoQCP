@@ -2287,10 +2287,17 @@ std::shared_ptr<QCPMultiDataSource> viewOf(const std::shared_ptr<Arrays>& arrays
         Numbers(arrays->keys), std::vector<Numbers> { arrays->values }, arrays);
 }
 
-//! A graph that views \a arrays, on screen. With \a staged, they wait behind the ones on screen.
-QCPGraph* viewedRamp(QCustomPlot* plot, const std::shared_ptr<Arrays>& arrays, bool staged = false)
+//! Its source says itself when it has changed.
+class SelfFedGraph final : public QCPGraph
 {
-    auto* graph = plot->add<QCPGraph>().get();
+public:
+    void sourceHasChanged() { dataChanged(); }
+};
+
+//! A graph that views \a arrays, on screen. With \a staged, they wait behind the ones on screen.
+SelfFedGraph* viewedRamp(QCustomPlot* plot, const std::shared_ptr<Arrays>& arrays, bool staged = false)
+{
+    auto* graph = plot->add(std::make_unique<SelfFedGraph>()).get();
     graph->setDataSource(viewOf(staged ? rampArrays(kResampledRows) : arrays));
     if (!settles(graph))
         return nullptr;
@@ -2570,6 +2577,62 @@ void TestMultiGraph::aSlotDeletesTheGraphDuringTheTakeOver()
         feedRamp(mg, 1);
     QTRY_VERIFY_WITH_TIMEOUT(!mg, 10'000);
     QTRY_VERIFY_WITH_TIMEOUT(viewed.expired(), 10'000);
+}
+
+void TestMultiGraph::aCopyOfRowsThatChangedMeanwhileIsDropped()
+{
+    const auto arrays = rampArrays(kBigRows);
+    arrays->values[5] = -1;
+    auto* mg = viewedRamp(mPlot, arrays);
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    feedRamp(mg, 10);
+    QTRY_VERIFY(mg->mRoomCopyRuns);
+    gate.open();
+    QCPPipelineScheduler::sharedPool()->waitForDone(); // the copy is made, and the graph does not know it yet
+    arrays->values[5] = 50;
+    mg->sourceHasChanged();
+    QTRY_COMPARE_WITH_TIMEOUT(mg->dataCount(), kBigRows + 10, 10'000);
+    QVERIFY(holdsRamp(mg, 0, kBigRows + 9));
+}
+
+void TestMultiGraph::theTakeOverIsDoneWhenItSignals_data()
+{
+    aSlotDeletesTheGraphDuringTheTakeOver_data();
+}
+
+// A slot may delete the graph: nothing is left to do for it.
+void TestMultiGraph::theTakeOverIsDoneWhenItSignals()
+{
+    QFETCH(bool, atOnce);
+    auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    feedRamp(mg, 1);
+    QTRY_VERIFY(mg->mFeedWaitsForRoom);
+    std::vector<bool> feedWaits;
+    connect(mg, &QCPGraph::dataCommitted, mPlot, [&] { feedWaits.push_back(mg->mFeedWaitsForRoom); });
+    if (atOnce)
+        QVERIFY(qcp::detail::ownRowsNow(*mg, 0));
+    else
+        gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!feedWaits.empty(), 10'000);
+    QVERIFY(!feedWaits.front());
+}
+
+void TestMultiGraph::aHeldFeedGoesOnAfterADirectTakeOver()
+{
+    auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    const PipelineGate gate(mPlot); // the worker's copy does not end
+    feedRamp(mg, 10);
+    QTRY_VERIFY(mg->mFeedWaitsForRoom);
+    QVERIFY(qcp::detail::ownRowsNow(*mg, 0)); // a removal that finds no row, say
+    QTRY_COMPARE(mg->dataCount(), kBigRows + 10);
+    QVERIFY(mg->mRoomCopyRuns);
 }
 
 void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy_data()
@@ -3073,15 +3136,6 @@ void TestMultiGraph::anInsertThatIsReadAtOnceOutrunsAJob()
     QCOMPARE(staleness(mg), QString()); // the job has not read the new row
     QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 1);
 }
-
-namespace {
-//! Its source says itself when it has changed.
-class SelfFedGraph final : public QCPGraph
-{
-public:
-    void sourceHasChanged() { dataChanged(); }
-};
-} // namespace
 
 void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
 {
