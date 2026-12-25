@@ -290,6 +290,7 @@ Behaviour that changed:
 - **Removing points.** `removeData(from, to)` removes nothing when `from >= to`, as 2.x.
 - **Equal values.** `setPen()` with the pen the graph already has does not repaint.
 - **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap2` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
+- **Edits from Python of a shared source.** C++ code can give a graph a growable source of its own with `setDataSource()`. When Python then calls `addData()` or removes rows on that graph, the graph copies the rows and edits its copy. It was refused before. Rows that the C++ code adds to its source later do not show on that graph any more. In C++, such an edit is still refused.
 - **New virtual.** `QCPPlottable::assignSelection(const QCPDataSelection&)` is a new protected virtual, called when the selection is set. A plottable of your own that has a method of that name must rename it.
 
 ## Data from a worker thread
