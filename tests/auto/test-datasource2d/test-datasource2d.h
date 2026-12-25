@@ -75,6 +75,17 @@ private slots:
     void resampleSkipsANonPositiveColumnOnALogKeyAxis();
     void resampleLogValueAxisFallsBackOnANonPositiveRange();
 
+    // Cells as a source
+    void aGridSourceAnswersLikeArrays();
+    void aGridResamplesLikeArrays_data();
+    void aGridResamplesLikeArrays();
+    void anEditLeavesAGridSourceAlone();
+    void oneColumnFillsItsRange_data();
+    void oneColumnFillsItsRange();
+    void oneRowFillsItsRange_data();
+    void oneRowFillsItsRange();
+    void oneColumnOfArraysHasNoWidth();
+
 private:
     QCustomPlot* mPlot = nullptr;
 };

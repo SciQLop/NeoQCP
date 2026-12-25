@@ -233,6 +233,25 @@ struct RawAccessor
     }
 };
 
+//! z kept row by row, as a grid of cells has it.
+template <typename YValues>
+struct RowsAccessor
+{
+    const double* x;
+    YValues y;
+    const double* z;
+    qsizetype columns;
+
+    double xAt(qsizetype i) const { return x[i]; }
+    double yAt(qsizetype, qsizetype j) const { return y[j]; }
+    double zAt(qsizetype i, qsizetype j) const { return z[j * columns + i]; }
+
+    qsizetype lowerBound(qsizetype begin, qsizetype end, double value) const
+    {
+        return lowerBoundRaw(x, begin, end, value);
+    }
+};
+
 struct VirtualAccessor
 {
     const QCPDataSource2D& src;
@@ -268,7 +287,8 @@ void resampleRange(
     const std::vector<double>& yAxis,
     int ny, qsizetype ys,
     const QCPScale& xScale, const QCPScale& yScale, bool yLog, bool ySymlog, bool variableY,
-    const QCPScale& zScale, double* accum, uint32_t* counts, uint8_t* nonPositive)
+    const QCPScale& zScale, const QCPRange& loneColumn, const QCPRange& loneRow,
+    double* accum, uint32_t* counts, uint8_t* nonPositive)
 {
     auto computeYBinRanges = [&](qsizetype col, std::vector<BinRange>& ranges) {
         for (qsizetype yj = 0; yj < ys; ++yj)
@@ -277,7 +297,8 @@ void resampleRange(
             double yLo, yHi;
             if (ys == 1)
             {
-                yLo = yHi = yVal;
+                yLo = loneRow.size() > 0 ? loneRow.lower : yVal;
+                yHi = loneRow.size() > 0 ? loneRow.upper : yVal;
             }
             else if (yLog && yVal > 0)
             {
@@ -371,7 +392,12 @@ void resampleRange(
             bool gapRight = (ci < ctxCount - 1) && gapBetween[ci];
 
             double fillLo, fillHi;
-            if (xLog || xSymlog)
+            if (loneColumn.size() > 0)
+            {
+                fillLo = loneColumn.lower;
+                fillHi = loneColumn.upper;
+            }
+            else if (xLog || xSymlog)
             {
                 // Whether a neighbour exists is decided by the index and the gaps, never by its
                 // value: a symlog axis routinely has a sample at 0, and 0 is not "missing".
@@ -483,6 +509,7 @@ void resampleImpl(
     int nx, int ny, qsizetype ys,
     const QCPScale& yScale, bool variableY, const QCPScale& zScale, const QCPScale& xScale,
     double gapThreshold,
+    const QCPRange& loneColumn, const QCPRange& loneRow,
     double* outData,
     ResampleCache* cache,
     bool forceSerial)
@@ -533,8 +560,8 @@ void resampleImpl(
             resampleRange<decltype(space)::value>(acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin,
                                                  ctxCount, xAxis, xEdges, gapBetween, yAxis, ny,
                                                  ys, xScale, yScale, yLog, ySymlog, variableY,
-                                                 zScale, accum.data(), counts.data(),
-                                                 nonPositive.data());
+                                                 zScale, loneColumn, loneRow, accum.data(),
+                                                 counts.data(), nonPositive.data());
         });
     };
 
@@ -617,7 +644,11 @@ QCPColorMapData* resample(
 {
     PROFILE_HERE_N("resample");
     const qsizetype srcCount = xEnd - xBegin;
-    if (srcCount < 2 || targetWidth < 1 || targetHeight < 1)
+    if (srcCount < 1 || targetWidth < 1 || targetHeight < 1)
+        return nullptr;
+    const QCPRange loneColumn = src.xSize() == 1 ? src.loneColumn() : QCPRange();
+    const QCPRange loneRow = src.ySize() == 1 ? src.loneRow() : QCPRange();
+    if (src.xSize() == 1 && loneColumn.size() <= 0)
         return nullptr;
     if (xRange.lower >= xRange.upper || yRange.lower >= yRange.upper)
         return nullptr;
@@ -660,12 +691,18 @@ QCPColorMapData* resample(
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
                      xAxis, yAxis, xEdges, nx, ny, ys,
-                     yScale, variableY, zScale, xScale, gapThreshold, cells.data(), cache,
-                     forceSerial);
+                     yScale, variableY, zScale, xScale, gapThreshold, loneColumn, loneRow,
+                     cells.data(), cache, forceSerial);
     };
     bool ranRaw = false;
     if (const double* rawX = src.rawX())
         ranRaw = visitRawColumn(src.rawY(), [&](auto y) {
+                     if (const double* rows = src.rawZRows(); rows && !variableY)
+                     {
+                         run(RowsAccessor<decltype(y)>{rawX, y, rows, src.xSize()});
+                         ranRaw = true;
+                         return;
+                     }
                      ranRaw = visitRawColumn(src.rawZ(), [&](auto z) {
                          run(RawAccessor<decltype(y), decltype(z)>{rawX, y, z, ys, variableY});
                      });

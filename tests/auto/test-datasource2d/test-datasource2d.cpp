@@ -3,6 +3,7 @@
 #include "../misuse-recorder.h"
 #include <qcustomplot.h>
 #include <datasource/algorithms-2d.h>
+#include <datasource/grid-source-2d.h>
 #include <datasource/soa-datasource-2d.h>
 #include <datasource/resample.h>
 #include <QtTest/QtTest>
@@ -1649,4 +1650,202 @@ void TestDataSource2D::resampleLogValueAxisFallsBackOnANonPositiveRange()
         qAbs(grid->cell(0, 1) - (-499.5)) < 1e-9,
         qPrintable(
             QString("the second row holds %1, not the mean of -1000 and 1").arg(grid->cell(0, 1))));
+}
+
+namespace
+{
+//! Cells with a hole and an infinity, where the ranges put them.
+QCPColorMapData waves(int columns, int rows, const QCPRange& keys, const QCPRange& values)
+{
+    QCPColorMapData cells(columns, rows, keys, values);
+    for (int i = 0; i < columns; ++i)
+        for (int j = 0; j < rows; ++j)
+            cells.setCell(i, j, 2 + std::sin(0.7 * i) + std::cos(0.9 * j));
+    cells.setCell(columns / 2, rows / 2, std::nan(""));
+    cells.setCell(columns / 3, rows / 3, std::numeric_limits<double>::infinity());
+    cells.recalculateDataBounds();
+    return cells;
+}
+
+//! The same numbers as three arrays.
+auto arraysOf(const QCPColorMapData& cells)
+{
+    std::vector<double> x, y, z;
+    double coordinate = 0;
+    for (int j = 0; j < cells.valueSize(); ++j)
+    {
+        cells.cellToCoord(0, j, nullptr, &coordinate);
+        y.push_back(coordinate);
+    }
+    for (int i = 0; i < cells.keySize(); ++i)
+    {
+        cells.cellToCoord(i, 0, &coordinate, nullptr);
+        x.push_back(coordinate);
+        for (int j = 0; j < cells.valueSize(); ++j)
+            z.push_back(cells.cell(i, j));
+    }
+    return QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>>(
+        std::move(x), std::move(y), std::move(z));
+}
+
+bool sameNumber(double a, double b)
+{
+    return a == b || (std::isnan(a) && std::isnan(b));
+}
+}
+
+void TestDataSource2D::aGridSourceAnswersLikeArrays()
+{
+    const QCPColorMapData cells = waves(7, 5, QCPRange(-3, 3), QCPRange(1, 9));
+    const QCPGridSource2D grid(cells);
+    const auto arrays = arraysOf(cells);
+    QCOMPARE(grid.cells().rawData(), cells.rawData()); // shared, not copied
+    QCOMPARE(grid.xSize(), arrays.xSize());
+    QCOMPARE(grid.ySize(), arrays.ySize());
+    QVERIFY(!grid.yIs2D());
+    for (qsizetype i = 0; i < grid.xSize(); ++i)
+    {
+        QCOMPARE(grid.xAt(i), arrays.xAt(i));
+        for (qsizetype j = 0; j < grid.ySize(); ++j)
+        {
+            QCOMPARE(grid.yAt(i, j), arrays.yAt(i, j));
+            QVERIFY(sameNumber(grid.zAt(i, j), arrays.zAt(i, j)));
+        }
+    }
+    for (const auto domain : { QCP::sdBoth, QCP::sdNegative, QCP::sdPositive })
+    {
+        bool found = false, expected = false;
+        QCOMPARE(grid.xRange(found, domain), arrays.xRange(expected, domain));
+        QCOMPARE(found, expected);
+        QCOMPARE(grid.yRange(found, domain), arrays.yRange(expected, domain));
+        QCOMPARE(found, expected);
+    }
+    for (const auto& [begin, end] : { std::pair { 0, -1 }, { 2, 4 }, { 5, 99 }, { 4, 4 } })
+    {
+        bool found = false, expected = false;
+        QCOMPARE(grid.zRange(found, begin, end), arrays.zRange(expected, begin, end));
+        QCOMPARE(found, expected);
+    }
+    for (const double key : { -9.0, -3.0, -0.4, 1.0, 3.0, 9.0 })
+    {
+        QCOMPARE(grid.findXBegin(key), arrays.findXBegin(key));
+        QCOMPARE(grid.findXEnd(key), arrays.findXEnd(key));
+    }
+}
+
+void TestDataSource2D::aGridResamplesLikeArrays_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QSize>("size");
+    QTest::addColumn<bool>("serial");
+    for (const bool serial : { true, false })
+        for (const QSize size : { QSize(7, 5), QSize(1500, 900) }) // the second one runs on several threads
+        {
+            const QString about = QStringLiteral(" %1x%2 %3").arg(size.width()).arg(size.height())
+                                      .arg(serial ? "serial" : "parallel");
+            QTest::newRow(qPrintable("linear" + about)) << QCPScale::linear() << size << serial;
+            QTest::newRow(qPrintable("log" + about)) << QCPScale::log() << size << serial;
+            QTest::newRow(qPrintable("symlog" + about)) << QCPScale::symlog(2) << size << serial;
+        }
+}
+
+void TestDataSource2D::aGridResamplesLikeArrays()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(QSize, size);
+    QFETCH(bool, serial);
+    const QCPRange keys(1, 50), values(2, 90);
+    const QCPColorMapData cells = waves(size.width(), size.height(), keys, values);
+    const auto resampled = [&](const QCPDataSource2D& source)
+    {
+        return std::unique_ptr<QCPColorMapData>(
+            qcp::algo2d::resample(source, 0, source.xSize(), keys, values, 160, 120, scale,
+                                  QCPScale(), 1.5, nullptr, serial, scale));
+    };
+    const auto fromGrid = resampled(QCPGridSource2D(cells));
+    const auto fromArrays = resampled(arraysOf(cells));
+    QVERIFY(fromGrid && fromArrays);
+    QCOMPARE(fromGrid->dataBounds(), fromArrays->dataBounds());
+    for (int i = 0; i < 160; ++i)
+        for (int j = 0; j < 120; ++j)
+            QVERIFY(sameNumber(fromGrid->cell(i, j), fromArrays->cell(i, j)));
+}
+
+void TestDataSource2D::anEditLeavesAGridSourceAlone()
+{
+    QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1), { 1, 2, 3, 4 });
+    const QCPGridSource2D grid(cells);
+    cells.setCell(0, 0, 50);
+    cells.setRange(QCPRange(7, 8), QCPRange(7, 8));
+    cells.setSize(9, 9);
+    QCOMPARE(grid.xSize(), 2);
+    QCOMPARE(grid.xAt(0), 0.0);
+    QCOMPARE(grid.zAt(0, 0), 1.0);
+    QCOMPARE(grid.zAt(1, 0), 2.0);
+    QCOMPARE(grid.zAt(0, 1), 3.0);
+}
+
+namespace
+{
+void addScales()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::newRow("linear") << QCPScale::linear();
+    QTest::newRow("log") << QCPScale::log();
+    QTest::newRow("symlog") << QCPScale::symlog(2);
+}
+}
+
+void TestDataSource2D::oneColumnFillsItsRange_data() { addScales(); }
+
+void TestDataSource2D::oneColumnFillsItsRange()
+{
+    QFETCH(QCPScale, scale);
+    const QCPGridSource2D grid(QCPColorMapData(1, 2, QCPRange(10, 20), QCPRange(1, 2), { 5, 7 }));
+    // An output wider than the column: what lies beyond its range stays empty.
+    const std::unique_ptr<QCPColorMapData> out(
+        qcp::algo2d::resample(grid, 0, 1, QCPRange(5, 25), QCPRange(1, 2), 201, 2, QCPScale(),
+                              QCPScale(), 1.5, nullptr, false, scale));
+    QVERIFY(out);
+    int inside = 0;
+    for (int i = 0; i < 201; ++i)
+    {
+        const double at = scale.fromScale(
+            std::lerp(scale.toScale(5.0), scale.toScale(25.0), i / 200.0));
+        if (at < 9.8 || at > 20.2)
+            QVERIFY2(std::isnan(out->cell(i, 0)), qPrintable(QString::number(at)));
+        else if (at > 10.2 && at < 19.8)
+        {
+            QCOMPARE(out->cell(i, 0), 5.0);
+            QCOMPARE(out->cell(i, 1), 7.0);
+            ++inside;
+        }
+    }
+    QVERIFY(inside > 60);
+}
+
+void TestDataSource2D::oneRowFillsItsRange_data() { addScales(); }
+
+void TestDataSource2D::oneRowFillsItsRange()
+{
+    QFETCH(QCPScale, scale);
+    const QCPGridSource2D grid(QCPColorMapData(2, 1, QCPRange(1, 2), QCPRange(10, 20), { 5, 7 }));
+    const std::unique_ptr<QCPColorMapData> out(
+        qcp::algo2d::resample(grid, 0, 2, QCPRange(1, 2), QCPRange(10, 20), 2, 50, scale,
+                              QCPScale(), 1.5));
+    QVERIFY(out);
+    for (int j = 0; j < 50; ++j)
+    {
+        QCOMPARE(out->cell(0, j), 5.0);
+        QCOMPARE(out->cell(1, j), 7.0);
+    }
+}
+
+void TestDataSource2D::oneColumnOfArraysHasNoWidth()
+{
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(
+        { 15 }, { 1, 2 }, { 5, 7 });
+    QCOMPARE(qcp::algo2d::resample(source, 0, 1, QCPRange(10, 20), QCPRange(1, 2), 10, 2,
+                                   QCPScale(), QCPScale(), 1.5),
+             nullptr);
 }

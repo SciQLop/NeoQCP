@@ -27,4 +27,12 @@ public:
     [[nodiscard]] virtual const double* rawX() const { return nullptr; }
     [[nodiscard]] virtual QCPRawColumn rawY() const { return {}; }
     [[nodiscard]] virtual QCPRawColumn rawZ() const { return {}; }
+    //! For z kept row by row instead: the value of column i, row j is at j * xSize() + i.
+    [[nodiscard]] virtual const double* rawZRows() const { return nullptr; }
+
+    //! What the column covers when there is only one, which has no neighbour to tell its width.
+    //! Empty when the source does not know: that column is not drawn.
+    [[nodiscard]] virtual QCPRange loneColumn() const { return {}; }
+    //! The same for a single row.
+    [[nodiscard]] virtual QCPRange loneRow() const { return {}; }
 };

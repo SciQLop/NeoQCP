@@ -63,4 +63,25 @@ QCPRange zRange(const ZC& z, qsizetype ySize, bool& found, qsizetype xBegin = 0,
     return found ? QCPRange(minVal, maxVal) : QCPRange();
 }
 
+//! zRange() for values kept row by row: column i of row j is at j * columns + i.
+inline QCPRange zRangeOfRows(const double* z, qsizetype columns, qsizetype rows, bool& found,
+                             qsizetype xBegin = 0, qsizetype xEnd = -1)
+{
+    xBegin = std::max(qsizetype{0}, xBegin);
+    xEnd = xEnd < 0 ? columns : std::min(xEnd, columns);
+    double lowest = std::numeric_limits<double>::max();
+    double highest = std::numeric_limits<double>::lowest();
+    for (qsizetype j = 0; j < rows; ++j)
+        for (qsizetype i = xBegin; i < xEnd; ++i)
+        {
+            const double value = z[j * columns + i];
+            if (!std::isfinite(value))
+                continue;
+            lowest = std::min(lowest, value);
+            highest = std::max(highest, value);
+        }
+    found = lowest <= highest;
+    return found ? QCPRange(lowest, highest) : QCPRange();
+}
+
 } // namespace qcp::algo2d

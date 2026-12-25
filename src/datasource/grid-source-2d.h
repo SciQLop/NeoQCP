@@ -1,0 +1,73 @@
+#pragma once
+#include "algorithms-2d.h"
+#include "colormap-data.h"
+#include "datasource-2d.h"
+
+#include <utility>
+#include <vector>
+
+//! The cells of a QCPColorMapData as a source: column i and row j lie where cellToCoord(i, j) puts
+//! them. The cells are shared, so later edits of the grid it was made from do not reach it.
+class QCPGridSource2D final : public QCPDataSource2D
+{
+public:
+    explicit QCPGridSource2D(QCPColorMapData cells)
+        : mCells(std::move(cells)), mX(mCells.keySize()), mY(mCells.valueSize())
+    {
+        for (int i = 0; i < mCells.keySize(); ++i)
+            mCells.cellToCoord(i, 0, &mX[static_cast<std::size_t>(i)], nullptr);
+        for (int j = 0; j < mCells.valueSize(); ++j)
+            mCells.cellToCoord(0, j, nullptr, &mY[static_cast<std::size_t>(j)]);
+    }
+
+    [[nodiscard]] const QCPColorMapData& cells() const { return mCells; }
+
+    [[nodiscard]] qsizetype xSize() const override { return mCells.keySize(); }
+    [[nodiscard]] qsizetype ySize() const override { return mCells.valueSize(); }
+    [[nodiscard]] bool yIs2D() const override { return false; }
+
+    [[nodiscard]] double xAt(qsizetype i) const override { return mX[static_cast<std::size_t>(i)]; }
+    [[nodiscard]] double yAt(qsizetype, qsizetype j) const override
+    {
+        return mY[static_cast<std::size_t>(j)];
+    }
+    [[nodiscard]] double zAt(qsizetype i, qsizetype j) const override
+    {
+        return mCells.rawData()[j * mCells.keySize() + i];
+    }
+
+    [[nodiscard]] QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    {
+        return qcp::algo2d::xRange(mX, found, sd);
+    }
+    [[nodiscard]] QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    {
+        return qcp::algo2d::yRange(mY, found, sd);
+    }
+    [[nodiscard]] QCPRange zRange(bool& found, qsizetype xBegin = 0,
+                                  qsizetype xEnd = -1) const override
+    {
+        return qcp::algo2d::zRangeOfRows(mCells.rawData(), xSize(), ySize(), found, xBegin, xEnd);
+    }
+
+    [[nodiscard]] qsizetype findXBegin(double sortKey) const override
+    {
+        return qcp::algo2d::findXBegin(mX, sortKey);
+    }
+    [[nodiscard]] qsizetype findXEnd(double sortKey) const override
+    {
+        return qcp::algo2d::findXEnd(mX, sortKey);
+    }
+
+    [[nodiscard]] const double* rawX() const override { return mX.data(); }
+    [[nodiscard]] QCPRawColumn rawY() const override { return QCPRawColumn::of(mY.data()); }
+    [[nodiscard]] const double* rawZRows() const override { return mCells.rawData(); }
+
+    [[nodiscard]] QCPRange loneColumn() const override { return mCells.keyRange(); }
+    [[nodiscard]] QCPRange loneRow() const override { return mCells.valueRange(); }
+
+private:
+    QCPColorMapData mCells;
+    std::vector<double> mX;
+    std::vector<double> mY;
+};

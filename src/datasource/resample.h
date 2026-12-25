@@ -33,7 +33,8 @@ struct ResampleCache
 // Core resampling algorithm.
 // Output grid is locked to the viewport (xRange/yRange) at pixel resolution
 // (targetWidth x targetHeight). Returns a new QCPColorMapData*. Caller owns it.
-// Returns nullptr if input is insufficient (srcCount < 2, zero target size, etc.).
+// Returns nullptr if input is insufficient (no column, a single one of unknown width, zero target
+// size, etc.).
 // If cache is non-null and the Y parameters match, reuses the cached Y axis
 // (avoids expensive pow10 recomputation on X-only pans).
 //
