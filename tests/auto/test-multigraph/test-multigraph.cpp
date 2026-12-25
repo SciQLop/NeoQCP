@@ -2733,6 +2733,46 @@ void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord()
     QCOMPARE(highestInANewFrame(mg), 4e6);
 }
 
+// Few rows need no summary, so none is asked for: the job that runs is of other rows, and is refused.
+void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn_data()
+{
+    QTest::addColumn<bool>("staged");
+    QTest::addColumn<int>("viewedRows");
+    QTest::addColumn<Edit>("edit");
+    const Edit append = [](QCPGraph* graph) { appendRamp(graph, 10); };
+    const Edit removal = [](QCPGraph* graph) { graph->removeDataAfter(1000); };
+    QTest::newRow("few viewed rows") << false << 1000 << append;
+    QTest::newRow("few viewed rows, staged") << true << 1000 << append;
+    QTest::newRow("few rows are left") << false << kBigRows << removal;
+    QTest::newRow("few rows are left, staged") << true << kBigRows << removal;
+}
+
+void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn()
+{
+    QFETCH(bool, staged);
+    QFETCH(int, viewedRows);
+    QFETCH(Edit, edit);
+    auto* mg = viewedRamp(mPlot, rampArrays(kBigRows), staged);
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    mg->setDataSource(viewOf(rampArrays(kBigRows)));
+    QVERIFY(mg->pipeline().isBusy());
+    mg->setDataSource(viewOf(rampArrays(viewedRows)));
+    const auto generation = mg->pipeline().currentGeneration();
+    firstEdit(mg, false, edit);
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->hasPendingData(), staged);
+    appendRamp(mg, 150'000);
+    gate.open();
+    QVERIFY(QTest::qWaitFor([&] { return !mg->pipeline().isBusy(); }, 10'000));
+    if (staged)
+        QVERIFY(mg->commitPendingData());
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(mg->pipeline().currentGeneration(), generation); // the rows were read at once
+}
+
 // More rows than the plot's thread reads for a job that lands, in blocks that the old summary has followed.
 void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay_data()
 {

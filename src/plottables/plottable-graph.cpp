@@ -620,7 +620,7 @@ bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
     mCopyIsOfTheViewedRows = false;
     mOwnedSource = own;
     mPipeline.replaceSource(own);
-    if (!copy.isOfASnapshot() && (editedSummary() || mPipeline.isBusy()))
+    if (!copy.isOfASnapshot() && mPipeline.hasTransform() && (editedSummary() || mPipeline.isBusy()))
         mFirstJobOnOwnRows = mPipeline.currentGeneration() + 1;
     mExport = {};
     if (mPendingSource)
@@ -642,6 +642,10 @@ std::shared_ptr<qcp::algo::RowSummary> QCPGraph::editedSummary() const
 // The old summary stays, with the line, until the job lands. A slot may delete this graph.
 void QCPGraph::replaceOldSummary()
 {
+    // Too few rows are left for a summary. Without a transform a new generation has no job, and rows that come
+    // later would wait for one: see jobIsOnItsWay().
+    if (!mPipeline.hasTransform())
+        mFirstJobOnOwnRows = 0;
     if (mFirstJobOnOwnRows > mPipeline.currentGeneration())
         mPipeline.onDataChanged();
 }

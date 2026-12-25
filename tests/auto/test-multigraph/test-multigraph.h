@@ -98,6 +98,8 @@ private slots:
     void aCopyOfAGrowableSourceGetsTheNewGapThreshold();
     void fewViewedRowsAreCopiedWithoutAWait();
     void aBigGraphThatDrawsItsRawRowsAsksForNoSummary();
+    void fewRowsThatGrowDuringAnOlderJobAreDrawn_data();
+    void fewRowsThatGrowDuringAnOlderJobAreDrawn();
     void aGraphWithoutViewedRowsCopiesNothing();
     void valuesChangedInPlaceShowAfterTheFirstEdit_data();
     void valuesChangedInPlaceShowAfterTheFirstEdit();
