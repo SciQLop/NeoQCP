@@ -122,9 +122,9 @@ QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& key
 
 /*!
   Constructs a grid of \a keySize by \a valueSize cells that holds \a cells, row by row: the cell
-  (keyIndex, valueIndex) is <tt>cells[valueIndex * keySize + keyIndex]</tt>. The numbers are shared
-  with \a cells, not copied. \a alpha holds the alpha of each in the same order, or nothing when all
-  are opaque. Another number of them is a misuse, and gives an empty grid.
+  (keyIndex, valueIndex) is <tt>cells[valueIndex * keySize + keyIndex]</tt>. The numbers are
+  copied, unless \a cells is moved in. \a alpha holds the alpha of each in the same order, or nothing
+  when all are opaque. Another number of them is a misuse, and gives an empty grid.
 */
 QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
                                  const QCPRange& valueRange, QVector<double> cells,
@@ -139,6 +139,9 @@ QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& key
     mValueSize = valueSize;
     mCells = std::move(cells);
     mAlpha = std::move(alpha);
+    // The caller may keep a pointer to the numbers and go on writing while a job reads them.
+    mCells.detach();
+    mAlpha.detach();
     recalculateDataBounds();
 }
 
@@ -558,10 +561,8 @@ void QCPColorMapData::cellToCoord(int keyIndex, int valueIndex, double* key, dou
             : (mValueRange.lower + mValueRange.upper) * 0.5;
 }
 
-// The data has no layer of its own; the map that draws it is the only thing that can schedule
-// the repaint, and its draw() re-renders the image as soon as mDataModified is set. Only the first
-// change after a draw marks: while the flag is set a repaint is already pending (joining a layer,
-// setData and this function all mark), so a cell-by-cell fill costs one mark, not one per cell.
+// Only the first change since the map took the cells asks for a repaint: while the flag is set one is
+// already pending, so a cell-by-cell fill costs one request, not one per cell.
 void QCPColorMapData::dataChanged()
 {
     if (mDataModified)

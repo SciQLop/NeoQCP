@@ -4127,6 +4127,17 @@
             </inject-code>
         </add-function>
     </value-type>
+    <value-type name="QCPColorMapFeed" default-constructor="QCPColorMapFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="setData(const QCPColorMapData&amp;)const" remove="all"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!feedGrid(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+    </value-type>
 
     <object-type name="QCPGraph" parent-management="yes">
         <!-- The bool* out-argument cannot cross as a Python pointer: the hit rows are the arguments and the

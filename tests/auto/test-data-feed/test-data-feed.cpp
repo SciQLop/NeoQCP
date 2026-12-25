@@ -2014,3 +2014,326 @@ void TestDataFeed::aHistogramFeedIsTakenOnThePlotThread()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(!feed.connected());
 }
+
+namespace
+{
+struct NamedColourMapFeedCall
+{
+    const char* name;
+    std::function<void(const QCPColorMapFeed&)> call;
+};
+
+// Each leaves the columns 0 and 1, the rows 0, 1 and 2, and z = 10 * column + row.
+const std::vector<NamedColourMapFeedCall>& colourMapFeedCalls()
+{
+    static const Points x { 0, 1 };
+    static const Points y { 0, 1, 2 };
+    static const Points z { 0, 1, 2, 10, 11, 12 };
+    static const auto source = []
+    { return std::make_unique<QCPSoADataSource2D<Points, Points, Points>>(x, y, z); };
+    static const std::vector<NamedColourMapFeedCall> calls = {
+        { "setData(rvalues)",
+          [](const QCPColorMapFeed& f)
+          { f.setData(Points(x), FloatPoints { 0, 1, 2 }, FloatPoints { 0, 1, 2, 10, 11, 12 }); } },
+        { "setData(lvalues)", [](const QCPColorMapFeed& f) { f.setData(x, y, z); } },
+        { "setData(borrowed)",
+          [](const QCPColorMapFeed& f)
+          {
+              f.setData(std::span<const double>(x), std::span<const double>(y),
+                        std::span<const double>(z));
+          } },
+        { "setData(cells)",
+          [](const QCPColorMapFeed& f)
+          {
+              f.setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2), { 0, 10, 1, 11, 2, 12 }));
+          } },
+        { "viewData(pointers)",
+          [](const QCPColorMapFeed& f)
+          { f.viewData(x.data(), 2, y.data(), 3, z.data(), 6, qcp::unowned); } },
+        { "viewData(spans)",
+          [](const QCPColorMapFeed& f)
+          {
+              f.viewData(std::span<const double>(x), std::span<const double>(y),
+                         std::span<const double>(z), qcp::unowned);
+          } },
+        { "setDataSource(shared)",
+          [](const QCPColorMapFeed& f)
+          { f.setDataSource(std::shared_ptr<QCPDataSource2D>(source())); } },
+        { "setDataSource(unique)",
+          [](const QCPColorMapFeed& f)
+          { f.setDataSource(std::unique_ptr<QCPDataSource2D>(source())); } },
+    };
+    return calls;
+}
+
+QCPColorMap* mapOfZeros(QCustomPlot& plot, int columns)
+{
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    map->setData(QCPColorMapData(columns, 2, QCPRange(0, columns - 1), QCPRange(0, 1)));
+    return map;
+}
+
+int columnsOf(const QCPColorMap* map)
+{
+    bool found = false;
+    const QCPRange keys = map->getKeyRange(found);
+    return found ? int(keys.upper) + 1 : 0;
+}
+
+QCPColorMapData gridOf(double z)
+{
+    QCPColorMapData cells(4, 4, QCPRange(0, 3), QCPRange(0, 3));
+    cells.fill(z);
+    return cells;
+}
+}
+
+void TestDataFeed::aWorkerFeedsAColourMap()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(0, 3);
+    plot.yAxis->setRange(0, 3);
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    int commits = 0;
+    connect(map, &QCPColorMap::dataCommitted, this, [&commits] { ++commits; });
+    QVERIFY(onAWorker([feed = map->feed()] { feed.setData(gridOf(7)); }));
+    QVERIFY(map->data().isEmpty()); // nothing before the event loop turns
+
+    QTRY_COMPARE(commits, 1);
+    QCOMPARE(map->pipeline().result()->dataBounds(), QCPRange(7, 7));
+    QCOMPARE(map->data()->cell(2, 2), 7.0);
+    QTest::qWait(50);
+    QCOMPARE(commits, 1);
+}
+
+void TestDataFeed::everyColourMapFeedMethodReachesIt_data()
+{
+    QTest::addColumn<int>("index");
+    int index = 0;
+    for (const NamedColourMapFeedCall& named : colourMapFeedCalls())
+        QTest::newRow(named.name) << index++;
+}
+
+void TestDataFeed::everyColourMapFeedMethodReachesIt()
+{
+    QFETCH(int, index);
+    const NamedColourMapFeedCall& named = colourMapFeedCalls().at(index);
+    QCustomPlot plot;
+    QCPColorMap* map = mapOfZeros(plot, 5);
+    plot.replot();
+    QVERIFY(onAWorker([feed = map->feed(), &named] { named.call(feed); }));
+    QCOMPARE(columnsOf(map), 5);
+    QCoreApplication::processEvents();
+    plot.replot();
+
+    QCOMPARE(columnsOf(map), 2);
+    QCOMPARE(map->dataSource().ySize(), qsizetype(3));
+    for (int column = 0; column < 2; ++column)
+        for (int row = 0; row < 3; ++row)
+            QCOMPARE(map->dataSource().zAt(column, row), 10.0 * column + row);
+}
+
+void TestDataFeed::aColourMapFeedCopiesRangesOnTheCallingThread()
+{
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    QVERIFY(onAWorker(
+        [feed = map->feed()]
+        {
+            Points x { 0, 1 }, y { 0, 1 }, z { 1, 2, 3, 4 };
+            feed.setData(std::span<double>(x), std::span<double>(y),
+                         QVector<double>(QArrayDataPointer<double>::fromRawData(z.data(), 4)));
+            for (Points* sent : { &x, &y, &z })
+                std::fill(sent->begin(), sent->end(), -1.0);
+        }));
+    QCoreApplication::processEvents();
+    QCOMPARE(map->dataSource().xAt(1), 1.0);
+    QCOMPARE(map->dataSource().yAt(0, 1), 1.0);
+    QCOMPARE(map->dataSource().zAt(1, 1), 4.0);
+}
+
+void TestDataFeed::aGridSentFromAWorkerIsASnapshot()
+{
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    std::vector<double> shown;
+    connect(map, &QCPColorMap::dataCommitted, this,
+            [&] { shown.push_back(map->pipeline().result()->dataBounds().upper); });
+    QVERIFY(onAWorker(
+        [feed = map->feed()]
+        {
+            QCPColorMapData cells = gridOf(1);
+            feed.setData(cells);
+            cells.fill(-5); // for the next frame, never sent
+        }));
+    plot.xAxis->setRange(0, 3);
+    plot.yAxis->setRange(0, 3);
+    QTRY_COMPARE(shown.size(), std::size_t(1));
+    QCOMPARE(shown.front(), 1.0);
+    QCOMPARE(map->data()->cell(3, 3), 1.0);
+}
+
+void TestDataFeed::aColourMapViewKeepsItsBufferThroughTheQueue()
+{
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    std::weak_ptr<Points> buffer;
+    QVERIFY(onAWorker(
+        [feed = map->feed(), &buffer]
+        {
+            const auto owner = std::make_shared<Points>(Points { 0, 1, 2, 3 });
+            buffer = owner;
+            const std::span<const double> numbers(*owner);
+            feed.viewData(numbers.first(2), numbers.first(2), numbers, owner);
+        }));
+    QVERIFY(!buffer.expired());
+    QCoreApplication::processEvents();
+    QCOMPARE(map->dataSource().zAt(1, 1), 3.0);
+
+    plot.removePlottable(QCPHandle<QCPPlottable>(map));
+    runDeferredDeletes();
+    QTRY_VERIFY(buffer.expired()); // a job may still read it
+}
+
+void TestDataFeed::aRemovedColourMapDisconnects_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+void TestDataFeed::aRemovedColourMapDisconnects()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPColorMap* map = plot->add<QCPColorMap>().get();
+    const QCPColorMapFeed feed = map->feed();
+    QVERIFY(feed.connected());
+    feed.setData(gridOf(1)); // still queued when the map goes
+
+    waysToLeave().at(way).leave(plot, map);
+
+    QVERIFY(!feed.connected());
+    QVERIFY(onAWorker([feed] { feed.setData(gridOf(2)); }));
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+// A data source may run code of its own when it is freed, inside the map's destructor.
+void TestDataFeed::aDeletedColourMapClosesItsFeedBeforeItsData()
+{
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    const QCPColorMapFeed feed = map->feed();
+    bool connectedWhileTheDataDied = true;
+    bool freed = false;
+    const Points numbers { 0, 1, 2, 3 };
+    const std::span<const double> all(numbers);
+    map->viewData(all.first(2), all.first(2), all,
+                  std::shared_ptr<const Points>(&numbers,
+                                                [&](const Points*)
+                                                {
+                                                    connectedWhileTheDataDied = feed.connected();
+                                                    freed = true;
+                                                }));
+    QTRY_VERIFY(!map->pipeline().isBusy());
+    // The result lands before the job that made it lets go of the data.
+    QVERIFY(QCPPipelineScheduler::sharedPool()->waitForDone(5000));
+    QVERIFY(!freed);
+    delete map;
+    QVERIFY(freed);
+    QVERIFY(!connectedWhileTheDataDied);
+}
+
+void TestDataFeed::aBurstOfGridsShowsTheLast()
+{
+    constexpr int count = 1000;
+    QCustomPlot plot;
+    plot.xAxis->setRange(0, 3);
+    plot.yAxis->setRange(0, 3);
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    int jobs = 0;
+    connect(&map->pipeline(), &QCPColormapPipeline::finished, this, [&jobs] { ++jobs; });
+    QVERIFY(onAWorker(
+        [feed = map->feed()]
+        {
+            for (int i = 1; i <= count; ++i)
+                feed.setData(gridOf(i));
+        }));
+    QTRY_VERIFY(map->pipeline().result() && map->pipeline().result()->dataBounds().upper == count);
+    QVERIFY2(jobs < count / 10, qPrintable(QString::number(jobs)));
+}
+
+void TestDataFeed::aBusySlotMayMakeTheColourMapLeave_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+void TestDataFeed::aBusySlotMayMakeTheColourMapLeave()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPColorMap* map = plot->add<QCPColorMap>().get();
+    const QCPColorMapFeed feed = map->feed();
+    int busyStarts = 0;
+    connect(map, &QCPPlottable::busyChanged, this,
+            [&]
+            {
+                ++busyStarts;
+                waysToLeave().at(way).leave(plot, map);
+            });
+    QVERIFY(onAWorker(
+        [feed]
+        {
+            for (int i = 0; i < 5; ++i)
+                feed.setData(Points { 0, 1 }, Points { 0, 1 }, Points { 0, 1, 2, 3 });
+            feed.setData(gridOf(1));
+        }));
+    QCOMPARE(busyStarts, 0);
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(busyStarts, 1);
+    QVERIFY(!feed.connected());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestDataFeed::aTakenColourMapKeepsItsFeed()
+{
+    QCustomPlot first;
+    QCustomPlot second;
+    QCPHandle<QCPColorMap> map(mapOfZeros(first, 5));
+    const QCPColorMapFeed feed = map->feed();
+    std::unique_ptr<QCPColorMap> taken = first.take(map);
+    QVERIFY(feed.connected());
+    QCPColorMap* moved = second.add(std::move(taken)).get();
+    QVERIFY(onAWorker([feed] { feed.setData(gridOf(1)); }));
+    QCoreApplication::processEvents();
+    QCOMPARE(columnsOf(moved), 4);
+}
+
+void TestDataFeed::aRefusedColourMapViewIsNamedAfterTheFeed()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPColorMap* map = mapOfZeros(plot, 2);
+    const Points buffer { 0, 1, 2, 3 };
+    map->feed().viewData(buffer.data(), 2, buffer.data(), 2, buffer.data(), -1, qcp::unowned);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find("QCPColorMapFeed::viewData") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+}
+
+void TestDataFeed::aColourMapFeedIsTakenOnThePlotThread()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+    QCPColorMapFeed feed;
+    QVERIFY(onAWorker([&] { feed = map->feed(); }));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(!feed.connected());
+}

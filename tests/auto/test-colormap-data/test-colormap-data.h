@@ -14,6 +14,8 @@ private slots:
     void aCopyRepaintsNoMap();
     void assigningToTheCellsOfAMapRepaintsIt();
     void cellsGivenToTheConstructorAreTheGrid();
+    void theCellsAreNotTheBufferOfTheCaller_data();
+    void theCellsAreNotTheBufferOfTheCaller();
     void aWrongNumberOfCellsIsAMisuse();
     void aNegativeSizeIsEmpty();
     void theHandleHasEveryCallOfTheCells();

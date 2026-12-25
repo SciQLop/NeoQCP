@@ -43,6 +43,7 @@
 
 class QCPColorScale;
 class QCPColorMapDataOps;
+class QCPColorMapFeed;
 class QCPDataSource2DOps;
 class TestColorMap;
 class TestPipeline;
@@ -92,6 +93,10 @@ public:
     void setDataSource(std::unique_ptr<QCPDataSource2D> source);
     void setDataSource(std::shared_ptr<QCPDataSource2D> source);
     [[nodiscard]] QCPDataSource2DOps dataSource() const;
+
+    //! What a worker thread sends this map's data through (see QCPColorMapFeed). Called on the
+    //! plot's thread. It is not connected when the map is already removed.
+    [[nodiscard]] QCPColorMapFeed feed();
 
     // Owning setData
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>

@@ -133,9 +133,10 @@ void TestColorMapData::assigningToTheCellsOfAMapRepaintsIt()
 void TestColorMapData::cellsGivenToTheConstructorAreTheGrid()
 {
     const CountMisuses misuses;
-    const QVector<double> numbers { 1, 2, 3, 4, std::nan(""), 6 };
-    const QCPColorMapData cells(3, 2, QCPRange(0, 2), QCPRange(0, 1), numbers);
-    QCOMPARE(cells.rawData(), numbers.constData());
+    QVector<double> numbers { 1, 2, 3, 4, std::nan(""), 6 };
+    const double* const moved = numbers.constData();
+    const QCPColorMapData cells(3, 2, QCPRange(0, 2), QCPRange(0, 1), std::move(numbers));
+    QCOMPARE(cells.rawData(), moved);
     QCOMPARE(cells.cell(2, 0), 3.0);
     QCOMPARE(cells.cell(0, 1), 4.0);
     QCOMPARE(cells.dataBounds(), QCPRange(1, 6));
@@ -182,4 +183,33 @@ void TestColorMapData::theHandleHasEveryCallOfTheCells()
     cells.cellToCoord(1, 1, &key, &value);
     QCOMPARE(key, 1.0);
     QCOMPARE(value, 1.0);
+}
+
+void TestColorMapData::theCellsAreNotTheBufferOfTheCaller_data()
+{
+    QTest::addColumn<bool>("borrowed");
+    QTest::newRow("pointer taken before") << false;
+    QTest::newRow("borrowed buffer") << true;
+}
+
+// A job may read the cells while the caller writes the next frame through its pointer.
+void TestColorMapData::theCellsAreNotTheBufferOfTheCaller()
+{
+    QFETCH(bool, borrowed);
+    std::vector<double> buffer { 1, 2 };
+    std::vector<unsigned char> alphaBuffer { 10, 20 };
+    QVector<double> numbers { 1, 2 };
+    QVector<unsigned char> alphas { 10, 20 };
+    double* z = borrowed ? buffer.data() : numbers.data();
+    unsigned char* alpha = borrowed ? alphaBuffer.data() : alphas.data();
+    if (borrowed)
+    {
+        numbers = QVector<double>(QArrayDataPointer<double>::fromRawData(z, 2));
+        alphas = QVector<unsigned char>(QArrayDataPointer<unsigned char>::fromRawData(alpha, 2));
+    }
+    const QCPColorMapData cells(2, 1, QCPRange(0, 1), QCPRange(0, 1), numbers, alphas);
+    z[1] = -1;
+    alpha[1] = 0;
+    QCOMPARE(cells.cell(1, 0), 2.0);
+    QCOMPARE(int(cells.alpha(1, 0)), 20);
 }

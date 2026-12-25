@@ -91,4 +91,20 @@ private slots:
     void aTakenHistogramKeepsItsFeed();
     void aRefusedHistogramViewIsNamedAfterTheFeed();
     void aHistogramFeedIsTakenOnThePlotThread();
+
+    void aWorkerFeedsAColourMap();
+    void everyColourMapFeedMethodReachesIt_data();
+    void everyColourMapFeedMethodReachesIt();
+    void aColourMapFeedCopiesRangesOnTheCallingThread();
+    void aGridSentFromAWorkerIsASnapshot();
+    void aColourMapViewKeepsItsBufferThroughTheQueue();
+    void aRemovedColourMapDisconnects_data();
+    void aRemovedColourMapDisconnects();
+    void aDeletedColourMapClosesItsFeedBeforeItsData();
+    void aBurstOfGridsShowsTheLast();
+    void aBusySlotMayMakeTheColourMapLeave_data();
+    void aBusySlotMayMakeTheColourMapLeave();
+    void aTakenColourMapKeepsItsFeed();
+    void aRefusedColourMapViewIsNamedAfterTheFeed();
+    void aColourMapFeedIsTakenOnThePlotThread();
 };

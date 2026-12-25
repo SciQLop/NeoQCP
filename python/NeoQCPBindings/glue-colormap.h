@@ -205,6 +205,16 @@ inline bool setGridInPlace(QCPColorMap& map, PyObject* x, PyObject* y, PyObject*
     return true;
 }
 
+// The same through a feed: the calling thread reads x and y and checks z, which is viewed as above.
+inline bool feedGrid(const QCPColorMapFeed& feed, PyObject* x, PyObject* y, PyObject* z)
+{
+    auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    feed.setDataSource(std::move(source));
+    return true;
+}
+
 // The styling a colour map takes from QCPColorMapOptions.
 inline void styleColorMap(QCPColorMap& map, const QCPColorMapOptions& options)
 {

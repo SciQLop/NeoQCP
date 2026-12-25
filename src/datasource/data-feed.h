@@ -1,4 +1,5 @@
 #pragma once
+#include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-histogram2d.h"
 #include "feed-channel.h"
@@ -257,4 +258,60 @@ private:
     friend class QCPHistogram2D;
     QCPHistogram2DFeed(std::shared_ptr<qcp::detail::FeedChannel> channel,
                        QCPHistogram2D* histogram);
+};
+
+/*!
+  The data calls of a \ref QCPColorMap, from any thread (see \ref QCPColorMap::feed). Each does what
+  the map's own method does, later, on the plot's thread. setData() also takes borrowed ranges (spans,
+  views): it copies them before it returns.
+
+  To fill a grid cell by cell, a worker makes its own \ref QCPColorMapData and sends it. That copies no
+  number: the worker's grid takes a buffer of its own when it is edited next.
+*/
+class QCP_LIB_DECL QCPColorMapFeed : public QCPDataFeed
+{
+public:
+    QCPColorMapFeed() = default;
+
+    //! The ranges are read before the call returns; a container handed over as an rvalue is moved.
+    template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
+    void setData(XC&& x, YC&& y, ZC&& z) const
+    {
+        qcp::detail::post<QCPColorMap>(
+            *this,
+            [x = qcp::detail::owned(std::forward<XC>(x)), y = qcp::detail::owned(std::forward<YC>(y)),
+             z = qcp::detail::owned(std::forward<ZC>(z))](QCPColorMap& map) mutable
+            { map.setData(std::move(x), std::move(y), std::move(z)); },
+            std::source_location::current());
+    }
+    void setData(const QCPColorMapData& cells) const;
+
+    //! The viewed buffers must stay still from this call on, until \a keeper is let go.
+    template <typename X, typename Y, typename Z>
+    void viewData(const X* x, qsizetype nx, const Y* y, qsizetype ny, const Z* z, qsizetype nz,
+                  qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPColorMap>(
+            *this,
+            [=, keeper = std::move(keeper)](QCPColorMap& map) mutable
+            { map.viewData(x, nx, y, ny, z, nz, std::move(keeper)); },
+            std::source_location::current());
+    }
+    template <typename X, typename Y, typename Z>
+    void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z,
+                  qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPColorMap>(
+            *this,
+            [x, y, z, keeper = std::move(keeper)](QCPColorMap& map) mutable
+            { map.viewData(x, y, z, std::move(keeper)); },
+            std::source_location::current());
+    }
+
+    void setDataSource(std::shared_ptr<QCPDataSource2D> source) const;
+    void setDataSource(std::unique_ptr<QCPDataSource2D> source) const;
+
+private:
+    friend class QCPColorMap;
+    QCPColorMapFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPColorMap* map);
 };

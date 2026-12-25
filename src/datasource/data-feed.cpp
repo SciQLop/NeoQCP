@@ -149,3 +149,28 @@ void QCPHistogram2DFeed::setDataSource(std::unique_ptr<QCPDataSource> source) co
 {
     setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
 }
+
+QCPColorMapFeed::QCPColorMapFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPColorMap* map)
+        : QCPDataFeed(std::move(channel), map)
+{
+}
+
+void QCPColorMapFeed::setData(const QCPColorMapData& cells) const
+{
+    qcp::detail::post<QCPColorMap>(
+        *this, [cells](QCPColorMap& map) { map.setData(cells); }, std::source_location::current());
+}
+
+void QCPColorMapFeed::setDataSource(std::shared_ptr<QCPDataSource2D> source) const
+{
+    qcp::detail::post<QCPColorMap>(
+        *this,
+        [source = std::move(source)](QCPColorMap& map) mutable
+        { map.setDataSource(std::move(source)); },
+        std::source_location::current());
+}
+
+void QCPColorMapFeed::setDataSource(std::unique_ptr<QCPDataSource2D> source) const
+{
+    setDataSource(std::shared_ptr<QCPDataSource2D>(std::move(source)));
+}

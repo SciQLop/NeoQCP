@@ -34,6 +34,7 @@
 #include <layoutelements/layoutelement-axisrect.h>
 #include <axis/axis.h>
 #include <layer.h>
+#include <datasource/data-feed.h>
 #include <datasource/grid-source-2d.h>
 #include <datasource/resample.h>
 #include <Profiling.hpp>
@@ -137,6 +138,7 @@ std::shared_ptr<const QCPDataSource2D> QCPColorMap::latestSource() const
 QCPColorMap::~QCPColorMap()
 {
     beginTeardown(this);
+    closeFeed(); // freeing the data source may run code that asks a feed
     // The data source is the part this level hands out, freed inside this body - before its own
     // members (the pipeline and the renderer) and before the base class's report: declare it gone
     // first.
@@ -344,6 +346,12 @@ QCPColorMapDataOps QCPColorMap::data() const
 {
     return QCPColorMapDataOps(const_cast<QCPColorMap*>(this),
                               [](const QCPColorMap& map) { return const_cast<QCPColorMapData*>(&map.mCells); });
+}
+
+QCPColorMapFeed QCPColorMap::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPColorMapFeed());
+    return QCPColorMapFeed(feedChannel(), this);
 }
 
 void QCPColorMap::setData(const QCPColorMapData& cells)

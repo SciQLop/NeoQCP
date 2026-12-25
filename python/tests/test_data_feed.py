@@ -1,4 +1,4 @@
-"""graph.feed() and histogram.feed(): a worker thread sends data, the plot's thread shows it. QCPGraph.addData reads
+"""graph.feed(), histogram.feed() and colormap.feed(): a worker thread sends data, the plot's thread shows it. QCPGraph.addData reads
 its arguments as the graph's feed does, so its cases are here too."""
 
 import os
@@ -678,13 +678,14 @@ def test_bad_samples_raise_in_the_worker(qapp, histogram, keys, values, error):
                                   lambda: NeoQCP.QCPGraphFeed().removeDataBefore(1.0),
                                   lambda: NeoQCP.QCPGraphFeed().removeDataAfter(1.0),
                                   lambda: NeoQCP.QCPGraphFeed().removeData(1.0, 2.0),
-                                  lambda: NeoQCP.QCPHistogram2DFeed().setData(np.arange(2.0), np.arange(2.0))])
+                                  lambda: NeoQCP.QCPHistogram2DFeed().setData(np.arange(2.0), np.arange(2.0)),
+                                  lambda: NeoQCP.QCPColorMapFeed().setData(np.arange(2.0), np.arange(2.0), np.eye(2))])
 def test_a_feed_made_without_a_plottable_reports_every_call(qapp, call):
     with pytest.warns(MisuseWarning, match="names no plottable"):
         call()
 
 
-@pytest.mark.parametrize("name", ["QCPGraphFeed", "QCPHistogram2DFeed"])
+@pytest.mark.parametrize("name", ["QCPGraphFeed", "QCPHistogram2DFeed", "QCPColorMapFeed"])
 def test_a_feed_made_without_a_plottable_is_not_connected(name):
     assert not getattr(NeoQCP, name)().connected()
 
@@ -698,6 +699,40 @@ def test_a_copied_feed_reaches_the_same_plottable_and_may_die_on_a_worker(qapp, 
     assert in_a_thread(lambda: [copy.setData(np.arange(2.0), np.arange(2.0)) for copy in copies]) is None
     assert in_a_thread(copies.clear) is None                # the calls are still queued
     run_queued_calls(qapp)
+
+
+def test_a_thread_feeds_a_colour_map(qapp, plot):
+    colormap = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.zeros((2, 2)))
+    feed = colormap.feed()
+    frame = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    assert in_a_thread(lambda: feed.setData([5.0, 9.0], [0.0, 1.0, 2.0], frame)) is None
+    assert key_span(colormap) == (0.0, 1.0)
+    run_queued_calls(qapp)
+    assert key_span(colormap) == (5.0, 9.0)
+    colormap.rescaleDataRange(True)
+    assert (colormap.dataRange().lower, colormap.dataRange().upper) == (1.0, 6.0)
+    plot.removePlottable(colormap)
+    assert not feed.connected()
+    assert in_a_thread(lambda: feed.setData([0.0, 1.0], [0.0, 1.0], np.eye(2))) is None
+
+
+@pytest.mark.parametrize("x, y, z, error", [("ab", [0.0], [1.0], TypeError), ([0.0, 1.0], [0.0, 1.0], np.zeros((2, 3)), ValueError),
+                                            ([0.0, 1.0], [0.0, 1.0], [], ValueError)])
+def test_a_bad_grid_raises_in_the_worker(qapp, plot, x, y, z, error):
+    colormap = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.zeros((2, 2)))
+    feed = colormap.feed()
+    assert isinstance(in_a_thread(lambda: feed.setData(x, y, z)), error)
+    run_queued_calls(qapp)
+    assert key_span(colormap) == (0.0, 1.0)
+
+
+def test_empty_arrays_from_a_thread_clear_the_map(qapp, plot):
+    colormap = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.zeros((2, 2)))
+    feed = colormap.feed()
+    assert in_a_thread(lambda: feed.setData([], [], [])) is None
+    run_queued_calls(qapp)
+    colormap.keyAxis().setRange(NeoQCP.QCPRange(3.0, 4.0))
+    assert key_span(colormap) == (3.0, 4.0)                 # nothing left to fit
 
 
 def run_script(script, timeout, *args):
