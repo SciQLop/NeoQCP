@@ -46,6 +46,16 @@ namespace qcp::detail
 //! For an append of \a rows that a feed's channel runs: whether it must wait for a worker's copy, because
 //! \a graph would have to move too many rows. Then the channel is held, and the call runs again later.
 [[nodiscard]] QCP_LIB_DECL bool waitForRoom(QCPGraph& graph, qsizetype rows);
+
+//! For the bindings, whose graphs often view arrays of the caller: an edit needs rows that the graph owns.
+//! Before an edit that a feed's channel runs, an append of \a rows or a removal (0). Whether it must wait
+//! until a worker has copied the viewed rows and the graph has taken the copy over: then the channel is
+//! held, and the call runs again later. False for rows so few that ownRowsNow() copies them at once.
+[[nodiscard]] QCP_LIB_DECL bool waitForOwnRows(QCPGraph& graph, qsizetype rows);
+//! The same without a wait: the copy is made here. False, and nothing changes, when there is none: the
+//! viewed keys are not sorted or not finite any more, or there is no memory. True for a graph that
+//! needs no copy, or refuses edits.
+[[nodiscard]] QCP_LIB_DECL bool ownRowsNow(QCPGraph& graph, qsizetype rows);
 } // namespace qcp::detail
 
 class QCP_LIB_DECL QCPGraph : public QCPLine, public QCPPlottableInterface1D
@@ -380,6 +390,8 @@ protected:
 
     friend class QCPFillBetween;
     friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
+    friend bool qcp::detail::waitForOwnRows(QCPGraph& graph, qsizetype rows);
+    friend bool qcp::detail::ownRowsNow(QCPGraph& graph, qsizetype rows);
     friend class TestMultiGraph;
     friend class TestPipeline;
     friend class TestDataSwap;
@@ -498,11 +510,11 @@ protected:
     //! runs already. The graph goes on with the rows it has. \a waiting rows wait for the room.
     void startRoomCopy(qsizetype waiting = 0);
     //! The copy is ready, or it failed: the owned source moves to it if it still has the rows that
-    //! were copied.
+    //! were copied, or the graph takes it over if it still views them.
     void roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy);
     bool mRoomCopyRuns = false;
-    //! No memory for the last copy. A feed's append then copies the rows itself, as a direct one: a wait
-    //! for another copy might never end.
+    //! The last copy failed. A feed's edit then copies the rows itself, as a direct one: a wait for
+    //! another copy might never end.
     bool mRoomCopyFailed = false;
     //! See qcp::detail::waitForRoom().
     [[nodiscard]] bool waitForRoom(qsizetype rows);
@@ -617,6 +629,23 @@ protected:
     [[nodiscard]] bool isDataRow(qsizetype index) const;
 
 private:
+    // An edit of rows that the graph views, in an array of the caller. It needs a copy with room, which
+    // the graph then takes over: the same rows, so all that was made of them stays.
+    [[nodiscard]] const std::shared_ptr<QCPMultiDataSource>& editedSource() const
+    {
+        return mPendingSource ? mPendingSource : mDataSource;
+    }
+    //! Whether an edit would find rows, but none that the graph owns. Not for a graph that refuses edits.
+    [[nodiscard]] bool viewsItsRows() const;
+    [[nodiscard]] bool waitForOwnRows(qsizetype rows); // see qcp::detail::waitForOwnRows()
+    [[nodiscard]] bool ownRowsNow(qsizetype rows); // see qcp::detail::ownRowsNow()
+    //! False, and nothing changes, when \a copy was not made.
+    [[nodiscard]] bool takeOver(QCPGrowableMultiDataSource::RoomCopy& copy);
+    void makeOnAWorker(QCPGrowableMultiDataSource::RoomCopy toMake);
+    void holdFeed();
+    //! The copy that runs is of the rows the graph views, and these are still the ones an edit applies to.
+    bool mCopyIsOfTheViewedRows = false;
+
     // A stream: rows appended to the owned source, or removed at its front. The summary is brought up
     // to date with the source, whatever a job has missed: its row numbers say which rows it knows.
     // Jobs asked for the same rows, streamed since or not, have at least the accepted generation.

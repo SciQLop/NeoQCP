@@ -32,7 +32,7 @@ qcp::detail::RowsHeld qcp::detail::rowsHeldBy(const QCPMultiDataSource* source)
 {
     if (const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(source))
         return { growable->firstRowNumber(), growable->size() };
-    return {};
+    return { 0, source ? source->size() : 0 };
 }
 
 void qcp::detail::warnOfFailedWork(const char* error)

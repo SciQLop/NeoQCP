@@ -53,8 +53,8 @@ struct RowsHeld
     bool operator==(const RowsHeld&) const = default;
 };
 
-//! None for a source that does not number its rows. Pointers, not a template: a template would take
-//! a class derived from QCPMultiDataSource for itself.
+//! The rows of a source that does not number them start at 0. None for other data. Pointers, not a
+//! template: a template would take a class derived from QCPMultiDataSource for itself.
 [[nodiscard]] inline RowsHeld rowsHeldBy(const void*) { return {}; }
 [[nodiscard]] QCP_LIB_DECL RowsHeld rowsHeldBy(const QCPMultiDataSource* source);
 
@@ -271,6 +271,15 @@ public:
         }
         if (mTransform)
             onDataChanged();
+    }
+
+    //! The same rows in another place: a job that runs, and what the ended ones gave, stay good. Later
+    //! jobs read \a sameRows. A pipeline without a source stays without.
+    void replaceSource(std::shared_ptr<const In> sameRows)
+    {
+        QMutexLocker lock(&mMutex);
+        if (mSource)
+            mSource.swap(sameRows); // the old one goes with the argument, after the lock
     }
 
     //! The viewport of the latest job that ended, or of a later synchronous run that worked:

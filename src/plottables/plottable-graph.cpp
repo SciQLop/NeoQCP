@@ -152,6 +152,7 @@ void QCPGraph::retireParts()
 {
     mViewportDebounce.stop();
     mPipeline.retire();
+    mCopyIsOfTheViewedRows = false; // it still runs, and is dropped when it ends
     QCPPlottable::retireParts();
 }
 
@@ -374,6 +375,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
     // so a slot may delete it.
     const QCPEmissionScope scope;
     mRoomCopyFailed = false;
+    mCopyIsOfTheViewedRows = false;
     endWaitForRoom();
     // Keep the displayed geometry (and its GPU translation) alive while the
     // replacement is prepared; the plot commits it in one debounced swap.
@@ -513,35 +515,122 @@ bool QCPGraph::editOwnedSource(
 
 void QCPGraph::startRoomCopy(qsizetype waiting)
 {
-    if (!mOwnedSource || mRoomCopyRuns)
-        return;
-    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(mOwnedSource->roomCopy(waiting));
+    if (mOwnedSource && !mRoomCopyRuns)
+        makeOnAWorker(mOwnedSource->roomCopy(waiting));
+}
+
+void QCPGraph::makeOnAWorker(QCPGrowableMultiDataSource::RoomCopy toMake)
+{
+    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(std::move(toMake));
     mPipeline.runOnPool([copy] { copy->make(); },
                         [this, copy]() mutable { roomCopyEnded(std::move(copy)); });
     mRoomCopyRuns = true; // not before: an append would wait for a copy that could not be started
 }
 
+// Whichever rows are not used any more die with the copy. Freeing many takes time, and freeing an array
+// of Python's takes its lock.
+static void freeOnAWorker(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
+{
+    QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
+}
+
 void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
 {
+    const QCPEmissionScope scope; // a take-over signals, and a slot may delete this graph
     mRoomCopyRuns = false;
-    // Else the graph has other rows by now: the copy, or its failure, says nothing about them.
-    if (mOwnedSource && mOwnedSource->isCopiedBy(*copy))
+    // Neither holds when the graph has other rows by now: the copy, or its failure, says nothing about them.
+    if (std::exchange(mCopyIsOfTheViewedRows, false))
+        mRoomCopyFailed = !takeOver(*copy);
+    else if (mOwnedSource && mOwnedSource->isCopiedBy(*copy))
         mRoomCopyFailed = !mOwnedSource->adopt(*copy);
     endWaitForRoom();
-    // Whichever buffer is not used any more dies with the copy, and freeing a big one takes time.
-    QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
+    freeOnAWorker(std::move(copy));
 }
 
 bool QCPGraph::waitForRoom(qsizetype rows)
 {
-    const auto& edited = mPendingSource ? mPendingSource : mDataSource;
-    const bool appendsToOwnRows = mOwnedSource && edited == mOwnedSource;
+    const bool appendsToOwnRows = mOwnedSource && editedSource() == mOwnedSource;
     if (!appendsToOwnRows || !mOwnedSource->needsRoomFirst(rows) || mRoomCopyFailed)
         return false;
     startRoomCopy(rows); // first: when it throws, nothing waits
+    holdFeed();
+    return true;
+}
+
+void QCPGraph::holdFeed()
+{
     feedChannel()->hold();
     mFeedWaitsForRoom = true;
+}
+
+bool QCPGraph::viewsItsRows() const
+{
+    return acceptsAppend() && editedSource() && editedSource() != mOwnedSource;
+}
+
+bool QCPGraph::waitForOwnRows(qsizetype rows)
+{
+    if (!viewsItsRows() || mRoomCopyFailed)
+        return false;
+    const auto& viewed = editedSource();
+    if (QCPGrowableMultiDataSource::movesOnTheSpot(viewed->size(), viewed->columnCount()))
+        return false;
+    // A copy that runs already is of these rows, or of earlier ones: then this call asks again after it.
+    if (!mRoomCopyRuns)
+    {
+        makeOnAWorker(QCPGrowableMultiDataSource::roomCopyOf(
+            qcp::detail::sourceForJob(std::shared_ptr<const QCPMultiDataSource>(viewed)), rows));
+        mCopyIsOfTheViewedRows = true;
+    }
+    holdFeed();
     return true;
+}
+
+bool QCPGraph::ownRowsNow(qsizetype rows)
+{
+    if (!viewsItsRows())
+        return true;
+    if (mRoomCopyFailed)
+        return false;
+    const QCPEmissionScope scope; // the take-over signals, and a slot may delete this graph
+    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(QCPGrowableMultiDataSource::roomCopyOf(
+        qcp::detail::sourceForJob(std::shared_ptr<const QCPMultiDataSource>(editedSource())), rows));
+    const bool isOwned = qcp::detail::succeeds([&] { copy->make(); }) && takeOver(*copy);
+    mRoomCopyFailed = !isOwned;
+    if (isOwned)
+        endWaitForRoom();
+    freeOnAWorker(std::move(copy));
+    return isOwned;
+}
+
+// The summary, the bins, the colours, the selection and a job that runs are of the same rows: they stay.
+bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
+{
+    auto own = copy.takeSource();
+    if (!own)
+        return false;
+    own->setGapThreshold(mGapThreshold); // it may have changed since the copy was asked for
+    mCopyIsOfTheViewedRows = false;
+    mOwnedSource = own;
+    mPipeline.replaceSource(own);
+    if (mPendingSource)
+        mPendingSource = std::move(own); // its commit will signal
+    else
+    {
+        mDataSource = std::move(own);
+        emitDataCommitted();
+    }
+    return true;
+}
+
+bool qcp::detail::waitForOwnRows(QCPGraph& graph, qsizetype rows)
+{
+    return graph.waitForOwnRows(rows);
+}
+
+bool qcp::detail::ownRowsNow(QCPGraph& graph, qsizetype rows)
+{
+    return graph.ownRowsNow(rows);
 }
 
 bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows)
@@ -930,7 +1019,7 @@ QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() con
 {
     return QCPMultiDataSourceOps<const QCPMultiDataSource>(
         const_cast<QCPGraph*>(this), [](const QCPGraph& graph) -> const QCPMultiDataSource* {
-            return graph.mPendingSource ? graph.mPendingSource.get() : graph.mDataSource.get();
+            return graph.editedSource().get();
         });
 }
 
@@ -1019,6 +1108,7 @@ void QCPGraph::dataChanged()
 {
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
+    mCopyIsOfTheViewedRows = false; // the viewed rows may be others now
     const bool rawRowsWereShown = drawsRawRows();
     // Once per frame: each of many inserts in a turn would read all the rows again.
     const bool ownsTheShownRows = mOwnedSource && mOwnedSource == mDataSource; // else they may be staged

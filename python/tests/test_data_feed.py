@@ -220,6 +220,137 @@ def test_a_slot_acts_while_the_first_append_waits(qapp, plot, recwarn, edit, cou
     assert [graph.componentValueAt(0, i) for i in range(count - 5, count)] == last_values
 
 
+def wait_until(qapp, done):
+    deadline = time.monotonic() + 30
+    while not done() and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.001)                                   # a worker that frees an array needs the GIL
+    assert done()
+
+
+def viewed_line(qapp, plot, rows):
+    """A graph drawn from its summary, on screen with every row, that views one array for its keys and values."""
+    numbers = np.arange(float(rows))
+    graph = plot.axisRect().line(numbers, numbers)
+    wait_until(qapp, lambda: not graph.busy())
+    plot.rescaleAxes()
+    plot.replot(QCustomPlot.rpImmediateRefresh)
+    return graph
+
+
+# Of a graph of so many rows. None of them reaches a row far from the ends.
+FIRST_EDITS = pytest.mark.parametrize("edit", [
+    lambda target, rows: target.addData(np.array([float(rows)]), np.array([7.0])),
+    lambda target, rows: target.removeDataBefore(10.0),
+    lambda target, rows: target.removeDataAfter(rows - 10.0),
+    lambda target, rows: target.removeData(rows - 20.0, rows - 10.0)],
+    ids=["addData", "removeDataBefore", "removeDataAfter", "removeData"])
+
+
+@FIRST_EDITS
+def test_the_first_append_copies_nothing_on_the_plots_thread(qapp, plot, edit):
+    rows = 3_000_000
+
+    def longest_pass():
+        graph = viewed_line(qapp, plot, rows)
+        edit(graph.feed(), rows)
+        longest, last = 0.0, time.perf_counter()
+        while graph.dataCount() == rows:
+            qapp.processEvents()
+            now = time.perf_counter()
+            longest, last = max(longest, now - last), now
+        plot.removePlottable(graph)
+        return longest
+
+    graph = viewed_line(qapp, plot, rows)
+    start = time.perf_counter()
+    graph.addData(np.array([float(rows)]), np.array([7.0]))
+    one_copy = time.perf_counter() - start
+    plot.removePlottable(graph)
+    passes = [longest_pass() for _ in range(3)]             # a busy machine may stop any one of them
+    assert min(passes) < one_copy / 3, (passes, one_copy)
+
+
+@FIRST_EDITS
+def test_the_line_stays_while_the_graph_takes_over_its_rows(qapp, plot, edit):
+    rows = 1_000_000
+    graph = viewed_line(qapp, plot, rows)
+    assert graph.canProduceContent()
+    edit(graph.feed(), rows)
+    has_a_line = []
+
+    def look():
+        qapp.processEvents()
+        plot.replot(QCustomPlot.rpImmediateRefresh)
+        has_a_line.append(graph.canProduceContent())
+
+    while graph.dataCount() == rows:
+        look()
+    for _ in range(20):
+        look()
+    assert all(has_a_line), has_a_line.count(False)
+
+
+@FIRST_EDITS
+@pytest.mark.parametrize("through_the_feed", [False, True], ids=["graph", "feed"])
+@pytest.mark.parametrize("rows", [1000, 300_000])
+def test_a_viewed_array_is_freed_on_a_worker(qapp, plot, edit, through_the_feed, rows):
+    freeing_threads = []
+    numbers = np.arange(float(rows))
+    weakref.finalize(numbers, lambda: freeing_threads.append(threading.get_ident()))
+    graph = plot.axisRect().line(numbers, numbers)
+    del numbers
+    wait_until(qapp, lambda: not graph.busy())
+    assert not freeing_threads
+    edit(graph.feed() if through_the_feed else graph, rows)
+    wait_until(qapp, lambda: freeing_threads and graph.dataCount() != rows)
+    assert freeing_threads != [threading.get_ident()]
+
+
+@pytest.mark.parametrize("through_the_feed", [False, True], ids=["graph", "feed"])
+@pytest.mark.parametrize("rows", [1000, 300_000])
+@pytest.mark.parametrize("key_type, value_type", [(np.float32, np.int64), (np.int32, np.float32), (np.float64, np.uint8)])
+def test_a_viewed_array_of_any_type_is_taken_over(qapp, plot, through_the_feed, rows, key_type, value_type):
+    keys = np.arange(rows).astype(key_type)
+    values = np.asfortranarray(np.stack([np.arange(rows) % 251, np.arange(rows) % 7], axis=1).astype(value_type))
+    graph = plot.axisRect().line(keys, values)
+    (graph.feed() if through_the_feed else graph).addData(float(rows), [-1.0, -2.0])
+    wait_until(qapp, lambda: graph.dataCount() == rows + 1)
+    for row in [0, 1, rows // 2, rows - 1]:
+        assert [graph.componentValueAt(c, row) for c in range(2)] == [row % 251, row % 7]
+        assert graph.dataMainKey(row) == row
+    assert [graph.componentValueAt(c, rows) for c in range(2)] == [-1.0, -2.0]
+
+
+# The graph trusts a viewed array to stay sorted. One that did not is copied and sorted, as setData() does.
+@pytest.mark.parametrize("through_the_feed", [False, True], ids=["graph", "feed"])
+@pytest.mark.parametrize("rows", [1000, 300_000])
+def test_a_viewed_array_that_lost_its_order_is_sorted(qapp, plot, recwarn, through_the_feed, rows):
+    keys, values = np.arange(float(rows)), np.arange(float(rows))
+    graph = plot.axisRect().line(keys, values)
+    keys[[0, 1]] = keys[[1, 0]]
+    target = graph.feed() if through_the_feed else graph
+    target.addData(float(rows), -1.0)
+    target.addData(float(rows), -2.0)                       # a call behind the one that waited
+    wait_until(qapp, lambda: graph.dataCount() == rows + 2)
+    assert [graph.componentValueAt(0, i) for i in (0, 1, 2, rows - 1)] == [1.0, 0.0, 2.0, rows - 1.0]
+    assert sorted(graph.componentValueAt(0, i) for i in (rows, rows + 1)) == [-2.0, -1.0]
+    assert not recwarn
+
+
+@pytest.mark.parametrize("rows", [1000, 300_000])
+def test_a_viewed_array_that_got_a_nan_key_refuses_the_edit_only(qapp, plot, rows):
+    keys = np.arange(float(rows))
+    graph = plot.axisRect().line(keys, keys.copy())
+    keys[3] = np.nan
+    feed = graph.feed()
+    feed.addData(float(rows), -1.0)
+    feed.setData(np.arange(2.0), np.arange(2.0))
+    with pytest.warns(MisuseWarning):
+        wait_until(qapp, lambda: graph.dataCount() == 2)
+    assert rows_of(graph) == [[0.0], [1.0]]
+
+
 def test_unsorted_keys_are_copied_and_sorted(qapp, graph):
     feed = graph.feed()
     assert in_a_thread(lambda: feed.setData(np.array([2.0, 0.0, 1.0]), np.array([20.0, 0.0, 10.0]))) is None

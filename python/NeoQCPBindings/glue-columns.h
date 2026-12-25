@@ -203,30 +203,33 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
     graph.setData(asDoubles(keys.numbers), copiesOf(columns));
 }
 
-// A graph whose data is a view of a caller's array cannot grow. Its first append or removal copies the rows
-// into the graph's own data, which the edit then changes. A graph that already owns its data is left as it
-// is. The copy is taken from the source the edit applies to: a staged swap's data, not the displayed one.
-// A waterfall graph refuses appends and has nothing to copy: its edit is left to that refusal.
-inline void ownDataForAppend(QCPGraph& graph)
+// Copies the rows an edit applies to, a staged swap's or the displayed ones, into data the graph owns. setData()
+// sorts the keys, or refuses them with a warning.
+inline void setCopyOfEditedRows(QCPGraph& graph)
 {
-    // From another thread the data source belongs to the GUI thread's deferred swap: leave it alone, and the
-    // edit that follows reports the refusal.
-    if (!qcp::onObjectThread(graph) || dynamic_cast<QCPWaterfallGraph*>(&graph))
-        return;
     const auto edited = graph.editedDataSource();
-    if (!edited.get() || dynamic_cast<const QCPGrowableMultiDataSource*>(edited.get()))
-        return;
     std::vector<double> keys;
     keys.reserve(static_cast<std::size_t>(edited.size()));
     std::vector<std::vector<double>> columns(static_cast<std::size_t>(edited.columnCount()));
     for (auto& column : columns)
         column.reserve(static_cast<std::size_t>(edited.size()));
-    for (int i = 0; i < edited.size(); ++i) {
+    for (qsizetype i = 0; i < edited.size(); ++i) {
         keys.push_back(edited.keyAt(i));
         for (std::size_t c = 0; c < columns.size(); ++c)
             columns[c].push_back(edited.valueAt(static_cast<int>(c), i));
     }
     graph.setData(std::move(keys), std::move(columns));
+}
+
+// A graph whose data is a view of a caller's array cannot grow. Its first edit, an append of \a rows or a
+// removal (0), copies the viewed rows into the graph's own data, which the edit then changes. A caller who has
+// changed the keys in place since setData() may have left them unsorted: then the copy is new data.
+inline void ownDataForEdit(QCPGraph& graph, qsizetype rows)
+{
+    // From another thread the data belongs to the GUI thread: leave it alone, and the edit that follows reports
+    // the refusal.
+    if (qcp::onObjectThread(graph) && !qcp::detail::ownRowsNow(graph, rows))
+        setCopyOfEditedRows(graph);
 }
 
 // A sequence of columns, [[...], [...]]: neither an array nor a string, and its first entry is a sequence.
@@ -284,33 +287,30 @@ inline bool feedData(const QCPGraphFeed& feed, PyObject* keys, PyObject* values)
     return true;
 }
 
-// Applies \a edit, an append or a removal, after the copy of a viewed array it needs. The scope holds the
-// signals of that copy back until the edit is done: a slot may delete the graph.
+// Applies \a edit, an append of \a rows or a removal (0), after the copy of a viewed array it needs. The scope
+// holds the signals of that copy back until the edit is done: a slot may delete the graph.
 template <typename Edit>
-void editOwnData(QCPGraph& graph, const Edit& edit)
+void editOwnData(QCPGraph& graph, qsizetype rows, const Edit& edit)
 {
     const QCPEmissionScope scope;
-    ownDataForAppend(graph);
+    ownDataForEdit(graph, rows);
     edit(graph);
 }
 
+// The same through a feed. A big viewed array is copied by a worker, and an append then waits for room as any
+// append of a feed: the call runs again after each wait.
 template <typename Edit>
-void feedEdit(const QCPGraphFeed& feed, Edit edit, std::source_location where)
+void feedEdit(const QCPGraphFeed& feed, qsizetype rows, Edit edit, std::source_location where)
 {
     qcp::detail::post<QCPGraph>(
-        feed, [edit = std::move(edit)](QCPGraph& graph) { editOwnData(graph, edit); }, where);
-}
-
-// As feedEdit(), for an append of \a rows, which waits for room as any append of a feed. Asked after the copy of
-// a viewed array: the graph's own data has no room right after it.
-template <typename Edit>
-void feedAppend(const QCPGraphFeed& feed, qsizetype rows, Edit edit, std::source_location where)
-{
-    feedEdit(
         feed,
         [rows, edit = std::move(edit)](QCPGraph& graph) {
-            if (!qcp::detail::waitForRoom(graph, rows))
-                edit(graph);
+            if (qcp::detail::waitForOwnRows(graph, rows))
+                return;
+            editOwnData(graph, rows, [&](QCPGraph& own) {
+                if (!qcp::detail::waitForRoom(own, rows))
+                    edit(own);
+            });
         },
         where);
 }
