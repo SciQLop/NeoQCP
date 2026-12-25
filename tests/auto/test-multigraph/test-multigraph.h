@@ -100,6 +100,8 @@ private slots:
     void aBigGraphThatDrawsItsRawRowsAsksForNoSummary();
     void fewRowsThatGrowDuringAnOlderJobAreDrawn_data();
     void fewRowsThatGrowDuringAnOlderJobAreDrawn();
+    void anExportUsesTheSummaryOfNewerRows_data();
+    void anExportUsesTheSummaryOfNewerRows();
     void aGraphWithoutViewedRowsCopiesNothing();
     void valuesChangedInPlaceShowAfterTheFirstEdit_data();
     void valuesChangedInPlaceShowAfterTheFirstEdit();

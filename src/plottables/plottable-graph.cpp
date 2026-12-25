@@ -376,6 +376,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
     const QCPEmissionScope scope;
     mRoomCopyFailed = false;
     mCopyIsOfTheViewedRows = false;
+    mFirstJobOnOwnRows = 0; // the old summary goes with its rows
     endWaitForRoom();
     // Keep the displayed geometry (and its GPU translation) alive while the
     // replacement is prepared; the plot commits it in one debounced swap.
@@ -1198,6 +1199,7 @@ void QCPGraph::dataChanged()
 void QCPGraph::summariseTheRawRows()
 {
     mAcceptedGeneration = mPipeline.currentGeneration() + 1; // a job on its way has read other rows
+    mFirstJobOnOwnRows = 0; // the old summary is gone
     const QPointer<QCPGraph> alive(this);
     followShownRows(summaryToFill());
     if (alive) // a busyChanged slot may have deleted this graph

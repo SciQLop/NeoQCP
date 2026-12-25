@@ -2773,6 +2773,48 @@ void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn()
     QCOMPARE(mg->pipeline().currentGeneration(), generation); // the rows were read at once
 }
 
+// The summary that was to be replaced is gone, and with it the reason not to trust the present one.
+void TestMultiGraph::anExportUsesTheSummaryOfNewerRows_data()
+{
+    QTest::addColumn<bool>("staged");
+    QTest::addColumn<Edit>("change");
+    const Edit newData = [](QCPGraph* graph)
+    {
+        const auto arrays = rampArrays(1000);
+        graph->setData(arrays->keys, arrays->values);
+        appendRamp(graph, kResampledRows);
+    };
+    QTest::newRow("new data") << false << newData;
+    QTest::newRow("new data, staged") << true << newData;
+    QTest::newRow("a row in the middle, read at once") << false << Edit([](QCPGraph* graph)
+    {
+        QVERIFY(graph->drawnDataSource().get() == graph->dataSource().get()); // the raw rows are drawn
+        graph->addData(5.5, 1.0);
+    });
+}
+
+void TestMultiGraph::anExportUsesTheSummaryOfNewerRows()
+{
+    QFETCH(bool, staged);
+    QFETCH(Edit, change);
+    auto* mg = viewedRamp(mPlot, rampArrays(kResampledRows), staged);
+    QVERIFY(mg);
+    show(mPlot, 100); // few rows are in view
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    firstEdit(mg, false, [](QCPGraph* graph) { appendRamp(graph, 10); });
+    QVERIFY(mg->pipeline().isBusy());
+    change(mg);
+    gate.open();
+    QVERIFY(QTest::qWaitFor([&] { return !mg->pipeline().isBusy(); }, 10'000));
+    if (staged)
+        QVERIFY(mg->commitPendingData());
+    QCOMPARE(staleness(mg), QString());
+    const auto exported = mg->drawnSource(true);
+    QVERIFY(exported);
+    QVERIFY(!mg->mExport.summary);
+}
+
 // More rows than the plot's thread reads for a job that lands, in blocks that the old summary has followed.
 void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay_data()
 {
