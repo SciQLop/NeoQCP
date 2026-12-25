@@ -50,6 +50,9 @@ public:
         //! taken already: rows that two can see are copied again by the first removal.
         [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> takeSource();
 
+        //! Else somebody may change the copied rows in place, and may have done so before the copy.
+        [[nodiscard]] bool isOfASnapshot() const { return mGrowable != nullptr; }
+
     private:
         friend class QCPGrowableMultiDataSource;
         RoomCopy(std::shared_ptr<const QCPMultiDataSource> rows, qsizetype capacity, bool areViewed)

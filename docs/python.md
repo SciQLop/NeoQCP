@@ -95,9 +95,16 @@ big-endian, or an axis that is unsorted or has a non-finite entry).
 A view keeps the array alive for as long as the plot's data source needs it, so you may drop your reference.
 While the plot shows an `array.array` or a `bytearray`, it cannot grow: `append` raises `BufferError`.
 
-A graph shows your array, not a copy: change values in place and the next replot draws them. The keys were checked
-once, when the graph was made. Break them in place (unsorted, or a `nan`) and what is drawn is undefined, but the
-program does not crash. Pass a new array to `setData` instead.
+A graph reads your array, not a copy, but it cannot see that you changed values in place. `replot()` draws the line it
+has, with the old values. To show the new ones, call `setData` again. Until then a zoom may show some of them: a graph
+reads the array when it draws few rows, and a summary of the rows when it draws many (from 100 000 values on, rows ×
+columns).
+
+After the first `addData` or `removeData`, the graph has its own copy, with the values your array had then. Later
+changes to the array do not show. Through a feed, do not write to the array from that call on: a worker may be copying it.
+
+The keys were checked once, when the graph was made. Break them in place (unsorted, or a `nan`) and what is drawn is
+undefined, but the program does not crash. Pass a new array to `setData` instead.
 
 Do not change in place an array you handed to a feed: see [Data from a worker thread](#data-from-a-worker-thread).
 

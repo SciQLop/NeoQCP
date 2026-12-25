@@ -308,6 +308,33 @@ def test_the_line_stays_while_the_graph_takes_over_its_rows(qapp, plot, edit):
     assert all(looks), (looks.count(False), len(looks))
 
 
+# The line is a step from 0 to 0.8 at the middle row. The view holds rows before it, until they are changed.
+@FIRST_EDITS
+@pytest.mark.parametrize("through_the_feed", [False, True], ids=["graph", "feed"])
+@pytest.mark.parametrize("changed", ["values", "keys"])
+def test_what_changed_in_place_shows_after_the_first_edit(qapp, plot, edit, through_the_feed, changed):
+    rows = 300_000
+    keys = np.arange(float(rows))
+    values = np.where(keys < rows / 2, 0.0, 0.8)
+    graph = plot.axisRect().line(keys, values)
+    graph.setPen(QColor("red"))
+    wait_until(qapp, lambda: not graph.busy())
+    plot.xAxis.setRange(0.3 * rows, 0.45 * rows)
+    plot.yAxis.setRange(-1.0, 1.0)
+
+    def is_high():
+        return has_red(plot.toPixmap(200, 150).toImage().copy(0, 0, 200, 50))
+
+    assert not is_high()
+    if changed == "values":
+        values[:] = 0.8
+    else:
+        keys[:] = np.interp(keys, [0.0, rows / 2, rows], [0.0, rows / 4, rows])
+    edit(graph.feed() if through_the_feed else graph, rows)
+    wait_until(qapp, lambda: graph.dataCount() != rows and not graph.busy())
+    assert is_high()
+
+
 @FIRST_EDITS
 @pytest.mark.parametrize("through_the_feed", [False, True], ids=["graph", "feed"])
 @pytest.mark.parametrize("rows", [1000, 300_000])

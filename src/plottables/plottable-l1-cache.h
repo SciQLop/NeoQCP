@@ -44,6 +44,14 @@ inline void catchUp(algo::RowSummary& summary, const QCPGrowableMultiDataSource&
                         canRead(missed) ? missed : canRead(missedBefore) ? missedBefore : 0);
 }
 
+//! Reads the rows of \a source that \a summary has not and \a other has, however many: \a other has followed
+//! them in small parts. Both have the same first row, as after catchUp().
+inline void catchUpWith(const algo::RowSummary& other, algo::RowSummary& summary,
+                        const QCPGrowableMultiDataSource& source)
+{
+    algo::updateSummary(summary, source, 0, std::max<qsizetype>(other.rowCount - summary.rowCount, 0));
+}
+
 //! Catches up with \a source and says whether a job should make a new summary.
 [[nodiscard]] inline StreamedSummary followStream(std::shared_ptr<algo::RowSummary> summary,
                                                   const QCPGrowableMultiDataSource& source,

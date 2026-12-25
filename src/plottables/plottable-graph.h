@@ -646,6 +646,14 @@ private:
     //! The copy that runs is of the rows the graph views, and these are still the ones an edit applies to.
     bool mCopyIsOfTheViewedRows = false;
 
+    //! The caller may have changed the viewed values since a job read them. The first job that has read the
+    //! graph's own ones for sure has this generation; 0 once a job of it, or a later one, has landed.
+    uint64_t mFirstJobOnOwnRows = 0;
+    void replaceOldSummary();
+    void replaceOldSummaryLater();
+    void dropOldSummary(qcp::algo::RowSummary* made);
+    //! The present summary of the source an edit applies to, or null.
+    [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> editedSummary() const;
     // A stream: rows appended to the owned source, or removed at its front. The summary is brought up
     // to date with the source, whatever a job has missed: its row numbers say which rows it knows.
     // Jobs asked for the same rows, streamed since or not, have at least the accepted generation.
@@ -661,7 +669,7 @@ private:
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryToFill() const;
     void requestSummary(uint64_t acceptedGeneration);
     [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
-    //! Whether the summary has every displayed row, with its number when the colours need it.
+    //! Whether the summary has every displayed row as it is now, with its number when the colours need it.
     [[nodiscard]] bool summaryIsComplete() const;
     //! Whether the last frame, or the last read of drawnDataSource(), took the raw rows. False once
     //! something else is drawn, before a frame has done so.

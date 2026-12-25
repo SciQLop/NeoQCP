@@ -79,10 +79,19 @@ Internal functions of `QCPGraph`, reached from the bindings through `qcp::detail
 Only the Python bindings call them: every append and removal of a Python feed asks the first, every append and removal of a Python graph the second. In C++, an
 edit of viewed data stays refused, through a feed too.
 
-Taking over replaces the source and nothing else. The rows are the same, so these stay: the summary, the bins, the colour values, the selection, the
-generation, and a job that runs on the viewed rows, whose result is still good, also when it gives no summary: what a job says it has read is the
-number of rows for every source, not only for a growable one. The new source gets the gap threshold that the graph has at that moment. The pipeline gets the new source without a new
-request. `dataCommitted` is emitted, once, as for every source that is installed, before the edit that waited for it.
+Taking over replaces the source. The rows are the same ones, so these stay: the bins, the colour values, the selection, and a job that runs on the
+viewed rows: what a job says it has read is the number of rows for every source, not only for a growable one. The new source gets the gap threshold
+that the graph has at that moment.
+
+The summary may be old: the caller may have changed the viewed values in place since a job read them, and nobody told the graph. So the graph asks for
+a new summary of the rows it now owns. It keeps the present one, and with it the line, until that job lands, and rows that come meanwhile are followed
+as during any job. The new summary then replaces the old one, whichever knows more rows: it first reads the ones it has missed. When the job
+gives none, the old one goes all the same and the raw rows are drawn. A job from before may land in between, but it does not have the last word. An
+export does not wait: it makes its own summary. The graph asks at the end of the edit that needed the rows, not before: a job shares the rows, and a
+removal would have to copy them. When no edit follows, it asks in the next turn of the event loop. It does not ask when it draws its raw rows, nor
+after the copy of a growable source, whose snapshot nobody can change.
+
+`dataCommitted` is emitted, once, as for every source that is installed, before the edit that waited for it.
 
 The graph takes the copy over where the copied source is at that moment, staged or displayed: a staged one may have been shown meanwhile. When it is
 neither any more, the copy is dropped. A copy of the displayed rows is dropped too when another source is staged meanwhile, because edits go to the

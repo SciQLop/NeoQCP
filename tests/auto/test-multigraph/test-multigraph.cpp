@@ -2355,7 +2355,8 @@ void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
     const auto bins = mg->mL2Result;
     const auto generation = mg->pipeline().currentGeneration();
     QSignalSpy committed(mg, &QCPGraph::dataCommitted);
-    QSignalSpy busy(mg, &QCPGraph::busyChanged);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
 
     if (atOnce)
         QVERIFY(qcp::detail::ownRowsNow(*mg, waiting));
@@ -2363,6 +2364,11 @@ void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
     {
         QVERIFY(qcp::detail::waitForOwnRows(*mg, waiting));
         QVERIFY(!mg->mOwnedSource);
+        const auto copyHasEnded = std::make_shared<QSemaphore>();
+        QCPPipelineScheduler::sharedPool()->start([copyHasEnded] { copyHasEnded->release(); });
+        const PipelineGate gateAfterTheCopy(mPlot); // the job for a new summary does not end yet
+        gate.open();
+        QVERIFY(copyHasEnded->tryAcquire(1, 10'000));
         QTRY_VERIFY_WITH_TIMEOUT(!mg->mRoomCopyRuns, 10'000);
     }
 
@@ -2370,13 +2376,13 @@ void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
     QCOMPARE(mg->editedDataSource().get(), mg->mOwnedSource.get());
     QCOMPARE(staged ? mg->mPendingL1.value() : mg->mL1Cache, summary);
     QCOMPARE(mg->mL2Result, bins);
-    QCOMPARE(mg->pipeline().currentGeneration(), generation);
-    QCOMPARE(busy.count(), 0);
     QCOMPARE(committed.count(), staged ? 0 : 1);
     QCOMPARE(mg->mOwnedSource->gapThreshold(), 3.0);
     QCOMPARE(mg->componentSelection(0).dataRange(), QCPDataRange(10, 20));
     QVERIFY(holdsRamp(mg, 0, kBigRows - 1));
+    gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(viewed.expired(), 10'000);
+    QTRY_COMPARE(mg->pipeline().currentGeneration(), generation + 1); // the caller may have changed the values
 
     QVERIFY(!movesRows(mg, [&] { appendRamp(mg, waiting); }));
     QVERIFY(!mg->mRoomCopyRuns);
@@ -2417,7 +2423,7 @@ void TestMultiGraph::aJobOnTheViewedRowsStillCounts()
 
     gate.open();
     QVERIFY(settles(mg));
-    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + 1); // one more, of the graph's own rows
     QCOMPARE(staleness(mg), QString());
     mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0)); // a job that reads the graph's rows
     QVERIFY(mg->pipeline().isBusy());
@@ -2446,18 +2452,19 @@ void TestMultiGraph::aJobWithoutASummaryIsNotTriedAgain()
     const auto jobs = std::make_shared<std::atomic<int>>(0);
     if (throws)
     {
-        expectFailedWork();
+        expectFailedWork(2);
         letJobsFail(mg, jobs);
     }
     mg->pipeline().onDataChanged();
     const auto generation = mg->pipeline().currentGeneration();
     QVERIFY(qcp::detail::ownRowsNow(*mg, 0));
+    QTRY_COMPARE(mg->pipeline().currentGeneration(), generation + 1);
 
     gate.open();
     QVERIFY(settles(mg));
     QTest::qWait(50);
-    QCOMPARE(mg->pipeline().currentGeneration(), generation);
-    QCOMPARE(jobs->load(), throws ? 1 : 0);
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + 1);
+    QCOMPARE(jobs->load(), throws ? 2 : 0);
     QCOMPARE(highestInANewFrame(mg), newestValue(mg)); // from the raw rows
 }
 
@@ -2469,14 +2476,13 @@ void TestMultiGraph::aStagedSourceIsTakenOverAfterItsSwap()
     PipelineGate gate(mPlot);
     QVERIFY(qcp::detail::waitForOwnRows(*mg, 1));
     QVERIFY(mg->commitPendingData());
-    const auto summary = mg->mL1Cache;
     QSignalSpy committed(mg, &QCPGraph::dataCommitted);
 
     gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->mRoomCopyRuns, 10'000);
     QVERIFY(mg->mOwnedSource);
     QCOMPARE(mg->dataSource().get(), mg->mOwnedSource.get());
-    QCOMPARE(mg->mL1Cache, summary);
+    QVERIFY(mg->mL1Cache);
     QCOMPARE(committed.count(), 1);
     QVERIFY(holdsRamp(mg, 0, kBigRows - 1));
 }
@@ -2518,6 +2524,7 @@ void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(source);
     QVERIFY(settles(mg));
+    const auto generation = mg->pipeline().currentGeneration();
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
     QVERIFY(qcp::detail::waitForOwnRows(*mg, 1));
@@ -2527,17 +2534,36 @@ void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
     QVERIFY(mg->mOwnedSource && mg->mOwnedSource != source);
     QCOMPARE(mg->mOwnedSource->gapThreshold(), 9.0);
     QVERIFY(holdsRamp(mg, 0, kBigRows - 1));
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->pipeline().currentGeneration(), generation); // nobody can change a snapshot: no summary is old
 }
 
 void TestMultiGraph::fewViewedRowsAreCopiedWithoutAWait()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(1000));
     QVERIFY(mg);
+    const auto generation = mg->pipeline().currentGeneration();
     QVERIFY(!qcp::detail::waitForOwnRows(*mg, 1));
     QVERIFY(!mg->mRoomCopyRuns);
     QVERIFY(qcp::detail::ownRowsNow(*mg, 1));
     QVERIFY(mg->mOwnedSource);
     QVERIFY(holdsRamp(mg, 0, 999));
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->pipeline().currentGeneration(), generation); // the raw rows are drawn: no summary is old
+}
+
+void TestMultiGraph::aBigGraphThatDrawsItsRawRowsAsksForNoSummary()
+{
+    const auto arrays = rampArrays(kBigRows);
+    std::ranges::fill(arrays->keys, 5.0); // one key: there is no summary
+    auto* mg = viewedRamp(mPlot, arrays);
+    QVERIFY(mg);
+    const auto generation = mg->pipeline().currentGeneration();
+    arrays->values[5] = 4e6;
+    QVERIFY(qcp::detail::ownRowsNow(*mg, 0));
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(highestInANewFrame(mg), 4e6);
 }
 
 void TestMultiGraph::aGraphWithoutViewedRowsCopiesNothing()
@@ -2554,6 +2580,232 @@ void TestMultiGraph::aGraphWithoutViewedRowsCopiesNothing()
         QCOMPARE(graph->editedDataSource().get(), source);
         QVERIFY(!graph->mRoomCopyRuns);
     }
+}
+
+namespace {
+//! What a caller may do with the arrays that a graph views: the keys stay sorted.
+void changeInPlace(Arrays& arrays)
+{
+    for (double& key : arrays.keys)
+        key += 0.25;
+    for (std::size_t i = 0; i < arrays.values.size(); ++i)
+        arrays.values[i] = i % 1000 == 500 ? 4e6 : -20.0 * double(i);
+}
+
+double highestRow(const QCPGraph* graph)
+{
+    const auto rows = presentRows(ownedRows(graph));
+    return std::ranges::max(rows.columns.front());
+}
+
+//! Edits as the Python bindings do, directly or through the feed.
+void firstEdit(QCPGraph* graph, bool throughTheFeed, const Edit& edit)
+{
+    if (!throughTheFeed)
+    {
+        const QCPEmissionScope scope;
+        if (qcp::detail::ownRowsNow(*graph, 10))
+            edit(graph);
+        return;
+    }
+    qcp::detail::post<QCPGraph>(
+        graph->feed(),
+        [edit](QCPGraph& fed)
+        {
+            if (!qcp::detail::waitForOwnRows(fed, 10) && qcp::detail::ownRowsNow(fed, 10))
+                edit(&fed);
+        },
+        std::source_location::current());
+}
+} // namespace
+
+void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::addColumn<bool>("throughTheFeed");
+    QTest::addColumn<bool>("staged");
+    QTest::addColumn<bool>("coloured");
+    const std::vector<std::pair<const char*, Edit>> edits {
+        { "an append", [](QCPGraph* graph) { graph->addData(2.0 * kBigRows, 7.0); } },
+        { "a removal at the front", [](QCPGraph* graph) { graph->removeDataBefore(10); } },
+        { "a removal at the end", [](QCPGraph* graph) { graph->removeDataAfter(kBigRows - 10); } },
+        { "a removal of no row", [](QCPGraph* graph) { graph->removeDataBefore(-10); } }
+    };
+    for (const auto& [name, edit] : edits)
+    {
+        QTest::addRow("%s", name) << edit << false << false << false;
+        QTest::addRow("%s, by feed", name) << edit << true << false << false;
+        QTest::addRow("%s, staged", name) << edit << false << true << false;
+        QTest::addRow("%s, staged, by feed", name) << edit << true << true << false;
+        QTest::addRow("%s, coloured", name) << edit << false << false << true;
+    }
+}
+
+void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
+{
+    QFETCH(Edit, edit);
+    QFETCH(bool, throughTheFeed);
+    QFETCH(bool, staged);
+    QFETCH(bool, coloured);
+    const auto arrays = rampArrays(kBigRows);
+    rampGraph(mPlot, 2); // the layer cannot keep its old frame for one graph
+    auto* mg = viewedRamp(mPlot, arrays, staged);
+    QVERIFY(mg);
+    if (coloured)
+        mg->setColorValues(std::vector<double>(kBigRows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    changeInPlace(*arrays);
+    std::vector<double> drawn;
+    connect(mPlot, &QCustomPlot::afterReplot, mg, [&] { drawn.push_back(highestDrawn(mg)); });
+    firstEdit(mg, throughTheFeed, edit);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY_WITH_TIMEOUT(mg->mOwnedSource && !mg->mFirstJobOnOwnRows && !mg->pipeline().isBusy(), 10'000);
+    if (staged)
+        QVERIFY(mg->commitPendingData());
+    QVERIFY(settles(mg));
+
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(highestInANewFrame(mg), highestRow(mg));
+    QVERIFY(std::ranges::none_of(drawn, [](double highest) { return std::isnan(highest); }));
+    disconnect(mPlot, nullptr, mg, nullptr);
+}
+
+// Neither does the first one of a feed: the job for a new summary, which would share the rows, comes after it.
+void TestMultiGraph::theFirstRemovalOfAFeedDoesNotCopyTheRowsAgain()
+{
+    auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    std::optional<bool> moved;
+    firstEdit(mg, true, [&](QCPGraph* graph)
+        { moved = movesRows(graph, [&] { graph->removeDataAfter(kBigRows - 11); }); });
+    QTRY_VERIFY(mg->mRoomCopyRuns);
+    const PipelineGate gateAfterTheCopy(mPlot); // no job ends, and lets go of the rows, before the removal
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(moved, 10'000);
+    QCOMPARE(moved, std::optional(false));
+    QVERIFY(holdsRamp(mg, 0, kBigRows - 11));
+}
+
+void TestMultiGraph::anExportShowsTheChangedValuesAtOnce()
+{
+    const auto arrays = rampArrays(kBigRows);
+    auto* mg = viewedRamp(mPlot, arrays);
+    QVERIFY(mg);
+    const auto highest = [&]
+    {
+        const auto rows = mg->drawnSource(true);
+        bool found = false;
+        return rows->valueRange(0, found).upper;
+    };
+    QCOMPARE(highest(), 10.0 * (kBigRows - 1)); // an export keeps what it has made for the next one
+    changeInPlace(*arrays);
+    QVERIFY(qcp::detail::ownRowsNow(*mg, 1));
+    QCOMPARE(highest(), 4e6);
+    mg->addData(2.0 * kBigRows, 7.0);
+    QCOMPARE(highest(), 4e6);
+    QVERIFY(mg->busy()); // a caller who waits for the summary sees that there is one to wait for
+}
+
+// The job has read the arrays, and lands after the take-over.
+void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::newRow("after an append") << Edit([](QCPGraph* graph) { graph->addData(2.0 * kBigRows, 7.0); });
+    QTest::newRow("before the new job is asked for") << Edit([](QCPGraph*) { });
+}
+
+void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord()
+{
+    QFETCH(Edit, edit);
+    const auto arrays = rampArrays(kBigRows);
+    auto* mg = viewedRamp(mPlot, arrays);
+    QVERIFY(mg);
+    mg->pipeline().onDataChanged();
+    QCPPipelineScheduler::sharedPool()->waitForDone();
+    QVERIFY(mg->pipeline().isBusy());
+    changeInPlace(*arrays);
+    firstEdit(mg, false, edit);
+    QCoreApplication::processEvents(); // it lands
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(highestInANewFrame(mg), 4e6);
+}
+
+// More rows than the plot's thread reads for a job that lands, in blocks that the old summary has followed.
+void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay_data()
+{
+    QTest::addColumn<bool>("staged");
+    QTest::newRow("displayed") << false;
+    QTest::newRow("staged") << true;
+}
+
+void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay()
+{
+    QFETCH(bool, staged);
+    const auto arrays = rampArrays(kBigRows);
+    auto* mg = viewedRamp(mPlot, arrays, staged);
+    QVERIFY(mg);
+    std::ranges::fill(arrays->values, -1.0);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    QVERIFY(qcp::detail::ownRowsNow(*mg, 2 * kBigRows));
+    appendRamp(mg, 10);
+    QVERIFY(mg->pipeline().isBusy());
+    for (int i = 0; i < 28; ++i)
+        appendRamp(mg, kBigRows / 30);
+    const auto generation = mg->pipeline().currentGeneration();
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    if (staged)
+        QVERIFY(mg->commitPendingData());
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+}
+
+void TestMultiGraph::anOldSummaryGoesWhenTheNewJobFails_data()
+{
+    rowsThatCameDuringTheNewSummaryStay_data();
+}
+
+void TestMultiGraph::anOldSummaryGoesWhenTheNewJobFails()
+{
+    QFETCH(bool, staged);
+    const auto arrays = rampArrays(kBigRows);
+    auto* mg = viewedRamp(mPlot, arrays, staged);
+    QVERIFY(mg);
+    changeInPlace(*arrays);
+    expectFailedWork();
+    const auto jobs = std::make_shared<std::atomic<int>>(0);
+    letJobsFail(mg, jobs);
+    QVERIFY(qcp::detail::ownRowsNow(*mg, 1));
+    QTRY_VERIFY_WITH_TIMEOUT(jobs->load() == 1 && !mg->pipeline().isBusy(), 10'000);
+    if (staged)
+        QVERIFY(mg->commitPendingData());
+    QCOMPARE(highestInANewFrame(mg), 4e6); // from the raw rows
+}
+
+void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary_data()
+{
+    QTest::addColumn<bool>("throughTheFeed");
+    QTest::addColumn<bool>("edits");
+    QTest::newRow("at once") << false << true;
+    QTest::newRow("at once, no row to edit") << false << false;
+    QTest::newRow("by a worker") << true << true;
+    QTest::newRow("by a worker, no row to edit") << true << false;
+}
+
+void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary()
+{
+    QFETCH(bool, throughTheFeed);
+    QFETCH(bool, edits);
+    const QPointer<QCPGraph> mg = viewedRamp(mPlot, rampArrays(kBigRows));
+    QVERIFY(mg);
+    connect(mg, &QCPGraph::busyChanged, mPlot, [&] { mPlot->take(QCPHandle<QCPGraph>(mg)).reset(); });
+    firstEdit(mg, throughTheFeed, [edits](QCPGraph* graph) { graph->removeDataBefore(edits ? 10 : -10); });
+    QTRY_VERIFY_WITH_TIMEOUT(!mg, 10'000);
 }
 
 void TestMultiGraph::aSlotDeletesTheGraphDuringTheTakeOver_data()

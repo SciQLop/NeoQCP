@@ -510,6 +510,8 @@ bool QCPGraph::editOwnedSource(
     // A slot may have deleted this graph, or given it other data.
     if (alive && hasAppended && mOwnedSource == edited && edited->needsRoomAhead())
         startRoomCopy();
+    if (alive)
+        replaceOldSummary(); // last: a slot may delete this graph
     return true;
 }
 
@@ -544,6 +546,7 @@ void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCop
     else if (mOwnedSource && mOwnedSource->isCopiedBy(*copy))
         mRoomCopyFailed = !mOwnedSource->adopt(*copy);
     endWaitForRoom();
+    replaceOldSummaryLater();
     freeOnAWorker(std::move(copy));
 }
 
@@ -598,12 +601,16 @@ bool QCPGraph::ownRowsNow(qsizetype rows)
     const bool isOwned = qcp::detail::succeeds([&] { copy->make(); }) && takeOver(*copy);
     mRoomCopyFailed = !isOwned;
     if (isOwned)
+    {
         endWaitForRoom();
+        replaceOldSummaryLater();
+    }
     freeOnAWorker(std::move(copy));
     return isOwned;
 }
 
-// The summary, the bins, the colours, the selection and a job that runs are of the same rows: they stay.
+// What is of the same rows stays: the bins, the colours, the selection, a job that runs. So does the summary,
+// but the caller may have changed the viewed values since a job read them: see replaceOldSummary().
 bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
 {
     auto own = copy.takeSource();
@@ -613,14 +620,56 @@ bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
     mCopyIsOfTheViewedRows = false;
     mOwnedSource = own;
     mPipeline.replaceSource(own);
+    if (!copy.isOfASnapshot() && (editedSummary() || mPipeline.isBusy()))
+        mFirstJobOnOwnRows = mPipeline.currentGeneration() + 1;
+    mExport = {};
     if (mPendingSource)
         mPendingSource = std::move(own); // its commit will signal
     else
     {
         mDataSource = std::move(own);
+        linesChanged(); // the ones on screen may be of the values before the change
         emitDataCommitted();
     }
     return true;
+}
+
+std::shared_ptr<qcp::algo::RowSummary> QCPGraph::editedSummary() const
+{
+    return mPendingSource ? mPendingL1.value_or(nullptr) : mL1Cache;
+}
+
+// The old summary stays, with the line, until the job lands. A slot may delete this graph.
+void QCPGraph::replaceOldSummary()
+{
+    if (mFirstJobOnOwnRows > mPipeline.currentGeneration())
+        mPipeline.onDataChanged();
+}
+
+// After the edit that needed the rows, which asks itself when it changes any: a job shares the rows, and a
+// removal would then have to copy them.
+void QCPGraph::replaceOldSummaryLater()
+{
+    QMetaObject::invokeMethod(this, [this] { replaceOldSummary(); }, Qt::QueuedConnection);
+}
+
+// With \a made, the summary of a job that has read the graph's own rows, the old one is of no use, but it may
+// know rows that came since. Without, the rows give none, and an old one must not stand for them.
+void QCPGraph::dropOldSummary(qcp::algo::RowSummary* made)
+{
+    mFirstJobOnOwnRows = 0;
+    const auto old = editedSummary();
+    if (!old)
+        return;
+    if (made)
+    {
+        qcp::catchUp(*made, *mOwnedSource);
+        qcp::catchUpWith(*old, *made, *mOwnedSource);
+    }
+    if (mPendingSource)
+        mPendingL1 = nullptr;
+    else
+        setSummary(nullptr);
 }
 
 bool qcp::detail::waitForOwnRows(QCPGraph& graph, qsizetype rows)
@@ -1087,7 +1136,7 @@ std::shared_ptr<qcp::algo::RowSummary> QCPGraph::summaryOfTheShownRows() const
 
 bool QCPGraph::summaryIsComplete() const
 {
-    return mL1Cache && mL1Cache->rowCount == mDataSource->size()
+    return mL1Cache && !mFirstJobOnOwnRows && mL1Cache->rowCount == mDataSource->size()
         && (mL1Cache->hasRowNumbers || !mWantOrigin->load());
 }
 
@@ -1158,6 +1207,8 @@ void QCPGraph::onL1Ready(uint64_t generation)
     if (generation < (mPendingSource ? mPendingGeneration : mAcceptedGeneration))
         return; // result of a source that was superseded before this job finished
     auto made = qcp::takeSummary(mPipeline.cache());
+    if (mFirstJobOnOwnRows > 0 && generation >= mFirstJobOnOwnRows)
+        dropOldSummary(made.get());
     if (mPendingSource)
         stagedJobEnded(std::move(made));
     else

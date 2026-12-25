@@ -465,12 +465,11 @@ def test_an_off_thread_append_is_refused_before_the_data_is_touched(qapp):
     assert graph.dataCount() == 10
 
 
-def test_changing_a_viewed_array_in_place_shows_after_a_replot(qapp):
+def test_a_graph_reads_the_values_changed_in_place(qapp):
     keys, values = np.arange(10.0), np.zeros(10)
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line(keys, values)
     values[:] = np.arange(10.0) * 2
-    plot.replot()
     assert values_of(graph, 10).tolist() == (np.arange(10.0) * 2).tolist()
 
 
