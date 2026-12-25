@@ -1737,7 +1737,7 @@ void TestHandle::theColourMapDataIsAPartHandle()
     QCOMPARE(cells.cell(0, 0), 1.5);
     QCOMPARE(cells.data(0.0, 0.0), 1.5);
     QVERIFY(cells.dataBounds().contains(1.5));
-    QVERIFY(cells.rawData() != nullptr);
+    QVERIFY(cells->rawData() != nullptr);
     cells.recalculateDataBounds().fill(2.0);
     QCOMPARE(cells.cell(1, 2), 2.0);
     cells.setSize(4, 5).setAlpha(0, 0, 10);

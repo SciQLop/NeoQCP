@@ -217,16 +217,6 @@
     <rejection class="QCPColorMap" field-name="mLegendIcon"/>
     <rejection class="QCPColorMap" field-name="mMapImageInvalidated"/>
     <rejection class="QCPColorMap" field-name="mImageBuildCount"/>
-    <rejection class="QCPColorMapData" field-name="mKeySize"/>
-    <rejection class="QCPColorMapData" field-name="mValueSize"/>
-    <rejection class="QCPColorMapData" field-name="mKeyRange"/>
-    <rejection class="QCPColorMapData" field-name="mValueRange"/>
-    <rejection class="QCPColorMapData" field-name="mIsEmpty"/>
-    <rejection class="QCPColorMapData" field-name="mData"/>
-    <rejection class="QCPColorMapData" field-name="mAlpha"/>
-    <rejection class="QCPColorMapData" field-name="mDataBounds"/>
-    <rejection class="QCPColorMapData" field-name="mDataModified"/>
-    <rejection class="QCPColorMapData" field-name="mOwner"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
@@ -2265,12 +2255,11 @@
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
         <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;)" remove="all"/>
+        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;,QVector&lt;double&gt;)" remove="all"/>
         <modify-function signature="rawData()const" remove="all"/>
-        <modify-function signature="rawData()" remove="all"/>
+        <modify-function signature="rawAlpha()const" remove="all"/>
         <modify-function signature="coordToCell(double,double,int*,int*)const" remove="all"/>
         <modify-function signature="cellToCoord(int,int,double*,double*)const" remove="all"/>
-        <modify-function signature="dataChanged()" remove="all"/>
-        <modify-function signature="createAlpha(bool)" remove="all"/>
         <add-function signature="coordToCell(double@key@, double@value@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
                 int keyIndex = 0, valueIndex = 0;

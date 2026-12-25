@@ -3,7 +3,7 @@
 #include <vector>
 #include <axis/axis.h>
 #include <layer.h>
-#include <plottables/plottable-colormap.h>
+#include <datasource/colormap-data.h>
 #include <plottables/plottable.h>
 
 // A new image is drawn only if the owner's layer is repainted: a replot repaints dirty layers,

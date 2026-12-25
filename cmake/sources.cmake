@@ -97,6 +97,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-group.cpp
     src/plottables/plottable-waterfall.cpp
     src/datasource/resample.cpp
+    src/datasource/colormap-data.cpp
     src/datasource/pipeline-scheduler.cpp
     src/datasource/async-pipeline.cpp
     src/datasource/multi-datasource.cpp

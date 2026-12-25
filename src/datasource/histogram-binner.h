@@ -1,6 +1,6 @@
 #pragma once
 #include "datasource.h"
-#include <plottables/plottable-colormap.h>
+#include <datasource/colormap-data.h>
 #include <cmath>
 #include <algorithm>
 #include <memory>
@@ -126,8 +126,8 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
     expandIfFlat(keyRange, keyScale);
     expandIfFlat(valRange, valueScale);
 
-    auto data = std::make_unique<QCPColorMapData>(keyBins, valueBins, keyRange, valRange);
-    data->fill(0);
+    QVector<double> counts(qsizetype{keyBins} * valueBins, 0.0);
+    double* const cells = counts.data();
 
     // Bins are evenly spaced in log space when requested, so the grid's linear
     // coordinate extent [min, max] is preserved (the renderer stretches cells
@@ -144,13 +144,10 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
         if ((keyScale.isLog() && k <= 0) || (valueScale.isLog() && v <= 0))
             continue;
 
-        const int kb = kAxis.index(k);
-        const int vb = vAxis.index(v);
-        data->setCell(kb, vb, data->cell(kb, vb) + 1.0);
+        cells[qsizetype{vAxis.index(v)} * keyBins + kAxis.index(k)] += 1.0;
     }
 
-    data->recalculateDataBounds();
-    return data.release();
+    return new QCPColorMapData(keyBins, valueBins, keyRange, valRange, std::move(counts));
 }
 
 } // namespace qcp::algo

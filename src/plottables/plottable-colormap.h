@@ -29,6 +29,7 @@
 #include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../colorgradient.h"
+#include "../datasource/colormap-data.h"
 #include "../drawable.h"
 #include "../global.h"
 #include "../plottables/plottable.h"
@@ -39,79 +40,6 @@ class QCPColorMapDataOps;
 class QCPAxis;
 class QCPColorMap;
 class QCPColorScale;
-
-class QCP_LIB_DECL QCPColorMapData
-{
-public:
-    QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                    const QCPRange& valueRange);
-    ~QCPColorMapData();
-    QCPColorMapData(const QCPColorMapData& other);
-    QCPColorMapData& operator=(const QCPColorMapData& other);
-
-    // getters:
-    [[nodiscard]] int keySize() const { return mKeySize; }
-
-    [[nodiscard]] int valueSize() const { return mValueSize; }
-
-    [[nodiscard]] QCPRange keyRange() const { return mKeyRange; }
-
-    [[nodiscard]] QCPRange valueRange() const { return mValueRange; }
-
-    [[nodiscard]] QCPRange dataBounds() const { return mDataBounds; }
-
-    //! The cells, read row by row. Valid until the next setSize(), setData() or setRange(): those
-    //! reallocate, so this pointer dangles after them.
-    [[nodiscard]] const double* rawData() const { return mData; }
-
-    [[nodiscard]] double* rawData() { return mData; }
-
-    [[nodiscard]] double data(double key, double value);
-    [[nodiscard]] double cell(int keyIndex, int valueIndex) const;
-    [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex);
-
-    // setters:
-    void setSize(int keySize, int valueSize);
-    void setKeySize(int keySize);
-    void setValueSize(int valueSize);
-    void setRange(const QCPRange& keyRange, const QCPRange& valueRange);
-    void setKeyRange(const QCPRange& keyRange);
-    void setValueRange(const QCPRange& valueRange);
-    void setData(double key, double value, double z);
-    void setCell(int keyIndex, int valueIndex, double z);
-    void setAlpha(int keyIndex, int valueIndex, unsigned char alpha);
-
-    // non-property methods:
-    void recalculateDataBounds();
-    void clear();
-    void clearAlpha();
-    void fill(double z);
-    void fillAlpha(unsigned char alpha);
-
-    [[nodiscard]] bool isEmpty() const { return mIsEmpty; }
-
-    void coordToCell(double key, double value, int* keyIndex, int* valueIndex) const;
-    void cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const;
-
-protected:
-    // property members:
-    int mKeySize, mValueSize;
-    QCPRange mKeyRange, mValueRange;
-    bool mIsEmpty;
-
-    // non-property members:
-    double* mData;
-    unsigned char* mAlpha;
-    QCPRange mDataBounds;
-    bool mDataModified;
-
-    void dataChanged();
-    bool createAlpha(bool initializeOpaque = true);
-
-    QPointer<QCPColorMap> mOwner; // the map that draws this data, null when none does
-
-    friend class QCPColorMap;
-};
 
 class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
 {
@@ -286,15 +214,9 @@ public:
         return this->read(QCPRange(), [](const QCPColorMapData& data) { return data.dataBounds(); });
     }
 
-    [[nodiscard]] const double* rawData() const
-    {
-        return this->read(static_cast<const double*>(nullptr),
-                          [](const QCPColorMapData& data) { return data.rawData(); });
-    }
-
     [[nodiscard]] double data(double key, double value) const
     {
-        return this->read(0.0, [&](QCPColorMapData& data) { return data.data(key, value); });
+        return this->read(0.0, [&](const QCPColorMapData& data) { return data.data(key, value); });
     }
 
     [[nodiscard]] double cell(int keyIndex, int valueIndex) const
@@ -305,12 +227,24 @@ public:
     [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex) const
     {
         return this->read(static_cast<unsigned char>(0),
-                          [&](QCPColorMapData& data) { return data.alpha(keyIndex, valueIndex); });
+                          [&](const QCPColorMapData& data) { return data.alpha(keyIndex, valueIndex); });
     }
 
     [[nodiscard]] bool isEmpty() const
     {
         return this->read(true, [](const QCPColorMapData& data) { return data.isEmpty(); });
+    }
+
+    void coordToCell(double key, double value, int* keyIndex, int* valueIndex) const
+    {
+        this->change([&](const QCPColorMapData& data)
+                     { data.coordToCell(key, value, keyIndex, valueIndex); });
+    }
+
+    void cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const
+    {
+        this->change([&](const QCPColorMapData& data)
+                     { data.cellToCoord(keyIndex, valueIndex, key, value); });
     }
 
     QCPColorMapDataOps& setSize(int keySize, int valueSize)
@@ -364,6 +298,18 @@ public:
     QCPColorMapDataOps& setAlpha(int keyIndex, int valueIndex, unsigned char alpha)
     {
         this->change([&](QCPColorMapData& data) { data.setAlpha(keyIndex, valueIndex, alpha); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& fillAlpha(unsigned char alpha)
+    {
+        this->change([&](QCPColorMapData& data) { data.fillAlpha(alpha); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& clearAlpha()
+    {
+        this->change([](QCPColorMapData& data) { data.clearAlpha(); });
         return *this;
     }
 

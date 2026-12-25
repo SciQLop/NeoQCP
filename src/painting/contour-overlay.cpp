@@ -12,7 +12,7 @@
 #include <layoutelements/layoutelement-axisrect.h>
 #include <memory>
 #include <painting/draw-context.h>
-#include <plottables/plottable-colormap.h> // QCPColorMapData
+#include <datasource/colormap-data.h>
 #include <vector>
 
 void QCPContourOverlay::setLevels(const QVector<double>& levels)

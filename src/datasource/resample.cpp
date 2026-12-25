@@ -3,7 +3,7 @@
 #include "Profiling.hpp"
 #include "graph-resampler.h" // for inner-pool.h; with that one alone, GCC 16 makes the loops here 5 to 15 % slower
 #include <axis/range.h>
-#include <plottables/plottable-colormap.h> // for QCPColorMapData
+#include <datasource/colormap-data.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -650,10 +650,7 @@ QCPColorMapData* resample(
     const qsizetype ys = src.ySize();
     bool variableY = src.yIs2D();
 
-    auto data = std::make_unique<QCPColorMapData>(nx, ny, QCPRange(xAxis.front(), xAxis.back()),
-                                                  QCPRange(yAxis.front(), yAxis.back()));
-    if (!data->rawData())
-        return nullptr;
+    QVector<double> cells(qsizetype{nx} * ny, Qt::Uninitialized);
 
     const qsizetype ctxBegin = std::max(qsizetype{0}, xBegin - 1);
     const qsizetype ctxEnd = std::min(src.xSize(), xEnd + 1);
@@ -663,7 +660,7 @@ QCPColorMapData* resample(
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
                      xAxis, yAxis, xEdges, nx, ny, ys,
-                     yScale, variableY, zScale, xScale, gapThreshold, data->rawData(), cache,
+                     yScale, variableY, zScale, xScale, gapThreshold, cells.data(), cache,
                      forceSerial);
     };
     bool ranRaw = false;
@@ -676,8 +673,8 @@ QCPColorMapData* resample(
     if (!ranRaw)
         run(VirtualAccessor{src, ys, variableY});
 
-    data->recalculateDataBounds();
-    return data.release();
+    return new QCPColorMapData(nx, ny, QCPRange(xAxis.front(), xAxis.back()),
+                               QCPRange(yAxis.front(), yAxis.back()), std::move(cells));
 }
 
 } // namespace qcp::algo2d

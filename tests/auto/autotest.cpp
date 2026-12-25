@@ -9,6 +9,7 @@
 #include "test-busy-indicator/test-busy-indicator.h"
 #include "test-color-by-scalar/test-color-by-scalar.h"
 #include "test-colormap/test-colormap.h"
+#include "test-colormap-data/test-colormap-data.h"
 #include "test-colorscale/test-colorscale.h"
 #include "test-annotation/test-annotation.h"
 #include "test-connector/test-connector.h"
@@ -181,6 +182,7 @@ int main(int argc, char** argv)
     QCPTEST(TestQCPBars);
     QCPTEST(TestQCPFinancial);
     QCPTEST(TestColorMap);
+    QCPTEST(TestColorMapData);
     QCPTEST(TestColorScale);
     QCPTEST(TestQCPLayout);
     QCPTEST(TestQCPLegend);

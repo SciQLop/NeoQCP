@@ -1,5 +1,5 @@
 #include "contour-extractor.h"
-#include <plottables/plottable-colormap.h>
+#include <datasource/colormap-data.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
