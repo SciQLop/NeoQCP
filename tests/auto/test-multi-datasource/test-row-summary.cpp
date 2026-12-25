@@ -1258,6 +1258,7 @@ void TestRowSummary::aWindowAllocatesNothing()
     qcp::algo::summarizeSlots(summary, source, { 0, summary.slotCount() });
     QCOMPARE(summary.slotCount(), qcp::algo::kMostSlots);
     const std::vector<const void*> blocks = addressesOf(summary);
+    // Where the room of a new summary ends: past its entries, so only to compare with.
     const std::vector<const void*> ends = addressesOf(summary, qcp::algo::kMostSlots * 5 / 4);
     for (int i = 0; i < batches; ++i)
     {

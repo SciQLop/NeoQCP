@@ -363,8 +363,9 @@ inline RowSummary unfilledSummary(const QCPMultiDataSource& source, const QCPSca
     const qsizetype slotCount
         = slotCountFor(summary.firstRow, summary.rowCount, summary.slotSize);
     // Appends add slots on the GUI thread. The room for them is allocated here, where a job builds
-    // the summary, and costs next to nothing until it is written. With the most slots, a quarter of
-    // the room is still free: a window then moves its slots to the front instead of allocating.
+    // the summary, and costs next to nothing until it is written. With the most slots, there is
+    // room for a quarter as many again: a window then moves its slots to the front instead of
+    // allocating.
     summary.reserveSlots(std::min(2 * slotCount, kMostSlots + kMostSlots / 4));
     summary.resizeSlots(slotCount);
     return summary;
