@@ -265,7 +265,7 @@ public:
     {
         {
             QMutexLocker lock(&mMutex);
-            mSource = std::move(source);
+            mSource.swap(source); // the old one goes with the argument: to free a view can take Python's lock
             if (!mSource)
                 mResult.reset();
         }

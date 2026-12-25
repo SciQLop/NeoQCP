@@ -344,17 +344,18 @@ public:
         return true;
     }
 
+private:
+    friend class QCPGraph; // for movesOnTheSpot()
+    friend class TestMultiGraph;
+
+    enum class OnEqualKeys { OldFirst, NewFirst };
+
     //! Whether so few values are moved by the edit that finds no room, not ahead by a worker.
     [[nodiscard]] static bool movesOnTheSpot(qsizetype rows, int columns)
     {
         constexpr qsizetype mostValues = 250'000; // about 10 ms
         return rows < mostValues / std::max(columns, 1);
     }
-
-private:
-    friend class TestMultiGraph;
-
-    enum class OnEqualKeys { OldFirst, NewFirst };
 
     //! A few rows get twice their number, so that a growing source moves them rarely.
     [[nodiscard]] static qsizetype capacityFor(qsizetype rows, int columns)

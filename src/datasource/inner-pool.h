@@ -33,13 +33,14 @@ inline int innerThreadCount()
 
 inline QThreadPool& innerPool()
 {
-    static QThreadPool pool;
-    [[maybe_unused]] static bool init = [&] {
-        pool.setMaxThreadCount(innerThreadCount());
-        pool.setExpiryTimeout(30000);
-        return true;
+    // Never deleted: nobody waits for a room copy, which may start its tasks while the program ends.
+    static QThreadPool* const pool = [] {
+        auto* made = new QThreadPool;
+        made->setMaxThreadCount(innerThreadCount());
+        made->setExpiryTimeout(30000);
+        return made;
     }();
-    return pool;
+    return *pool;
 }
 
 // Waits for the tasks one parallel pass started on innerPool(). Each task holds the semaphore
