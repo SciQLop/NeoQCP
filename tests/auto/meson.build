@@ -198,4 +198,4 @@ auto_tests=executable('auto-tests',test_srcs, test_moc_files, dependencies:[NeoQ
 # macro chains them serially), so its wall-clock time grows with every test class
 # added, not just the one you're adding. Meson's 30 s default has been getting hit
 # on slow/GPU-less CI runners well before the binary is anywhere near unhealthy.
-test('test-auto-tests', auto_tests, timeout: 300, env: tests_env)
+test('test-auto-tests', auto_tests, timeout: 900, env: tests_env)

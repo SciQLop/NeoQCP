@@ -120,7 +120,7 @@ jobs:
       # Offscreen has no QRhi, so the run above skips every GPU test: run them on an X server.
       - name: Test the GPU paths under xvfb (Linux)
         if: runner.os == 'Linux'
-        # The binary runs directly, outside meson test's 300 s timeout.
+        # The binary runs directly, outside meson test's timeout.
         timeout-minutes: 15
         shell: bash
         env:
