@@ -45,6 +45,7 @@ inline void stopPythonWork()
 {
     resetDefaultLabelRendererIfPythonHeld();
     interpreterStopping() = true;
+    waitForWorkerReleases();
 }
 
 // A debug build (no QT_NO_DEBUG) aborts on misuse unless a handler is installed.

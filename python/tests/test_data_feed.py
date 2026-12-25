@@ -8,7 +8,8 @@ import textwrap
 import threading
 import time
 import weakref
-from collections import deque
+from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
 import numpy as np
@@ -333,6 +334,62 @@ def test_what_changed_in_place_shows_after_the_first_edit(qapp, plot, edit, thro
     edit(graph.feed() if through_the_feed else graph, rows)
     wait_until(qapp, lambda: graph.dataCount() != rows and not graph.busy())
     assert is_high()
+
+
+# The first edit lets go of the array on a worker, which needs the GIL while Python ends.
+EDITS_AND_ENDS = """
+    import sys
+    sys.path.insert(0, sys.argv[1])
+    import numpy as np
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    import NeoQCP
+    plot = NeoQCP.QCustomPlot()
+    numbers = np.arange(300_000.0)
+    graph = plot.axisRect().line(numbers, numbers)
+    while graph.busy():
+        app.processEvents()
+    graph.addData(300_000.0, 7.0)
+"""
+
+
+# The worker is past the check that Python is there, and waits for the GIL.
+def test_the_end_of_python_waits_for_a_worker_that_frees_an_array():
+    done = subprocess.run([sys.executable, "-c", textwrap.dedent("""
+        import sys, time, weakref
+        import numpy as np
+        import NeoQCP
+        sys.setswitchinterval(100)                          # nobody takes the GIL from this thread
+        plot = NeoQCP.QCustomPlot()
+        numbers = np.arange(1000.0)
+        freed = []
+        weakref.finalize(numbers, freed.append, True)
+        graph = plot.axisRect().line(numbers, numbers)
+        del numbers
+        graph.addData(1000.0, 7.0)
+        end = time.perf_counter() + 0.2
+        while time.perf_counter() < end:
+            pass
+        assert not freed
+        NeoQCP.NeoQCPBindings.stopPythonWork()
+        assert freed
+    """)], capture_output=True, text=True, timeout=60,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
+             "PYTHONPATH": os.path.dirname(os.path.dirname(NeoQCP.__file__))})
+    assert done.returncode == 0, done.stderr
+
+
+def test_python_may_end_right_after_a_first_edit():
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    environment = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+
+    def exit_code(_):
+        return subprocess.run([sys.executable, "-c", textwrap.dedent(EDITS_AND_ENDS), package_parent], env=environment,
+                              capture_output=True, timeout=60).returncode
+
+    with ThreadPoolExecutor(min(8, os.cpu_count())) as pool:
+        codes = list(pool.map(exit_code, range(int(os.environ.get("NEOQCP_EXIT_RUNS", "24")))))
+    assert not any(codes), Counter(codes)
 
 
 @FIRST_EDITS

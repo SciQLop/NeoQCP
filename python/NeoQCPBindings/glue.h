@@ -11,10 +11,12 @@
 #include <QObject>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <optional>
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <thread>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -304,10 +306,38 @@ inline std::atomic<bool>& interpreterStopping()
 // skipped: the objects are left for the process to end.
 // A thread can still pass this check just before finalization begins and then ask for the GIL. That window is
 // inherent to the limited API: it has no Py_IsFinalizing, and the atexit flag is set before finalization starts,
-// so only a thread already past the check can be caught in it.
+// so only a thread already past the check can be caught in it. What a worker does goes through WorkerRelease,
+// which closes the window.
 inline bool pythonIsGone()
 {
     return interpreterStopping().load() || !Py_IsInitialized();
+}
+
+inline std::atomic<int>& workerReleases()
+{
+    static std::atomic<int> running { 0 };
+    return running;
+}
+
+// Made before pythonIsGone() is asked, by cleanup that a worker thread may run: stopPythonWork() waits for the ones
+// that were told Python is there.
+struct WorkerRelease
+{
+    WorkerRelease() { ++workerReleases(); }
+    ~WorkerRelease() { --workerReleases(); }
+    WorkerRelease(const WorkerRelease&) = delete;
+    WorkerRelease& operator=(const WorkerRelease&) = delete;
+};
+
+// Each of them needs the GIL, which the caller has.
+inline void waitForWorkerReleases()
+{
+    if (workerReleases() == 0)
+        return;
+    PyThreadState* const state = PyEval_SaveThread();
+    while (workerReleases() > 0)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    PyEval_RestoreThread(state);
 }
 
 // The objects handling an event now, each with its depth. C++ can call Python inside an event (a slot, an item's

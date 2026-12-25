@@ -39,6 +39,7 @@ struct NeoqcpBuffer {
 
     ~NeoqcpBuffer()
     {
+        const WorkerRelease release;
         if (pythonIsGone())
             return;
         Shiboken::GilState gil;
