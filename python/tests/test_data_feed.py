@@ -353,32 +353,64 @@ EDITS_AND_ENDS = """
 """
 
 
+# No other thread takes the GIL while the script spins: a worker that needs it waits.
+def run_until_the_end_of_python(script):
+    prologue = """
+        import ctypes, sys, threading, time, warnings, weakref
+        import numpy as np
+        import NeoQCP
+
+        def spin():
+            end = time.perf_counter() + 0.2
+            while time.perf_counter() < end:
+                pass
+
+        def view_and_let_go(on_free):
+            plot = NeoQCP.QCustomPlot()
+            keys, values = np.arange(1000.0), np.arange(1000.0)
+            for array, name in ((keys, "keys"), (values, "values")):
+                weakref.finalize(array, on_free, name)
+            graph = plot.axisRect().line(keys, values)
+            del keys, values, array
+            graph.addData(1000.0, 7.0)
+            return plot
+
+        sys.setswitchinterval(100)
+    """
+    done = subprocess.run([sys.executable, "-c", textwrap.dedent(prologue) + textwrap.dedent(script)],
+                          capture_output=True, text=True, timeout=60,
+                          env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
+                               "PYTHONPATH": os.path.dirname(os.path.dirname(NeoQCP.__file__))})
+    assert done.returncode == 0, done.stderr
+
+
 # The worker is past the check that Python is there, for the first of the two arrays, and waits for the GIL. It leaves
 # the second one alone.
 def test_the_end_of_python_waits_for_a_worker_that_frees_an_array():
-    done = subprocess.run([sys.executable, "-c", textwrap.dedent("""
-        import sys, time, weakref
-        import numpy as np
-        import NeoQCP
-        sys.setswitchinterval(100)                          # nobody takes the GIL from this thread
-        plot = NeoQCP.QCustomPlot()
-        keys, values = np.arange(1000.0), np.arange(1000.0)
+    run_until_the_end_of_python("""
         freed = []
-        for array, name in ((keys, "keys"), (values, "values")):
-            weakref.finalize(array, freed.append, name)
-        graph = plot.axisRect().line(keys, values)
-        del keys, values, array
-        graph.addData(1000.0, 7.0)
-        end = time.perf_counter() + 0.2
-        while time.perf_counter() < end:
-            pass
+        plot = view_and_let_go(freed.append)
+        spin()
         assert not freed
         NeoQCP.NeoQCPBindings.stopPythonWork()
         assert len(freed) == 1, freed
-    """)], capture_output=True, text=True, timeout=60,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
-             "PYTHONPATH": os.path.dirname(os.path.dirname(NeoQCP.__file__))})
-    assert done.returncode == 0, done.stderr
+    """)
+
+
+def test_the_end_of_python_does_not_wait_for_ever():
+    run_until_the_end_of_python("""
+        lock = threading.Lock()
+        def wait_for_the_lock(name):
+            with lock:
+                pass
+        lock.acquire()
+        plot = view_and_let_go(wait_for_the_lock)
+        spin()
+        start = time.perf_counter()
+        NeoQCP.NeoQCPBindings.stopPythonWork()
+        assert 4 < time.perf_counter() - start < 30
+        lock.release()
+    """)
 
 
 def test_python_may_end_right_after_a_first_edit():

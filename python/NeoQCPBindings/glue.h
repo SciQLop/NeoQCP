@@ -329,13 +329,15 @@ struct WorkerRelease
     WorkerRelease& operator=(const WorkerRelease&) = delete;
 };
 
-// Each of them needs the GIL, which the caller has.
+// Each of them needs the GIL, which the caller has. There is a limit because some never end: after a bare os.fork()
+// the worker is not in the child, and a weakref callback may wait for a lock that the exiting thread holds.
 inline void waitForWorkerReleases()
 {
     if (workerReleases() == 0)
         return;
+    const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     PyThreadState* const state = PyEval_SaveThread();
-    while (workerReleases() > 0)
+    while (workerReleases() > 0 && std::chrono::steady_clock::now() < limit)
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     PyEval_RestoreThread(state);
 }
