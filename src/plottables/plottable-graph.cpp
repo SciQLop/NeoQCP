@@ -24,6 +24,8 @@
 #include <climits>
 #include <cmath>
 #include <concepts>
+#include <numeric>
+#include <optional>
 #include <typeinfo>
 #include <utility>
 
@@ -2787,37 +2789,50 @@ std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSourc
 namespace
 {
 //! The rows of \a data that the selected vertices of \a line stand at, ascending. The vertices of bins have no
-//! \a rows: theirs is the first row that is not before them.
+//! \a rows: theirs is the first row that is not before them. Only one vertex in \a step counts.
 std::vector<qsizetype> rowsOfSelected(const std::vector<QPointF>& line, const std::vector<char>& selected,
-                                      const std::vector<qsizetype>* rows, const QCPMultiDataSource& data)
+                                      const std::vector<qsizetype>* rows, const QCPMultiDataSource& data,
+                                      std::size_t step = 1)
 {
     std::vector<qsizetype> found;
-    for (std::size_t i = 0; i < line.size(); ++i)
+    for (std::size_t i = 0; i < line.size(); i += step)
         if (selected[i] && std::isfinite(line[i].x()) && std::isfinite(line[i].y()))
             found.push_back(rows ? (*rows)[i] : data.findBegin(line[i].x(), /*expandedRange=*/false));
     return found;
 }
 
-//! The rows of \a data that start a new part of \a line, after a break.
-std::vector<qsizetype> rowsAfterBreaks(const std::vector<QPointF>& line, const QCPMultiDataSource& data)
+//! The rows of \a data that start a new part of \a line, after a break. \a rows as above.
+std::vector<qsizetype> rowsAfterBreaks(const std::vector<QPointF>& line, const std::vector<qsizetype>* rows,
+                                       const QCPMultiDataSource& data)
 {
     std::vector<qsizetype> found;
-    double before = qQNaN();
-    bool isBroken = false;
-    for (const QPointF& point : line)
+    std::optional<std::size_t> before;
+    for (std::size_t i = 0; i < line.size(); ++i)
     {
-        if (!std::isfinite(point.x()))
-        {
-            isBroken = true;
+        if (!std::isfinite(line[i].x()))
             continue;
+        if (before && i - *before > 1)
+        {
+            // A thinned vertex is beside its row, on either side: the middle of the hole is not.
+            const double middle = std::midpoint(line[*before].x(), line[i].x());
+            const qsizetype cut = data.findBegin(middle, /*expandedRange=*/false);
+            // A hole between equal keys has no middle.
+            found.push_back(rows ? std::clamp(cut, (*rows)[*before] + 1, std::max((*rows)[*before] + 1, (*rows)[i]))
+                                 : cut);
         }
-        // A thinned vertex is beside its row, on either side: the middle of the hole is not.
-        if (isBroken && std::isfinite(before))
-            found.push_back(data.findBegin(before + (point.x() - before) / 2, /*expandedRange=*/false));
-        before = point.x();
-        isBroken = false;
+        before = i;
     }
     return found;
+}
+
+//! \a range without the rows at its ends that have no key.
+qcp::algo::IndexRange withKeysAtItsEnds(qcp::algo::IndexRange range, const QCPMultiDataSource& data)
+{
+    while (range.begin < range.end && !std::isfinite(data.keyAt(range.begin)))
+        ++range.begin;
+    while (range.begin < range.end && !std::isfinite(data.keyAt(range.end - 1)))
+        --range.end;
+    return range;
 }
 
 //! The selected ranges in \a shown, cut at each row of \a cuts.
@@ -2882,19 +2897,35 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const qcp::algo::IndexRange shown = keys.size() > 0.0
         ? qcp::algo::IndexRange { data.findBegin(keys.lower), data.findEnd(keys.upper) }
         : qcp::algo::IndexRange { 0, data.size() };
-    const std::vector<qsizetype> vertices = rowsOfSelected(line, selected, isBinned ? nullptr : &rows, data);
+    const std::vector<qsizetype>* rowsOfLine = isBinned ? nullptr : &rows;
+    const std::vector<qsizetype> vertices = rowsOfSelected(line, selected, rowsOfLine, data);
     const bool isSeenAlone
         = comp.lineStyle == lsImpulse || (!comp.scatterStyle.isNone() && mScatterSkip == 0);
     const std::ptrdiff_t enough = isSeenAlone ? 1 : 2;
+    // Without a line, a vertex whose marker is skipped is not seen.
+    const bool someAreHidden = comp.lineStyle == lsNone && mScatterSkip > 0;
+    const std::vector<qsizetype> markers = someAreHidden
+        ? rowsOfSelected(line, selected, rowsOfLine, data, std::size_t(mScatterSkip) + 1)
+        : std::vector<qsizetype>();
+    const auto isSeen = [&](qcp::algo::IndexRange piece, std::ptrdiff_t count)
+    {
+        if (!someAreHidden)
+            return count >= enough;
+        const auto marker = std::lower_bound(markers.begin(), markers.end(), piece.begin);
+        return marker != markers.end() && *marker < piece.end;
+    };
 
     std::vector<qcp::algo::IndexRange> lone;
     auto vertex = vertices.begin();
-    for (const qcp::algo::IndexRange& piece : piecesIn(comp.selection, shown, rowsAfterBreaks(line, data)))
+    for (const qcp::algo::IndexRange& cut : piecesIn(comp.selection, shown, rowsAfterBreaks(line, rowsOfLine, data)))
     {
+        const qcp::algo::IndexRange piece = withKeysAtItsEnds(cut, data);
+        if (piece.begin >= piece.end)
+            continue;
         vertex = std::lower_bound(vertex, vertices.end(), piece.begin);
         const auto end = std::lower_bound(vertex, vertices.end(), piece.end);
         // A bin has the values of its rows, selected or not: fewer than two pixels of them are not trusted.
-        const bool isDrawn = end - vertex >= enough
+        const bool isDrawn = isSeen(piece, end - vertex)
             && (!isBinned
                 || (pixelsBetween(piece.begin, piece.end - 1) >= 2.0 && pixelsBetween(piece.begin, *vertex) <= 2.0
                     && pixelsBetween(*(end - 1), piece.end - 1) <= 2.0));
@@ -3067,7 +3098,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
     recordLine(context, comp.lineStyle, std::move(strokes.points),
                coloured ? QVector<qsizetype>(strokes.rows.begin(), strokes.rows.end()) : QVector<qsizetype>(),
                pen, impulseBaseline);
-    if (dots.points.empty() || (comp.lineStyle == lsImpulse && !hasMarkers))
+    if (dots.points.empty() || (!hasMarkers && (comp.lineStyle == lsImpulse || pen.style() == Qt::NoPen)))
         return;
     std::shared_ptr<std::vector<QRgb>> colours;
     if (coloured)
@@ -3076,10 +3107,10 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
         std::ranges::transform(dots.rows, std::back_inserter(*colours),
                                [this](qsizetype row) { return pointColour(mColor, row); });
     }
+    const QCPScatterStyle dot(QCPScatterStyle::ssDisc, QPen(pen.color(), pen.widthF()), QBrush(pen.color()),
+                              pen.widthF() + 4.0); // stands out of the line
     context.markers(std::make_shared<const std::vector<QPointF>>(std::move(dots.points)), colours,
-                    hasMarkers ? selectedMarkerStyle(comp)
-                               : QCPScatterStyle(QCPScatterStyle::ssDisc, pen, QBrush(pen.color()),
-                                                 pen.widthF() + 4.0)); // stands out of the line
+                    hasMarkers ? selectedMarkerStyle(comp) : dot);
 }
 
 void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,

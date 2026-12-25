@@ -7778,6 +7778,101 @@ void TestMultiGraph::selectedRowsOnBothSidesOfAGapAreDrawn()
     QVERIFY(blueNear(image, pixelOf(mPlot, left + 1 + 20'000, 0.5)));
 }
 
+namespace
+{
+//! A few rows, any of them selectable; selected ones are blue.
+QCPGraph* smallGraph(QCustomPlot* plot, std::vector<double> keys, std::vector<double> values)
+{
+    auto* mg = plot->add<QCPGraph>().get();
+    plot->xAxis->setRange(-1, double(keys.size()));
+    plot->yAxis->setRange(-1, 5);
+    mg->setData(std::move(keys), std::move(values));
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentPens({ QPen(Qt::red, 1) });
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    return mg;
+}
+} // namespace
+
+void TestMultiGraph::selectedRowsAroundAHoleAtOneKeyAreDrawn()
+{
+    auto* mg = smallGraph(mPlot, { 0, 1, 1, 1 }, { 0, 1, qQNaN(), 2 });
+    mg->setAdaptiveSampling(false);
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 4)));
+    const QImage image = renderOf(mPlot);
+    QVERIFY(blueNear(image, pixelOf(mPlot, 1, 1)));
+    QVERIFY(blueNear(image, pixelOf(mPlot, 1, 2)));
+}
+
+// Without a line, a selected row is seen only as a marker, and only some have one.
+void TestMultiGraph::selectedRowsBetweenTheDrawnMarkersAreDrawn()
+{
+    auto* mg = smallGraph(mPlot, { 0, 1, 2, 3, 4, 5 }, { 1, 1, 1, 1, 1, 1 });
+    mg->setLineStyle(QCPGraph::lsNone);
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setScatterSkip(2); // rows 0 and 3
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
+    QImage image = renderOf(mPlot);
+    QVERIFY(blueNear(image, pixelOf(mPlot, 1, 1)) && blueNear(image, pixelOf(mPlot, 2, 1)));
+
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 5))); // row 3 stands for them
+    image = renderOf(mPlot);
+    QVERIFY(blueNear(image, pixelOf(mPlot, 3, 1)));
+    QVERIFY(!blueNear(image, pixelOf(mPlot, 2, 1)));
+}
+
+void TestMultiGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
+{
+    constexpr int rows = kResampledRows;
+    constexpr int first = rows / 2;
+    std::vector<double> keys(rows), values(rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[std::size_t(i)] = i;
+        values[std::size_t(i)] = noise(i);
+    }
+    keys[std::size_t(first + 9)] = qQNaN();
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->viewData(std::span<const double>(keys), std::vector { std::span<const double>(values) }, qcp::unowned);
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    mPlot->xAxis->setRange(0, rows);
+    mPlot->yAxis->setRange(0, 1.1);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QCPDataSelection selection(QCPDataRange(first, first + 10));
+    selection += QCPDataRange(first + 5000, first + 20'000);
+    mg->setSelection(selection);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->mL2Result);
+
+    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    const auto countIn = [&](int begin, int end)
+    { return std::ranges::count_if(drawn, [&](const QPointF& p) { return p.x() >= begin && p.x() < end; }); };
+    QVERIFY(countIn(first, first + 9) > 0);
+    QVERIFY(countIn(first + 5000, first + 20'000) > 50);
+}
+
+void TestMultiGraph::theDotOfASelectedRowFollowsThePen()
+{
+    auto* mg = smallGraph(mPlot, { 0, 1, 2 }, { 1, 1, 1 });
+    const auto dots = [&]
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        std::vector<QCPScatterStyle> styles;
+        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+            if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
+                styles.push_back(*markers->style);
+        return styles;
+    };
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 2)));
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3, Qt::DashLine));
+    QCOMPARE(dots().size(), 1u);
+    QCOMPARE(dots().front().pen().style(), Qt::SolidLine);
+    mg->setComponentSelectedPen(0, Qt::NoPen);
+    QCOMPARE(dots().size(), 0u);
+}
+
 void TestMultiGraph::aSelectedRowWithNothingToDrawAddsNothing()
 {
     auto* mg = mPlot->add<QCPGraph>().get();

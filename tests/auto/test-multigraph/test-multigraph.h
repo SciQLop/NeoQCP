@@ -373,6 +373,10 @@ private slots:
     void theSelectedRowsOfANoisyLineAreDrawn();
     void aClickedRowOnALogAxisIsDrawnSelected();
     void selectedRowsOnBothSidesOfAGapAreDrawn();
+    void selectedRowsAroundAHoleAtOneKeyAreDrawn();
+    void selectedRowsBetweenTheDrawnMarkersAreDrawn();
+    void aSelectedRangeEndingInRowsWithoutAKeyIsDrawn();
+    void theDotOfASelectedRowFollowsThePen();
     void aSelectedRowWithNothingToDrawAddsNothing();
     void aSelectedRowIsDrawnInItsColour();
     void clearingTheSelectionClearsEveryComponent();
