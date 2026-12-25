@@ -353,7 +353,8 @@ EDITS_AND_ENDS = """
 """
 
 
-# No other thread takes the GIL while the script spins: a worker that needs it waits.
+# No other thread takes the GIL while the script spins: a worker that needs it waits. A busy machine may take long to
+# start that worker.
 def run_until_the_end_of_python(script):
     prologue = """
         import ctypes, sys, threading, time, warnings, weakref
@@ -361,7 +362,7 @@ def run_until_the_end_of_python(script):
         import NeoQCP
 
         def spin():
-            end = time.perf_counter() + 0.2
+            end = time.perf_counter() + 1.5
             while time.perf_counter() < end:
                 pass
 
@@ -408,8 +409,9 @@ def test_the_end_of_python_does_not_wait_for_ever():
         spin()
         start = time.perf_counter()
         NeoQCP.NeoQCPBindings.stopPythonWork()
-        assert 4 < time.perf_counter() - start < 30
+        waited = time.perf_counter() - start
         lock.release()
+        assert 4 < waited < 30, waited
     """)
 
 
