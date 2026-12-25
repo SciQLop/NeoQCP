@@ -30,7 +30,8 @@ Coder workspace (GCC 16, Qt 6.12.0), release build, median of 5 rounds in turn, 
 Suites: C++ 7358 passed, ASan 7346, Python 1560, with a display 7510. Three reference pictures fail in each C++ run:
 `spectrogram-single-rect.png`, `spectrogram-target.png`, `inset-zoom-target.png`.
 
-## Open
+## Pictures replaced
 
 - Those three, and six guide pictures (`colormaps-cells`, `-gradients`, `-interpolation`, `-nan`, `layout-color-scale`,
-  `gallery-space-weather`), changed on purpose. The maintainer decides whether to replace them.
+  `gallery-space-weather`), changed on purpose. The maintainer agreed to replace
+  them on 2026-12-25.
