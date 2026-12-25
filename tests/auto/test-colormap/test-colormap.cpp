@@ -1,5 +1,7 @@
 #include <QPainterPath>
 #include "test-colormap.h"
+#include <datasource/grid-source-2d.h>
+#include <set>
 #include "reference-image.h"
 #include <QMainWindow>
 #include <painting/contour-extractor.h>
@@ -2400,4 +2402,45 @@ void TestColorMap::aMapThinnerThanAPixelIsStillDrawn()
     for (int x = 0; x < image.width(); ++x)
         darkest = std::min(darkest, qGray(image.pixel(x, 200)));
     QVERIFY(darkest < 200);
+}
+
+void TestColorMap::smoothingChangesThePicture()
+{
+    NineCells cells(QCPScale::linear());
+    cells.map->setData(std::vector<double> { 10, 20, 30 }, std::vector<double> { 10, 20, 30 },
+                       std::vector<double> { 1, 1, 1, 2, 2, 2, 1, 1, 1 });
+    const auto levels = [&]
+    {
+        const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+        std::set<int> found;
+        for (int x = cells.pixel(0, 1).x(); x < cells.pixel(1, 1).x(); ++x)
+            found.insert(qGray(image.pixel(x, cells.pixel(0, 1).y())));
+        return found.size();
+    };
+    QVERIFY(levels() <= 3); // black, white, and the pixel the two cells share
+    cells.map->setInterpolate(true);
+    QVERIFY(levels() > 40);
+}
+
+void TestColorMap::cellAlphaShowsTheBackground()
+{
+    NineCells cells(QCPScale::linear());
+    cells.map->setDataSource(std::make_shared<QCPGridSource2D>(
+        QCPColorMapData(3, 3, QCPRange(10, 30), QCPRange(10, 30), QVector<double>(9, 1.0),
+                        { 255, 0, 128, 255, 0, 128, 255, 0, 128 })));
+    const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+    QCOMPARE(qGray(image.pixel(cells.pixel(0, 1))), 0);
+    QCOMPARE(qGray(image.pixel(cells.pixel(1, 1))), 255);
+    QVERIFY(std::abs(qGray(image.pixel(cells.pixel(2, 1))) - 127) < 3);
+}
+
+void TestColorMap::interpolateIsAProperty()
+{
+    NineCells cells(QCPScale::linear());
+    QVERIFY(!cells.map->interpolate());
+    QSignalSpy changed(cells.map, &QCPColorMap2::interpolateChanged);
+    cells.map->setInterpolate(true);
+    cells.map->setInterpolate(true);
+    QVERIFY(cells.map->interpolate());
+    QCOMPARE(changed.count(), 1);
 }

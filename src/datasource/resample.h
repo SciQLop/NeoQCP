@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../axis/scale.h"
+#include "datasource.h" // for kDefaultGapThreshold
 
 #include <QtGlobal>
 #include <algorithm>
@@ -26,48 +27,41 @@ struct ResampleCache
     // don't reallocate on every call.
     std::vector<double> accum;
     std::vector<uint32_t> counts;
-    std::vector<uint8_t> nonPositive; // log-z only: bin saw a z <= 0 sample
+    std::vector<uint8_t> nonPositive; // log-z only: bin saw a z <= 0 sample, of this alpha at most
+    std::vector<double> weights; // cells with alpha only: the sum of the alphas
     std::vector<bool> gapBetween;
 };
 
-// Core resampling algorithm.
-// Output grid is locked to the viewport (xRange/yRange) at pixel resolution
-// (targetWidth x targetHeight). Returns a new QCPColorMapData*. Caller owns it.
-// Returns nullptr if input is insufficient (no column, a single one of unknown width, zero target
-// size, etc.).
-// If cache is non-null and the Y parameters match, reuses the cached Y axis
-// (avoids expensive pow10 recomputation on X-only pans).
-//
-// \a yScale and \a zScale place the rows and average the samples: a log scale averages log10(z)
-// (geometric mean) so a log colour scale isn't skewed toward the bin's largest sample, with
-// z <= 0 left out of the mean; any other scale averages in scale space.
-//
-// \a xScale places the columns the same way (linear by default): on a log or symlog key axis the
-// grid's columns are equal spans of that axis' scale space, and so are their boundaries.
-//
-// The accumulation loop -- O(visible source cells), independent of target
-// grid size -- is split across worker threads by target-bin range once the
-// job is large enough to amortize dispatch cost; each thread's writes land
-// in disjoint output slices, so no locking is needed. forceSerial is a
-// test-only knob to get a single-threaded reference for correctness
-// comparisons; production callers should leave it false.
-// Columns (or rows) of the resampled grid: the visible source count, kept between one and four
-// times the pixels it covers. Counted in qsizetype so a source wider than INT_MAX still fits.
+//! Columns (or rows) of the resampled grid: the visible source count, kept between one and four
+//! times the pixels it covers. Counted in qsizetype so a source wider than INT_MAX still fits.
 [[nodiscard]] constexpr int resampleExtent(qsizetype visible, int pixels)
 {
     return static_cast<int>(std::clamp<qsizetype>(visible, pixels, qsizetype{ pixels } * 4));
 }
 
-QCPColorMapData* resample(
-    const QCPDataSource2D& src,
-    qsizetype xBegin, qsizetype xEnd,
-    const QCPRange& xRange, const QCPRange& yRange,
-    int targetWidth, int targetHeight,
-    const QCPScale& yScale,
-    const QCPScale& zScale,
-    double gapThreshold,
-    ResampleCache* cache = nullptr,
-    bool forceSerial = false,
-    const QCPScale& xScale = QCPScale());
+struct ResampleOptions
+{
+    QCPScale xScale {}; //!< places the columns of the output: equal spans of this scale
+    QCPScale yScale {}; //!< the same for the rows
+    //! The space values are averaged in. A log scale gives the geometric mean, so that the largest
+    //! sample of an output cell does not outweigh the others; z <= 0 has no part in it.
+    QCPScale zScale {};
+    double gapThreshold = qcp::algo::kDefaultGapThreshold;
+    bool interpolate = false; //!< see smoothCells()
+    bool forceSerial = false; //!< one thread, for tests that compare with the parallel result
+};
+
+// The columns [xBegin, xEnd) of a source on a grid of targetWidth x targetHeight cells whose outer
+// centres are the ends of xRange and yRange. The caller owns the result. It is null when there is
+// nothing to draw: no column, a single one of unknown width, an empty range or size.
+//
+// The accumulation loop is O(visible source cells), whatever the output size. A large job is split
+// by output columns: each thread writes its own ones, so nothing needs a lock.
+//
+// A cache keeps the row positions and the buffers from one job to the next.
+QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetype xEnd,
+                          const QCPRange& xRange, const QCPRange& yRange, int targetWidth,
+                          int targetHeight, const ResampleOptions& options = {},
+                          ResampleCache* cache = nullptr);
 
 } // namespace qcp::algo2d

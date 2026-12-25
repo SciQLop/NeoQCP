@@ -106,6 +106,10 @@ struct CellLayout
     bool tightBoundary = false; //!< The outer cells end at their centres.
 };
 
+//! Whether column \a i and the next one exist with no gap between them.
+[[nodiscard]] bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellAxis& keys,
+                             double gapThreshold);
+
 //! What the columns cover together, or nothing when none is drawn.
 [[nodiscard]] std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellLayout& layout);
 //! What the rows cover together, in all columns.

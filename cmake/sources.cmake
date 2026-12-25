@@ -98,6 +98,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-waterfall.cpp
     src/datasource/resample.cpp
     src/datasource/cell-span.cpp
+    src/datasource/smooth-cells.cpp
     src/datasource/colormap-data.cpp
     src/datasource/pipeline-scheduler.cpp
     src/datasource/async-pipeline.cpp

@@ -93,6 +93,18 @@ private slots:
     void columnsEvenOnTheAxisOrInTheDataHaveNoGap_data();
     void columnsEvenOnTheAxisOrInTheDataHaveNoGap();
 
+    // Smoothing and alpha
+    void aPlaneIsSmoothedToItself_data();
+    void aPlaneIsSmoothedToItself();
+    void smoothingStopsAtGapsAndHoles();
+    void smoothingHoldsTheOuterValues();
+    void smoothingAveragesDenseCells();
+    void smoothingFollowsDriftingRows();
+    void smoothingIsTheSameOnManyThreads();
+    void alphaIsAveragedAndWeighsTheCells();
+    void smoothingBlendsAlpha();
+    void noAlphaNoAlphaPlane();
+
 private:
     QCustomPlot* mPlot = nullptr;
 };

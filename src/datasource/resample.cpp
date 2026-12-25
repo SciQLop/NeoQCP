@@ -1,5 +1,6 @@
 #include "resample.h"
 #include "cell-span.h"
+#include "smooth-cells.h"
 #include "datasource-2d.h"
 #include "Profiling.hpp"
 #include "graph-resampler.h" // for inner-pool.h; with that one alone, GCC 16 makes the loops here 5 to 15 % slower
@@ -263,7 +264,9 @@ struct BinRange { int lo, hi; };
 // as each thread owns a non-overlapping [xbBegin, xbEnd) partition -- each
 // worker seeds its own local srcCursor and yBinRanges rather than sharing
 // the sequential-scan state the single-chunk case relies on.
-template <ValueSpace Space, typename Accessor>
+//
+// \a alpha is read only by the instance for cells that have one, in the order of rawZRows().
+template <ValueSpace Space, bool WithAlpha, typename Accessor>
 void resampleRange(
     const Accessor& acc,
     int xbBegin, int xbEnd,
@@ -274,7 +277,8 @@ void resampleRange(
     int ny, qsizetype ys,
     const QCPScale& xScale, const QCPScale& yScale, AxisSpace xSpace, AxisSpace ySpace, bool variableY,
     const QCPScale& zScale, const QCPRange& loneColumn, const QCPRange& loneRow,
-    double* accum, uint32_t* counts, uint8_t* nonPositive)
+    const unsigned char* alpha, qsizetype alphaColumns,
+    double* accum, uint32_t* counts, uint8_t* nonPositive, double* weights)
 {
     auto computeYBinRanges = [&](qsizetype col, std::vector<BinRange>& ranges) {
         for (qsizetype yj = 0; yj < ys; ++yj)
@@ -359,22 +363,29 @@ void resampleRange(
 
                 int yLo = yBinRanges[yj].lo;
                 int yHi = yBinRanges[yj].hi;
+                unsigned char cellAlpha = 1;
+                if constexpr (WithAlpha)
+                    cellAlpha = alpha[yj * alphaColumns + xi];
 
                 if constexpr (Space == ValueSpace::Log10)
                 {
                     if (zVal <= 0)
                     {
                         for (int yb = yLo; yb <= yHi; ++yb)
-                            nonPositive[obBase + yb] = 1;
+                            nonPositive[obBase + yb] = std::max(nonPositive[obBase + yb], cellAlpha);
                         continue;
                     }
                 }
-                const double sample = sampleValue<Space>(zScale, zVal);
+                double sample = sampleValue<Space>(zScale, zVal);
+                if constexpr (WithAlpha)
+                    sample *= cellAlpha;
                 for (int yb = yLo; yb <= yHi; ++yb)
                 {
                     int idx = obBase + yb;
                     accum[idx] += sample;
                     counts[idx] += 1;
+                    if constexpr (WithAlpha)
+                        weights[idx] += cellAlpha;
                 }
             }
         }
@@ -390,13 +401,16 @@ void resampleImpl(
     const std::vector<double>& xAxis, const std::vector<double>& yAxis,
     const std::vector<double>& xEdges, const QCPRange& yRange,
     int nx, int ny, qsizetype ys,
-    const QCPScale& yScale, bool variableY, const QCPScale& zScale, const QCPScale& xScale,
-    double gapThreshold,
+    bool variableY, const ResampleOptions& options,
     const QCPRange& loneColumn, const QCPRange& loneRow,
-    double* outData,
-    ResampleCache* cache,
-    bool forceSerial)
+    const unsigned char* alpha, qsizetype alphaColumns,
+    double* outData, unsigned char* outAlpha,
+    ResampleCache* cache)
 {
+    const QCPScale& xScale = options.xScale;
+    const QCPScale& yScale = options.yScale;
+    const QCPScale& zScale = options.zScale;
+    const double gapThreshold = options.gapThreshold;
     const qsizetype ctxCount = ctxEnd - ctxBegin;
     // The same condition generateRange() grids with: on a non-positive range both are linear.
     const AxisSpace xSpace = axisSpace(xScale, xAxis.front());
@@ -432,16 +446,25 @@ void resampleImpl(
     const ValueSpace zSpace = zScale.isLog() ? ValueSpace::Log10
         : (zScale.isSymlog() ? ValueSpace::Scale : ValueSpace::Linear);
     nonPositive.assign(zSpace == ValueSpace::Log10 ? total : 0, 0);
+    std::vector<double> localWeights;
+    std::vector<double>& weights = cache ? cache->weights : localWeights;
+    weights.assign(alpha ? total : 0, 0.0);
 
     auto worker = [&](int xbBegin, int xbEnd) {
         dispatchValueSpace(zSpace, [&](auto space)
         {
-            resampleRange<decltype(space)::value>(acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin,
-                                                 ctxCount, xAxis, xEdges, gapBetween, yAxis,
-                                                 yRange, ny, ys, xScale, yScale, xSpace, ySpace,
-                                                 variableY,
-                                                 zScale, loneColumn, loneRow, accum.data(),
-                                                 counts.data(), nonPositive.data());
+            const auto run = [&](auto withAlpha)
+            {
+                resampleRange<decltype(space)::value, decltype(withAlpha)::value>(
+                    acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin, ctxCount, xAxis, xEdges, gapBetween,
+                    yAxis, yRange, ny, ys, xScale, yScale, xSpace, ySpace, variableY, zScale,
+                    loneColumn, loneRow, alpha, alphaColumns, accum.data(), counts.data(),
+                    nonPositive.data(), weights.data());
+            };
+            if (alpha)
+                run(std::true_type {});
+            else
+                run(std::false_type {});
         });
     };
 
@@ -452,30 +475,12 @@ void resampleImpl(
     // of target size, so gate on that, not on nx).
     long long cellBudget
         = static_cast<long long>(xEnd - xBegin) * static_cast<long long>(ys);
-    int threadCount = forceSerial ? 1 : qcp::algo::innerThreadCount();
+    int threadCount = options.forceSerial ? 1 : qcp::algo::innerThreadCount();
     threadCount = std::min(threadCount, nx);
-    // Splits [0, count) into `threadCount` contiguous chunks and runs `body`
-    // on each -- threadCount-1 chunks on the pool, the last on the calling
-    // thread. Only used once the job is large enough to amortize dispatch.
-    auto dispatchParallel = [](int count, int threadCount, auto&& body) {
-        int perChunk = count / threadCount;
-        qcp::algo::QCPPoolJoin join;
-        for (int t = 0; t < threadCount; ++t)
-        {
-            int begin = t * perChunk;
-            int end = (t == threadCount - 1) ? count : (t + 1) * perChunk;
-            if (t < threadCount - 1)
-                join.start([&, begin, end] { body(begin, end); });
-            else
-                body(begin, end); // current thread does the last chunk
-        }
-        join.wait();
-    };
-
     if (threadCount <= 1 || cellBudget < 1'000'000)
         worker(0, nx);
     else
-        dispatchParallel(nx, threadCount, worker);
+        qcp::algo::forEachChunk(nx, threadCount, worker);
 
     // Write directly to output array (layout: valueIndex * keySize + keyIndex).
     // O(nx*ny) -- independent of source size, so gate on the output grid
@@ -493,11 +498,17 @@ void resampleImpl(
                 {
                     const int srcIdx = i * ny + j;
                     double value = std::nan("");
-                    if (counts[srcIdx] != 0)
-                        value = valueFromMean<S>(zScale, accum[srcIdx] / counts[srcIdx]);
+                    // The total weight: how many samples, or the sum of their alphas.
+                    const double weight = outAlpha ? weights[srcIdx] : counts[srcIdx];
+                    if (weight > 0)
+                        value = valueFromMean<S>(zScale, accum[srcIdx] / weight);
                     else if constexpr (S == ValueSpace::Log10)
                         if (nonPositive[srcIdx]) value = 0.0;
                     outData[j * nx + i] = value;
+                    if (outAlpha)
+                        outAlpha[j * nx + i] = weight > 0
+                            ? static_cast<unsigned char>(std::lround(weight / counts[srcIdx]))
+                            : (nonPositive.empty() ? 0 : nonPositive[srcIdx]);
                 }
             }
         });
@@ -505,24 +516,18 @@ void resampleImpl(
     if (threadCount <= 1 || static_cast<long long>(nx) * ny < 1'000'000)
         writeOutput(0, nx);
     else
-        dispatchParallel(nx, threadCount, writeOutput);
+        qcp::algo::forEachChunk(nx, threadCount, writeOutput);
 }
 
 } // anonymous namespace
 
-QCPColorMapData* resample(
-    const QCPDataSource2D& src,
-    qsizetype xBegin, qsizetype xEnd,
-    const QCPRange& xRange, const QCPRange& yRange,
-    int targetWidth, int targetHeight,
-    const QCPScale& yScale,
-    const QCPScale& zScale,
-    double gapThreshold,
-    ResampleCache* cache,
-    bool forceSerial,
-    const QCPScale& xScale)
+QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetype xEnd,
+                          const QCPRange& xRange, const QCPRange& yRange, int targetWidth,
+                          int targetHeight, const ResampleOptions& options, ResampleCache* cache)
 {
     PROFILE_HERE_N("resample");
+    const QCPScale& xScale = options.xScale;
+    const QCPScale& yScale = options.yScale;
     const qsizetype srcCount = xEnd - xBegin;
     if (srcCount < 1 || targetWidth < 1 || targetHeight < 1)
         return nullptr;
@@ -562,6 +567,9 @@ QCPColorMapData* resample(
     bool variableY = src.yIs2D();
 
     QVector<double> cells(qsizetype{nx} * ny, Qt::Uninitialized);
+    const unsigned char* alpha = src.rawAlphaRows();
+    QVector<unsigned char> cellAlphas(alpha ? cells.size() : 0, Qt::Uninitialized);
+    unsigned char* outAlpha = alpha ? cellAlphas.data() : nullptr;
 
     // Two columns on each side: the neighbour, and the step beyond it, which tells whether a gap
     // lies between.
@@ -573,8 +581,8 @@ QCPColorMapData* resample(
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
                      xAxis, yAxis, xEdges, yRange, nx, ny, ys,
-                     yScale, variableY, zScale, xScale, gapThreshold, loneColumn, loneRow,
-                     cells.data(), cache, forceSerial);
+                     variableY, options, loneColumn, loneRow, alpha, src.xSize(),
+                     cells.data(), outAlpha, cache);
     };
     bool ranRaw = false;
     if (const double* rawX = src.rawX())
@@ -591,9 +599,13 @@ QCPColorMapData* resample(
                  }) && ranRaw;
     if (!ranRaw)
         run(VirtualAccessor{src, ys, variableY});
+    if (options.interpolate)
+        smoothCells(src, xBegin, xEnd, { xAxis, xEdges }, { yAxis, generateBinEdges(yAxis, yScale) },
+                    options, cells.data(), outAlpha);
 
     return new QCPColorMapData(nx, ny, QCPRange(xAxis.front(), xAxis.back()),
-                               QCPRange(yAxis.front(), yAxis.back()), std::move(cells));
+                               QCPRange(yAxis.front(), yAxis.back()), std::move(cells),
+                               std::move(cellAlphas));
 }
 
 } // namespace qcp::algo2d

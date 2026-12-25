@@ -114,4 +114,16 @@ private:
     int mStarted = 0;
 };
 
+//! Runs body(begin, end) on \a chunks parts of [0, count): one here, the others on innerPool().
+template <typename Body>
+void forEachChunk(int count, int chunks, const Body& body)
+{
+    const int perChunk = count / chunks;
+    QCPPoolJoin join;
+    for (int i = 0; i < chunks - 1; ++i)
+        join.start([&body, begin = i * perChunk, end = (i + 1) * perChunk] { body(begin, end); });
+    body((chunks - 1) * perChunk, count);
+    join.wait();
+}
+
 } // namespace qcp::algo

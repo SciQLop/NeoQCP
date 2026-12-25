@@ -65,6 +65,14 @@ void QCPColormapRenderer::updateMapImage(const QCPColorMapData* data, bool keyIs
 
     const QCPScale scale = mDataScale;
     const double* rawData = data->rawData();
+    const unsigned char* rawAlpha = data->rawAlpha();
+    const auto colorize = [&](qsizetype first, QRgb* pixels, int count, int step)
+    {
+        if (rawAlpha)
+            mGradient.colorize(rawData + first, rawAlpha + first, mDataRange, pixels, count, step, scale);
+        else
+            mGradient.colorize(rawData + first, mDataRange, pixels, count, step, scale);
+    };
     mKeyIsVertical = keyIsVertical;
     if (!keyIsVertical)
     {
@@ -72,7 +80,7 @@ void QCPColormapRenderer::updateMapImage(const QCPColorMapData* data, bool keyIs
         for (int y = 0; y < valueSize; ++y)
         {
             QRgb* pixels = reinterpret_cast<QRgb*>(argbImage.scanLine(valueSize - 1 - y));
-            mGradient.colorize(rawData + y * keySize, mDataRange, pixels, keySize, 1, scale);
+            colorize(qsizetype { y } * keySize, pixels, keySize, 1);
         }
         mMapImage = std::move(argbImage);
     }
@@ -84,7 +92,7 @@ void QCPColormapRenderer::updateMapImage(const QCPColorMapData* data, bool keyIs
         for (int k = 0; k < keySize; ++k)
         {
             QRgb* pixels = reinterpret_cast<QRgb*>(argbImage.scanLine(keySize - 1 - k));
-            mGradient.colorize(rawData + k, mDataRange, pixels, valueSize, keySize, scale);
+            colorize(k, pixels, valueSize, keySize);
         }
         mMapImage = std::move(argbImage);
     }

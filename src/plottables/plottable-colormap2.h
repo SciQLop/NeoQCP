@@ -35,6 +35,7 @@ class QCP_LIB_DECL QCPColorMap2 : public QCPColorMapped
                    contourLabelEnabledChanged)
     Q_PROPERTY(
         bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
+    Q_PROPERTY(bool interpolate READ interpolate WRITE setInterpolate NOTIFY interpolateChanged)
     /// \endcond
     friend class QCPDataLocator;
     friend class TestColorMap;
@@ -100,6 +101,10 @@ public:
     void setTightBoundary(bool enabled);
     [[nodiscard]] bool tightBoundary() const { return mTightBoundary; }
 
+    //! Blends the colours between the centres of the cells, which are drawn sharp otherwise.
+    void setInterpolate(bool enabled);
+    [[nodiscard]] bool interpolate() const { return mInterpolate; }
+
     using QCPColorMapped::colorDataBounds;
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     //! The resampled view's range, or all the data's when \a recalc.
@@ -158,6 +163,7 @@ public Q_SLOTS:
 signals:
     void gapThresholdChanged(double gapThreshold);
     void tightBoundaryChanged(bool tightBoundary);
+    void interpolateChanged(bool interpolate);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
     void contourLabelEnabledChanged(bool contourLabelEnabled);
@@ -192,6 +198,8 @@ private:
     void recordExport(QCPDrawContext& context);
     void installResampleTransform();
     void resampleAgain();
+    template <typename Value>
+    void changeResampling(Value& setting, Value value, void (QCPColorMap2::*changed)(Value));
     [[nodiscard]] qcp::algo2d::CellLayout cellLayout() const;
     //! The cell drawn at \a pos, or within a pixel of it.
     [[nodiscard]] std::optional<qcp::algo2d::CellIndex> cellAt(const QPointF& pos) const;
@@ -201,6 +209,7 @@ private:
     // so background jobs never reference this object's memory.
     double mGapThreshold = 1.5;
     bool mTightBoundary = false;
+    bool mInterpolate = false;
     QCPColormapPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
@@ -250,6 +259,10 @@ public:
     Ret setTightBoundary(bool enabled)
     {
         return this->apply([&](T& p) { p.setTightBoundary(enabled); });
+    }
+    Ret setInterpolate(bool enabled)
+    {
+        return this->apply([&](T& p) { p.setInterpolate(enabled); });
     }
     Ret setContourLevels(const QVector<double>& levels)
     {

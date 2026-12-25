@@ -26,6 +26,12 @@
   signals.
 */
 
+/*! \fn void QCPColorMap2::interpolateChanged(bool interpolate)
+
+  This signal is emitted when \ref interpolate changes, after the plot delivers its deferred
+  signals.
+*/
+
 /*! \fn void QCPColorMap2::contourLevelsChanged(const QVector<double>& contourLevels)
 
   This signal is emitted when \ref contourLevels changes, after the plot delivers its deferred
@@ -131,6 +137,7 @@ void QCPColorMap2::installResampleTransform()
 {
     mPipeline.setTransform(TransformKind::ViewportDependent,
         [gapThreshold = mGapThreshold, tightBoundary = mTightBoundary,
+         interpolate = mInterpolate,
          zScale = mRenderer.dataScale()](
             const QCPDataSource2D& src,
             const ViewportParams& vp,
@@ -189,35 +196,42 @@ void QCPColorMap2::installResampleTransform()
             if (!cache.has_value())
                 cache = qcp::algo2d::ResampleCache{};
             auto& rc = std::any_cast<qcp::algo2d::ResampleCache&>(cache);
-            auto* raw = qcp::algo2d::resample(src, xBegin, xEnd,
-                xOut, yOut, w, h, vp.valueScale, zScale, gapThreshold, &rc,
-                /*forceSerial=*/false, vp.keyScale);
-            return std::shared_ptr<QCPColorMapData>(raw);
+            const qcp::algo2d::ResampleOptions options { .xScale = vp.keyScale,
+                                                         .yScale = vp.valueScale,
+                                                         .zScale = zScale,
+                                                         .gapThreshold = gapThreshold,
+                                                         .interpolate = interpolate };
+            return std::shared_ptr<QCPColorMapData>(
+                qcp::algo2d::resample(src, xBegin, xEnd, xOut, yOut, w, h, options, &rc));
         });
 }
 
-void QCPColorMap2::setGapThreshold(double threshold)
+template <typename Value>
+void QCPColorMap2::changeResampling(Value& setting, Value value, void (QCPColorMap2::*changed)(Value))
 {
-    if (mGapThreshold == threshold)
+    if (setting == value)
         return;
     // The pipeline restart below may signal: a slot may delete this colour map.
     const QCPEmissionScope scope;
     update();
-    mGapThreshold = threshold;
+    setting = value;
     resampleAgain();
-    qcpEmit(this, mParentPlot, &QCPColorMap2::gapThresholdChanged, mGapThreshold);
+    qcpEmit(this, mParentPlot, changed, value);
+}
+
+void QCPColorMap2::setGapThreshold(double threshold)
+{
+    changeResampling(mGapThreshold, threshold, &QCPColorMap2::gapThresholdChanged);
 }
 
 void QCPColorMap2::setTightBoundary(bool enabled)
 {
-    if (mTightBoundary == enabled)
-        return;
-    // As in setGapThreshold().
-    const QCPEmissionScope scope;
-    update();
-    mTightBoundary = enabled;
-    resampleAgain();
-    qcpEmit(this, mParentPlot, &QCPColorMap2::tightBoundaryChanged, mTightBoundary);
+    changeResampling(mTightBoundary, enabled, &QCPColorMap2::tightBoundaryChanged);
+}
+
+void QCPColorMap2::setInterpolate(bool enabled)
+{
+    changeResampling(mInterpolate, enabled, &QCPColorMap2::interpolateChanged);
 }
 
 //! A new setting shows now, not on the next pan. Without a source there is no job to run, and

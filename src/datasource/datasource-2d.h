@@ -29,6 +29,8 @@ public:
     [[nodiscard]] virtual QCPRawColumn rawZ() const { return {}; }
     //! For z kept row by row instead: the value of column i, row j is at j * xSize() + i.
     [[nodiscard]] virtual const double* rawZRows() const { return nullptr; }
+    //! The alpha of the cells, in the order of rawZRows(). Null when all are opaque.
+    [[nodiscard]] virtual const unsigned char* rawAlphaRows() const { return nullptr; }
 
     //! What the column covers when there is only one, which has no neighbour to tell its width.
     //! Empty when the source does not know: that column is not drawn.

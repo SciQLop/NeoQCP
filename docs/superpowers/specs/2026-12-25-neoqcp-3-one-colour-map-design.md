@@ -87,8 +87,8 @@ filled from arrays or cell by cell, and looks the same either way.
 - **One row or one column of cells** is drawn, over the range set for it. Arrays with one column or one row still draw
   nothing: their width is unknown. `limits.md` says so.
 - **Smoothing is off by default** (`interpolate`, on by default in the classic map). A map of measurements shows what was
-  measured. When on, an output cell with no centre inside takes a value interpolated linearly between the four centres
-  around it, in the spaces of the axes and of the data scale; one that holds centres averages them, as without smoothing.
+  measured. When on, an output cell takes a value interpolated linearly between the four centres around it, in the spaces of
+  the axes and of the data scale. Where it holds two or more centres along an axis, it takes their mean along that axis.
   Beyond the outer centres the outer value holds. If one of the four is NaN, or a gap lies between them, the output cell is
   what it would be without smoothing.
 - **Log and symlog axes** place cells at their coordinates. The data locator reports the cell drawn at the pixel, so its

@@ -10,25 +10,15 @@ double columnAt(const QCPDataSource2D& source, qsizetype i)
     return i < 0 || i >= source.xSize() ? kNoNeighbour : source.xAt(i);
 }
 
-bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellLayout& layout)
-{
-    if (i < 0 || i + 1 >= source.xSize())
-        return false;
-    const ColumnStep step { columnAt(source, i - 1), source.xAt(i), source.xAt(i + 1),
-                            columnAt(source, i + 2) };
-    return !isGap(step, axisSpace(layout.keys.scale, layout.keys.visible.lower), layout.keys.scale,
-                  layout.gapThreshold);
-}
-
 CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout& layout)
 {
     if (const QCPRange lone = source.loneColumn(); source.xSize() == 1 && lone.size() > 0)
         return { lone.lower, lone.upper };
     const CellAxis& axis = layout.keys;
     return cellSpan(axisSpace(axis.scale, axis.visible.lower), axis.scale,
-                    joinsNext(source, i - 1, layout) ? source.xAt(i - 1) : kNoNeighbour,
+                    joinsNext(source, i - 1, layout.keys, layout.gapThreshold) ? source.xAt(i - 1) : kNoNeighbour,
                     source.xAt(i),
-                    joinsNext(source, i, layout) ? source.xAt(i + 1) : kNoNeighbour);
+                    joinsNext(source, i, layout.keys, layout.gapThreshold) ? source.xAt(i + 1) : kNoNeighbour);
 }
 
 CellSpan rowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row,
@@ -116,6 +106,15 @@ std::optional<qsizetype> spanAt(const SpanAt& spanOf, qsizetype begin, qsizetype
 }
 
 } // namespace
+
+bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellAxis& keys, double gapThreshold)
+{
+    if (i < 0 || i + 1 >= source.xSize())
+        return false;
+    const ColumnStep step { columnAt(source, i - 1), source.xAt(i), source.xAt(i + 1),
+                            columnAt(source, i + 2) };
+    return !isGap(step, axisSpace(keys.scale, keys.visible.lower), keys.scale, gapThreshold);
+}
 
 std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellLayout& layout)
 {

@@ -123,18 +123,22 @@ QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& key
 /*!
   Constructs a grid of \a keySize by \a valueSize cells that holds \a cells, row by row: the cell
   (keyIndex, valueIndex) is <tt>cells[valueIndex * keySize + keyIndex]</tt>. The numbers are shared
-  with \a cells, not copied. Another number of them is a misuse, and gives an empty grid.
+  with \a cells, not copied. \a alpha holds the alpha of each in the same order, or nothing when all
+  are opaque. Another number of them is a misuse, and gives an empty grid.
 */
 QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                                 const QCPRange& valueRange, QVector<double> cells)
+                                 const QCPRange& valueRange, QVector<double> cells,
+                                 QVector<unsigned char> alpha)
         : mKeyRange(keyRange), mValueRange(valueRange)
 {
     QCP_CHECK_OR_RETURN(keySize >= 0 && valueSize >= 0
-                            && cells.size() == qsizetype { keySize } * valueSize,
+                            && cells.size() == qsizetype { keySize } * valueSize
+                            && (alpha.isEmpty() || alpha.size() == cells.size()),
                         "the number of cells is not the key size times the value size", );
     mKeySize = keySize;
     mValueSize = valueSize;
     mCells = std::move(cells);
+    mAlpha = std::move(alpha);
     recalculateDataBounds();
 }
 

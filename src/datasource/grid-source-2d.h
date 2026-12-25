@@ -62,6 +62,7 @@ public:
     [[nodiscard]] const double* rawX() const override { return mX.data(); }
     [[nodiscard]] QCPRawColumn rawY() const override { return QCPRawColumn::of(mY.data()); }
     [[nodiscard]] const double* rawZRows() const override { return mCells.rawData(); }
+    [[nodiscard]] const unsigned char* rawAlphaRows() const override { return mCells.rawAlpha(); }
 
     [[nodiscard]] QCPRange loneColumn() const override { return mCells.keyRange(); }
     [[nodiscard]] QCPRange loneRow() const override { return mCells.valueRange(); }

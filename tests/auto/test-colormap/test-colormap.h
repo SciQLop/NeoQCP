@@ -89,6 +89,9 @@ private slots:
   void rowsFromTheTopDownAreWholeToo();
   void tightBoundaryIsAProperty();
   void aMapThinnerThanAPixelIsStillDrawn();
+  void smoothingChangesThePicture();
+  void cellAlphaShowsTheBackground();
+  void interpolateIsAProperty();
 
 private:
   QCustomPlot *mPlot;

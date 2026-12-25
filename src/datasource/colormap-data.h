@@ -39,7 +39,8 @@ public:
     QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
                     const QCPRange& valueRange);
     QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                    const QCPRange& valueRange, QVector<double> cells);
+                    const QCPRange& valueRange, QVector<double> cells,
+                    QVector<unsigned char> alpha = {});
     QCPColorMapData(const QCPColorMapData& other);
     QCPColorMapData& operator=(const QCPColorMapData& other);
 
