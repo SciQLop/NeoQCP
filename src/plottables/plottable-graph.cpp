@@ -621,7 +621,7 @@ bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
     mCopyIsOfTheViewedRows = false;
     mOwnedSource = own;
     mPipeline.replaceSource(own);
-    if (!copy.isOfASnapshot() && mPipeline.hasTransform() && (editedSummary() || mPipeline.isBusy()))
+    if (mPipeline.hasTransform() && (editedSummary() || mPipeline.isBusy()))
         mFirstJobOnOwnRows = mPipeline.currentGeneration() + 1;
     mExport = {};
     if (mPendingSource)

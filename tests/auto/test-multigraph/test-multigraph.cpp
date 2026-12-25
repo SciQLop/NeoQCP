@@ -2534,8 +2534,7 @@ void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
     QVERIFY(mg->mOwnedSource && mg->mOwnedSource != source);
     QCOMPARE(mg->mOwnedSource->gapThreshold(), 9.0);
     QVERIFY(holdsRamp(mg, 0, kBigRows - 1));
-    QCoreApplication::processEvents();
-    QCOMPARE(mg->pipeline().currentGeneration(), generation); // nobody can change a snapshot: no summary is old
+    QTRY_COMPARE(mg->pipeline().currentGeneration(), generation + 1); // the owner may have changed the rows
 }
 
 void TestMultiGraph::fewViewedRowsAreCopiedWithoutAWait()
@@ -2668,6 +2667,24 @@ void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
     QCOMPARE(highestInANewFrame(mg), highestRow(mg));
     QVERIFY(std::ranges::none_of(drawn, [](double highest) { return std::isnan(highest); }));
     disconnect(mPlot, nullptr, mg, nullptr);
+}
+
+// The copy is of the rows as they are now, the summary of those that a job has read before.
+void TestMultiGraph::rowsMergedIntoASharedSourceShowAfterTheFirstEdit()
+{
+    const auto arrays = rampArrays(kBigRows);
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>(
+        arrays->keys, std::vector<std::vector<double>> { arrays->values }, true);
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDataSource(source);
+    QVERIFY(settles(mg));
+    show(mPlot, 2.0 * kBigRows);
+    QVERIFY(source->append(5.5, std::vector<double> { 4e6 })); // its owner does not tell the graph
+
+    firstEdit(mg, false, [](QCPGraph* graph) { graph->addData(2.0 * kBigRows, 7.0); });
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(highestInANewFrame(mg), 4e6);
 }
 
 // Neither does the first one of a feed: the job for a new summary, which would share the rows, comes after it.

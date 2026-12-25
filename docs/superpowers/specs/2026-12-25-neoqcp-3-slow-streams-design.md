@@ -84,15 +84,15 @@ Taking over replaces the source. The rows are the same ones, so these stay: the 
 viewed rows: what a job says it has read is the number of rows for every source, not only for a growable one. The new source gets the gap threshold
 that the graph has at that moment.
 
-The summary may be old: the caller may have changed the viewed values in place since a job read them, and nobody told the graph. So the graph asks for
+The summary may be old: the caller may have changed the viewed values in place since a job read them, or C++ may have merged rows into a growable
+source it shares with the graph, and nobody told the graph. So the graph asks for
 a new summary of the rows it now owns. It keeps the present one, and with it the line, until that job lands, and rows that come meanwhile are followed
 as during any job. The new summary then replaces the old one, whichever knows more rows: it first reads the ones it has missed. When the job
 gives none, the old one goes all the same and the raw rows are drawn. A job from before may land in between, but it does not have the last word. An
 export does not wait: it makes its own summary. The graph asks at the end of the edit that needed the rows, not before: a job shares the rows, and a
 removal would have to copy them. When no edit follows, it asks in the next turn of the event loop. It does not ask when it draws its raw rows, nor
 when it has too few for a summary, before the edit or after it: there is no job then, and rows that come later must not wait for one. Another source,
-or a summary read at once from all the rows, ends the wait for the new one. It does not ask after the copy of a growable source, whose snapshot nobody
-can change.
+or a summary read at once from all the rows, ends the wait for the new one.
 
 `dataCommitted` is emitted, once, as for every source that is installed, before the edit that waited for it.
 
