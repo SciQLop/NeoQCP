@@ -34,6 +34,7 @@
 #include "../plottables/plottable-curve.h"
 #include "../plottables/plottable-financial.h"
 #include "../plottables/plottable-histogram.h"
+#include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
 #include "../plottables/box-stats.h"
 #include "../datasource/soa-datasource.h"
@@ -49,6 +50,18 @@ struct QCPCandlestickOptions
     QCPFinancial::ChartStyle style = QCPFinancial::csCandlestick;
     std::optional<double> width = std::nullopt;
     QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::stack() builds the stacked areas: one name per value column and the baseline
+  they stack on. Names left out fall back to "series N".
+*/
+struct QCPStackOptions
+{
+    QStringList names = { };
+    QCPStackedAreas::Baseline baseline = QCPStackedAreas::Baseline::Zero;
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
 };
@@ -895,6 +908,36 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const MN& 
     if (box)
         qcp::detail::styleBoxes(box.get(), options);
     return box;
+}
+
+/*!
+  Stacked areas of \a columns over \a keys, with the default names and zero baseline:
+  stack(keys, columns, {}).
+*/
+template <QCPNumberRange K, QCPColumns C>
+qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& columns)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return stack(keys, columns, QCPStackOptions { });
+}
+
+/*!
+  Stacked areas of \a columns over \a keys, one area per column, with the names and baseline
+  \a options names.
+*/
+template <QCPNumberRange K, QCPColumns C>
+qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& columns,
+                                                   const QCPStackOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const qcp::HandleFor<QCPStackedAreas> plot = add<QCPStackedAreas>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setData(keys, columns);
+    plot->setNames(options.names);
+    plot->setBaseline(options.baseline);
+    return plot;
 }
 
 /*!

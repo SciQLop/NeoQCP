@@ -102,6 +102,7 @@
 #include "plottables/plottable-intervals.h"
 #include "plottables/plottable-group.h"
 #include "plottables/plottable-waterfall.h"
+#include "plottables/plottable-stackedareas.h"
 #include "plottables/plottable-statisticalbox.h"
 #include "datasource/datasource-2d.h"
 #include "datasource/soa-datasource-2d.h"

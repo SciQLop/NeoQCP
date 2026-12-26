@@ -72,6 +72,8 @@ struct QCPTracerOptions;
 class QCPCurve;
 class QCPHistogram;
 class QCPStatisticalBox;
+class QCPStackedAreas;
+struct QCPStackOptions;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -475,6 +477,14 @@ public:
                                                           const LQ& lowerQuartile, const MD& median,
                                                           const UQ& upperQuartile, const MX& maximum,
                                                           const QCPBoxOptions& options = { });
+    // Stacked areas of one column per value column in \a columns, over \a keys, with the names and
+    // baseline \a options names. Defined in axisrect-shortcuts.h. The options struct is defined
+    // there, after this class.
+    template <QCPNumberRange K, QCPColumns C>
+    QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns);
+    template <QCPNumberRange K, QCPColumns C>
+    QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns,
+                                                    const QCPStackOptions& options);
     // The curve through \a t, \a keys and \a values, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>

@@ -328,6 +328,29 @@ The plottable never changes its own data. It emits `intervalsEdited`, `intervalC
 
 Reference: <a href="api/classQCPIntervals.html">QCPIntervals</a>, <a href="api/classQCPLaneLayout.html">QCPLaneLayout</a>.
 
+## Stacked areas: QCPStackedAreas
+
+`QCPStackedAreas` fills one area per column, stacked on a shared baseline.
+It is one row source with N value columns: one legend row and one cycle colour per column.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_stacked_areas]
+:end-before: // [/plottables_stacked_areas]
+:language: cpp
+:dedent:
+```
+
+![Three shares stacked to one hundred percent](images/plottables-stacked-areas.png)
+
+- `setBaseline(QCPStackedAreas::Baseline::Zero)` stacks positive values up and negative values down from zero.
+- `setBaseline(QCPStackedAreas::Baseline::Centered)` centres each key's stack on zero.
+- A NaN value counts as nothing: it adds no height and leaves the stack where it was.
+- `setData()` and `addData()` take `keys` and a list of columns; `removeDataBefore()`, `removeDataAfter()` and `removeData()` drop rows.
+- `columnValueRange()` and `valueAt()` report a column's own values, not the running sums.
+- The rows are the keys: clicks and rectangle selections pick a key row.
+
+Reference: <a href="api/classQCPStackedAreas.html">QCPStackedAreas</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.

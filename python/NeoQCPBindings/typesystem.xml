@@ -3196,6 +3196,31 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- Stacked areas: keys, one array per column, names and baseline as keywords. -->
+        <add-function signature="stack(PyObject@keys@, PyObject@columns@, PyObject@names@ = nullptr, QCPStackedAreas::Baseline@baseline@ = QCPStackedAreas::Baseline::Zero, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStackedAreas*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = appendedColumns(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                for (const auto&amp; column : *columns) {
+                    if (sizeOf(column) != keys->size()) {
+                        PyErr_SetString(PyExc_ValueError, "keys and every column must have equal length");
+                        return nullptr;
+                    }
+                }
+                QStringList names;
+                if (!labelsOf(%3, names))
+                    return nullptr;
+                QCPStackOptions options;
+                options.names = names;
+                options.baseline = %4;
+                options.keyAxis = axisHandle(%5);
+                options.valueAxis = axisHandle(%6);
+                QCPStackedAreas* stacked = %CPPSELF->stack(*keys, copiesOf(*columns), options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStackedAreas_IDX]), stacked, self);
+            </inject-code>
+        </add-function>
         <!-- The statistical box with no data yet: addData() takes each box's quartiles (explicit values, not samples). -->
         <add-function signature="statisticalBox()" return-type="QCPStatisticalBox*">
             <inject-code class="target" position="beginning">
@@ -3674,6 +3699,71 @@
                 const QCPStatisticalBoxFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxFeed](feed);
             </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPStackedAreas" parent-management="yes">
+        <modify-function signature="QCPStackedAreas()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <inject-code class="native" position="beginning" file="glue-axes.h"/>
+        <enum-type name="Baseline" python-type="IntEnum"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="names()const" remove="all"/>
+        <modify-function signature="setNames(const QStringList&amp;)" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF->setData(*keys, *columns, %3);
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF->addData(*keys, *columns, %3);
+            </inject-code>
+        </add-function>
+        <add-function signature="names()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = stringsToPython(%CPPSELF->names());</inject-code>
+        </add-function>
+        <add-function signature="setNames(PyObject@names@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QStringList names;
+                if (!stringListOf(%1, names) &amp;&amp; !labelsOf(%1, names))
+                    return nullptr;
+                %CPPSELF->setNames(names);
+            </inject-code>
+        </add-function>
+        <add-function signature="keyAt(int@row@)const" return-type="double">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF->keyAt(%1));</inject-code>
+        </add-function>
+        <add-function signature="valueAt(int@row@, int@column@)const" return-type="double">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF->valueAt(%1, %2));</inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPStackedAreasFeed">
+            <inject-code class="target" position="beginning">
+                const QCPStackedAreasFeed feed = %CPPSELF->feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPStackedAreasFeed](feed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPStackedAreasLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPStackedAreasLegendItem(QCPLegend*,QCPStackedAreas*,int)" remove="all"/>
+        <modify-function signature="stackedAreas()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <add-function signature="stackedAreas()const" return-type="QCPStackedAreas*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->stackedAreas().get(), self);</inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPCurve" parent-management="yes">
@@ -4605,6 +4695,37 @@
         </add-function>
         <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPStackedAreasFeed" default-constructor="QCPStackedAreasFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF->setData(*keys, *columns, %3);
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF->addData(*keys, *columns, %3);
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeData(%1, %2);</inject-code>
         </add-function>
     </value-type>
     <value-type name="QCPCurveFeed" default-constructor="QCPCurveFeed()">

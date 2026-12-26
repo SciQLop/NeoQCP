@@ -110,6 +110,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-colormapped.cpp
     src/plottables/plottable-histogram2d.cpp
     src/plottables/plottable-histogram.cpp
+    src/plottables/plottable-stackedareas.cpp
     src/plottables/plottable-statisticalbox.cpp
     src/data-locator.cpp
     src/polar/angularaxis.cpp
@@ -211,6 +212,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable-intervals.h
     src/plottables/plottable-group.h
     src/plottables/plottable-waterfall.h
+    src/plottables/plottable-stackedareas.h
     src/plottables/plottable-statisticalbox.h
     src/datasource/pipeline-scheduler.h
     src/datasource/async-pipeline.h

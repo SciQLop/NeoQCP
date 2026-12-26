@@ -26,6 +26,9 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
+Stacked areas. QCPStackedAreas draws one filled area per value column, either stacked from zero or
+centred on zero, with one legend row and one cycle colour per column; rect->stack() makes one in a call.
+
 Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with names at 0, 1, 2...
 and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as
 keys, and unknown names are added to the axis at the end.

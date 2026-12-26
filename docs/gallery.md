@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Stacked areas
+:img-top: images/gallery-stacked-areas.png
+:link: gallery-stacked-areas
+:link-type: ref
+:::
+
 :::{grid-item-card} Categories
 :img-top: images/gallery-categories.png
 :link: gallery-categories
@@ -302,6 +308,32 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_categories]
 :end-before: // [/gallery_categories]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-stacked-areas)=
+## Stacked areas
+
+Three energy sources stacked to one hundred percent over five decades.
+
+- `QCPStackedAreas` takes keys and one column per area, with names for the legend ({doc}`plottables`).
+- The default zero baseline stacks the positive columns upward.
+
+![Three stacked areas filling the space under one hundred percent](images/gallery-stacked-areas.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_stacked_areas
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_stacked_areas]
+:end-before: // [/gallery_stacked_areas]
 :language: cpp
 :dedent:
 ```

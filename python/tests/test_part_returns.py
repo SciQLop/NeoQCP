@@ -26,7 +26,7 @@ from NeoQCP import NeoQCPBindings as B
 VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
                  *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Financial", "StatisticalBox")),
                  *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "GraphPlottable1D", "Histogram",
-                                                 "Intervals", "PolarGraph", "StatisticalBox")),
+                                                 "Intervals", "PolarGraph", "StackedAreas", "StatisticalBox")),
                  "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
@@ -126,6 +126,12 @@ def intervals_row(e):
     return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPIntervalsLegendItem))
 
 
+def stacked_row(e):
+    e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]], names=["a", "b"])
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPStackedAreasLegendItem))
+
+
 def group_graph_row(e):
     e.rect.line([0.0, 1.0], np.array([[0.0, 1.0], [1.0, 2.0]]), name="two")
     legend = e.plot.legend()
@@ -218,6 +224,8 @@ COVERED = {
     "errorbar": (lambda e: e.rect.errorbar([0.0, 1.0], [1.0, 2.0], [0.5, 0.5]), B.QCPGraph),
     "hist": (lambda e: e.rect.hist([0.1, 0.5, 0.9], bins=2), B.QCPHistogram),
     "boxplot": (lambda e: e.rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]]), B.QCPStatisticalBox),
+    "stack": (lambda e: e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]]), B.QCPStackedAreas),
+    "stackedAreas": (lambda e: stacked_row(e).stackedAreas(), B.QCPStackedAreas),
     "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
                     B.QCPFinancial),

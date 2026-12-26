@@ -372,6 +372,10 @@ TEARDOWN_EXCLUDED = (
     ),
     ("QCPIntervalsLegendItem", "the row QCPIntervals joins a legend with, cleared like any other"),
     (
+        "QCPStackedAreasLegendItem",
+        "the row QCPStackedAreas joins a legend with, cleared like any other",
+    ),
+    (
         "QCPPlottableGroupLegendItem",
         "the row QCPPlottableGroup makes and removes: the QCPPlottableGroup row's slot runs there",
     ),

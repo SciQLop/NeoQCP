@@ -263,3 +263,18 @@ DOC_CODE(plottables_histogram_binned)
     customPlot->rescaleAxes();
     // [/plottables_histogram_binned]
 }
+
+DOC_SNIPPET(plottables_stacked_areas, 600, 360)
+{
+    // [plottables_stacked_areas]
+    const std::vector<double> months { 1, 2, 3, 4, 5, 6 };
+    const std::vector<std::vector<double>> shares { { 40, 38, 35, 30, 26, 22 },
+                                                    { 30, 32, 35, 38, 41, 44 },
+                                                    { 30, 30, 30, 32, 33, 34 } };
+    auto ax = customPlot->axisRect();
+    ax->stack(months, shares, { .names = { "coal", "gas", "clean" } });
+    ax->xAxis().setLabel("month");
+    ax->yAxis().setLabel("share (%)");
+    customPlot->legend->setVisible(true);
+    // [/plottables_stacked_areas]
+}

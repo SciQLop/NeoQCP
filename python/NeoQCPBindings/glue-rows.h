@@ -76,6 +76,15 @@ std::vector<Row> rowsOf(const NumberColumns& columns)
     return rowsOf<Row>(columns, std::make_index_sequence<qcp::valueColumnsOf<Row> + 1> {});
 }
 
+// The value columns of \a values as doubles, one vector per column.
+inline std::optional<NumberColumns> columnCopiesOf(PyObject* values, const char* name)
+{
+    const auto columns = appendedColumns(values, name);
+    if (!columns)
+        return std::nullopt;
+    return copiesOf(*columns);
+}
+
 // A list or tuple of category names. False, with no error set, for anything else.
 inline bool stringListOf(PyObject* object, QStringList& out)
 {

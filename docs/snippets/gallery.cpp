@@ -551,3 +551,18 @@ DOC_SNIPPET(gallery_categories, 640, 400)
     customPlot->legend->setVisible(true);
     // [/gallery_categories]
 }
+
+DOC_SNIPPET(gallery_stacked_areas, 640, 420)
+{
+    // [gallery_stacked_areas]
+    const std::vector<double> decades { 1980, 1990, 2000, 2010, 2020 };
+    const std::vector<std::vector<double>> sources { { 45, 38, 30, 22, 15 },
+                                                     { 25, 28, 30, 31, 32 },
+                                                     { 30, 34, 40, 47, 53 } };
+    auto ax = customPlot->axisRect();
+    ax->stack(decades, sources, { .names = { "coal", "gas", "clean" } });
+    ax->xAxis().setLabel("decade");
+    ax->yAxis().setLabel("share (%)").setRange(0, 110);
+    customPlot->legend->setVisible(true);
+    // [/gallery_stacked_areas]
+}

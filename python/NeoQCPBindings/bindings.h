@@ -12,6 +12,7 @@
 #define QCPPolarGraphFeed QCPPolarGraphFeedTemplate
 #define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
 #define QCPHistogramFeed QCPHistogramFeedTemplate
+#define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
 #endif
 #include <qcustomplot.h>
 

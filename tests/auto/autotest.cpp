@@ -89,6 +89,7 @@
 #include "test-zoom-indicator/test-zoom-indicator.h"
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
 #include "test-categories/test-categories.h"
+#include "test-stacked-areas/test-stacked-areas.h"
 
 #include "reference-image.h"
 
@@ -269,6 +270,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestZoomIndicator);
     QCPTEST(TestShortcutsMpl);
     QCPTEST(TestCategories);
+    QCPTEST(TestStackedAreas);
 
     return failures == 0 ? 0 : 1;
 }

@@ -28,6 +28,7 @@ ENUMS = [
     ("QCPItemRSpan", "HitPart", ["None", "Fill", "Left", "Right", "Top", "Bottom"]),
     ("QCPItemBracket", "BracketStyle", ["bsSquare", "bsRound", "bsCurly", "bsCalligraphic"]),
     ("QCPHistogram", "Style", ["Bars", "Step"]),
+    ("QCPStackedAreas", "Baseline", ["Zero", "Centered"]),
     ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
     ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are hidden from the generator (src/core.h)
@@ -65,6 +66,7 @@ METHODS = [
     ("QCPPolarGraph", "lineStyle"), ("QCPPolarGraph", "setLineStyle"),
     ("QCPItemBracket", "style"), ("QCPItemBracket", "setStyle"),
     ("QCPHistogram", "style"), ("QCPHistogram", "setStyle"),
+    ("QCPStackedAreas", "baseline"), ("QCPStackedAreas", "setBaseline"),
     ("QCPScatterStyle", "setFromOther"),
     ("QCustomPlot", "replot"), ("QCustomPlot", "addLayer"), ("QCustomPlot", "moveLayer"),
     ("QCPPlottable", "stickyValues"),
