@@ -92,6 +92,10 @@ struct QCP_LIB_DECL QCPKeyWindow
     double pixelsPerKey = 0.0;
     QCPScale scale { };
     double pixelsPerScale = 0.0;
+
+    //! \a keys with \a pixels more on each side: where the rows lie whose marks, that large on screen,
+    //! reach into the window.
+    [[nodiscard]] QCPRange widened(double pixels) const;
 };
 
 //! The key axis' pixels per data unit, as a magnitude; 0 when the range has no extent.
@@ -342,6 +346,7 @@ private:
     friend class QCPDrawnCore; //!< the adapter records an object's draw() into its cache
     friend class QCPGraph; //!< spares zooms, as does the next one
     friend class QCPFillBetween;
+    friend class QCPStackedAreas;
 
     const QCPAxis* mKeyAxis = nullptr;
     const QCPAxis* mValueAxis = nullptr;

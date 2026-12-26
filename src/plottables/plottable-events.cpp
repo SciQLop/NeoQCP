@@ -154,8 +154,6 @@ void QCPEvents::draw(QCPDrawContext& context) const
     const Rows rows = currentRows();
     const QCPKeyWindow window = context.keyWindow();
     const bool binned = window.keys.size() > 0.0 && window.pixelsPerScale > 0.0;
-    const QCPScale scale = binned ? window.scale : QCPScale::linear();
-    const double windowLow = binned ? scale.toScale(window.keys.lower) : 0.0;
     auto begin = rows.begin();
     auto end = rows.end();
     if (binned)
@@ -176,13 +174,10 @@ void QCPEvents::draw(QCPDrawContext& context) const
                 continue;
             if (binned)
             {
-                const double position = scale.toScale(row.key);
+                const double position = window.scale.toScale(row.key);
                 if (!std::isfinite(position))
                     continue;
-                const double column = (position - windowLow) * window.pixelsPerScale;
-                if (column < -1.0)
-                    continue;
-                const qint64 bucket = qint64(std::floor(column));
+                const qint64 bucket = qint64(std::floor(position * window.pixelsPerScale));
                 const auto found = lastColumn.find(row.line);
                 if (found != lastColumn.end() && found->second == bucket)
                     continue;

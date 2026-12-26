@@ -402,4 +402,34 @@ void TestBubbles::bubblesOnAPolarArea()
     QVERIFY(bubbles);
     QCOMPARE(bubbles->dataCount(), 2);
     plot.replot();
+    int discs = 0;
+    for (const qcp::QCPDrawCommand& command : bubbles->mCore.recordedList().commands)
+        discs += std::holds_alternative<qcp::CircleCmd>(command);
+    QCOMPARE(discs, 2);
+}
+
+void TestBubbles::bubbleBesideALogViewIsDrawn()
+{
+    for (const double sign : { 1.0, -1.0 })
+    {
+        QCustomPlot plot;
+        plot.resize(400, 300);
+        plot.xAxis->setScale(QCPScale::log());
+        plot.yAxis->setRange(0, 2);
+        plot.xAxis->setRange(QCPRange(sign * 1.0, sign * 10.0));
+        plot.replot();
+        // Just outside the window a recording is made for, by less than the radius of the disc.
+        const double pixels = qcpKeyPixelsPerScaleUnit(plot.xAxis);
+        const double edge = 2.0; // the window: one view, here a decade, on each side
+        const double key = sign * std::pow(10.0, edge + 20.0 / pixels);
+        const auto bubbles = plot.axisRect()->bubbles(std::vector<double> { key }, std::vector<double> { 1.0 },
+                                                      std::vector<double> { 1.0 });
+        QVERIFY(bubbles);
+        bubbles->setDiameters(QCP::PixelLength { 60 }, QCP::PixelLength { 60 });
+        plot.replot();
+        int discs = 0;
+        for (const qcp::QCPDrawCommand& command : bubbles->mCore.recordedList().commands)
+            discs += std::holds_alternative<qcp::CircleCmd>(command);
+        QCOMPARE(discs, 1);
+    }
 }

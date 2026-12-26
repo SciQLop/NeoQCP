@@ -329,3 +329,35 @@ void TestCategories::pannedCategoriesKeepTheirNames()
         QCOMPARE(index % stride, 0);
     QVERIFY(firstTexts.size() == qsizetype(firstIndices.size()));
 }
+
+void TestCategories::thinnedNamesNeverOverlap()
+{
+    RecordingAxisPainter painter(mPlot);
+    configurePainter(painter);
+    painter.numberedTicks = true;
+    const int count = 24;
+    QStringList names;
+    for (int i = 0; i < count; ++i)
+    {
+        painter.tickPositions.append(20.0 + 300.0 * i / double(count - 1));
+        // Every third name is long, so what fits depends on which names are shown.
+        names.append(i % 3 == 1 ? QStringLiteral("a very long name %1").arg(i) : QString::number(i));
+        painter.tickLabels.append(names.last());
+    }
+    for (int origin = -7; origin <= 7; ++origin)
+    {
+        painter.firstTickIndex = origin;
+        painter.drawn.clear();
+        QCPPainter qpainter;
+        paint(painter, qpainter);
+        QVERIFY(!painter.drawn.empty());
+        double previousEnd = -1e9;
+        for (const auto& label : painter.drawn)
+        {
+            const double centre = painter.tickPositions.at(names.indexOf(label.text));
+            const double half = QCP::paintedMetrics(painter.tickLabelFont).horizontalAdvance(label.text) / 2.0;
+            QVERIFY(centre - half >= previousEnd - 2.0);
+            previousEnd = centre + half;
+        }
+    }
+}

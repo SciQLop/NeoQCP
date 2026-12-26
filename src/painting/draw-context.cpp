@@ -508,6 +508,14 @@ QCPDrawFrame qcpMakeFittedFrame(const QCPDataBox& box, const QRectF& rect)
                           rect };
 }
 
+QCPRange QCPKeyWindow::widened(double pixels) const
+{
+    const double span = std::abs(scale.toScale(keys.upper) - scale.toScale(keys.lower));
+    if (!(span > 0.0) || !(pixelsPerScale > 0.0))
+        return keys;
+    return scale.widened(keys, pixels / (pixelsPerScale * span));
+}
+
 double qcpKeyPixelsPerScaleUnit(const QCPAxis* keyAxis)
 {
     if (!keyAxis)

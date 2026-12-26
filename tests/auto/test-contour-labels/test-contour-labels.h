@@ -22,6 +22,7 @@ private slots:
     void untouchedSegmentsKeepExactDataPoints();
     void colorMapOptionsCarryContours();
     void rectContourDrawsLinesWithoutColours();
+    void contoursOnNegativeLogRanges();
 
 private:
     QCPColorMap* mapWithData(const QVector<double>& x, const QVector<double>& y,

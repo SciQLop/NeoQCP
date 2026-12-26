@@ -35,6 +35,7 @@ private slots:
     void mismatchedShortcutColumnsAreRefused();
     void invalidSizeRangeIsRefused();
     void bubblesOnAPolarArea();
+    void bubbleBesideALogViewIsDrawn();
 
 private:
     QCustomPlot* mPlot = nullptr;

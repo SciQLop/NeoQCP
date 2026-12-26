@@ -9,6 +9,7 @@
 #include "../selection.h"
 #include "../signal-delivery.h"
 #include "../teardown.h"
+#include "graph-fill.h"
 
 #include <QFontMetrics>
 #include <QHashFunctions>
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <span>
 #include <typeinfo>
 
@@ -593,178 +595,24 @@ void QCPStackedAreas::draw(QCPDrawContext& context) const
 {
     if (!mSource || rowCount() < 2 || columnCount() <= 0 || !keyAxisRaw() || !valueAxisRaw())
         return;
-    const QCPDataSource& source = *mSource;
-    const qsizetype count = source.size();
+    const qsizetype count = rowCount();
     qsizetype begin = 0;
     qsizetype end = count;
+    context.spareZooms();
     const QCPKeyWindow window = context.keyWindow();
     if (window.keys.size() > 0.0)
     {
-        begin = std::clamp(source.findBegin(window.keys.lower, true), qsizetype{0}, count);
-        end = std::clamp(source.findEnd(window.keys.upper, true), qsizetype{0}, count);
+        begin = std::clamp(mSource->findBegin(window.keys.lower, true), qsizetype{0}, count);
+        end = std::clamp(mSource->findEnd(window.keys.upper, true), qsizetype{0}, count);
     }
     if (end - begin < 2)
         return;
-    const QCPAxis* const keyAxis = keyAxisRaw();
-    const QCPScale keyScale = keyAxis->scale();
-    const QCPRange keyRange = keyAxis->range();
-    const double scaleLow = keyScale.toScale(keyRange.lower);
-    const double scaleHigh = keyScale.toScale(keyRange.upper);
-    const double scaleSpan = std::abs(scaleHigh - scaleLow);
-    const double scalePixels = qcpKeyPixelsPerScaleUnit(keyAxis);
-    const qsizetype pixelColumns = scalePixels > 0.0 && scaleSpan > 0.0
-        ? std::max<qsizetype>(1, qsizetype(std::floor(scaleSpan * scalePixels)))
-        : 0;
-    const int columns = columnCount();
-    const bool dense = !selected() && pixelColumns >= 1 && end - begin > pixelColumns;
-    if (dense)
-    {
-        context.noteTransformDependency();
-        const double scaleMinimum = std::min(scaleLow, scaleHigh);
-        const double binWidth = scaleSpan / double(pixelColumns);
-        struct ColumnPoints
-        {
-            std::vector<QPointF> high;
-            std::vector<QPointF> low;
-        };
-        std::vector<ColumnPoints> columnsOut(static_cast<std::size_t>(columns));
-        std::vector<double> low(static_cast<std::size_t>(columns),
-                                std::numeric_limits<double>::infinity());
-        std::vector<double> high(static_cast<std::size_t>(columns),
-                                 -std::numeric_limits<double>::infinity());
-        qint64 currentBin = -1;
-        bool hasBin = false;
-        Bands bands;
-        const auto flushBin = [&]()
-        {
-            if (!hasBin)
-                return;
-            const double key = keyScale.fromScale(scaleMinimum
-                                                  + (double(currentBin) + 0.5) * binWidth);
-            if (std::isfinite(key))
-                for (int c = 0; c < columns; ++c)
-                    if (std::isfinite(low[std::size_t(c)]) && std::isfinite(high[std::size_t(c)]))
-                    {
-                        columnsOut[std::size_t(c)].high.emplace_back(key, high[std::size_t(c)]);
-                        columnsOut[std::size_t(c)].low.emplace_back(key, low[std::size_t(c)]);
-                        low[std::size_t(c)] = std::numeric_limits<double>::infinity();
-                        high[std::size_t(c)] = -std::numeric_limits<double>::infinity();
-                    }
-            hasBin = false;
-        };
-        for (qsizetype row = begin; row < end; ++row)
-        {
-            const double position = keyScale.toScale(source.keyAt(row));
-            if (!std::isfinite(position) || position < scaleMinimum
-                || position > scaleMinimum + scaleSpan)
-                continue;
-            const qint64 bin = std::clamp<qint64>(
-                qint64(std::floor((position - scaleMinimum) / binWidth)), 0, pixelColumns - 1);
-            if (bin != currentBin)
-            {
-                flushBin();
-                currentBin = bin;
-                hasBin = true;
-            }
-            bandsAt(source, row, mBaseline, bands);
-            for (int c = 0; c < columns; ++c)
-            {
-                const Band& band = bands[std::size_t(c)];
-                low[std::size_t(c)] = std::min(low[std::size_t(c)], band.low);
-                high[std::size_t(c)] = std::max(high[std::size_t(c)], band.high);
-            }
-        }
-        flushBin();
-        for (int c = 0; c < columns; ++c)
-        {
-            ColumnPoints& points = columnsOut[std::size_t(c)];
-            if (points.high.size() < 2)
-                continue;
-            const QBrush brush(columnColor(c));
-            if (brush.style() == Qt::NoBrush || brush.color().alpha() == 0)
-                continue;
-            auto upper = std::make_shared<const std::vector<QPointF>>(std::move(points.high));
-            auto lower = std::make_shared<const std::vector<QPointF>>(std::move(points.low));
-            context.fillBetween(upper, lower, brush);
-            if (mPen.style() != Qt::NoPen)
-                context.polyline(upper, mPen);
-        }
-    }
+    const double windowPixels = window.pixelsPerScale
+        * std::abs(window.scale.toScale(window.keys.upper) - window.scale.toScale(window.keys.lower));
+    if (!selected() && windowPixels >= 1.0 && double(end - begin) > windowPixels)
+        drawPixelColumns(context, window.pixelsPerScale, begin, end);
     else
-    {
-        struct OpenRun
-        {
-            bool open = false;
-            bool selected = false;
-            QBrush brush;
-            QPen pen;
-            std::vector<QPointF> upper;
-            std::vector<QPointF> lower;
-        };
-        std::vector<OpenRun> runs(static_cast<std::size_t>(columns));
-        const auto flushRun = [&](int c)
-        {
-            OpenRun& run = runs[std::size_t(c)];
-            if (!run.open)
-                return;
-            if (run.upper.size() >= 2)
-            {
-                auto upper = std::make_shared<const std::vector<QPointF>>(std::move(run.upper));
-                auto lower = std::make_shared<const std::vector<QPointF>>(std::move(run.lower));
-                context.fillBetween(upper, lower, run.brush);
-                if (run.pen.style() != Qt::NoPen)
-                    context.polyline(upper, run.pen);
-            }
-            run = OpenRun();
-        };
-        Bands previous, next;
-        bandsAt(source, begin, mBaseline, previous);
-        for (qsizetype row = begin; row + 1 < end; ++row)
-        {
-            bandsAt(source, row + 1, mBaseline, next);
-            const bool selectedRow = selection().contains(row) || selection().contains(row + 1);
-            const double k0 = source.keyAt(row), k1 = source.keyAt(row + 1);
-            for (int c = 0; c < columns; ++c)
-            {
-                const Band& a = previous[std::size_t(c)];
-                const Band& b = next[std::size_t(c)];
-                if (!(a.high > a.low) && !(b.high > b.low))
-                {
-                    flushRun(c);
-                    continue;
-                }
-                QBrush brush(columnColor(c));
-                if (selectedRow && mSelectionDecorator
-                    && mSelectionDecorator->brush().style() != Qt::NoBrush)
-                    brush = mSelectionDecorator->brush();
-                const QPen pen = selectedRow && mSelectionDecorator ? mSelectionDecorator->pen()
-                                                                     : mPen;
-                if (brush.style() == Qt::NoBrush || brush.color().alpha() == 0)
-                {
-                    flushRun(c);
-                    continue;
-                }
-                OpenRun& run = runs[std::size_t(c)];
-                if (run.open
-                    && (run.selected != selectedRow || run.brush != brush || run.pen != pen))
-                    flushRun(c);
-                if (!run.open)
-                {
-                    run.open = true;
-                    run.selected = selectedRow;
-                    run.brush = brush;
-                    run.pen = pen;
-                    run.upper.emplace_back(k0, a.high);
-                    run.lower.emplace_back(k0, a.low);
-                }
-                run.upper.emplace_back(k1, b.high);
-                run.lower.emplace_back(k1, b.low);
-            }
-            std::swap(previous, next);
-        }
-        for (int c = 0; c < columns; ++c)
-            flushRun(c);
-    }
+        drawRuns(context, begin, end);
     if (mSelectionDecorator && !selection().isEmpty()
         && typeid(*mSelectionDecorator) != typeid(QCPSelectionDecorator))
     {
@@ -775,6 +623,147 @@ void QCPStackedAreas::draw(QCPDrawContext& context) const
                     mSelectionDecorator->drawDecoration(&painter, selection());
             });
     }
+}
+
+// More rows than pixels: one row per pixel column of the key axis. The columns are counted from the
+// origin of the axis' scale, so a recording made for another window puts the same rows together.
+void QCPStackedAreas::drawPixelColumns(QCPDrawContext& context, double pixelsPerScale,
+                                       qsizetype begin, qsizetype end) const
+{
+    struct Edges
+    {
+        std::vector<QPointF> high;
+        std::vector<QPointF> low;
+    };
+    constexpr double kInfinity = std::numeric_limits<double>::infinity();
+    const QCPDataSource& source = *mSource;
+    const qcp::fill::StepSpace space(keyAxisRaw());
+    const std::size_t columns = std::size_t(columnCount());
+    std::vector<Edges> edges(columns);
+    Bands joined(columns, Band { kInfinity, -kInfinity });
+    Bands bands;
+    std::optional<double> pixelColumn;
+    const auto finishPixelColumn = [&]
+    {
+        if (!pixelColumn)
+            return;
+        const double key = space.keyAt((*pixelColumn + 0.5) / pixelsPerScale);
+        for (std::size_t c = 0; c < columns; ++c)
+        {
+            edges[c].high.emplace_back(key, joined[c].high);
+            edges[c].low.emplace_back(key, joined[c].low);
+            joined[c] = { kInfinity, -kInfinity };
+        }
+    };
+    for (qsizetype row = begin; row < end; ++row)
+    {
+        const double position = space.position(source.keyAt(row));
+        if (!std::isfinite(position))
+            continue;
+        const double column = std::floor(position * pixelsPerScale);
+        if (column != pixelColumn)
+        {
+            finishPixelColumn();
+            pixelColumn = column;
+        }
+        bandsAt(source, row, mBaseline, bands);
+        for (std::size_t c = 0; c < columns; ++c)
+        {
+            joined[c].low = std::min(joined[c].low, bands[c].low);
+            joined[c].high = std::max(joined[c].high, bands[c].high);
+        }
+    }
+    finishPixelColumn();
+    for (std::size_t c = 0; c < columns; ++c)
+    {
+        const QBrush brush(columnColor(int(c)));
+        if (edges[c].high.size() < 2 || brush.color().alpha() == 0)
+            continue;
+        const auto upper = std::make_shared<const std::vector<QPointF>>(std::move(edges[c].high));
+        const auto lower = std::make_shared<const std::vector<QPointF>>(std::move(edges[c].low));
+        context.fillBetween(upper, lower, brush);
+        if (mPen.style() != Qt::NoPen)
+            context.polyline(upper, mPen);
+    }
+}
+
+// One fill per run of rows that look alike: a selected stretch has its own.
+void QCPStackedAreas::drawRuns(QCPDrawContext& context, qsizetype begin, qsizetype end) const
+{
+    const QCPDataSource& source = *mSource;
+    const int columns = columnCount();
+    struct OpenRun
+    {
+        bool open = false;
+        bool selected = false;
+        QBrush brush;
+        QPen pen;
+        std::vector<QPointF> upper;
+        std::vector<QPointF> lower;
+    };
+    std::vector<OpenRun> runs(static_cast<std::size_t>(columns));
+    const auto flushRun = [&](int c)
+    {
+        OpenRun& run = runs[std::size_t(c)];
+        if (!run.open)
+            return;
+        if (run.upper.size() >= 2)
+        {
+            auto upper = std::make_shared<const std::vector<QPointF>>(std::move(run.upper));
+            auto lower = std::make_shared<const std::vector<QPointF>>(std::move(run.lower));
+            context.fillBetween(upper, lower, run.brush);
+            if (run.pen.style() != Qt::NoPen)
+                context.polyline(upper, run.pen);
+        }
+        run = OpenRun();
+    };
+    Bands previous, next;
+    bandsAt(source, begin, mBaseline, previous);
+    for (qsizetype row = begin; row + 1 < end; ++row)
+    {
+        bandsAt(source, row + 1, mBaseline, next);
+        const bool selectedRow = selection().contains(row) || selection().contains(row + 1);
+        const double k0 = source.keyAt(row), k1 = source.keyAt(row + 1);
+        for (int c = 0; c < columns; ++c)
+        {
+            const Band& a = previous[std::size_t(c)];
+            const Band& b = next[std::size_t(c)];
+            if (!(a.high > a.low) && !(b.high > b.low))
+            {
+                flushRun(c);
+                continue;
+            }
+            QBrush brush(columnColor(c));
+            if (selectedRow && mSelectionDecorator
+                && mSelectionDecorator->brush().style() != Qt::NoBrush)
+                brush = mSelectionDecorator->brush();
+            const QPen pen = selectedRow && mSelectionDecorator ? mSelectionDecorator->pen()
+                                                                 : mPen;
+            if (brush.style() == Qt::NoBrush || brush.color().alpha() == 0)
+            {
+                flushRun(c);
+                continue;
+            }
+            OpenRun& run = runs[std::size_t(c)];
+            if (run.open
+                && (run.selected != selectedRow || run.brush != brush || run.pen != pen))
+                flushRun(c);
+            if (!run.open)
+            {
+                run.open = true;
+                run.selected = selectedRow;
+                run.brush = brush;
+                run.pen = pen;
+                run.upper.emplace_back(k0, a.high);
+                run.lower.emplace_back(k0, a.low);
+            }
+            run.upper.emplace_back(k1, b.high);
+            run.lower.emplace_back(k1, b.low);
+        }
+        std::swap(previous, next);
+    }
+    for (int c = 0; c < columns; ++c)
+        flushRun(c);
 }
 
 void QCPStackedAreas::drawLegendIcon(QCPDrawContext& icon) const

@@ -51,6 +51,12 @@ void QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
 
 namespace
 {
+//! Whether a log scale spaces \a range by decades: on either side of zero.
+bool sameSign(const QCPRange& range)
+{
+    return range.lower > 0 || range.upper < 0;
+}
+
 bool drawable(const QCPColorMapData* grid)
 {
     if (!grid || grid->keySize() < 2 || grid->valueSize() < 2)
@@ -80,14 +86,14 @@ QPointF dataPoint(const QCPColorMapData* grid, const QLineF& segment, bool secon
     const QCPRange values = grid->valueRange();
     const double u = second ? segment.x2() : segment.x1();
     const double v = second ? segment.y2() : segment.y1();
-    const double key = keyScale.isLog() && keys.lower > 0 && keys.upper > 0
+    const double key = keyScale.isLog() && sameSign(keys)
         ? keys.lower * std::pow(keys.upper / keys.lower, u)
         : (keyScale.isSymlog()
                ? keyScale.fromScale(keyScale.toScale(keys.lower)
                                     + u * (keyScale.toScale(keys.upper)
                                            - keyScale.toScale(keys.lower)))
                : keys.lower + u * keys.size());
-    const double value = valueScale.isLog() && values.lower > 0 && values.upper > 0
+    const double value = valueScale.isLog() && sameSign(values)
         ? values.upper * std::pow(values.lower / values.upper, v)
         : (valueScale.isSymlog()
                ? valueScale.fromScale(valueScale.toScale(values.upper)
@@ -144,7 +150,7 @@ QVector<double> QCPContourOverlay::resolveLevels(const QCPColorMapData* grid,
         return levels;
     }
     const QCPRange bounds = grid->dataBounds();
-    if (dataScale.isLog() && bounds.lower > 0 && bounds.upper > 0)
+    if (dataScale.isLog() && sameSign(bounds))
     {
         const double ratio = std::pow(bounds.upper / bounds.lower, 1.0 / (mAutoCount + 1));
         for (int i = 1; i <= mAutoCount; ++i)

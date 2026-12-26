@@ -35,6 +35,10 @@ private slots:
     void mismatchedShortcutKeysAreRefused();
     void invalidOptionsAreRefused();
     void namesUseTheCategoryAxis();
+    void anOutlierIsInsideTheViolin();
+    void addedRowsKeepTheOtherDensities();
+    void removedKeysTakeTheirSamplesAlong();
+    void rowsWithAndWithoutSamplesShareAKey();
 
 private:
     QCustomPlot* mPlot = nullptr;

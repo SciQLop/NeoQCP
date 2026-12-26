@@ -716,8 +716,10 @@ void QCPHexbin::draw(QCPDrawContext& context) const
     for (const Drawn& item : drawn)
     {
         const QCPHexbinCell& cell = grid->cells[item.cell];
-        // A same-colour outline fills the antialiased seam between neighbouring cells.
-        context.polygon(cell.polygon, QPen(item.fill), QBrush(item.fill));
+        // A same-colour outline fills the antialiased seam between neighbouring cells. Of see-through
+        // cells the outlines would add up instead and draw the lattice.
+        const QPen outline = item.fill.alpha() == 255 ? QPen(item.fill) : QPen(Qt::NoPen);
+        context.polygon(cell.polygon, outline, QBrush(item.fill));
     }
 }
 

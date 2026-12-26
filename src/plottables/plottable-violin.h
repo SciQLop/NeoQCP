@@ -127,6 +127,7 @@ protected:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void rowsChanged() override;
+    void rowsRemoved(double from, double to) override;
 
 private:
     friend class TestViolin;
@@ -136,28 +137,27 @@ private:
         double maximum = 0;
         std::vector<double> offsets;
     };
-    struct RowSamples
+    //! One violin: its row, and what the row's numbers leave out.
+    struct Body
     {
-        double key = 0;
-        QVector<double> values;
+        QCPViolinData row;
+        std::vector<double> samples;
+        Density density;
     };
 
-    [[nodiscard]] bool collectRows(const std::vector<double>& keys,
-                                   const std::vector<std::vector<double>>& samplesPerKey,
-                                   std::vector<QCPViolinData>& rows,
-                                   std::vector<RowSamples>& samples) const;
-    [[nodiscard]] static double scottBandwidth(const QVector<double>& samples);
+    [[nodiscard]] std::optional<std::vector<Body>> bodiesOf(
+        const std::vector<double>& keys, const std::vector<std::vector<double>>& samplesPerKey) const;
+    [[nodiscard]] Density densityOf(const Body& body) const;
+    [[nodiscard]] static double scottBandwidth(const std::vector<double>& samples);
     [[nodiscard]] static Density makeDensity(double minimum, double maximum, double bandwidth,
-                                             const QVector<double>& samples);
-    void syncSamplesToRows();
-    void rebuildDensities();
+                                             const std::vector<double>& samples);
 
     double mWidth = 0.8;
     bool mMedian = true;
     bool mQuartiles = true;
     std::optional<double> mBandwidth;
-    std::vector<Density> mDensities;
-    std::vector<RowSamples> mRowSamples;
+    std::vector<Body> mBodies; // one per row, in the order of the rows
+    std::vector<Body> mAdded; // of the rows that a data call is about to add
 };
 
 using QCPViolinFeed = QCPRowsFeed<QCPViolin>;

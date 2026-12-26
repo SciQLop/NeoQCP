@@ -30,6 +30,8 @@ private slots:
     void aPanKeepsTheRecording();
     void mismatchedColumnsAreRefusedAndChangeNothing();
     void valueAtReturnsTheColumnsOwnValue();
+    void aPanKeepsTheDenseRecording();
+    void aNewWindowPutsTheSameRowsTogether();
 
 private:
     QCustomPlot* mPlot = nullptr;

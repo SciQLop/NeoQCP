@@ -26,6 +26,7 @@ private slots:
     void crowdedLabelsKeepARegularStep();
     void crowdedPlainAxisKeepsGreedyRule();
     void pannedCategoriesKeepTheirNames();
+    void thinnedNamesNeverOverlap();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -720,7 +720,7 @@ DOC_SNIPPET(gallery_quiver, 640, 440)
     auto field = ax->quiver(x, y, u, v, { .unitsPerPixel = 0.05,
                                           .pivot = QCPVectorField::Pivot::Middle,
                                           .colorByLength = true });
-    field->setKeyArrow(2.0, "2 units");
+    field->setKeyArrow(1.0, "1 unit"); // 20 pixels long
     ax->xAxis().setLabel("x").setRange(-8, 8);
     ax->yAxis().setLabel("y").setRange(-8, 8);
     customPlot->legend->setVisible(true);

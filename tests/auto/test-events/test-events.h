@@ -30,6 +30,7 @@ private slots:
     void selectedEventSharesItsPixelWithAnUnselectedOne();
     void mismatchedOffsetsAreRefusedAndAddNothing();
     void mismatchedDataIsRefusedAndChangesNothing();
+    void aNegativeLogAxisDrawsItsEvents();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -10,6 +10,7 @@
 
 #include <QPointF>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QCPStreamlines;
@@ -52,6 +53,7 @@ public:
     [[nodiscard]] qsizetype lineCount() const { return qsizetype(lines().size()); }
 
     [[nodiscard]] const void* dataSourceIdentity() const override { return mU.get(); }
+    [[nodiscard]] quint64 dependencyRevision() const override;
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
                                        QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
@@ -66,13 +68,19 @@ protected:
 
 private:
     friend class TestStreamlines;
-    void computeLines() const;
+    //! Halfway along a line on screen, and the line's direction there, a unit vector in pixels.
+    struct Middle
+    {
+        QPointF at;
+        QPointF direction;
+    };
+    [[nodiscard]] std::optional<Middle> middleOf(const std::vector<QPointF>& line) const;
+    [[nodiscard]] std::vector<std::vector<QPointF>> computeLines() const;
 
     std::shared_ptr<const QCPDataSource2D> mU;
     std::shared_ptr<const QCPDataSource2D> mV;
     double mDensity = 1.0;
-    mutable bool mLinesValid = false;
-    mutable std::vector<std::vector<QPointF>> mLines;
+    mutable std::shared_ptr<const std::vector<std::vector<QPointF>>> mLines; // none: to compute
 };
 
 template <typename T, typename Self>

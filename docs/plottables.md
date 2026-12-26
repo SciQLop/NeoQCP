@@ -520,7 +520,7 @@ Both components share one pixel scale, so the angle of an arrow on screen is the
 - `pivot` places the data point at the arrow's tail, middle or tip.
 - A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
 - `colorByLength = true` colours the arrows from their length through the rect's colour scale.
-- `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name.
+- `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name. The arrow has its true length: take one that fits the icon, or make that wider with `legend->setIconSize()`.
 
 Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
 

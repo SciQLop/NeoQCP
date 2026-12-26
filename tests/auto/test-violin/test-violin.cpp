@@ -435,3 +435,62 @@ void TestViolin::invalidOptionsAreRefused()
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QVERIFY(!mViolin->bandwidth());
 }
+
+void TestViolin::anOutlierIsInsideTheViolin()
+{
+    const std::vector<double> samples { 1.0, 2.0, 3.0, 4.0, 5.0, 100.0 };
+    mViolin = mPlot->axisRect()
+                  ->violin(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { samples })
+                  .get();
+    QVERIFY(mViolin);
+    QCOMPARE(mViolin->at(0).minimum, 1.0);
+    QCOMPARE(mViolin->at(0).maximum, 100.0);
+    mViolin->setBandwidth(5.0);
+    const std::vector<double> expected = directDensity(samples, 5.0);
+    const std::vector<double> actual = mViolin->densityAt(0);
+    QCOMPARE(actual.size(), expected.size());
+    for (std::size_t i = 0; i < actual.size(); ++i)
+        QVERIFY(std::abs(actual[i] - expected[i]) < 0.02);
+}
+
+void TestViolin::addedRowsKeepTheOtherDensities()
+{
+    mViolin = violinSample(mPlot->axisRect()).get();
+    QVERIFY(mViolin);
+    const std::vector<double> first = mViolin->densityAt(0), second = mViolin->densityAt(1);
+    mViolin->addData(std::vector<double> { 0.5 }, std::vector<std::vector<double>> { { 7, 8, 30 } });
+    QCOMPARE(mViolin->dataCount(), 3);
+    QCOMPARE(mViolin->densityAt(0), first);
+    QCOMPARE(mViolin->densityAt(2), second);
+    QVERIFY(!mViolin->densityAt(1).empty() && mViolin->densityAt(1) != first);
+    // The samples are still there: another bandwidth changes all three.
+    mViolin->setBandwidth(0.1);
+    QVERIFY(mViolin->densityAt(0) != first);
+    QVERIFY(mViolin->densityAt(2) != second);
+}
+
+void TestViolin::removedKeysTakeTheirSamplesAlong()
+{
+    mViolin = violinSample(mPlot->axisRect()).get();
+    QVERIFY(mViolin);
+    const std::vector<double> second = mViolin->densityAt(1);
+    mViolin->removeData(0.0, 0.0);
+    QCOMPARE(mViolin->dataCount(), 1);
+    QCOMPARE(mViolin->densityAt(0), second);
+    // The same five numbers as the violin that went, without its samples.
+    mViolin->addData(QCPViolinData(0.0, 1.0, 2.0, 3.0, 4.0, 5.0));
+    QCOMPARE(mViolin->dataCount(), 2);
+    QVERIFY(mViolin->densityAt(0).empty());
+    QCOMPARE(mViolin->densityAt(1), second);
+}
+
+void TestViolin::rowsWithAndWithoutSamplesShareAKey()
+{
+    mViolin = violinSample(mPlot->axisRect()).get();
+    QVERIFY(mViolin);
+    const std::vector<double> first = mViolin->densityAt(0);
+    mViolin->addData(QCPViolinData(0.0, 6.0, 7.0, 8.0, 9.0, 10.0));
+    QCOMPARE(mViolin->dataCount(), 3);
+    for (qsizetype i = 0; i < 2; ++i)
+        QCOMPARE(mViolin->densityAt(i), mViolin->at(i).minimum == 1.0 ? first : std::vector<double> { });
+}

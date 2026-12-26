@@ -37,6 +37,10 @@ private slots:
     void mismatchedShortcutColumnsAreRefused();
     void invalidOptionsAreRefused();
     void settersHavePropertiesAndNotify();
+    void aZoomOfEitherAxisFitsTheArrowsAgain();
+    void arrowsKeepTheirLengthOverALogPan();
+    void aNegativeLogAxisPlacesItsArrows();
+    void aPolarAreaRefusesTheField();
 
 private:
     QCustomPlot* mPlot = nullptr;

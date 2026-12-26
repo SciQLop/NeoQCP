@@ -294,3 +294,18 @@ void TestEvents::mismatchedDataIsRefusedAndChangesNothing()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QCOMPARE(mEvents->dataCount(), 3);
 }
+
+void TestEvents::aNegativeLogAxisDrawsItsEvents()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(QCPRange(-1000, -1));
+    mEvents = mPlot->axisRect()
+                  ->events(std::vector<std::vector<double>> { { -500.0, -50.0, -5.0 } })
+                  .get();
+    QVERIFY(mEvents);
+    mPlot->replot();
+    int ticks = 0;
+    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+        ticks += std::holds_alternative<qcp::LineCmd>(command);
+    QCOMPARE(ticks, 3);
+}

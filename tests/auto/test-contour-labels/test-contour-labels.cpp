@@ -389,3 +389,33 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
     QVERIFY(!bad);
     QVERIFY(!test_misuse::calls.empty());
 }
+
+void TestContourLabels::contoursOnNegativeLogRanges()
+{
+    // z rises by one with each decade of the key, so the level 1.5 lies at -10^1.5.
+    const QVector<double> x { -1000, -100, -10, -1 };
+    const QVector<double> y { -100, -10, -1 };
+    QVector<double> z(x.size() * y.size());
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z[ki * y.size() + vi] = std::log10(-x[ki]);
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setScale(QCPScale::log());
+    QCPColorMap* map = mapWithData(x, y, z);
+    mPlot->xAxis->setRange(QCPRange(-1000, -1));
+    mPlot->yAxis->setRange(QCPRange(-100, -1));
+    map->setContourLevels({ 1.5 });
+    QVERIFY(!mPlot->toPixmap().isNull());
+    int points = 0;
+    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            for (const QPointF& point : *line->points)
+                if (std::isfinite(point.x()))
+                {
+                    QVERIFY(std::abs(mPlot->xAxis->coordToPixel(point.x())
+                                     - mPlot->xAxis->coordToPixel(-std::pow(10.0, 1.5)))
+                            < 4.0);
+                    ++points;
+                }
+    QVERIFY(points > 0);
+}

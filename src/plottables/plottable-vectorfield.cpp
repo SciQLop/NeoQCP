@@ -10,6 +10,7 @@
 #include "plottable-draw-utils.h"
 
 #include <QBrush>
+#include <QHashFunctions>
 #include <QPainter>
 #include <QPen>
 #include <QPolygonF>
@@ -25,7 +26,7 @@ QCPVectorFieldData::QCPVectorFieldData(double key, double value, double u, doubl
 }
 
 QCPVectorField::QCPVectorField()
-        : QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>(QCP::Capabilities { })
+        : QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>()
 {
 }
 
@@ -119,61 +120,77 @@ void QCPVectorField::setKeyArrow(double length, const QString& text)
 
 void QCPVectorField::rowsChanged()
 {
-    mStatsDirty = true;
+    mPlaced.reset();
     if (mColorByLength)
         rescaleDataRange();
 }
 
-const QCPVectorField::AllRowsStats& QCPVectorField::allRowsStats() const
+namespace
 {
-    if (!mStatsDirty)
-        return mStats;
-    mStats = AllRowsStats();
+QCP::SignDomain shownSigns(const QCPAxis* axis)
+{
+    if (!axis || !axis->scale().isLog())
+        return QCP::sdBoth;
+    return axis->range().upper < 0 ? QCP::sdNegative : QCP::sdPositive;
+}
+
+bool hasSign(double value, QCP::SignDomain signs)
+{
+    return signs == QCP::sdBoth || (signs == QCP::sdNegative ? value < 0 : value > 0);
+}
+
+double pixelsBetween(const QCPAxis* axis, double lower, double upper)
+{
+    return axis ? std::abs(axis->coordToPixel(upper) - axis->coordToPixel(lower)) : 0.0;
+}
+} // namespace
+
+const QCPVectorField::PlacedRows& QCPVectorField::placedRows() const
+{
+    const QCP::SignDomain keySigns = shownSigns(keyAxisRaw());
+    const QCP::SignDomain valueSigns = shownSigns(valueAxisRaw());
+    if (mPlaced && mPlaced->keySigns == keySigns && mPlaced->valueSigns == valueSigns)
+        return *mPlaced;
+    PlacedRows placed { .keySigns = keySigns, .valueSigns = valueSigns };
     const Rows rows = currentRows();
     for (const QCPVectorFieldData& row : rows)
     {
         if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
-            || !std::isfinite(row.v))
+            || !std::isfinite(row.v) || !hasSign(row.key, keySigns) || !hasSign(row.value, valueSigns))
             continue;
-        if (!mStats.valid)
-        {
-            mStats.keyMin = mStats.keyMax = row.key;
-            mStats.valueMin = mStats.valueMax = row.value;
-            mStats.valid = true;
-        }
-        else
-        {
-            mStats.keyMin = std::min(mStats.keyMin, row.key);
-            mStats.keyMax = std::max(mStats.keyMax, row.key);
-            mStats.valueMin = std::min(mStats.valueMin, row.value);
-            mStats.valueMax = std::max(mStats.valueMax, row.value);
-        }
-        mStats.maxMagnitude = std::max(mStats.maxMagnitude, std::hypot(row.u, row.v));
-        ++mStats.count;
+        const bool first = placed.count == 0;
+        placed.keyMin = first ? row.key : std::min(placed.keyMin, row.key);
+        placed.keyMax = first ? row.key : std::max(placed.keyMax, row.key);
+        placed.valueMin = first ? row.value : std::min(placed.valueMin, row.value);
+        placed.valueMax = first ? row.value : std::max(placed.valueMax, row.value);
+        placed.maxMagnitude = std::max(placed.maxMagnitude, std::hypot(row.u, row.v));
+        ++placed.count;
     }
-    mStatsDirty = false;
-    return mStats;
-}
-
-double QCPVectorField::defaultScale(double keyPixels, double valuePixels) const
-{
-    const AllRowsStats& stats = allRowsStats();
-    if (!stats.valid || stats.maxMagnitude <= 0.0 || stats.count <= 0)
-        return 0.0;
-    const double keySpanPx = (stats.keyMax - stats.keyMin) * keyPixels;
-    const double valueSpanPx = (stats.valueMax - stats.valueMin) * valuePixels;
-    const double area = keySpanPx * valueSpanPx;
-    const double meanDistance = area > 0.0
-        ? std::sqrt(area / double(stats.count))
-        : std::max(keySpanPx, valueSpanPx);
-    return meanDistance / stats.maxMagnitude;
+    return mPlaced.emplace(placed);
 }
 
 double QCPVectorField::arrowScale() const
 {
     if (mUnitsPerPixel)
         return 1.0 / *mUnitsPerPixel;
-    return defaultScale(qcpKeyPixelsPerUnit(keyAxisRaw()), qcpKeyPixelsPerUnit(valueAxisRaw()));
+    const PlacedRows& placed = placedRows();
+    if (placed.maxMagnitude <= 0.0)
+        return 0.0;
+    const double width = pixelsBetween(keyAxisRaw(), placed.keyMin, placed.keyMax);
+    const double height = pixelsBetween(valueAxisRaw(), placed.valueMin, placed.valueMax);
+    const double area = width * height;
+    const double meanDistance
+        = area > 0.0 ? std::sqrt(area / double(placed.count)) : std::max(width, height);
+    return meanDistance / placed.maxMagnitude;
+}
+
+quint64 QCPVectorField::dependencyRevision() const
+{
+    // The offsets of an arrow are pixels, so they hold the direction of both axes.
+    const QCPAxis* key = keyAxisRaw();
+    const QCPAxis* value = valueAxisRaw();
+    return qHashMulti(0, QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::dependencyRevision(),
+                      key ? key->pixelOrientation() : 0, value ? value->pixelOrientation() : 0);
 }
 
 QCPRange QCPVectorField::colorDataBounds(bool& found) const
@@ -267,16 +284,10 @@ void QCPVectorField::draw(QCPDrawContext& context) const
     if (!hasRows() || !keyAxisRaw() || !valueAxisRaw())
         return;
     const Rows rows = currentRows();
-    const QCPKeyWindow window = context.keyWindow();
     const double scale = arrowScale();
-    const double keyPixels = window.pixelsPerKey > 0.0 ? window.pixelsPerKey : 1.0;
-    QCPRange keys = window.keys;
-    if (keys.size() > 0.0)
-    {
-        const double reachPx = std::max(allRowsStats().maxMagnitude * scale, 2.0);
-        const double reachKeys = reachPx / keyPixels;
-        keys = QCPRange(keys.lower - reachKeys, keys.upper + reachKeys);
-    }
+    // The default scale follows both axes: a zoom of either one records again.
+    [[maybe_unused]] const QCPRange values = context.valueWindow();
+    const QCPRange keys = context.keyWindow().widened(std::max(placedRows().maxMagnitude * scale, 2.0));
     const bool bounded = keys.size() > 0.0;
     auto begin = bounded ? rows.findBegin(keys.lower, false) : rows.begin();
     auto end = bounded ? rows.findEnd(keys.upper, false) : rows.end();

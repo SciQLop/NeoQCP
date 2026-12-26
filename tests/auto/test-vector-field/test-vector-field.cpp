@@ -556,3 +556,72 @@ void TestVectorField::settersHavePropertiesAndNotify()
     QCOMPARE(mField->property("keyArrowText").toString(), QStringLiteral("3 m/s"));
     QCOMPARE(*mField->unitsPerPixel(), 0.2);
 }
+
+void TestVectorField::aZoomOfEitherAxisFitsTheArrowsAgain()
+{
+    const std::vector<double> x { 0.0, 1.0, 0.0, 1.0 }, y { 0.0, 0.0, 1.0, 1.0 };
+    const std::vector<double> u { 1.0, 1.0, 1.0, 1.0 }, v { 1.0, 1.0, 1.0, 1.0 };
+    mField = mPlot->axisRect()->quiver(x, y, u, v).get();
+    QVERIFY(mField);
+    mPlot->replot();
+    for (QCPAxis* axis : { mPlot->yAxis, mPlot->xAxis })
+    {
+        const auto before = lineDeltas(mField->mCore.recordedList().commands);
+        QVERIFY(!before.empty());
+        axis->setRange(axis->range().lower / 2.0, axis->range().upper / 2.0);
+        mPlot->replot();
+        const auto after = lineDeltas(mField->mCore.recordedList().commands);
+        QCOMPARE(after.size(), before.size());
+        // The box is twice as large along one axis: its mean spacing grows by the root of two.
+        QVERIFY(std::abs(after[0].dx / before[0].dx - std::sqrt(2.0)) < 1e-6);
+        QVERIFY(std::abs(after[0].dy / before[0].dy - std::sqrt(2.0)) < 1e-6);
+    }
+}
+
+void TestVectorField::arrowsKeepTheirLengthOverALogPan()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1.0, 100.0);
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 1.0, 10.0, 100.0 }, std::vector<double> { 0.0, 0.0, 0.0 },
+                          std::vector<double> { 1.0, 1.0, 1.0 }, std::vector<double> { 0.0, 0.0, 0.0 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const auto before = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(before.size(), std::size_t(3));
+    mPlot->xAxis->setRange(1000.0, 100000.0); // far beyond the window that was recorded
+    mPlot->replot();
+    mPlot->xAxis->setRange(10.0, 1000.0);
+    mPlot->replot();
+    const auto after = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(after.size(), std::size_t(3));
+    QVERIFY(std::abs(after[0].dx - before[0].dx) < 1e-6);
+}
+
+void TestVectorField::aNegativeLogAxisPlacesItsArrows()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(-100.0, -1.0);
+    // The row at +5 has no place on this axis: it must not stretch the box of the default scale.
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { -100.0, -1.0, 5.0 }, std::vector<double> { 0.0, 0.0, 0.0 },
+                          std::vector<double> { 1.0, 1.0, 1.0 }, std::vector<double> { 0.0, 0.0, 0.0 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas.size(), std::size_t(2));
+    QVERIFY(std::abs(deltas[0].dx - mPlot->axisRect()->width()) <= 1.0);
+}
+
+void TestVectorField::aPolarAreaRefusesTheField()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    auto* area = new QCPPolarArea(&plot);
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+    const test_misuse::Scoped misuse;
+    QVERIFY(!area->add<QCPVectorField>());
+    QVERIFY(!test_misuse::calls.empty());
+}

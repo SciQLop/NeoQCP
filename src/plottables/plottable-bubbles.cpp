@@ -284,7 +284,7 @@ void QCPBubbles::setPen(const QPen& pen)
 
 void QCPBubbles::draw(QCPDrawContext& context) const
 {
-    if (!hasRows() || !keyAxisRaw() || !valueAxisRaw())
+    if (!hasRows())
         return;
     struct Disc
     {
@@ -299,10 +299,9 @@ void QCPBubbles::draw(QCPDrawContext& context) const
     const QCPKeyWindow window = context.keyWindow();
     if (window.keys.size() > 0.0)
     {
-        const double keyPixels = window.pixelsPerKey > 0.0 ? window.pixelsPerKey : 1.0;
-        const double reach = std::max(mMinimumDiameter.px, mMaximumDiameter.px) * 0.5 / keyPixels;
-        begin = rows.findBegin(window.keys.lower - reach, false);
-        end = rows.findEnd(window.keys.upper + reach, false);
+        const QCPRange keys = window.widened(std::max(mMinimumDiameter.px, mMaximumDiameter.px) * 0.5);
+        begin = rows.findBegin(keys.lower, false);
+        end = rows.findEnd(keys.upper, false);
     }
     std::vector<Disc> discs;
     discs.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end.index() - begin.index())));

@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <cmath>
+#include <map>
 #include <limits>
 #include <set>
 #include <variant>
@@ -143,7 +144,7 @@ void TestStackedAreas::denseRowsAreReducedPerPixelColumn()
             ++fills;
             QVERIFY(fill->upper && fill->lower);
             QCOMPARE(fill->upper->size(), fill->lower->size());
-            QVERIFY(fill->upper->size() <= std::size_t(width));
+            QVERIFY(fill->upper->size() <= std::size_t(width) + 1); // a pixel column cut at each end
             for (std::size_t i = 0; i < fill->upper->size(); ++i)
                 QVERIFY((*fill->upper)[i].y() >= (*fill->lower)[i].y());
         }
@@ -370,4 +371,78 @@ void TestStackedAreas::valueAtReturnsTheColumnsOwnValue()
     QCOMPARE(mStacked->columnValueRange(0, found), QCPRange(1, 2));
     QVERIFY(found);
     QCOMPARE(mStacked->columnValueRange(1, found), QCPRange(1, 3));
+}
+
+namespace
+{
+QCPHandle<QCPStackedAreas> denseStack(QCPAxisRect* rect)
+{
+    const int n = 60000; // 20 in each unit of the key
+    std::vector<double> keys(std::size_t(n), 0.0);
+    std::vector<std::vector<double>> columns(2, std::vector<double>(std::size_t(n), 0.0));
+    for (int i = 0; i < n; ++i)
+    {
+        keys[std::size_t(i)] = i / 20.0;
+        columns[0][std::size_t(i)] = 1.0 + std::sin(0.1 * i);
+        columns[1][std::size_t(i)] = 1.0 + std::cos(0.37 * i);
+    }
+    return rect->stack(keys, columns);
+}
+
+std::map<double, std::pair<double, double>> firstEdges(const QCPDrawList& recording)
+{
+    std::map<double, std::pair<double, double>> edges;
+    for (const qcp::QCPDrawCommand& command : recording.commands)
+        if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+        {
+            for (std::size_t i = 0; i < fill->upper->size(); ++i)
+                edges[(*fill->upper)[i].x()] = { (*fill->upper)[i].y(), (*fill->lower)[i].y() };
+            break;
+        }
+    return edges;
+}
+}
+
+void TestStackedAreas::aPanKeepsTheDenseRecording()
+{
+    mPlot->xAxis->setRange(1000, 1500);
+    mPlot->yAxis->setRange(0, 4);
+    mStacked = denseStack(mPlot->axisRect()).get();
+    QVERIFY(mStacked);
+    mPlot->replot();
+    mPlot->replot();
+    const int recorded = mStacked->mCore.recordingCount();
+    for (int step = 1; step <= 5; ++step)
+    {
+        mPlot->xAxis->setRange(1000 + step, 1500 + step);
+        mPlot->replot();
+    }
+    QCOMPARE(mStacked->mCore.recordingCount(), recorded);
+}
+
+void TestStackedAreas::aNewWindowPutsTheSameRowsTogether()
+{
+    mPlot->xAxis->setRange(1000, 1500);
+    mPlot->yAxis->setRange(0, 4);
+    mStacked = denseStack(mPlot->axisRect()).get();
+    QVERIFY(mStacked);
+    mPlot->replot();
+    const auto before = firstEdges(mStacked->mCore.recordedList());
+    const int recorded = mStacked->mCore.recordingCount();
+    mPlot->xAxis->setRange(1600.3, 2100.3);
+    mPlot->replot();
+    QVERIFY(mStacked->mCore.recordingCount() > recorded);
+    const auto after = firstEdges(mStacked->mCore.recordedList());
+    int shared = 0;
+    for (const auto& [key, edges] : after)
+    {
+        // The first and the last column of a window can be cut.
+        if (key < after.begin()->first + 5.0 || key > before.rbegin()->first - 5.0)
+            continue;
+        const auto found = before.find(key);
+        QVERIFY(found != before.end());
+        QCOMPARE(edges, found->second);
+        ++shared;
+    }
+    QVERIFY(shared > 10);
 }

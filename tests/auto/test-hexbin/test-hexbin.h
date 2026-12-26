@@ -27,6 +27,7 @@ private slots:
     void columnsSpanTheDataWhateverTheRangesAtTheCall();
     void latticeIndexRefusesHugePixelOffsets();
     void sameColourBinsHaveNoPaleSeam();
+    void seeThroughCellsHaveNoOutline();
 
 private:
     QCustomPlot* mPlot = nullptr;

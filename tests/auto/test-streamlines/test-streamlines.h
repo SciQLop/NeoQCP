@@ -16,7 +16,7 @@ private slots:
     void arrowHeadsUsePixelOffsets();
     void densityAddsLines();
     void costDoesNotFollowTheGrid();
-    void panAndZoomReuseTheRecording();
+    void aPanReusesTheRecordingAndAZoomTurnsTheHeads();
     void clickSelectsTheField();
     void rangesCoverTheGrid();
     void emptyDataHasNoRange();
@@ -31,6 +31,9 @@ private slots:
     void setDataReplacesTheField();
     void mismatchedGridsAreRefusedAndChangeNothing();
     void invalidDensityIsRefused();
+    void headsPointAlongTheLineOnScreen();
+    void theHeadSitsHalfwayOnScreenOnALogAxis();
+    void recordingsShareTheLines();
 
 private:
     QCustomPlot* mPlot = nullptr;

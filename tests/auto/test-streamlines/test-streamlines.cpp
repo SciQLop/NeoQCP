@@ -157,7 +157,7 @@ void TestStreamlines::costDoesNotFollowTheGrid()
     QCOMPARE(fine->mCore.recordedCommandCount(), coarseCommands);
 }
 
-void TestStreamlines::panAndZoomReuseTheRecording()
+void TestStreamlines::aPanReusesTheRecordingAndAZoomTurnsTheHeads()
 {
     std::vector<double> x, y, u, v;
     makeVortex(x, y, u, v, 10);
@@ -172,7 +172,7 @@ void TestStreamlines::panAndZoomReuseTheRecording()
     QCOMPARE(mLines->mCore.recordingCount(), recorded);
     mPlot->xAxis->setRange(-1.0, 1.0);
     mPlot->replot();
-    QCOMPARE(mLines->mCore.recordingCount(), recorded);
+    QVERIFY(mLines->mCore.recordingCount() > recorded);
 }
 
 void TestStreamlines::clickSelectsTheField()
@@ -440,4 +440,95 @@ void TestStreamlines::invalidDensityIsRefused()
     mLines->setDensity(0.0);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QCOMPARE(mLines->density(), 1.0);
+}
+
+namespace
+{
+//! The direction of a head: from the middle of its two feet to its tip.
+QPointF headDirection(const QCPDrawList& recording)
+{
+    std::vector<const qcp::LineCmd*> strokes;
+    for (const qcp::QCPDrawCommand& command : recording.commands)
+        if (const auto* stroke = std::get_if<qcp::LineCmd>(&command))
+            strokes.push_back(stroke);
+    if (strokes.size() < 2)
+        return { };
+    const auto offset = [](const QCP::Position& at) { return std::get<QCP::DataOffset>(at).offset; };
+    const QCP::PixelOffset tip = offset(strokes[0]->a);
+    const QCP::PixelOffset left = offset(strokes[0]->b), right = offset(strokes[1]->b);
+    const QPointF along(tip.dx - (left.dx + right.dx) / 2.0, tip.dy - (left.dy + right.dy) / 2.0);
+    return along / std::hypot(along.x(), along.y());
+}
+}
+
+void TestStreamlines::headsPointAlongTheLineOnScreen()
+{
+    std::vector<double> x, y, u, v;
+    makeUniform(x, y, u, v, 6);
+    std::ranges::fill(u, 1.0);
+    std::ranges::fill(v, 1.0);
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 }).get();
+    QVERIFY(mLines);
+    const auto onScreen = [this]
+    {
+        const QPointF from = mLines->coordsToPixels(0.0, 0.0), to = mLines->coordsToPixels(1.0, 1.0);
+        return (to - from) / std::hypot(to.x() - from.x(), to.y() - from.y());
+    };
+    const auto pointsAlong = [&]
+    {
+        mPlot->replot();
+        const QPointF head = headDirection(mLines->mCore.recordedList()), line = onScreen();
+        return std::hypot(head.x() - line.x(), head.y() - line.y()) < 1e-6;
+    };
+    mPlot->xAxis->setRange(0.0, 1.0);
+    mPlot->yAxis->setRange(0.0, 1.0);
+    QVERIFY(pointsAlong());
+    mPlot->yAxis->setRange(0.0, 5.0);
+    QVERIFY(pointsAlong());
+    mPlot->yAxis->setRangeReversed(true);
+    QVERIFY(pointsAlong());
+    mPlot->resize(600, 200);
+    QVERIFY(pointsAlong());
+}
+
+void TestStreamlines::theHeadSitsHalfwayOnScreenOnALogAxis()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1.0, 100.0);
+    mPlot->yAxis->setRange(0.0, 1.0);
+    const std::vector<double> x { 1.0, 100.0 }, y { 0.0, 1.0 };
+    const std::vector<double> u { 1.0, 1.0, 1.0, 1.0 }, v { 0.0, 0.0, 0.0, 0.0 };
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.05 }).get();
+    QVERIFY(mLines);
+    mPlot->replot();
+    QVERIFY(!mLines->lines().empty());
+    const std::vector<QPointF>& line = mLines->lines().front();
+    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+        if (const auto* stroke = std::get_if<qcp::LineCmd>(&command))
+        {
+            const double at = std::get<QCP::DataOffset>(stroke->a).at.x;
+            const double middle = (mPlot->xAxis->coordToPixel(line.front().x())
+                                   + mPlot->xAxis->coordToPixel(line.back().x()))
+                / 2.0;
+            // The middle lies on a segment that is straight in data: a pixel of its bend is allowed.
+            QVERIFY(std::abs(mPlot->xAxis->coordToPixel(at) - middle) < 3.0);
+            return;
+        }
+    QFAIL("no head was drawn");
+}
+
+void TestStreamlines::recordingsShareTheLines()
+{
+    std::vector<double> x, y, u, v;
+    makeUniform(x, y, u, v, 6);
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 }).get();
+    QVERIFY(mLines);
+    mPlot->replot();
+    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+        {
+            QCOMPARE(line->points.get(), &mLines->lines().front());
+            return;
+        }
+    QFAIL("no line was drawn");
 }

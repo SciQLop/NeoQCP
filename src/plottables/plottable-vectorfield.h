@@ -128,6 +128,7 @@ public:
 
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     [[nodiscard]] bool joinsOnArrival() const override { return mColorByLength; }
+    [[nodiscard]] quint64 dependencyRevision() const override;
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
                                        QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
@@ -147,21 +148,20 @@ protected:
 private:
     friend class TestVectorField;
 
-    struct AllRowsStats
+    //! The box and the longest vector of the rows the axes can place: a log axis shows one sign.
+    struct PlacedRows
     {
-        bool valid = false;
+        QCP::SignDomain keySigns = QCP::sdBoth, valueSigns = QCP::sdBoth;
         double keyMin = 0, keyMax = 0, valueMin = 0, valueMax = 0;
         double maxMagnitude = 0;
         qsizetype count = 0;
     };
 
-    [[nodiscard]] const AllRowsStats& allRowsStats() const;
-    [[nodiscard]] double defaultScale(double keyPixels, double valuePixels) const;
+    [[nodiscard]] const PlacedRows& placedRows() const;
     [[nodiscard]] double arrowScale() const;
     void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
 
-    mutable AllRowsStats mStats;
-    mutable bool mStatsDirty = true;
+    mutable std::optional<PlacedRows> mPlaced;
     std::optional<double> mUnitsPerPixel;
     Pivot mPivot = Pivot::Tail;
     bool mColorByLength = false;

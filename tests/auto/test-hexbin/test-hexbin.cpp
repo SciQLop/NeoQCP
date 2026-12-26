@@ -561,3 +561,29 @@ void TestHexbin::sameColourBinsHaveNoPaleSeam()
                                     .arg(pixel.name(), expected.name())));
         }
 }
+
+void TestHexbin::seeThroughCellsHaveNoOutline()
+{
+    for (const int alpha : { 255, 128 })
+    {
+        QCustomPlot plot;
+        plot.resize(300, 300);
+        plot.xAxis->setRange(0, 1);
+        plot.yAxis->setRange(0, 1);
+        const auto bins = plot.axisRect()->hexbin(std::vector<double> { 0.2, 0.5, 0.8 },
+                                                  std::vector<double> { 0.2, 0.5, 0.8 });
+        QVERIFY(bins);
+        QCPColorGradient gradient;
+        gradient.setColorStops({ { 0.0, QColor(10, 20, 200, alpha) }, { 1.0, QColor(200, 20, 10, alpha) } });
+        bins->setGradient(gradient);
+        QVERIFY(!plot.toPixmap().isNull());
+        int cells = 0;
+        for (const qcp::QCPDrawCommand& command : bins->mCore.recordedList().commands)
+            if (const auto* cell = std::get_if<qcp::PolygonCmd>(&command))
+            {
+                QCOMPARE(cell->pen.style() == Qt::NoPen, alpha < 255);
+                ++cells;
+            }
+        QVERIFY(cells > 0);
+    }
+}

@@ -181,7 +181,7 @@ void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
     {
         mU.reset();
         mV.reset();
-        mLinesValid = false;
+        mLines.reset();
         update();
         emitDataCommitted();
         return;
@@ -198,7 +198,7 @@ void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
                         "the grid needs two distinct finite x values and two distinct finite y values");
     mU = std::move(u);
     mV = std::move(v);
-    mLinesValid = false;
+    mLines.reset();
     update();
     emitDataCommitted();
 }
@@ -211,27 +211,26 @@ void QCPStreamlines::setDensity(double density)
     if (mDensity == density)
         return;
     mDensity = density;
-    mLinesValid = false;
+    mLines.reset();
     update();
     qcpEmit(this, mParentPlot, &QCPStreamlines::densityChanged, mDensity);
 }
 
 const std::vector<std::vector<QPointF>>& QCPStreamlines::lines() const
 {
-    if (!mLinesValid)
-        computeLines();
-    return mLines;
+    if (!mLines)
+        mLines = std::make_shared<const std::vector<std::vector<QPointF>>>(computeLines());
+    return *mLines;
 }
 
-void QCPStreamlines::computeLines() const
+std::vector<std::vector<QPointF>> QCPStreamlines::computeLines() const
 {
-    mLinesValid = true;
-    mLines.clear();
+    std::vector<std::vector<QPointF>> lines;
     if (!mU || !mV)
-        return;
+        return lines;
     const GridField field(*mU, *mV);
     if (!field.usable())
-        return;
+        return lines;
     const int seedCount = std::max(1, int(std::lround(mDensity * kSeedsPerDensity)));
     const double spacing = 1.0 / double(seedCount);
     const double step = spacing / 5.0;
@@ -307,8 +306,9 @@ void QCPStreamlines::computeLines() const
             line.push_back(field.point(startX, startY));
             line.insert(line.end(), forward.begin(), forward.end());
             if (line.size() >= 2)
-                mLines.push_back(std::move(line));
+                lines.push_back(std::move(line));
         }
+    return lines;
 }
 
 QCPRange QCPStreamlines::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
@@ -348,62 +348,60 @@ void QCPStreamlines::draw(QCPDrawContext& context) const
     const QCPAxis* valueAxis = valueAxisRaw();
     if (!keyAxis || !valueAxis)
         return;
-    const std::vector<std::vector<QPointF>>& lines = this->lines();
-    if (lines.empty())
-        return;
-    const double keyPixels = qcpKeyPixelsPerUnit(keyAxis);
-    const double valuePixels = qcpKeyPixelsPerUnit(valueAxis);
-    const double keySign = double(keyAxis->pixelOrientation());
-    const double valueSign = double(valueAxis->pixelOrientation());
-    const bool keyHorizontal = keyAxis->orientation() == Qt::Horizontal;
-    const bool valueHorizontal = valueAxis->orientation() == Qt::Horizontal;
-    for (const std::vector<QPointF>& line : lines)
+    // The heads are offsets in pixels, which a zoom of either axis turns.
+    const QCPRange keys = context.keyWindow().keys;
+    const QCPRange values = context.valueWindow();
+    const auto shown = [](const QCPRange& window, double at)
+    { return !(window.size() > 0.0) || window.contains(at); };
+    for (const std::vector<QPointF>& line : lines())
     {
-        auto points = std::make_shared<const std::vector<QPointF>>(line);
-        context.polyline(points, mPen);
-        double total = 0.0;
-        for (std::size_t i = 1; i < line.size(); ++i)
-            total += QLineF(line[i - 1], line[i]).length();
-        const double half = total / 2.0;
-        double walked = 0.0;
-        for (std::size_t i = 1; i < line.size(); ++i)
-        {
-            const QLineF segment(line[i - 1], line[i]);
-            const double length = segment.length();
-            if (length <= 0.0)
-                continue;
-            if (walked + length >= half)
-            {
-                const double t = (half - walked) / length;
-                const QPointF mid = line[i - 1] + (line[i] - line[i - 1]) * t;
-                double sx = 0.0, sy = 0.0;
-                const double dxData = line[i].x() - line[i - 1].x();
-                const double dyData = line[i].y() - line[i - 1].y();
-                if (keyHorizontal)
-                    sx += dxData * keyPixels * keySign;
-                else
-                    sy += dxData * keyPixels * keySign;
-                if (valueHorizontal)
-                    sx += dyData * valuePixels * valueSign;
-                else
-                    sy += dyData * valuePixels * valueSign;
-                const double pixelLength = std::hypot(sx, sy);
-                if (pixelLength > 0.0)
-                {
-                    const double ux = sx / pixelLength, uy = sy / pixelLength;
-                    const QCP::PixelOffset tip { ux * 4.0, uy * 4.0 };
-                    const QCP::PixelOffset base { -ux * 4.0, -uy * 4.0 };
-                    const QCP::PixelOffset left { base.dx - uy * 2.0, base.dy + ux * 2.0 };
-                    const QCP::PixelOffset right { base.dx + uy * 2.0, base.dy - ux * 2.0 };
-                    const QCP::Data centre { mid.x(), mid.y() };
-                    context.line(centre + tip, centre + left, mPen);
-                    context.line(centre + tip, centre + right, mPen);
-                }
-                break;
-            }
-            walked += length;
-        }
+        // The recording shares the lines, which live as long as either.
+        context.polyline(std::shared_ptr<const std::vector<QPointF>>(mLines, &line), mPen);
+        const std::optional<Middle> middle = middleOf(line);
+        if (!middle || !shown(keys, middle->at.x()) || !shown(values, middle->at.y()))
+            continue;
+        const double ux = middle->direction.x(), uy = middle->direction.y();
+        const QCP::PixelOffset tip { ux * 4.0, uy * 4.0 };
+        const QCP::PixelOffset left { -tip.dx - uy * 2.0, -tip.dy + ux * 2.0 };
+        const QCP::PixelOffset right { -tip.dx + uy * 2.0, -tip.dy - ux * 2.0 };
+        const QCP::Data centre { middle->at.x(), middle->at.y() };
+        context.line(centre + tip, centre + left, mPen);
+        context.line(centre + tip, centre + right, mPen);
     }
+}
+
+std::optional<QCPStreamlines::Middle> QCPStreamlines::middleOf(const std::vector<QPointF>& line) const
+{
+    std::vector<QPointF> pixels;
+    pixels.reserve(line.size());
+    for (const QPointF& point : line)
+        pixels.push_back(coordsToPixels(point.x(), point.y()));
+    const auto lengthTo = [&](std::size_t i)
+    {
+        const double length = std::hypot(pixels[i].x() - pixels[i - 1].x(), pixels[i].y() - pixels[i - 1].y());
+        return std::isfinite(length) ? length : 0.0; // a log axis cannot place one of the ends
+    };
+    double total = 0.0;
+    for (std::size_t i = 1; i < pixels.size(); ++i)
+        total += lengthTo(i);
+    double left = total / 2.0;
+    for (std::size_t i = 1; i < pixels.size(); ++i)
+    {
+        const double length = lengthTo(i);
+        if (length > 0.0 && length >= left)
+            return Middle { line[i - 1] + (line[i] - line[i - 1]) * (left / length),
+                            (pixels[i] - pixels[i - 1]) / length };
+        left -= length;
+    }
+    return std::nullopt;
+}
+
+quint64 QCPStreamlines::dependencyRevision() const
+{
+    const QCPAxis* key = keyAxisRaw();
+    const QCPAxis* value = valueAxisRaw();
+    return qHashMulti(0, QCPPlottable::dependencyRevision(), key ? key->pixelOrientation() : 0,
+                      value ? value->pixelOrientation() : 0);
 }
 
 void QCPStreamlines::drawLegendIcon(QCPDrawContext& icon) const
