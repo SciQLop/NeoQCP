@@ -7050,6 +7050,8 @@ void TestGraph::aPanMovesTheLinesItHas()
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::blue, Qt::blue, 4));
     graph->setScatterSkip(9999);
     mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(after); // a zoom prepares the view only, the pan after it the lines beside
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
     mPlot->xAxis->setRange(before);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(settles(graph));
@@ -7070,7 +7072,7 @@ void TestGraph::aPanMovesTheLinesItHas()
     QVERIFY2(draws(frame, cameIntoView, isBlue), "the markers end before the edge");
 }
 
-// Each frame of a zoom is made for itself. The first pan after it, or the pause, makes the lines beside the view.
+// Each frame of a zoom is made for itself. The first pan after it makes the lines beside the view.
 void TestGraph::aZoomPreparesOnlyTheView()
 {
     auto* graph = denseGraphDrawn(mPlot);
@@ -7091,8 +7093,8 @@ void TestGraph::aZoomPreparesOnlyTheView()
     mPlot->xAxis->setRange(200'000, 225'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(recordedKeys(), QCPRange(196'875, 228'125));
-    QTRY_COMPARE_WITH_TIMEOUT((mPlot->replot(QCustomPlot::rpImmediateRefresh), recordedKeys()),
-                              QCPRange(175'000, 250'000), 5000);
+    QVERIFY(settles(graph));
+    QCOMPARE(recordedKeys(), QCPRange(196'875, 228'125));
 }
 
 // Nothing records them again after the zoom, so a long bar from beside the view would stay away.

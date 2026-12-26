@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QTransform>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -378,6 +379,9 @@ struct QCPDrawnCore::State
     QCPRange paintedValue;
     //! The key window the painted recording was made for, when it was made for one.
     std::optional<QCPRange> paintedWindow;
+    //! What the last recording for the screen was made for. An export has another scale, and is no zoom.
+    std::optional<QCPKeyWindow> screenKeys;
+    std::optional<QCPKeyWindow> screenValues;
     bool painted = false;
     bool movesWithTheData = false;
     quint64 iconGeneration = 0;
@@ -780,10 +784,15 @@ bool QCPDrawnCore::drawnForAnotherRange(const QCPDrawnView& view) const
 {
     if (!mState || !view.keyAxis)
         return false;
-    const QCPRange now = qcp::algo::lineCacheKeyRange(view.keyAxis->range(), view.keyAxis->scale());
+    // A zoom leaves a narrow window. It shows all there is, and the first pan makes the wide one.
+    const auto madeForNow = [&axis = *view.keyAxis](const QCPRange& window)
+    {
+        return std::ranges::any_of(std::array { qcp::algo::kPanReach, qcp::algo::kZoomReach }, [&](double beside)
+                                   { return window == qcp::algo::lineCacheKeyRange(axis.range(), axis.scale(), beside); });
+    };
     const std::optional<QCPKeyWindow>& recorded = mState->recording.keyWindow;
-    return (mState->paintedWindow && !(*mState->paintedWindow == now))
-        || (recorded && !(recorded->keys == now));
+    return (mState->paintedWindow && !madeForNow(*mState->paintedWindow))
+        || (recorded && !madeForNow(recorded->keys));
 }
 
 void QCPDrawnCore::dropRecording()
@@ -904,8 +913,8 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
                                                        : QRectF(view.clip).translated(0, -1);
     QCPDrawContext context(view.keyAxis, view.valueAxis, view.area, view.theme, view.exporting,
                            clip, view.system);
-    context.mKeysZoom = zoomedSince(view.keyAxis, mState->recording.keyWindow);
-    context.mValuesZoom = zoomedSince(view.valueAxis, mState->recording.valueWindow);
+    context.mKeysZoom = !view.exporting && zoomedSince(view.keyAxis, mState->screenKeys);
+    context.mValuesZoom = !view.exporting && zoomedSince(view.valueAxis, mState->screenValues);
     const InsideDraw drawing(mInsideDraw);
     object.draw(context);
     QCPDrawList recording = context.takeDrawList();
@@ -917,6 +926,11 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
     mState->reportedMissingAxis = false;
     mState->refusedMissingAxis = false;
     mState->recording = std::move(recording);
+    if (!view.exporting)
+    {
+        mState->screenKeys = mState->recording.keyWindow;
+        mState->screenValues = mState->recording.valueWindow;
+    }
     mState->viewDependent = usesTheView(mState->recording);
     mState->anchorDependent = mState->recording.anchorDependent;
     mState->transformDependent = mState->recording.transformDependent;
