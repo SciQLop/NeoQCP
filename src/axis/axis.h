@@ -529,7 +529,8 @@ protected:
 
     // introduced virtual methods:
     [[nodiscard]] virtual int calculateMargin();
-    void applyTickLabelFormat();
+    void applyTickLabelFormat() const;
+    [[nodiscard]] int tickLabelExtent() const;
     // A scale change stales the margin and every item tree of the plot, then moves the axes that
     // follow this one.
     [[nodiscard]] virtual bool scaleWillChange(const QCPScale& scale) override;
@@ -636,6 +637,8 @@ public:
     //! The plot whose pixel ratio, hints and locale this painter reads: a taken area brings it to
     //! another one, and the cached labels were measured for the old one.
     void setParentPlot(QCustomPlot* parentPlot);
+
+    [[nodiscard]] QSize largestTickLabel(const QVector<QString>& labels);
 
     [[nodiscard]] QRect axisSelectionBox() const { return mAxisSelectionBox; }
 

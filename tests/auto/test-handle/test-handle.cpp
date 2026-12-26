@@ -1750,8 +1750,8 @@ void TestHandle::theColourMapGridIsAPartHandle()
 {
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                 std::vector<double> { 1, 2, 3, 4 });
+    map->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                 std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     static_assert(std::is_same_v<decltype(map->dataSource()), QCPDataSource2DOps>);
     static_assert(
         std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPDataSource2D>, QCPDataSource2DOps>);
@@ -1760,16 +1760,16 @@ void TestHandle::theColourMapGridIsAPartHandle()
     QVERIFY(grid);
     QCOMPARE(grid.owner(), map.get());
     QCOMPARE(grid.xSize(), 4);
-    QCOMPARE(grid.ySize(), 1);
+    QCOMPARE(grid.ySize(), 2);
     QVERIFY(grid.yIs2D());
     QCOMPARE(grid.xAt(0), 0.0);
     QCOMPARE(grid.xAt(1), 1.0);
     QCOMPARE(grid.yAt(2, 0), 1.0);
-    QCOMPARE(grid.zAt(2, 0), 3.0);
+    QCOMPARE(grid.zAt(2, 0), 5.0);
     bool found = false;
-    QCOMPARE(grid.xRange(found), QCPRange(0, 1));
+    QCOMPARE(grid.xRange(found), QCPRange(0, 3));
     QVERIFY(found);
-    QCOMPARE(grid.zRange(found), QCPRange(1, 4));
+    QCOMPARE(grid.zRange(found), QCPRange(1, 8));
     QVERIFY(found);
     QVERIFY(grid.findXBegin(1.0) >= 0);
     QCOMPARE(grid->xSize(), 4);
@@ -1841,8 +1841,8 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     auto map = plot->add<QCPColorMap>();
     map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     auto map2 = plot->add<QCPColorMap>();
-    map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                  std::vector<double> { 1, 2, 3, 4 });
+    map2->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                  std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     auto histogram2d = plot->add<QCPHistogram2D>();
     histogram2d->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     auto histogram = plot->add<QCPHistogram>();
@@ -2243,14 +2243,14 @@ void TestHandle::aColourMapSourceHandleFollowsItsData()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                 std::vector<double> { 1, 2, 3, 4 });
+    map->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                 std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     QCPDataSource2DOps grid = map->dataSource();
     QVERIFY(grid);
     QCOMPARE(grid.xSize(), 4);
 
     map->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
-                 std::vector<double> { 5, 6 });
+                 std::vector<double> { 5, 6, 7, 8 });
 
     QCOMPARE(grid.xSize(), 2);
     QCOMPARE(grid.zAt(0, 0), 5.0);

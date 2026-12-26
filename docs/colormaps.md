@@ -24,7 +24,7 @@ A <a href="api/classQCPColorScale.html">QCPColorScale</a> shows that mapping nex
 The data layout is:
 
 - `x` has one value per column, or one value per cell edge (`nx + 1` values, for uneven cells). It must be sorted.
-- `y` has either one value per row, one value per cell edge (`ny + 1` values), or one value per cell for channels that drift from column to column.
+- `y` has either one value per row, one value per cell edge (`ny + 1` values), or one value per cell for channels that drift from column to column (`y[i * ny + j]`, column after column like `z`).
 - `z` has `nx * ny` values, column after column: `z[i * ny + j]` is column `i`, row `j`.
 - Shapes that do not fit are rejected with a warning. The map then stays empty. One centre along an axis is accepted and installed, with a warning: it has no cell width, so give its edges (`nx + 1` numbers for `nx` cells) to draw it. When `x` and `y` have the same length `k` and `z` has `k * (k - 1)` values, either axis could be the cell edges: pass the 2-D array form in Python, or the columns form in C++, to say which, or the map is refused with a message naming both.
 

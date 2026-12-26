@@ -977,6 +977,7 @@ QCPIntervals* verticalBars(QCustomPlot* plot, QCPLaneLayout* layout,
                    .get();
     auto c = columns({ 10, 60 }, { 40, 90 },
                      { layout->laneIndex("A"), layout->laneIndex("B") });
+    c.category[1] = 1;
     iv->setData(std::move(c));
     iv->setCategoryColors({ Qt::red, Qt::blue });
     plot->yAxis->setRange(0, 100);
@@ -1540,9 +1541,11 @@ void TestIntervals::verticalKeyAxisDrawsBarsUpAlongIt()
     QVERIFY2(a.x() < b.x(), "vertical key axis lanes do not stand side by side");
     QVERIFY(qAbs(a.y() - mPlot->yAxis->coordToPixel(25)) < 1e-6);
     QCOMPARE(iv->hitTest(a).row, 0);
-    QCOMPARE(iv->hitTest(b).row, 1);
+    QCOMPARE(iv->hitTest(b).lane, 1); // its bar starts further up
+    QCOMPARE(iv->hitTest(*iv->pixelOf(75, 1)).row, 1);
     const QRectF first = iv->barRect(0);
-    QVERIFY2(first.height() > first.width(), "bars on a vertical key axis do not run up");
+    const double span = mPlot->yAxis->coordToPixel(10) - mPlot->yAxis->coordToPixel(40);
+    QVERIFY2(qAbs(first.height() - span) < 1, "bars on a vertical key axis do not run up");
     const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor atFirst = image.pixelColor(qRound(a.x()), qRound(a.y()));
     QVERIFY2(isRedish(atFirst), qPrintable(atFirst.name()));

@@ -1921,14 +1921,14 @@ void TestDataSource2D::arrayGridsTakeCellEdges()
     QCOMPARE(cells->cell(QCP::CellIndex { 2, 0 }), 4.0);
 
     double vx[] = { 0, 10 };
-    double vy[] = { 0, 1 };
-    double vz[] = { 1, 2 };
+    double vy[] = { 0, 1, 2 };
+    double vz[] = { 1, 2, 3 };
     auto* viewed = mPlot->add<QCPColorMap>().get();
-    viewed->viewData(vx, 2, vy, 2, vz, 2, qcp::unowned);
+    viewed->viewData(vx, 2, vy, 3, vz, 3, qcp::unowned);
     const QCPDataSource2D* viewSource = viewed->dataSource().get();
     QVERIFY(viewSource);
     QCOMPARE(viewSource->xSize(), 1);
-    QCOMPARE(viewSource->ySize(), 2);
+    QCOMPARE(viewSource->ySize(), 3);
     QVERIFY(viewSource->hasXEdges());
     QTRY_VERIFY_WITH_TIMEOUT(!viewed->pipeline().isBusy(), 5000);
 }

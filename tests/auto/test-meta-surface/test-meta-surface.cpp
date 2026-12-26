@@ -2082,7 +2082,7 @@ const QVector<Deleting>& deletingWriters()
           },
           [](QCustomPlot& plot) { plot.setCreationModeEnabled(false); } },
         { "QCPItemTracer::setGraph with a component", [](QCustomPlot& plot)
-          { return std::pair<QObject*, const char*>(plot.add<QCPItemTracer>().get(), "graph"); },
+          { return std::pair<QObject*, const char*>(plot.add<QCPItemTracer>().get(), "target"); },
           [](QCustomPlot& plot)
           {
               auto* tracer = plot.findChild<QCPItemTracer*>();
