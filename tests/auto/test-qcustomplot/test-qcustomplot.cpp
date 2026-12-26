@@ -133,7 +133,7 @@ void TestQCustomPlot::interface_items()
   QCPItemTracer *t1 = mPlot->add<QCPItemTracer>();
   t1->position->set(QCP::Data { 250, 110 });
   t1->setStyle(QCPItemTracer::tsPlus);
-  t1->setSize(10);
+  t1->setSize(QCP::PixelLength { 10 });
 
   // test selectivity of template parameter:
   QCOMPARE(mPlot->itemAt<QCPItemLine>(QPointF(250, 110), false), l1);

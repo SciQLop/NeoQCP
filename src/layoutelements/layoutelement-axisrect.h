@@ -236,7 +236,7 @@ struct QCPScatterOptions
 struct QCPErrorbarOptions
 {
     std::optional<QPen> pen = std::nullopt;
-    double capWidth = 6;
+    QCP::PixelLength capWidth = QCP::PixelLength { 6 };
     bool line = true;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };

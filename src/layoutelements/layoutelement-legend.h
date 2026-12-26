@@ -27,6 +27,7 @@
 #define QCP_LAYOUTELEMENT_LEGEND_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../global.h"
 #include <QPointer>
 #include "../layer.h"
@@ -183,7 +184,7 @@ class QCP_LIB_DECL QCPLegend : public QCPLayoutGrid
     Q_PROPERTY(QFont font READ font WRITE setFont NOTIFY fontChanged)
     Q_PROPERTY(QColor textColor READ textColor WRITE setTextColor NOTIFY textColorChanged)
     Q_PROPERTY(QSize iconSize READ iconSize WRITE setIconSize NOTIFY iconSizeChanged)
-    Q_PROPERTY(int iconTextPadding READ iconTextPadding WRITE setIconTextPadding NOTIFY
+    Q_PROPERTY(QCP::PixelLength iconTextPadding READ iconTextPadding WRITE setIconTextPadding NOTIFY
                    iconTextPaddingChanged)
     Q_PROPERTY(
         QPen iconBorderPen READ iconBorderPen WRITE setIconBorderPen NOTIFY iconBorderPenChanged)
@@ -239,7 +240,7 @@ public:
 
     [[nodiscard]] QSize iconSize() const { return mIconSize; }
 
-    [[nodiscard]] int iconTextPadding() const { return mIconTextPadding; }
+    [[nodiscard]] QCP::PixelLength iconTextPadding() const { return QCP::PixelLength { double(mIconTextPadding) }; }
 
     [[nodiscard]] QPen iconBorderPen() const { return mIconBorderPen; }
 
@@ -270,8 +271,7 @@ public:
     void setFont(const QFont& font);
     void setTextColor(const QColor& color);
     void setIconSize(const QSize& size);
-    void setIconSize(int width, int height);
-    void setIconTextPadding(int padding);
+    void setIconTextPadding(QCP::PixelLength padding);
     void setIconBorderPen(const QPen& pen);
     Q_SLOT void setSelectableParts(const SelectableParts& selectableParts);
     Q_SLOT void setSelectedParts(const SelectableParts& selectedParts);
@@ -321,7 +321,7 @@ signals:
     void fontChanged(const QFont& font);
     void textColorChanged(const QColor& textColor);
     void iconSizeChanged(const QSize& iconSize);
-    void iconTextPaddingChanged(int iconTextPadding);
+    void iconTextPaddingChanged(QCP::PixelLength iconTextPadding);
     void iconBorderPenChanged(const QPen& iconBorderPen);
     void selectedBorderPenChanged(const QPen& selectedBorderPen);
     void selectedIconBorderPenChanged(const QPen& selectedIconBorderPen);
@@ -419,7 +419,7 @@ public:
     {
         return this->apply([&](T& p) { p.setIconSize(size); });
     }
-    Ret setIconTextPadding(int padding)
+    Ret setIconTextPadding(const QCP::PixelLength& padding)
     {
         return this->apply([&](T& p) { p.setIconTextPadding(padding); });
     }

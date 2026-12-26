@@ -149,12 +149,12 @@ void MainWindow::snippetQCPScatterStyle()
   myScatter.setShape(QCPScatterStyle::ssCircle);
   myScatter.setPen(QPen(Qt::blue));
   myScatter.setBrush(Qt::white);
-  myScatter.setSize(5);
+  myScatter.setSize(QCP::PixelLength { 5 });
   customPlot->graph(0)->setScatterStyle(myScatter);
   //! [qcpscatterstyle-creation-1]
   
   //! [qcpscatterstyle-creation-2]
-  customPlot->graph(0)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue, Qt::white, 5));
+  customPlot->graph(0)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue, Qt::white,QCP::PixelLength { 5 }));
   //! [qcpscatterstyle-creation-2]
   
   //! [qcpscatterstyle-shortcreation]

@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "layoutelement-colorscale.h"
+#include <cmath>
 
 #include "../axis/axis.h"
 #include "../core.h"
@@ -500,14 +501,15 @@ void QCPColorScale::setLabel(const QString& str)
   Sets the width (or height, for horizontal color scales) the bar where the gradient is displayed
   will have.
 */
-void QCPColorScale::setBarWidth(int width)
+void QCPColorScale::setBarWidth(QCP::PixelLength width)
 {
-    if (width == mBarWidth)
+    const int rounded = int(std::lround(width.px));
+    if (rounded == mBarWidth)
         return;
     update();
     if (mColorAxis)
         mColorAxis.get()->update(); // the bar width moves the axis beside it
-    mBarWidth = width;
+    mBarWidth = rounded;
     usersChanged();
     qcpEmit(this, mParentPlot, &QCPColorScale::barWidthChanged, barWidth());
 }
@@ -690,15 +692,15 @@ void QCPColorScale::updateLayout(UpdatePhase phase)
             {
                 const int height = mBarWidth + mAxisRect.data()->margins().top()
                     + mAxisRect.data()->margins().bottom();
-                setMaximumSize(QWIDGETSIZE_MAX, height);
-                setMinimumSize(0, height);
+                setMaximumSize(QSize(QWIDGETSIZE_MAX, height));
+                setMinimumSize(QSize(0, height));
             }
             else
             {
                 const int width = mBarWidth + mAxisRect.data()->margins().left()
                     + mAxisRect.data()->margins().right();
-                setMaximumSize(width, QWIDGETSIZE_MAX);
-                setMinimumSize(width, 0);
+                setMaximumSize(QSize(width, QWIDGETSIZE_MAX));
+                setMinimumSize(QSize(width, 0));
             }
             break;
         }
@@ -798,7 +800,7 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     {
         axis(type)->setVisible(true);
         axis(type)->grid()->setVisible(false);
-        axis(type)->setPadding(0);
+        axis(type)->setPadding(QCP::PixelLength { 0 });
         connect(axis(type), &QCPAxis::selectionChanged, this, &QCPColorScaleAxisRectPrivate::axisSelectionChanged);
         connect(axis(type), &QCPAxis::selectableChanged, this, &QCPColorScaleAxisRectPrivate::axisSelectableChanged);
     }

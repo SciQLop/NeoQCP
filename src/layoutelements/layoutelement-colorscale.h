@@ -27,6 +27,7 @@
 #define QCP_LAYOUTELEMENT_COLORSCALE_H
 
 #include "../axis/axis.h"
+#include "../coords.h"
 #include "../colorgradient.h"
 #include "../global.h"
 #include "../handle-fwd.h"
@@ -77,7 +78,7 @@ class QCP_LIB_DECL QCPColorScale : public QCPLayoutElement
     Q_PROPERTY(QCPScale dataScale READ dataScale WRITE setDataScale NOTIFY dataScaleChanged)
     Q_PROPERTY(QCPColorGradient gradient READ gradient WRITE setGradient NOTIFY gradientChanged)
     Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
-    Q_PROPERTY(int barWidth READ barWidth WRITE setBarWidth NOTIFY barWidthChanged)
+    Q_PROPERTY(QCP::PixelLength barWidth READ barWidth WRITE setBarWidth NOTIFY barWidthChanged)
     Q_PROPERTY(bool rangeDrag READ rangeDrag WRITE setRangeDrag NOTIFY rangeDragChanged)
     Q_PROPERTY(bool rangeZoom READ rangeZoom WRITE setRangeZoom NOTIFY rangeZoomChanged)
     /// \endcond
@@ -105,7 +106,7 @@ public:
 
     [[nodiscard]] QString label() const;
 
-    [[nodiscard]] int barWidth() const { return mBarWidth; }
+    [[nodiscard]] QCP::PixelLength barWidth() const { return QCP::PixelLength { double(mBarWidth) }; }
 
     [[nodiscard]] bool rangeDrag() const;
     [[nodiscard]] bool rangeZoom() const;
@@ -116,7 +117,7 @@ public:
     Q_SLOT void setDataScale(const QCPScale& scale);
     Q_SLOT void setGradient(const QCPColorGradient& gradient);
     void setLabel(const QString& str);
-    void setBarWidth(int width);
+    void setBarWidth(QCP::PixelLength width);
     void setRangeDrag(bool enabled);
     void setRangeZoom(bool enabled);
 
@@ -137,7 +138,7 @@ signals:
     void gradientChanged(const QCPColorGradient& newGradient);
     void typeChanged(QCPAxis::AxisType type);
     void labelChanged(const QString& label);
-    void barWidthChanged(int barWidth);
+    void barWidthChanged(QCP::PixelLength barWidth);
     void rangeDragChanged(bool rangeDrag);
     void rangeZoomChanged(bool rangeZoom);
 
@@ -199,7 +200,7 @@ public:
         return this->apply([&](T& p) { p.setLabel(label); });
     }
 
-    Ret setBarWidth(int width)
+    Ret setBarWidth(const QCP::PixelLength& width)
     {
         return this->apply([&](T& p) { p.setBarWidth(width); });
     }

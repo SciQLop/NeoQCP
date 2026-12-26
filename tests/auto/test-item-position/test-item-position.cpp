@@ -132,7 +132,7 @@ void TestItemPosition::axisRectAbsoluteSetPixelPositionRoundTrips()
     item->position->setType(QCPItemPosition::ptAxisRectAbsolute);
     const QPoint origin = mPlot->axisRect()->topLeft();
 
-    item->position->setPixelPosition(QCP::Pixels { origin.x() + 33, origin.y() + 44 });
+    item->position->setPixelPosition(QCP::Pixels { double(origin.x() + 33), double(origin.y() + 44) });
 
     QCOMPARE(item->position->coords(), QPointF(33, 44));
     QCOMPARE(item->position->pixelPosition(), QPointF(origin.x() + 33, origin.y() + 44));
@@ -185,7 +185,7 @@ void TestItemPosition::textRotatedHitTest()
     const auto hits = [item](const QPointF& at)
     {
         const double distance = item->selectTest(at, false);
-        return distance >= 0 && distance <= item->parentPlot()->selectionTolerance();
+        return distance >= 0 && distance <= item->parentPlot()->selectionTolerance().px;
     };
     QVERIFY2(hits(centre + 0.9 * (rotatedCorner - centre)),
              "a point inside the rotated box is not hit");

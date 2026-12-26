@@ -1388,11 +1388,11 @@ void QCustomPlot::updateGestureInput()
 
   \see setInteractions, QCPLayerable::selectTest
 */
-void QCustomPlot::setSelectionTolerance(int pixels)
+void QCustomPlot::setSelectionTolerance(QCP::PixelLength pixels)
 {
-    if (mSelectionTolerance == pixels)
+    if (mSelectionTolerance == pixels.px)
         return;
-    mSelectionTolerance = pixels;
+    mSelectionTolerance = pixels.px;
     qcpEmit(this, this, &QCustomPlot::selectionToleranceChanged, selectionTolerance());
 }
 
@@ -5926,7 +5926,7 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
     // A selectTest is a user virtual: it may remove what it is asked about, or delete the plot.
     const QPointer<QCustomPlot> alive(const_cast<QCustomPlot*>(this));
     const bool onlySelectable = action == QCPHitAction::Select;
-    const double tol = selectionTolerance();
+    const double tol = selectionTolerance().px;
     QList<QCPHit> result;
     // The layer each hit came from, one per entry of \a result: a later selectTest may remove that
     // layerable, and only its layer's live list can tell without reading it.

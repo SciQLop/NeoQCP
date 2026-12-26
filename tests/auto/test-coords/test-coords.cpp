@@ -25,6 +25,45 @@ concept Addable = requires(A a, B b) { a + b; };
 template <typename A, typename B>
 concept Subtractable = requires(A a, B b) { a - b; };
 
+template <typename T, typename Arg>
+concept SetTickLengthInTakes = requires(T& object, Arg arg) { object.setTickLengthIn(arg); };
+
+template <typename T>
+concept HasTickLengthPair = requires(T& object) { object.setTickLength(1, 2); };
+
+template <typename T, typename Arg>
+concept SetTickLabelPaddingTakes = requires(T& object, Arg arg) { object.setTickLabelPadding(arg); };
+
+template <typename T, typename Arg>
+concept IconTextPaddingTakes = requires(T& object, Arg arg) { object.setIconTextPadding(arg); };
+
+template <typename T, typename Arg>
+concept RowSpacingTakes = requires(T& object, Arg arg) { object.setRowSpacing(arg); };
+
+template <typename T, typename Arg>
+concept BarWidthTakes = requires(T& object, Arg arg) { object.setBarWidth(arg); };
+
+template <typename T, typename Arg>
+concept SetSizeTakes = requires(T& object, Arg arg) { object.setSize(arg); };
+
+template <typename T, typename Arg>
+concept SetWidthTakes = requires(T& object, Arg arg) { object.setWidth(arg); };
+
+template <typename T, typename Arg>
+concept SetLengthTakes = requires(T& object, Arg arg) { object.setLength(arg); };
+
+template <typename T, typename Arg>
+concept WhiskerWidthTakes = requires(T& object, Arg arg) { object.setWhiskerWidth(arg); };
+
+template <typename T, typename... Args>
+concept SetMinimumSizeTakes = requires(T& object, Args... args) { object.setMinimumSize(args...); };
+
+template <typename T, typename... Args>
+concept SetIconSizeTakes = requires(T& object, Args... args) { object.setIconSize(args...); };
+
+template <typename T, typename... Args>
+concept ComponentErrorBarsTakes = requires(T& object, Args... args) { object.setComponentErrorBars(args...); };
+
 // A laid-out plot: coordToPixel reads the axis rect, which only exists after one layout pass.
 std::unique_ptr<QCustomPlot> layoutPlot()
 {
@@ -1049,7 +1088,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     auto dots = ax->line(std::vector<double> { 0.25, 0.75 }, std::vector<double> { 0.75, 0.25 });
     dots->setLineStyle(QCPGraph::lsNone);
     dots->setPen(QPen(Qt::red));
-    dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     ax->add<QCPBars>(std::vector<double> { 0.2, 0.6 }, std::vector<double> { 0.3, 0.7 })->setWidth(0.2);
     auto low = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.2, 0.2 });
     auto high = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.8, 0.8 });
@@ -1199,6 +1238,22 @@ void TestCoords::valueTypesEnforceUnits()
     static_assert(!Addable<double, QCP::PixelLength>);
     static_assert(!Addable<QCP::PixelLength, QCP::Degrees>);
     static_assert(Subtractable<QCP::PixelLength, QCP::PixelLength>);
+    static_assert(!HasTickLengthPair<QCPAxis>);
+    static_assert(!SetTickLengthInTakes<QCPAxis, double>);
+    static_assert(SetTickLengthInTakes<QCPAxis, QCP::PixelLength>);
+    static_assert(!SetTickLabelPaddingTakes<QCPAxis, int>);
+    static_assert(!SetMinimumSizeTakes<QCPLayoutElement, int, int>);
+    static_assert(!SetIconSizeTakes<QCPLegend, int, int>);
+    static_assert(!IconTextPaddingTakes<QCPLegend, int>);
+    static_assert(!RowSpacingTakes<QCPLayoutGrid, int>);
+    static_assert(!BarWidthTakes<QCPColorScale, int>);
+    static_assert(!SetSizeTakes<QCPScatterStyle, double>);
+    static_assert(!SetSizeTakes<QCPItemTracer, double>);
+    static_assert(!SetWidthTakes<QCPLineEnding, double>);
+    static_assert(!SetLengthTakes<QCPItemBracket, double>);
+    static_assert(!WhiskerWidthTakes<QCPErrorBars, double>);
+    static_assert(!ComponentErrorBarsTakes<QCPGraph, int, int, int, double>);
+    static_assert(ComponentErrorBarsTakes<QCPGraph, QCPGraph::ErrorBars>);
     QVERIFY(true);
 }
 

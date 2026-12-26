@@ -520,7 +520,7 @@ double QCPIntervals::selectTest(const QPointF& pos, bool onlySelectable, QVarian
         *details = QVariant::fromValue(hit.row >= 0 ? QCPDataSelection(QCPDataRange(hit.row, hit.row + 1))
                                                     : QCPDataSelection());
     // Just inside the tolerance: still a press/hover target, but any bar beats it.
-    return hit.part == HitPart::Empty ? mParentPlot->selectionTolerance() * 0.99 : 0;
+    return hit.part == HitPart::Empty ? mParentPlot->selectionTolerance().px * 0.99 : 0;
 }
 
 bool QCPIntervals::siblingHasBarAt(const QPointF& pos) const

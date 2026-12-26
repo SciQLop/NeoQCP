@@ -3092,7 +3092,7 @@
                 QCPErrorbarOptions options;
                 if (!penArgument(%7, options.pen))
                     return nullptr;
-                options.capWidth = %5;
+                options.capWidth = QCP::PixelLength{%5};
                 options.line = %6;
                 options.name = %8;
                 options.keyAxis = axisHandle(%9);
@@ -3205,7 +3205,7 @@
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
-                options.size = %4;
+                options.size = QCP::PixelLength{%4};
                 std::optional&lt;QPen&gt; pen;
                 if (!penArgument(%5, pen))
                     return nullptr;

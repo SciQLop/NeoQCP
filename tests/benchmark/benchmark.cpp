@@ -582,7 +582,7 @@ void Benchmark::QCPAxis_SetTickLength10kItems()
     QBENCHMARK
     {
         for (int i = 0; i < 100; ++i)
-            mPlot->xAxis->setTickLengthIn(step++ % 2 ? 8 : 10);
+            mPlot->xAxis->setTickLengthIn(QCP::PixelLength { double(step++ % 2 ? 8 : 10) });
     }
 }
 
@@ -1939,7 +1939,7 @@ void Benchmark::QCPGraph_ScatterDisc1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -1960,7 +1960,7 @@ void Benchmark::QCPGraph_ScatterSquare1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -1981,7 +1981,7 @@ void Benchmark::QCPGraph_ScatterWithLine1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsLine);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -2807,7 +2807,7 @@ void Benchmark::QCPDrawContext_ReplayMarkers100k()
     mPlot->yAxis->setRange(-1, 1);
     mPlot->replot();
     QCPDrawContext context(mPlot->xAxis, mPlot->yAxis, mPlot->axisRect(), nullptr);
-    QCPScatterStyle style(QCPScatterStyle::ssDot, QPen(Qt::black), QBrush(Qt::black), 1.0);
+    QCPScatterStyle style(QCPScatterStyle::ssDot, QPen(Qt::black), QBrush(Qt::black),QCP::PixelLength { 1.0 });
     context.markers(sharedPoints(100000), style);
     const QCPDrawFrame frame = context.frame();
     const QCPDrawList& list = context.drawList();
@@ -2956,7 +2956,7 @@ void Benchmark::QCPErrorBars_Pan10k()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setData(errors);
     bars->setErrorType(QCPErrorBars::etValueError);
-    bars->setWhiskerWidth(4);
+    bars->setWhiskerWidth(QCP::PixelLength { 4 });
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
     mPlot->replot();
@@ -3140,7 +3140,7 @@ void Benchmark::QCPItems_MixedKinds_Pan1k()
         auto bracket = mPlot->add<QCPItemBracket>();
         bracket->left->set(QCP::Data { x, y });
         bracket->right->set(QCP::Data { x + 0.006, y });
-        bracket->setLength(6);
+        bracket->setLength(QCP::PixelLength { 6 });
         auto rect = mPlot->add<QCPItemRect>();
         rect->topLeft->set(QCP::Data { x, y + 0.02 });
         rect->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
@@ -3204,7 +3204,7 @@ void Benchmark::QCPItems_Tracers_Pan1k()
         tracer->setGraph(QCPHandle<QCPGraph>(graph));
         tracer->setGraphKey(50.0 + 0.9 * i / 1000.0);
         tracer->setStyle(QCPItemTracer::tsCircle);
-        tracer->setSize(6);
+        tracer->setSize(QCP::PixelLength { 6 });
     }
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);

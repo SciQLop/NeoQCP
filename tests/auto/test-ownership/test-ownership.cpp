@@ -730,7 +730,7 @@ void TestOwnership::deleteTracedGraph()
     auto tracer = mPlot->add<QCPItemTracer>();
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 6));
-    tracer->setSize(20);
+    tracer->setSize(QCP::PixelLength { 20 });
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(5);
     QVERIFY(drawsRed());
@@ -1542,7 +1542,7 @@ void TestOwnership::aSetterSurvivesASlotThatTakesTheItemOut()
     }
     {
         auto tracer = mPlot->add<QCPItemTracer>();
-        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(12); }));
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(QCP::PixelLength { 12 }); }));
     }
     {
         auto pixmap = mPlot->add<QCPItemPixmap>();

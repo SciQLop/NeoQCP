@@ -45,7 +45,7 @@ Its constructor swaps them if they come in the wrong order.
 Fonts and colours have their own setters: `setLabelFont()`, `setLabelColor()`, `setTickLabelFont()`, `setTickLabelColor()`.
 {doc}`styling` covers pens, fonts and themes.
 
-Three paddings control the space around the axis, in pixels:
+Three paddings control the space around the axis, in pixels. Their setters take a `QCP::PixelLength` (`5_px` or `QCP::PixelLength { 5 }`):
 
 - `setTickLabelPadding()`: between the tick marks and the tick labels.
 - `setLabelPadding()`: between the tick labels and the label.
@@ -53,10 +53,10 @@ Three paddings control the space around the axis, in pixels:
 
 Tick marks and tick labels have their own switches:
 
-- `setTicks(false)` hides the tick marks and their labels. To keep the labels without marks, use `setTickLength(0, 0)`.
+- `setTicks(false)` hides the tick marks and their labels. To keep the labels without marks, use `setTickLengthIn(0_px)` and `setTickLengthOut(0_px)`.
 - `setTickLabels(false)` hides the tick labels.
 - `setSubTicks(false)` hides the small ticks between the labelled ones.
-- `setTickLength(inside, outside)` and `setSubTickLength(inside, outside)` set their lengths.
+- `setTickLengthIn()`/`setTickLengthOut()` and `setSubTickLengthIn()`/`setSubTickLengthOut()` set their lengths in `QCP::PixelLength`.
 - `setTickLabelRotation(degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
 
 ## The range follows the data

@@ -26,6 +26,8 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
+Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing, legend, colour-scale and plot spacing, and shape sizes (scatter, tracer, line endings, brackets, error-bar and bar gaps, corner radii, selection brackets) take QCP::PixelLength; the two-number tick-length and layout-size overloads are gone and getters return QCP::PixelLength. Breaking: see "Pixel lengths" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

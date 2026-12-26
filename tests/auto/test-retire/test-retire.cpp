@@ -1838,7 +1838,7 @@ void TestRetire::anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce()
   QVERIFY(removed);
   QCPAxis *const next = rect->axis(QCPAxis::atBottom, 1).get();
   QVERIFY(next);
-  removed->setOffset(7); // the axis after it takes the offset over, which is the signal the slot hears
+  removed->setOffset(QCP::PixelLength { 7 }); // the axis after it takes the offset over, which is the signal the slot hears
 
   int destroyed = 0;
   QObject::connect(removed.object(), &QObject::destroyed, [&destroyed] { ++destroyed; });

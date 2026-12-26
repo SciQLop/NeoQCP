@@ -771,8 +771,8 @@ void TestQCPBars::bracketDecorationOverTheBars()
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
     bracket->setBrush(Qt::blue); // the selected bar's fill, under the brackets
-    bracket->setBracketWidth(10);
-    bracket->setBracketHeight(40);
+    bracket->setBracketWidth(QCP::PixelLength { 10 });
+    bracket->setBracketHeight(QCP::PixelLength { 40 });
     bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
@@ -809,8 +809,8 @@ void TestQCPBars::bracketSubclassKeepsItsDrawBracket()
     auto bracket = std::make_unique<CustomBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
-    bracket->setBracketWidth(10);
-    bracket->setBracketHeight(40);
+    bracket->setBracketWidth(QCP::PixelLength { 10 });
+    bracket->setBracketHeight(QCP::PixelLength { 40 });
     CustomBracket* drawn = bracket.get();
     bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);

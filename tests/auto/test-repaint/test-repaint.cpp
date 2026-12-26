@@ -599,7 +599,7 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setTicks", [](QCustomPlot& plot) { plot.xAxis->setTicks(false); } },
         { "axis.setTickLabels", [](QCustomPlot& plot) { plot.xAxis->setTickLabels(false); } },
         { "axis.setTickLabelPadding", [](QCustomPlot& plot)
-          { plot.xAxis->setTickLabelPadding(plot.xAxis->tickLabelPadding() + 3); } },
+          { plot.xAxis->setTickLabelPadding(QCP::PixelLength { plot.xAxis->tickLabelPadding().px + 3 }); } },
         { "axis.setTickLabelFont",
           [](QCustomPlot& plot)
           {
@@ -617,14 +617,14 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
           [](QCustomPlot& plot) { plot.xAxis->setNumberFormat(QStringLiteral("e")); } },
         { "axis.setNumberPrecision", [](QCustomPlot& plot)
           { plot.xAxis->setNumberPrecision(plot.xAxis->numberPrecision() + 2); } },
-        { "axis.setTickLength", [](QCustomPlot& plot) { plot.xAxis->setTickLength(9); } },
-        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(7); } },
-        { "axis.setTickLengthOut", [](QCustomPlot& plot) { plot.xAxis->setTickLengthOut(5); } },
+        { "axis.setTickLength", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 9 }); plot.xAxis->setTickLengthOut(QCP::PixelLength { 0 }); } },
+        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 7 }); } },
+        { "axis.setTickLengthOut", [](QCustomPlot& plot) { plot.xAxis->setTickLengthOut(QCP::PixelLength { 5 }); } },
         { "axis.setSubTicks", [](QCustomPlot& plot) { plot.xAxis->setSubTicks(false); } },
-        { "axis.setSubTickLength", [](QCustomPlot& plot) { plot.xAxis->setSubTickLength(6); } },
-        { "axis.setSubTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(5); } },
+        { "axis.setSubTickLength", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(QCP::PixelLength { 6 }); plot.xAxis->setSubTickLengthOut(QCP::PixelLength { 0 }); } },
+        { "axis.setSubTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(QCP::PixelLength { 5 }); } },
         { "axis.setSubTickLengthOut",
-          [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthOut(4); } },
+          [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthOut(QCP::PixelLength { 4 }); } },
         { "axis.setBasePen", [](QCustomPlot& plot) { plot.xAxis->setBasePen(QPen(Qt::red, 2)); } },
         { "axis.setTickPen", [](QCustomPlot& plot) { plot.xAxis->setTickPen(QPen(Qt::red, 2)); } },
         { "axis.setSubTickPen",
@@ -639,11 +639,11 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setLabelColor", [](QCustomPlot& plot) { plot.xAxis->setLabelColor(Qt::blue); } },
         { "axis.setLabel", [](QCustomPlot& plot) { plot.xAxis->setLabel(QStringLiteral("X")); } },
         { "axis.setLabelPadding",
-          [](QCustomPlot& plot) { plot.xAxis->setLabelPadding(plot.xAxis->labelPadding() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setLabelPadding(QCP::PixelLength { plot.xAxis->labelPadding().px + 3 }); } },
         { "axis.setPadding",
-          [](QCustomPlot& plot) { plot.xAxis->setPadding(plot.xAxis->padding() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setPadding(QCP::PixelLength { plot.xAxis->padding().px + 3 }); } },
         { "axis.setOffset",
-          [](QCustomPlot& plot) { plot.xAxis->setOffset(plot.xAxis->offset() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setOffset(QCP::PixelLength { plot.xAxis->offset().px + 3 }); } },
         { "axis.setSelectedTickLabelFont",
           [](QCustomPlot& plot)
           {
@@ -693,10 +693,10 @@ const QVector<AxisAppearanceCase>& equalValueCases()
 {
     static const QVector<AxisAppearanceCase> cases {
         { "axis.setLabel", [](QCustomPlot& plot) { plot.xAxis->setLabel(QStringLiteral("x")); } },
-        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(7); } },
+        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 7 }); } },
         { "axis.setTickLabelColor",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelColor(Qt::blue); } },
-        { "axis.setPadding", [](QCustomPlot& plot) { plot.xAxis->setPadding(6); } },
+        { "axis.setPadding", [](QCustomPlot& plot) { plot.xAxis->setPadding(QCP::PixelLength { 6 }); } },
         { "grid.setPen", [](QCustomPlot& plot) { plot.xAxis->grid()->setPen(QPen(Qt::red, 2)); } },
         { "axisRect.setBackgroundScaled",
           [](QCustomPlot& plot) { plot.axisRect(0)->setBackgroundScaled(false); } },
@@ -766,7 +766,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           [](QCPPlottable* p)
           {
               static_cast<QCPCurve*>(p)->setScatterStyle(
-                  QCPScatterStyle(QCPScatterStyle::ssCircle, 6));
+                  QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 6 }));
           } },
         { "bars.setWidth",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
@@ -779,7 +779,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setBaseValue(0.5); } },
         { "bars.setStackingGap",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setStackingGap(2); } },
+          [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setStackingGap(QCP::PixelLength { 2 }); } },
         { "financial.setWidth", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPFinancial>().get(); },
           [](QCPPlottable* p) { static_cast<QCPFinancial*>(p)->setWidth(0.3); } },
@@ -800,7 +800,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           { static_cast<QCPStatisticalBox*>(p)->setMedianPen(QPen(Qt::darkGreen, 3)); } },
         { "errorbars.setWhiskerWidth", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPErrorBars>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPErrorBars*>(p)->setWhiskerWidth(10); } },
+          [](QCPPlottable* p) { static_cast<QCPErrorBars*>(p)->setWhiskerWidth(QCP::PixelLength { 10 }); } },
         { "errorbars.setErrorType", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPErrorBars>().get(); }, [](QCPPlottable* p)
           { static_cast<QCPErrorBars*>(p)->setErrorType(QCPErrorBars::etKeyError); } },
@@ -941,7 +941,7 @@ void TestRepaint::axisMarginChangeDuringPanRepaints()
     const QRect before = plot.axisRect()->rect();
 
     fill->stall = QPointF(5, 0); // a pan in progress
-    plot.xAxis->setTickLengthOut(60); // outside ticks take margin: the rect moves
+    plot.xAxis->setTickLengthOut(QCP::PixelLength { 60 }); // outside ticks take margin: the rect moves
     waitUntilSettled(plot);
     const QRect after = plot.axisRect()->rect();
     QVERIFY2(after != before, "the margin change must move the axis rect");
@@ -1033,7 +1033,7 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     QCPAxisRect* rect = plot->axisRect();
     const QCPHandle<QCPAxis> inner = rect->addAxis(QCPAxis::atRight);
     const QCPHandle<QCPAxis> outer = rect->addAxis(QCPAxis::atRight);
-    inner->setOffset(30);
+    inner->setOffset(QCP::PixelLength { 30 });
     waitUntilSettled(*plot);
 
     rect->removeAxis(inner); // outer inherits the offset, and the changed margins repaint
@@ -1139,7 +1139,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QObject* o)
           { static_cast<QCPLegend*>(o)->setFont(QFont(QStringLiteral("Helvetica"), 17)); } },
         { "legend.setIconSize", [](QCustomPlot& plot) -> QObject* { return plot.legend; },
-          [](QObject* o) { static_cast<QCPLegend*>(o)->setIconSize(37, 37); } },
+          [](QObject* o) { static_cast<QCPLegend*>(o)->setIconSize(QSize(37, 37)); } },
         { "groupLegend.setExpanded",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1198,7 +1198,7 @@ const QVector<RemainingCase>& remainingCases()
           },
           [](QObject* o)
           {
-              static_cast<QCPItemLine*>(o)->setHead(QCPLineEnding(QCPLineEnding::esDisc, 12, 12));
+              static_cast<QCPItemLine*>(o)->setHead(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 12 },QCP::PixelLength { 12 }));
           } },
         { "richText.setHtml",
           [](QCustomPlot& plot) -> QObject*
@@ -1259,7 +1259,7 @@ const QVector<RemainingCase>& remainingCases()
               item->setGraphKey(5);
               return item;
           },
-          [](QObject* o) { static_cast<QCPItemTracer*>(o)->setSize(12); } },
+          [](QObject* o) { static_cast<QCPItemTracer*>(o)->setSize(QCP::PixelLength { 12 }); } },
         { "tracer.setStyle",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1297,7 +1297,7 @@ const QVector<RemainingCase>& remainingCases()
                         "the plot cannot take the colour scale");
               return scale;
           },
-          [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(30); } },
+          [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(QCP::PixelLength { 30 }); } },
         { "colorScale.setLabel",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1652,10 +1652,10 @@ void TestRepaint::anEqualScatterStyleDoesNotRepaint()
 {
     auto plot = settledPlot();
     auto graph = plot->graph(0);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     waitUntilSettled(*plot);
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     QVERIFY2(!plot->isRepaintQueued(), "an equal scatter style repainted");
 }
 
@@ -1663,10 +1663,10 @@ void TestRepaint::anEqualComponentScatterStyleDoesNotRepaint()
 {
     auto plot = settledPlot();
     auto graph = plot->graph(0);
-    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     waitUntilSettled(*plot);
 
-    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     QVERIFY2(!plot->isRepaintQueued(), "an equal component scatter style repainted");
 }
 
@@ -2228,8 +2228,8 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
     {
         auto item = plot->add<QCPItemLine>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
-        item->setTail(QCPLineEnding(QCPLineEnding::esDisc, 12));
+        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 14 },QCP::PixelLength { 9 }));
+        item->setTail(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 12 }));
         item->start->set(QCP::Data { 2, 2 });
         item->end->set(QCP::Data { 8, 7 });
         return item.get();
@@ -2254,7 +2254,7 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
     {
         auto item = plot->add<QCPItemCurve>();
         item->setPen(QPen(Qt::darkRed, 5));
-        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
+        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 14 },QCP::PixelLength { 9 }));
         item->start->set(QCP::Data { 2, 2 });
         item->startDir->set(QCP::Data { 7, 9 });
         item->endDir->set(QCP::Data { 3, 9 });
@@ -2265,7 +2265,7 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
     {
         auto item = plot->add<QCPItemBracket>();
         item->setPen(QPen(Qt::darkRed, 5));
-        item->setLength(90);
+        item->setLength(QCP::PixelLength { 90 });
         item->left->set(QCP::Data { 2, 5 });
         item->right->set(QCP::Data { 8, 5 });
         return item.get();
@@ -3268,7 +3268,7 @@ void TestRepaint::aLineCrossingZeroIsContinuous()
     marker->setData(QVector<double> { 2.0 }, QVector<double> { 1.2 });
     marker->setLineStyle(QCPGraph::lsNone);
     marker->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(200, 0, 0), QColor(200, 0, 0), 11));
+        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(200, 0, 0), QColor(200, 0, 0),QCP::PixelLength { 11 }));
 
     plot->replot();
     waitUntilSettled(*plot);
@@ -5095,7 +5095,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     prepareCallOrderPlot(*plot);
     QCPGraph* graph = plot->addGraph();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160), 20));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160),QCP::PixelLength { 20 }));
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
@@ -5121,7 +5121,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     prepareCallOrderPlot(*plot);
     QCPGraph* graph = plot->addGraph();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160), 20));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160),QCP::PixelLength { 20 }));
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;

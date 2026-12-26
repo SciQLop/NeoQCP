@@ -792,7 +792,7 @@ def test_an_installed_bracket_is_read_back_as_the_same_object(qapp):
     bracket.setBracketWidth(11)
     line.setSelectionDecorator(bracket)
     assert line.selectionDecorator() is bracket
-    assert bracket.bracketWidth() == 11
+    assert bracket.bracketWidth().px == 11.0
     assert bracket.bracketStyle() == NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus
 
 

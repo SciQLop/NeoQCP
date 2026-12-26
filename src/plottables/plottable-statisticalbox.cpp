@@ -255,7 +255,7 @@ QCPStatisticalBox::QCPStatisticalBox()
         , mWhiskerBarPen(Qt::black)
         , mWhiskerAntialiased(false)
         , mMedianPen(Qt::black, 3, Qt::SolidLine, Qt::FlatCap)
-        , mOutlierStyle(QCPScatterStyle::ssCircle, Qt::blue, 6)
+        , mOutlierStyle(QCPScatterStyle::ssCircle, Qt::blue, QCP::PixelLength { 6 })
 {
     setPen(QPen(Qt::black));
     setBrush(Qt::NoBrush);
@@ -528,7 +528,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
                 closest = row;
             }
         };
-        const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
+        const double inBoxDist = mParentPlot->selectionTolerance().px * 0.99;
         for (qsizetype i = visible.begin(); i < visible.end(); ++i)
         {
             const QCPStatisticalBoxData box = rows[i];

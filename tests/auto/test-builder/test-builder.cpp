@@ -428,8 +428,8 @@ void TestBuilder::addEveryPlottable_data()
     row("errorbar",
         [](QCustomPlot& p)
         {
-            auto e = p.add<QCPErrorBars>().setWhiskerWidth(5);
-            return e->whiskerWidth() == 5;
+            auto e = p.add<QCPErrorBars>().setWhiskerWidth(QCP::PixelLength { 5 });
+            return e->whiskerWidth().px == 5;
         });
     row("statisticalbox",
         [](QCustomPlot& p)
@@ -629,13 +629,13 @@ void TestBuilder::addLayoutParts()
     QCustomPlot plot;
     auto title = plot.add<QCPTextElement>(1, 0, "Title").setText("Heading").setVisible(true);
     auto rect = plot.add<QCPAxisRect>(2, 0).setRangeZoomFactor(1.5);
-    auto scale = plot.add<QCPColorScale>(2, 1).setLabel("B").setBarWidth(12);
+    auto scale = plot.add<QCPColorScale>(2, 1).setLabel("B").setBarWidth(QCP::PixelLength { 12 });
     QCOMPARE(plot.plotLayout()->element(1, 0), title.get());
     QCOMPARE(plot.plotLayout()->element(2, 0), rect.get());
     QCOMPARE(plot.plotLayout()->element(2, 1), scale.get());
     QCOMPARE(title->text(), QString("Heading"));
     QCOMPARE(scale->label(), QString("B"));
-    QCOMPARE(scale->barWidth(), 12);
+    QCOMPARE(scale->barWidth().px, 12.0);
     QCOMPARE(rect->parentPlot(), &plot);
     QCOMPARE(gMisuses, 0);
     settle(plot);
@@ -1098,7 +1098,7 @@ void TestBuilder::errorBarsTakeTheirPlottableByHandle()
 {
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>(kKeys, kValues);
-    auto bars = plot.add<QCPErrorBars>().setDataPlottable(graph).setWhiskerWidth(5);
+    auto bars = plot.add<QCPErrorBars>().setDataPlottable(graph).setWhiskerWidth(QCP::PixelLength { 5 });
     QCOMPARE(bars->dataPlottable(), graph.get());
     QCOMPARE(gMisuses, 0);
 
@@ -1141,7 +1141,7 @@ void TestBuilder::multiGraphScatterColoursChangeTheDrawing()
     plot.xAxis->setRange(0, 4);
     plot.yAxis->setRange(0, 7);
     auto g = plot.add<QCPGraph>(kKeys, kValues).setLineStyle(QCPGraph::lsNone);
-    g->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 9));
+    g->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 }));
     QTRY_VERIFY_WITH_TIMEOUT(!g->busy(), 5000);
     settle(plot);
     const QImage plain = plot.toPixmap(400, 300).toImage();

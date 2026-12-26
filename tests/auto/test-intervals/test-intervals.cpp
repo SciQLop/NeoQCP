@@ -194,9 +194,9 @@ void TestIntervals::groupByLaneSortsEachLane()
 {
     const auto lanes = qcp::intervals::groupByLane(columns({5, 1, 3}, {6, 2, 9}, {0, 1, 0}), 2);
     QCOMPARE(lanes.size(), std::size_t { 2 });
-    QVERIFY(lanes[0].rows == (std::vector<int> { 2, 0 }));
+    QVERIFY(lanes[0].rows == (std::vector<qsizetype> { 2, 0 }));
     QCOMPARE(lanes[0].maxDuration, 6.0);
-    QVERIFY(lanes[1].rows == (std::vector<int> { 1 }));
+    QVERIFY(lanes[1].rows == (std::vector<qsizetype> { 1 }));
 }
 
 void TestIntervals::visibleRowsIncludesLongBarsStartingBeforeRange()
@@ -1973,7 +1973,7 @@ namespace
 int blendedIconPixels(QCustomPlot& plot, const QColor& fill)
 {
     // The export paints half a pixel off the grid: a 20 px icon puts every edge between pixels.
-    plot.legend->setIconSize(32, 20);
+    plot.legend->setIconSize(QSize(32, 20));
     // The plot's default forces antialiasing on every plottable: each layerable keeps its own here.
     plot.setAntialiasedElements(QCP::aeNone);
     plot.resize(400, 300);

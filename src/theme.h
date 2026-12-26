@@ -2,6 +2,7 @@
 #define QCP_THEME_H
 
 #include "global.h"
+#include "coords.h"
 #include "handle.h"
 #include <QColor>
 #include <QList>
@@ -21,7 +22,7 @@ class QCP_LIB_DECL QCPTheme : public QObject
     Q_PROPERTY(QColor tooltipBackground READ tooltipBackground WRITE setTooltipBackground NOTIFY changed)
     Q_PROPERTY(QColor tooltipBorder READ tooltipBorder WRITE setTooltipBorder NOTIFY changed)
     Q_PROPERTY(QColor tooltipText READ tooltipText WRITE setTooltipText NOTIFY changed)
-    Q_PROPERTY(qreal tooltipCornerRadius READ tooltipCornerRadius WRITE setTooltipCornerRadius NOTIFY changed)
+    Q_PROPERTY(QCP::PixelLength tooltipCornerRadius READ tooltipCornerRadius WRITE setTooltipCornerRadius NOTIFY changed)
     Q_PROPERTY(QColor crosshairColor READ crosshairColor WRITE setCrosshairColor NOTIFY changed)
     Q_PROPERTY(QList<QColor> colorCycle READ colorCycle WRITE setColorCycle NOTIFY changed)
     Q_PROPERTY(QString busyIndicatorSymbol READ busyIndicatorSymbol WRITE setBusyIndicatorSymbol NOTIFY changed)
@@ -42,7 +43,7 @@ public:
     [[nodiscard]] QColor tooltipBackground() const { return mTooltipBackground; }
     [[nodiscard]] QColor tooltipBorder() const { return mTooltipBorder; }
     [[nodiscard]] QColor tooltipText() const { return mTooltipText; }
-    [[nodiscard]] qreal tooltipCornerRadius() const { return mTooltipCornerRadius; }
+    [[nodiscard]] QCP::PixelLength tooltipCornerRadius() const { return QCP::PixelLength { mTooltipCornerRadius }; }
     [[nodiscard]] QColor crosshairColor() const { return mCrosshairColor; }
     //! The colours plottables without one of their own draw in, in the order their areas hand
     //! them out.
@@ -62,7 +63,7 @@ public:
     void setTooltipBackground(const QColor& color);
     void setTooltipBorder(const QColor& color);
     void setTooltipText(const QColor& color);
-    void setTooltipCornerRadius(qreal radius);
+    void setTooltipCornerRadius(QCP::PixelLength radius);
     void setCrosshairColor(const QColor& color);
     //! Replaces the cycle; an empty one is refused, as a plottable would have no colour to take.
     void setColorCycle(const QList<QColor>& colors);

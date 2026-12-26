@@ -108,7 +108,7 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     auto marker = customPlot->add<QCPItemTracer>();
     marker->position->set(QCP::Data { 6, 2.5 });
     marker->setStyle(QCPItemTracer::tsCircle);
-    marker->setSize(10);
+    marker->setSize(QCP::PixelLength { 10 });
     marker->setPen(QPen(QColor(214, 39, 40), 2));
     auto label = customPlot->add<QCPItemText>();
     label->position->set(marker->position + QCP::PixelOffset { 0, -12 });

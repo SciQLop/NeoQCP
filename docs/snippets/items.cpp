@@ -81,7 +81,7 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     ax->yAxis().setRange(-1.3, 1.9);
 
     auto tracer = ax->tracer(graph, 12.5, { .style = QCPItemTracer::tsCircle,
-                                            .size = 8,
+                                            .size = QCP::PixelLength { 8 },
                                             .pen = QPen(QColor(214, 39, 40), 2),
                                             .brush = Qt::white })
                       .setInterpolating(true);
@@ -93,7 +93,7 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     auto bracket = customPlot->add<QCPItemBracket>();
     bracket->left->set(QCP::Data { 5, 1.2 });
     bracket->right->set(QCP::Data { 15, 1.2 });
-    bracket->setLength(12);
+    bracket->setLength(QCP::PixelLength { 12 });
     auto bracketLabel = customPlot->add<QCPItemText>();
     bracketLabel->position->set(bracket->center + QCP::PixelOffset { 0, -6 });
     bracketLabel->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
@@ -112,7 +112,7 @@ DOC_SNIPPET(items_shapes, 600, 360)
     }
     y[45] += 4; // an outlier at x = 7.5
     auto ax = customPlot->axisRect();
-    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6) })
+    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) })
         .setLineStyle(QCPGraph::lsNone);
     ax->xAxis().setRange(-0.5, 10.5);
     ax->yAxis().setRange(-1, 11);
@@ -154,7 +154,7 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
     summary->setPadding(QMargins(8, 6, 8, 6));
     summary->setPen(QPen(Qt::gray));
     summary->setBrush(QColor(255, 255, 255, 230));
-    summary->setCornerRadius(4);
+    summary->setCornerRadius(QCP::PixelLength { 4 });
 
     QImage image(48, 48, QImage::Format_ARGB32);
     for (int px = 0; px < 48; ++px)

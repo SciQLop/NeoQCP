@@ -248,7 +248,7 @@ void TestItemRecording::aBracketRecords()
         {
             bracket->left->set(QCP::Data { 1.0, 0.75 });
             bracket->right->set(QCP::Data { 5.0, 0.25 });
-            bracket->setLength(30);
+            bracket->setLength(QCP::PixelLength { 30 });
             bracket->setPen(QPen(Qt::black, 2));
         });
     QVERIFY2(commands > 0, "the bracket recorded nothing");
@@ -315,7 +315,7 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     auto line = plot.add<RecordingItem<QCPItemLine>>();
     line->start->setParentAnchor(text->bottom);
     line->end->setParentAnchor(tracer->position);
-    line->setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));
+    line->setHead(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 14 }));
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
     const int before = line->recordings();
@@ -348,7 +348,7 @@ void TestItemRecording::aRatioArrowFollowsTheAxisRect()
     line->end->setType(QCPItemPosition::ptAxisRectRatio);
     line->start->set(QCP::AxisRatio { 0.1, 0.85 });
     line->end->set(QCP::AxisRatio { 0.6, 0.15 });
-    line->setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));
+    line->setHead(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 14 }));
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
     const int before = line->recordings();
@@ -423,7 +423,7 @@ void TestItemRecording::aTracerOnAnotherLayerFollowsItsGraph()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     QCOMPARE(tracer->layer()->name(), QStringLiteral("annotations"));
     QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
@@ -773,7 +773,7 @@ void TestItemRecording::aTracerRecords()
             tracer->setGraph(QCPHandle<QCPGraph>(graph));
             tracer->setGraphKey(3.2);
             tracer->setStyle(QCPItemTracer::tsCircle);
-            tracer->setSize(9);
+            tracer->setSize(QCP::PixelLength { 9 });
             tracer->setPen(QPen(Qt::red, 2));
         });
     QVERIFY2(commands > 0, "the tracer recorded nothing");
@@ -791,7 +791,7 @@ void TestItemRecording::aTracerFollowsItsGraph()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -819,7 +819,7 @@ void TestItemRecording::aPannedTracerIsNotReRecorded()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     plot.replot();
     const int before = tracer->recordings();
     QCOMPARE(before, 1);
@@ -839,7 +839,7 @@ void TestItemRecording::aTracerFollowsSetGraphKey()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -868,7 +868,7 @@ void TestItemRecording::aTracerFollowsInterpolation()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -902,7 +902,7 @@ void TestItemRecording::theTracerFollowsAMultiGraphComponent()
     tracer->setGraphKey(2.5);
     tracer->setInterpolating(true);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -954,7 +954,7 @@ void TestItemRecording::theTracerOnAGapIsInert()
     tracer->setInterpolating(true);
     tracer->setGraphKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -975,7 +975,7 @@ void TestItemRecording::aTracerWhoseComponentDisappearsIsInert()
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
     tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
     QVERIFY2(tracer->recordedCommands() > 0, "the tracer drew nothing before the component went");
@@ -1012,7 +1012,7 @@ void TestItemRecording::deletingTheTracedMultiGraphLeavesTheTracerInert()
     auto tracer = plot.add<QCPItemTracer>();
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -1033,7 +1033,7 @@ void TestItemRecording::takingTheTracedMultiGraphLeavesTheTracerInert()
     auto tracer = plot.add<QCPItemTracer>();
     tracer->setGraph(graph);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
@@ -1141,7 +1141,7 @@ void TestItemRecording::aSwappedGraphContainerReRecords()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setSize(9);
+    tracer->setSize(QCP::PixelLength { 9 });
     tracer->setPen(QPen(Qt::red, 2));
     // Items live on the annotations layer, which a plottable's data change does not repaint: put the
     // tracer where the graph is, so this test is about the dependency and not the layer scheduling.

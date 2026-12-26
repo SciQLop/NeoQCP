@@ -27,6 +27,7 @@
 #define QCP_ITEM_BRACKET_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../global.h"
 #include "item.h"
 
@@ -40,7 +41,7 @@ class QCP_LIB_DECL QCPItemBracket : public QCPItem
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(QPen pen READ pen WRITE setPen NOTIFY penChanged)
     Q_PROPERTY(QPen selectedPen READ selectedPen WRITE setSelectedPen NOTIFY selectedPenChanged)
-    Q_PROPERTY(double length READ length WRITE setLength NOTIFY lengthChanged)
+    Q_PROPERTY(QCP::PixelLength length READ length WRITE setLength NOTIFY lengthChanged)
     Q_PROPERTY(BracketStyle style READ style WRITE setStyle NOTIFY styleChanged)
     /// \endcond
 
@@ -74,14 +75,14 @@ public:
 
     [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    [[nodiscard]] double length() const { return mLength; }
+    [[nodiscard]] QCP::PixelLength length() const { return QCP::PixelLength { mLength }; }
 
     [[nodiscard]] BracketStyle style() const { return mStyle; }
 
     // setters;
     void setPen(const QPen& pen);
     void setSelectedPen(const QPen& pen);
-    void setLength(double length);
+    void setLength(QCP::PixelLength length);
     void setStyle(BracketStyle style);
 
     // reimplemented virtual methods:
@@ -95,7 +96,7 @@ public:
 signals:
     void penChanged(const QPen& pen);
     void selectedPenChanged(const QPen& selectedPen);
-    void lengthChanged(double length);
+    void lengthChanged(QCP::PixelLength length);
     void styleChanged(QCPItemBracket::BracketStyle style);
 
 protected:
@@ -137,7 +138,7 @@ public:
         return this->apply([&](T& o) { o.setSelectedPen(pen); });
     }
 
-    Ret setLength(double length)
+    Ret setLength(const QCP::PixelLength& length)
     {
         return this->apply([&](T& o) { o.setLength(length); });
     }

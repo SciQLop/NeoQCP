@@ -86,9 +86,9 @@ void QCPTheme::setTooltipText(const QColor& color)
     if (mTooltipText != color) { mTooltipText = color; emit changed(); }
 }
 
-void QCPTheme::setTooltipCornerRadius(qreal radius)
+void QCPTheme::setTooltipCornerRadius(QCP::PixelLength radius)
 {
-    if (!qFuzzyCompare(1.0 + mTooltipCornerRadius, 1.0 + radius)) { mTooltipCornerRadius = radius; emit changed(); }
+    if (!qFuzzyCompare(1.0 + mTooltipCornerRadius, 1.0 + radius.px)) { mTooltipCornerRadius = radius.px; emit changed(); }
 }
 
 void QCPTheme::setCrosshairColor(const QColor& color)

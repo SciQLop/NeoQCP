@@ -282,13 +282,13 @@ void QCPErrorBars::setErrorType(ErrorType type)
   Sets the width of the whiskers (the short bars at the end of the actual error bar backbones) to
   \a pixels.
 */
-void QCPErrorBars::setWhiskerWidth(double pixels)
+void QCPErrorBars::setWhiskerWidth(QCP::PixelLength pixels)
 {
     const QCPEmissionScope scope;
-    if (mWhiskerWidth == pixels)
+    if (mWhiskerWidth == pixels.px)
         return;
     update();
-    mWhiskerWidth = pixels;
+    mWhiskerWidth = pixels.px;
     qcpEmit(this, mParentPlot, &QCPErrorBars::whiskerWidthChanged, whiskerWidth());
 }
 
@@ -297,13 +297,13 @@ void QCPErrorBars::setWhiskerWidth(double pixels)
   backbones. This gap prevents that error bars are drawn too close to or even through scatter
   points.
 */
-void QCPErrorBars::setSymbolGap(double pixels)
+void QCPErrorBars::setSymbolGap(QCP::PixelLength pixels)
 {
     const QCPEmissionScope scope;
-    if (mSymbolGap == pixels)
+    if (mSymbolGap == pixels.px)
         return;
     update();
-    mSymbolGap = pixels;
+    mSymbolGap = pixels.px;
     qcpEmit(this, mParentPlot, &QCPErrorBars::symbolGapChanged, symbolGap());
 }
 

@@ -2258,7 +2258,7 @@ double QCPItem::rectDistance(const QRectF& rect, const QPointF& pos, bool filled
 
     // filled rect, allow click inside to count as hit. An item outside a plot has no selection
     // tolerance to grow the shape by.
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
     if (filledRect && result > tolerance * 0.99)
     {
         if (rect.contains(pos))

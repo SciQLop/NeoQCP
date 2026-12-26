@@ -27,6 +27,7 @@
 #define QCP_ITEM_TRACER_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../global.h"
 #include "../items/item.h"
 #include "../plottables/graph-data.h"
@@ -46,7 +47,7 @@ class QCP_LIB_DECL QCPItemTracer : public QCPItem
     Q_PROPERTY(QBrush brush READ brush WRITE setBrush NOTIFY brushChanged)
     Q_PROPERTY(
         QBrush selectedBrush READ selectedBrush WRITE setSelectedBrush NOTIFY selectedBrushChanged)
-    Q_PROPERTY(double size READ size WRITE setSize NOTIFY sizeChanged)
+    Q_PROPERTY(QCP::PixelLength size READ size WRITE setSize NOTIFY sizeChanged)
     Q_PROPERTY(TracerStyle style READ style WRITE setStyle NOTIFY styleChanged)
     Q_PROPERTY(QCPGraph* graph READ graph WRITE setGraphRaw NOTIFY graphChanged)
     Q_PROPERTY(double graphKey READ graphKey WRITE setGraphKey NOTIFY graphKeyChanged)
@@ -91,7 +92,7 @@ public:
 
     [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    [[nodiscard]] double size() const { return mSize; }
+    [[nodiscard]] QCP::PixelLength size() const { return QCP::PixelLength { mSize }; }
 
     [[nodiscard]] TracerStyle style() const { return mStyle; }
 
@@ -110,7 +111,7 @@ public:
     void setSelectedPen(const QPen& pen);
     void setBrush(const QBrush& brush);
     void setSelectedBrush(const QBrush& brush);
-    void setSize(double size);
+    void setSize(QCP::PixelLength size);
     void setStyle(TracerStyle style);
     //! Follows component \a component of \a graph; null frees the tracer. A component outside the
     //! graph's columns is a misuse, and so is a dead graph handle.
@@ -140,7 +141,7 @@ signals:
     void selectedPenChanged(const QPen& selectedPen);
     void brushChanged(const QBrush& brush);
     void selectedBrushChanged(const QBrush& selectedBrush);
-    void sizeChanged(double size);
+    void sizeChanged(QCP::PixelLength size);
     void styleChanged(QCPItemTracer::TracerStyle style);
     void graphChanged(QCPGraph* graph);
     void graphKeyChanged(double graphKey);
@@ -243,7 +244,7 @@ public:
         return this->apply([&](T& o) { o.setComponent(component); });
     }
 
-    Ret setSize(double size)
+    Ret setSize(const QCP::PixelLength& size)
     {
         return this->apply([&](T& o) { o.setSize(size); });
     }

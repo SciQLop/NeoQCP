@@ -72,7 +72,7 @@ void MainWindow::genScatterStyles()
   while (scatterIt.hasNext())
   {
     scatterIt.next();
-    customPlot->graph()->setScatterStyle(QCPScatterStyle(scatterIt.key(), 8.5));
+    customPlot->graph()->setScatterStyle(QCPScatterStyle(scatterIt.key(),QCP::PixelLength { 8.5 }));
     QPixmap pm = customPlot->toPixmap(16, 16);
     check(pm.save(dir.filePath(scatterIt.value()+".png")), scatterIt.value());
   }
@@ -159,7 +159,7 @@ void MainWindow::genItemBracket()
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->left->setCoords(-0.2, 0.35);
   bracket->right->setCoords(1.2, 0.65);
-  bracket->setLength(12);
+  bracket->setLength(QCP::PixelLength { 12 });
   labelItemAnchors(bracket, 8, true, false);
   savePng("QCPItemBracket.png", 230, 160);
   qDebug() << "cleared" << customPlot->clearItems() << "items";
@@ -171,10 +171,10 @@ void MainWindow::genItemBracket()
     bracket->setStyle(QCPItemBracket::bsCalligraphic);
     bracket->left->setCoords(-0.35+i*0.18, 0.95);
     bracket->right->setCoords(-0.15+i*0.18, 0.05);
-    bracket->setLength(10+i*5);
+    bracket->setLength(QCP::PixelLength { double(10+i*5) });
     labelItemAnchors(bracket, 0, true, false);
     QCPItemText *label = customPlot->add<QCPItemText>();
-    label->setText(QString::number(bracket->length()));
+    label->setText(QString::number(bracket->length().px));
     label->position->setParentAnchor(bracket->right);
     label->position->setCoords(-5, 20);
     label->setFont(QFont(font().family(), 9));
@@ -185,10 +185,10 @@ void MainWindow::genItemBracket()
     bracket->setStyle(QCPItemBracket::bsSquare);
     bracket->left->setCoords(0.55+i*0.18, 0.95);
     bracket->right->setCoords(0.75+i*0.18, 0.05);
-    bracket->setLength(10+i*5);
+    bracket->setLength(QCP::PixelLength { double(10+i*5) });
     labelItemAnchors(bracket, 0, true, false);
     QCPItemText *label = customPlot->add<QCPItemText>();
-    label->setText(QString::number(bracket->length()));
+    label->setText(QString::number(bracket->length().px));
     label->position->setParentAnchor(bracket->right);
     label->position->setCoords(-5, 20);
     label->setFont(QFont(font().family(), 9));
@@ -332,11 +332,11 @@ void MainWindow::genAxisRectSpacingOverview()
   customPlot->axisRect()->setBackground(QColor(245, 245, 245));
   
   customPlot->yAxis->setLabel("Axis Label");
-  customPlot->yAxis->setOffset(30);
-  customPlot->yAxis->setTickLabelPadding(30);
-  customPlot->yAxis->setLabelPadding(30);
-  customPlot->yAxis->setTickLengthOut(5);
-  customPlot->yAxis->setSubTickLengthOut(2);
+  customPlot->yAxis->setOffset(QCP::PixelLength { 30 });
+  customPlot->yAxis->setTickLabelPadding(QCP::PixelLength { 30 });
+  customPlot->yAxis->setLabelPadding(QCP::PixelLength { 30 });
+  customPlot->yAxis->setTickLengthOut(QCP::PixelLength { 5 });
+  customPlot->yAxis->setSubTickLengthOut(QCP::PixelLength { 2 });
   
   addBracket(QPointF(200-95-27-17, 30), QPointF(1, 30), "QCPAxis::padding (if auto margins enabled)", QPointF(-25, -5), 0, Qt::AlignLeft|Qt::AlignBottom);
   addBracket(QPointF(1, 370), QPointF(200, 370), "QCPAxisRect::margin", QPointF(0, 5), 0, Qt::AlignHCenter|Qt::AlignTop);
@@ -627,13 +627,13 @@ void MainWindow::genQCPGraph()
   customPlot->addGraph();
   customPlot->graph()->setData(x2, y2);
   customPlot->graph()->setPen(QPen(QColor(100, 100, 100), 1, Qt::SolidLine));
-  customPlot->graph()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::black, QColor(0, 0, 0, 25), 6));
+  customPlot->graph()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::black, QColor(0, 0, 0, 25),QCP::PixelLength { 6 }));
   
   customPlot->addGraph();
   customPlot->graph()->setData(x2, y3);
   customPlot->graph()->setLineStyle(QCPGraph::lsStepCenter);
   customPlot->graph()->setPen(QPen(QColor(100, 100, 100), 1, Qt::SolidLine));
-  customPlot->graph()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, Qt::black, QColor(0, 0, 0, 25), 6));
+  customPlot->graph()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, Qt::black, QColor(0, 0, 0, 25),QCP::PixelLength { 6 }));
   
   customPlot->xAxis->setRange(-1, 11);
   customPlot->yAxis->setRange(-0.5, 2.4);
@@ -731,7 +731,7 @@ void MainWindow::genQCPStatisticalBox()
   statistical->addData(1, -0.6, -0.2, 0.15, 0.6, 1.2, {-0.9, -1, 1.35, 1.4, 1.1});
   statistical->setBrush(QColor(0, 0, 255, 20));
   
-  statistical->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue, 5));
+  statistical->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue,QCP::PixelLength { 5 }));
   
   customPlot->xAxis->setRange(-3, 3);
   customPlot->yAxis->setRange(-1.5, 1.5);
@@ -879,7 +879,7 @@ void MainWindow::genQCPErrorBars()
   
   QCPGraph *graph = customPlot->add<QCPGraph>().get();
   graph->setLineStyle(QCPGraph::lsLine);
-  graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(200, 200, 200), 6));
+  graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(200, 200, 200),QCP::PixelLength { 6 }));
   graph->setPen(QPen(QColor(200, 200, 200)));
   graph->setData(x, y);
   QCPBars *bars = customPlot->add<QCPBars>().get();
@@ -900,7 +900,7 @@ void MainWindow::genQCPErrorBars()
   yErrorsBars->setErrorType(QCPErrorBars::etValueError);
   yErrorsBars->setDataPlottable(QCPHandle<QCPPlottable>(bars));
   yErrorsBars->setData(errY2);
-  yErrorsBars->setSymbolGap(4);
+  yErrorsBars->setSymbolGap(QCP::PixelLength { 4 });
 
   customPlot->xAxis->setRange(-0.5, 5.5);
   customPlot->yAxis->setRange(0, 2.0);
@@ -1448,7 +1448,7 @@ void MainWindow::addBracket(QPointF left, QPointF right, QString text, QPointF t
   bracket->left->set(QCP::Pixels { right.x(), right.y() });
   bracket->right->set(QCP::Pixels { left.x(), left.y() });
   bracket->setStyle(style);
-  bracket->setLength(3);
+  bracket->setLength(QCP::PixelLength { 3 });
   bracket->setPen(QPen(Qt::blue));
   
   QCPItemText *textItem = customPlot->add<QCPItemText>();

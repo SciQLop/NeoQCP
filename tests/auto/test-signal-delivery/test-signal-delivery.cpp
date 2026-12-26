@@ -1070,16 +1070,16 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
     auto* plot = new QCustomPlot;
     plot->resize(400, 300);
     plot->addGraph()->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
-    plot->xAxis->setOffset(9);
+    plot->xAxis->setOffset(QCP::PixelLength { 9 });
     // A second axis on the same side is the one that inherits the offset of the first.
     auto* second = plot->axisRect()->addAxis(QCPAxis::atBottom).get();
-    second->setOffset(2);
+    second->setOffset(QCP::PixelLength { 2 });
 
     const QPointer<QCustomPlot> alive(plot);
     int offsets = 0;
-    int inherited = -1;
+    QCP::PixelLength inherited;
     connect(second, &QCPAxis::offsetChanged, plot,
-            [&offsets, &inherited, plot](int offset)
+            [&offsets, &inherited, plot](QCP::PixelLength offset)
             {
                 ++offsets;
                 inherited = offset;
@@ -1089,7 +1089,7 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
 
     QVERIFY(!alive);
     QCOMPARE(offsets, 1);
-    QCOMPARE(inherited, 9);
+    QCOMPARE(inherited.px, 9.0);
 }
 
 namespace

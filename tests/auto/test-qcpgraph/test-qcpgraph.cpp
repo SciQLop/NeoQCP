@@ -159,7 +159,7 @@ void TestQCPGraph::aShapeAtANonFinitePositionSaysNothing()
        { QCPScatterStyle::ssDisc, QCPScatterStyle::ssCircle, QCPScatterStyle::ssSquare,
          QCPScatterStyle::ssDiamond, QCPScatterStyle::ssStar })
     for (const QPointF& position : positions)
-      QCPScatterStyle(shape, 10.0).drawShape(&painter, position);
+      QCPScatterStyle(shape,QCP::PixelLength { 10.0 }).drawShape(&painter, position);
   qInstallMessageHandler(gPreviousHandler);
   gPreviousHandler = nullptr;
 

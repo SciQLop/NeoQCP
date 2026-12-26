@@ -931,12 +931,12 @@ void TestUserSystem::aCurveIsHitThroughTheMapping()
 
     const double hit = curve->selectTest(pixelOf(system->pixelOf(5, 5)), false);
     QVERIFY2(hit >= 0.0, "the sheared point is not even inside the rect");
-    QVERIFY2(hit < plot.selectionTolerance(), "the click on the sheared point misses");
+    QVERIFY2(hit < plot.selectionTolerance().px, "the click on the sheared point misses");
 
     const QPointF cartesian(rect->axis(QCPAxis::atBottom)->coordToPixel(5),
                             rect->axis(QCPAxis::atLeft)->coordToPixel(5));
     QVERIFY(rect->rect().contains(cartesian.toPoint()));
-    QVERIFY2(curve->selectTest(cartesian, false) > plot.selectionTolerance(),
+    QVERIFY2(curve->selectTest(cartesian, false) > plot.selectionTolerance().px,
              "the unsheared pixel hits: the hit test ignored the mapping");
 }
 
@@ -1214,11 +1214,11 @@ void TestUserSystem::aGraphIsHitAndRectSelectedThroughTheMapping()
     const QPointF mapped = pixelOf(system->pixelOf(5, 5));
     const double hit = graph->selectTest(mapped, false);
     QVERIFY2(hit >= 0.0, "the click on the sheared line is outside the system");
-    QVERIFY2(hit < plot.selectionTolerance(), "the click on the sheared line misses");
+    QVERIFY2(hit < plot.selectionTolerance().px, "the click on the sheared line misses");
 
     const QPointF below = mapped + QPointF(0, 50);
     QVERIFY2(rect->rect().contains(below.toPoint()), "the miss probe left the rect");
-    QVERIFY2(graph->selectTest(below, false) > plot.selectionTolerance(),
+    QVERIFY2(graph->selectTest(below, false) > plot.selectionTolerance().px,
              "a pixel off the sheared line is a hit");
 
     const QRectF band(mapped - QPointF(4, 4), QSizeF(8, 8));
@@ -1247,7 +1247,7 @@ void TestUserSystem::aShearedPointOutsideTheKeyWindowIsHit()
     QVERIFY2(qAbs(cartesianKey - 1.0) > 5.0, "the shear no longer moves the click away from its key");
     const double hit = graph->selectTest(mapped, false);
     QVERIFY2(hit >= 0.0, "the click is outside the system");
-    QVERIFY2(hit < plot.selectionTolerance(), "a point outside the key window was not hit");
+    QVERIFY2(hit < plot.selectionTolerance().px, "a point outside the key window was not hit");
 }
 
 void TestUserSystem::hoveringASkewGraphDoesNotCrash()
@@ -1968,7 +1968,7 @@ void TestUserSystem::aMultiGraphScatterLandsOnTheMapping()
     SkewSystem* system = rect->skew();
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setData(QVector<double> { 2, 5 }, std::vector<QVector<double>> { QVector<double> { 3, 4 } });
     settle(plot);
 
@@ -2074,12 +2074,12 @@ void TestUserSystem::aMultiGraphIsHitAndRectSelectedThroughTheMapping()
     QVariant details;
     const double hit = graph->selectTest(mapped, false, &details);
     QVERIFY2(hit >= 0.0, "the click on the sheared line is outside the system");
-    QVERIFY2(hit < plot.selectionTolerance(), "the click on the sheared line misses");
+    QVERIFY2(hit < plot.selectionTolerance().px, "the click on the sheared line misses");
     QVERIFY(details.canConvert<QVariantMap>());
 
     const QPointF below = mapped + QPointF(0, 60);
     QVERIFY2(rect->rect().contains(below.toPoint()), "the miss probe left the rect");
-    QVERIFY2(graph->selectTest(below, false) > plot.selectionTolerance(),
+    QVERIFY2(graph->selectTest(below, false) > plot.selectionTolerance().px,
              "a pixel off the sheared line is a hit");
 
     const QRectF band(mapped - QPointF(5, 5), QSizeF(10, 10));
@@ -2249,7 +2249,7 @@ void TestUserSystem::multiGraphErrorBarCapsFollowTheMapping()
                    std::vector<QVector<double>> { QVector<double> { 4, 4 },
                                                   QVector<double> { 2, 2 },
                                                   QVector<double> { 6, 6 } });
-    graph->setComponentErrorBars(0, 1, 2, 12.0);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 12.0 } });
     graph->setComponentVisible(1, false); // the bounds are the bars' inputs, not lines of their own
     graph->setComponentVisible(2, false);
     settle(plot);
@@ -2306,7 +2306,7 @@ void TestUserSystem::multiGraphErrorBarCapsPerBarOnANonlinearMapping()
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
     graph->setData(std::vector<double>{2, 6},
                    std::vector<std::vector<double>>{{1, 9}, {0.8, 8.8}, {1.2, 9.2}});
-    graph->setComponentErrorBars(0, 1, 2, 12.0);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 12.0 } });
     graph->setComponentVisible(1, false);
     graph->setComponentVisible(2, false);
     settle(plot);
@@ -2572,7 +2572,7 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
                                                   QVector<double> { 1, 0.5, 0 },
                                                   QVector<double> { 3, 2, 4 } });
     graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
-    graph->setComponentErrorBars(1, 2, 3, 6.0);
+    graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidthPx = QCP::PixelLength { 6.0 } });
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 

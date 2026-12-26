@@ -67,7 +67,7 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 {
     mAngularAxis = new QCPPolarAxisAngular(this);
 
-    setMinimumSize(50, 50);
+    setMinimumSize(QSize(50, 50));
     // The ring's tick labels sit in these: a minimum, as the angular axis asked for, so a larger
     // plot gives the disc more room instead of the labels more margin.
     setMinimumMargins(QMargins(30, 30, 30, 30));

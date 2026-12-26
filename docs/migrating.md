@@ -837,3 +837,28 @@ elsewhere.
 
 A plottable built outside a plot keeps one pipeline job, the newest: calling `setData` several times before
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.
+
+## Pixel lengths
+
+A pixel distance is a `QCP::PixelLength` (`8_px`, or `QCP::PixelLength { 8 }`). Python accepts a plain number
+and returns a `QCP::PixelLength`.
+
+| 2.x code | What to write |
+|---|---|
+| `ax->setTickLength(inside, outside)` / `setSubTickLength(inside, outside)` | `ax->setTickLengthIn(inside_px); ax->setTickLengthOut(outside_px);` (and `setSubTickLengthIn/Out`) |
+| `ax->setTickLengthIn(n)`, `setTickLengthOut(n)`, `setSubTickLengthIn/Out(n)` | `n_px` / `QCP::PixelLength { n }` |
+| `ax->setTickLabelPadding(n)`, `setLabelPadding(n)`, `setPadding(n)`, `setOffset(n)` | the same calls with `QCP::PixelLength` |
+| `grid->setRowSpacing(n)`, `setColumnSpacing(n)` | `QCP::PixelLength` |
+| `legend->setIconSize(w, h)` | `setIconSize(QSize(w, h))` |
+| `legend->setIconTextPadding(n)`, `QCPColorScale::setBarWidth(n)` | `QCP::PixelLength` |
+| `plot->setSelectionTolerance(n)` | `QCP::PixelLength` |
+| `element->setMinimumSize(w, h)`, `setMaximumSize(w, h)` | `setMinimumSize(QSize(w, h))` / `setMaximumSize(QSize(w, h))` |
+| `QCPScatterStyle(shape, size)` and `setSize(size)` | `QCP::PixelLength` for the size (likewise every colour and pen constructor) |
+| `QCPItemTracer::setSize(size)` | `QCP::PixelLength` |
+| `QCPLineEnding(style, width, length, inverted)` and `setWidth`/`setLength` | `QCP::PixelLength` for width and length |
+| `QCPItemBracket::setLength(n)` | `QCP::PixelLength` |
+| `QCPErrorBars::setWhiskerWidth(n)` / `setSymbolGap(n)` | `QCP::PixelLength` |
+| `QCPBars::setStackingGap(n)` | `QCP::PixelLength` |
+| `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
+| `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
+| `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidthPx = cap_px })` |

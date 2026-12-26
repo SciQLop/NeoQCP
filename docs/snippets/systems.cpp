@@ -118,7 +118,7 @@ DOC_SNIPPET(systems_shear, 600, 420)
     rect->add<QCPGraph>()   // a QCPGraph: it joins the shear system
         .setData(key, value)
         .setPen(QPen(QColor(31, 119, 180), 2))
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 5));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 5 }));
 
     rect->add<QCPGraph>()
         .setData({ 1, 3, 5, 7, 9 }, { -0.8, -0.2, -0.6, 0.1, -0.4 })

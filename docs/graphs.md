@@ -51,7 +51,7 @@ The line style says how the points are joined. The scatter style draws a marker 
 ## Draw markers only
 
 Set the line style to `lsNone` and give a scatter style.
-`QCPScatterStyle` takes a shape, an optional pen colour and fill colour, and a size in pixels.
+`QCPScatterStyle` takes a shape, an optional pen colour and fill colour, and a `QCP::PixelLength` size.
 
 ```{literalinclude} snippets/graphs.cpp
 :start-after: // [graphs_scatter]
@@ -430,7 +430,7 @@ other's keys, so the band is cropped to what both have and stays on the GPU ribb
 
 ### Error bars
 
-`setComponentErrorBars(value, lower, upper)` draws an error bar at each point of the `value` column.
+`setComponentErrorBars({ .value, .lower, .upper })` draws an error bar at each point of the `value` column. The optional `.pen` and `.capWidthPx` (`QCP::PixelLength`) name the pen and cap width.
 The bar goes from the `lower` column to the `upper` column.
 These two columns hold the bounds themselves, not the size of the error.
 

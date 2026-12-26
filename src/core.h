@@ -27,6 +27,7 @@
 #define QCP_CORE_H
 
 #include "axis/axis.h"
+#include "coords.h"
 #include "axis/range.h"
 #include "global.h"
 #include "handle-ops.h"
@@ -270,7 +271,7 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
                    setBackgroundScaledMode NOTIFY backgroundScaledModeChanged)
     Q_PROPERTY(bool autoAddPlottableToLegend READ autoAddPlottableToLegend WRITE
                    setAutoAddPlottableToLegend NOTIFY autoAddPlottableToLegendChanged)
-    Q_PROPERTY(int selectionTolerance READ selectionTolerance WRITE setSelectionTolerance NOTIFY
+    Q_PROPERTY(QCP::PixelLength selectionTolerance READ selectionTolerance WRITE setSelectionTolerance NOTIFY
                    selectionToleranceChanged)
     Q_PROPERTY(bool noAntialiasingOnDrag READ noAntialiasingOnDrag WRITE setNoAntialiasingOnDrag
                    NOTIFY noAntialiasingOnDragChanged)
@@ -428,7 +429,7 @@ public:
 
     [[nodiscard]] QCP::Interactions interactions() const { return mInteractions; }
 
-    [[nodiscard]] int selectionTolerance() const { return mSelectionTolerance; }
+    [[nodiscard]] QCP::PixelLength selectionTolerance() const { return QCP::PixelLength { mSelectionTolerance }; }
 
     [[nodiscard]] bool noAntialiasingOnDrag() const { return mNoAntialiasingOnDrag; }
 
@@ -482,7 +483,7 @@ public:
     void setAutoAddPlottableToLegend(bool on);
     void setInteractions(const QCP::Interactions& interactions);
     void setInteraction(const QCP::Interaction& interaction, bool enabled = true);
-    void setSelectionTolerance(int pixels);
+    void setSelectionTolerance(QCP::PixelLength pixels);
     void setNoAntialiasingOnDrag(bool enabled);
     void setPlottingHints(const QCP::PlottingHints& hints);
     void setPlottingHint(QCP::PlottingHint hint, bool enabled = true);
@@ -769,7 +770,7 @@ signals:
     void backgroundScaledChanged(bool backgroundScaled);
     void backgroundScaledModeChanged(Qt::AspectRatioMode backgroundScaledMode);
     void autoAddPlottableToLegendChanged(bool autoAddPlottableToLegend);
-    void selectionToleranceChanged(int selectionTolerance);
+    void selectionToleranceChanged(QCP::PixelLength selectionTolerance);
     void noAntialiasingOnDragChanged(bool noAntialiasingOnDrag);
     void multiSelectModifierChanged(Qt::KeyboardModifier multiSelectModifier);
     void themeChanged();
@@ -906,7 +907,7 @@ protected:
     QList<QCPLayer*> mLayers;
     QCP::AntialiasedElements mAntialiasedElements, mNotAntialiasedElements;
     QCP::Interactions mInteractions;
-    int mSelectionTolerance;
+    double mSelectionTolerance;
     bool mNoAntialiasingOnDrag;
     QBrush mBackgroundBrush;
     QPixmap mBackgroundPixmap;

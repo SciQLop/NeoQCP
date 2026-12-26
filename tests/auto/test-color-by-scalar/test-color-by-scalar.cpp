@@ -947,10 +947,10 @@ void TestColorByScalar::scatterEntriesKeepTheirOwnSizeAndMode()
     const std::vector<float> pts {10, 10, 0, 20, 20, 0};
     QImage cmap(256, 1, QImage::Format_ARGB32_Premultiplied);
     cmap.fill(Qt::red);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 10), QRect(0, 0, 400, 300), 1.0, 300);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 20), QRect(0, 0, 400, 300), 1.0, 300,
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 20 }), QRect(0, 0, 400, 300), 1.0, 300,
                      0, 0, cmap);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 6), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }), QRect(0, 0, 400, 300), 1.0, 300);
     QCOMPARE(layer.mDrawEntries.size(), 3);
     QCOMPARE(layer.mDrawEntries[0].halfSize, 5.0f);
     QCOMPARE(layer.mDrawEntries[1].halfSize, 10.0f);
@@ -968,8 +968,8 @@ void TestColorByScalar::coloredScatterStagesColoursPerMarker()
     const std::vector<float> plain {1, 1, 0};
     const std::vector<float> xy {10, 10, 20, 20};
     const std::vector<float> rgba {1, 0, 0, 1,  0, 0, 1, 1};
-    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc, 8), QRect(0, 0, 400, 300), 1.0, 300);
-    layer.addScatterColored(xy, rgba, QCPScatterStyle(QCPScatterStyle::ssDisc, 8),
+    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatterColored(xy, rgba, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }),
                             QRect(0, 0, 400, 300), 1.0, 300);
     QCOMPARE(layer.mDrawEntries.size(), 2);
     const auto& e = layer.mDrawEntries[1];
@@ -988,7 +988,7 @@ void TestColorByScalar::coloredMarkersTakeTheirPointsColour()
     for (int i = 0; i < 20; ++i) keys[i] = i * 10.0;
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(20));
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 12));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 12 }));
     // Key 0 is also the x-axis range's lower bound, so it sits under the y-axis
     // spine, which paints over the graph (see coloredImpulsesRenderTheGradient).
     // Widen the range so the first marker renders clear of it.
@@ -1237,7 +1237,7 @@ void TestColorByScalar::multiGraphScatterColoursFollowTheirPointAcrossBreaks()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::black, Qt::black, 12));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::black, Qt::black,QCP::PixelLength { 12 }));
     graph->setGradient(redToBlue());
     // A key gap after key 3, and a NaN value at key 12.
     graph->setData(std::vector<double>{1, 2, 3, 10, 11, 12, 13},

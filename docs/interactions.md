@@ -88,7 +88,7 @@ With `iMultiSelect`, holding the multi-select modifier keeps the old selection. 
 ![A selected graph and a selected x axis](images/interactions-select.png)
 
 - A click is a press and release that moved less than 3 pixels. A longer move is a drag.
-- `setSelectionTolerance()` is how far, in pixels, a click may land from a line and still hit it. The default is 8.
+- `setSelectionTolerance()` takes a `QCP::PixelLength`: how far a click may land from a line and still hit it. The default is `8_px`.
 - An axis has parts: `spAxis` (line and ticks), `spTickLabels` and `spAxisLabel`. `QCPAxis::setSelectableParts()` limits which ones a click can select. A legend has `spLegendBox` and `spItems` in the same way.
 - Selected objects use their `selected...` pens, fonts and colours, for example `QCPAxis::setSelectedBasePen()` or `QCPLegend::setSelectedTextColor()`. A {doc}`theme <styling>` sets them to its selection colour.
 

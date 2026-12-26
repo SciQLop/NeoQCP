@@ -603,7 +603,7 @@ std::optional<double> QCPColorMap::hitTest(QCP::Pixels at, QVariant* details) co
         return std::nullopt;
     if (details)
         details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
-    return (mParentPlot ? mParentPlot->selectionTolerance() : 5.0) * 0.99;
+    return (mParentPlot ? mParentPlot->selectionTolerance().px : 5.0) * 0.99;
 }
 
 std::optional<qcp::algo2d::CellIndex> QCPColorMap::cellAt(const QPointF& pos) const

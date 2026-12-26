@@ -945,7 +945,7 @@ double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
 
     double posKey, posValue;
     pixelsToCoords(pos, posKey, posValue);
-    const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
+    const double inBoxDist = mParentPlot->selectionTolerance().px * 0.99;
     const auto distSqr = [&](const QCPFinancialData& candle)
     {
         const bool isInBox

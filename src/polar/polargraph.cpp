@@ -462,7 +462,7 @@ double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVaria
     // shows is there to click. A click inside a visible fill keeps the base's distance zero.
     const QCPTransform frame = system()->transform();
     const double visible = visibleDistance(pos, frame);
-    if (recorded > 0.0 && visible > parentPlot()->selectionTolerance())
+    if (recorded > 0.0 && visible > parentPlot()->selectionTolerance().px)
         return -1;
 
     if (details)

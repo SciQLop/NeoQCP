@@ -67,7 +67,7 @@ struct CurveSetterCase
 const std::vector<CurveSetterCase>& curveSetterCases()
 {
   const auto markersOn = [](QCPCurve* curve)
-  { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 7)); };
+  { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 7 })); };
   static const std::vector<CurveSetterCase> cases = {
       { QStringLiteral("setPen"),
         { },
@@ -81,7 +81,7 @@ const std::vector<CurveSetterCase>& curveSetterCases()
       { QStringLiteral("setScatterStyle"),
         { },
         [](QCPCurve* curve)
-        { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 9)); } },
+        { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 })); } },
       { QStringLiteral("setScatterSkip"), markersOn,
         [](QCPCurve* curve) { curve->setScatterSkip(1); } },
       { QStringLiteral("setComponentLineStyle"),
@@ -306,7 +306,7 @@ void TestQCPCurve::legendIconMarkerTakesTheCurvePen()
 {
   mCurve->setPen(QPen(Qt::red, 2));
   mCurve->setLineStyle(QCPCurve::lsNone);
-  mCurve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+  mCurve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
   QImage image(40, 20, QImage::Format_ARGB32);
   image.fill(Qt::white);
   QCPPainter painter(&image);
@@ -416,13 +416,13 @@ void TestQCPCurve::clickOnASegmentSelectsTheCurve()
   const QPointF second(mPlot->xAxis->coordToPixel(1.0), mPlot->yAxis->coordToPixel(1.0));
   const double toNearestPoint
       = std::min(QCPVector2D(pos - first).length(), QCPVector2D(pos - second).length());
-  QVERIFY2(toNearestPoint > mPlot->selectionTolerance() * 3,
+  QVERIFY2(toNearestPoint > mPlot->selectionTolerance().px * 3,
            "the click is not between the data points");
 
   QVariant details;
   const double distance = mCurve->selectTest(pos, false, &details);
   QVERIFY2(distance >= 0.0, "the segment between two data points was not hit");
-  QVERIFY2(distance < mPlot->selectionTolerance(), "the hit is farther than the tolerance");
+  QVERIFY2(distance < mPlot->selectionTolerance().px, "the hit is farther than the tolerance");
   QVERIFY(!details.value<QCPDataSelection>().isEmpty());
 }
 

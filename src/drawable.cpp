@@ -319,7 +319,7 @@ double distanceTo(const qcp::QCPDrawCommand& command, const QCPDrawFrame& frame,
             else if constexpr (std::is_same_v<Command, qcp::MarkersCmd>)
             {
                 const std::vector<QPointF> pixels = resolve(*cmd.points, frame);
-                return distanceTo(pixels, at, false) - cmd.style->size() / 2.0;
+                return distanceTo(pixels, at, false) - cmd.style->size().px / 2.0;
             }
             else if constexpr (std::is_same_v<Command, qcp::ErrorBarsCmd>)
             {
@@ -986,7 +986,7 @@ double QCPDrawnCore::pixelPad() const
                            {
                                using Command = std::decay_t<decltype(cmd)>;
                                if constexpr (std::is_same_v<Command, qcp::MarkersCmd>)
-                                   return cmd.style->size() / 2.0;
+                                   return cmd.style->size().px / 2.0;
                                else if constexpr (std::is_same_v<Command, qcp::ErrorBarsCmd>)
                                    return cmd.whiskerWidth / 2.0 + halfPen(cmd.pen);
                                else if constexpr (std::is_same_v<Command, qcp::CircleCmd>)
@@ -1041,7 +1041,7 @@ std::optional<double> QCPDrawnCore::hitTest(const QCPDrawable& object, QCP::Pixe
     const QCPDrawFrame& frame = memoFrame(view, view.clip.translated(0, -1));
     if (!ensureRecording(object, view, &frame))
         return std::nullopt;
-    const double tolerance = view.plot ? double(view.plot->selectionTolerance()) : 5.0;
+    const double tolerance = view.plot ? double(view.plot->selectionTolerance().px) : 5.0;
     const QPointF point(at.x, at.y);
     // Culling uses the index box: the same box that decides whether the item index keeps it.
     const QCPDrawList::Box& side = mState->recording.index;

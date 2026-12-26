@@ -363,7 +363,7 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
         values[i] = std::sin(i * 0.01);
     }
     graph->setData(std::move(keys), std::move(values));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 4 }));
     graph->setBusyShowDelayMs(0);
     graph->setBusyHideDelayMs(0);
     mPlot->xAxis->setRange(0, 1000);

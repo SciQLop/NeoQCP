@@ -117,7 +117,7 @@ void MainWindow::setupItemAnchorTest(QCustomPlot *customPlot)
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->left->set(QCP::Data { -2, -2 });
   bracket->right->set(QCP::Data { 2, -2 });
-  bracket->setLength(12);
+  bracket->setLength(QCP::PixelLength { 12 });
   labelItemAnchors(bracket);
   
   QCPItemText *text = customPlot->add<QCPItemText>();
@@ -135,7 +135,7 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   QCPItemTracer *tracer1 = customPlot->add<QCPItemTracer>();
   tracer1->position->set(QCP::Data { 1, 3 });
   tracer1->setStyle(QCPItemTracer::tsCircle);
-  tracer1->setSize(20);
+  tracer1->setSize(QCP::PixelLength { 20 });
 
   QCPItemTracer *tracer2 = customPlot->add<QCPItemTracer>();
   tracer2->position->set(QCP::Data { 2, 2.5 });
@@ -144,12 +144,12 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   QCPItemTracer *tracer3 = customPlot->add<QCPItemTracer>();
   tracer3->position->set(QCP::Data { 3, 2 });
   tracer3->setStyle(QCPItemTracer::tsPlus);
-  tracer3->setSize(20);
+  tracer3->setSize(QCP::PixelLength { 20 });
 
   QCPItemTracer *tracer4 = customPlot->add<QCPItemTracer>();
   tracer4->position->set(QCP::Data { 4, 1.5 });
   tracer4->setStyle(QCPItemTracer::tsSquare);
-  tracer4->setSize(20);
+  tracer4->setSize(QCP::PixelLength { 20 });
 
   QCPGraph *graph = customPlot->addGraph();
   int n = 20;
@@ -442,7 +442,7 @@ void MainWindow::setupSelectTest(QCustomPlot *customPlot)
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->left->set(QCP::Data { -0.2, 0.35 });
   bracket->right->set(QCP::Data { 1.2, 0.65 });
-  bracket->setLength(22);
+  bracket->setLength(QCP::PixelLength { 22 });
   
   // QCPFinancial:
   QCPFinancial *f = customPlot->add<QCPFinancial>().get();
@@ -534,9 +534,9 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   mainLayout->setColumnStretchFactors(QList<double>() << 1 << 2 << 1);
   mainLayout->setRowStretchFactors(QList<double>() << 1 << 2 << 3);
   
-  mainLayout->element(0, 0)->setMinimumSize(200, 100);
-  mainLayout->element(0, 1)->setMaximumSize(150, 100);
-  mainLayout->element(2, 2)->setMinimumSize(100, 100);
+  mainLayout->element(0, 0)->setMinimumSize(QSize(200, 100));
+  mainLayout->element(0, 1)->setMaximumSize(QSize(150, 100));
+  mainLayout->element(2, 2)->setMinimumSize(QSize(100, 100));
   
   
   /*
@@ -549,8 +549,8 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   customPlot->axisRect(0)->axis(QCPAxis::atBottom)->setTickLabelFont(customPlot->font());
   
   QCPLayoutGrid *layout = customPlot->plotLayout();
-  layout->setRowSpacing(8);
-  layout->setColumnSpacing(8);
+  layout->setRowSpacing(QCP::PixelLength { 8 });
+  layout->setColumnSpacing(QCP::PixelLength { 8 });
   layout->addElement(0, 1, new QCPAxisRect(customPlot));
   layout->addElement(1, 0, new QCPAxisRect(customPlot));
   
@@ -614,11 +614,11 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   }
   
   topLayout->setColumnStretchFactors(QList<double>() << 1 << 1e9 << 1e7 << 1e9 << 1e3 << 1e1);
-  rects.at(0)->setMaximumSize(300, QWIDGETSIZE_MAX);
-  rects.at(1)->setMaximumSize(250, QWIDGETSIZE_MAX);
-  rects.at(2)->setMinimumSize(200, 0);
-  rects.at(3)->setMaximumSize(150, QWIDGETSIZE_MAX);
-  rects.at(4)->setMaximumSize(100, QWIDGETSIZE_MAX);
+  rects.at(0)->setMaximumSize(QSize(300, QWIDGETSIZE_MAX));
+  rects.at(1)->setMaximumSize(QSize(250, QWIDGETSIZE_MAX));
+  rects.at(2)->setMinimumSize(QSize(200, 0));
+  rects.at(3)->setMaximumSize(QSize(150, QWIDGETSIZE_MAX));
+  rects.at(4)->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
   
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
   topLayout->addElement(1, 3, subLayout);
@@ -628,7 +628,7 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   QCPAxisRect *r1 = new QCPAxisRect(customPlot);
   subLayout->addElement(0, 1, r1);
   r1->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
-  r1->setMaximumSize(200, QWIDGETSIZE_MAX);*/
+  r1->setMaximumSize(QSize(200, QWIDGETSIZE_MAX));*/
 }
 
 void MainWindow::setupMultiAxisTest(QCustomPlot *customPlot)
@@ -683,7 +683,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
   customPlot->addLayer("insetLayer");
   customPlot->setCurrentLayer("insetLayer");
   QCPAxisRect *insetAxRect = new QCPAxisRect(customPlot);
-  insetAxRect->setMinimumSize(300, 250);
+  insetAxRect->setMinimumSize(QSize(300, 250));
   customPlot->axisRect(0)->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetAxRect), Qt::AlignRight|Qt::AlignTop);
   insetAxRect->setFrame();
   insetAxRect->setBackground(QBrush(QColor(240, 240, 240)));
@@ -692,7 +692,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
 void MainWindow::setupLegendTest(QCustomPlot *customPlot)
 {
   customPlot->legend->setVisible(true);
-  //customPlot->legend->setMinimumSize(300, 150);
+  //customPlot->legend->setMinimumSize(QSize(300, 150));
   //customPlot->axisRect()->setMinimumMargins(QMargins(15, 0, 15, 15));
   
   customPlot->addGraph()->setName("first graph");
@@ -728,7 +728,7 @@ void MainWindow::setupMultiAxisRectInteractions(QCustomPlot *customPlot)
   customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(r3));
   
   QCPAxisRect *inset = new QCPAxisRect(customPlot);
-  inset->setMinimumSize(150, 120);
+  inset->setMinimumSize(QSize(150, 120));
   inset->setFrame();
   foreach (QCPAxis *ax, inset->axes())
     ax->ticker()->setTickCount(3);
@@ -1243,7 +1243,7 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   g->setScatterStyle(QCPScatterStyle::ssPlus);
   g->setLineStyle(QCPGraph::lsLine);
   g->selectionDecorator()->setPen(QPen(Qt::red));
-  g->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red));
+  g->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QCP::PixelLength { double(Qt::red) }));
   g->selectionDecorator()->setUsedScatterProperties(QCPScatterStyle::spPen|QCPScatterStyle::spShape);
   g->setSelectable(QCP::stMultipleDataRanges);
   
@@ -1254,7 +1254,7 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   curve->addData(QVector<double>() << 1 << 2 << 3 << 4 << 3 << 2 << 1, QVector<double>() << 5 << 4 << 7 << 8 << 2 << 1 << 1);
   curve->setScatterStyle(QCPScatterStyle::ssPlus);
   curve->selectionDecorator()->setPen(QPen(Qt::red));
-  curve->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red));
+  curve->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QCP::PixelLength { double(Qt::red) }));
   curve->selectionDecorator()->setUsedScatterProperties(QCPScatterStyle::spPen|QCPScatterStyle::spShape);
   curve->setSelectable(QCP::stMultipleDataRanges);
   
@@ -1600,7 +1600,7 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       label->setColor(Qt::blue);
       label->setText(QString("%2 (%1)").arg(i).arg(anchors.at(i)->name()));
       label->position->set(anchors.at(i)
-                           + QCP::PixelOffset { 0, circle ? fontSize * 2 * (labelBelow ? 1 : -1) : 0 });
+                           + QCP::PixelOffset { 0, double(circle ? fontSize * 2 * (labelBelow ? 1 : -1) : 0) });
       label->setTextAlignment(Qt::AlignCenter);
     }
   }
@@ -1629,7 +1629,7 @@ void MainWindow::showSelectTestColorMap(QCustomPlot *customPlot)
           int b = qBlue(p[x]);
           r += int(255.0/(dist*0.25+1.0));
           b += int(-255.0/(dist*0.25+1.0));
-          if (qAbs(dist-customPlot->selectionTolerance()) < 0.5)
+          if (qAbs(dist-customPlot->selectionTolerance().px) < 0.5)
             g += 255;
           p[x] = qRgb(qBound(0, r, 255), qBound(0, g, 255), qBound(0, b, 255));
         }
@@ -1653,7 +1653,7 @@ void MainWindow::showSelectTestColorMap(QCustomPlot *customPlot)
           int b = qBlue(p[x]);
           r += int(255.0/(dist*0.25+1.0));
           b += int(-255.0/(dist*0.25+1.0));
-          if (qAbs(dist-customPlot->selectionTolerance()) < 0.5)
+          if (qAbs(dist-customPlot->selectionTolerance().px) < 0.5)
             g += 255;
           p[x] = qRgb(qBound(0, r, 255), qBound(0, g, 255), qBound(0, b, 255));
         }

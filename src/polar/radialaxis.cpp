@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "radialaxis.h"
+#include <cmath>
 #include "angularaxis.h"
 #include "polar-area.h"
 
@@ -356,7 +357,7 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
     setParent(area);
     setAntialiased(true);
 
-    setTickLabelPadding(5);
+    setTickLabelPadding(QCP::PixelLength { 5 });
     setTickLabelRotation(0);
     setTickLabelMode(lmUpright);
     mLabelPainter.setAnchorReferenceType(QCPLabelPainterPrivate::artTangent);
@@ -427,33 +428,33 @@ QString QCPPolarAxisRadial::numberFormat() const
 }
 
 /* No documentation as it is a property getter */
-int QCPPolarAxisRadial::tickLengthIn() const
+QCP::PixelLength QCPPolarAxisRadial::tickLengthIn() const
 {
-    return mTickLengthIn;
+    return QCP::PixelLength { double(mTickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPPolarAxisRadial::tickLengthOut() const
+QCP::PixelLength QCPPolarAxisRadial::tickLengthOut() const
 {
-    return mTickLengthOut;
+    return QCP::PixelLength { double(mTickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPPolarAxisRadial::subTickLengthIn() const
+QCP::PixelLength QCPPolarAxisRadial::subTickLengthIn() const
 {
-    return mSubTickLengthIn;
+    return QCP::PixelLength { double(mSubTickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPPolarAxisRadial::subTickLengthOut() const
+QCP::PixelLength QCPPolarAxisRadial::subTickLengthOut() const
 {
-    return mSubTickLengthOut;
+    return QCP::PixelLength { double(mSubTickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPPolarAxisRadial::labelPadding() const
+QCP::PixelLength QCPPolarAxisRadial::labelPadding() const
 {
-    return mLabelPadding;
+    return QCP::PixelLength { double(mLabelPadding) };
 }
 
 void QCPPolarAxisRadial::setAngle(double degrees)
@@ -522,12 +523,13 @@ void QCPPolarAxisRadial::setTickLabels(bool show)
   Sets the distance between the axis base line (including any outward ticks) and the tick labels.
   \see setLabelPadding, setPadding
 */
-void QCPPolarAxisRadial::setTickLabelPadding(int padding)
+void QCPPolarAxisRadial::setTickLabelPadding(QCP::PixelLength padding)
 {
-    if (mLabelPainter.padding() == padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mLabelPainter.padding() == pixels)
         return;
     update();
-    mLabelPainter.setPadding(padding);
+    mLabelPainter.setPadding(pixels);
     qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLabelPaddingChanged, tickLabelPadding());
 }
 
@@ -707,33 +709,18 @@ void QCPPolarAxisRadial::setNumberPrecision(int precision)
 }
 
 /*!
-  Sets the length of the ticks in pixels. \a inside is the length the ticks will reach inside the
-  plot and \a outside is the length they will reach outside the plot. If \a outside is greater than
-  zero, the tick labels and axis label will increase their distance to the axis accordingly, so
-  they won't collide with the ticks.
-
-  \see setSubTickLength, setTickLengthIn, setTickLengthOut
-*/
-void QCPPolarAxisRadial::setTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope;
-    setTickLengthIn(inside);
-    setTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward ticks in pixels. \a inside is the length the ticks will reach
   inside the plot.
 
   \see setTickLengthOut, setTickLength, setSubTickLength
 */
-void QCPPolarAxisRadial::setTickLengthIn(int inside)
+void QCPPolarAxisRadial::setTickLengthIn(QCP::PixelLength inside)
 {
-    if (mTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mTickLengthIn != pixels)
     {
         update();
-        mTickLengthIn = inside;
+        mTickLengthIn = pixels;
         qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthInChanged, tickLengthIn());
     }
 }
@@ -745,13 +732,14 @@ void QCPPolarAxisRadial::setTickLengthIn(int inside)
 
   \see setTickLengthIn, setTickLength, setSubTickLength
 */
-void QCPPolarAxisRadial::setTickLengthOut(int outside)
+void QCPPolarAxisRadial::setTickLengthOut(QCP::PixelLength outside)
 {
-    if (mTickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mTickLengthOut != pixels)
     {
         update();
-        mTickLengthOut = outside;
-        // mCachedMarginValid = false; // only outside tick length can change margin
+        mTickLengthOut = pixels;
+        // mCachedMarginValid = false; // only pixels tick length can change margin
         qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthOutChanged, tickLengthOut());
     }
 }
@@ -775,33 +763,18 @@ void QCPPolarAxisRadial::setSubTicks(bool show)
 }
 
 /*!
-  Sets the length of the subticks in pixels. \a inside is the length the subticks will reach inside
-  the plot and \a outside is the length they will reach outside the plot. If \a outside is greater
-  than zero, the tick labels and axis label will increase their distance to the axis accordingly,
-  so they won't collide with the ticks.
-
-  \see setTickLength, setSubTickLengthIn, setSubTickLengthOut
-*/
-void QCPPolarAxisRadial::setSubTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope;
-    setSubTickLengthIn(inside);
-    setSubTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward subticks in pixels. \a inside is the length the subticks will reach
   inside the plot.
 
   \see setSubTickLengthOut, setSubTickLength, setTickLength
 */
-void QCPPolarAxisRadial::setSubTickLengthIn(int inside)
+void QCPPolarAxisRadial::setSubTickLengthIn(QCP::PixelLength inside)
 {
-    if (mSubTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mSubTickLengthIn != pixels)
     {
         update();
-        mSubTickLengthIn = inside;
+        mSubTickLengthIn = pixels;
         qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthInChanged, subTickLengthIn());
     }
 }
@@ -813,12 +786,13 @@ void QCPPolarAxisRadial::setSubTickLengthIn(int inside)
 
   \see setSubTickLengthIn, setSubTickLength, setTickLength
 */
-void QCPPolarAxisRadial::setSubTickLengthOut(int outside)
+void QCPPolarAxisRadial::setSubTickLengthOut(QCP::PixelLength outside)
 {
-    if (mSubTickLengthOut == outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mSubTickLengthOut == pixels)
         return;
     update();
-    mSubTickLengthOut = outside;
+    mSubTickLengthOut = pixels;
     qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthOutChanged, subTickLengthOut());
 }
 
@@ -913,12 +887,13 @@ void QCPPolarAxisRadial::setLabel(const QString& str)
 
   \see setTickLabelPadding, setPadding
 */
-void QCPPolarAxisRadial::setLabelPadding(int padding)
+void QCPPolarAxisRadial::setLabelPadding(QCP::PixelLength padding)
 {
-    if (mLabelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mLabelPadding != pixels)
     {
         update();
-        mLabelPadding = padding;
+        mLabelPadding = pixels;
         // mCachedMarginValid = false;
         qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelPaddingChanged, labelPadding());
     }
@@ -1148,7 +1123,7 @@ QCPPolarAxisRadial::SelectablePart QCPPolarAxisRadial::getPartAt(const QPointF& 
     const QPointF axisVector(qCos(axisAngleRad), qSin(axisAngleRad));
     const QPointF rel = pos - mCenter;
     const double along = qBound(0.0, QPointF::dotProduct(rel, axisVector), mRadius);
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 5.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 5.0;
     if (QLineF(pos, mCenter + axisVector * along).length() <= tolerance)
         return spAxis;
     return spNone;

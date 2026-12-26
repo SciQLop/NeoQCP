@@ -27,6 +27,7 @@
 #define QCP_LINEENDING_H
 
 #include "global.h"
+#include "coords.h"
 #include "vector2d.h"
 
 #include <QPainterPath>
@@ -38,8 +39,8 @@ class QCP_LIB_DECL QCPLineEnding
     Q_GADGET
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(EndingStyle style READ style WRITE setStyle)
-    Q_PROPERTY(double width READ width WRITE setWidth)
-    Q_PROPERTY(double length READ length WRITE setLength)
+    Q_PROPERTY(QCP::PixelLength width READ width WRITE setWidth)
+    Q_PROPERTY(QCP::PixelLength length READ length WRITE setLength)
     Q_PROPERTY(bool inverted READ inverted WRITE setInverted)
     /// \endcond
 
@@ -82,21 +83,21 @@ public:
     Q_ENUM(EndingStyle)
 
     QCPLineEnding();
-    QCPLineEnding(EndingStyle style, double width = 8, double length = 10, bool inverted = false);
+    QCPLineEnding(EndingStyle style, QCP::PixelLength width = QCP::PixelLength { 8 }, QCP::PixelLength length = QCP::PixelLength { 10 }, bool inverted = false);
 
     // getters:
     [[nodiscard]] EndingStyle style() const { return mStyle; }
 
-    [[nodiscard]] double width() const { return mWidth; }
+    [[nodiscard]] QCP::PixelLength width() const { return QCP::PixelLength { mWidth }; }
 
-    [[nodiscard]] double length() const { return mLength; }
+    [[nodiscard]] QCP::PixelLength length() const { return QCP::PixelLength { mLength }; }
 
     [[nodiscard]] bool inverted() const { return mInverted; }
 
     // setters:
     void setStyle(EndingStyle style);
-    void setWidth(double width);
-    void setLength(double length);
+    void setWidth(QCP::PixelLength width);
+    void setLength(QCP::PixelLength length);
     void setInverted(bool inverted);
 
     // non-property methods:

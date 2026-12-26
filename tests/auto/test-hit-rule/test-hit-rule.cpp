@@ -182,8 +182,8 @@ void TestHitRule::aWhiskerTipIsHitThroughTheIndex()
     auto* bars = mPlot->add<QCPErrorBars>().get();
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setData(QVector<double> { 2 });
-    bars->setWhiskerWidth(40);
-    mPlot->setSelectionTolerance(2);
+    bars->setWhiskerWidth(QCP::PixelLength { 40 });
+    mPlot->setSelectionTolerance(QCP::PixelLength { 2 });
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     const QPointF tip = pixelOf(5, 7) - QPointF(15, 0);

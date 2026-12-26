@@ -104,7 +104,8 @@ inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
 {
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setComponentLineStyle(0, options.line ? QCPGraph::lsLine : QCPGraph::lsNone);
-    graph->setComponentErrorBars(0, 1, 2, options.capWidth, options.pen);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = options.pen,
+                                   .capWidthPx = options.capWidth });
     if (!options.name.isEmpty())
         graph->setName(options.name);
 }
@@ -629,7 +630,7 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
 struct QCPTracerOptions
 {
     QCPItemTracer::TracerStyle style = QCPItemTracer::tsCrosshair;
-    double size = 6;
+    QCP::PixelLength size = QCP::PixelLength { 6 };
     QPen pen = { };
     QBrush brush = { };
 };

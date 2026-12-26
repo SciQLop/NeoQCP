@@ -244,7 +244,7 @@ So attach the scale first, then set the gradient and the range. Or set them on t
 - `axis()` is a normal <a href="api/classQCPAxis.html">QCPAxis</a>: change its ticker, number format and fonts as on any axis.
 - `setDataScale()` on the scale also gives that scale to the bar's axis, so the bar's ticks come from the matching ticker: a log data scale brings a `QCPAxisTickerLog`. Changing the data scale therefore resets the bar's ticker; set a custom one after it.
 - `setType()` places the bar: `QCPAxis::atRight` (the default), `atLeft`, `atTop` or `atBottom`.
-- `setBarWidth()` sets its thickness in pixels.
+- `setBarWidth()` sets its thickness as a `QCP::PixelLength`.
 - `setRangeDrag()` and `setRangeZoom()` let the user drag and zoom the data range with the mouse.
 
 A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as {doc}`layout` shows, to line their edges up.

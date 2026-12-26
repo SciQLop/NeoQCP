@@ -501,7 +501,7 @@ static QWidget* createColoredMultiGraphTab()
     }
     mg->setData(std::move(keys), std::vector<std::vector<double>>{std::move(a), std::move(b)});
     mg->setComponentPens({QPen(Qt::black, 2), QPen(Qt::black, 2)});
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     mg->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mg->setDataRange(QCPRange(-1, 1));
     mg->setColorValues(std::move(scalar));
@@ -625,7 +625,7 @@ static QWidget* createItemsTab()
     bracket->left->set(QCP::Data { 6, 3 });
     bracket->right->set(QCP::Data { 9, 3 });
     bracket->setPen(QPen(Qt::darkCyan, 2));
-    bracket->setLength(15);
+    bracket->setLength(QCP::PixelLength { 15 });
 
     // curve item (Bezier)
     auto curveItem = plot->add<QCPItemCurve>();
@@ -653,7 +653,7 @@ static QWidget* createItemsTab()
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 2));
     tracer->setBrush(Qt::red);
-    tracer->setSize(8);
+    tracer->setSize(QCP::PixelLength { 8 });
 
     // annotating a curve is where a typeset item actually earns its keep
     auto tracerLabel = plot->add<QCPItemText>();
@@ -744,7 +744,7 @@ static QWidget* createScatterTab()
         }
         g->setData(x, y);
         g->setPen(QPen(colors[s], 1));
-        g->setScatterStyle(QCPScatterStyle(shapes[s], colors[s], colors[s], 8));
+        g->setScatterStyle(QCPScatterStyle(shapes[s], colors[s], colors[s],QCP::PixelLength { 8 }));
         g->setLineStyle(QCPGraph::lsLine);
         g->setName(shapeNames[s]);
     }

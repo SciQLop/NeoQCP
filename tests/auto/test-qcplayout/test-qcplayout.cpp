@@ -285,8 +285,8 @@ void TestQCPLayout::layoutGridLayout()
   }
   
   // disable spacing for testing of layout functions:
-  mainLayout->setRowSpacing(0);
-  mainLayout->setColumnSpacing(0);
+  mainLayout->setRowSpacing(QCP::PixelLength { 0 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 0 });
   mPlot->replot();
   foreach (QCPAxisRect *r, rlist)
   {
@@ -308,7 +308,7 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->element(2, 2)->outerRect().height(), qRound(500/6.0*3));
   
   // test maximum size:
-  mainLayout->element(0, 0)->setMaximumSize(100, QWIDGETSIZE_MAX);
+  mainLayout->element(0, 0)->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 1)->outerRect().width(), qRound(380/3.0*2)); // 380 = 500-100-20 (total-element0width-element0margin)
@@ -322,7 +322,7 @@ void TestQCPLayout::layoutGridLayout()
   
   // test minimum size:
   mainLayout->element(0, 0)->setSizeConstraintRect(QCPLayoutElement::scrInnerRect);
-  mainLayout->element(0, 0)->setMinimumSize(100, 200);
+  mainLayout->element(0, 0)->setMinimumSize(QSize(100, 200));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 0)->rect().height(), 200);
@@ -341,8 +341,8 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 + 10+50+10 + 10+50+10, 10+200+10 + 10+50+10 + 10+50+10));
   
   // add spacing:
-  mainLayout->setRowSpacing(10);
-  mainLayout->setColumnSpacing(15);
+  mainLayout->setRowSpacing(QCP::PixelLength { 10 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 15 });
   // test minimum size hint on parent layout with spacing:
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 +15+ 10+50+10 +15+ 10+50+10, 10+200+10 +10+ 10+50+10 +10+ 10+50+10));
 }
@@ -377,12 +377,12 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
   QCOMPARE(ar0->alignmentGroup(QCP::msLeft), leftGroup);
   QCOMPARE(ar2->alignmentGroup(QCP::msLeft), leftGroup);
   
-  ar0->axis(QCPAxis::atLeft)->setPadding(10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(5);
+  ar0->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 10 });
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 5 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 10);
   QCOMPARE(ar2->margins().left(), 10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(11);
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 11 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 11);
   QCOMPARE(ar2->margins().left(), 11);
@@ -656,12 +656,12 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
 {
   auto* other = new QCustomPlot;
   other->resize(300, 200);
-  other->setSelectionTolerance(3);
+  other->setSelectionTolerance(QCP::PixelLength { 3 });
   auto* rect = new QCPAxisRect(other, true);
   QVERIFY(other->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
 
   mPlot->resize(400, 300);
-  mPlot->setSelectionTolerance(20);
+  mPlot->setSelectionTolerance(QCP::PixelLength { 20 });
   std::unique_ptr<QCPLayoutElement> taken = other->plotLayout()->takeAt(1);
   QVERIFY(taken);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::move(taken)));

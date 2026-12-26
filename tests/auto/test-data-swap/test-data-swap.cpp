@@ -867,7 +867,7 @@ void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph()
     QPointer<QCPGraph> graph = mPlot->addGraph().get();
     graph->setDeferredDataSwap(true);
     graph->setData(ramp(100), sines(100, 3));
-    graph->setComponentErrorBars(0, 1, 2);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mPlot->xAxis->setRange(0, 100);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(graph->hasRenderedRange());

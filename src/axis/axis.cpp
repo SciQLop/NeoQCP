@@ -726,23 +726,23 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 
     if (type == atTop)
     {
-        setTickLabelPadding(3);
-        setLabelPadding(6);
+        setTickLabelPadding(QCP::PixelLength { 3 });
+        setLabelPadding(QCP::PixelLength { 6 });
     }
     else if (type == atRight)
     {
-        setTickLabelPadding(7);
-        setLabelPadding(12);
+        setTickLabelPadding(QCP::PixelLength { 7 });
+        setLabelPadding(QCP::PixelLength { 12 });
     }
     else if (type == atBottom)
     {
-        setTickLabelPadding(3);
-        setLabelPadding(3);
+        setTickLabelPadding(QCP::PixelLength { 3 });
+        setLabelPadding(QCP::PixelLength { 3 });
     }
     else if (type == atLeft)
     {
-        setTickLabelPadding(5);
-        setLabelPadding(10);
+        setTickLabelPadding(QCP::PixelLength { 5 });
+        setLabelPadding(QCP::PixelLength { 10 });
     }
 }
 
@@ -797,9 +797,9 @@ qcp::HandleFor<QCPGrid> QCPAxis::gridIfExists() const
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLabelPadding() const
+QCP::PixelLength QCPAxis::tickLabelPadding() const
 {
-    return mAxisPainter->tickLabelPadding;
+    return QCP::PixelLength { double(mAxisPainter->tickLabelPadding) };
 }
 
 /* No documentation as it is a property getter */
@@ -829,39 +829,39 @@ QString QCPAxis::numberFormat() const
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLengthIn() const
+QCP::PixelLength QCPAxis::tickLengthIn() const
 {
-    return mAxisPainter->tickLengthIn;
+    return QCP::PixelLength { double(mAxisPainter->tickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLengthOut() const
+QCP::PixelLength QCPAxis::tickLengthOut() const
 {
-    return mAxisPainter->tickLengthOut;
+    return QCP::PixelLength { double(mAxisPainter->tickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::subTickLengthIn() const
+QCP::PixelLength QCPAxis::subTickLengthIn() const
 {
-    return mAxisPainter->subTickLengthIn;
+    return QCP::PixelLength { double(mAxisPainter->subTickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::subTickLengthOut() const
+QCP::PixelLength QCPAxis::subTickLengthOut() const
 {
-    return mAxisPainter->subTickLengthOut;
+    return QCP::PixelLength { double(mAxisPainter->subTickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::labelPadding() const
+QCP::PixelLength QCPAxis::labelPadding() const
 {
-    return mAxisPainter->labelPadding;
+    return QCP::PixelLength { double(mAxisPainter->labelPadding) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::offset() const
+QCP::PixelLength QCPAxis::offset() const
 {
-    return mAxisPainter->offset;
+    return QCP::PixelLength { double(mAxisPainter->offset) };
 }
 
 /* No documentation as it is a property getter */
@@ -1010,11 +1010,12 @@ void QCPAxis::setTickLabels(bool show)
   Sets the distance between the axis base line (including any outward ticks) and the tick labels.
   \see setLabelPadding, setPadding
 */
-void QCPAxis::setTickLabelPadding(int padding)
+void QCPAxis::setTickLabelPadding(QCP::PixelLength padding)
 {
-    if (mAxisPainter->tickLabelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mAxisPainter->tickLabelPadding != pixels)
     {
-        mAxisPainter->tickLabelPadding = padding;
+        mAxisPainter->tickLabelPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLabelPaddingChanged, tickLabelPadding());
@@ -1202,32 +1203,17 @@ void QCPAxis::setNumberPrecision(int precision)
 }
 
 /*!
-  Sets the length of the ticks in pixels. \a inside is the length the ticks will reach inside the
-  plot and \a outside is the length they will reach outside the plot. If \a outside is greater than
-  zero, the tick labels and axis label will increase their distance to the axis accordingly, so
-  they won't collide with the ticks.
-
-  \see setSubTickLength, setTickLengthIn, setTickLengthOut
-*/
-void QCPAxis::setTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope;
-    setTickLengthIn(inside);
-    setTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward ticks in pixels. \a inside is the length the ticks will reach
   inside the plot.
 
   \see setTickLengthOut, setTickLength, setSubTickLength
 */
-void QCPAxis::setTickLengthIn(int inside)
+void QCPAxis::setTickLengthIn(QCP::PixelLength inside)
 {
-    if (mAxisPainter->tickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mAxisPainter->tickLengthIn != pixels)
     {
-        mAxisPainter->tickLengthIn = inside;
+        mAxisPainter->tickLengthIn = pixels;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLengthInChanged, tickLengthIn());
     }
@@ -1240,11 +1226,12 @@ void QCPAxis::setTickLengthIn(int inside)
 
   \see setTickLengthIn, setTickLength, setSubTickLength
 */
-void QCPAxis::setTickLengthOut(int outside)
+void QCPAxis::setTickLengthOut(QCP::PixelLength outside)
 {
-    if (mAxisPainter->tickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mAxisPainter->tickLengthOut != pixels)
     {
-        mAxisPainter->tickLengthOut = outside;
+        mAxisPainter->tickLengthOut = pixels;
         mCachedMarginValid = false; // only outside tick length can change margin
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLengthOutChanged, tickLengthOut());
@@ -1270,32 +1257,17 @@ void QCPAxis::setSubTicks(bool show)
 }
 
 /*!
-  Sets the length of the subticks in pixels. \a inside is the length the subticks will reach inside
-  the plot and \a outside is the length they will reach outside the plot. If \a outside is greater
-  than zero, the tick labels and axis label will increase their distance to the axis accordingly,
-  so they won't collide with the ticks.
-
-  \see setTickLength, setSubTickLengthIn, setSubTickLengthOut
-*/
-void QCPAxis::setSubTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope;
-    setSubTickLengthIn(inside);
-    setSubTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward subticks in pixels. \a inside is the length the subticks will reach
   inside the plot.
 
   \see setSubTickLengthOut, setSubTickLength, setTickLength
 */
-void QCPAxis::setSubTickLengthIn(int inside)
+void QCPAxis::setSubTickLengthIn(QCP::PixelLength inside)
 {
-    if (mAxisPainter->subTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mAxisPainter->subTickLengthIn != pixels)
     {
-        mAxisPainter->subTickLengthIn = inside;
+        mAxisPainter->subTickLengthIn = pixels;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthInChanged, subTickLengthIn());
     }
@@ -1308,11 +1280,12 @@ void QCPAxis::setSubTickLengthIn(int inside)
 
   \see setSubTickLengthIn, setSubTickLength, setTickLength
 */
-void QCPAxis::setSubTickLengthOut(int outside)
+void QCPAxis::setSubTickLengthOut(QCP::PixelLength outside)
 {
-    if (mAxisPainter->subTickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mAxisPainter->subTickLengthOut != pixels)
     {
-        mAxisPainter->subTickLengthOut = outside;
+        mAxisPainter->subTickLengthOut = pixels;
         mCachedMarginValid = false; // only outside tick length can change margin
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthOutChanged, subTickLengthOut());
@@ -1463,11 +1436,12 @@ void QCPAxis::setLabelRenderer(QCPLabelRenderer* renderer)
 
   \see setTickLabelPadding, setPadding
 */
-void QCPAxis::setLabelPadding(int padding)
+void QCPAxis::setLabelPadding(QCP::PixelLength padding)
 {
-    if (mAxisPainter->labelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mAxisPainter->labelPadding != pixels)
     {
-        mAxisPainter->labelPadding = padding;
+        mAxisPainter->labelPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::labelPaddingChanged, labelPadding());
@@ -1484,14 +1458,15 @@ void QCPAxis::setLabelPadding(int padding)
 
   \see setLabelPadding, setTickLabelPadding
 */
-void QCPAxis::setPadding(int padding)
+void QCPAxis::setPadding(QCP::PixelLength padding)
 {
-    if (mPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mPadding != pixels)
     {
-        mPadding = padding;
+        mPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::paddingChanged, mPadding);
+        qcpEmit(this, mParentPlot, &QCPAxis::paddingChanged, QCP::PixelLength { double(mPadding) });
     }
 }
 
@@ -1503,14 +1478,15 @@ void QCPAxis::setPadding(int padding)
   offset of the other, outer axes is controlled automatically, to place them at appropriate
   positions.
 */
-void QCPAxis::setOffset(int offset)
+void QCPAxis::setOffset(QCP::PixelLength offset)
 {
-    if (offset == mAxisPainter->offset)
+    const int pixels = int(std::lround(offset.px));
+    if (pixels == mAxisPainter->offset)
         return;
     const QCPEmissionScope scope;
-    mAxisPainter->offset = offset;
+    mAxisPainter->offset = pixels;
     markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, mAxisPainter->offset);
+    qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, QCP::PixelLength { double(mAxisPainter->offset) });
 }
 
 /*!
@@ -2710,7 +2686,7 @@ void QCPAxisPainterPrivate::updateSelectionBoxes(const QPoint& origin,
 {
     int selectionTolerance = 0;
     if (mParentPlot)
-        selectionTolerance = mParentPlot->selectionTolerance();
+        selectionTolerance = mParentPlot->selectionTolerance().px;
     else
         qDebug() << Q_FUNC_INFO << "mParentPlot is null";
     int selAxisOutSize = qMax(qMax(tickLengthOut, subTickLengthOut), selectionTolerance);

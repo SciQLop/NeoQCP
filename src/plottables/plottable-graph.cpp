@@ -1555,20 +1555,19 @@ QBrush QCPGraph::fillRunBrush(const Fill& fill, bool selected) const
     return QBrush(QColor(base.red(), base.green(), base.blue(), unselected.color().alpha()));
 }
 
-void QCPGraph::setComponentErrorBars(int value, int lower, int upper, double capWidthPx,
-                                     std::optional<QPen> pen)
+void QCPGraph::setComponentErrorBars(const ErrorBars& bars)
 {
-    QCP_CHECK_OR_RETURN(isValidColumn(value) && isValidColumn(lower) && isValidColumn(upper),
+    QCP_CHECK_OR_RETURN(isValidColumn(bars.value) && isValidColumn(bars.lower) && isValidColumn(bars.upper),
                         "an error bar column is not a column of this graph");
-    QCP_CHECK_OR_RETURN(lower != upper && value != lower && value != upper,
+    QCP_CHECK_OR_RETURN(bars.lower != bars.upper && bars.value != bars.lower && bars.value != bars.upper,
                         "an error bar needs three different columns");
     // Hiding a bound signals componentVisibilityChanged: deliver it once this graph is done, so a
     // slot may delete it.
     const QCPEmissionScope scope;
-    clearComponentErrorBars(value);
-    mErrorBars.append({ value, lower, upper, std::move(pen), capWidthPx });
-    hideErrorBound(lower);
-    hideErrorBound(upper);
+    clearComponentErrorBars(bars.value);
+    mErrorBars.append(bars);
+    hideErrorBound(bars.lower);
+    hideErrorBound(bars.upper);
     decorationsChanged();
 }
 
@@ -3094,7 +3093,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
                                [this](qsizetype row) { return pointColour(mColor, row); });
     }
     const QCPScatterStyle dot(QCPScatterStyle::ssDisc, QPen(pen.color(), pen.widthF()), QBrush(pen.color()),
-                              pen.widthF() + 4.0); // stands out of the line
+                              QCP::PixelLength { pen.widthF() + 4.0 }); // stands out of the line
     context.markers(std::make_shared<const std::vector<QPointF>>(std::move(dots.points)), colours,
                     hasMarkers ? selectedMarkerStyle(comp) : dot);
 }
@@ -3494,7 +3493,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
         // log axis stop at the axis edge.
-        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx)))
+        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx.px)))
         {
             const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, begin, end));
             if (!upper)
@@ -3511,7 +3510,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
         context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
                           std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                          /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
+                          /*alongKeys=*/false, spec.capWidthPx.px, /*symbolGap=*/0.0, pen);
     }
 }
 
@@ -3649,7 +3648,7 @@ void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPLineComponent& comp
     if (!comp.scatterStyle.isNone())
     {
         QCPScatterStyle icon = comp.scatterStyle;
-        icon.setSize(qMin(icon.size(), line.length() * 0.5));
+        icon.setSize(qMin(icon.size(), QCP::PixelLength { line.length() * 0.5 }));
         icon.applyTo(painter, pen);
         icon.drawShape(painter, line.center().x(), line.center().y());
     }

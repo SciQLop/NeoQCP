@@ -27,6 +27,7 @@
 #define QCP_PLOTTABLE_BARS_H
 
 #include "../teardown.h"
+#include "../coords.h"
 #include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../drawable.h"
@@ -177,7 +178,7 @@ class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
     Q_PROPERTY(QCPBarsGroup* barsGroup READ barsGroup WRITE setBarsGroupRaw NOTIFY
                    barsGroupChanged)
     Q_PROPERTY(double baseValue READ baseValue WRITE setBaseValue NOTIFY baseValueChanged)
-    Q_PROPERTY(double stackingGap READ stackingGap WRITE setStackingGap NOTIFY stackingGapChanged)
+    Q_PROPERTY(QCP::PixelLength stackingGap READ stackingGap WRITE setStackingGap NOTIFY stackingGapChanged)
     /// \endcond
 
 public:
@@ -222,7 +223,7 @@ public:
 
     [[nodiscard]] double baseValue() const { return mBaseValue; }
 
-    [[nodiscard]] double stackingGap() const { return mStackingGap; }
+    [[nodiscard]] QCP::PixelLength stackingGap() const { return QCP::PixelLength { mStackingGap }; }
 
     [[nodiscard]] QCPBarsOps<QCPBars> barBelow() const;
 
@@ -244,7 +245,7 @@ public:
     //! A dead group handle is one misuse report and no change; a null one leaves the group.
     void setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup);
     void setBaseValue(double baseValue);
-    void setStackingGap(double pixels);
+    void setStackingGap(QCP::PixelLength pixels);
 
     // non-property methods:
     using QCPPlottable1D<QCPBarsData>::addData;
@@ -282,7 +283,7 @@ signals:
     void widthTypeChanged(QCPBars::WidthType widthType);
     void barsGroupChanged(QCPBarsGroup* barsGroup);
     void baseValueChanged(double baseValue);
-    void stackingGapChanged(double stackingGap);
+    void stackingGapChanged(QCP::PixelLength stackingGap);
 
 protected:
     // property members:
@@ -369,7 +370,7 @@ public:
     {
         return this->apply([&](T& p) { p.setBaseValue(baseValue); });
     }
-    Ret setStackingGap(double pixels)
+    Ret setStackingGap(const QCP::PixelLength& pixels)
     {
         return this->apply([&](T& p) { p.setStackingGap(pixels); });
     }

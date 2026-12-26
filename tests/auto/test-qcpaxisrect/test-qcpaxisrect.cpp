@@ -1560,11 +1560,11 @@ void TestQCPAxisRect::lineWithNoPenDrawsMarkersOnly()
   const QCPHandle<QCPGraph> markers =
       ar->line(std::vector<double> { 0, 1 }, std::vector<int> { 0, 1 },
                { .pen = QPen(Qt::NoPen),
-                 .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 5) });
+                 .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }) });
   QVERIFY(markers);
   QCOMPARE(markers->pen().style(), Qt::NoPen);
   QCOMPARE(markers->scatterStyle().shape(), QCPScatterStyle::ssDisc);
-  QCOMPARE(markers->scatterStyle().size(), 5.0);
+  QCOMPARE(markers->scatterStyle().size().px, 5.0);
   QVERIFY(markers->name().isEmpty());
 }
 
@@ -1788,22 +1788,22 @@ void TestQCPAxisRect::multiAxisMargins()
   mPlot->replot();
   int leftMarginTwoAxes = ar->margins().left();
   int bottomMarginTwoAxes = ar->margins().bottom();
-  QCOMPARE(leftMarginOneAxis*2+ar->axis(QCPAxis::atLeft, 1)->tickLengthIn(), leftMarginTwoAxes);
-  QCOMPARE(bottomMarginOneAxis*2+ar->axis(QCPAxis::atBottom, 1)->tickLengthIn(), bottomMarginTwoAxes);
+  QCOMPARE(leftMarginOneAxis*2+ar->axis(QCPAxis::atLeft, 1)->tickLengthIn().px, leftMarginTwoAxes);
+  QCOMPARE(bottomMarginOneAxis*2+ar->axis(QCPAxis::atBottom, 1)->tickLengthIn().px, bottomMarginTwoAxes);
   
   // test increasing margin when offset is added to first axis:
-  int secondAxisOffsetBefore = ar->axis(QCPAxis::atLeft, 1)->offset();
-  ar->axis(QCPAxis::atLeft, 0)->setOffset(5);
+  int secondAxisOffsetBefore = int(ar->axis(QCPAxis::atLeft, 1)->offset().px);
+  ar->axis(QCPAxis::atLeft, 0)->setOffset(QCP::PixelLength { 5 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+5, ar->margins().left());
-  QCOMPARE(secondAxisOffsetBefore+5, ar->axis(QCPAxis::atLeft, 1)->offset());
+  QCOMPARE(secondAxisOffsetBefore+5, ar->axis(QCPAxis::atLeft, 1)->offset().px);
   
   // test increasing margin when padding is added to either axis:
-  ar->axis(QCPAxis::atLeft, 0)->setOffset(0);
-  ar->axis(QCPAxis::atLeft, 0)->setPadding(10);
+  ar->axis(QCPAxis::atLeft, 0)->setOffset(QCP::PixelLength { 0 });
+  ar->axis(QCPAxis::atLeft, 0)->setPadding(QCP::PixelLength { 10 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+5, ar->margins().left()); // +5 because padding is 5 by default and thus included in leftMarginTwoAxes already
-  ar->axis(QCPAxis::atLeft, 1)->setPadding(10);
+  ar->axis(QCPAxis::atLeft, 1)->setPadding(QCP::PixelLength { 10 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+10, ar->margins().left()); // +10 because padding is 5 by default and thus included in leftMarginTwoAxes already
 }
@@ -3239,7 +3239,7 @@ void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
 
     const auto styled = ar->add<QCPGraph>(left, bottom)
                             .setLineStyle(QCPGraph::lsStepLeft)
-                            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 4));
+                            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 4 }));
     QCOMPARE(styled->lineStyle(), QCPGraph::lsStepLeft);
     QCOMPARE(styled->scatterStyle().shape(), QCPScatterStyle::ssCross);
 }
@@ -3249,11 +3249,11 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
     const auto lower = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 1, 1 })
                            .setName(QStringLiteral("lower"))
                            .setAntialiased(false)
-                           .setStackingGap(1);
+                           .setStackingGap(QCP::PixelLength { 1 });
     auto upper = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 2, 2 })
                            .setName(QStringLiteral("upper"))
                            .setAntialiased(false)
-                           .setStackingGap(1);
+                           .setStackingGap(QCP::PixelLength { 1 });
     QVERIFY(lower);
     QVERIFY(upper);
     QVERIFY2(!lower->antialiased(), "a bar chains its antialiasing off");

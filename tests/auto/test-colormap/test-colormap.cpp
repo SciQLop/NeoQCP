@@ -213,7 +213,7 @@ void TestColorMap::QCPColorMap_selectTestHitSetsDetails()
   const double result = cm->selectTest(QPointF(px, py), true, &details);
 
   QVERIFY(result > 0);
-  QCOMPARE(result, mPlot->selectionTolerance() * 0.99);
+  QCOMPARE(result, mPlot->selectionTolerance().px * 0.99);
   QVERIFY(details.canConvert<QCPDataSelection>());
   QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
 }

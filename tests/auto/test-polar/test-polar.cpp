@@ -896,7 +896,7 @@ void TestPolar::aMarkerTakesTheGraphPen()
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 45 }, QVector<double> { 0.5 });
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
     area->radialAxis()->setVisible(false);
@@ -917,7 +917,7 @@ void TestPolar::aMarkerOutsideTheRangeIsNotDrawn()
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
     graph->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssDisc, QPen(Qt::blue), QBrush(Qt::blue), 10));
+        QCPScatterStyle(QCPScatterStyle::ssDisc, QPen(Qt::blue), QBrush(Qt::blue),QCP::PixelLength { 10 }));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
     area->radialAxis()->setVisible(false);
@@ -939,11 +939,11 @@ void TestPolar::aSelectedMarkerTakesTheDecoratorStyle()
                                           QVector<double> { 0.6, 0.6, 0.6, 0.6 });
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     graph->setPen(QPen(Qt::blue, 3));
     auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
-    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     graph->setSelectionDecorator(std::move(decorator));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
@@ -975,10 +975,10 @@ void TestPolar::aLineSegmentTakesTheSelectedStyleOnlyWhenBothEndsAreSelected()
     auto graph = area->add<QCPPolarGraph>(angle, radius);
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
-    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     graph->setSelectionDecorator(std::move(decorator));
     graph->setSelection(QCPDataSelection(QCPDataRange(7, 8)));
     area->grid()->setVisible(false);
@@ -1220,7 +1220,7 @@ void TestPolar::aScatterOnlyGraphRecordsNoLine()
                                           QVector<double> { 0.5, 0.6, 0.7 });
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     graph->setBrush(QBrush(Qt::red)); // a fill without a line has nothing to fill
     settle(plot);
 
@@ -1446,7 +1446,7 @@ void TestPolar::polarAxisPartsAreClickable()
     // The angular axis is the circle: the point straight right of the centre is on its backbone.
     const QPointF onCircle = area->center() + QPointF(area->radius(), 0);
     QCOMPARE(partAt(angular, onCircle), QCPAxisBase::spAxis);
-    QCOMPARE(angular->selectTest(onCircle, false), plot.selectionTolerance() * 0.99);
+    QCOMPARE(angular->selectTest(onCircle, false), plot.selectionTolerance().px * 0.99);
 
     const QPointF angularLabel = findPart(angular, area->rect(), QCPAxisBase::spTickLabels);
     QVERIFY2(angularLabel.x() >= 0, "no angular tick label is hittable");

@@ -103,7 +103,7 @@ Use it as an invisible anchor for a label that follows the data.
 
 <a href="api/classQCPItemBracket.html">QCPItemBracket</a> embraces the span from `left` to `right`.
 When `left` is left of `right`, it opens downwards.
-`setLength()` sets how far it reaches out, in pixels.
+`setLength()` takes a `QCP::PixelLength` and sets how far it reaches out.
 Styles: `bsSquare`, `bsRound`, `bsCurly`, `bsCalligraphic` (the default).
 
 ## Shapes and lines
@@ -136,7 +136,7 @@ A circle stays a circle only if both axes zoom together.
 
 <a href="api/classQCPItemRichText.html">QCPItemRichText</a> is a `QCPItemText` that renders HTML.
 It understands the subset of HTML that `QTextDocument` does: bold, colours, sub- and superscripts, tables.
-`setCornerRadius()` rounds the box.
+`setCornerRadius()` takes a `QCP::PixelLength` and rounds the box.
 `clearHtml()` goes back to plain text.
 
 <a href="api/classQCPItemPixmap.html">QCPItemPixmap</a> draws a `QPixmap`.

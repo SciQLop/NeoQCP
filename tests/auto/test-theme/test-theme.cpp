@@ -192,7 +192,7 @@ void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
     shared->setTooltipBackground(QColor(1, 2, 3));
     shared->setTooltipBorder(QColor(4, 5, 6));
     shared->setTooltipText(QColor(7, 8, 9));
-    shared->setTooltipCornerRadius(9.0);
+    shared->setTooltipCornerRadius(QCP::PixelLength { 9.0 });
     shared->setCrosshairColor(QColor(10, 11, 12));
     shared->setBusyIndicatorSymbol(QStringLiteral("*"));
     shared->setBusyFadeAlpha(0.7);

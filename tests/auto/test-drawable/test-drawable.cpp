@@ -1721,7 +1721,7 @@ void TestDrawable::aWhiskerTipIsHittable()
     Fixture f;
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Whiskers;
-    f.plot->setSelectionTolerance(2);
+    f.plot->setSelectionTolerance(QCP::PixelLength { 2 });
     f.plot->replot();
 
     const QPointF tip(f.plot->xAxis->coordToPixel(5) - 15, f.plot->yAxis->coordToPixel(7));

@@ -156,7 +156,7 @@ void TestStatisticalBox::everyStyleSetterReRecords()
              "setWhiskerAntialiased did not remake the recording");
     QVERIFY2(reRecords([&] { box->setMedianPen(QPen(Qt::green)); }),
              "setMedianPen did not remake the recording");
-    QVERIFY2(reRecords([&] { box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 8)); }),
+    QVERIFY2(reRecords([&] { box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 8 })); }),
              "setOutlierStyle did not remake the recording");
     QVERIFY2(reRecords([&] { box->setPen(QPen(Qt::darkCyan)); }),
              "setPen did not remake the recording");
@@ -173,7 +173,7 @@ void TestStatisticalBox::anUnstyledOutlierMarkerTakesTheBoxPen()
     QCustomPlot plot;
     RecordingBox* box = makeBoxPlot(plot);
     box->setPen(QPen(Qt::red, 2));
-    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     plot.replot();
     const QPointF outlier(plot.xAxis->coordToPixel(0.8), plot.yAxis->coordToPixel(9.2));
     QVERIFY2(redPixelsNear(imageOf(plot), outlier, 6) > 0,
@@ -222,7 +222,7 @@ namespace
 int blendedIconPixels(QCustomPlot& plot, const QColor& fill)
 {
     // The export paints half a pixel off the grid: a 20 px icon puts every edge between pixels.
-    plot.legend->setIconSize(32, 20);
+    plot.legend->setIconSize(QSize(32, 20));
     // The plot's default forces antialiasing on every plottable: each layerable keeps its own here.
     plot.setAntialiasedElements(QCP::aeNone);
     plot.resize(400, 300);

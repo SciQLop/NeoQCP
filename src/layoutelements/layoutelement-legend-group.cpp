@@ -165,7 +165,7 @@ double QCPGroupLegendItem::selectTest(const QPointF& pos, bool onlySelectable, Q
         *details = detailMap;
     }
 
-    return mParentPlot->selectionTolerance() * 0.99;
+    return mParentPlot->selectionTolerance().px * 0.99;
 }
 
 void QCPGroupLegendItem::selectEvent([[maybe_unused]] QMouseEvent* event,

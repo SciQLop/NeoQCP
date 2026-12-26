@@ -146,7 +146,7 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
 
     const double lowerPx = rangePixel(raw(lowerEdge));
     const double upperPx = rangePixel(raw(upperEdge));
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
 
     const double distLower = qAbs(along - lowerPx);
     if (distLower <= tolerance && insideTheBand)

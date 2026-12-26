@@ -27,6 +27,7 @@
 #define QCP_SCATTERSTYLE_H
 
 #include "global.h"
+#include "coords.h"
 
 class QCPPainter;
 
@@ -34,7 +35,7 @@ class QCP_LIB_DECL QCPScatterStyle
 {
     Q_GADGET
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(double size READ size WRITE setSize)
+    Q_PROPERTY(QCP::PixelLength size READ size WRITE setSize)
     Q_PROPERTY(ScatterShape shape READ shape WRITE setShape)
     Q_PROPERTY(QPen pen READ pen WRITE setPen)
     Q_PROPERTY(QBrush brush READ brush WRITE setBrush)
@@ -125,16 +126,16 @@ public:
     Q_ENUM(ScatterShape)
 
     QCPScatterStyle();
-    QCPScatterStyle(ScatterShape shape, double size = 6);
-    QCPScatterStyle(ScatterShape shape, const QColor& color, double size);
-    QCPScatterStyle(ScatterShape shape, const QColor& color, const QColor& fill, double size);
-    QCPScatterStyle(ScatterShape shape, const QPen& pen, const QBrush& brush, double size);
+    QCPScatterStyle(ScatterShape shape, QCP::PixelLength size = QCP::PixelLength { 6 });
+    QCPScatterStyle(ScatterShape shape, const QColor& color, QCP::PixelLength size);
+    QCPScatterStyle(ScatterShape shape, const QColor& color, const QColor& fill, QCP::PixelLength size);
+    QCPScatterStyle(ScatterShape shape, const QPen& pen, const QBrush& brush, QCP::PixelLength size);
     QCPScatterStyle(const QPixmap& pixmap);
     QCPScatterStyle(const QPainterPath& customPath, const QPen& pen,
-                    const QBrush& brush = Qt::NoBrush, double size = 6);
+                    const QBrush& brush = Qt::NoBrush, QCP::PixelLength size = QCP::PixelLength { 6 });
 
     // getters:
-    [[nodiscard]] double size() const { return mSize; }
+    [[nodiscard]] QCP::PixelLength size() const { return QCP::PixelLength { mSize }; }
 
     [[nodiscard]] ScatterShape shape() const { return mShape; }
 
@@ -148,7 +149,7 @@ public:
 
     // setters:
     void setFromOther(const QCPScatterStyle& other, ScatterProperties properties);
-    void setSize(double size);
+    void setSize(QCP::PixelLength size);
     void setShape(ScatterShape shape);
     void setPen(const QPen& pen);
     void setBrush(const QBrush& brush);

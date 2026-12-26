@@ -90,9 +90,9 @@ void QCPSelectionDecoratorBracket::setBracketBrush(const QBrush& brush)
   the data, or the tangent direction of the current data slope, if \ref setTangentToData is
   enabled.
 */
-void QCPSelectionDecoratorBracket::setBracketWidth(int width)
+void QCPSelectionDecoratorBracket::setBracketWidth(QCP::PixelLength width)
 {
-    mBracketWidth = width;
+    mBracketWidth = width.px;
 }
 
 /*!
@@ -100,9 +100,9 @@ void QCPSelectionDecoratorBracket::setBracketWidth(int width)
   of the data, or the tangent direction of the current data slope, if \ref setTangentToData is
   enabled.
 */
-void QCPSelectionDecoratorBracket::setBracketHeight(int height)
+void QCPSelectionDecoratorBracket::setBracketHeight(QCP::PixelLength height)
 {
-    mBracketHeight = height;
+    mBracketHeight = height.px;
 }
 
 /*!

@@ -165,15 +165,15 @@ void QCPGridRhiLayer::appendTickVertices(QCPAxis* axis, QCPAxisRect* ar, QVector
         }
     };
 
-    float tickLenOut = float(axis->tickLengthOut());
-    float tickLenIn  = float(axis->tickLengthIn());
+    float tickLenOut = float(axis->tickLengthOut().px);
+    float tickLenIn  = float(axis->tickLengthIn().px);
     for (double tickVal : axis->tickVector())
         emitTickLine(tickVal, tickLenOut, tickLenIn, axis->tickPen());
 
     if (axis->subTicks())
     {
-        float subTickLenOut = float(axis->subTickLengthOut());
-        float subTickLenIn  = float(axis->subTickLengthIn());
+        float subTickLenOut = float(axis->subTickLengthOut().px);
+        float subTickLenIn  = float(axis->subTickLengthIn().px);
         for (double subTickVal : axis->subTickVector())
             emitTickLine(subTickVal, subTickLenOut, subTickLenIn, axis->subTickPen());
     }
@@ -373,10 +373,10 @@ void QCPGridRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
                 || cached.subTickColor != axis->subTickPen().color().rgba()
                 || cached.tickPenWidth != float(axis->tickPen().widthF())
                 || cached.subTickPenWidth != float(axis->subTickPen().widthF())
-                || cached.tickLengthOut != float(axis->tickLengthOut())
-                || cached.tickLengthIn != float(axis->tickLengthIn())
-                || cached.subTickLengthOut != float(axis->subTickLengthOut())
-                || cached.subTickLengthIn != float(axis->subTickLengthIn())
+                || cached.tickLengthOut != float(axis->tickLengthOut().px)
+                || cached.tickLengthIn != float(axis->tickLengthIn().px)
+                || cached.subTickLengthOut != float(axis->subTickLengthOut().px)
+                || cached.subTickLengthIn != float(axis->subTickLengthIn().px)
                 || cached.subTicksVisible != axis->subTicks()
                 || cached.axisVisible != axis->visible()
                 || cached.ticksVisible != axis->ticks()
@@ -484,10 +484,10 @@ void QCPGridRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
             cached.subTickColor = axis->subTickPen().color().rgba();
             cached.tickPenWidth = float(axis->tickPen().widthF());
             cached.subTickPenWidth = float(axis->subTickPen().widthF());
-            cached.tickLengthOut = float(axis->tickLengthOut());
-            cached.tickLengthIn = float(axis->tickLengthIn());
-            cached.subTickLengthOut = float(axis->subTickLengthOut());
-            cached.subTickLengthIn = float(axis->subTickLengthIn());
+            cached.tickLengthOut = float(axis->tickLengthOut().px);
+            cached.tickLengthIn = float(axis->tickLengthIn().px);
+            cached.subTickLengthOut = float(axis->subTickLengthOut().px);
+            cached.subTickLengthIn = float(axis->subTickLengthIn().px);
             cached.subTicksVisible = axis->subTicks();
             cached.axisVisible = axis->visible();
             cached.ticksVisible = axis->ticks();

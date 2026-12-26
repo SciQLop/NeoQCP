@@ -1151,7 +1151,7 @@ double QCPAxisBase::selectTest(const QPointF& pos, bool onlySelectable, QVariant
         return -1;
     if (details)
         details->setValue(part);
-    return mParentPlot->selectionTolerance() * 0.99;
+    return mParentPlot->selectionTolerance().px * 0.99;
 }
 
 QCP::Interaction QCPAxisBase::selectionCategory() const

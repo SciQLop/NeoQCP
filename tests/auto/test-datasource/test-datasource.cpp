@@ -719,12 +719,12 @@ void TestDataSource::multiGraphScatterStyle()
 
     QVERIFY(graph->component(0).scatterStyle.isNone());
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 8 }));
     QCOMPARE(graph->component(0).scatterStyle.shape(), QCPScatterStyle::ssCircle);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 6 }));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
@@ -737,7 +737,7 @@ void TestDataSource::multiGraphScatterSkip()
     graph->setData(std::vector<double> {1.0, 2.0, 3.0, 4.0, 5.0},
                    oneColumn({1.0, 2.0, 3.0, 4.0, 5.0}));
     graph->rescaleAxes();
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
 
     graph->setScatterSkip(2);
     QCOMPARE(graph->scatterSkip(), 2);
@@ -760,7 +760,7 @@ void TestDataSource::multiGraphLineStyleNoneWithScatter()
     graph->setLineStyle(QCPGraph::lsNone);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssPlus, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssPlus,QCP::PixelLength { 8 }));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 

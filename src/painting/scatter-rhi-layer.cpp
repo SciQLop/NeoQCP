@@ -12,7 +12,7 @@ namespace {
 // itself is compared). QCPScatterStyle::operator== is exact on both, for the property setters.
 bool sameMarker(const QCPScatterStyle& a, const QCPScatterStyle& b)
 {
-    return a.shape() == b.shape() && qFuzzyCompare(a.size(), b.size()) && a.pen() == b.pen()
+    return a.shape() == b.shape() && a.size() == b.size() && a.pen() == b.pen()
         && a.brush() == b.brush() && a.customPath() == b.customPath()
         && a.pixmap().cacheKey() == b.pixmap().cacheKey();
 }
@@ -136,7 +136,7 @@ void QCPScatterRhiLayer::addDraw(std::span<const float> xyz, const QCPScatterSty
     entry.alpha = alpha;
     entry.instanceOffset = mStagingSize / 3;
     entry.instanceCount = static_cast<int>(xyz.size()) / 3;
-    entry.halfSize = static_cast<float>(style.size() * 0.5);
+    entry.halfSize = static_cast<float>(style.size().px * 0.5);
     entry.useColorAxis = !colormapImage.isNull();
     entry.colorOffset = colorOffset;
     entry.look = lookFor(style, colormapImage);

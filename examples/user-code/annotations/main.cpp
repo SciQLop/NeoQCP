@@ -17,7 +17,7 @@ const QColor blue(31, 119, 180), grey(128, 128, 128);
 void showPanel(const QCPHandle<QCPAxisRect>& ax)
 {
     ax->line(std::array { point.x, label.x }, std::array { point.y, label.y },
-             { .pen = Qt::NoPen, .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, blue, 5) });
+             { .pen = Qt::NoPen, .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, blue,QCP::PixelLength { 5 }) });
     ax->setFrame({ .ticks = false, .grid = false });
     ax->xAxis()->setRange(0, 1);
     ax->yAxis()->setRange(0, 1.25);

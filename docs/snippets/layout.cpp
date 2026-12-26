@@ -130,7 +130,7 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
         = bottomRow->addElement(0, 1, std::make_unique<QCPAxisRect>(customPlot))
               .as<QCPAxisRect>();
     customPlot->plotLayout()->setRowStretchFactor(0, 2); // top row twice as tall
-    bottomRow->setColumnSpacing(10);
+    bottomRow->setColumnSpacing(QCP::PixelLength { 10 });
 
     auto plotIn = [customPlot](QCPAxisRect* rect, double frequency, const QColor& color)
     {

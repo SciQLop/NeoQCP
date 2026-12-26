@@ -3883,7 +3883,7 @@ void TestGraph::aSelectedRangeIsDrawnAtItsKeys()
     mg->setLineStyle(style);
     mg->setComponentPens({ QPen(Qt::red, 3) });
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 4 }));
     if (coloured)
         mg->setColorValues(std::vector<double>(std::size_t(rows), 1.0));
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(first, last)));
@@ -4597,7 +4597,7 @@ void TestGraph::legendIconDrawsScatterMarkers()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, Qt::black, 6));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, Qt::black,QCP::PixelLength { 6 }));
     QImage icon(40, 20, QImage::Format_ARGB32);
     icon.fill(Qt::white);
     {
@@ -5716,7 +5716,7 @@ static QCPGraph* errorBarGraph(QCustomPlot* plot, int n, double spacing)
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
     mg->setComponentLineStyle(1, QCPGraph::lsNone);
     mg->setComponentLineStyle(2, QCPGraph::lsNone);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     return mg;
 }
 
@@ -5744,7 +5744,7 @@ void TestGraph::verticalKeyErrorBarsRunAlongTheValue()
     mg->setComponentColors({ Qt::red, Qt::red, Qt::red });
     for (int c = 0; c < 3; ++c)
         mg->setComponentLineStyle(c, QCPGraph::lsNone);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mPlot->yAxis->setRange(-0.5, 4.5);
     mPlot->xAxis->setRange(0, 10);
     const QImage img = renderOf(mPlot);
@@ -5886,7 +5886,7 @@ void TestGraph::anEmptySourceKeepsFillsAndErrorBars()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentFill(2, 0.0);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>{{}});
     QCOMPARE(mg->componentCount(), 3);
     mg->setDataSource(std::shared_ptr<QCPDataSource>());
@@ -5963,7 +5963,7 @@ void TestGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
     mg->setComponentFill(4, 0.0);
-    mg->setComponentErrorBars(0, 3, 4);
+    mg->setComponentErrorBars({ .value = 0, .lower = 3, .upper = 4 });
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 2}, {3, 4}});
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(5, {1, 2}));
     QVERIFY(!mg->componentFill(4).has_value());
@@ -5974,7 +5974,7 @@ void TestGraph::keptComponentsStayEditableDuringAnEmptyWindow()
 {
     auto* mg = threeColumnGraph(mPlot);
     QVERIFY(commitEmptyWindow(mPlot, mg));
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     MisuseScope misuse;
     mg->setComponentFill(3, 0.0); // no such column: refused
     QCOMPARE(MisuseScope::count(), std::size_t(1));
@@ -5985,11 +5985,11 @@ void TestGraph::errorBarsRejectBadColumns()
 {
     auto* mg = threeColumnGraph(mPlot);
     MisuseScope misuse;
-    mg->setComponentErrorBars(0, 1, 1); // two edges on one column: refused
-    mg->setComponentErrorBars(0, 0, 2); // the line on an error column: refused
-    mg->setComponentErrorBars(0, 1, 5); // no such column: refused
-    mg->setComponentErrorBars(5, 1, 2); // the line on a missing column: refused
-    mg->setComponentErrorBars(0, 5, 2); // an edge on a missing column: refused
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 1 }); // two edges on one column: refused
+    mg->setComponentErrorBars({ .value = 0, .lower = 0, .upper = 2 }); // the line on an error column: refused
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 5 }); // no such column: refused
+    mg->setComponentErrorBars({ .value = 5, .lower = 1, .upper = 2 }); // the line on a missing column: refused
+    mg->setComponentErrorBars({ .value = 0, .lower = 5, .upper = 2 }); // an edge on a missing column: refused
     QCOMPARE(MisuseScope::count(), std::size_t(5));
     QVERIFY(!mg->componentErrorBars(0).has_value());
     QVERIFY(!mg->componentErrorBars(5).has_value());
@@ -6003,7 +6003,7 @@ void TestGraph::capWidthChangeShowsOnTheNextFrame()
     renderOf(mPlot); // lays the axis rect out: pixel coordinates are meaningless before
     const QPoint capEdge(int(mPlot->xAxis->coordToPixel(2)) + 8, int(mPlot->yAxis->coordToPixel(7)));
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(capEdge)));
-    mg->setComponentErrorBars(0, 1, 2, 20);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } });
     QVERIFY(redNear(renderOf(mPlot), capEdge));
 }
 
@@ -6012,7 +6012,7 @@ void TestGraph::errorBarsAreDrawnOnTheGpuPath()
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
     auto* sparse = errorBarGraph(mPlot, 5, 1.0);
-    sparse->setComponentErrorBars(0, 1, 2, 20); // wide caps: a clear target at the top edge
+    sparse->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } }); // wide caps: a clear target at the top edge
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -6037,7 +6037,7 @@ void TestGraph::errorBarsAreDrawnOnTheGpuPath()
 void TestGraph::errorBarsHideTheirBoundsFromTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
 
@@ -6046,7 +6046,7 @@ void TestGraph::legendIconOfErrorBarsHasABarGlyph()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::red, Qt::red});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -6059,7 +6059,7 @@ void TestGraph::legendIconOfErrorBarsHasABarGlyph()
 void TestGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 1}, {0, 0}, {2, 2}});
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
@@ -6145,14 +6145,14 @@ void TestGraph::settingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
 void TestGraph::clearingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     settleAndPan(mPlot);
     mg->clearComponentErrorBars(0);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
@@ -6162,8 +6162,8 @@ void TestGraph::errorBarsOfDifferentColumnsCoexist()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(6, {1, 2}));
-    mg->setComponentErrorBars(0, 1, 2);
-    mg->setComponentErrorBars(3, 4, 5);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
+    mg->setComponentErrorBars({ .value = 3, .lower = 4, .upper = 5 });
     QVERIFY(mg->componentErrorBars(0).has_value());
     QVERIFY(mg->componentErrorBars(3).has_value());
     mg->clearComponentErrorBars(0);
@@ -6174,15 +6174,15 @@ void TestGraph::errorBarsOfDifferentColumnsCoexist()
 void TestGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars(0, 1, 2, 6);
-    mg->setComponentErrorBars(0, 1, 2, 20);
-    QCOMPARE(mg->componentErrorBars(0)->capWidthPx, 20.0);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } });
+    QCOMPARE(mg->componentErrorBars(0)->capWidthPx.px, 20.0);
 }
 
 void TestGraph::clearedErrorBoundsComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
     QCOMPARE(mg->legendComponents(), QVector<int>({0}));
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1, 2}));
@@ -6192,7 +6192,7 @@ void TestGraph::aBoundTheUserHidFromTheLegendStaysHidden()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
-    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
@@ -6202,15 +6202,15 @@ void TestGraph::replacedErrorBoundsComeBackToTheLegend()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{1, 2}, {0, 1}, {2, 3}, {3, 4}});
-    mg->setComponentErrorBars(0, 1, 2, 6);
-    mg->setComponentErrorBars(0, 1, 3, 6);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .capWidthPx = QCP::PixelLength { 6 } });
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
 
 void TestGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{1, 2}, {0, 1}});
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1}));
 }
@@ -6290,7 +6290,7 @@ void TestGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
-    mg->setComponentErrorBars(0, 1, 3, 6, QPen(Qt::red, 3));
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .pen = QPen(Qt::red, 3), .capWidthPx = QCP::PixelLength { 6 } });
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 1.5))));
 }
 
@@ -6566,7 +6566,7 @@ void TestGraph::errorBarsOnResampledDataAreABand()
     for (int c = 0; c < 3; ++c)
         mg->setComponentLineStyle(c, QCPGraph::lsNone);
     mg->setComponentPens({ QPen(Qt::red, 2), QPen(Qt::red, 2), QPen(Qt::red, 2) });
-    mg->setComponentErrorBars(0, 1, 2, 0.0); // no cap: any spacing would fit as bars
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 0.0 } }); // no cap: any spacing would fit as bars
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -6616,7 +6616,7 @@ static QImage legendIconOfErrorBars(QCustomPlot* plot, const QPen& barPen)
     auto* mg = threeColumnGraph(plot);
     mg->setComponentPens({QPen(Qt::blue), QPen(Qt::blue), QPen(Qt::blue)});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentErrorBars(0, 1, 2, 6, barPen);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = barPen, .capWidthPx = QCP::PixelLength { 6 } });
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -6670,7 +6670,7 @@ const std::vector<SetterCase>& setterCases()
 {
     // Distinct keys and values, and a visible zero baseline, so every style change shows.
     const auto markersOn = [](QCPGraph* mg) {
-        mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 7));
+        mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 7 }));
     };
     static const std::vector<SetterCase> cases = {
         { QStringLiteral("setPen"), {}, [](QCPGraph* mg) { mg->setPen(QPen(Qt::darkGreen, 4)); } },
@@ -6679,7 +6679,7 @@ const std::vector<SetterCase>& setterCases()
         { QStringLiteral("setLineStyle"), {},
           [](QCPGraph* mg) { mg->setLineStyle(QCPGraph::lsStepLeft); } },
         { QStringLiteral("setScatterStyle"), {},
-          [](QCPGraph* mg) { mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 9)); } },
+          [](QCPGraph* mg) { mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 })); } },
         { QStringLiteral("setScatterSkip"), markersOn,
           [](QCPGraph* mg) { mg->setScatterSkip(1); } },
         { QStringLiteral("setColorValues"), {},
@@ -6856,7 +6856,7 @@ void TestGraph::setBrushBeforeDataFillsTheNewComponents()
 // And for the marker style, which lives on each component too.
 void TestGraph::setScatterStyleBeforeDataReachesTheNewComponents()
 {
-    const QCPScatterStyle markers(QCPScatterStyle::ssDisc, 9);
+    const QCPScatterStyle markers(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 });
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setScatterStyle(markers);
     setTwoLines(mg);
@@ -6865,7 +6865,7 @@ void TestGraph::setScatterStyleBeforeDataReachesTheNewComponents()
     for (int i = 0; i < mg->componentCount(); ++i)
     {
         QCOMPARE(mg->component(i).scatterStyle.shape(), markers.shape());
-        QCOMPARE(mg->component(i).scatterStyle.size(), markers.size());
+        QCOMPARE(mg->component(i).scatterStyle.size().px, markers.size().px);
     }
     frameGraph(mPlot);
     QVERIFY2(renderOf(mPlot) != plainTwoLines(), "the new components were left without markers");
@@ -7486,7 +7486,7 @@ void TestGraph::errorBarsAreOneCommand()
 void TestGraph::denseErrorBarsAreABand()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
-    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     renderOf(mPlot);
@@ -7516,7 +7516,7 @@ void TestGraph::legendIconMarkerTakesTheComponentPen()
     mg->setData(std::vector<double> { 0, 1 }, std::vector<std::vector<double>> { { 0, 1 } });
     mg->setComponentPens({ QPen(Qt::red, 2) });
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     QImage image(40, 20, QImage::Format_ARGB32);
     image.fill(Qt::white);
     QCPPainter painter(&image);
@@ -7621,8 +7621,8 @@ void TestGraph::theBracketDecoratorDraws()
     auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(QColor(220, 0, 220), 3));
-    bracket->setBracketWidth(10);
-    bracket->setBracketHeight(40);
+    bracket->setBracketWidth(QCP::PixelLength { 10 });
+    bracket->setBracketHeight(QCP::PixelLength { 40 });
     mg->setSelectionDecorator(std::move(bracket));
     mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
 
@@ -7709,7 +7709,7 @@ void TestGraph::aClickedRowIsDrawnSelected()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     mg->setLineStyle(style);
     if (hasMarkers)
-        mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+        mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     const double pixel = rows > 6 ? mPlot->xAxis->range().size() / mPlot->axisRect()->width() : 0.0;
     QList<int> clicks { 0, 3, 2 * rows / 3, rows - 1 };
     for (int row = rows / 2; row < std::min(rows, rows / 2 + 60); ++row) // every place in a bin
@@ -7860,7 +7860,7 @@ void TestGraph::selectedRowsBetweenTheDrawnMarkersAreDrawn()
 {
     auto* mg = smallGraph(mPlot, { 0, 1, 2, 3, 4, 5 }, { 1, 1, 1, 1, 1, 1 });
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     mg->setScatterSkip(2); // rows 0 and 3
     mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
     QImage image = renderOf(mPlot);
@@ -7886,7 +7886,7 @@ void TestGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->viewData(std::span<const double>(keys), std::vector { std::span<const double>(values) }, qcp::unowned);
     mg->setSelectable(QCP::stMultipleDataRanges);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
     mPlot->xAxis->setRange(0, rows);
     mPlot->yAxis->setRange(0, 1.1);
@@ -8251,12 +8251,12 @@ void TestGraph::theTwoXPropertiesAnswer()
     QCOMPARE(mg->property("scatterSkip").toInt(), 3);
     QVERIFY(mg->setProperty("adaptiveSampling", false));
     QCOMPARE(mg->property("adaptiveSampling").toBool(), false);
-    const QCPScatterStyle disc(QCPScatterStyle::ssDisc, 7);
+    const QCPScatterStyle disc(QCPScatterStyle::ssDisc,QCP::PixelLength { 7 });
     QVERIFY(mg->setProperty("scatterStyle", QVariant::fromValue(disc)));
     QCOMPARE(mg->property("scatterStyle").value<QCPScatterStyle>().shape(), QCPScatterStyle::ssDisc);
-    QCOMPARE(mg->property("scatterStyle").value<QCPScatterStyle>().size(), 7.0);
+    QCOMPARE(mg->property("scatterStyle").value<QCPScatterStyle>().size().px, 7.0);
     QCOMPARE(mg->scatterStyle().shape(), QCPScatterStyle::ssDisc);
-    QCOMPARE(mg->scatterStyle().size(), 7.0);
+    QCOMPARE(mg->scatterStyle().size().px, 7.0);
     mg->setComponentScatterStyle(1, QCPScatterStyle(QCPScatterStyle::ssCross));
     QCOMPARE(mg->scatterStyle().shape(), QCPScatterStyle::ssDisc); // component 0's
     auto* empty = mPlot->add<QCPGraph>().get();

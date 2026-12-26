@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "layoutelement-legend.h"
+#include <cmath>
 
 #include <QScopedValueRollback>
 #include <algorithm>
@@ -240,7 +241,7 @@ double QCPLegendItem::selectTest(const QPointF& pos, bool onlySelectable,
         return -1;
 
     if (mRect.contains(pos.toPoint()))
-        return mParentPlot->selectionTolerance() * 0.99;
+        return mParentPlot->selectionTolerance().px * 0.99;
     else
         return -1;
 }
@@ -347,7 +348,7 @@ QSize QCPLegendItem::legendIconSize() const
 int QCPLegendItem::legendIconTextPadding() const
 {
     const QCPLegend* owner = legend();
-    return owner ? owner->iconTextPadding() : 0;
+    return owner ? int(std::lround(owner->iconTextPadding().px)) : 0;
 }
 
 QPen QCPLegendItem::legendIconBorderPen() const
@@ -647,13 +648,13 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
     setFillOrder(QCPLayoutGrid::foRowsFirst);
     setWrap(0);
 
-    setRowSpacing(3);
-    setColumnSpacing(8);
+    setRowSpacing(QCP::PixelLength { 3 });
+    setColumnSpacing(QCP::PixelLength { 8 });
     setMargins(QMargins(7, 5, 7, 4));
     setAntialiased(false);
-    setIconSize(32, 18);
+    setIconSize(QSize(32, 18));
 
-    setIconTextPadding(7);
+    setIconTextPadding(QCP::PixelLength { 7 });
 
     setSelectableParts(spLegendBox | spItems);
     setSelectedParts(spNone);
@@ -787,24 +788,18 @@ void QCPLegend::setIconSize(const QSize& size)
     qcpEmit(this, mParentPlot, &QCPLegend::iconSizeChanged, iconSize());
 }
 
-/*! \overload
- */
-void QCPLegend::setIconSize(int width, int height)
-{
-    setIconSize(QSize(width, height));
-}
-
 /*!
   Sets the horizontal space in pixels between the legend icon and the text next to it.
   Legend items that draw an icon (e.g. a visual representation of the graph) and text (e.g. the
   name of the graph) will use this space by default.
 */
-void QCPLegend::setIconTextPadding(int padding)
+void QCPLegend::setIconTextPadding(QCP::PixelLength padding)
 {
-    if (padding == mIconTextPadding)
+    const int rounded = int(std::lround(padding.px));
+    if (rounded == mIconTextPadding)
         return;
     update();
-    mIconTextPadding = padding;
+    mIconTextPadding = rounded;
     qcpEmit(this, mParentPlot, &QCPLegend::iconTextPaddingChanged, iconTextPadding());
 }
 
@@ -1509,7 +1504,7 @@ double QCPLegend::selectTest(const QPointF& pos, bool onlySelectable, QVariant* 
     {
         if (details)
             details->setValue(spLegendBox);
-        return mParentPlot->selectionTolerance() * 0.99;
+        return mParentPlot->selectionTolerance().px * 0.99;
     }
     return -1;
 }

@@ -82,7 +82,7 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             auto* graph = key->axisRect()->add<QCPGraph>(key, value).get();
             graph->setLineStyle(QCPGraph::lsNone);
             graph->setPen(QPen(Qt::blue, 0));
-            graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             graph->setData(sampleKeys(),
                            logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                                     : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
@@ -90,7 +90,7 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
             bars->setErrorType(type);
             bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });
-            bars->setWhiskerWidth(6);
+            bars->setWhiskerWidth(QCP::PixelLength { 6 });
             bars->setPen(QPen(QColor(200, 30, 30)));
             if (selected)
             {
@@ -293,7 +293,7 @@ QImage itemScene(const char* kind)
                 auto bracket = plot.add<QCPItemBracket>();
                 bracket->left->set(QCP::Data { 1.0, 0.75 });
                 bracket->right->set(QCP::Data { 5.0, 0.25 });
-                bracket->setLength(30);
+                bracket->setLength(QCP::PixelLength { 30 });
                 bracket->setPen(QPen(Qt::black, 2));
             }
             else if (name == QLatin1String("rect"))
@@ -336,7 +336,7 @@ QImage itemScene(const char* kind)
                 tracer->setGraph(QCPHandle<QCPGraph>(graph));
                 tracer->setGraphKey(3.2);
                 tracer->setStyle(QCPItemTracer::tsCircle);
-                tracer->setSize(9);
+                tracer->setSize(QCP::PixelLength { 9 });
                 tracer->setPen(QPen(Qt::red, 2));
             }
         });
@@ -623,14 +623,14 @@ QImage userSystemMultiGraphScene()
             graph->setComponentLineStyle(0, QCPGraph::lsStepLeft);
             graph->setComponentLineStyle(1, QCPGraph::lsLine);
             graph->setComponentLineStyle(4, QCPGraph::lsNone);
-            graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             graph->setComponentVisible(2, false);
             graph->setComponentVisible(3, false);
             graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
             QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
                                 .secondComponent = 0 }));
-            graph->setComponentErrorBars(1, 2, 3, 6.0);
+            graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidthPx = QCP::PixelLength { 6.0 } });
             graph->setColorValues(std::vector<double> { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 });
             graph->setName(QStringLiteral("multi"));
         });
@@ -679,7 +679,7 @@ QImage userSystemSkewScene()
 
             auto* dots = key->axisRect()->add<QCPGraph>(key, value).get();
             dots->setLineStyle(QCPGraph::lsNone);
-            dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             dots->setData(QVector<double> { 2, 4, 6, 8 }, QVector<double> { 8, 9, 6, 8 });
             dots->setPen(QPen(QColor(120, 60, 160), 2));
             dots->setName(QStringLiteral("dots"));
@@ -1821,11 +1821,11 @@ void TestReferenceM4e::fillBetweenTarget()
                   const auto upperLine = rect->line(
                       keys, upper,
                       { .pen = QPen(first, 1.5, Qt::DashLine),
-                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, first, 7) });
+                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, first,QCP::PixelLength { 7 }) });
                   const auto lowerLine = rect->line(
                       keys, lower,
                       { .pen = QPen(second, 1.5, Qt::DashLine),
-                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, second, 7) });
+                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, second,QCP::PixelLength { 7 }) });
                   QVERIFY(rect->fillBetween(upperLine, lowerLine,
                                     { .brush = QColor(44, 160, 44, 76),
                                       .belowBrush = QColor(214, 39, 40, 76) }));
@@ -1883,7 +1883,7 @@ void TestReferenceM4e::annotationsTarget()
                       ax->line(std::array { point.x, label.x }, std::array { point.y, label.y },
                                { .pen = Qt::NoPen,
                                  .scatterStyle
-                                 = QCPScatterStyle(QCPScatterStyle::ssDisc, blue, 5) });
+                                 = QCPScatterStyle(QCPScatterStyle::ssDisc, blue,QCP::PixelLength { 5 }) });
                       ax->xAxis()->setRange(0, 1);
                       ax->yAxis()->setRange(0, 1.25);
                       for (const auto& axis : ax->axes())

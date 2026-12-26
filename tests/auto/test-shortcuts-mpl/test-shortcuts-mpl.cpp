@@ -73,7 +73,7 @@ void TestShortcutsMpl::errorbarRunsBetweenValueAndErrorBounds()
     const QCPHandle<QCPGraph> graph = rect->errorbar(std::vector<double> { 1, 2 },
                                                      std::vector<double> { 10, 20 },
                                                      std::vector<double> { 1, 2 },
-                                                     { .pen = QPen(Qt::red), .capWidth = 4 });
+                                                     { .pen = QPen(Qt::red), .capWidth = QCP::PixelLength { 4 } });
     QVERIFY(graph);
     QCOMPARE(graph->componentValueAt(1, 0), 9.0);
     QCOMPARE(graph->componentValueAt(2, 1), 22.0);
@@ -81,7 +81,7 @@ void TestShortcutsMpl::errorbarRunsBetweenValueAndErrorBounds()
     QVERIFY(bars.has_value());
     QCOMPARE(bars->lower, 1);
     QCOMPARE(bars->upper, 2);
-    QCOMPARE(bars->capWidthPx, 4.0);
+    QCOMPARE(bars->capWidthPx.px, 4.0);
 }
 
 void TestShortcutsMpl::errorbarDrawsTheLineThroughTheValues()
@@ -453,13 +453,13 @@ void TestShortcutsMpl::tracerFollowsItsGraphAtAKey()
                                                  std::vector<double> { 4, 5, 6 });
     const QCPHandle<QCPItemTracer> tracer = rect->tracer(graph, 2.0,
                                                          { .style = QCPItemTracer::tsCircle,
-                                                           .size = 9, .pen = QPen(Qt::red) });
+                                                           .size = QCP::PixelLength { 9 }, .pen = QPen(Qt::red) });
     QVERIFY(tracer);
     QCOMPARE(tracer->clipAxisRect(), rect);
     QCOMPARE(tracer->graph(), graph.get());
     QCOMPARE(tracer->graphKey(), 2.0);
     QCOMPARE(tracer->style(), QCPItemTracer::tsCircle);
-    QCOMPARE(tracer->size(), 9.0);
+    QCOMPARE(tracer->size().px, 9.0);
     QCOMPARE(tracer->pen().color(), QColor(Qt::red));
 }
 
@@ -493,7 +493,7 @@ void TestShortcutsMpl::tracerWithoutOptionsTakesTheItemDefaults()
     QCOMPARE(tracer->graph(), graph.get());
     QCOMPARE(tracer->graphKey(), 1.5);
     QCOMPARE(tracer->style(), QCPItemTracer::tsCrosshair);
-    QCOMPARE(tracer->size(), 6.0);
+    QCOMPARE(tracer->size().px, 6.0);
 }
 
 void TestShortcutsMpl::aDeadAxisHandleIsRefusedWithOneReport()

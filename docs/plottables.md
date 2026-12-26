@@ -72,7 +72,7 @@ Chain it to stack as many series as you need.
 
 - Stacked series must have the same keys and be on the same axes.
 - Positive values stack upwards, negative values downwards, each from the base value.
-- `setStackingGap()` leaves a gap between stacked bars, 1 pixel by default.
+- `setStackingGap()` leaves a gap between stacked bars, `1_px` by default; it takes a `QCP::PixelLength`.
 - `moveAbove(nullptr)` takes a series out of its stack.
 
 Reference: <a href="api/classQCPBars.html">QCPBars</a>, <a href="api/classQCPBarsGroup.html">QCPBarsGroup</a>.
@@ -125,8 +125,8 @@ Both must be in the same plot: when either one is taken out with `take()`, the e
 - `setErrorType(etValueError)`, the default, draws errors along the value axis. `etKeyError` draws them along the key axis. For both, use two `QCPErrorBars`.
 - `addData()` appends errors, for the points that were appended. `removeFirst(n)` drops the errors of the first `n` points, when a rolling window dropped the points.
 - `viewData(errorMinus, errorPlus, keeper)` reads your own arrays without a copy.
-- `setWhiskerWidth()` sets the width of the end caps in pixels, 9 by default.
-- `setSymbolGap()` leaves a gap around the data point, 10 pixels by default, so the bar does not cross the marker.
+- `setWhiskerWidth()` sets the width of the end caps as a `QCP::PixelLength`, `9_px` by default.
+- `setSymbolGap()` leaves a gap around the data point as a `QCP::PixelLength`, `10_px` by default, so the bar does not cross the marker.
 - `rescaleAxes()` takes the error bars into account.
 
 A `QCPGraph` draws its own error bars from two bound columns, and turns them into a band when the points are dense. See {doc}`graphs`.
@@ -150,7 +150,7 @@ You compute these numbers yourself; the plottable only draws them.
 
 - `addData(key, min, q1, median, q3, max, outliers)` adds one box. The outliers are optional.
 - `setData()` takes six vectors, for boxes without outliers.
-- `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps, 0.2 by default.
+- `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps in key units, 0.2 by default.
 - `setMedianPen()`, `setWhiskerPen()` and `setWhiskerBarPen()` style the median, the whisker lines and the end caps.
 - `setOutlierStyle()` takes a scatter style. The default is a blue circle.
 

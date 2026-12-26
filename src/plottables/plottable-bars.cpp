@@ -767,13 +767,13 @@ void QCPBars::setBaseValue(double baseValue)
   allows specifying a distance in \a pixels, by which the drawn bar rectangles will be separated by
   the bars below it.
 */
-void QCPBars::setStackingGap(double pixels)
+void QCPBars::setStackingGap(QCP::PixelLength pixels)
 {
     const QCPEmissionScope scope;
-    if (mStackingGap == pixels)
+    if (mStackingGap == pixels.px)
         return;
     update();
-    mStackingGap = pixels;
+    mStackingGap = pixels.px;
     qcpEmit(this, mParentPlot, &QCPBars::stackingGapChanged, stackingGap());
 }
 
@@ -953,7 +953,7 @@ std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
         {
             if (details)
                 details->setValue(QCPDataSelection(QCPDataRange(i, i + 1)));
-            return mParentPlot->selectionTolerance() * 0.99;
+            return mParentPlot->selectionTolerance().px * 0.99;
         }
     }
     return std::nullopt;

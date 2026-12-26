@@ -145,7 +145,7 @@ def test_scatter_properties_flags_copy_named_parts():
     src.setSize(7.0)
     dst = NeoQCP.QCPScatterStyle()
     dst.setFromOther(src, size)
-    assert dst.size() == 7.0
+    assert dst.size().px == 7.0
 
 
 def test_refresh_priority_and_layer_insert_mode(qapp):

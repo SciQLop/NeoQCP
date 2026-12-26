@@ -1027,7 +1027,7 @@ struct CommandExtent
             else if constexpr (std::is_same_v<T, MarkersCmd>)
             {
                 extent.box = qcpDataBox(*cmd.points, frame.transform);
-                extent.pad = cmd.style->size() + 1.0;
+                extent.pad = cmd.style->size().px + 1.0;
                 extent.cullable = true;
             }
             else if constexpr (std::is_same_v<T, TextCmd>)

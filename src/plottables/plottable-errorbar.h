@@ -27,6 +27,7 @@
 #define QCP_PLOTTABLE_ERRORBAR_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../axis/range.h"
 #include "../datasource/held-rows.h"
 #include "../global.h"
@@ -58,8 +59,8 @@ class QCP_LIB_DECL QCPErrorBars : public QCPPlottable, public QCPPlottableInterf
                    dataPlottableChanged)
     Q_PROPERTY(ErrorType errorType READ errorType WRITE setErrorType NOTIFY errorTypeChanged)
     Q_PROPERTY(
-        double whiskerWidth READ whiskerWidth WRITE setWhiskerWidth NOTIFY whiskerWidthChanged)
-    Q_PROPERTY(double symbolGap READ symbolGap WRITE setSymbolGap NOTIFY symbolGapChanged)
+        QCP::PixelLength whiskerWidth READ whiskerWidth WRITE setWhiskerWidth NOTIFY whiskerWidthChanged)
+    Q_PROPERTY(QCP::PixelLength symbolGap READ symbolGap WRITE setSymbolGap NOTIFY symbolGapChanged)
     /// \endcond
 
 public:
@@ -112,9 +113,9 @@ public:
 
     [[nodiscard]] ErrorType errorType() const { return mErrorType; }
 
-    [[nodiscard]] double whiskerWidth() const { return mWhiskerWidth; }
+    [[nodiscard]] QCP::PixelLength whiskerWidth() const { return QCP::PixelLength { mWhiskerWidth }; }
 
-    [[nodiscard]] double symbolGap() const { return mSymbolGap; }
+    [[nodiscard]] QCP::PixelLength symbolGap() const { return QCP::PixelLength { mSymbolGap }; }
 
     // setters:
     void setData(const QVector<double>& error);
@@ -149,8 +150,8 @@ public:
     }
     void setDataPlottable(const QCPHandle<QCPPlottable>& plottable);
     void setErrorType(ErrorType type);
-    void setWhiskerWidth(double pixels);
-    void setSymbolGap(double pixels);
+    void setWhiskerWidth(QCP::PixelLength pixels);
+    void setSymbolGap(QCP::PixelLength pixels);
 
     // non-property methods:
     void addData(const QVector<double>& error);
@@ -198,8 +199,8 @@ public:
 signals:
     void dataPlottableChanged(QCPPlottable* dataPlottable);
     void errorTypeChanged(QCPErrorBars::ErrorType errorType);
-    void whiskerWidthChanged(double whiskerWidth);
-    void symbolGapChanged(double symbolGap);
+    void whiskerWidthChanged(QCP::PixelLength whiskerWidth);
+    void symbolGapChanged(QCP::PixelLength symbolGap);
 
 protected:
     virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
@@ -304,12 +305,12 @@ public:
         return this->apply([&](T& o) { o.setErrorType(type); });
     }
 
-    Ret setWhiskerWidth(double pixels)
+    Ret setWhiskerWidth(const QCP::PixelLength& pixels)
     {
         return this->apply([&](T& o) { o.setWhiskerWidth(pixels); });
     }
 
-    Ret setSymbolGap(double pixels)
+    Ret setSymbolGap(const QCP::PixelLength& pixels)
     {
         return this->apply([&](T& o) { o.setSymbolGap(pixels); });
     }
