@@ -209,7 +209,7 @@ QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
     if (how == QLatin1String("savePng"))
     {
         const QString file = dir + QStringLiteral("/plot.png");
-        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
+        return plot.savePng(file, QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     }
     if (how == QLatin1String("toPainter"))
     {
@@ -220,7 +220,7 @@ QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
         painter.end();
         return pixmap.toImage();
     }
-    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"),QCPExportOptions { .size = QSize(400, 300) });
+    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"), QCPExportOptions { .size = QSize(400, 300) });
     return { }; // the caller checks the file
 }
 
@@ -2457,7 +2457,7 @@ void TestRepaint::exportUsesTheIndex()
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")),QCPExportOptions { .size = QSize(800, 600), .scale = 2.0 }));
+    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")), QCPExportOptions { .size = QSize(800, 600), .scale = 2.0 }));
 
     // The export leaves its own layout in place until the next screen frame (pre-existing), so the
     // screen redraws once before the user can click: the export must not have poisoned the cache.
@@ -4494,7 +4494,7 @@ void TestRepaint::vectorExportKeepsSharpCells()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.path() + QStringLiteral("/plot.pdf");
-    QVERIFY(plot->savePdf(path,QCPExportOptions { .size = QSize(400, 300) }));
+    QVERIFY(plot->savePdf(path, QCPExportOptions { .size = QSize(400, 300) }));
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(embeddedImageWidths(file.readAll()), QVector<int> { 6 });
@@ -4553,7 +4553,7 @@ void TestRepaint::busyFadeCoversTheGpuCommandsInAnExport()
     const auto exportImage = [&](const QString& name)
     {
         const QString file = dir.filePath(name);
-        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
+        return plot.savePng(file, QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     };
     const QImage solid = exportImage(QStringLiteral("solid.png"));
 

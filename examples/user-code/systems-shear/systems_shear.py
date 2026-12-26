@@ -109,6 +109,6 @@ if __name__ == "__main__":
             sys.exit(2)
         plot.replot()
         png = sys.argv[index + 1]
-        sys.exit(0 if plot.savePng(png,QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
+        sys.exit(0 if plot.savePng(png, QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
     plot.show()
     app.exec()
