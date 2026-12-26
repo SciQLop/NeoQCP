@@ -1005,16 +1005,6 @@ void QCPItemPosition::assignCoords(double key, double value)
     mValue = value;
 }
 
-/*! \overload
-
-  Sets the coordinates as a QPointF \a pos where pos.x has the meaning of \a key and pos.y the
-  meaning of \a value of the \ref setCoords(double key, double value) method.
-*/
-void QCPItemPosition::setCoords(const QPointF& pos)
-{
-    writeCoords(pos.x(), pos.y()); // the (double, double) overload decides whether anything changed
-}
-
 // simplify: both ask goingAwayWithArea per call, which builds the area handle and walks one
 // dynamic_cast; a position is asked once or twice per draw, which is cheap at the sizes a plot
 // draws. A per-frame cache is the upgrade path if a profile ever shows it.
@@ -1074,6 +1064,7 @@ QPointF QCPItemPosition::resolvePixel() const
             = mSystem ? mSystem->transform() : QCPTransform(keyAxis, valueAxis);
         frame.ratio = mArea ? mArea->ratioTransform() : QCPRatioTransform();
         frame.clip = mArea ? QRectF(mArea->rect()) : QRectF();
+        frame.viewport = mParentPlot ? QRectF(mParentPlot->viewport()) : QRectF();
         // A pixel read never reports: a type transition asks before the position has landed.
         return qcpResolvePosition(frame, asPosition(), false);
     }
@@ -1217,18 +1208,17 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 }
 
 /*!
-  Sets the apparent pixel position. This works no matter what type (\ref setType) this
-  QCPItemPosition is or what parent-child situation it is in, as coordinates are transformed
-  appropriately, to make the position finally appear at the specified pixel values.
+  Moves the position to \a pixelPosition, keeping its space and its type: coordinates are transformed
+  appropriately to make the position finally appear at those pixel values. This works no matter
+  what type (\ref setType) the position is or what parent-child situation it is in.
 
-  Only if the type is \ref ptAbsolute and no parent anchor is set, this function's effect is
-  identical to that of \ref setCoords.
+  For a typed write that chooses the space, use \ref set with \ref QCP::Pixels.
 
-  \see pixelPosition, setCoords
+  \see pixelPosition, set
 */
-void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
+void QCPItemPosition::setPixelPosition(const QCP::Pixels& pixelPosition)
 {
-    writePixelPosition(pixelPosition);
+    writePixelPosition(QPointF(pixelPosition.x, pixelPosition.y));
 }
 
 void QCPItemPosition::writePixelPosition(const QPointF& pixelPosition)
@@ -1332,6 +1322,12 @@ void QCPItemPosition::set(const QCP::Position& position)
         setType(ptAxisRectRatio);
         writeCoords(ratio->x, ratio->y);
     }
+    else if (const auto* viewport = std::get_if<QCP::ViewportRatio>(&position))
+    {
+        detachFromParent();
+        setType(ptViewportRatio);
+        writeCoords(viewport->x, viewport->y);
+    }
     else if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
     {
         if (!anchored->anchor)
@@ -1363,6 +1359,15 @@ void QCPItemPosition::set(const QCP::Position& position)
         writeCoords(offset->at.x, offset->at.y);
         setPixelOffset(offset->offset);
     }
+    else if (const auto* offset = std::get_if<QCP::RatioOffset>(&position))
+    {
+        // The slots hold an axis-rect corner: the pixel offset rides beside them in mPixelOffset, so
+        // the position follows the area and keeps the offset.
+        detachFromParent();
+        setType(ptAxisRectRatio);
+        writeCoords(offset->at.x, offset->at.y);
+        setPixelOffset(offset->offset);
+    }
     else if (const auto* mixed = std::get_if<QCP::DataXRatioY>(&position))
     {
         detachFromParent();
@@ -1382,11 +1387,11 @@ void QCPItemPosition::set(const QCP::Position& position)
 /*! \internal
 
   Reads the position back in the space it was written in. The variant models data, pixels, an
-  axis-rect fraction, an anchor offset, a data point with a pixel offset on it, and the two
-  half-data, half-ratio spaces; every other 2.x combination (ptViewportRatio, ptAxisRectAbsolute, an
-  anchor on one axis only, an anchored data or ratio type) comes back as the pixels the position has
-  now, and \a snapshot says so: those pixels are this frame's, and nothing in a recording that holds
-  them moves them.
+  axis-rect fraction, a viewport fraction, an anchor offset, a data point with a pixel offset on it,
+  an axis-rect corner with a pixel offset on it, and the two half-data, half-ratio spaces; every
+  other 2.x combination (ptAxisRectAbsolute, an anchor on one axis only, an anchored data or ratio
+  type) comes back as the pixels the position has now, and \a snapshot says so: those pixels are
+  this frame's, and nothing in a recording that holds them moves them.
 */
 QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
 {
@@ -1410,7 +1415,13 @@ QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
             return QCP::Data { mKey, mValue };
         }
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio)
+        {
+            if (mPixelOffset.dx != 0 || mPixelOffset.dy != 0)
+                return QCP::RatioOffset { QCP::AxisRatio { mKey, mValue }, mPixelOffset };
             return QCP::AxisRatio { mKey, mValue };
+        }
+        if (mPositionTypeX == ptViewportRatio && mPositionTypeY == ptViewportRatio)
+            return QCP::ViewportRatio { mKey, mValue };
         if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
             return QCP::DataXRatioY { mKey, mValue };
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords)

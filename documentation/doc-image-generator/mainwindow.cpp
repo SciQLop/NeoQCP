@@ -760,13 +760,13 @@ void MainWindow::genQCPColorMap()
   colorMap->setColorScale(nullptr); // the class picture shows the map alone, as in 2.x
   int nx = 200;
   int ny = 100;
-  colorMap->data()->setSize(nx, ny);
-  colorMap->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  colorMap->data()->setSize({nx, ny});
+  colorMap->data()->setRange({QCPRange(0, 10), QCPRange(0, 10)});
   colorMap->setInterpolate(true);
   colorMap->setTightBoundary(true);
   for (int x=0; x<nx; ++x)
     for (int y=0; y<ny; ++y)
-      colorMap->data()->setCell(x, y, (qExp(-qSqrt((x-nx*0.2)*(x-nx*0.2)+(y-ny*0.2)*(y-ny*0.2))/200.0)+
+      colorMap->data()->setCell({x, y}, (qExp(-qSqrt((x-nx*0.2)*(x-nx*0.2)+(y-ny*0.2)*(y-ny*0.2))/200.0)+
                                        qExp(-qSqrt((x-nx*0.75)*(x-nx*0.75)+(y-ny*0.75)*(y-ny*0.75))/80.0)-
                                        qExp(-qSqrt((x-nx*0.33)*(x-nx*0.33)+(y-ny*0.6)*(y-ny*0.6))/100.0)+0.436285)/1.53251*2-1);
   QCPColorGradient gradient = colorMap->gradient();
@@ -967,13 +967,13 @@ void MainWindow::genQCPColorGradient()
     QCPColorMap *colorMap = customPlot->add<QCPColorMap>().get();
     int nx = 400;
     int ny = 400;
-    colorMap->data()->setSize(nx, ny);
-    colorMap->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    colorMap->data()->setSize({nx, ny});
+    colorMap->data()->setRange({QCPRange(0, 10), QCPRange(0, 10)});
     colorMap->setInterpolate(true);
     colorMap->setTightBoundary(false);
     for (int x=0; x<nx; ++x)
       for (int y=0; y<ny; ++y)
-        colorMap->data()->setCell(x, y, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
+        colorMap->data()->setCell({x, y}, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                          qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                          qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
     QCPColorScale *colorScale = new QCPColorScale(customPlot);
@@ -1120,11 +1120,11 @@ void MainWindow::genQCPColorMap_Interpolate()
           ar2->axis(QCPAxis::atBottom), ar2->axis(QCPAxis::atLeft)).get();
   cm1->setColorScale(nullptr); // this picture is about interpolation, not the colour bar
   cm2->setColorScale(nullptr);
-  cm1->data()->setSize(10, 10);
-  cm1->data()->setRange(cm1->keyAxis()->range(), cm1->valueAxis()->range());
+  cm1->data()->setSize({10, 10});
+  cm1->data()->setRange({cm1->keyAxis()->range(), cm1->valueAxis()->range()});
   for (int x=0; x<10; ++x)
     for (int y=0; y<10; ++y)
-      cm1->data()->setCell(x, y, qCos(x/9.0*3.14)+qSin(y/9.0*3.14));
+      cm1->data()->setCell({x, y}, qCos(x/9.0*3.14)+qSin(y/9.0*3.14));
   cm2->setData(*cm1->data().get());
   cm1->setInterpolate(true);
   cm2->setInterpolate(false);
@@ -1174,11 +1174,11 @@ void MainWindow::genQCPColorMap_TightBoundary()
           ar2->axis(QCPAxis::atBottom), ar2->axis(QCPAxis::atLeft)).get();
   cm1->setColorScale(nullptr); // this picture is about the cell edges, not the colour bar
   cm2->setColorScale(nullptr);
-  cm1->data()->setSize(7, 7);
-  cm1->data()->setRange(QCPRange(-2, 2), QCPRange(-2, 2));
+  cm1->data()->setSize({7, 7});
+  cm1->data()->setRange({QCPRange(-2, 2), QCPRange(-2, 2)});
   for (int x=0; x<7; ++x)
     for (int y=0; y<7; ++y)
-      cm1->data()->setCell(x, y, qCos(x/6.0*3.14)+qSin(y/6.0*3.14));
+      cm1->data()->setCell({x, y}, qCos(x/6.0*3.14)+qSin(y/6.0*3.14));
   cm2->setData(*cm1->data().get());
   cm1->setInterpolate(false);
   cm2->setInterpolate(false);
@@ -1245,11 +1245,11 @@ void MainWindow::genQCPColorGradient_LevelCount()
           r2->axis(QCPAxis::atBottom), r2->axis(QCPAxis::atLeft)).get();
   int nx = 400;
   int ny = 400;
-  map1->data()->setSize(nx, ny);
-  map1->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  map1->data()->setSize({nx, ny});
+  map1->data()->setRange({QCPRange(0, 10), QCPRange(0, 10)});
   for (int x=0; x<nx; ++x)
     for (int y=0; y<ny; ++y)
-      map1->data()->setCell(x, y, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
+      map1->data()->setCell({x, y}, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
   map2->setData(*map1->data().get());
@@ -1329,11 +1329,11 @@ void MainWindow::genQCPColorGradient_Periodic()
           r2->axis(QCPAxis::atBottom), r2->axis(QCPAxis::atLeft)).get();
   int nx = 400;
   int ny = 400;
-  map1->data()->setSize(nx, ny);
-  map1->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  map1->data()->setSize({nx, ny});
+  map1->data()->setRange({QCPRange(0, 10), QCPRange(0, 10)});
   for (int x=0; x<nx; ++x)
     for (int y=0; y<ny; ++y)
-      map1->data()->setCell(x, y, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
+      map1->data()->setCell({x, y}, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
   map2->setData(*map1->data().get());
@@ -1445,10 +1445,8 @@ void MainWindow::addBracket(QPointF left, QPointF right, QString text, QPointF t
 {
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->setClipToAxisRect(false);
-  bracket->left->setType(QCPItemPosition::ptAbsolute);
-  bracket->right->setType(QCPItemPosition::ptAbsolute);
-  bracket->left->setCoords(right);
-  bracket->right->setCoords(left);
+  bracket->left->set(QCP::Pixels { right.x(), right.y() });
+  bracket->right->set(QCP::Pixels { left.x(), left.y() });
   bracket->setStyle(style);
   bracket->setLength(3);
   bracket->setPen(QPen(Qt::blue));
@@ -1459,7 +1457,7 @@ void MainWindow::addBracket(QPointF left, QPointF right, QString text, QPointF t
   textItem->setPositionAlignment(textAlign);
   textItem->setRotation(rotation);
   textItem->position->setParentAnchor(bracket->center);
-  textItem->position->setCoords(textOffset);
+  textItem->position->setCoords(textOffset.x(), textOffset.y());
   textItem->setColor(Qt::blue);
 }
 
@@ -1469,8 +1467,7 @@ void MainWindow::addArrow(QPointF target, QPointF textPosition, QString text, Qt
   textItem->setClipToAxisRect(false);
   textItem->setText(text);
   textItem->setPositionAlignment(textAlign);
-  textItem->position->setType(QCPItemPosition::ptAbsolute);
-  textItem->position->setCoords(textPosition);
+  textItem->position->set(QCP::Pixels { textPosition.x(), textPosition.y() });
   textItem->setColor(Qt::blue);
   QRectF textRect(textItem->topLeft->pixelPosition(), textItem->bottomRight->pixelPosition());
   
@@ -1478,8 +1475,7 @@ void MainWindow::addArrow(QPointF target, QPointF textPosition, QString text, Qt
   arrowItem->setClipToAxisRect(false);
   arrowItem->setHead(QCPLineEnding::esSpikeArrow);
   arrowItem->setPen(QPen(Qt::blue));
-  arrowItem->end->setType(QCPItemPosition::ptAbsolute);
-  arrowItem->end->setCoords(target);
+  arrowItem->end->set(QCP::Pixels { target.x(), target.y() });
   
   if (target.x() < textRect.left())
   {
@@ -1524,17 +1520,17 @@ void MainWindow::addGridLayoutOutline(QCPLayoutGrid *layout)
     outerRect->setPen(QPen(QColor(180, 180, 180)));
     outerRect->topLeft->setType(QCPItemPosition::ptAbsolute);
     outerRect->bottomRight->setType(QCPItemPosition::ptAbsolute);
-    outerRect->topLeft->setPixelPosition(elements.at(i)->outerRect().topLeft());
-    outerRect->bottomRight->setPixelPosition(elements.at(i)->outerRect().bottomRight());
+    outerRect->topLeft->setPixelPosition(QCP::Pixels { elements.at(i)->outerRect().topLeft() });
+    outerRect->bottomRight->setPixelPosition(QCP::Pixels { elements.at(i)->outerRect().bottomRight() });
     
     QCPItemRect *innerRect = customPlot->add<QCPItemRect>();
     innerRect->setClipToAxisRect(false);
     innerRect->setBrush(QColor(230, 100, 100, 25));
     innerRect->setPen(QPen(QColor(180, 180, 180)));
-    innerRect->topLeft->setType(QCPItemPosition::ptAbsolute);
-    innerRect->bottomRight->setType(QCPItemPosition::ptAbsolute);
-    innerRect->topLeft->setCoords(elements.at(i)->rect().topLeft());
-    innerRect->bottomRight->setCoords(elements.at(i)->rect().bottomRight());
+    const QPoint topLeft = elements.at(i)->rect().topLeft();
+    const QPoint bottomRight = elements.at(i)->rect().bottomRight();
+    innerRect->topLeft->set(QCP::Pixels { double(topLeft.x()), double(topLeft.y()) });
+    innerRect->bottomRight->set(QCP::Pixels { double(bottomRight.x()), double(bottomRight.y()) });
     
   }
 }

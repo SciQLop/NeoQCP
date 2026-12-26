@@ -134,7 +134,7 @@ QImage replayOf(QCPDrawContext& context)
 QCPDrawFrame frameOf(const QCustomPlot& plot)
 {
     return QCPDrawFrame { QCPTransform(plot.xAxis, plot.yAxis), QCPRatioTransform(plot.axisRect()),
-                          QRectF(plot.axisRect()->rect()) };
+                          QRectF(plot.axisRect()->rect()), QRectF(plot.viewport()) };
 }
 
 //! \a context's recording replayed at \a frame: what a zoom or a pan draws.
@@ -222,7 +222,7 @@ void TestDrawContext::polylinePositionsMatchesHandPainting()
     QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
                            nullptr);
     auto item = fixture.plot->add<QCPItemLine>();
-    item->start->setPixelPosition(QPointF(150, 40));
+    item->start->setPixelPosition(QCP::Pixels { 150, 40 });
 
     const std::vector<QCP::Position> positions {
         QCP::Data { 10, 10 }, QCP::Pixels { 40, 60 }, QCP::AxisRatio { 0.5, 0.4 },

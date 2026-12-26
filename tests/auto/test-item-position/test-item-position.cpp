@@ -69,6 +69,34 @@ void TestItemPosition::cleanup()
     mPlot = nullptr;
 }
 
+void TestItemPosition::viewportRatioAndRatioOffsetRoundTrip()
+{
+    auto* item = laidOutTextItem(mPlot);
+    const QRect viewport = mPlot->viewport();
+    item->position->set(QCP::ViewportRatio { 0.25, 0.75 });
+    const QCP::Position viewportPosition = item->position->asPosition();
+    QVERIFY(std::holds_alternative<QCP::ViewportRatio>(viewportPosition));
+    QCOMPARE(std::get<QCP::ViewportRatio>(viewportPosition), (QCP::ViewportRatio { 0.25, 0.75 }));
+    QCOMPARE(item->position->pixelPosition(),
+             QPointF(viewport.left() + 0.25 * viewport.width(),
+                     viewport.top() + 0.75 * viewport.height()));
+    QCOMPARE(item->position->type(), QCPItemPosition::ptViewportRatio);
+
+    const QCP::RatioOffset offset { QCP::AxisRatio { 0.5, 0.25 }, QCP::PixelOffset { 10, -4 } };
+    item->position->set(offset);
+    const QCP::Position ratioPosition = item->position->asPosition();
+    QVERIFY(std::holds_alternative<QCP::RatioOffset>(ratioPosition));
+    QCOMPARE(std::get<QCP::RatioOffset>(ratioPosition), offset);
+    QCOMPARE(item->position->type(), QCPItemPosition::ptAxisRectRatio);
+    const QCP::Pixels corner = mPlot->axisRect()->ratioTransform().map(offset.at);
+    QCOMPARE(item->position->pixelPosition(), QPointF(corner.x + 10, corner.y - 4));
+
+    // setPixelPosition keeps the space and type: a ratio-offset position moves to the new pixel.
+    item->position->setPixelPosition(QCP::Pixels { corner.x + 20, corner.y + 30 });
+    QVERIFY(std::holds_alternative<QCP::AxisRatio>(item->position->asPosition()));
+    QCOMPARE(item->position->type(), QCPItemPosition::ptAxisRectRatio);
+}
+
 void TestItemPosition::axisRectAbsoluteIsOffsetByAxisRectOrigin()
 {
     QCPItemText* item = laidOutTextItem(mPlot);
@@ -104,7 +132,7 @@ void TestItemPosition::axisRectAbsoluteSetPixelPositionRoundTrips()
     item->position->setType(QCPItemPosition::ptAxisRectAbsolute);
     const QPoint origin = mPlot->axisRect()->topLeft();
 
-    item->position->setPixelPosition(QPointF(origin.x() + 33, origin.y() + 44));
+    item->position->setPixelPosition(QCP::Pixels { origin.x() + 33, origin.y() + 44 });
 
     QCOMPARE(item->position->coords(), QPointF(33, 44));
     QCOMPARE(item->position->pixelPosition(), QPointF(origin.x() + 33, origin.y() + 44));
@@ -533,7 +561,7 @@ void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()
     const QPointF pixel = position->pixelPosition();
 
     position->set(QCP::Data { 0.0, 0.0 });
-    position->setPixelPosition(pixel);
+    position->setPixelPosition(QCP::Pixels { pixel });
 
     QVERIFY2(qFuzzyCompare(position->key() + 1.0, 4.0),
              qPrintable(QStringLiteral("key %1, expected 3").arg(position->key())));

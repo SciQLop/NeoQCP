@@ -68,14 +68,14 @@ public:
     [[nodiscard]] double lanePixelHeight(const QRect& axisRect) const;
     [[nodiscard]] std::optional<QCPLaneBand> laneBand(int lane, const QRect& axisRect) const;
     [[nodiscard]] int laneAt(double y, const QRect& axisRect) const;
-    [[nodiscard]] int totalHeight() const { return totalRows() * mLaneHeight; }
+    [[nodiscard]] int totalHeight() const { return static_cast<int>(totalRows() * mLaneHeight); }
 
     //! How many rows each lane needs for \a owner (stacked overlaps); a lane is as tall as the
     //! most any owner asks, and at least one row.
-    void setLaneRows(const QObject* owner, std::vector<int> rowsPerLane);
+    void setLaneRows(const QObject* owner, std::vector<qsizetype> rowsPerLane);
     void removeLaneRows(const QObject* owner);
-    [[nodiscard]] int laneRows(int lane) const;
-    [[nodiscard]] int totalRows() const;
+    [[nodiscard]] qsizetype laneRows(int lane) const;
+    [[nodiscard]] qsizetype totalRows() const;
     //! Row coordinate (0 = top) of the middle of \a lane, for labelling it on an axis.
     [[nodiscard]] double laneCentreRow(int lane) const;
     [[nodiscard]] int positionOf(int lane) const { return displayPosition(lane); }
@@ -96,7 +96,7 @@ private:
     quint64 mGeneration = 0;
     int mBatchDepth = 0;
     bool mPending = false;
-    std::vector<std::pair<const QObject*, std::vector<int>>> mLaneRows;
+    std::vector<std::pair<const QObject*, std::vector<qsizetype>>> mLaneRows;
 
-    [[nodiscard]] int rowsBefore(int position) const;
+    [[nodiscard]] qsizetype rowsBefore(int position) const;
 };

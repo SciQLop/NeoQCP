@@ -35,6 +35,15 @@ def test_value_types_construct_and_compare():
     with pytest.raises(TypeError):
         QCP.Degrees("45")
 
+    viewport = QCP.ViewportRatio(0.25, 0.75)
+    assert (viewport.x, viewport.y) == (0.25, 0.75)
+    assert viewport == QCP.ViewportRatio(0.25, 0.75)
+    assert repr(viewport) == "QCP.ViewportRatio(0.25, 0.75)"
+    ratio_offset = QCP.RatioOffset(QCP.AxisRatio(0.5, 0.5), QCP.PixelOffset(10, -4))
+    assert ratio_offset.at == QCP.AxisRatio(0.5, 0.5)
+    assert ratio_offset.offset == QCP.PixelOffset(10, -4)
+    assert ratio_offset == QCP.RatioOffset(QCP.AxisRatio(0.5, 0.5), QCP.PixelOffset(10, -4))
+
     ratio = QCP.RatioLength(0.25)
     assert ratio.ratio == 0.25
     assert ratio == QCP.RatioLength(0.25)

@@ -156,8 +156,8 @@ The position type set with `setType()` still names the space the coordinates mea
 |---|---|
 | `ptPlotCoords` (default) | Data coordinates on the position's axes. The item moves with pan and zoom. |
 | `ptAxisRectRatio` | Fractions of the position's area: on an axis rect (0, 0) top-left, (1, 1) bottom-right; on a polar area the fraction of the angular range and the fraction of the radius. |
-| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. |
-| `ptViewportRatio` | Fractions of the whole widget. |
+| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. Prefer `QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { x, y }` or `ptAxisRectRatio`; `ptAxisRectAbsolute` remains as the old spelling. |
+| `ptViewportRatio` | Fractions of the whole widget; `QCP::ViewportRatio { x, y }` sets it. |
 | `ptAbsolute` | Pixels from the widget's top-left corner. |
 
 ```{literalinclude} snippets/items.cpp
@@ -174,10 +174,9 @@ The position type set with `setType()` still names the space the coordinates mea
 - Behind `setAxes()`, a position is bound to a coordinate system: `setSystem(area->system(key, value))` does the same for any area, a polar area included. `system()` returns it.
 - The ratio and axis-rect types use the first axis rect by default. `setAxisRect()` picks another; `setArea()` does the same for any area. Binding a system also takes its area.
 - A position given one axis only (`setAxes(nullptr, axis)`) keeps that axis and has no system, as in 2.x.
-- `ptViewportRatio` and `ptAxisRectAbsolute` are not part of `QCP::Position`: set them with `setType()` and `setCoords()` as before, and `setPixelPosition()` still moves a constructed position to a pixel, whatever its type.
-
-Prefer `ptAxisRectAbsolute` to `ptAbsolute` for pixel offsets inside the data area.
-It follows the axis rect when margins or the widget size change.
+- `QCP::ViewportRatio { x, y }` is a fraction of the whole widget. `QCP::AxisRatio { x, y } + QCP::PixelOffset { dx, dy }` is a corner of the axis rect nudged by pixels, "10 pixels from the top-left corner"; prefer it to `ptAbsolute` for pixel offsets inside the data area, because it follows the area when margins or the widget size change.
+- `setCoords(double key, double value)` still writes two numbers in the space `setType()`, `setTypeX/Y()` and `setParentAnchorX/Y()` chose; that is the only place a single `QCP::Position` cannot spell the two slots. Use `set(QCP::Position)` everywhere else.
+- `setPixelPosition(QCP::Pixels { x, y })` moves the position to a pixel while keeping its space and its type.
 
 ## Anchors
 

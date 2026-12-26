@@ -15,9 +15,11 @@
 // The C++ type name each position form converts under (its shiboken converter).
 inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }
 inline const char* positionTypeName(const QCP::AxisRatio&) { return "QCP::AxisRatio"; }
+inline const char* positionTypeName(const QCP::ViewportRatio&) { return "QCP::ViewportRatio"; }
 inline const char* positionTypeName(const QCP::Pixels&) { return "QCP::Pixels"; }
 inline const char* positionTypeName(const QCP::AnchorOffset&) { return "QCP::AnchorOffset"; }
 inline const char* positionTypeName(const QCP::DataOffset&) { return "QCP::DataOffset"; }
+inline const char* positionTypeName(const QCP::RatioOffset&) { return "QCP::RatioOffset"; }
 inline const char* positionTypeName(const QCP::DataXRatioY&) { return "QCP::DataXRatioY"; }
 inline const char* positionTypeName(const QCP::RatioXDataY&) { return "QCP::RatioXDataY"; }
 
@@ -59,17 +61,19 @@ inline bool capabilitiesArgument(PyObject* object, QCP::Capabilities fallback, Q
     return copyValueFromPython("QCP::Capabilities", object, capabilities);
 }
 
-// The position a Python object names: any of the seven QCP.Position forms. Another object is a TypeError, and
+// The position a Python object names: any of the nine QCP.Position forms. Another object is a TypeError, and
 // false is returned.
 inline bool positionFromPython(PyObject* object, QCP::Position& position)
 {
     if (pointFromPython<QCP::Data>(object, position) || pointFromPython<QCP::AxisRatio>(object, position)
-        || pointFromPython<QCP::Pixels>(object, position) || pointFromPython<QCP::AnchorOffset>(object, position)
-        || pointFromPython<QCP::DataOffset>(object, position) || pointFromPython<QCP::DataXRatioY>(object, position)
+        || pointFromPython<QCP::ViewportRatio>(object, position) || pointFromPython<QCP::Pixels>(object, position)
+        || pointFromPython<QCP::AnchorOffset>(object, position) || pointFromPython<QCP::DataOffset>(object, position)
+        || pointFromPython<QCP::RatioOffset>(object, position) || pointFromPython<QCP::DataXRatioY>(object, position)
         || pointFromPython<QCP::RatioXDataY>(object, position))
         return true;
-    PyErr_SetString(PyExc_TypeError, "a position must be a QCP.Data, QCP.AxisRatio, QCP.Pixels, QCP.AnchorOffset, "
-                                     "QCP.DataOffset, QCP.DataXRatioY or QCP.RatioXDataY");
+    PyErr_SetString(PyExc_TypeError, "a position must be a QCP.Data, QCP.AxisRatio, QCP.ViewportRatio, QCP.Pixels, "
+                                     "QCP.AnchorOffset, QCP.DataOffset, QCP.RatioOffset, QCP.DataXRatioY or "
+                                     "QCP.RatioXDataY");
     return false;
 }
 

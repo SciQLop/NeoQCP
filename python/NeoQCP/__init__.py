@@ -111,7 +111,8 @@ def _register_signature_types(bindings):
                       RuntimeWarning, stacklevel=3)
         return
     ours = {name: item for name, item in vars(bindings).items() if name.startswith("QCP") and isinstance(item, type)}
-    for name in ("PixelLength", "Degrees", "RatioLength", "CellIndex", "GridSize", "Extent", "NumberFormat"):
+    for name in ("PixelLength", "Degrees", "RatioLength", "CellIndex", "GridSize", "Extent", "NumberFormat",
+                 "ViewportRatio", "RatioOffset"):
         ours[f"QCP.{name}"] = getattr(bindings.QCP, name)
     taken = [name for name, item in ours.items() if type_map.get(name, item) is not item]
     if taken:

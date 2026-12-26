@@ -1034,23 +1034,13 @@ void QCustomPlot::writeOwnTheme(const std::function<void(QCPTheme&)>& write)
         const QSignalBlocker blocker(own);
         if (mTheme)
         {
-            own->setBackground(mTheme->background());
-            own->setForeground(mTheme->foreground());
-            own->setGrid(mTheme->grid());
-            own->setSubGrid(mTheme->subGrid());
-            own->setSelection(mTheme->selection());
-            own->setLegendBackground(mTheme->legendBackground());
-            own->setLegendBorder(mTheme->legendBorder());
-            own->setTooltipBackground(mTheme->tooltipBackground());
-            own->setTooltipBorder(mTheme->tooltipBorder());
-            own->setTooltipText(mTheme->tooltipText());
-            own->setTooltipCornerRadius(mTheme->tooltipCornerRadius());
-            own->setCrosshairColor(mTheme->crosshairColor());
-            own->setColorCycle(mTheme->colorCycle());
-            own->setBusyIndicatorSymbol(mTheme->busyIndicatorSymbol());
-            own->setBusyFadeAlpha(mTheme->busyFadeAlpha());
-            own->setBusyShowDelayMs(mTheme->busyShowDelayMs());
-            own->setBusyHideDelayMs(mTheme->busyHideDelayMs());
+            const QMetaObject* const metaObject = mTheme->metaObject();
+            for (int i = 0; i < metaObject->propertyCount(); ++i)
+            {
+                const QMetaProperty property = metaObject->property(i);
+                if (property.isReadable() && property.isWritable() && property.isStored())
+                    property.write(own, property.read(mTheme));
+            }
         }
         write(*own);
     }

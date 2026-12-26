@@ -78,6 +78,34 @@ QDebug operator<<(QDebug debug, const NumberFormat& value)
     return debug;
 }
 
+QDebug operator<<(QDebug debug, const AxisRatio& value)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "AxisRatio(" << value.x << ", " << value.y << ")";
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const PixelOffset& value)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "PixelOffset(" << value.dx << ", " << value.dy << ")";
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const ViewportRatio& value)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "ViewportRatio(" << value.x << ", " << value.y << ")";
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const RatioOffset& value)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "RatioOffset(" << value.at << ", " << value.offset << ")";
+    return debug;
+}
+
 QDebug operator<<(QDebug debug, const Length& value)
 {
     QDebugStateSaver saver(debug);

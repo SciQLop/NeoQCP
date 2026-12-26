@@ -200,8 +200,9 @@ public:
     void setParentAnchor(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
     void setParentAnchorX(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
     void setParentAnchorY(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
+    //! Writes two numbers in the space chosen by setType(X/Y) and setParentAnchor(X/Y): the only
+    //! case a single QCP::Position cannot name is a mixed pair or a one-sided anchor. Prefer set().
     void setCoords(double key, double value);
-    void setCoords(const QPointF& pos);
     //! Names the two axes the plot-coordinate slots map through; two null axes unbind. A dead
     //! handle is refused as misuse, and the binding stays.
     void setAxes(const QCPHandle<QCPAxis>& keyAxis, const QCPHandle<QCPAxis>& valueAxis);
@@ -213,7 +214,8 @@ public:
     //! Sets the area ratios and axis-rect pixels are measured in. setAxisRect() is the cartesian
     //! form; a null area leaves the position without one.
     void setArea(const QCPHandle<QCPArea>& area);
-    void setPixelPosition(const QPointF& pixelPosition);
+    //! Moves the position to a pixel, keeping its space and its type.
+    void setPixelPosition(const QCP::Pixels& pixelPosition);
     //! Writes the position in a typed space (see coords.h).
     void set(const QCP::Position& position);
     //! Reads the position back; a 2.x combination the variant does not model comes back as pixels.
@@ -732,11 +734,6 @@ public:
         this->change([&](QCPItemPosition& p) { p.setCoords(key, value); });
         return *this;
     }
-    QCPItemPositionOps setCoords(const QPointF& coords) const
-    {
-        this->change([&](QCPItemPosition& p) { p.setCoords(coords); });
-        return *this;
-    }
     QCPItemPositionOps setType(QCPItemPosition::PositionType type) const
     {
         this->change([&](QCPItemPosition& p) { p.setType(type); });
@@ -773,7 +770,7 @@ public:
         this->change([&](QCPItemPosition& p) { p.setArea(area); });
         return *this;
     }
-    QCPItemPositionOps setPixelPosition(const QPointF& pixels) const
+    QCPItemPositionOps setPixelPosition(const QCP::Pixels& pixels) const
     {
         this->change([&](QCPItemPosition& p) { p.setPixelPosition(pixels); });
         return *this;

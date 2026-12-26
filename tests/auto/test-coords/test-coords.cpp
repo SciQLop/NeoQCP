@@ -83,7 +83,7 @@ std::unique_ptr<QCustomPlot> canvasPlot()
 QCPDrawFrame frameOf(const QCustomPlot& plot)
 {
     return QCPDrawFrame { QCPTransform(plot.xAxis, plot.yAxis), QCPRatioTransform(plot.axisRect()),
-                          QRectF(plot.axisRect()->rect()) };
+                          QRectF(plot.axisRect()->rect()), QRectF(plot.viewport()) };
 }
 
 QImage replayed(const QCPDrawList& list, const QCPDrawFrame& frame)
@@ -796,7 +796,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
 
     // A pixel write names the pixel the offset was part of, so it drops the offset too.
     position->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 7, -9 });
-    position->setPixelPosition(position->pixelPosition());
+    position->setPixelPosition(QCP::Pixels { position->pixelPosition() });
     QVERIFY2(std::holds_alternative<QCP::Data>(position->asPosition()),
              "a pixel write drops the offset: it named the pixel, not the data point");
 
@@ -826,7 +826,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
 
         const QCPDrawFrame frame { QCPTransform(keyAxis, valueAxis),
                                    QCPRatioTransform(plot->axisRect()),
-                                   QRectF(plot->axisRect()->rect()) };
+                                   QRectF(plot->axisRect()->rect()), QRectF(plot->viewport()) };
         const QCP::PixelOffset offset { 5, -7 };
         for (const double sample : { 1.0, 10.0, 100.0, 1000.0 })
         {
@@ -861,7 +861,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
         QVERIFY2(nearlyEqual(item->start->pixelPosition().y(), expected.y()), "polar value");
 
         const QCPDrawFrame frame { system->transform(), QCPRatioTransform { },
-                                   QRectF(area->rect()) };
+                                   QRectF(area->rect()), QRectF(plot->viewport()) };
         const QPointF resolved = qcpResolvePosition(frame, at);
         QVERIFY(nearlyEqual(resolved.x(), expected.x()));
         QVERIFY(nearlyEqual(resolved.y(), expected.y()));
@@ -916,7 +916,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
     item->topLeft->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 30, 30 });
     plot->replot();
     const QImage beforeThePixelWrite = painted();
-    item->topLeft->setPixelPosition(pixelsOf(QCPTransform(plot->xAxis, plot->yAxis), 40, 60));
+    item->topLeft->setPixelPosition(QCP::Pixels { pixelsOf(QCPTransform(plot->xAxis, plot->yAxis), 40, 60) });
     plot->replot();
     QVERIFY2(painted() != beforeThePixelWrite, "a pixel write that drops the offset must repaint");
 }
@@ -1200,4 +1200,42 @@ void TestCoords::valueTypesEnforceUnits()
     static_assert(!Addable<QCP::PixelLength, QCP::Degrees>);
     static_assert(Subtractable<QCP::PixelLength, QCP::PixelLength>);
     QVERIFY(true);
+}
+
+void TestCoords::viewportRatioAndRatioOffsetResolve()
+{
+    static_assert(!std::is_convertible_v<double, QCP::ViewportRatio>);
+    static_assert(!std::is_convertible_v<QCP::AxisRatio, QCP::RatioOffset>);
+    static_assert(requires(QCP::AxisRatio ratio, QCP::PixelOffset offset) { ratio + offset; });
+    static_assert(requires(QCP::RatioOffset offset, QCP::PixelOffset extra) { offset + extra; });
+
+    const QCP::ViewportRatio viewport { 0.25, 0.75 };
+    QCOMPARE(viewport, (QCP::ViewportRatio { 0.25, 0.75 }));
+    QVERIFY((viewport != QCP::ViewportRatio { 0.25, 0.5 }));
+
+    const QCP::RatioOffset ratio = QCP::AxisRatio { 0.5, 0.25 } + QCP::PixelOffset { 10, -4 };
+    QCOMPARE(ratio.at, (QCP::AxisRatio { 0.5, 0.25 }));
+    QCOMPARE(ratio.offset, (QCP::PixelOffset { 10, -4 }));
+    QCOMPARE((ratio + QCP::PixelOffset { 1, 2 }),
+             (QCP::RatioOffset { QCP::AxisRatio { 0.5, 0.25 }, QCP::PixelOffset { 11, -2 } }));
+
+    QString text;
+    QDebug(&text) << viewport;
+    QCOMPARE(text, QStringLiteral("ViewportRatio(0.25, 0.75)"));
+    text.clear();
+    QDebug(&text) << ratio;
+    QCOMPARE(text, QStringLiteral("RatioOffset(AxisRatio(0.5, 0.25), PixelOffset(10, -4))"));
+
+    auto plot = canvasPlot();
+    const QCPDrawFrame frame { QCPTransform(plot->xAxis, plot->yAxis),
+                               QCPRatioTransform(plot->axisRect()),
+                               QRectF(plot->axisRect()->rect()), QRectF(10, 20, 200, 100) };
+    const QPointF resolvedViewport = qcpResolvePosition(frame, viewport, true);
+    QVERIFY(nearlyEqual(resolvedViewport.x(), 10 + 0.25 * 200));
+    QVERIFY(nearlyEqual(resolvedViewport.y(), 20 + 0.75 * 100));
+
+    const QPointF resolvedRatio = qcpResolvePosition(frame, ratio, true);
+    const QCP::Pixels corner = frame.ratio.map(ratio.at);
+    QVERIFY(nearlyEqual(resolvedRatio.x(), corner.x + 10));
+    QVERIFY(nearlyEqual(resolvedRatio.y(), corner.y - 4));
 }

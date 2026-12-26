@@ -23,7 +23,7 @@ struct Columns
 
 struct LaneRows
 {
-    std::vector<int> rows; // sorted by start
+    std::vector<qsizetype> rows; // sorted by start
     std::vector<double> starts;
     double maxDuration = 0;
 };
@@ -32,13 +32,13 @@ struct PixelBar
 {
     double x0, x1, y0, y1;
     int category;
-    int row; // -1 once merged with a neighbour
+    qsizetype row; // -1 once merged with a neighbour
     bool instant;
 };
 
 std::optional<std::string> invalidColumns(const Columns& c);
 std::vector<LaneRows> groupByLane(const Columns& c, int laneCount);
-std::pair<int, int> candidateRange(const LaneRows& lane, double lower, double upper);
+std::pair<qsizetype, qsizetype> candidateRange(const LaneRows& lane, double lower, double upper);
 //! Puts each interval of \a lane in the first sub-row free at its start (greedy interval
 //! packing), writing \a subRow[row]; returns the number of sub-rows used.
 int packSubRows(const LaneRows& lane, const Columns& c, std::vector<int>& subRow);
@@ -49,7 +49,7 @@ std::vector<int> categoryRanks(const Columns& c, const std::vector<int>& order);
 //! returns the number of sub-rows.
 int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int>& rank,
                    std::vector<int>& subRow);
-PixelBar toPixelBar(double xa, double xb, double y0, double y1, int category, int row);
+PixelBar toPixelBar(double xa, double xb, double y0, double y1, int category, qsizetype row);
 //! Merges \a bar into the previous one when they overlap with the same category. The merged bar
 //! keeps its row (and so its label) only if \a sameLabel says both rows show the same text.
 void appendMerged(std::vector<PixelBar>& bars, const PixelBar& bar, bool sameLabel = false);
@@ -65,7 +65,7 @@ std::optional<QString> fittedLabel(const QFontMetricsF& fm, const QString& text,
 
 struct DraggedRow
 {
-    int row;
+    qsizetype row;
     double start, stop;
     int lane;
 };
@@ -79,7 +79,7 @@ enum class DragKind
 
 struct Edit
 {
-    int row;
+    qsizetype row;
     double start, stop;
     int lane;
 };

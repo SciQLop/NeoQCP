@@ -10,6 +10,7 @@ private slots:
     void init();
     void cleanup();
 
+    void viewportRatioAndRatioOffsetRoundTrip();
     void axisRectAbsoluteIsOffsetByAxisRectOrigin();
     void axisRectAbsoluteFollowsAxisRectOnResize();
     void axisRectAbsoluteSetPixelPositionRoundTrips();

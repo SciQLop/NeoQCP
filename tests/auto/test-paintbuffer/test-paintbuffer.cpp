@@ -172,8 +172,8 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setPixelPosition(QPointF(50, 50));
-    line->end->setPixelPosition(QPointF(150, 150));
+    line->start->setPixelPosition(QCP::Pixels { 50, 50 });
+    line->end->setPixelPosition(QCP::Pixels { 150, 150 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 

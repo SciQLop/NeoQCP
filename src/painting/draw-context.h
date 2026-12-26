@@ -64,13 +64,15 @@ struct QCP_LIB_DECL QCPTextStyle
 
   The transforms snapshot the axes and the axis rect when the frame is built, so a recorder can hand
   out its frame once per frame and the replay stays independent of what happens to the plot later.
-  \a clip is in pixels; an empty clip means no clipping.
+  \a clip is in pixels; an empty clip means no clipping. \a viewport is the whole widget's rect,
+  which a QCP::ViewportRatio is a fraction of.
 */
 struct QCP_LIB_DECL QCPDrawFrame
 {
     QCPTransform transform;
     QCPRatioTransform ratio;
     QRectF clip;
+    QRectF viewport;
 };
 
 /*!
@@ -330,6 +332,7 @@ private:
     QCPTransform mTransform;
     QCPRatioTransform mRatio;
     QRectF mClip;
+    QRectF mViewport;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
 };

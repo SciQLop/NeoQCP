@@ -1,6 +1,8 @@
 #include "test-theme.h"
 #include "misuse-recorder.h"
 
+#include <QMetaProperty>
+
 void TestTheme::lightFactoryDefaults()
 {
     const auto theme = QCPTheme::light(mPlot);
@@ -218,22 +220,18 @@ void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
     const auto own = mPlot->theme();
     QVERIFY(own != shared);
     QCOMPARE(own->foreground(), QColor(Qt::magenta));
-    QCOMPARE(own->background(), shared->background());
-    QCOMPARE(own->grid(), shared->grid());
-    QCOMPARE(own->subGrid(), shared->subGrid());
-    QCOMPARE(own->selection(), shared->selection());
-    QCOMPARE(own->legendBackground(), shared->legendBackground());
-    QCOMPARE(own->legendBorder(), shared->legendBorder());
-    QCOMPARE(own->tooltipBackground(), shared->tooltipBackground());
-    QCOMPARE(own->tooltipBorder(), shared->tooltipBorder());
-    QCOMPARE(own->tooltipText(), shared->tooltipText());
-    QCOMPARE(own->tooltipCornerRadius(), shared->tooltipCornerRadius());
-    QCOMPARE(own->crosshairColor(), shared->crosshairColor());
-    QCOMPARE(own->colorCycle(), shared->colorCycle());
-    QCOMPARE(own->busyIndicatorSymbol(), shared->busyIndicatorSymbol());
-    QCOMPARE(own->busyFadeAlpha(), shared->busyFadeAlpha());
-    QCOMPARE(own->busyShowDelayMs(), shared->busyShowDelayMs());
-    QCOMPARE(own->busyHideDelayMs(), shared->busyHideDelayMs());
+    const QMetaObject* const metaObject = shared->metaObject();
+    for (int i = 0; i < metaObject->propertyCount(); ++i)
+    {
+        const QMetaProperty property = metaObject->property(i);
+        if (!property.isReadable() || !property.isWritable() || !property.isStored())
+            continue;
+        const QVariant sharedValue = property.read(shared.get());
+        QCOMPARE(property.read(own.get()), property.name() == QByteArrayLiteral("foreground")
+                                              ? QVariant(QColor(Qt::magenta))
+                                              : sharedValue);
+        QCOMPARE(property.read(other->theme().get()), sharedValue);
+    }
 
     delete other;
 }

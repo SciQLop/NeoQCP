@@ -1683,7 +1683,7 @@ void TestUserSystem::anAnchoredPositionOnASkewSystemResolvesThroughTheFrame()
                       pixelOf(system->pixelOf(2.5, 2.5)), 1.0),
                  "an anchored plot-coordinate position fell into the silent per-slot path");
 
-        anchored->position->setPixelPosition(pixelOf(system->pixelOf(4, 4)));
+        anchored->position->setPixelPosition(QCP::Pixels { pixelOf(system->pixelOf(4, 4)) });
         QVERIFY2(test_misuse::calls.empty(), "setPixelPosition reported");
         QVERIFY2(near(anchored->position->coords(), QPointF(2, 2), 0.01),
                  "setPixelPosition did not invert the anchored frame");

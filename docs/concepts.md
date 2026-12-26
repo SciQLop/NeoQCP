@@ -272,6 +272,11 @@ Quantities with a unit are distinct types, so a bare number cannot pass for one 
 | `GridSize` | A cell count along key and value | `QCP::GridSize{3, 4}` | `QCP.GridSize(3, 4)` |
 | `Extent` | A range along key and value | `QCP::Extent{{0, 1}, {2, 3}}` | `QCP.Extent(QCPRange(0, 1), QCPRange(2, 3))` |
 | `NumberFormat` | A number format letter and flags | `QCP::NumberFormat{'g', true, false}` | `QCP.NumberFormat(format="g")` |
+| `ViewportRatio` | A point as a fraction of the whole widget | `QCP::ViewportRatio{0.99, 0.99}` | `QCP.ViewportRatio(0.99, 0.99)` |
+| `RatioOffset` | An axis-rect fraction with a pixel offset | `QCP::AxisRatio{0, 0} + QCP::PixelOffset{10, 10}` | `QCP.AxisRatio(0, 0) + QCP.PixelOffset(10, 10)` |
+
+`QCP::Position` is a variant of `Data`, `Pixels`, `AxisRatio`, `ViewportRatio`, `AnchorOffset`, `DataOffset`,
+`RatioOffset`, `DataXRatioY` and `RatioXDataY`; an item position round-trips through `set()` and `asPosition()`.
 
 `Length` has no Python class: Python accepts a number, a `QCP.PixelLength` or a `QCP.RatioLength`, and gives
 back the same form. Types with one number accept a plain Python number too; in C++ construction is explicit.

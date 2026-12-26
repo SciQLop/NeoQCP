@@ -601,13 +601,13 @@ QVector<QCPFinancialData> QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
     QCP_CHECK_OR_RETURN(qcp::sameSize(time, value), "time and value have different sizes",
                         QVector<QCPFinancialData>());
     QVector<QCPFinancialData> data;
-    const int count = time.size();
+    const qsizetype count = time.size();
     if (count == 0)
         return data;
 
     QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
     int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
-    for (int i = 0; i < count; ++i)
+    for (qsizetype i = 0; i < count; ++i)
     {
         int index = qFloor((time.at(i) - timeBinOffset) / timeBinSize + 0.5);
         if (currentBinIndex == index) // data point still in current bin, extend high/low:

@@ -4198,7 +4198,7 @@
                     %PYARG_0 = Py_None, Py_INCREF(Py_None);
             </inject-code>
         </add-function>
-        <modify-function signature="setLaneRows(const QObject*,std::vector&lt;int&gt;)" remove="all"/>
+        <modify-function signature="setLaneRows(const QObject*,std::vector&lt;qsizetype&gt;)" remove="all"/>
         <modify-function signature="removeLaneRows(const QObject*)" remove="all"/>
         <modify-function signature="displayLanes()const" remove="all"/>
         <modify-function signature="lanePixelHeight(const QRect&amp;)const" remove="all"/>
@@ -5114,6 +5114,27 @@
                 cptr = new ::QCP::AxisRatio(value);</inject-code>
             </add-function>
         </value-type>
+        <value-type name="ViewportRatio" default-constructor="QCP::ViewportRatio()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="ViewportRatio(const QCP::ViewportRatio&amp;)" remove="all"/>
+            <add-function signature="ViewportRatio()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::ViewportRatio{};</inject-code>
+            </add-function>
+            <add-function signature="ViewportRatio(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::ViewportRatio{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="ViewportRatio(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::ViewportRatio value;
+                if (!copyValueFromPython("QCP::ViewportRatio", %1, value))
+                    return -1;
+                cptr = new ::QCP::ViewportRatio(value);</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.ViewportRatio(%g, %g)", %CPPSELF.x, %CPPSELF.y);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
+            </add-function>
+        </value-type>
         <value-type name="Pixels" default-constructor="QCP::Pixels()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
@@ -5146,6 +5167,27 @@
                 if (!copyValueFromPython("QCP::PixelOffset", %1, value))
                     return -1;
                 cptr = new ::QCP::PixelOffset(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="RatioOffset" default-constructor="QCP::RatioOffset()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="RatioOffset(const QCP::RatioOffset&amp;)" remove="all"/>
+            <add-function signature="RatioOffset()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioOffset{};</inject-code>
+            </add-function>
+            <add-function signature="RatioOffset(QCP::AxisRatio@at@, QCP::PixelOffset@offset@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioOffset{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="RatioOffset(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::RatioOffset value;
+                if (!copyValueFromPython("QCP::RatioOffset", %1, value))
+                    return -1;
+                cptr = new ::QCP::RatioOffset(value);</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.RatioOffset(QCP.AxisRatio(%g, %g), QCP.PixelOffset(%g, %g))", %CPPSELF.at.x, %CPPSELF.at.y, %CPPSELF.offset.dx, %CPPSELF.offset.dy);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
             </add-function>
         </value-type>
         <value-type name="DataXRatioY" default-constructor="QCP::DataXRatioY()">

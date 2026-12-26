@@ -721,13 +721,17 @@ The fluent item position setters (`setStart()`, `setEnd()`, `setTopLeft()`, `set
 | `item->end->setCoords(4, 1.6)` (plot coordinates) | `item->end->set(QCP::Data { 4, 1.6 })` |
 | `position->setType(QCPItemPosition::ptAbsolute); position->setCoords(x, y)` | `position->set(QCP::Pixels { x, y })` |
 | `position->setType(QCPItemPosition::ptAxisRectRatio); position->setCoords(x, y)` | `position->set(QCP::AxisRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptViewportRatio); position->setCoords(x, y)` | `position->set(QCP::ViewportRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptAxisRectAbsolute); position->setCoords(dx, dy)` | `position->set(QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { dx, dy })` |
+| `position->setCoords(QPointF(x, y))` | `position->set(QCP::Data { x, y })` or the space's typed value |
+| `position->setPixelPosition(QPointF(x, y))` | `position->setPixelPosition(QCP::Pixels { x, y })` |
 | `setStart(1, 2)` on an item handle | `setStart(QCP::Data { 1, 2 })` |
 | a position anchored to an anchor plus an offset | `position->set(anchor + QCP::PixelOffset { dx, dy })` |
 | `QCPAxisRect::zoomAt(QPointF, double)` | `zoomAt(QCP::Pixels { x, y }, factor)` |
 | `QCPAxisRect::panByPixels(QPointF)` | `panByPixels(QCP::PixelOffset { dx, dy })` |
 | `QCPAxisRect::addInset(QRectF(x, y, width, height))` | `addInset(QCP::AxisRatio { x, y }, QCP::AxisRatio { x + width, y + height })` |
 
-`ptViewportRatio` and `ptAxisRectAbsolute` positions, single-axis anchored positions and type-preserving `setPixelPosition()` have no `QCP::Position` form yet: their `setCoords()` and `setPixelPosition()` remain.
+`setCoords(double key, double value)` stays on the position and its handle for the two cases one `QCP::Position` cannot name: a mixed pair chosen with `setTypeX/Y()` and a one-sided anchor chosen with `setParentAnchorX/Y()`. Every other position goes through `set()`. `setPixelPosition(QCP::Pixels { x, y })` stays because it keeps the position's space and type while moving it to that pixel.
 
 ## A position can carry a pixel offset
 

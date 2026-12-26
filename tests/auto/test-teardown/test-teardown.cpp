@@ -569,7 +569,7 @@ void plotlessIntervals(OwnerScene& scene)
     scene.object = intervals;
     scene.ownerIsClean = [layout]
     {
-        const int rows = layout->totalRows();
+        const qsizetype rows = layout->totalRows();
         if (rows != 1)
             return QStringLiteral("the lane layout asks %1 rows, not 1").arg(rows);
         return QString();
@@ -716,7 +716,7 @@ const std::vector<Row>& teardownRows()
                       return stillListed(QStringLiteral("the plot"), plot.plottableCount());
                   if (!group->members().isEmpty())
                       return stillListed(QStringLiteral("the group"), int(group->members().size()));
-                  const int rows = layout->totalRows();
+                  const qsizetype rows = layout->totalRows();
                   if (rows != 1)
                       return QStringLiteral("the lane layout asks %1 rows, not 1").arg(rows);
                   return QString();

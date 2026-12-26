@@ -31,16 +31,18 @@ def form_builders(anchor):
     return {
         "Data": lambda: QCP.Data(0.3, 0.2),
         "AxisRatio": lambda: QCP.AxisRatio(0.1, 0.2),
+        "ViewportRatio": lambda: QCP.ViewportRatio(0.1, 0.2),
         "Pixels": lambda: QCP.Pixels(10, 20),
         "AnchorOffset": lambda: QCP.AnchorOffset(anchor, QCP.PixelOffset(0, -5)),
         "DataOffset": lambda: QCP.DataOffset(QCP.Data(0.3, 0.2), QCP.PixelOffset(5, 5)),
+        "RatioOffset": lambda: QCP.RatioOffset(QCP.AxisRatio(0.1, 0.2), QCP.PixelOffset(5, 5)),
         "DataXRatioY": lambda: QCP.DataXRatioY(0.3, 0.2),
         "RatioXDataY": lambda: QCP.RatioXDataY(0.3, 0.2),
     }
 
 
-@pytest.mark.parametrize("form", ["Data", "AxisRatio", "Pixels", "AnchorOffset", "DataOffset", "DataXRatioY",
-                                  "RatioXDataY"])
+@pytest.mark.parametrize("form", ["Data", "AxisRatio", "ViewportRatio", "Pixels", "AnchorOffset",
+                                  "DataOffset", "RatioOffset", "DataXRatioY", "RatioXDataY"])
 def test_every_position_form_places_a_text_and_reads_back(qapp, form):
     rect, anchor_text = rect_with_text()
     make = form_builders(anchor_text.top)[form]

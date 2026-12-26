@@ -279,7 +279,7 @@ void drawColoredPolylineSpans(QCPPainter* painter, std::span<const QPointF> poin
     {
         runPen.setColor(QColor::fromRgba(span.colour));
         painter->setPen(runPen);
-        painter->drawPolyline(points.data() + span.first, span.last - span.first + 1);
+        painter->drawPolyline(points.data() + span.first, static_cast<int>(span.last - span.first + 1));
     }
 }
 

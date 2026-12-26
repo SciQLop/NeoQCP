@@ -382,10 +382,8 @@ void TestItemSystem::aPolarItemClipsToTheDisc()
         position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     // Pixels cover the whole area rect: the corners are outside the disc, the centre inside it.
     const QRect rect = area->rect();
-    item->topLeft->setType(QCPItemPosition::ptAbsolute);
-    item->topLeft->setCoords(rect.topLeft());
-    item->bottomRight->setType(QCPItemPosition::ptAbsolute);
-    item->bottomRight->setCoords(rect.bottomRight());
+    item->topLeft->set(QCP::Pixels { rect.left(), rect.top() });
+    item->bottomRight->set(QCP::Pixels { rect.left() + rect.width(), rect.top() + rect.height() });
     item->setClipArea(QCPHandle<QCPArea>(area));
     item->setClipToAxisRect(true);
     mPlot->replot();
@@ -543,7 +541,7 @@ void TestItemSystem::aPolarAreaAbsolutePositionIsFromTheAreaCorner()
                             .arg(corner.y() + 10)));
 
     const QPointF asked = corner + QPointF(40, 30);
-    position->setPixelPosition(asked);
+    position->setPixelPosition(QCP::Pixels { asked });
     QVERIFY2(samePixel(position->pixelPosition(), asked), "the pixel did not round trip");
     QVERIFY2(samePixel(position->coords(), QPointF(40, 30)), "the coords did not round trip");
 }
@@ -562,7 +560,7 @@ void TestItemSystem::aCartesianSystemWithAPolarAreaPlacesRatiosByPixel()
 
     gMisuses = 0;
     const qcp::MisuseHandler previous = qcp::setMisuseHandler(countMisuse);
-    position->setPixelPosition(pixel);
+    position->setPixelPosition(QCP::Pixels { pixel });
     qcp::setMisuseHandler(previous);
 
     QCOMPARE(gMisuses, 0);

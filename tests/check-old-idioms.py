@@ -71,7 +71,7 @@ PATTERNS = (
     r"\bQCPItemCreationState::(?:Idle|Drawing)\b",
     # Item positions are set with QCP::Position: the coordinate and pixel write methods are 2.x.
     r"\bsetCoords\(",
-    r"\bsetPixelPosition\(",
+    r"\bsetPixelPosition\(\s*(?!QCP::Pixels\b)",
     # Cells, extents and drag axes are typed: the bare index, range and axis-pair calls are 2.x.
     r"\bQCPColorMapData\s*(?:\w+\s*)?\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*,\s*QCPRange",
     r"(?:->|\.)setCell\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*,",
@@ -187,6 +187,9 @@ SELF_TEST = (
     ("auto mode = QCPIntervals::stWave;", True),
     ("position->setCoords(1, 2);", True),
     ("position->setPixelPosition(p);", True),
+    ("position->setPixelPosition(QCP::Pixels { 1, 2 });", False),
+    ("position->set(QCP::ViewportRatio { 0.5, 0.5 });", False),
+    ("position->set(QCP::AxisRatio { 0.5, 0.5 } + QCP::PixelOffset { 3, 4 });", False),
     ("position->set(QCP::Data { 1, 2 });", False),
     ("cells.setCell(1, 2, 3.0);", True),
     ("cells.setCell(QCP::CellIndex { 1, 2 }, 3.0);", False),
@@ -232,16 +235,6 @@ JOIN_TEST = (
 )
 
 EXCEPTIONS = (
-    (
-        "docs/snippets/items.cpp",
-        "logo->topLeft->setCoords(10, 10); // pixels from the axis rect's top-left corner",
-        "ptAxisRectAbsolute has no QCP::Position form; the snippet teaches that position type.",
-    ),
-    (
-        "docs/snippets/items.cpp",
-        "stamp->position->setCoords(0.99, 0.99);",
-        "ptViewportRatio has no QCP::Position form; the snippet teaches that position type.",
-    ),
     (
         "examples/plots/mainwindow.cpp",
         "QCPAxisRect *wideAxisRect = new QCPAxisRect(customPlot);",

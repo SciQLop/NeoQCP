@@ -1922,7 +1922,7 @@ void TestQCPAxisRect::axisRemovalConsequencesToItems()
   
   gMisuses = 0;
   const auto previousHandler = qcp::setMisuseHandler(countMisuse);
-  item->start->setPixelPosition(QPointF(1, 2));
+  item->start->setPixelPosition(QCP::Pixels { 1, 2 });
   qcp::setMisuseHandler(previousHandler);
   QCOMPARE(gMisuses, 1); // one report for the position, not one per slot
   

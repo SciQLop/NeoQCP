@@ -484,9 +484,11 @@ FrameMemo& frameMemo()
 //! memoFrame: that one owns a single slot and rewrites it in place.
 QCPDrawFrame makeFrame(const QCPDrawnView& view, const QRect& clip)
 {
+    const QRectF viewport = view.plot ? QRectF(view.plot->viewport()) : QRectF(clip);
     if (view.system)
         return { view.system->transform(),
-                 view.area ? view.area->ratioTransform() : QCPRatioTransform(), QRectF(clip) };
+                 view.area ? view.area->ratioTransform() : QCPRatioTransform(), QRectF(clip),
+                 viewport };
     return qcpMakeFrame(view.keyAxis, view.valueAxis, view.axisRect, QRectF(clip));
 }
 
@@ -1414,6 +1416,6 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
     // rect, as every 2.x icon did, but a system may lay its legend icon out its own way.
     const QCPTransform transform = view.system ? view.system->iconTransform(fitBox, rect)
                                                : QCPTransform::fitted(fitBox, rect);
-    const QCPDrawFrame frame { transform, QCPRatioTransform::fitted(rect), rect };
+    const QCPDrawFrame frame { transform, QCPRatioTransform::fitted(rect), rect, rect };
     qcpReplayWithPainter(mState->icon, painter, frame, QCPReplayKinds::All);
 }

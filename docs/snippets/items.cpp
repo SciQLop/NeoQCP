@@ -147,7 +147,6 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
     ax->yAxis().setRange(0, 7.5);
 
     auto summary = customPlot->add<QCPItemRichText>();
-    summary->position->setType(QCPItemPosition::ptAxisRectRatio);
     summary->position->set(QCP::AxisRatio { 0.97, 0.94 });
     summary->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     summary->setHtml("<b>Linear fit</b><br>slope = <span style='color:#d62728'>0.50</span>"
@@ -162,8 +161,7 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
         for (int py = 0; py < 48; ++py)
             image.setPixelColor(px, py, QColor::fromHsv((px * 5 + py * 2) % 360, 150, 230));
     auto logo = customPlot->add<QCPItemPixmap>().setPixmap(QPixmap::fromImage(image));
-    logo->topLeft->setType(QCPItemPosition::ptAxisRectAbsolute);
-    logo->topLeft->setCoords(10, 10); // pixels from the axis rect's top-left corner
+    logo->topLeft->set(QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { 10, 10 });
     // [/items_rich_text_pixmap]
 }
 
@@ -183,21 +181,17 @@ DOC_SNIPPET(items_positions, 600, 380)
 
     ax->axvline(6, { .pen = QPen(QColor(214, 39, 40), 1.5) });
     auto eventLabel = customPlot->add<QCPItemText>();
-    eventLabel->position->setTypeX(QCPItemPosition::ptPlotCoords);
-    eventLabel->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
     eventLabel->position->set(QCP::DataXRatioY { 6.1, 0.03 }); // x = 6 in data, y = 3 % below the top
     eventLabel->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     eventLabel->setText("event at t = 6 s");
 
     auto corner = customPlot->add<QCPItemText>();
-    corner->position->setType(QCPItemPosition::ptAxisRectRatio);
     corner->position->set(QCP::AxisRatio { 0.02, 0.97 });
     corner->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
     corner->setText("axis rect ratio (0.02, 0.97)");
 
     auto stamp = customPlot->add<QCPItemText>();
-    stamp->position->setType(QCPItemPosition::ptViewportRatio);
-    stamp->position->setCoords(0.99, 0.99);
+    stamp->position->set(QCP::ViewportRatio { 0.99, 0.99 });
     stamp->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     stamp->setClipToAxisRect(false); // it sits in the margin, outside the axis rect
     stamp->setColor(Qt::gray);

@@ -192,9 +192,9 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
             // A pixel write lands on a viewport the item does not have yet: it is inert, not a
             // crash, whatever the slot type reads beside it.
             position->setType(QCPItemPosition::ptViewportRatio);
-            position->setPixelPosition(QPointF(320, 240));
+            position->setPixelPosition(QCP::Pixels { 320, 240 });
             position->setType(QCPItemPosition::ptAxisRectAbsolute);
-            position->setPixelPosition(QPointF(12, 34));
+            position->setPixelPosition(QCP::Pixels { 12, 34 });
             position->setType(QCPItemPosition::ptPlotCoords);
             position->set(QCP::Data { 2, 3 });
         }
