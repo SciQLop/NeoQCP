@@ -24,7 +24,7 @@ def test_pixel_length_constructs_from_a_number():
     assert repr(length) == "QCP.PixelLength(5)"
 
 
-def test_value_types_construct_and_compare():
+def test_value_types_construct_and_compare(qapp):
     degrees = QCP.Degrees(45)
     assert degrees.degrees == 45.0
     assert degrees == QCP.Degrees(45)
@@ -53,6 +53,8 @@ def test_value_types_construct_and_compare():
     assert (cell.key, cell.value) == (1, 2)
     assert cell == QCP.CellIndex(1, 2)
     assert cell != QCP.CellIndex(2, 1)
+    with pytest.raises(OverflowError):
+        QCustomPlot().addColorMap().data().cellToCoord((2**40, 0))
     assert (QCP.CellIndex().key, QCP.CellIndex().value) == (0, 0)
 
     grid = QCP.GridSize(3, 4)
@@ -70,10 +72,11 @@ def test_value_types_construct_and_compare():
     assert number_format.format == "g"
     assert number_format.beautiful is True
     assert number_format.multiplyCross is False
-    number_format.format = "f"
-    number_format.beautiful = False
-    number_format.multiplyCross = True
-    assert QCP.NumberFormat(format="f", beautiful=False, multiplyCross=True) == number_format
+    assert QCP.NumberFormat("g") == number_format
+    assert QCP.NumberFormat(format="f", beautiful=False, multiplyCross=True) != number_format
+    for name, value in (("format", "f"), ("beautiful", False), ("multiplyCross", True)):
+        with pytest.raises(AttributeError):
+            setattr(number_format, name, value)
 
 
 def test_single_number_types_accept_numbers_and_refuse_wrong_types(qapp):

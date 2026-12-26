@@ -1575,7 +1575,7 @@ void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
 
     start.set(QCP::Data { 1.0, 2.0 });
     QCOMPARE(test_misuse::calls.size(), size_t(2));
-    QVERIFY2(test_misuse::calls[1].where.find("setCoords") != std::string::npos,
+    QVERIFY2(test_misuse::calls[1].where.find("::set(") != std::string::npos,
              test_misuse::calls[1].where.c_str());
 
     QVERIFY(end.pixelPosition().isNull());

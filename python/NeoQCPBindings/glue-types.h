@@ -114,8 +114,12 @@ inline bool readInt(PyObject* object, int& out)
 
 inline bool readCellIndex(PyObject* object, QCP::CellIndex& out)
 {
+    if (isPythonValueType("QCP::CellIndex", object)) {
+        out = pythonValueType<QCP::CellIndex>("QCP::CellIndex", object);
+        return true;
+    }
     if (!PyTuple_Check(object) || PyTuple_Size(object) != 2) {
-        PyErr_SetString(PyExc_TypeError, "cell index must be a (key, value) tuple");
+        PyErr_SetString(PyExc_TypeError, "cell index must be a QCP.CellIndex or a (key, value) tuple");
         return false;
     }
     return readInt(PyTuple_GetItem(object, 0), out.key)
@@ -124,8 +128,12 @@ inline bool readCellIndex(PyObject* object, QCP::CellIndex& out)
 
 inline bool readGridSize(PyObject* object, QCP::GridSize& out)
 {
+    if (isPythonValueType("QCP::GridSize", object)) {
+        out = pythonValueType<QCP::GridSize>("QCP::GridSize", object);
+        return true;
+    }
     if (!PyTuple_Check(object) || PyTuple_Size(object) != 2) {
-        PyErr_SetString(PyExc_TypeError, "grid size must be a (key, value) tuple");
+        PyErr_SetString(PyExc_TypeError, "grid size must be a QCP.GridSize or a (key, value) tuple");
         return false;
     }
     return readInt(PyTuple_GetItem(object, 0), out.key)
