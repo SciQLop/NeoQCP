@@ -457,6 +457,7 @@ Plot-wide settings:
 | `QCPLayoutElement::alignmentGroup()` (3.0 preview, one group per element) | `alignmentGroup(side)`: an element holds one group per side |
 | `QCPItemSpan`/`QCPItemRSpan` `setPen()`, `setSelectedPen()`, `pen()`, `selectedPen()` and the `pen`/`selectedPen` properties | nothing: a span never drew its pen. It has no pen, so `handle.setPen(...)` on a span handle no longer compiles. Use `setBorderPen()`/`setSelectedBorderPen()` for the edge lines and `setBrush()` for the band |
 | `QCPPlottable::keyPress(QKeyEvent*)`, the virtual a plottable consumed a key through | connect to `QCustomPlot::keyPress`, and call `event->accept()` to take the key; `QCPIntervals` does its own through its plot's signal |
+| `QCPIntervals::pixelOf()` returning a `QPointF` with sentinels before layout or without a key axis | returns `std::optional<QPointF>`, empty when it cannot know; `dataPixelPosition()` still returns a `QPointF` |
 | `QCPItem::createAnchor(const QString&, int anchorId)` and the items' `AnchorIndex` enums | `createAnchor(name, std::function<QCP::Position()>)`, lambda over the maths; an anchor is addressed by name |
 | `QCPItem::anchorPixelPosition(int)` | the function the anchor was created with; a consumer still asks the position that hangs off it `pixelPosition()` |
 | `QCPItem::dataExtent()` | `dataRect()`; a subclass overrides the protected `indexExtent()` |

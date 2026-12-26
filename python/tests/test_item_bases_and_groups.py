@@ -324,6 +324,13 @@ def test_a_lane_band_says_where_a_lane_sits(qapp):
     assert layout.laneBand(7, plot.axisRect().rect()) is None
 
 
+def test_pixel_of_an_interval_lane_reports_none_when_unknown(qapp):
+    plot = QCustomPlot()
+    _, rows = editable_bars_on_two_lanes(plot)
+    assert isinstance(rows.pixelOf(25.0, 0), QPointF)
+    assert rows.pixelOf(25.0, 7) is None
+
+
 def test_a_mouse_edit_reaches_a_python_slot_with_the_edit_fields(qapp):
     plot = QCustomPlot()
     layout, rows = editable_bars_on_two_lanes(plot)

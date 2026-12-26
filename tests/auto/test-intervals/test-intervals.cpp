@@ -786,6 +786,15 @@ void TestIntervals::aDataChangeRedrawsTheLabels()
     QCOMPARE(labelPixels(mPlot->toPixmap(400, 300).toImage(), mPlot, centre), 0);
 }
 
+void TestIntervals::pixelOfIsEmptyWhenItCannotKnow()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    QVERIFY(iv->pixelOf(25, 7) == std::nullopt);
+    iv->setKeyAxis({});
+    QVERIFY(iv->pixelOf(25, 0) == std::nullopt);
+}
+
 void TestIntervals::hitTestOnEmptyPlottable()
 {
     QCPLaneLayout layout;
@@ -798,13 +807,13 @@ void TestIntervals::hitTestFindsBodyAndEdges()
 {
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
-    const QPointF body = iv->pixelOf(25, 0);
+    const QPointF body = *iv->pixelOf(25, 0);
     QCOMPARE(iv->hitTest(body).part, QCPIntervals::HitPart::Body);
     QCOMPARE(iv->hitTest(body).row, 0);
-    QCOMPARE(iv->hitTest(iv->pixelOf(10, 0) + QPointF(2, 0)).part, QCPIntervals::HitPart::LeftEdge);
-    QCOMPARE(iv->hitTest(iv->pixelOf(40, 0) - QPointF(2, 0)).part, QCPIntervals::HitPart::RightEdge);
-    QCOMPARE(iv->hitTest(iv->pixelOf(50, 0)).part, QCPIntervals::HitPart::Empty);
-    QCOMPARE(iv->hitTest(iv->pixelOf(50, 0)).lane, 0);
+    QCOMPARE(iv->hitTest(*iv->pixelOf(10, 0) + QPointF(2, 0)).part, QCPIntervals::HitPart::LeftEdge);
+    QCOMPARE(iv->hitTest(*iv->pixelOf(40, 0) - QPointF(2, 0)).part, QCPIntervals::HitPart::RightEdge);
+    QCOMPARE(iv->hitTest(*iv->pixelOf(50, 0)).part, QCPIntervals::HitPart::Empty);
+    QCOMPARE(iv->hitTest(*iv->pixelOf(50, 0)).lane, 0);
 }
 
 // A bar shrunk to a few pixels has no room for edge zones inside it: they sit just outside its
@@ -839,7 +848,7 @@ void TestIntervals::hiddenLaneIsNotHit()
 {
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
-    const QPointF onB = iv->pixelOf(75, 1);
+    const QPointF onB = *iv->pixelOf(75, 1);
     layout.setDisplayOrder({ "A" });
     mPlot->replot();
     QVERIFY(iv->hitTest(onB).row != 1);
@@ -849,11 +858,11 @@ void TestIntervals::clickSelectsAndCtrlClickToggles()
 {
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
-    click(mPlot, iv->pixelOf(25, 0).toPoint());
+    click(mPlot, iv->pixelOf(25, 0)->toPoint());
     QCOMPARE(iv->selectedRows(), QVector<int>({ 0 }));
-    click(mPlot, iv->pixelOf(75, 1).toPoint(), Qt::ControlModifier);
+    click(mPlot, iv->pixelOf(75, 1)->toPoint(), Qt::ControlModifier);
     QCOMPARE(iv->selectedRows(), QVector<int>({ 0, 1 }));
-    click(mPlot, iv->pixelOf(25, 0).toPoint(), Qt::ControlModifier);
+    click(mPlot, iv->pixelOf(25, 0)->toPoint(), Qt::ControlModifier);
     QCOMPARE(iv->selectedRows(), QVector<int>({ 1 }));
     QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
 }
@@ -863,7 +872,7 @@ void TestIntervals::clickOnEmptyLaneClearsSelection()
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
     iv->setSelectedRows({ 0, 1 });
-    click(mPlot, iv->pixelOf(50, 0).toPoint());
+    click(mPlot, iv->pixelOf(50, 0)->toPoint());
     QVERIFY(iv->selectedRows().isEmpty());
 }
 
@@ -871,8 +880,8 @@ void TestIntervals::shiftDragSelectsRowsInTheRect()
 {
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
-    const QPoint from = iv->pixelOf(5, 0).toPoint();
-    const QPoint to = iv->pixelOf(95, 1).toPoint();
+    const QPoint from = iv->pixelOf(5, 0)->toPoint();
+    const QPoint to = iv->pixelOf(95, 1)->toPoint();
     press(mPlot, from, Qt::ShiftModifier);
     moveTo(mPlot, to, Qt::ShiftModifier);
     release(mPlot, to, Qt::ShiftModifier);
@@ -883,7 +892,7 @@ void TestIntervals::selectTestRectFindsRows()
 {
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
-    const QRectF rect(iv->pixelOf(0, 1) - QPointF(0, 3), iv->pixelOf(100, 1) + QPointF(0, 3));
+    const QRectF rect(*iv->pixelOf(0, 1) - QPointF(0, 3), *iv->pixelOf(100, 1) + QPointF(0, 3));
     const QCPDataSelection sel = iv->selectTestRect(rect, false);
     QCOMPARE(sel, QCPDataSelection(QCPDataRange(1, 2)));
 }
@@ -961,10 +970,10 @@ void TestIntervals::dragBodyEmitsOnceOnReleaseAndLeavesDataAlone()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    press(mPlot, iv->pixelOf(25, 0).toPoint());
-    moveTo(mPlot, iv->pixelOf(35, 0).toPoint());
+    press(mPlot, iv->pixelOf(25, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(35, 0)->toPoint());
     QCOMPARE(spy.count(), 0);
-    release(mPlot, iv->pixelOf(35, 0).toPoint());
+    release(mPlot, iv->pixelOf(35, 0)->toPoint());
     QCOMPARE(spy.count(), 1);
     const auto edits = spy.at(0).at(0).value<QVector<QCPIntervalEdit>>();
     QCOMPARE(edits.size(), 1);
@@ -979,7 +988,7 @@ void TestIntervals::clickWithoutMovingEmitsNothing()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    click(mPlot, iv->pixelOf(25, 0).toPoint());
+    click(mPlot, iv->pixelOf(25, 0)->toPoint());
     QCOMPARE(spy.count(), 0);
     QCOMPARE(iv->selectedRows(), QVector<int>({ 0 }));
 }
@@ -989,7 +998,7 @@ void TestIntervals::dragRightEdgeResizes()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Resize);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(40, 0) - QPointF(2, 0), iv->pixelOf(50, 0) - QPointF(2, 0));
+    drag(mPlot, *iv->pixelOf(40, 0) - QPointF(2, 0), *iv->pixelOf(50, 0) - QPointF(2, 0));
     const auto e = spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0];
     QCOMPARE(e.start, 10.0);
     QVERIFY(qAbs(e.stop - 50) < keyTolerance);
@@ -1000,10 +1009,10 @@ void TestIntervals::verticalDragChangesLaneOnlyWhenAllowed()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(25, 1));
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(25, 1));
     QCOMPARE(spy.count(), 0); // moved (vertically) but lane change is off: nothing changed
     iv->setEditModes(QCPIntervals::EditMode::Move | QCPIntervals::EditMode::ChangeLane);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(25, 1));
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(25, 1));
     QCOMPARE(spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].lane, 1);
 }
 
@@ -1013,7 +1022,7 @@ void TestIntervals::selectedIntervalsMoveTogether()
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     iv->setSelectedRows({ 0, 1 });
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(35, 0));
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(35, 0));
     const auto edits = spy.at(0).at(0).value<QVector<QCPIntervalEdit>>();
     QCOMPARE(edits.size(), 2);
     QVERIFY(qAbs(edits[1].start - 70) < keyTolerance);
@@ -1024,7 +1033,7 @@ void TestIntervals::dragOnEmptyLaneCreates()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Create);
     QSignalSpy spy(iv, &QCPIntervals::intervalCreated);
-    drag(mPlot, iv->pixelOf(55, 0), iv->pixelOf(45, 0));
+    drag(mPlot, *iv->pixelOf(55, 0), *iv->pixelOf(45, 0));
     QCOMPARE(spy.count(), 1);
     QVERIFY(qAbs(spy.at(0).at(0).toDouble() - 45) < keyTolerance);
     QVERIFY(qAbs(spy.at(0).at(1).toDouble() - 55) < keyTolerance);
@@ -1036,7 +1045,7 @@ void TestIntervals::notEditableIgnoresDrags()
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(35, 0));
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(35, 0));
     QCOMPARE(spy.count(), 0);
     QVERIFY(!iv->gestureActive());
 }
@@ -1049,7 +1058,7 @@ void TestIntervals::snapToTimesLandsExactly()
     iv->setSnapTimes({ 62.0, 5.0 });
     QCOMPARE(iv->snapMode(), QCPIntervals::SnapMode::Times);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(46, 0)); // stop 40 -> ~61
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(46, 0)); // stop 40 -> ~61
     QCOMPARE(spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].stop, 62.0);
 }
 
@@ -1059,7 +1068,7 @@ void TestIntervals::snapToEdgesLandsExactly()
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     iv->setSnap(QCPIntervals::SnapMode::Edges);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(44, 0)); // stop 40 -> ~59, bar 1 starts at 60
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(44, 0)); // stop 40 -> ~59, bar 1 starts at 60
     QCOMPARE(spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].stop, 60.0);
 }
 
@@ -1069,7 +1078,7 @@ void TestIntervals::snapToStepLandsOnMultiples()
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     iv->setSnap(QCPIntervals::SnapMode::Step, 5);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(25, 0), iv->pixelOf(32.3, 0)); // start 10 -> ~17.3 -> 15
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(32.3, 0)); // start 10 -> ~17.3 -> 15
     QCOMPARE(spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].start, 15.0);
 }
 
@@ -1078,10 +1087,10 @@ void TestIntervals::setDataDuringDragCancelsGesture()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    press(mPlot, iv->pixelOf(25, 0).toPoint());
-    moveTo(mPlot, iv->pixelOf(35, 0).toPoint());
+    press(mPlot, iv->pixelOf(25, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(35, 0)->toPoint());
     iv->setData(columns({ 0 }, { 1 }, { 0 }));
-    release(mPlot, iv->pixelOf(35, 0).toPoint());
+    release(mPlot, iv->pixelOf(35, 0)->toPoint());
     QCOMPARE(spy.count(), 0);
     QVERIFY(!iv->gestureActive());
 }
@@ -1091,11 +1100,11 @@ void TestIntervals::cursorFollowsThePart()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout,
                                QCPIntervals::EditMode::Move | QCPIntervals::EditMode::Resize | QCPIntervals::EditMode::Create);
-    QVERIFY(iv->cursorAt(iv->pixelOf(25, 0)) == Qt::SizeAllCursor);
-    QVERIFY(iv->cursorAt(iv->pixelOf(10, 0) + QPointF(2, 0)) == Qt::SizeHorCursor);
-    QVERIFY(iv->cursorAt(iv->pixelOf(50, 0)) == Qt::CrossCursor);
+    QVERIFY(iv->cursorAt(*iv->pixelOf(25, 0)) == Qt::SizeAllCursor);
+    QVERIFY(iv->cursorAt(*iv->pixelOf(10, 0) + QPointF(2, 0)) == Qt::SizeHorCursor);
+    QVERIFY(iv->cursorAt(*iv->pixelOf(50, 0)) == Qt::CrossCursor);
     iv->setEditable(false);
-    QVERIFY(!iv->cursorAt(iv->pixelOf(25, 0)));
+    QVERIFY(!iv->cursorAt(*iv->pixelOf(25, 0)));
 }
 
 namespace {
@@ -1150,10 +1159,10 @@ void TestIntervals::escapeCancelsTheGesture()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    press(mPlot, iv->pixelOf(25, 0).toPoint());
-    moveTo(mPlot, iv->pixelOf(35, 0).toPoint());
+    press(mPlot, iv->pixelOf(25, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(35, 0)->toPoint());
     key(mPlot, Qt::Key_Escape);
-    release(mPlot, iv->pixelOf(35, 0).toPoint());
+    release(mPlot, iv->pixelOf(35, 0)->toPoint());
     QCOMPARE(spy.count(), 0);
 }
 
@@ -1257,7 +1266,7 @@ void TestIntervals::clickReachesABarUnderASiblingsEmptySpace()
     auto* a = laidOutTwoBars(mPlot, &layout);
     auto* b = siblingOnLaneA(mPlot, &layout);
     mPlot->replot();
-    click(mPlot, a->pixelOf(25, 0).toPoint());
+    click(mPlot, a->pixelOf(25, 0)->toPoint());
     QCOMPARE(a->selectedRows(), QVector<int>({ 0 }));
     QVERIFY(b->selectedRows().isEmpty());
 }
@@ -1267,8 +1276,8 @@ void TestIntervals::plottableAtPrefersABarOverASiblingsEmptySpace()
     QCPLaneLayout layout;
     auto* b = siblingOnLaneA(mPlot, &layout);
     auto* a = laidOutTwoBars(mPlot, &layout);
-    QCOMPARE(mPlot->plottableAt(a->pixelOf(25, 0)), a);
-    QCOMPARE(mPlot->plottableAt(a->pixelOf(75, 0)), b);
+    QCOMPARE(mPlot->plottableAt(*a->pixelOf(25, 0)), a);
+    QCOMPARE(mPlot->plottableAt(*a->pixelOf(75, 0)), b);
 }
 
 void TestIntervals::pressOnASiblingsBarStartsNoCreate()
@@ -1280,7 +1289,7 @@ void TestIntervals::pressOnASiblingsBarStartsNoCreate()
     b->setEditModes(QCPIntervals::EditMode::Create);
     mPlot->replot();
     QSignalSpy spy(b, &QCPIntervals::intervalCreated);
-    drag(mPlot, a->pixelOf(25, 0), a->pixelOf(35, 0));
+    drag(mPlot, *a->pixelOf(25, 0), *a->pixelOf(35, 0));
     QCOMPARE(spy.count(), 0);
 }
 
@@ -1289,7 +1298,7 @@ void TestIntervals::verticalOnlyCreateEmitsNothing()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Create);
     QSignalSpy spy(iv, &QCPIntervals::intervalCreated);
-    drag(mPlot, iv->pixelOf(50, 0), iv->pixelOf(50, 1));
+    drag(mPlot, *iv->pixelOf(50, 0), *iv->pixelOf(50, 1));
     QCOMPARE(spy.count(), 0);
 }
 
@@ -1298,10 +1307,10 @@ void TestIntervals::dragBackToTheStartEmitsNothing()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    press(mPlot, iv->pixelOf(25, 0).toPoint());
-    moveTo(mPlot, iv->pixelOf(35, 0).toPoint());
-    moveTo(mPlot, iv->pixelOf(25, 0).toPoint());
-    release(mPlot, iv->pixelOf(25, 0).toPoint());
+    press(mPlot, iv->pixelOf(25, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(35, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(25, 0)->toPoint());
+    release(mPlot, iv->pixelOf(25, 0)->toPoint());
     QCOMPARE(spy.count(), 0);
 }
 
@@ -1351,7 +1360,7 @@ void TestIntervals::createWithStepSnapsBothEnds()
     auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Create);
     iv->setSnap(QCPIntervals::SnapMode::Step, 5);
     QSignalSpy spy(iv, &QCPIntervals::intervalCreated);
-    drag(mPlot, iv->pixelOf(52.3, 0), iv->pixelOf(43.1, 0));
+    drag(mPlot, *iv->pixelOf(52.3, 0), *iv->pixelOf(43.1, 0));
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.at(0).at(0).toDouble(), 45.0);
     QCOMPARE(spy.at(0).at(1).toDouble(), 50.0);
@@ -1486,7 +1495,7 @@ void TestIntervals::forbidStopsAMoveAtTheNeighbour()
     QCPLaneLayout layout;
     auto* iv = forbiddingBars(mPlot, &layout);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(20, 0), iv->pixelOf(50, 0)); // +30 would reach [40, 60]
+    drag(mPlot, *iv->pixelOf(20, 0), *iv->pixelOf(50, 0)); // +30 would reach [40, 60]
     QCOMPARE(firstEdit(spy).start, 30.0);
     QCOMPARE(firstEdit(spy).stop, 50.0);
 }
@@ -1496,9 +1505,9 @@ void TestIntervals::forbidStopsAResizeAtTheNeighbour()
     QCPLaneLayout layout;
     auto* iv = forbiddingBars(mPlot, &layout);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(30, 0) - QPointF(2, 0), iv->pixelOf(65, 0));
+    drag(mPlot, *iv->pixelOf(30, 0) - QPointF(2, 0), *iv->pixelOf(65, 0));
     QCOMPARE(firstEdit(spy).stop, 50.0);
-    drag(mPlot, iv->pixelOf(50, 0) + QPointF(2, 0), iv->pixelOf(15, 0));
+    drag(mPlot, *iv->pixelOf(50, 0) + QPointF(2, 0), *iv->pixelOf(15, 0));
     QCOMPARE(spy.at(1).at(0).value<QVector<QCPIntervalEdit>>()[0].start, 30.0);
 }
 
@@ -1507,7 +1516,7 @@ void TestIntervals::forbidStopsACreateAtTheNeighbour()
     QCPLaneLayout layout;
     auto* iv = forbiddingBars(mPlot, &layout);
     QSignalSpy spy(iv, &QCPIntervals::intervalCreated);
-    drag(mPlot, iv->pixelOf(40, 0), iv->pixelOf(85, 0));
+    drag(mPlot, *iv->pixelOf(40, 0), *iv->pixelOf(85, 0));
     QCOMPARE(spy.size(), 1);
     QVERIFY(qAbs(spy.at(0).at(0).toDouble() - 40) < keyTolerance);
     QCOMPARE(spy.at(0).at(1).toDouble(), 50.0);
@@ -1518,7 +1527,7 @@ void TestIntervals::forbidKeepsTheLaneWhenTheTargetIsTaken()
     QCPLaneLayout layout;
     auto* iv = forbiddingBars(mPlot, &layout);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(20, 0), iv->pixelOf(45, 1)); // [35, 55] in B overlaps [40, 60]
+    drag(mPlot, *iv->pixelOf(20, 0), *iv->pixelOf(45, 1)); // [35, 55] in B overlaps [40, 60]
     QCOMPARE(firstEdit(spy).lane, 0);
     QCOMPARE(firstEdit(spy).stop, 50.0);
 }
@@ -1529,7 +1538,7 @@ void TestIntervals::forbidClampsASelectionByItsTightestBlock()
     auto* iv = forbiddingBars(mPlot, &layout);
     iv->setSelectedRows({ 0, 2 }); // [10, 30] in A, [40, 60] in B: B is free to the right
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(20, 0), iv->pixelOf(45, 0)); // +25: A's block hits 50 after +20
+    drag(mPlot, *iv->pixelOf(20, 0), *iv->pixelOf(45, 0)); // +25: A's block hits 50 after +20
     const auto edits = spy.at(0).at(0).value<QVector<QCPIntervalEdit>>();
     QCOMPARE(edits.size(), 2);
     for (const auto& e : edits)
@@ -1552,7 +1561,7 @@ void TestIntervals::drawModeAllowsOverlaps()
     QCPLaneLayout layout;
     auto* iv = forbiddingBars(mPlot, &layout, false);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    drag(mPlot, iv->pixelOf(20, 0), iv->pixelOf(50, 0));
+    drag(mPlot, *iv->pixelOf(20, 0), *iv->pixelOf(50, 0));
     QVERIFY(qAbs(firstEdit(spy).stop - 60) < keyTolerance);
 }
 
@@ -1599,8 +1608,8 @@ void TestIntervals::stackPutsOverlapsInSubRows()
     QCOMPARE(layout.totalRows(), 3);
     const QRectF first = iv->barRect(0), second = iv->barRect(1);
     QVERIFY2(first.bottom() <= second.top(), "overlapping intervals share a row");
-    QCOMPARE(iv->hitTest(QPointF(iv->pixelOf(40, a).x(), second.center().y())).row, 1);
-    QCOMPARE(iv->hitTest(QPointF(iv->pixelOf(40, a).x(), first.center().y())).row, 0);
+    QCOMPARE(iv->hitTest(QPointF(iv->pixelOf(40, a)->x(), second.center().y())).row, 1);
+    QCOMPARE(iv->hitTest(QPointF(iv->pixelOf(40, a)->x(), first.center().y())).row, 0);
     iv->setStackMode(QCPIntervals::StackMode::None);
     QCOMPARE(layout.totalRows(), 2);
 }
@@ -1740,8 +1749,8 @@ void TestIntervals::categoryStackForbidsOnlyWithinACategory()
     iv->setEditModes(QCPIntervals::EditMode::Move);
     iv->setForbidOverlap(true);
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
-    const QPointF grab(iv->pixelOf(20, 0).x(), iv->barRect(0).center().y());
-    drag(mPlot, grab, grab + QPointF(iv->pixelOf(45, 0).x() - iv->pixelOf(20, 0).x(), 0));
+    const QPointF grab(iv->pixelOf(20, 0)->x(), iv->barRect(0).center().y());
+    drag(mPlot, grab, grab + QPointF(iv->pixelOf(45, 0)->x() - iv->pixelOf(20, 0)->x(), 0));
     // +25 would reach the other LM window [50, 70]: stops at 50, crossing BASE [35, 45] freely.
     QCOMPARE(spy.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].stop, 50.0);
 }
@@ -1767,12 +1776,12 @@ void TestIntervals::createdIntervalCarriesItsRowCategory()
     iv->setEditModes(QCPIntervals::EditMode::Create);
     QSignalSpy spy(iv, &QCPIntervals::intervalCreated);
     const double baseRow = iv->barRect(1).center().y();
-    drag(mPlot, QPointF(iv->pixelOf(30, 0).x(), baseRow), QPointF(iv->pixelOf(50, 0).x(), baseRow));
+    drag(mPlot, QPointF(iv->pixelOf(30, 0)->x(), baseRow), QPointF(iv->pixelOf(50, 0)->x(), baseRow));
     QCOMPARE(spy.size(), 1);
     QCOMPARE(spy.at(0).at(3).toInt(), 0);
     iv->setStackMode(QCPIntervals::StackMode::None); // no category rows: unknown
     mPlot->replot();
-    drag(mPlot, QPointF(iv->pixelOf(30, 0).x(), baseRow), QPointF(iv->pixelOf(50, 0).x(), baseRow));
+    drag(mPlot, QPointF(iv->pixelOf(30, 0)->x(), baseRow), QPointF(iv->pixelOf(50, 0)->x(), baseRow));
     QCOMPARE(spy.at(1).at(3).toInt(), -1);
 }
 
@@ -1790,7 +1799,7 @@ void TestIntervals::clickSlotDeletingTheTimelineIsSafe()
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
     removeOnSelection(mPlot, iv);
-    click(mPlot, iv->pixelOf(25, 0).toPoint());
+    click(mPlot, iv->pixelOf(25, 0)->toPoint());
     QCOMPARE(mPlot->plottableCount(), 0);
 }
 
@@ -1799,8 +1808,8 @@ void TestIntervals::shiftDragSlotDeletingTheTimelineIsSafe()
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
     removeOnSelection(mPlot, iv);
-    const QPoint to = iv->pixelOf(95, 1).toPoint();
-    press(mPlot, iv->pixelOf(25, 0).toPoint(), Qt::ShiftModifier);
+    const QPoint to = iv->pixelOf(95, 1)->toPoint();
+    press(mPlot, iv->pixelOf(25, 0)->toPoint(), Qt::ShiftModifier);
     moveTo(mPlot, to, Qt::ShiftModifier);
     release(mPlot, to, Qt::ShiftModifier);
     QCOMPARE(mPlot->plottableCount(), 0);

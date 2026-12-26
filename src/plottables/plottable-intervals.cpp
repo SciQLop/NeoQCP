@@ -447,12 +447,14 @@ QRectF QCPIntervals::barRect(int row) const
     return QRectF(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1));
 }
 
-QPointF QCPIntervals::pixelOf(double key, int lane) const
+std::optional<QPointF> QCPIntervals::pixelOf(double key, int lane) const
 {
     if (!laidOut())
-        return { keyAxisRaw() ? keyAxisRaw()->coordToPixel(key) : 0.0, -1.0 };
+        return std::nullopt;
     const auto band = mLayout->laneBand(lane, axisRectOf(keyAxisRaw())->rect());
-    return { keyAxisRaw()->coordToPixel(key), band ? (band->top + band->bottom) / 2 : -1.0 };
+    if (!band)
+        return std::nullopt;
+    return QPointF(keyAxisRaw()->coordToPixel(key), (band->top + band->bottom) / 2);
 }
 
 namespace {

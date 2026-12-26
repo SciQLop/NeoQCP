@@ -60,6 +60,7 @@ private slots:
     void aDataChangeRedrawsTheLabels();
     void aTickLabelColourChangeReInksTheWaveBackdrop();
 
+    void pixelOfIsEmptyWhenItCannotKnow();
     void hitTestOnEmptyPlottable();
     void hitTestFindsBodyAndEdges();
     void narrowBarResizesFromJustOutside();

@@ -4227,6 +4227,16 @@
         <modify-function signature="rowNames()const" remove="all"/>
         <modify-function signature="hitTest(const QPointF&amp;)const" remove="all"/>
         <modify-function signature="cursorAt(const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="pixelOf(double,int)const" remove="all"/>
+        <add-function signature="pixelOf(double@key@, int@lane@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto pixel = %CPPSELF-&gt;pixelOf(%1, %2);
+                if (pixel)
+                    %PYARG_0 = %CONVERTTOPYTHON[QPointF](*pixel);
+                else
+                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+            </inject-code>
+        </add-function>
         <modify-function signature="setSnapTimes(std::vector&lt;double&gt;)" remove="all"/>
         <modify-function signature="snapTimes()const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>

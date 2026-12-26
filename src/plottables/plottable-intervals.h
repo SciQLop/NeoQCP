@@ -142,7 +142,7 @@ public:
     [[nodiscard]] QVector<qint64> selectedIds() const;
     void setSelectedRows(const QVector<int>& rows);
     [[nodiscard]] QVector<int> rowsWithIds(const QVector<qint64>& ids) const;
-    [[nodiscard]] QPointF pixelOf(double key, int lane) const;
+    [[nodiscard]] std::optional<QPointF> pixelOf(double key, int lane) const;
 
     void setEditable(bool editable);
     [[nodiscard]] bool editable() const { return mEditable; }
@@ -182,7 +182,7 @@ public:
     }
     [[nodiscard]] QPointF dataPixelPosition(qsizetype index) const override
     {
-        return pixelOf(mColumns.start[index], mColumns.lane[index]);
+        return pixelOf(mColumns.start[index], mColumns.lane[index]).value_or(QPointF());
     }
     [[nodiscard]] bool sortKeyIsMainKey() const override { return false; }
     [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
