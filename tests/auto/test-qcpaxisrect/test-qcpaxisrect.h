@@ -29,6 +29,7 @@ private slots:
   void raggedColumnsAreRefused();
   void flatDataOfTheWrongSizeIsRefused();
   void columnsOfTheWrongLengthAreRefused();
+  void colorMapTakesCellEdges();
   void colorMapWithoutColorBar();
   void colorMapFromAView();
   void spectrogramSingleRect();

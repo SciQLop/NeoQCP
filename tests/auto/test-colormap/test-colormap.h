@@ -114,6 +114,7 @@ private slots:
   void aKeyRangeBesideTheDataHasNoValueRange();
   void aLoneCellFitsItsWholeRange();
   void everyColourMapIsListedByItsScale();
+  void arrayCellEdgesPlaceUnevenCells();
 
 private:
   QCustomPlot *mPlot;

@@ -91,27 +91,19 @@ inline std::optional<NeoqcpGrid> neoqcpGrid(PyObject* object, const char* name)
     return copiedGrid(object, name);
 }
 
-// True when z holds one value per point of an nx-by-ny grid: a 2-D array of that shape, or a flat sequence
-// of that many values.
-inline bool gridFits(const NeoqcpGrid& grid, std::size_t nx, std::size_t ny)
-{
-    if (!grid.shape)
-        return sizeOf(grid.values) == nx * ny;
-    return grid.shape->rows == nx && grid.shape->cols == ny;
-}
-
 template <typename Z>
 std::shared_ptr<QCPDataSource2D> gridSourceOf(std::vector<double> x, std::vector<double> y, std::span<const Z> z,
-                                              qcp::Keeper keeper)
+                                              bool xEdges, bool yEdges, qcp::Keeper keeper)
 {
     return std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::span<const Z>>>(
-        std::move(x), std::move(y), z, std::move(keeper));
+        std::move(x), std::move(y), z, xEdges, yEdges, std::move(keeper));
 }
 
-inline std::shared_ptr<QCPDataSource2D> gridSource(std::vector<double> x, std::vector<double> y, const NeoqcpGrid& grid)
+inline std::shared_ptr<QCPDataSource2D> gridSource(std::vector<double> x, std::vector<double> y, const NeoqcpGrid& grid,
+                                                   bool xEdges, bool yEdges)
 {
     return std::visit([&](auto z) -> std::shared_ptr<QCPDataSource2D> {
-        return gridSourceOf(std::move(x), std::move(y), z, qcp::Keeper(grid.values.guard));
+        return gridSourceOf(std::move(x), std::move(y), z, xEdges, yEdges, qcp::Keeper(grid.values.guard));
     }, grid.values.numbers);
 }
 
@@ -154,11 +146,12 @@ inline std::shared_ptr<QCPDataSource2D> normalisedSource(const std::vector<doubl
     for (const std::size_t j : cols)
         ys.push_back(y[j]);
     return gridSourceOf(std::move(xs), std::move(ys), std::span<const double>(owner->data(), owner->size()),
-                        qcp::Keeper(owner));
+                        false, false, qcp::Keeper(owner));
 }
 
-// The source of a colour map over x and y. A sorted, finite pair of axes keeps z as a view; any other axes are
-// normalised (normalisedSource). Only all-empty input (x, y and z) gives no source and no error, which clears
+// The source of a colour map over x and y. An axis with one more value than the cells holds their
+// edges; a sorted, finite pair of axes keeps z as a view, and other centred axes are normalised
+// (normalisedSource). Only all-empty input (x, y and z) gives no source and no error, which clears
 // the map. nullptr with the error set otherwise.
 inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y, PyObject* z)
 {
@@ -173,20 +166,57 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
         return nullptr;
     const std::size_t nx = sizeOf(*keys);
     const std::size_t ny = sizeOf(*axis);
-    if (!gridFits(*grid, nx, ny)) {
-        PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
-        return nullptr;
-    }
     if (sizeOf(grid->values) == 0) {
         if (nx == 0 && ny == 0)
             return nullptr;
         PyErr_SetString(PyExc_ValueError, "z is empty, so x and y must be empty too: only all-empty input clears the map");
         return nullptr;
     }
+    qcp::algo2d::GridShape shape;
+    if (grid->shape) {
+        const auto columns = static_cast<qsizetype>(grid->shape->rows);
+        const auto rows = static_cast<qsizetype>(grid->shape->cols);
+        if (!((nx == static_cast<std::size_t>(columns) || nx == static_cast<std::size_t>(columns + 1))
+              && (ny == static_cast<std::size_t>(rows) || ny == static_cast<std::size_t>(rows + 1)))) {
+            PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
+            return nullptr;
+        }
+        shape = { columns, rows, nx == static_cast<std::size_t>(columns + 1),
+                  ny == static_cast<std::size_t>(rows + 1) };
+        if ((shape.columns == 1 && !shape.xEdges) || (shape.rows == 1 && !shape.yEdges)) {
+            PyErr_SetString(PyExc_ValueError, qcp::algo2d::kSingleCentreGridMessage);
+            return nullptr;
+        }
+    } else {
+        const auto resolved = qcp::algo2d::gridShape(static_cast<qsizetype>(nx), static_cast<qsizetype>(ny),
+                                                     static_cast<qsizetype>(sizeOf(grid->values)));
+        if (resolved.status == qcp::algo2d::GridShapeStatus::SingleCentre) {
+            PyErr_SetString(PyExc_ValueError, qcp::algo2d::kSingleCentreGridMessage);
+            return nullptr;
+        }
+        if (resolved.status != qcp::algo2d::GridShapeStatus::Ok) {
+            PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
+            return nullptr;
+        }
+        shape = resolved.shape;
+    }
     const auto xs = asDoubles(keys->numbers);
     const auto ys = asDoubles(axis->numbers);
-    if (isSortedFinite(xs) && isSortedFinite(ys))
-        return gridSource(xs, ys, *grid);
+    const bool xSorted = isSortedFinite(xs);
+    const bool ySorted = isSortedFinite(ys);
+    if (shape.xEdges || shape.yEdges) {
+        if ((shape.xEdges && !xSorted) || (shape.yEdges && !ySorted)) {
+            PyErr_SetString(PyExc_ValueError, "cell edges of a colour map must be finite and increasing");
+            return nullptr;
+        }
+        if (!xSorted || !ySorted) {
+            PyErr_SetString(PyExc_ValueError, "axes of a colour map with cell edges must be finite and sorted");
+            return nullptr;
+        }
+        return gridSource(xs, ys, *grid, shape.xEdges, shape.yEdges);
+    }
+    if (xSorted && ySorted)
+        return gridSource(xs, ys, *grid, false, false);
     if (orderedIndexes(xs).empty() || orderedIndexes(ys).empty()) {
         PyErr_SetString(PyExc_ValueError, "an axis of a colour map needs at least one finite value");
         return nullptr;

@@ -359,13 +359,25 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
                         "x and y need at least one value each: a colour map is a grid",
                         qcp::HandleFor<QCPColorMap> { });
-    QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
-                        "z needs one value per grid point: x.size() * y.size() values",
+    const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(
+        static_cast<qsizetype>(keys.size()), static_cast<qsizetype>(values.size()),
+        static_cast<qsizetype>(numbers.size()));
+    if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
+    {
+        QCP_CHECK_OR_RETURN(false, qcp::algo2d::kSingleCentreGridMessage,
+                            qcp::HandleFor<QCPColorMap> { });
+    }
+    QCP_CHECK_OR_RETURN(shape.status == qcp::algo2d::GridShapeStatus::Ok,
+                        "z needs one value per grid point: x.size() * y.size() values, or one "
+                        "per cell when an axis gives cell edges",
                         qcp::HandleFor<QCPColorMap> { });
-    const qcp::HandleFor<QCPColorMap> map
-        = add<QCPColorMap>(std::move(keys), std::move(values), std::move(numbers));
+    const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
     if (!map)
         return map;
+    map->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
+                                                           std::vector<double>>>(
+        std::move(keys), std::move(values), std::move(numbers), shape.shape.xEdges,
+        shape.shape.yEdges));
     if (!options.colorBar)
         map->setColorScale(nullptr);
     map->setGradient(options.gradient);
@@ -394,24 +406,51 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     std::vector<double> values = qcp::toDoubles(y);
     std::vector<double> flat;
     std::size_t rows = 0;
-    bool first = true;
+    std::size_t columns = 0;
     for (const auto& column : qcp::columns(z))
     {
         const std::vector<double> numbers = qcp::toDoubles(column);
-        QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
+        QCP_CHECK_OR_RETURN(columns == 0 || numbers.size() == rows,
                             "the columns of z are ragged: every one needs the same number of "
                             "values",
                             qcp::HandleFor<QCPColorMap> { });
-        rows = first ? numbers.size() : rows;
-        first = false;
-        QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
-                            "each column of z needs one value per y value",
+        rows = columns == 0 ? numbers.size() : rows;
+        ++columns;
+        QCP_CHECK_OR_RETURN(rows > 0 && (numbers.size() == values.size()
+                                         || numbers.size() + 1 == values.size()),
+                            "each column of z needs one value per y value, or one fewer when y "
+                            "gives cell edges",
                             qcp::HandleFor<QCPColorMap> { });
         flat.insert(flat.end(), numbers.begin(), numbers.end());
     }
-    QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
-                        "the columns of z are one per x value", qcp::HandleFor<QCPColorMap> { });
-    return colorMap(keys, values, flat, options);
+    QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
+                        "x and y need at least one value each: a colour map is a grid",
+                        qcp::HandleFor<QCPColorMap> { });
+    QCP_CHECK_OR_RETURN(columns > 0 && (keys.size() == columns || keys.size() == columns + 1),
+                        "the columns of z are one per x value, or one fewer when x gives cell "
+                        "edges",
+                        qcp::HandleFor<QCPColorMap> { });
+    const bool xEdges = keys.size() == columns + 1;
+    const bool yEdges = values.size() == rows + 1;
+    QCP_CHECK_OR_RETURN(!((columns == 1 && !xEdges) || (rows == 1 && !yEdges)),
+                        qcp::algo2d::kSingleCentreGridMessage,
+                        qcp::HandleFor<QCPColorMap> { });
+    const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
+    if (!map)
+        return map;
+    map->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
+                                                           std::vector<double>>>(
+        std::move(keys), std::move(values), std::move(flat), xEdges, yEdges));
+    if (!options.colorBar)
+        map->setColorScale(nullptr);
+    map->setGradient(options.gradient);
+    map->setDataScale(options.dataScale);
+    map->setName(options.name);
+    if (options.dataRange)
+        map->setDataRange(*options.dataRange);
+    else
+        map->rescaleDataRange(true);
+    return map;
 }
 
 /*!

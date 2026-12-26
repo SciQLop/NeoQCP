@@ -37,4 +37,20 @@ public:
     [[nodiscard]] virtual QCPRange loneColumn() const { return {}; }
     //! The same for a single row.
     [[nodiscard]] virtual QCPRange loneRow() const { return {}; }
+
+    //! True when xAt() are cell centres and xEdge(0..xSize()) the cells' explicit edges.
+    [[nodiscard]] virtual bool hasXEdges() const { return false; }
+    [[nodiscard]] virtual double xEdge(qsizetype edge) const
+    {
+        Q_UNUSED(edge);
+        return 0.0;
+    }
+    //! True when yAt() are cell centres and yEdge(column, 0..ySize()) the cells' explicit edges.
+    [[nodiscard]] virtual bool hasYEdges() const { return false; }
+    [[nodiscard]] virtual double yEdge(qsizetype column, qsizetype edge) const
+    {
+        Q_UNUSED(column);
+        Q_UNUSED(edge);
+        return 0.0;
+    }
 };

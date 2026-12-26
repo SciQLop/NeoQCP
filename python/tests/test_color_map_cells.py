@@ -125,6 +125,27 @@ def test_arrays_replace_the_cells_and_back(qapp):
     assert (map.dataRange().lower, map.dataRange().upper) == (0.0, 9.0)
 
 
+def test_arrays_take_the_cell_edges(qapp):
+    plot = QCustomPlot()
+    colour_map = plot.axisRect().colorMap(np.array([0.0, 1.0, 10.0]), np.array([0.0, 2.0]),
+                                          np.array([1.0, 2.0, 3.0, 4.0]), colorBar=False)
+    plot.rescaleAxes()
+    assert (plot.axisRect().xAxis().range().lower, plot.axisRect().xAxis().range().upper) == (0.0, 10.0)
+    assert (plot.axisRect().yAxis().range().lower, plot.axisRect().yAxis().range().upper) == (0.0, 2.0)
+    colour_map.setData(np.array([0.0, 1.0, 10.0]), np.array([0.0, 2.0]),
+                       np.array([1.0, 2.0, 3.0, 4.0]))
+    assert plot.toPixmap(80, 80) is not None
+
+
+def test_a_single_centre_alone_names_the_edges(qapp):
+    plot = QCustomPlot()
+    colour_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.ones((2, 2)), colorBar=False)
+    with pytest.raises(ValueError, match="edge"):
+        colour_map.setData([5.0], [0.0, 1.0], [1.0, 2.0])
+    with pytest.raises(ValueError, match="edge"):
+        plot.axisRect().colorMap([5.0], [0.0, 1.0], [1.0, 2.0], colorBar=False)
+
+
 def test_an_edit_shows_in_the_export_that_follows(qapp):
     plot = QCustomPlot()
     map = plot.addColorMap()

@@ -12,6 +12,8 @@ double columnAt(const QCPDataSource2D& source, qsizetype i)
 
 CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout& layout)
 {
+    if (source.hasXEdges())
+        return { source.xEdge(i), source.xEdge(i + 1) };
     if (const QCPRange lone = source.loneColumn(); source.xSize() == 1 && lone.size() > 0)
         return { lone.lower, lone.upper };
     const CellAxis& axis = layout.keys;
@@ -24,6 +26,8 @@ CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout
 CellSpan rowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row,
                  const CellLayout& layout)
 {
+    if (source.hasYEdges())
+        return { source.yEdge(column, row), source.yEdge(column, row + 1) };
     if (const QCPRange lone = source.loneRow(); source.ySize() == 1 && lone.size() > 0)
         return { lone.lower, lone.upper };
     const CellAxis& axis = layout.values;
@@ -125,6 +129,8 @@ bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellAxis& keys,
 std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellLayout& layout)
 {
     const qsizetype columns = source.xSize();
+    if (columns > 0 && source.hasXEdges())
+        return QCPRange(source.xEdge(0), source.xEdge(columns));
     if (columns == 1)
         return source.loneColumn().size() > 0 ? std::optional(source.loneColumn()) : std::nullopt;
     if (layout.tightBoundary)
@@ -142,6 +148,8 @@ std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellL
 
 std::optional<QCPRange> rowsExtent(const QCPDataSource2D& source, const CellLayout& layout)
 {
+    if (source.ySize() > 0 && source.hasYEdges())
+        return QCPRange(source.yEdge(0, 0), source.yEdge(0, source.ySize()));
     if (source.ySize() == 1 && source.loneRow().size() > 0)
         return source.loneRow();
     if (layout.tightBoundary)

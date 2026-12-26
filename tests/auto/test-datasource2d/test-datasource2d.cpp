@@ -1875,6 +1875,59 @@ void TestDataSource2D::oneRowFillsItsRange()
     }
 }
 
+void TestDataSource2D::arrayGridsTakeCellEdges()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    cm->setData(std::vector<double> { 0, 1, 10 }, std::vector<double> { 0, 20 },
+                std::vector<double> { 1, 2, 3, 4 });
+    const QCPDataSource2D* source = cm->dataSource().get();
+    QVERIFY(source);
+    QCOMPARE(source->xSize(), 2);
+    QCOMPARE(source->ySize(), 2);
+    QVERIFY(source->hasXEdges());
+    QVERIFY(!source->hasYEdges());
+    QCOMPARE(source->xEdge(0), 0.0);
+    QCOMPARE(source->xEdge(1), 1.0);
+    QCOMPARE(source->xEdge(2), 10.0);
+    QCOMPARE(source->xAt(0), 0.5);
+    QCOMPARE(source->xAt(1), 5.5);
+    bool found = false;
+    QCOMPARE(source->xRange(found), QCPRange(0, 10));
+    QVERIFY(found);
+    found = false;
+    QCOMPARE(source->yRange(found), QCPRange(0, 20));
+
+    const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
+        *source, 0, source->xSize(), QCPRange(0, 10), QCPRange(0, 20), 11, 2));
+    QVERIFY(out);
+    QVERIFY(out->cell(0, 0) == 1.0 || out->cell(0, 0) == 2.0);
+    QVERIFY(out->cell(10, 0) == 3.0 || out->cell(10, 0) == 4.0);
+
+    double vx[] = { 0, 10 };
+    double vy[] = { 0, 1 };
+    double vz[] = { 1, 2 };
+    auto* viewed = mPlot->add<QCPColorMap>().get();
+    viewed->viewData(vx, 2, vy, 2, vz, 2, qcp::unowned);
+    const QCPDataSource2D* viewSource = viewed->dataSource().get();
+    QVERIFY(viewSource);
+    QCOMPARE(viewSource->xSize(), 1);
+    QCOMPARE(viewSource->ySize(), 2);
+    QVERIFY(viewSource->hasXEdges());
+    QTRY_VERIFY_WITH_TIMEOUT(!viewed->pipeline().isBusy(), 5000);
+}
+
+void TestDataSource2D::aSingleCentreArrayIsMisuse()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    const test_misuse::Scoped misuses;
+    cm->setData(std::vector<double> { 5 }, std::vector<double> { 0, 1 },
+                std::vector<double> { 1, 2 });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].what.find("edge") != std::string::npos,
+             test_misuse::calls[0].what.c_str());
+    QVERIFY(cm->dataSource() == nullptr);
+}
+
 void TestDataSource2D::oneColumnOfArraysHasNoWidth()
 {
     const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(

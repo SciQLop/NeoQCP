@@ -87,6 +87,8 @@ private slots:
     void oneRowFillsItsRange_data();
     void oneRowFillsItsRange();
     void oneColumnOfArraysHasNoWidth();
+    void arrayGridsTakeCellEdges();
+    void aSingleCentreArrayIsMisuse();
 
     // How far a cell reaches
     void rowsOutsideTheViewStayOut();

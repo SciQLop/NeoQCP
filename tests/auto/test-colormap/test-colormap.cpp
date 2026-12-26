@@ -2699,6 +2699,33 @@ void TestColorMap::aLoneCellFitsItsWholeRange()
     QCOMPARE(mPlot->yAxis->range(), QCPRange(-1, 1));
 }
 
+void TestColorMap::arrayCellEdgesPlaceUnevenCells()
+{
+    mPlot->resize(400, 400);
+    mPlot->axisRect()->setAutoMargins(QCP::msNone);
+    mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
+    for (QCPAxis* axis : { mPlot->xAxis, mPlot->yAxis })
+    {
+        axis->setVisible(false);
+        axis->grid()->setVisible(false);
+    }
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 5);
+    mColorMap->setData(std::vector<double> { 0, 1, 10 }, std::vector<double> { 0, 2, 5 },
+                       std::vector<double> { 0, 0, 1, 1 });
+    mColorMap->setColorScale(nullptr);
+    mColorMap->setGradient(QCPColorGradient::gpGrayscale);
+    mColorMap->setDataRange(QCPRange(0, 1));
+    const QImage image = mPlot->toPixmap(400, 400, 1).toImage();
+    const auto pixelAt = [&](double key, double value)
+    {
+        return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                qRound(mPlot->yAxis->coordToPixel(value)));
+    };
+    QVERIFY(pixelAt(0.5, 1).red() < 60);
+    QVERIFY(pixelAt(4, 1).red() > 190);
+}
+
 void TestColorMap::everyColourMapIsListedByItsScale()
 {
     auto cells = mPlot->add<QCPColorMap>();

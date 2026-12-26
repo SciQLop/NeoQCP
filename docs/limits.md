@@ -81,8 +81,6 @@ See {doc}`colormaps`.
 - **A colour map may use a colour scale of another axis rect.**
   Nothing checks it. The bar then sits next to the other rect.
   Prefer the rect's own scale, or one you place yourself next to the right rect.
-- **Arrays with one column or one row draw nothing.**
-  The size of their cells is unknown. Workaround: a `QCPColorMapData` with one column, whose range says how wide it is.
 
 ## Items
 
