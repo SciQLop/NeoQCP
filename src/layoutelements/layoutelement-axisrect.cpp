@@ -709,13 +709,14 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
     return QCPRatioTransform(this);
 }
 
-// The rect's own hidden axis of that side comes first.
+// A hidden axis of that side comes first. A linked one, as in a frame, has no range of its own.
 qcp::HandleFor<QCPAxis> QCPAxisRect::twinAxis(QCPAxis::AxisType type)
 {
     const QCPEmissionScope scope;
     const QList<QCPAxis*>& there = mAxes[type];
-    const bool firstIsFree = !there.isEmpty() && !there.first()->visible() && there.first()->plottables().isEmpty();
-    const auto twin = firstIsFree ? qcp::HandleFor<QCPAxis>(there.first()) : addAxis(type);
+    const auto free = std::ranges::find_if(there, [](const QCPAxis* axis)
+                                           { return !axis->visible() && !axis->linkSource() && axis->plottables().isEmpty(); });
+    const auto twin = free != there.cend() ? qcp::HandleFor<QCPAxis>(*free) : addAxis(type);
     if (twin)
     {
         twin->setVisible(true);

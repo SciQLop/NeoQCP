@@ -228,6 +228,23 @@ void TestSignalDelivery::beforeReplotChangesShowInSameReplot()
     QVERIFY2(ticks.first() >= 100, "the replot drew the range from before its beforeReplot slot");
 }
 
+void TestSignalDelivery::anEditBeforeAReplotAsksForNoSecondOne()
+{
+    std::unique_ptr<QCustomPlot> plot(plotWithGraph());
+    plot->replot();
+    QTest::qWait(20);
+    int frames = 0;
+    connect(plot.get(), &QCustomPlot::beforeReplot, plot.get(), [&] {
+        ++frames;
+        plot->graph(0)->addData(double(10 + frames), 1.0);
+    });
+    plot->replot();
+    QTest::qWait(50);
+    QCOMPARE(frames, 1);
+    plot->replot(QCustomPlot::rpQueuedReplot); // a later request counts again
+    QTRY_COMPARE(frames, 2);
+}
+
 void TestSignalDelivery::afterLayoutSeesExportViewport()
 {
     std::unique_ptr<QCustomPlot> plot(plotWithGraph());

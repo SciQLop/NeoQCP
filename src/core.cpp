@@ -3412,7 +3412,9 @@ qcp::HandleFor<QCPPolarArea> QCustomPlot::polarArea(int row, int column)
         if (auto* area = qobject_cast<QCPPolarArea*>(held))
             return qcp::HandleFor<QCPPolarArea>(area);
         auto* const rect = qobject_cast<QCPAxisRect*>(held);
-        QCP_CHECK_OR_RETURN(rect && rect->plottables().isEmpty() && rect->items().isEmpty(),
+        const auto isLegend = [this](const QCPHandle<QCPLayoutElement>& inset) { return inset.object() == legend.object(); };
+        QCP_CHECK_OR_RETURN(rect && rect->plottables().isEmpty() && rect->items().isEmpty()
+                                && std::ranges::all_of(rect->insetLayout()->elements(false), isLegend),
                             "that grid cell is in use: a polar area needs one of its own", { });
         mPlotLayout->remove(mPlotLayout->element(row, column));
     }
@@ -3918,6 +3920,7 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     syncViewportToWidgetSize();
     if (!emitReplotSignal(&QCustomPlot::beforeReplot))
         return;
+    mReplotQueued = false; // what the slot changed shows in this replot
     mReplotting = true;
     mRepaintAskedDuringReplot = false;
     keepNotificationLayerOnTop();

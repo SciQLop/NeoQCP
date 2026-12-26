@@ -34,10 +34,19 @@ bool inward(QCP::MarginSide side)
 
 constexpr QCP::MarginSide everySide[] = { QCP::msLeft, QCP::msRight, QCP::msTop, QCP::msBottom };
 
+// A hidden inset is not laid out: its rect is the one it had when it was last shown.
+bool isShown(const QCPLayerable* part)
+{
+    for (; part; part = part->parentLayerable().get())
+        if (!part->visible())
+            return false;
+    return true;
+}
+
 bool laidOut(const QCPLayoutElement* element)
 {
     return element && element->layout() && element->parentPlot()
-        && !element->outerRect().isEmpty();
+        && !element->outerRect().isEmpty() && isShown(element);
 }
 
 // Recorded for a member that had no geometry yet: any edge it gets later counts as a move.
@@ -60,7 +69,7 @@ bool QCPAlignmentGroup::eligible(const QCPLayoutElement* element)
     const QCustomPlot* plot = element->parentPlot();
     // Hiding a widget keeps its geometry, so the plot itself must still be shown; a member whose
     // outer rect is empty has not been laid out yet and would drag the shared edge elsewhere.
-    return plot && plot->isVisible() && !element->outerRect().isEmpty();
+    return plot && plot->isVisible() && !element->outerRect().isEmpty() && isShown(element);
 }
 
 bool QCPAlignmentGroup::comparable(const QCPLayoutElement* asker, const QCPLayoutElement* member)

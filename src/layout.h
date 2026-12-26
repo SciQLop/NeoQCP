@@ -285,6 +285,7 @@ protected:
     // non-virtual methods:
     void sizeConstraintsChanged() const;
     void adoptElement(QCPLayoutElement* el);
+    void tellOfNewCells(const QList<QPointer<QCPLayoutElement>>& elements);
     //! A refusal in its two forms: \c kept leaves the element where it is, the text a handle door
     //! reports, and \c deleted adds what a \c unique_ptr door did with the element it was handed,
     //! which it deletes.
@@ -485,7 +486,7 @@ private:
     //! The next cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
     //! \a columnSpan columns, without an element in it.
     [[nodiscard]] QPoint nextFreeCell(int rowSpan = 1, int columnSpan = 1, QPoint from = {});
-    void fillCells(const QList<QCPLayoutElement*>& elements);
+    [[nodiscard]] QList<QPointer<QCPLayoutElement>> fillCells(const QList<QCPLayoutElement*>& elements);
     void occupy(const QCPGridCell& cell, QCPLayoutElement* element);
     //! Whether any element other than \a exceptEl covers a cell of \a cell.
     [[nodiscard]] bool overlapsOther(const QCPGridCell& cell,

@@ -1906,3 +1906,37 @@ void TestQCPLayout::aTakenSubLayoutTakesItsElementsOutOfThePlot()
   QCOMPARE(gMisuses, 0);
 }
 
+namespace
+{
+class MoveCounter : public QCPLayoutElement
+{
+public:
+  int moves = 0;
+
+protected:
+  void layoutChanged() override { ++moves; }
+};
+}
+
+void TestQCPLayout::aRearrangedElementIsToldOfItsNewPlace()
+{
+  QCPLayoutGrid grid;
+  QList<QCPHandle<MoveCounter>> cells;
+  for (const QPoint cell : { QPoint(0, 0), QPoint(0, 1), QPoint(1, 0) })
+    cells << grid.addElement(cell.x(), cell.y(), std::make_unique<MoveCounter>()).as<MoveCounter>();
+  for (const auto& cell : cells)
+    cell->moves = 0;
+  grid.setFillOrder(QCPLayoutGrid::foColumnsFirst, true); // all in one row
+  QCOMPARE(grid.rowCount(), 1);
+  QCOMPARE(cells[0]->moves, 0);
+  QCOMPARE(cells[1]->moves, 0);
+  QCOMPARE(cells[2]->moves, 1);
+
+  // The rect that comes to the first place gives the plot its axes.
+  QCustomPlot plot;
+  const auto second = plot.add<QCPAxisRect>(1, 0);
+  plot.plotLayout()->remove(plot.plotLayout()->element(0, 0));
+  plot.plotLayout()->setFillOrder(QCPLayoutGrid::foRowsFirst, true);
+  QCOMPARE(plot.plotLayout()->element(0, 0).object(), static_cast<QObject*>(second.get()));
+  QVERIFY(plot.xAxis == second->xAxis());
+}

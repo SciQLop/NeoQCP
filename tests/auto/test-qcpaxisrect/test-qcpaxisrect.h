@@ -132,6 +132,7 @@ private slots:
   void theRendererGettersHandOutReferences();
   void anAxisLabelsThroughTheEffectiveRenderer();
   void twinAxesHaveTheirOwnRange();
+  void aTwinIsNotALinkedAxisOfTheFrame();
   void anAxisIsStyledInOneChain();
   
 private:

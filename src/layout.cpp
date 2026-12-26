@@ -900,6 +900,13 @@ void QCPLayout::sizeConstraintsChanged() const
 */
 void QCPLayout::layoutChildren() { }
 
+void QCPLayout::tellOfNewCells(const QList<QPointer<QCPLayoutElement>>& elements)
+{
+    for (const QPointer<QCPLayoutElement>& element : elements) // a hook may take another one out
+        if (element && element->mParentLayout == this)
+            element->layoutChanged();
+}
+
 /*! \internal
 
   Associates \a el with this layout. This is done by setting the \ref QCPLayoutElement::layout, the
@@ -1836,8 +1843,8 @@ QPoint QCPLayoutGrid::nextFreeCell(int rowSpan, int columnSpan, QPoint from)
 }
 
 //! Lays the present \a elements out again, in this order, with the fill order and the wrap. They stay
-//! in the layout: only their cells change.
-void QCPLayoutGrid::fillCells(const QList<QCPLayoutElement*>& elements)
+//! in the layout: only their cells change. Returns those that have another cell now.
+QList<QPointer<QCPLayoutElement>> QCPLayoutGrid::fillCells(const QList<QCPLayoutElement*>& elements)
 {
     const QHash<QCPLayoutElement*, QCPGridCell> spans = std::exchange(mSpans, {});
     mElements.clear();
@@ -1846,15 +1853,19 @@ void QCPLayoutGrid::fillCells(const QList<QCPLayoutElement*>& elements)
     mColumnWidths.clear();
     mRowHeights.clear();
     QPoint firstFree;
+    QList<QPointer<QCPLayoutElement>> moved;
     for (QCPLayoutElement* const element : elements)
     {
         firstFree = nextFreeCell(1, 1, firstFree);
         QCPGridCell cell = spans.value(element);
         const QPoint origin = nextFreeCell(cell.rowSpan, cell.columnSpan, firstFree);
+        if (origin != QPoint(cell.row, cell.column))
+            moved << element;
         cell.row = origin.x();
         cell.column = origin.y();
         occupy(cell, element);
     }
+    return moved;
 }
 
 //! Puts \a element in \a cell and grows the grid to hold it.
@@ -2152,7 +2163,7 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
         return;
     // Rearranging moves elements and may reshape the grid: every signal waits for the scope.
     const QCPEmissionScope scope;
-    const bool moved = order != mFillOrder;
+    const bool orderChanged = order != mFillOrder;
     markLayoutAppearanceDirty();
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
     const QList<std::optional<QCP::PixelLength>> columnWidths = mColumnWidths;
@@ -2162,10 +2173,11 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (rearrange)
         elements = elementsRaw(false); // in the old order, empty cells too
     elements.removeAll(nullptr);
+    QList<QPointer<QCPLayoutElement>> moved;
     mFillOrder = order;
     if (rearrange)
     {
-        fillCells(elements);
+        moved = fillCells(elements);
         for (int i = 0; i < columnCount() && i < columnWidths.size(); ++i)
             mColumnWidths[i] = columnWidths.at(i);
         for (int i = 0; i < rowCount() && i < rowHeights.size(); ++i)
@@ -2176,8 +2188,9 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
             mRowStretchFactors[i] = rows.at(i);
     }
     mRearranging = false;
+    tellOfNewCells(moved);
     stretchFactorsMoved(columns, rows);
-    if (moved)
+    if (orderChanged)
         qcpEmit(this, mParentPlot, &QCPLayoutGrid::fillOrderChanged, mFillOrder);
 }
 

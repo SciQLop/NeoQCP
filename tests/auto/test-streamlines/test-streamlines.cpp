@@ -640,3 +640,23 @@ void TestStreamlines::readingTheLinesGivesThoseOfTheLastChange()
     alone.setDataSource(nullptr, nullptr);
     QCOMPARE(alone.lineCount(), qsizetype(0));
 }
+
+void TestStreamlines::aFieldTakenAwayWhileItIsTracedLeavesNoLines()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v).get();
+    QVERIFY(mLines && mLines->busy());
+    const auto fieldU = mLines->mU, fieldV = mLines->mV;
+    mLines->setDataSource(nullptr, nullptr);
+    drawLines(*mPlot);
+    QVERIFY(!mLines->busy());
+    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+
+    mLines->setDataSource(fieldU, fieldV);
+    mLines->setDataSource(nullptr, nullptr);
+    mLines->setDataSource(fieldU, fieldV); // the first job has not landed
+    drawLines(*mPlot);
+    QVERIFY(!mLines->busy());
+    QVERIFY(mLines->mCore.recordedCommandCount() > 0);
+}

@@ -38,6 +38,7 @@ private slots:
     void aLineIsLongWhereTheFieldIsSmooth();
     void aWeakFieldHasTheSameLines();
     void aWorkerTracesTheLines();
+    void aFieldTakenAwayWhileItIsTracedLeavesNoLines();
     void anExportHasTheLinesAtOnce();
     void readingTheLinesGivesThoseOfTheLastChange();
 

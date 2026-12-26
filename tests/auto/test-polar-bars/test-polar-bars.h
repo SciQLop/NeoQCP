@@ -23,6 +23,7 @@ private slots:
     void oneBarHasItsGeometryRange();
     void logRadialRangeStaysPositive();
     void aBarPartlyInTheKeyRangeCounts();
+    void aBarAcrossTheStartOfTheTurnCounts();
     void legendHasARow();
     void feedReplacesRows();
     void setDataReplacesRows();

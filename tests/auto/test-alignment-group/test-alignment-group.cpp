@@ -1371,3 +1371,25 @@ void TestAlignmentGroup::aGroupDeletedByTheUserRelaysItsMembersOut()
     QTest::qWait(150); // only the plots' own queued repaints run
     QCOMPARE(innerLeft(b), innerLeft(reference));
 }
+
+void TestAlignmentGroup::aHiddenInsetAlignsNothing()
+{
+    QScopedPointer<QCustomPlot> plot(makePlot(false));
+    plot->setGeometry(0, 0, 400, 300);
+    const auto below = plot->add<QCPAxisRect>(1, 0);
+    const auto inset = below->addInset({ 0.5, 0.2 }, { 0.9, 0.8 });
+    QVERIFY(inset);
+    plot->replot();
+    const int alone = innerLeft(plot.data());
+    const auto group = QCPAlignmentGroup::create({ plot->axisRect(), inset }, QCP::msLeft);
+    QVERIFY(group);
+    plot->replot();
+    const int aligned = innerLeft(plot.data());
+    QVERIFY(aligned > alone); // the inset begins further right
+    inset->setVisible(false);
+    plot->replot();
+    QCOMPARE(innerLeft(plot.data()), alone);
+    inset->setVisible(true);
+    plot->replot();
+    QCOMPARE(innerLeft(plot.data()), aligned);
+}

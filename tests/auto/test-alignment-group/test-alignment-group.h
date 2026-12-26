@@ -55,6 +55,7 @@ private slots:
     void colourScaleLayoutAlignsAfterOneRender();
     void advancedAxesAlignAfterOneRender();
     void stackedPairAlignsSidewaysAfterOneRender();
+    void aHiddenInsetAlignsNothing();
 };
 
 #endif // TEST_ALIGNMENT_GROUP_H

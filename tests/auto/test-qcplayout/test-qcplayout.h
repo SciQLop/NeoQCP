@@ -48,6 +48,7 @@ private slots:
   void aPlottedElementIsRefusedByAPlotlessLayout();
   void aPlottedElementIsRefusedByAPlotlessLayout_data();
   void aTakenSubLayoutTakesItsElementsOutOfThePlot();
+  void aRearrangedElementIsToldOfItsNewPlace();
   void aDoorRunFromAFlushedSlotHoldsItsOwnEmissions();
   void aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly();
   

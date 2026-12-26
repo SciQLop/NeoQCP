@@ -3492,6 +3492,23 @@ void TestQCPAxisRect::twinAxesHaveTheirOwnRange()
   QVERIFY(rect->twinX() == mPlot->xAxis2);
 }
 
+void TestQCPAxisRect::aTwinIsNotALinkedAxisOfTheFrame()
+{
+  const auto rect = mPlot->axisRect();
+  rect->setFrame({});
+  mPlot->yAxis2->setVisible(false);
+  const auto twin = rect->twinY();
+  QVERIFY(twin && twin != mPlot->yAxis2);
+  QVERIFY(twin->tickLabels());
+  mPlot->yAxis->setRange(0, 1);
+  twin->setRange(10, 20);
+  QCOMPARE(mPlot->yAxis->range(), QCPRange(0, 1));
+  QCOMPARE(twin->range(), QCPRange(10, 20));
+
+  twin->setVisible(false); // free again, although it is not the first of its side
+  QVERIFY(rect->twinY() == twin);
+}
+
 void TestQCPAxisRect::anAxisIsStyledInOneChain()
 {
   auto axis = mPlot->axisRect()->twinY();

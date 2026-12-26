@@ -18,6 +18,7 @@ private slots:
     void deletedChildSkipsQueuedEmission();
 
     void beforeReplotChangesShowInSameReplot();
+    void anEditBeforeAReplotAsksForNoSecondOne();
     void afterLayoutSeesExportViewport();
     void deleteLayerWhoseChildSlotDeletesPlot();
     void deleteAxisRectWhoseSlotDeletesPlot();

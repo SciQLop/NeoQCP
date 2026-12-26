@@ -1404,4 +1404,11 @@ void TestQCustomPlot::polarAreaTakesTheUnusedRectsPlace()
   QVERIFY(!used.polarArea());
   QCOMPARE(test_misuse::calls.size(), std::size_t(1));
   QCOMPARE(used.plottableCount(), 1);
+
+  QCustomPlot nested;
+  const auto inset = nested.axisRect()->addInset({ 0.2, 0.2 }, { 0.8, 0.8 });
+  inset->line(std::vector<double> { 1, 2 }, std::vector<double> { 1, 2 });
+  QVERIFY(!nested.polarArea());
+  QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+  QCOMPARE(nested.plottableCount(), 1);
 }

@@ -233,14 +233,23 @@ QCPRange QCPPolarBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
             upper = std::max(upper, value);
         }
     };
+    double firstAngle = 0, turn = 0;
+    const bool wraps = angularGeometry(system(), firstAngle, turn);
+    const auto reachesTheKeyRange = [&](const QCPPolarBarsData& row)
+    {
+        const double width = std::abs(row.width);
+        double begin = row.angle - width * 0.5;
+        if (wraps) // of the bar's places, one per turn, the last that begins in or before the range
+            begin += std::floor((inKeyRange.upper - begin) / turn) * turn;
+        return begin <= inKeyRange.upper && begin + width >= inKeyRange.lower;
+    };
     const Rows rows = currentRows();
     for (const QCPPolarBarsData& row : rows)
     {
         if (!std::isfinite(row.angle) || !std::isfinite(row.radius) || !std::isfinite(row.width)
             || !std::isfinite(row.base))
             continue;
-        const double half = std::abs(row.width) * 0.5;
-        if (restricted && (row.angle + half < inKeyRange.lower || row.angle - half > inKeyRange.upper))
+        if (restricted && !reachesTheKeyRange(row))
             continue;
         add(row.base);
         add(row.radius);

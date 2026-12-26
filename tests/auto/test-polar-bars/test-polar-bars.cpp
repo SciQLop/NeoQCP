@@ -389,3 +389,19 @@ void TestPolarBars::aBarPartlyInTheKeyRangeCounts()
     (void)mBars->getValueRange(found, QCP::sdBoth, QCPRange(111, 120));
     QVERIFY(!found);
 }
+
+void TestPolarBars::aBarAcrossTheStartOfTheTurnCounts()
+{
+    mArea->angularAxis()->setRange(0, 360);
+    const auto bars = mArea->bar(std::vector<double> { 350.0 }, std::vector<double> { 10.0 }, { .width = 30.0 });
+    QVERIFY(bars);
+    mBars = bars.get();
+    bool found = false;
+    QCOMPARE(mBars->getValueRange(found, QCP::sdBoth, QCPRange(0, 20)), QCPRange(0, 10)); // drawn from 335 to 5
+    QVERIFY(found);
+    (void)mBars->getValueRange(found, QCP::sdBoth, QCPRange(6, 20));
+    QVERIFY(!found);
+    const auto ring = mArea->bar(std::vector<double> { 0.0 }, std::vector<double> { 7.0 }, { .width = 360.0 });
+    QCOMPARE(ring->getValueRange(found, QCP::sdBoth, QCPRange(200, 210)), QCPRange(0, 7));
+    QVERIFY(found);
+}
