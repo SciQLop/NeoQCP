@@ -1432,3 +1432,54 @@ void TestRowSummary::valuesToReadIsWhatAnUpdateReads()
     QCOMPARE(after.valueReads.load(), rowsRead * columns);
     QCOMPARE(after.readsPastTheEnd.load(), 0);
 }
+
+void TestRowSummary::theValueRangeIsThatOfAllRows_data()
+{
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    QTest::addColumn<Change>("change");
+    QTest::newRow("noise around zero") << Change([](Rows&) { });
+    QTest::newRow("NaN in one column") << Change([](Rows& rows)
+        { std::fill_n(rows.columns[0].begin(), rows.columns[0].size(), kNaN); });
+    QTest::newRow("infinite values") << Change([=](Rows& rows)
+        {
+            rows.columns[0][5'000] = infinity;
+            rows.columns[1][70'000] = -infinity;
+        });
+    QTest::newRow("only positive") << Change([](Rows& rows)
+        { for (double& value : rows.columns[0]) value = std::abs(value) + 0.5; });
+    QTest::newRow("only negative") << Change([](Rows& rows)
+        { for (double& value : rows.columns[1]) value = -std::abs(value) - 0.5; });
+    QTest::newRow("zeros") << Change([](Rows& rows) { setColumns(rows, 0, rows.size(), 0.0); });
+}
+
+void TestRowSummary::theValueRangeIsThatOfAllRows()
+{
+    QFETCH(Change, change);
+    Rows rows = evenRows(150'000, 2);
+    change(rows);
+    const SoA source(rows.keys, rows.columns);
+    const RowSummary summary = summaryOf(source);
+    QVERIFY(summary.rowCount > 0);
+    for (const auto domain : { QCP::sdBoth, QCP::sdPositive, QCP::sdNegative })
+        for (int column = 0; column < 2; ++column)
+        {
+            bool found = false, expectedFound = false;
+            const QCPRange range = qcp::algo::valueRangeOf(summary, source, column, found, domain);
+            QCOMPARE(range, source.valueRange(column, expectedFound, domain));
+            QCOMPARE(found, expectedFound);
+        }
+}
+
+void TestRowSummary::theValueRangeReadsFewRows()
+{
+    const CountingSource source(evenRows(1'000'000, 1));
+    const RowSummary summary = summaryOf(source);
+    source.reads = 0;
+    bool found = false;
+    (void)qcp::algo::valueRangeOf(summary, source, 0, found);
+    QVERIFY(found);
+    QCOMPARE(source.reads.load(), qsizetype(0));
+    (void)qcp::algo::valueRangeOf(summary, source, 0, found, QCP::sdPositive);
+    // The slots where the wave crosses zero have values of both signs, and are read.
+    QVERIFY2(source.reads < 200'000, qPrintable(QString::number(source.reads)));
+}

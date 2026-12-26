@@ -5260,8 +5260,6 @@ void TestPipeline::lineCacheCoversADecadeEachSideOnLogKeys()
     QCOMPARE(qcp::algo::lineCacheKeyRange(QCPRange(1, 9), QCPScale(), 0.125), QCPRange(0, 10));
 }
 
-// Below the resampling threshold a data change replots at once, so beforeReplot slots run inside
-// it; one deleting the graph must end the data change.
 void TestPipeline::multiGraphDataChangedReplotSlotDeletingTheGraphIsSafe()
 {
     auto* g = mPlot->add<QCPGraph>().get();
@@ -5270,7 +5268,7 @@ void TestPipeline::multiGraphDataChangedReplotSlotDeletingTheGraphIsSafe()
     connect(mPlot, &QCustomPlot::beforeReplot, mPlot,
             [this, g] { mPlot->removePlottable(QCPHandle<QCPPlottable>(g)); }, Qt::SingleShotConnection);
     g->addData(3.0, 3.0);
-    QCOMPARE(mPlot->plottableCount(), 0);
+    QTRY_COMPARE(mPlot->plottableCount(), 0);
 }
 
 namespace

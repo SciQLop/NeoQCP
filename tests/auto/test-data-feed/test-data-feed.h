@@ -54,7 +54,7 @@ private slots:
     void aCallRunInANestedLoopIsNamedItself();
     void aDefaultFeedReportsMisuse();
     void aBurstRepaintsOnce();
-    void aDirectAppendStillRepaintsAtOnce();
+    void aDirectAppendRepaintsInTheNextTurn();
     void aSlotsOwnEditDuringAFeedCallReachesTheScreen();
     void aWaterfallTakesAFeed();
     void aGraphRemovedWhileItIsFed();

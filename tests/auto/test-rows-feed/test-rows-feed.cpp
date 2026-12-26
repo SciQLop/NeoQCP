@@ -22,6 +22,12 @@ void onAWorker(std::function<void()> work)
     QVERIFY(thread->wait(5000));
 }
 
+// A feed delivers in turns of about 10 ms: on a loaded machine, one pass over the events is not enough.
+void deliver()
+{
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 5000);
+}
+
 template <class Plottable>
 QCPHandle<Plottable> onAPlot(QCustomPlot& plot)
 {
@@ -38,7 +44,7 @@ qsizetype rowsAfter(Calls calls)
     onAWorker([&] { calls(feed); });
     if (plottable->dataCount() != 0)
         return -1; // it ran on the worker
-    QCoreApplication::processEvents();
+    deliver();
     return plottable->dataCount();
 }
 
@@ -106,7 +112,7 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
             feed.setData(three, three);
             feed.addData(5.0, 5.0);
         });
-        QCoreApplication::processEvents();
+        deliver();
         return graph->dataCount();
     }) << 4;
     QTest::newRow("intervals") << Rows([] {
@@ -114,7 +120,7 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
         const auto intervals = plot.axisRect()->add<QCPIntervals>();
         const QCPIntervalsFeed feed = intervals->feed();
         onAWorker([&] { feed.setData(oneInterval()); });
-        QCoreApplication::processEvents();
+        deliver();
         return qsizetype(intervals->rowCount());
     }) << 1;
     QTest::newRow("intervals, data calls") << Rows([] {
@@ -135,7 +141,7 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
             feed.clearData();
             feed.addData(oneInterval());
         });
-        QCoreApplication::processEvents();
+        deliver();
         return qsizetype(intervals->rowCount());
     }) << 1;
     QTest::newRow("histogram") << Rows([] {
@@ -152,7 +158,8 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
         if (!committed.wait(5000))
             return qsizetype(-1);
         qsizetype counted = 0;
-        for (const double height : histogram->histogram().heights().front())
+        const auto heights = histogram->histogram().heights();
+        for (const double height : heights.front())
             counted += qsizetype(height);
         return counted;
     }) << 5;
@@ -182,7 +189,7 @@ void TestRowsFeed::theArraysAreCopiedBeforeTheCallReturns()
         values.assign(2, 0);
         raw[0] = raw[1] = 0;
     });
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(bars->dataCount(), 4);
     for (int i = 0; i < 4; ++i)
         QCOMPARE(bars->at(i).value, 3.0 + i);
@@ -200,7 +207,7 @@ void TestRowsFeed::aViewKeepsItsArraysThroughTheQueue()
         feed.viewData(view, view, view, qcp::keep(std::move(numbers)));
     });
     QVERIFY(!watched.expired());
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(curve->at(2).value, 3.0);
     QCOMPARE(watched.lock()->size(), size_t(3));
     curve->setData(Numbers { 1 }, Numbers { 1 });
@@ -245,7 +252,7 @@ void TestRowsFeed::aRemovedPlottableDisconnects()
     QVERIFY(!toBars.connected() && !toErrors.connected() && !toHistogram.connected()
             && !toIntervals.connected());
     onAWorker(send);
-    QCoreApplication::processEvents();
+    deliver();
     QVERIFY(test_misuse::calls.empty());
 }
 
@@ -254,14 +261,14 @@ void TestRowsFeed::aKeeperThatRunsTheEventLoopFeedsNoDyingPlottable()
 {
     struct RunsTheEventLoop
     {
-        ~RunsTheEventLoop() { QCoreApplication::processEvents(); }
+        ~RunsTheEventLoop() { deliver(); }
     };
     const test_misuse::Scoped misuse;
     const Numbers numbers { 1, 2 };
     const std::span<const double> view(numbers);
     const auto dies = [&](auto plottable, auto showView, auto send) {
         showView(*plottable, qcp::keep(std::make_shared<RunsTheEventLoop>()));
-        QCoreApplication::processEvents();
+        deliver();
         const auto feed = plottable->feed();
         onAWorker([&] { send(feed); });
         plottable.reset();
@@ -284,7 +291,7 @@ void TestRowsFeed::refusedDataIsReportedOnThePlotThread()
     const QCPBarsFeed feed = bars->feed();
     onAWorker([&] { feed.setData(Numbers { 1, 2 }, Numbers { 1 }); });
     QVERIFY(test_misuse::calls.empty());
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(QString::fromStdString(test_misuse::calls[0].where).contains(QStringLiteral("setData")));
     QCOMPARE(bars->dataCount(), 0);
@@ -316,7 +323,7 @@ void TestRowsFeed::aUsersRowTypeHasAFeed()
         feed.setData(std::vector<QCPGraphData> { { 1, 1 }, { 2, 2 } });
         feed.removeDataBefore(2);
     });
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(points->dataCount(), 1);
 }
 
@@ -348,7 +355,7 @@ void TestRowsFeed::addingARowWithAnIdAlreadyPresentReportsMisuseOnThePlotThread(
     const QCPIntervalsFeed feed = intervals->feed();
     const test_misuse::Scoped misuse;
     onAWorker([&] { feed.setData(oneInterval()); });
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(intervals->rowCount(), 1);
     QVERIFY(test_misuse::calls.empty());
     qcp::intervals::Columns clashing = oneInterval();
@@ -356,7 +363,7 @@ void TestRowsFeed::addingARowWithAnIdAlreadyPresentReportsMisuseOnThePlotThread(
     clashing.stop = { 11 };
     onAWorker([&] { feed.addData(clashing); });
     QVERIFY(test_misuse::calls.empty());
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(intervals->rowCount(), 1);
     QCOMPARE(intervals->columns().start.front(), 0.0);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
@@ -377,7 +384,7 @@ void TestRowsFeed::intervalDataCallsReachThePlottable()
         feed.addData(std::move(later));
         feed.removeDataBefore(5);
     });
-    QCoreApplication::processEvents();
+    deliver();
     QCOMPARE(intervals->rowCount(), 1);
     QCOMPARE(intervals->columns().start.front(), 10.0);
     QCOMPARE(intervals->columns().ids.front(), qint64 { 8 });

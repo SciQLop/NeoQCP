@@ -216,8 +216,8 @@ void TestAutoscale::aDataChangeAsksForOneFit()
     plot.replot();
     QCOMPARE(plot.xAxis->fitCount(), 1);
 
-    graph->addData(20.0, 20.0); // a graph replots on its own, 2.x behaviour
-    QCOMPARE(plot.xAxis->fitCount(), 2);
+    graph->addData(20.0, 20.0); // a graph asks for its replot
+    QTRY_COMPARE(plot.xAxis->fitCount(), 2);
 
     plot.replot();
 

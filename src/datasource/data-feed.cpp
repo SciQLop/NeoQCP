@@ -15,7 +15,7 @@ void qcp::detail::postToPlottable(const QCPDataFeed& feed, std::function<void(QC
                 return;
             // Thread-local, so opened here and not by the caller.
             const qcp::MisuseSite site(where, qcp::SeparateCall());
-            plottable->runFeedCall(call);
+            call(*plottable);
         });
 }
 

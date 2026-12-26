@@ -5537,6 +5537,7 @@ void TestGraph::legendClickMapsRowsToInLegendComponents()
     mg->setComponentInLegend(1, false);
     mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mPlot->legend->setVisible(true);
     auto* gi = groupItemOf(mPlot, mg);
     gi->setExpanded(true);
     mPlot->replot();
@@ -8017,7 +8018,7 @@ void TestGraph::theBracketDecoratorDraws()
 
 namespace
 {
-constexpr int kThinnedRows = 50'000; // raw rows, far more than the pixels
+constexpr int kThinnedRows = 60'000; // raw rows, far more than the pixels, and markers thinned to the pixels
 
 double noise(int row) { return double((quint64(row) * 2654435761u) % 900 + 100) / 1000.0; } // never near 0
 
@@ -8927,4 +8928,19 @@ void TestGraph::fewRowsHaveAMarkerEach()
     const std::vector<QPointF> points = cloudOf(20'000);
     const auto* graph = cloudGraph(mPlot, points);
     QCOMPARE(markerPoints(graph->mCore.recordedList(), anyStyle), points);
+}
+
+void TestGraph::aBurstOfEditsIsShownOnce()
+{
+    const auto graph = mPlot->axisRect()->line(std::vector<double> { 0.0 }, std::vector<double> { 0.0 });
+    QVERIFY(graph);
+    QCoreApplication::processEvents();
+    QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
+    for (int i = 1; i <= 500; ++i)
+        graph->addData(double(i), double(i));
+    QCOMPARE(replots.count(), 0);
+    QTRY_COMPARE(replots.count(), 1);
+    QCoreApplication::processEvents();
+    QCOMPARE(replots.count(), 1);
+    QVERIFY(mPlot->xAxis->range().upper >= 500.0);
 }

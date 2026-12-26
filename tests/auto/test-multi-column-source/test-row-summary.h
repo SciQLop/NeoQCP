@@ -37,6 +37,9 @@ private slots:
     void anUpdateMovesNoArray();
     void valuesToReadIsWhatAnUpdateReads_data();
     void valuesToReadIsWhatAnUpdateReads();
+    void theValueRangeIsThatOfAllRows_data();
+    void theValueRangeIsThatOfAllRows();
+    void theValueRangeReadsFewRows();
 
     void viewMatchesAPlainLoop_data();
     void viewMatchesAPlainLoop();

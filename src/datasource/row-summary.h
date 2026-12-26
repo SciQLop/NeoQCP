@@ -488,4 +488,48 @@ inline void updateSummary(RowSummary& summary, const QCPDataSource& edited,
         * edited.columnCount();
 }
 
+//! The range of a column, as valueRange() of \a source gives it. The rows of a slot are read only when its
+//! extremes do not tell: it has values of both signs, or infinite ones.
+[[nodiscard]] inline QCPRange valueRangeOf(const RowSummary& summary, const QCPDataSource& source, int column,
+                                           bool& found, QCP::SignDomain domain = QCP::sdBoth)
+{
+    double lower = std::numeric_limits<double>::max(), upper = std::numeric_limits<double>::lowest();
+    const auto counts = [domain](double value)
+    {
+        return std::isfinite(value) && !(domain == QCP::sdPositive && value <= 0)
+            && !(domain == QCP::sdNegative && value >= 0);
+    };
+    const auto add = [&](double value)
+    {
+        lower = std::min(lower, value);
+        upper = std::max(upper, value);
+    };
+    const RowSummary::Column& extremes = summary.columns[static_cast<std::size_t>(column)];
+    detail::visitValues(source, [&](const auto& values)
+    {
+        const auto& rowsOfColumn = values(column);
+        for (qsizetype slot = 0; slot < summary.slotCount(); ++slot)
+        {
+            const auto [least, most, leastRow, mostRow] = extremes.at(static_cast<std::size_t>(slot));
+            const bool isInside = least >= lower && most <= upper;
+            const bool isOutOfTheDomain = (domain == QCP::sdPositive && most <= 0)
+                || (domain == QCP::sdNegative && least >= 0);
+            if (std::isnan(least) || isInside || isOutOfTheDomain)
+                continue;
+            if (counts(least) && counts(most))
+            {
+                add(least);
+                add(most);
+                continue;
+            }
+            const IndexRange rows = summary.rowsOf(slot);
+            for (qsizetype row = rows.begin; row < rows.end; ++row)
+                if (const auto value = static_cast<double>(rowsOfColumn[row]); counts(value))
+                    add(value);
+        }
+    });
+    found = lower <= upper;
+    return found ? QCPRange(lower, upper) : QCPRange();
+}
+
 } // namespace qcp::algo

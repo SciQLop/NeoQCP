@@ -893,4 +893,12 @@ public:
     {
         return this->apply([&](T& o) { o.setGapThreshold(threshold); });
     }
+    Ret setComponentErrorBars(const QCPGraph::ErrorBars& bars)
+    {
+        return this->apply([&](T& o) { o.setComponentErrorBars(bars); });
+    }
+    Ret setColorScale(const QCPHandle<QCPColorScale>& colorScale)
+    {
+        return this->apply([&](T& o) { o.setColorScale(colorScale); });
+    }
 };

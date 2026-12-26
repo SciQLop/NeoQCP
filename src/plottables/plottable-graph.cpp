@@ -1188,10 +1188,7 @@ void QCPGraph::dataChanged()
     if (mPipeline.hasTransform())
         mPipeline.onDataChanged();
     else if (mParentPlot)
-        // Data, not appearance: a mutation is shown at once (2.x behaviour). A worker's burst runs
-        // in one turn of the event loop and is shown once.
-        mParentPlot->replot(isBeingFed() ? QCustomPlot::rpQueuedReplot
-                                         : QCustomPlot::rpImmediateRefresh);
+        mParentPlot->replot(QCustomPlot::rpQueuedReplot); // once for a burst of edits
     if (!alive)
         return; // a busyChanged slot deleted this graph
 
@@ -1921,10 +1918,15 @@ QCPRange QCPGraph::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
     // mComponents may be sized for a wider pending source than the one
     // currently displayed — clamp to avoid reading past its columns.
     const int nc = qMin(mComponents.size(), mDataSource->columnCount());
+    // A view may have rows without a key, which the summary leaves out; own rows all have one.
+    const bool summaryTells = inKeyRange == QCPRange() && mOwnedSource && mDataSource == mOwnedSource
+        && summaryIsComplete();
     for (int c = 0; c < nc; ++c) {
         if (!mComponents[c].visible) continue;
         bool colFound = false;
-        auto colRange = mDataSource->valueRange(c, colFound, inSignDomain, inKeyRange);
+        auto colRange = summaryTells
+            ? qcp::algo::valueRangeOf(*mL1Cache, *mDataSource, c, colFound, inSignDomain)
+            : mDataSource->valueRange(c, colFound, inSignDomain, inKeyRange);
         if (colFound) {
             if (colRange.lower < lower) lower = colRange.lower;
             if (colRange.upper > upper) upper = colRange.upper;

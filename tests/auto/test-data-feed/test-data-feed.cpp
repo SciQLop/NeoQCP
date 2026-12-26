@@ -1360,7 +1360,7 @@ void TestDataFeed::aBurstRepaintsOnce()
     QVERIFY2(replots <= mostReplots, qPrintable(QString::number(replots)));
 }
 
-void TestDataFeed::aDirectAppendStillRepaintsAtOnce()
+void TestDataFeed::aDirectAppendRepaintsInTheNextTurn()
 {
     QCustomPlot plot;
     QCPGraph* graph = graphWithRows(plot, { 0, 1 });
@@ -1371,7 +1371,8 @@ void TestDataFeed::aDirectAppendStillRepaintsAtOnce()
     int replots = 0;
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
     graph->addData(3, 0);
-    QCOMPARE(replots, 1);
+    QCOMPARE(replots, 0);
+    QTRY_COMPARE(replots, 1);
 }
 
 // A slot's own edit of the graph being fed counts as part of the feed call: it repaints through the

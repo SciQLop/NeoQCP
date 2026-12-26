@@ -432,6 +432,7 @@ private slots:
     void eachPixelOfTheSelectedRowsHasASelectedMarker();
     void theMarkersLeftOutStayTheSameInAPan();
     void fewRowsHaveAMarkerEach();
+    void aBurstOfEditsIsShownOnce();
 
 private:
     static std::shared_ptr<std::vector<qsizetype>> rowsOfLandedJobs(QCPGraph* graph);
