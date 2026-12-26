@@ -84,7 +84,7 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     auto scale = ax->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat("eb");   // 10^n labels
+    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });   // 10^n labels
     scaleAxis->setNumberPrecision(0);
 
     auto map = customPlot->add<QCPColorMap>();
@@ -225,7 +225,7 @@ DOC_SNIPPET(colormaps_gradients, 600, 560)
     yAxis.setTicker(names)
         .setRange(-0.6, presets.keyCount() - 0.4)
         .setRangeReversed(true);   // first preset on top
-    yAxis->setTickLength(0, 0);
+    yAxis->setTickLengthIn(QCP::PixelLength { 0 }); yAxis->setTickLengthOut(QCP::PixelLength { 0 });
     yAxis.setSubTicks(false);
     yAxis->grid()->setVisible(false);
     auto xAxis = ax->xAxis();

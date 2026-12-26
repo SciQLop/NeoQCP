@@ -128,6 +128,7 @@ neoqcp_moc_headers = [
             'src/items/connector.h',
             'src/items/item.h',
             'src/items/item-annotation.h',
+            'src/items/item-axis-tag.h',
             'src/items/item-bracket.h',
             'src/items/item-curve.h',
             'src/items/item-ellipse.h',
@@ -198,6 +199,7 @@ neoqcp_moc_headers = [
             'src/datasource/growable-datasource.h',
             'src/datasource/inner-pool.h',
             'src/datasource/row-buffer.h',
+            'src/datasource/marker-rows.h',
             'src/datasource/row-summary.h',
             'src/datasource/slot-array.h',
             'src/plottables/plottable-histogram2d.h',
@@ -382,6 +384,7 @@ NeoQCP = build_target('NeoQCP',
            'src/items/connector.cpp',
            'src/items/item.cpp',
            'src/items/item-annotation.cpp',
+           'src/items/item-axis-tag.cpp',
            'src/items/item-bracket.cpp',
            'src/items/item-curve.cpp',
            'src/items/item-ellipse.cpp',
@@ -460,7 +463,7 @@ NeoQCP = build_target('NeoQCP',
            cpp_args: cpp_args + library_compile_args,
            dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
            install: true,
-           extra_files: [neoqcp_moc_headers, 'src/handle-ops.h', 'src/construct.h', 'src/layoutelements/axisrect-shortcuts.h', 'src/plottables/graph-fill.h', 'src/datasource/histogram-binner-1d.h', 'src/plottables/graph-errorbars.h', 'src/plottables/plottable-geometry-utils.h', 'src/Profiling.hpp', 'src/painting/paintbuffer-rhi.h', 'src/painting/plottable-rhi-layer.h', 'src/painting/raster-fallback.h', 'src/painting/grid-rhi-layer.h', 'src/painting/scatter-rhi-layer.h']
+           extra_files: [neoqcp_moc_headers, 'src/handle-ops.h', 'src/construct.h', 'src/layoutelements/axisrect-shortcuts.h', 'src/plottables/graph-fill.h', 'src/plottables/nearest-row.h', 'src/plottables/row-boxes.h', 'src/datasource/histogram-binner-1d.h', 'src/plottables/graph-errorbars.h', 'src/plottables/plottable-geometry-utils.h', 'src/Profiling.hpp', 'src/painting/paintbuffer-rhi.h', 'src/painting/plottable-rhi-layer.h', 'src/painting/raster-fallback.h', 'src/painting/grid-rhi-layer.h', 'src/painting/scatter-rhi-layer.h']
            )
 
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../drawable.h"
 #include "../misuse.h"
 #include "datasource/datasource-ops.h"
@@ -38,6 +39,11 @@ class QCPGraphFeed;
 class QCPPlottableRhiLayer;
 class QCPResampledDataSource;
 
+
+namespace qcp::algo
+{
+struct MarkerCells;
+}
 
 namespace qcp::detail
 {
@@ -236,10 +242,10 @@ public:
     struct Fill {
         int owner = -1;
         double target = 0; // the constant the fill reaches
-        QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
+        QBrush brush { };  // Qt::NoBrush = owner pen colour at alpha 64
     };
     //! Fills between a column and a constant. An unknown column is reported as misuse.
-    void setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
+    void setComponentFill(const Fill& fill);
     void setComponentFillBrush(int owner, const QBrush& brush);
     void clearComponentFill(int owner);
     [[nodiscard]] std::optional<Fill> componentFill(int owner) const;
@@ -256,15 +262,14 @@ public:
 
     struct ErrorBars {
         int value = -1, lower = -1, upper = -1;
-        std::optional<QPen> pen;      // none = the value component's pen
-        double capWidthPx = 6;        // full cap width
+        std::optional<QPen> pen { };  // none = the value component's pen
+        QCP::PixelLength capWidth = QCP::PixelLength { 6 }; // full cap width
     };
     //! Bars from `lower` to `upper` at each row of `value`; a band when rows are too dense.
     //! One per value column: setting again replaces it. Takes the bounds out of the legend;
     //! clearing puts back those no other bars use. An unknown or repeated column is reported as
     //! misuse.
-    void setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
-                               std::optional<QPen> pen = std::nullopt);
+    void setComponentErrorBars(const ErrorBars& bars);
     void clearComponentErrorBars(int value);
     [[nodiscard]] std::optional<ErrorBars> componentErrorBars(int value) const;
 
@@ -302,6 +307,9 @@ public:
     [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
     // QCPPlottable
+    [[nodiscard]] int followedColumns() const override;
+    [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,
+                                                         bool interpolating) const override;
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
@@ -329,6 +337,7 @@ protected:
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
     void doSetSystemRaw(QCPCoordinateSystem* system) override;
+    [[nodiscard]] QString componentDefaultName(int index) const override;
     void doAddToLegend(QCPLegend* legend) override;
     void doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.
@@ -385,7 +394,8 @@ protected:
     // The displayed rows. A subclass may ask for them every frame, so the pointer stays raw.
     [[nodiscard]] const QCPDataSource* dataSourceRaw() const { return mDataSource.get(); }
     // An export draws the edited rows where the screen still shows the bins from before the edit.
-    [[nodiscard]] std::shared_ptr<const QCPDataSource> drawnSource(bool exporting) const;
+    //! Bins go \a beside view widths past each side of the view.
+    [[nodiscard]] std::shared_ptr<const QCPDataSource> drawnSource(bool exporting, double beside) const;
 
     friend class QCPFillBetween;
     friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
@@ -409,12 +419,12 @@ protected:
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable std::shared_ptr<QCPDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
+    mutable double mBinnedBeside = 0.0;
     //! What a frame draws: the rows, or bins of them made for the view.
     struct DrawnRows
     {
         std::shared_ptr<QCPDataSource> source; //!< null when there is nothing to draw yet
         bool numbered = true; //!< it knows the row of each of its values
-        bool someInView = true; //!< else bins of the rows around the view at most
     };
     //! What exports draw from, kept for the next one until the rows or mL1Cache change.
     struct ExportedRows
@@ -444,7 +454,6 @@ protected:
     // another one needs a new closure and a new summary.
     QCPScale mL1GapSpace;
     mutable bool mL2HasOrigin = false;
-    mutable bool mL2HasRowsInView = false; // else mL2Result holds the rows around the view at most
     // The lines this object draws from changed: bump the revision, paint the layer again.
     void linesChanged();
     // The shared line base's hooks: every drawing change also drops the cached lines.
@@ -581,11 +590,13 @@ protected:
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
                     const QVector<qsizetype>& dataIdx, QPen pen,
                     double impulseBaseline) const;
-    //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
-    //! empty) in the selected style.
-    void recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
-                       const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
-                       bool indexed, const std::vector<char>& selected, bool allSelected) const;
+    //! The markers of \a column's rows, the selected ones in the selected style and over the others.
+    void recordMarkers(QCPDrawContext& context, int column, bool coloured) const;
+    //! Without a value when each of \a rows gets a marker.
+    [[nodiscard]] std::optional<qcp::algo::MarkerCells> markerCells(const QCPDrawContext& context,
+                                                                    qcp::algo::IndexRange rows) const;
+    [[nodiscard]] qcp::algo::IndexRange rowsInWindow(const QCPDrawContext& context) const;
+    [[nodiscard]] bool hasMarkerIn(int column, qcp::algo::IndexRange rows) const;
     //! Whether the user styled or replaced the selection decorator: then it draws the selection,
     //! not the components' selected pens.
     [[nodiscard]] bool decoratorIsTheUsers() const;
@@ -607,17 +618,18 @@ protected:
                   qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
-    [[nodiscard]] DrawnRows drawnRows(bool exporting) const;
+    [[nodiscard]] DrawnRows drawnRows(bool exporting, double beside) const;
     [[nodiscard]] DrawnRows exportedRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryOfTheShownRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryForExport() const;
     //! Without a source when the view holds so few rows that they are drawn themselves.
-    [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const;
+    [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view,
+                                   double beside) const;
     void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary);
     //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
     [[nodiscard]] ViewportParams viewToBin() const;
-    [[nodiscard]] bool binsFitTheView() const;
-    void fitBinsToTheView() const;
+    [[nodiscard]] bool binsFitTheView(double beside) const;
+    void fitBinsToTheView(double beside) const;
     void onViewportChanged();
     void redrawMovedLines();
     void onKeyScaleChanged();
@@ -845,6 +857,11 @@ public:
     Ret setComponentVisible(int index, bool visible)
     {
         return this->apply([&](T& o) { o.setComponentVisible(index, visible); });
+    }
+
+    Ret setComponentFill(const QCPGraph::Fill& fill)
+    {
+        return this->apply([&](T& o) { o.setComponentFill(fill); });
     }
 
     Ret setComponentFillBrush(int owner, const QBrush& brush)

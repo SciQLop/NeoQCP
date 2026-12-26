@@ -65,7 +65,7 @@
   signals.
 */
 
-/*! \fn void QCPItemBracket::lengthChanged(double length)
+/*! \fn void QCPItemBracket::lengthChanged(QCP::PixelLength length)
 
   This signal is emitted when \ref length changes, after the plot delivers its deferred
   signals.
@@ -142,13 +142,13 @@ void QCPItemBracket::setSelectedPen(const QPen& pen)
   <center>Demonstrating the effect of different values for \ref setLength, for styles \ref
   bsCalligraphic and \ref bsSquare. Anchors and positions are displayed for reference.</center>
 */
-void QCPItemBracket::setLength(double length)
+void QCPItemBracket::setLength(QCP::PixelLength length)
 {
     const QCPEmissionScope scope;
-    if (length == mLength)
+    if (length.px == mLength)
         return;
     update();
-    mLength = length;
+    mLength = length.px;
     qcpEmit(this, mParentPlot, &QCPItemBracket::lengthChanged, this->length());
 }
 

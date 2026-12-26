@@ -65,7 +65,7 @@ bool render(const DocSnippet& snippet, const QString& output_dir)
     if (output_dir.isEmpty() || !snippet.hasImage)
         return true;
     const QString path = QDir(output_dir).filePath(image_name(snippet.name));
-    if (!plot.savePng(path, snippet.size.width(), snippet.size.height(), 2.0))
+    if (!plot.savePng(path,QCPExportOptions { .size = QSize(snippet.size.width(), snippet.size.height()), .scale = 2.0 }))
     {
         std::fprintf(stderr, "%s: could not write %s\n", snippet.name, qPrintable(path));
         return false;

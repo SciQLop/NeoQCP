@@ -219,7 +219,7 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
                 }
             });
 
-    setMinimumSize(50, 50);
+    setMinimumSize(QSize(50, 50));
     setMinimumMargins(QMargins(15, 15, 15, 15));
     mAxes.insert(QCPAxis::atLeft, QList<QCPAxis*>());
     mAxes.insert(QCPAxis::atRight, QList<QCPAxis*>());
@@ -734,8 +734,8 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
                                 // axes with offset
     {
         bool invert = (type == QCPAxis::atRight) || (type == QCPAxis::atBottom);
-        newAxis->setLowerEnding(QCPLineEnding(QCPLineEnding::esHalfBar, 6, 10, !invert));
-        newAxis->setUpperEnding(QCPLineEnding(QCPLineEnding::esHalfBar, 6, 10, invert));
+        newAxis->setLowerEnding(QCPLineEnding(QCPLineEnding::esHalfBar,QCP::PixelLength { 6 },QCP::PixelLength { 10 }, !invert));
+        newAxis->setUpperEnding(QCPLineEnding(QCPLineEnding::esHalfBar,QCP::PixelLength { 6 },QCP::PixelLength { 10 }, invert));
     }
     mAxes[type].append(newAxis);
 
@@ -2066,7 +2066,7 @@ void QCPAxisRect::updateAxesOffset(QCPAxis::AxisType type)
             isFirstVisible = !axis->visible();
             continue;
         }
-        int offset = previous->offset();
+        int offset = int(std::lround(previous->offset().px));
         offset += previous->calculateMargin();
         if (!mAxes.value(type).contains(axis))
             continue; // the margin above removed this axis
@@ -2075,10 +2075,10 @@ void QCPAxisRect::updateAxesOffset(QCPAxis::AxisType type)
                              // invisible)
         {
             if (!isFirstVisible)
-                offset += axis->tickLengthIn();
+                offset += int(std::lround(axis->tickLengthIn().px));
             isFirstVisible = false;
         }
-        axis->setOffset(offset);
+        axis->setOffset(QCP::PixelLength { double(offset) });
         previous = axis;
     }
 }
@@ -2100,7 +2100,7 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
         // The list is the live one, taken after the walk: calculateMargin() is a virtual that may
         // have removed the outer axis, so the last entry is the outermost one still there.
         QCPAxis* const outer = axesList.last();
-        margin = outer->offset();
+        margin = int(std::lround(outer->offset().px));
         margin += outer->calculateMargin();
     }
     margin = colorScaleHost()->margin(side, margin);

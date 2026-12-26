@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "layout.h"
+#include <cmath>
 
 #include <memory>
 #include <numeric>
@@ -33,6 +34,19 @@
 #include "core.h"
 #include "retire.h"
 #include "misuse.h"
+
+namespace
+{
+[[nodiscard]] bool validGridCell(const QCPGridCell& cell)
+{
+    return cell.row >= 0 && cell.column >= 0 && cell.rowSpan >= 1 && cell.columnSpan >= 1;
+}
+
+[[nodiscard]] int gridPixels(const QCP::PixelLength& length)
+{
+    return qRound(qBound(0.0, length.px, double(QWIDGETSIZE_MAX)));
+}
+} // namespace
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPLayoutElement
@@ -291,11 +305,6 @@ void QCPLayoutElement::setMinimumSize(const QSize& size)
   Whether this constraint applies to the inner or the outer rect can be specified with \ref
   setSizeConstraintRect (see \ref rect and \ref outerRect).
 */
-void QCPLayoutElement::setMinimumSize(int width, int height)
-{
-    setMinimumSize(QSize(width, height)); // the QSize overload marks only when the size changes
-}
-
 /*!
   Sets the maximum size of this layout element. A parent layout tries to respect the \a size here
   by changing row/column sizes in the layout accordingly.
@@ -322,11 +331,6 @@ void QCPLayoutElement::setMaximumSize(const QSize& size)
   Whether this constraint applies to the inner or the outer rect can be specified with \ref
   setSizeConstraintRect (see \ref rect and \ref outerRect).
 */
-void QCPLayoutElement::setMaximumSize(int width, int height)
-{
-    setMaximumSize(QSize(width, height)); // the QSize overload marks only when the size changes
-}
-
 void QCPLayoutElement::markLayoutAppearanceDirty()
 {
     update();
@@ -530,7 +534,7 @@ double QCPLayoutElement::selectTest(const QPointF& pos, bool onlySelectable,
     if (QRectF(mOuterRect).contains(pos))
     {
         if (mParentPlot)
-            return mParentPlot->selectionTolerance() * 0.99;
+            return mParentPlot->selectionTolerance().px * 0.99;
         else
         {
             qDebug() << Q_FUNC_INFO << "parent plot not defined";
@@ -1511,13 +1515,13 @@ QSize QCPLayout::getFinalMaximumOuterSize(const QCPLayoutElement* el)
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::columnSpacingChanged(int columnSpacing)
+/*! \fn void QCPLayoutGrid::columnSpacingChanged(QCP::PixelLength columnSpacing)
 
   This signal is emitted when \ref columnSpacing changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::rowSpacingChanged(int rowSpacing)
+/*! \fn void QCPLayoutGrid::rowSpacingChanged(QCP::PixelLength rowSpacing)
 
   This signal is emitted when \ref rowSpacing changes, after the plot delivers its deferred
   signals.
@@ -1597,6 +1601,89 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::element(int row, int column) const
     return { };
 }
 
+/*!
+  Returns where \a element sits in this grid and how far it covers.
+*/
+QCPGridCell QCPLayoutGrid::span(const QCPHandle<QCPLayoutElement>& element) const
+{
+    const qcp::MisuseSite site(std::source_location::current());
+    QCPLayoutElement* const el = element.read("no element given", "the element handle is dead").live();
+    if (!el)
+        return {};
+    const auto it = mSpans.constFind(el);
+    QCP_CHECK_OR_RETURN(it != mSpans.constEnd(), "the element is not in this layout", QCPGridCell {});
+    return it.value();
+}
+
+QCPGridCell QCPLayoutGrid::cellOf(QCPLayoutElement* element) const
+{
+    const auto it = mSpans.constFind(element);
+    Q_ASSERT(it != mSpans.constEnd());
+    return it.value();
+}
+
+/*!
+  Returns the height given to \a row by \ref setRowHeight, or nullopt when the row follows its
+  elements and stretch factor.
+*/
+std::optional<QCP::PixelLength> QCPLayoutGrid::rowHeight(int row) const
+{
+    if (row >= 0 && row < mRowHeights.size())
+        return mRowHeights.at(row);
+    return std::nullopt;
+}
+
+/*!
+  Returns the width given to \a column by \ref setColumnWidth, or nullopt when the column follows
+  its elements and stretch factor.
+*/
+std::optional<QCP::PixelLength> QCPLayoutGrid::columnWidth(int column) const
+{
+    if (column >= 0 && column < mColumnWidths.size())
+        return mColumnWidths.at(column);
+    return std::nullopt;
+}
+
+/*!
+  Gives \a row the height \a height in pixels, which wins over the minimum size of its elements
+  and takes part in this layout's minimum and maximum sizes. Passing nullopt gives the row back to
+  its elements and stretch factor.
+*/
+void QCPLayoutGrid::setRowHeight(int row, std::optional<QCP::PixelLength> height)
+{
+    if (row < 0 || row >= mRowHeights.size())
+    {
+        qDebug() << Q_FUNC_INFO << "Invalid row:" << row;
+        return;
+    }
+    if (mRowHeights.at(row) == height)
+        return;
+    markLayoutAppearanceDirty();
+    mRowHeights[row] = height;
+    if (mParentLayout)
+        mParentLayout->sizeConstraintsChanged();
+}
+
+/*!
+  Gives \a column the width \a width in pixels, which wins over the minimum size of its elements
+  and takes part in this layout's minimum and maximum sizes. Passing nullopt gives the column back
+  to its elements and stretch factor.
+*/
+void QCPLayoutGrid::setColumnWidth(int column, std::optional<QCP::PixelLength> width)
+{
+    if (column < 0 || column >= mColumnWidths.size())
+    {
+        qDebug() << Q_FUNC_INFO << "Invalid column:" << column;
+        return;
+    }
+    if (mColumnWidths.at(column) == width)
+        return;
+    markLayoutAppearanceDirty();
+    mColumnWidths[column] = width;
+    if (mParentLayout)
+        mParentLayout->sizeConstraintsChanged();
+}
+
 /*! \overload
 
   Adds the \a element to cell with \a row and \a column. If \a row or \a column don't exist yet, the
@@ -1614,7 +1701,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::element(int row, int column) const
 
   \see element, hasElement, take, remove
 */
-QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(QCPGridCell cell,
                                                       std::unique_ptr<QCPLayoutElement> element)
 {
     const qcp::MisuseSite site(std::source_location::current());
@@ -1631,15 +1718,26 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
         element.reset();
         return answer;
     };
+    if (!validGridCell(cell))
+        QCP_CHECK_OR_RETURN(false, "the cell needs a non-negative row and column and spans of at "
+                                   "least one",
+                            refuse({}));
     QCPLayoutElement* const added = element.get();
     if (const char* refusal = handedInRefusal(added))
         QCP_CHECK_OR_RETURN(false, refusal, refuse({}));
-    if (hasElement(row, column))
+    if (overlapsOther(cell, nullptr))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken — the element handed in was "
                                    "deleted",
                             refuse({}));
     element.release(); // the layout owns it from here, before any slot can delete it
-    return placeElement(row, column, added);
+    return placeElement(cell, added);
+}
+
+/*! \overload */
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
+                                                      std::unique_ptr<QCPLayoutElement> element)
+{
+    return addElement(QCPGridCell { row, column, 1, 1 }, std::move(element));
 }
 
 /*! \overload
@@ -1651,16 +1749,26 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
-QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(QCPGridCell cell,
                                                       const QCPHandle<QCPLayoutElement>& element)
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
         return {};
-    if (hasElement(row, column) && this->element(row, column).get() != moved)
+    QCP_CHECK_OR_RETURN(validGridCell(cell),
+                        "the cell needs a non-negative row and column and spans of at least one",
+                        {});
+    if (overlapsOther(cell, moved))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    return placeElement(row, column, moved);
+    return placeElement(cell, moved);
+}
+
+/*! \overload */
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
+                                                      const QCPHandle<QCPLayoutElement>& element)
+{
+    return addElement(QCPGridCell { row, column, 1, 1 }, element);
 }
 
 /*! \overload
@@ -1683,21 +1791,31 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
-    const QPoint cell = nextFreeCell();
+    const QPoint cell = nextFreeCell(1, 1);
     return addElement(cell.x(), cell.y(), std::move(element));
 }
 
-//! The next cell the fill order and the wrap give, without an element in it.
-QPoint QCPLayoutGrid::nextFreeCell()
+//! The next top left cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
+//! \a columnSpan columns, with every cell of the rectangle free.
+QPoint QCPLayoutGrid::nextFreeCell(int rowSpan, int columnSpan)
 {
+    const auto free = [this, rowSpan, columnSpan](int row, int column)
+    {
+        for (int r = row; r < row + rowSpan; ++r)
+            for (int c = column; c < column + columnSpan; ++c)
+                if (hasElement(r, c))
+                    return false;
+        return true;
+    };
     int rowIndex = 0;
     int colIndex = 0;
     if (mFillOrder == foColumnsFirst)
     {
-        while (hasElement(rowIndex, colIndex))
+        const int wrapWidth = mWrap > 0 ? qMax(mWrap, columnSpan) : 0;
+        while (!free(rowIndex, colIndex))
         {
             ++colIndex;
-            if (colIndex >= mWrap && mWrap > 0)
+            if (wrapWidth > 0 && colIndex + columnSpan > wrapWidth)
             {
                 colIndex = 0;
                 ++rowIndex;
@@ -1706,10 +1824,11 @@ QPoint QCPLayoutGrid::nextFreeCell()
     }
     else
     {
-        while (hasElement(rowIndex, colIndex))
+        const int wrapHeight = mWrap > 0 ? qMax(mWrap, rowSpan) : 0;
+        while (!free(rowIndex, colIndex))
         {
             ++rowIndex;
-            if (rowIndex >= mWrap && mWrap > 0)
+            if (wrapHeight > 0 && rowIndex + rowSpan > wrapHeight)
             {
                 rowIndex = 0;
                 ++colIndex;
@@ -1719,19 +1838,43 @@ QPoint QCPLayoutGrid::nextFreeCell()
     return QPoint(rowIndex, colIndex);
 }
 
-//! Puts \a element in a cell without asking whether it may move: the move forms have asked, and the
-//! rearranging grid re-places elements it has just released. The handle is built before the scope
-//! closes: a slot the growth runs may delete the element, and the caller must not read it raw.
-QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(int row, int column,
+bool QCPLayoutGrid::overlapsOther(const QCPGridCell& cell,
+                                  const QCPLayoutElement* exceptEl) const
+{
+    for (int row = cell.row; row < cell.row + cell.rowSpan; ++row)
+        for (int column = cell.column; column < cell.column + cell.columnSpan; ++column)
+            if (row >= 0 && row < rowCount() && column >= 0 && column < columnCount())
+            {
+                QCPLayoutElement* const existing = mElements.at(row).at(column);
+                if (existing && existing != exceptEl)
+                    return true;
+            }
+    return false;
+}
+
+//! Puts \a element in \a cell without asking whether it may move: the move forms have asked, and
+//! the rearranging grid re-places elements it has just released. The handle is built before the
+//! scope closes: a slot the growth runs may delete the element, and the caller must not read it raw.
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(QCPGridCell cell,
                                                         QCPLayoutElement* element)
 {
     // Growing the grid signals its stretch factors: the slots run once the element is in.
     const QCPEmissionScope scope;
     leavePreviousLayout(element);
-    expandTo(row + 1, column + 1);
-    mElements[row][column] = element;
+    expandTo(cell.row + cell.rowSpan, cell.column + cell.columnSpan);
+    for (int row = cell.row; row < cell.row + cell.rowSpan; ++row)
+        for (int column = cell.column; column < cell.column + cell.columnSpan; ++column)
+            mElements[row][column] = element;
+    mSpans.insert(element, cell);
     adoptElement(element);
     return QCPHandle<QCPLayoutElement>(element);
+}
+
+/*! \overload */
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(int row, int column,
+                                                        QCPLayoutElement* element)
+{
+    return placeElement(QCPGridCell { row, column, 1, 1 }, element);
 }
 
 /*! \overload
@@ -1748,7 +1891,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutE
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
         return {};
-    const QPoint cell = nextFreeCell();
+    const QPoint cell = nextFreeCell(1, 1);
     return placeElement(cell.x(), cell.y(), moved);
 }
 
@@ -1902,12 +2045,13 @@ void QCPLayoutGrid::setRowStretchFactors(const QList<double>& factors)
 
   \see setRowSpacing
 */
-void QCPLayoutGrid::setColumnSpacing(int pixels)
+void QCPLayoutGrid::setColumnSpacing(QCP::PixelLength pixels)
 {
-    if (pixels == mColumnSpacing)
+    const int rounded = int(std::lround(pixels.px));
+    if (rounded == mColumnSpacing)
         return;
     markLayoutAppearanceDirty();
-    mColumnSpacing = pixels;
+    mColumnSpacing = rounded;
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnSpacingChanged, columnSpacing());
 }
 
@@ -1916,12 +2060,13 @@ void QCPLayoutGrid::setColumnSpacing(int pixels)
 
   \see setColumnSpacing
 */
-void QCPLayoutGrid::setRowSpacing(int pixels)
+void QCPLayoutGrid::setRowSpacing(QCP::PixelLength pixels)
 {
-    if (pixels == mRowSpacing)
+    const int rounded = int(std::lround(pixels.px));
+    if (rounded == mRowSpacing)
         return;
     markLayoutAppearanceDirty();
-    mRowSpacing = pixels;
+    mRowSpacing = rounded;
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::rowSpacingChanged, rowSpacing());
 }
 
@@ -1944,10 +2089,11 @@ void QCPLayoutGrid::setRowSpacing(int pixels)
 */
 void QCPLayoutGrid::setWrap(int count)
 {
-    if (qMax(0, count) == mWrap)
+    count = qMax(0, count);
+    if (count == mWrap)
         return;
     markLayoutAppearanceDirty();
-    mWrap = qMax(0, count);
+    mWrap = count;
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::wrapChanged, wrap());
 }
 
@@ -1985,18 +2131,23 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     const bool moved = order != mFillOrder;
     markLayoutAppearanceDirty();
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
+    const QList<std::optional<QCP::PixelLength>> columnWidths = mColumnWidths;
+    const QList<std::optional<QCP::PixelLength>> rowHeights = mRowHeights;
     mRearranging = rearrange;
     // if rearranging, take all elements via linear index of old fill order:
     const int elCount = elementCount();
-    QVector<QPointer<QCPLayoutElement>> tempElements;
+    QVector<QPair<QPointer<QCPLayoutElement>, QCPGridCell>> tempElements;
     if (rearrange)
     {
         tempElements.reserve(elCount);
         for (int i = 0; i < elCount; ++i)
         {
             QCPLayoutElement* const element = elementAtRaw(i);
-            if (element && release(element))
-                tempElements.append(element);
+            if (!element)
+                continue;
+            const QCPGridCell cell = cellOf(element);
+            if (release(element))
+                tempElements.append({ element, cell });
         }
         simplify();
     }
@@ -2005,12 +2156,23 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     // if rearranging, re-insert via linear index according to new fill order:
     if (rearrange)
     {
-        for (const QPointer<QCPLayoutElement>& tempElement : std::as_const(tempElements))
+        for (const auto& [tempElement, cell] : std::as_const(tempElements))
             if (tempElement)
             {
-                const QPoint cell = nextFreeCell();
-                placeElement(cell.x(), cell.y(), tempElement.data());
+                const QPoint origin = nextFreeCell(cell.rowSpan, cell.columnSpan);
+                QCPGridCell target = cell;
+                target.row = origin.x();
+                target.column = origin.y();
+                placeElement(target, tempElement.data());
             }
+        for (int i = 0; i < columnCount() && i < columnWidths.size(); ++i)
+            mColumnWidths[i] = columnWidths.at(i);
+        for (int i = 0; i < rowCount() && i < rowHeights.size(); ++i)
+            mRowHeights[i] = rowHeights.at(i);
+        for (int i = 0; i < columnCount() && i < columns.size(); ++i)
+            mColumnStretchFactors[i] = columns.at(i);
+        for (int i = 0; i < rowCount() && i < rows.size(); ++i)
+            mRowStretchFactors[i] = rows.at(i);
     }
     mRearranging = false;
     stretchFactorsMoved(columns, rows);
@@ -2040,6 +2202,7 @@ void QCPLayoutGrid::expandTo(int newRowCount, int newColumnCount)
     {
         mElements.append(QList<QCPLayoutElement*>());
         mRowStretchFactors.append(1);
+        mRowHeights.append(std::nullopt);
     }
     // go through rows and expand columns as necessary:
     int newColCount = qMax(columnCount(), newColumnCount);
@@ -2050,6 +2213,8 @@ void QCPLayoutGrid::expandTo(int newRowCount, int newColumnCount)
     }
     while (mColumnStretchFactors.size() < newColCount)
         mColumnStretchFactors.append(1);
+    while (mColumnWidths.size() < newColCount)
+        mColumnWidths.append(std::nullopt);
     stretchFactorsMoved(columns, rows);
 }
 
@@ -2074,10 +2239,23 @@ void QCPLayoutGrid::insertRow(int newIndex)
         newIndex = rowCount();
 
     mRowStretchFactors.insert(newIndex, 1);
+    mRowHeights.insert(newIndex, std::nullopt);
     QList<QCPLayoutElement*> newRow;
     for (int col = 0; col < columnCount(); ++col)
         newRow.append(nullptr);
     mElements.insert(newIndex, newRow);
+    for (auto it = mSpans.begin(); it != mSpans.end(); ++it)
+    {
+        QCPGridCell& span = it.value();
+        if (newIndex <= span.row)
+            ++span.row;
+        else if (newIndex < span.row + span.rowSpan)
+        {
+            ++span.rowSpan;
+            for (int col = span.column; col < span.column + span.columnSpan; ++col)
+                mElements[newIndex][col] = it.key();
+        }
+    }
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::rowStretchFactorsChanged, mRowStretchFactors);
 }
 
@@ -2103,8 +2281,21 @@ void QCPLayoutGrid::insertColumn(int newIndex)
         newIndex = columnCount();
 
     mColumnStretchFactors.insert(newIndex, 1);
+    mColumnWidths.insert(newIndex, std::nullopt);
     for (int row = 0; row < rowCount(); ++row)
         mElements[row].insert(newIndex, nullptr);
+    for (auto it = mSpans.begin(); it != mSpans.end(); ++it)
+    {
+        QCPGridCell& span = it.value();
+        if (newIndex <= span.column)
+            ++span.column;
+        else if (newIndex < span.column + span.columnSpan)
+        {
+            ++span.columnSpan;
+            for (int row = span.row; row < span.row + span.rowSpan; ++row)
+                mElements[row][newIndex] = it.key();
+        }
+    }
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnStretchFactorsChanged, mColumnStretchFactors);
 }
 
@@ -2205,20 +2396,39 @@ void QCPLayoutGrid::layoutChildren()
         = getSectionSizes(maxRowHeights, minRowHeights, mRowStretchFactors.toVector(),
                           mRect.height() - totalRowSpacing);
 
-    // go through cells and set rects accordingly:
-    int yOffset = mRect.top();
+    QVector<int> colOffsets(columnCount()), rowOffsets(rowCount());
+    int offset = mRect.left();
+    for (int col = 0; col < columnCount(); ++col)
+    {
+        colOffsets[col] = offset;
+        offset += colWidths.at(col) + mColumnSpacing;
+    }
+    offset = mRect.top();
     for (int row = 0; row < rowCount(); ++row)
     {
-        if (row > 0)
-            yOffset += rowHeights.at(row - 1) + mRowSpacing;
-        int xOffset = mRect.left();
+        rowOffsets[row] = offset;
+        offset += rowHeights.at(row) + mRowSpacing;
+    }
+
+    // go through cells and set rects accordingly:
+    for (int row = 0; row < rowCount(); ++row)
+    {
         for (int col = 0; col < columnCount(); ++col)
         {
-            if (col > 0)
-                xOffset += colWidths.at(col - 1) + mColumnSpacing;
-            if (mElements.at(row).at(col))
-                mElements.at(row).at(col)->setOuterRect(
-                    QRect(xOffset, yOffset, colWidths.at(col), rowHeights.at(row)));
+            QCPLayoutElement* const element = mElements.at(row).at(col);
+            if (!element)
+                continue;
+            const QCPGridCell span = cellOf(element);
+            if (span.row != row || span.column != col)
+                continue;
+            int width = (span.columnSpan - 1) * mColumnSpacing;
+            for (int c = span.column; c < span.column + span.columnSpan; ++c)
+                width += colWidths.at(c);
+            int height = (span.rowSpan - 1) * mRowSpacing;
+            for (int r = span.row; r < span.row + span.rowSpan; ++r)
+                height += rowHeights.at(r);
+            element->setOuterRect(
+                QRect(colOffsets.at(span.column), rowOffsets.at(span.row), width, height));
         }
     }
 }
@@ -2242,7 +2452,13 @@ QCPLayoutElement* QCPLayoutGrid::elementAtRaw(int index) const
     {
         int row, col;
         indexToRowCol(index, row, col);
-        return mElements.at(row).at(col);
+        QCPLayoutElement* const element = mElements.at(row).at(col);
+        if (!element)
+            return nullptr;
+        const QCPGridCell span = cellOf(element);
+        if (span.row != row || span.column != col)
+            return nullptr;
+        return element;
     }
     return nullptr;
 }
@@ -2259,8 +2475,17 @@ QCPLayoutElement* QCPLayoutGrid::detachAt(int index)
 {
     int row = 0, col = 0;
     indexToRowCol(index, row, col);
-    QCPLayoutElement* el = mElements.at(row).at(col);
-    mElements[row][col] = nullptr;
+    if (row < 0 || row >= rowCount() || col < 0 || col >= columnCount())
+        return nullptr;
+    QCPLayoutElement* const el = elementAtRaw(index);
+    if (!el)
+        return nullptr;
+    const QCPGridCell span = cellOf(el);
+    mSpans.remove(el);
+    for (int r = span.row; r < span.row + span.rowSpan && r < rowCount(); ++r)
+        for (int c = span.column; c < span.column + span.columnSpan && c < columnCount(); ++c)
+            if (mElements.at(r).at(c) == el)
+                mElements[r][c] = nullptr;
     return el;
 }
 
@@ -2285,10 +2510,18 @@ void QCPLayoutGrid::simplify()
         if (!hasElements)
         {
             mRowStretchFactors.removeAt(row);
+            if (row < mRowHeights.size())
+                mRowHeights.removeAt(row);
             mElements.removeAt(row);
-            if (mElements.isEmpty()) // removed last element, also remove stretch factor (wouldn't
+            for (auto& span : mSpans)
+                if (span.row > row)
+                    --span.row;
+            if (mElements.isEmpty()) // removed last element, also remove stretch factors (wouldn't
                                      // happen below because also columnCount changed to 0 now)
+            {
                 mColumnStretchFactors.clear();
+                mColumnWidths.clear();
+            }
         }
     }
 
@@ -2307,8 +2540,13 @@ void QCPLayoutGrid::simplify()
         if (!hasElements)
         {
             mColumnStretchFactors.removeAt(col);
+            if (col < mColumnWidths.size())
+                mColumnWidths.removeAt(col);
             for (int row = 0; row < rowCount(); ++row)
                 mElements[row].removeAt(col);
+            for (auto& span : mSpans)
+                if (span.column > col)
+                    --span.column;
         }
     }
     stretchFactorsMoved(columns, rows);
@@ -2391,21 +2629,81 @@ QSize QCPLayoutGrid::maximumOuterSizeHint() const
 void QCPLayoutGrid::getMinimumRowColSizes(QVector<int>* minColWidths,
                                           QVector<int>* minRowHeights) const
 {
-    *minColWidths = QVector<int>(columnCount(), 0);
-    *minRowHeights = QVector<int>(rowCount(), 0);
-    for (int row = 0; row < rowCount(); ++row)
+    const int cols = columnCount(), rows = rowCount();
+    *minColWidths = QVector<int>(cols, 0);
+    *minRowHeights = QVector<int>(rows, 0);
+    struct Entry
     {
-        for (int col = 0; col < columnCount(); ++col)
+        QCPGridCell cell;
+        QSize minSize;
+    };
+    QVector<Entry> entries;
+    for (int row = 0; row < rows; ++row)
+    {
+        for (int col = 0; col < cols; ++col)
         {
             if (QCPLayoutElement* el = mElements.at(row).at(col))
             {
-                QSize minSize = getFinalMinimumOuterSize(el);
-                if (minColWidths->at(col) < minSize.width())
+                const QCPGridCell span = cellOf(el);
+                if (span.row != row || span.column != col)
+                    continue;
+                const QSize minSize = getFinalMinimumOuterSize(el);
+                entries.append(Entry { span, minSize });
+                if (span.columnSpan == 1 && minColWidths->at(col) < minSize.width())
                     (*minColWidths)[col] = minSize.width();
-                if (minRowHeights->at(row) < minSize.height())
+                if (span.rowSpan == 1 && minRowHeights->at(row) < minSize.height())
                     (*minRowHeights)[row] = minSize.height();
             }
         }
+    }
+    for (int col = 0; col < cols && col < mColumnWidths.size(); ++col)
+        if (mColumnWidths.at(col))
+            (*minColWidths)[col] = gridPixels(*mColumnWidths.at(col));
+    for (int row = 0; row < rows && row < mRowHeights.size(); ++row)
+        if (mRowHeights.at(row))
+            (*minRowHeights)[row] = gridPixels(*mRowHeights.at(row));
+
+    const auto shareDeficit = [](QVector<int>& sizes, int start, int count, int spacing,
+                                 const QList<std::optional<QCP::PixelLength>>& fixed,
+                                 const QList<double>& stretchFactors, int required)
+    {
+        int current = (count - 1) * spacing;
+        for (int i = 0; i < count; ++i)
+            current += sizes.at(start + i);
+        const int deficit = required - current;
+        if (deficit <= 0)
+            return;
+        double totalWeight = 0.0;
+        for (int i = 0; i < count; ++i)
+        {
+            const int index = start + i;
+            if (index >= fixed.size() || !fixed.at(index))
+                totalWeight += stretchFactors.at(index);
+        }
+        if (totalWeight <= 0.0)
+            return;
+        double cumulative = 0.0;
+        int allocated = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            const int index = start + i;
+            if (index < fixed.size() && fixed.at(index))
+                continue;
+            cumulative += stretchFactors.at(index);
+            const int target = qRound(deficit * cumulative / totalWeight);
+            sizes[index] += target - allocated;
+            allocated = target;
+        }
+    };
+    for (const Entry& entry : entries)
+    {
+        if (entry.cell.columnSpan > 1)
+            shareDeficit(*minColWidths, entry.cell.column, entry.cell.columnSpan,
+                         mColumnSpacing, mColumnWidths, mColumnStretchFactors,
+                         entry.minSize.width());
+        if (entry.cell.rowSpan > 1)
+            shareDeficit(*minRowHeights, entry.cell.row, entry.cell.rowSpan, mRowSpacing,
+                         mRowHeights, mRowStretchFactors, entry.minSize.height());
     }
 }
 
@@ -2425,21 +2723,105 @@ void QCPLayoutGrid::getMinimumRowColSizes(QVector<int>* minColWidths,
 void QCPLayoutGrid::getMaximumRowColSizes(QVector<int>* maxColWidths,
                                           QVector<int>* maxRowHeights) const
 {
-    *maxColWidths = QVector<int>(columnCount(), QWIDGETSIZE_MAX);
-    *maxRowHeights = QVector<int>(rowCount(), QWIDGETSIZE_MAX);
-    for (int row = 0; row < rowCount(); ++row)
+    const int cols = columnCount(), rows = rowCount();
+    *maxColWidths = QVector<int>(cols, QWIDGETSIZE_MAX);
+    *maxRowHeights = QVector<int>(rows, QWIDGETSIZE_MAX);
+    struct Entry
     {
-        for (int col = 0; col < columnCount(); ++col)
+        QCPGridCell cell;
+        QSize maxSize;
+    };
+    QVector<Entry> entries;
+    for (int row = 0; row < rows; ++row)
+    {
+        for (int col = 0; col < cols; ++col)
         {
             if (QCPLayoutElement* el = mElements.at(row).at(col))
             {
-                QSize maxSize = getFinalMaximumOuterSize(el);
-                if (maxColWidths->at(col) > maxSize.width())
+                const QCPGridCell span = cellOf(el);
+                if (span.row != row || span.column != col)
+                    continue;
+                const QSize maxSize = getFinalMaximumOuterSize(el);
+                entries.append(Entry { span, maxSize });
+                if (span.columnSpan == 1 && maxColWidths->at(col) > maxSize.width())
                     (*maxColWidths)[col] = maxSize.width();
-                if (maxRowHeights->at(row) > maxSize.height())
+                if (span.rowSpan == 1 && maxRowHeights->at(row) > maxSize.height())
                     (*maxRowHeights)[row] = maxSize.height();
             }
         }
+    }
+    for (int col = 0; col < cols && col < mColumnWidths.size(); ++col)
+        if (mColumnWidths.at(col))
+            (*maxColWidths)[col] = gridPixels(*mColumnWidths.at(col));
+    for (int row = 0; row < rows && row < mRowHeights.size(); ++row)
+        if (mRowHeights.at(row))
+            (*maxRowHeights)[row] = gridPixels(*mRowHeights.at(row));
+
+    const auto constrainSpan = [](QVector<int>& sizes, int start, int count, int spacing,
+                                  const QList<std::optional<QCP::PixelLength>>& fixed,
+                                  int maxTotal)
+    {
+        if (count <= 1 || maxTotal >= QWIDGETSIZE_MAX)
+            return;
+        const int budget = qMax(0, maxTotal - (count - 1) * spacing);
+        int fixedSum = 0;
+        QVector<int> indexes;
+        for (int i = 0; i < count; ++i)
+        {
+            const int index = start + i;
+            if (index < fixed.size() && fixed.at(index))
+                fixedSum += sizes.at(index);
+            else
+                indexes.append(index);
+        }
+        if (indexes.isEmpty())
+            return;
+        const int remaining = qMax(0, budget - fixedSum);
+        long long sum = 0;
+        QVector<int> original;
+        original.reserve(indexes.size());
+        for (int index : std::as_const(indexes))
+        {
+            original.append(sizes.at(index));
+            sum += sizes.at(index);
+        }
+        if (sum <= remaining)
+            return;
+        int low = 0, high = remaining;
+        while (low < high)
+        {
+            const int mid = low + (high - low + 1) / 2;
+            long long capped = 0;
+            for (int cap : std::as_const(original))
+                capped += qMin(cap, mid);
+            if (capped <= remaining)
+                low = mid;
+            else
+                high = mid - 1;
+        }
+        long long used = 0;
+        for (int i = 0; i < indexes.size(); ++i)
+        {
+            const int value = qMin(original.at(i), low);
+            sizes[indexes.at(i)] = value;
+            used += value;
+        }
+        int leftover = int(remaining - used);
+        for (int i = 0; i < indexes.size() && leftover > 0; ++i)
+            if (original.at(i) > low)
+            {
+                ++sizes[indexes.at(i)];
+                --leftover;
+            }
+    };
+    for (const Entry& entry : entries)
+    {
+        if (entry.cell.columnSpan > 1)
+            constrainSpan(*maxColWidths, entry.cell.column, entry.cell.columnSpan,
+                          mColumnSpacing, mColumnWidths, entry.maxSize.width());
+        if (entry.cell.rowSpan > 1)
+            constrainSpan(*maxRowHeights, entry.cell.row, entry.cell.rowSpan, mRowSpacing,
+                          mRowHeights, entry.maxSize.height());
     }
 }
 
@@ -2749,7 +3131,7 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
         if (!plot)
             return -1;
         if (childDistance >= 0)
-            return plot->selectionTolerance() * 0.99;
+            return plot->selectionTolerance().px * 0.99;
     }
     return -1;
 }

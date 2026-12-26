@@ -277,7 +277,7 @@ void TestColorMapData::typedCellsAndBins()
     QCOMPARE(cells.alpha(QCP::CellIndex { 1, 0 }), static_cast<unsigned char>(9));
     cells.setData(QCP::Data { 2.0, 1.5 }, 4.25);
     QCOMPARE(cells.data(QCP::Data { 2.0, 1.5 }), 4.25);
-    const QCP::CellIndex index = cells.coordToCell(QCP::Data { 2.0, 1.5 });
+    const QCP::CellIndex index = cells.coordToCell(QCP::Data { 3.0, 1.0 });
     QCOMPARE(index.key, 1);
     QCOMPARE(index.value, 0);
     const QCP::Data cellCoord = cells.cellToCoord(QCP::CellIndex { 1, 1 });

@@ -110,7 +110,7 @@ void TestRSpan::exportFallbackRendersSpan()
     span->setBrush(QBrush(QColor(0, 0, 255, 128)));
     span->setBorderPen(Qt::NoPen);
     mPlot->replot();
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
     QImage img = pm.toImage();
     int centerX = static_cast<int>(mPlot->xAxis->coordToPixel(5));

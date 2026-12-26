@@ -1,5 +1,8 @@
 #include "test-theme.h"
+#include <chrono>
 #include "misuse-recorder.h"
+
+#include <QMetaProperty>
 
 void TestTheme::lightFactoryDefaults()
 {
@@ -190,12 +193,12 @@ void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
     shared->setTooltipBackground(QColor(1, 2, 3));
     shared->setTooltipBorder(QColor(4, 5, 6));
     shared->setTooltipText(QColor(7, 8, 9));
-    shared->setTooltipCornerRadius(9.0);
+    shared->setTooltipCornerRadius(QCP::PixelLength { 9.0 });
     shared->setCrosshairColor(QColor(10, 11, 12));
     shared->setBusyIndicatorSymbol(QStringLiteral("*"));
     shared->setBusyFadeAlpha(0.7);
-    shared->setBusyShowDelayMs(123);
-    shared->setBusyHideDelayMs(456);
+    shared->setBusyShowDelay(std::chrono::milliseconds { 123 });
+    shared->setBusyHideDelay(std::chrono::milliseconds { 456 });
 
     auto* other = new QCustomPlot(nullptr);
     other->show();
@@ -218,22 +221,18 @@ void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
     const auto own = mPlot->theme();
     QVERIFY(own != shared);
     QCOMPARE(own->foreground(), QColor(Qt::magenta));
-    QCOMPARE(own->background(), shared->background());
-    QCOMPARE(own->grid(), shared->grid());
-    QCOMPARE(own->subGrid(), shared->subGrid());
-    QCOMPARE(own->selection(), shared->selection());
-    QCOMPARE(own->legendBackground(), shared->legendBackground());
-    QCOMPARE(own->legendBorder(), shared->legendBorder());
-    QCOMPARE(own->tooltipBackground(), shared->tooltipBackground());
-    QCOMPARE(own->tooltipBorder(), shared->tooltipBorder());
-    QCOMPARE(own->tooltipText(), shared->tooltipText());
-    QCOMPARE(own->tooltipCornerRadius(), shared->tooltipCornerRadius());
-    QCOMPARE(own->crosshairColor(), shared->crosshairColor());
-    QCOMPARE(own->colorCycle(), shared->colorCycle());
-    QCOMPARE(own->busyIndicatorSymbol(), shared->busyIndicatorSymbol());
-    QCOMPARE(own->busyFadeAlpha(), shared->busyFadeAlpha());
-    QCOMPARE(own->busyShowDelayMs(), shared->busyShowDelayMs());
-    QCOMPARE(own->busyHideDelayMs(), shared->busyHideDelayMs());
+    const QMetaObject* const metaObject = shared->metaObject();
+    for (int i = 0; i < metaObject->propertyCount(); ++i)
+    {
+        const QMetaProperty property = metaObject->property(i);
+        if (!property.isReadable() || !property.isWritable() || !property.isStored())
+            continue;
+        const QVariant sharedValue = property.read(shared.get());
+        QCOMPARE(property.read(own.get()), property.name() == QByteArrayLiteral("foreground")
+                                              ? QVariant(QColor(Qt::magenta))
+                                              : sharedValue);
+        QCOMPARE(property.read(other->theme().get()), sharedValue);
+    }
 
     delete other;
 }
@@ -298,8 +297,8 @@ void TestTheme::busyIndicatorDefaults()
     QCPTheme theme;
     QCOMPARE(theme.busyIndicatorSymbol(), QStringLiteral("⟳"));
     QCOMPARE(theme.busyFadeAlpha(), 0.3);
-    QCOMPARE(theme.busyShowDelayMs(), 500);
-    QCOMPARE(theme.busyHideDelayMs(), 500);
+    QCOMPARE(theme.busyShowDelay(), std::chrono::milliseconds(500));
+    QCOMPARE(theme.busyHideDelay(), std::chrono::milliseconds(500));
 }
 
 void TestTheme::busyIndicatorLightFactory()
@@ -307,8 +306,8 @@ void TestTheme::busyIndicatorLightFactory()
     const auto theme = QCPTheme::light(mPlot);
     QCOMPARE(theme->busyIndicatorSymbol(), QStringLiteral("⟳"));
     QCOMPARE(theme->busyFadeAlpha(), 0.3);
-    QCOMPARE(theme->busyShowDelayMs(), 500);
-    QCOMPARE(theme->busyHideDelayMs(), 500);
+    QCOMPARE(theme->busyShowDelay(), std::chrono::milliseconds(500));
+    QCOMPARE(theme->busyHideDelay(), std::chrono::milliseconds(500));
 }
 
 namespace
@@ -449,7 +448,7 @@ void TestTheme::aTextColourReachesThePicture()
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark);
-    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage darkShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red draws red on a dark theme");
     QVERIFY2(holdsColour(darkShot, pixelBox(*unset), dark->foreground()),
@@ -458,7 +457,7 @@ void TestTheme::aTextColourReachesThePicture()
              "no dark ink inside it: it did not keep the light theme's colour");
 
     mPlot->setTheme(light);
-    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage lightShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(lightShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red keeps it on a light theme");
     QVERIFY2(holdsColour(lightShot, pixelBox(*unset), light->foreground()),
@@ -492,13 +491,13 @@ void TestTheme::aRichTextFollowsTheColour()
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark);
-    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage darkShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(darkShot, topHalf, dark->foreground()),
              "html given no colour draws the theme foreground");
     QVERIFY2(holdsColour(darkShot, bottomHalf, QColor(Qt::red)), "html given red draws red");
 
     mPlot->setTheme(light);
-    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage lightShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(lightShot, topHalf, light->foreground()),
              "html follows the light theme too");
     mPlot->setTheme(nullptr);
@@ -576,5 +575,5 @@ void TestTheme::aDeletedThemeLeavesBlackText()
 
     QCOMPARE(text->color(), QColor(Qt::black));
     QCOMPARE(text->selectedColor(), QColor(Qt::blue));
-    QVERIFY(!mPlot->toPixmap(200, 150).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) }).isNull());
 }

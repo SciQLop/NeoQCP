@@ -236,7 +236,7 @@ void TestSignalDelivery::afterLayoutSeesExportViewport()
     QList<QSize> seen;
     connect(plot.get(), &QCustomPlot::afterLayout, plot.get(),
             [&] { seen.append(plot->viewport().size()); });
-    const QPixmap pixmap = plot->toPixmap(800, 600);
+    const QPixmap pixmap = plot->toPixmap(QCPExportOptions { .size = QSize(800, 600) });
     QVERIFY(!pixmap.isNull());
     QVERIFY(seen.contains(QSize(800, 600)));
     QCOMPARE(seen.last(), screen);
@@ -282,7 +282,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     const QPointer<QCustomPlot> alive(plot);
     connect(plot, &QCustomPlot::afterLayout, plot, [plot] { delete plot; });
     if (format == QLatin1String("toPixmap"))
-        QVERIFY(!plot->toPixmap(400, 300).isNull());
+        QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     else if (format == QLatin1String("toPainter"))
     {
         QPixmap target(400, 300);
@@ -292,7 +292,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     else
     {
         QTemporaryDir dir;
-        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")), 400, 300));
+        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
     }
     QVERIFY(!alive);
 }
@@ -397,6 +397,31 @@ void TestSignalDelivery::slotDeletesPlotOnClick()
     QVERIFY(!alive);
 }
 
+void TestSignalDelivery::aQueuedClickHandsAnEmptyHandleForADeletedGraph()
+{
+    std::unique_ptr<QCustomPlot> plot(plotWithGraph());
+    plot->replot();
+    const QCPHandle<QCPGraph> graph = plot->graph(0);
+    QObject receiver;
+    bool ran = false;
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
+    connect(plot.get(), &QCustomPlot::plottableClick, &receiver,
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                ran = true;
+                clicked = plottable;
+                point = at;
+            },
+            Qt::QueuedConnection);
+    QTest::mouseClick(plot.get(), Qt::LeftButton, Qt::NoModifier, pixelOf(*plot, 5, 5));
+    QVERIFY(!ran);
+    plot->removeGraph(graph);
+    QCoreApplication::processEvents();
+    QVERIFY(ran);
+    QVERIFY2(!clicked, "the queued click still reached the deleted graph");
+    QCOMPARE(point, (QCPDataPoint { 1, 0 }));
+}
+
 void TestSignalDelivery::slotsRunBeforeEventReturns()
 {
     std::unique_ptr<QCustomPlot> plot(plotWithGraph());
@@ -442,7 +467,7 @@ void TestSignalDelivery::nestedEventDeliversWhenItReturns()
     int clicks = 0;
     QPoint clickedAt;
     connect(plot.get(), &QCustomPlot::plottableClick, plot.get(),
-            [&](QCPPlottable*, qsizetype, QMouseEvent* event) {
+            [&](const QCPHandle<QCPPlottable>&, QCPDataPoint, QMouseEvent* event) {
                 ++clicks;
                 clickedAt = event->pos();
             });
@@ -1070,16 +1095,16 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
     auto* plot = new QCustomPlot;
     plot->resize(400, 300);
     plot->addGraph()->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
-    plot->xAxis->setOffset(9);
+    plot->xAxis->setOffset(QCP::PixelLength { 9 });
     // A second axis on the same side is the one that inherits the offset of the first.
     auto* second = plot->axisRect()->addAxis(QCPAxis::atBottom).get();
-    second->setOffset(2);
+    second->setOffset(QCP::PixelLength { 2 });
 
     const QPointer<QCustomPlot> alive(plot);
     int offsets = 0;
-    int inherited = -1;
+    QCP::PixelLength inherited;
     connect(second, &QCPAxis::offsetChanged, plot,
-            [&offsets, &inherited, plot](int offset)
+            [&offsets, &inherited, plot](QCP::PixelLength offset)
             {
                 ++offsets;
                 inherited = offset;
@@ -1089,7 +1114,7 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
 
     QVERIFY(!alive);
     QCOMPARE(offsets, 1);
-    QCOMPARE(inherited, 9);
+    QCOMPARE(inherited.px, 9.0);
 }
 
 namespace

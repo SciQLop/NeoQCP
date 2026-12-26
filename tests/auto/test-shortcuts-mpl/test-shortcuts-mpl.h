@@ -47,6 +47,8 @@ private slots:
     void tracerFollowsItsGraphAtAKey();
     void tracerRefusesAGraphThatIsNotOnThisRect();
     void tracerWithoutOptionsTakesTheItemDefaults();
+    void tracerFollowsACurveAtItsT();
+    void tracerRefusesATargetItCannotFollow();
 
 private:
     QCustomPlot* mPlot = nullptr;

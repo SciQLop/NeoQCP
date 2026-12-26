@@ -68,7 +68,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat("eb");
+    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
     scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
@@ -204,7 +204,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     auto hours = customPlot->add<QCPCurve>()
         .setData(hourIndex, hourX, hourY)
         .setLineStyle(QCPCurve::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, 6));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black,QCP::PixelLength { 6 }));
 
     auto earth = customPlot->add<QCPItemEllipse>();
     earth->topLeft->set(QCP::Data { -1, 1 });
@@ -587,7 +587,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     auto points = customPlot->add<QCPGraph>()
         .setData(t, x)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 6))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 6 }))
         .setName("measurements");
     auto errors = customPlot->add<QCPErrorBars>();
     errors->setDataPlottable(points);
@@ -606,7 +606,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setData(t, pull)
         .setLineStyle(QCPGraph::lsImpulse)
         .setPen(QPen(QColor(31, 119, 180)))
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 5 }));
     residuals->removeFromLegend();
 
     auto ax = customPlot->axisRect(0, 0);

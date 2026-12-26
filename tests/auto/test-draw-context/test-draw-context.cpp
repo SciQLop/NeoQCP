@@ -134,7 +134,7 @@ QImage replayOf(QCPDrawContext& context)
 QCPDrawFrame frameOf(const QCustomPlot& plot)
 {
     return QCPDrawFrame { QCPTransform(plot.xAxis, plot.yAxis), QCPRatioTransform(plot.axisRect()),
-                          QRectF(plot.axisRect()->rect()) };
+                          QRectF(plot.axisRect()->rect()), QRectF(plot.viewport()) };
 }
 
 //! \a context's recording replayed at \a frame: what a zoom or a pan draws.
@@ -222,7 +222,7 @@ void TestDrawContext::polylinePositionsMatchesHandPainting()
     QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
                            nullptr);
     auto item = fixture.plot->add<QCPItemLine>();
-    item->start->setPixelPosition(QPointF(150, 40));
+    item->start->setPixelPosition(QCP::Pixels { 150, 40 });
 
     const std::vector<QCP::Position> positions {
         QCP::Data { 10, 10 }, QCP::Pixels { 40, 60 }, QCP::AxisRatio { 0.5, 0.4 },
@@ -300,7 +300,7 @@ void TestDrawContext::shapeEndingOutsideTheClipIsDrawn()
     for (const QCP::Data corner : { QCP::Data { 20, 20 }, QCP::Data { 120, 30 }, QCP::Data { far, far } })
         corners.emplace_back(corner);
     context.polygon(std::span<const QCP::Position>(corners), kPen, kBrush);
-    const QCPScatterStyle style(QCPScatterStyle::ssDisc, kPen, kBrush, 9.0);
+    const QCPScatterStyle style(QCPScatterStyle::ssDisc, kPen, kBrush,QCP::PixelLength { 9.0 });
     context.markers(sharedPoints({ { 60, 90 }, { far, far } }), style);
 
     const QImage replay = replayOf(context);
@@ -889,7 +889,7 @@ void TestDrawContext::markersMatchesHandPainting()
     QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
                            nullptr);
     const std::vector<QPointF> points { { 20, 20 }, { 60, 90 }, { 110, 40 }, { 160, 120 } };
-    const QCPScatterStyle style(QCPScatterStyle::ssDisc, kPen, kBrush, 9.0);
+    const QCPScatterStyle style(QCPScatterStyle::ssDisc, kPen, kBrush,QCP::PixelLength { 9.0 });
     context.markers(sharedPoints(points), style);
 
     const QImage replay = replayOf(context);
@@ -1902,7 +1902,7 @@ void TestDrawContext::colouredMarkersKeepTheirColours()
     Fixture fixture;
     QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
                            nullptr);
-    const QCPScatterStyle style(QCPScatterStyle::ssDisc, QPen(Qt::black), QBrush(Qt::black), 11.0);
+    const QCPScatterStyle style(QCPScatterStyle::ssDisc, QPen(Qt::black), QBrush(Qt::black),QCP::PixelLength { 11.0 });
     context.markers(sharedPoints({ { 40, 40 }, { 100, 75 }, { 160, 110 } }),
                     sharedColours({ qRgb(255, 0, 0), qRgb(0, 255, 0), qRgb(0, 0, 255) }), style);
 
@@ -1931,7 +1931,7 @@ void TestDrawContext::mismatchedColourCountIsRefused()
     // recorded rather than a line painted from a half-read vector.
     context.polyline(points, sharedColours({ qRgb(255, 0, 0), qRgb(0, 255, 0) }), kPen);
     context.markers(points, sharedColours({ qRgb(255, 0, 0), qRgb(0, 255, 0) }),
-                    QCPScatterStyle(QCPScatterStyle::ssDisc, 7.0));
+                    QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 7.0 }));
     qcp::setMisuseHandler(nullptr);
 
     QCOMPARE(int(context.drawList().commands.size()), 0);
@@ -2141,7 +2141,7 @@ void TestDrawContext::everyHelperDrawsTheSamePicture()
     prepareReferencePlot(plot);
     plot.replot();
     const QImage exported
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(exported, dir, name, &why), qPrintable(why));
     // The export writes the picture: the GPU replay is compared to it on the next

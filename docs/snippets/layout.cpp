@@ -33,6 +33,28 @@ DOC_CODE(layout_grid)
     // [/layout_grid]
 }
 
+DOC_CODE(layout_grid_spans)
+{
+    using namespace QCP::Literals;
+    // [layout_grid_spans]
+    auto layout = customPlot->plotLayout();
+    layout->clear();
+    layout->setColumnSpacing(6_px);
+    layout->setRowSpacing(6_px);
+    layout->setColumnWidth(0, 220_px);
+    layout->setRowHeight(1, 90_px);
+    auto wide = customPlot->add<QCPAxisRect>(
+        QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 });
+    auto tall = customPlot->add<QCPAxisRect>(
+        QCPGridCell { .row = 0, .column = 2, .rowSpan = 2 });
+    auto bottom = customPlot->add<QCPAxisRect>(
+        QCPGridCell { .row = 1, .column = 0, .columnSpan = 2 });
+    wide->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 1, 3, 2, 4 });
+    tall->line(std::vector<double> { 0, 1, 2 }, std::vector<double> { 4, 2, 3 });
+    bottom->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 2, 1, 4, 3 });
+    // [/layout_grid_spans]
+}
+
 DOC_CODE(layout_rect_title)
 {
     // [layout_rect_title]
@@ -130,7 +152,7 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
         = bottomRow->addElement(0, 1, std::make_unique<QCPAxisRect>(customPlot))
               .as<QCPAxisRect>();
     customPlot->plotLayout()->setRowStretchFactor(0, 2); // top row twice as tall
-    bottomRow->setColumnSpacing(10);
+    bottomRow->setColumnSpacing(QCP::PixelLength { 10 });
 
     auto plotIn = [customPlot](QCPAxisRect* rect, double frequency, const QColor& color)
     {

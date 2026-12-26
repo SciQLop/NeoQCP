@@ -27,6 +27,7 @@
 #define QCP_RADIALAXIS_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../axis/axis-base.h"
 #include "polar-area.h"
 #include "../axis/labelpainter.h"
@@ -48,32 +49,32 @@ class QCP_LIB_DECL QCPPolarAxisRadial : public QCPAxisBase
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(double angle READ angle WRITE setAngle NOTIFY angleChanged)
+    Q_PROPERTY(QCP::Degrees angle READ angle WRITE setAngle NOTIFY angleChanged)
     Q_PROPERTY(AngleReference angleReference READ angleReference WRITE setAngleReference NOTIFY
                    angleReferenceChanged)
     Q_PROPERTY(bool ticks READ ticks WRITE setTicks NOTIFY ticksChanged)
     Q_PROPERTY(bool tickLabels READ tickLabels WRITE setTickLabels NOTIFY tickLabelsChanged)
-    Q_PROPERTY(int tickLabelPadding READ tickLabelPadding WRITE setTickLabelPadding NOTIFY
+    Q_PROPERTY(QCP::PixelLength tickLabelPadding READ tickLabelPadding WRITE setTickLabelPadding NOTIFY
                    tickLabelPaddingChanged)
     Q_PROPERTY(
         QFont tickLabelFont READ tickLabelFont WRITE setTickLabelFont NOTIFY tickLabelFontChanged)
     Q_PROPERTY(QColor tickLabelColor READ tickLabelColor WRITE setTickLabelColor NOTIFY
                    tickLabelColorChanged)
-    Q_PROPERTY(double tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
+    Q_PROPERTY(QCP::Degrees tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
                    tickLabelRotationChanged)
     Q_PROPERTY(LabelMode tickLabelMode READ tickLabelMode WRITE setTickLabelMode NOTIFY
                    tickLabelModeChanged)
     Q_PROPERTY(
-        QString numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
+        QCP::NumberFormat numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
     Q_PROPERTY(int numberPrecision READ numberPrecision WRITE setNumberPrecision NOTIFY
                    numberPrecisionChanged)
-    Q_PROPERTY(int tickLengthIn READ tickLengthIn WRITE setTickLengthIn NOTIFY tickLengthInChanged)
+    Q_PROPERTY(QCP::PixelLength tickLengthIn READ tickLengthIn WRITE setTickLengthIn NOTIFY tickLengthInChanged)
     Q_PROPERTY(
-        int tickLengthOut READ tickLengthOut WRITE setTickLengthOut NOTIFY tickLengthOutChanged)
+        QCP::PixelLength tickLengthOut READ tickLengthOut WRITE setTickLengthOut NOTIFY tickLengthOutChanged)
     Q_PROPERTY(bool subTicks READ subTicks WRITE setSubTicks NOTIFY subTicksChanged)
-    Q_PROPERTY(int subTickLengthIn READ subTickLengthIn WRITE setSubTickLengthIn NOTIFY
+    Q_PROPERTY(QCP::PixelLength subTickLengthIn READ subTickLengthIn WRITE setSubTickLengthIn NOTIFY
                    subTickLengthInChanged)
-    Q_PROPERTY(int subTickLengthOut READ subTickLengthOut WRITE setSubTickLengthOut NOTIFY
+    Q_PROPERTY(QCP::PixelLength subTickLengthOut READ subTickLengthOut WRITE setSubTickLengthOut NOTIFY
                    subTickLengthOutChanged)
     Q_PROPERTY(QPen basePen READ basePen WRITE setBasePen NOTIFY basePenChanged)
     Q_PROPERTY(QPen tickPen READ tickPen WRITE setTickPen NOTIFY tickPenChanged)
@@ -81,7 +82,7 @@ class QCP_LIB_DECL QCPPolarAxisRadial : public QCPAxisBase
     Q_PROPERTY(QFont labelFont READ labelFont WRITE setLabelFont NOTIFY labelFontChanged)
     Q_PROPERTY(QColor labelColor READ labelColor WRITE setLabelColor NOTIFY labelColorChanged)
     Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
-    Q_PROPERTY(int labelPadding READ labelPadding WRITE setLabelPadding NOTIFY labelPaddingChanged)
+    Q_PROPERTY(QCP::PixelLength labelPadding READ labelPadding WRITE setLabelPadding NOTIFY labelPaddingChanged)
     Q_PROPERTY(QFont selectedTickLabelFont READ selectedTickLabelFont WRITE setSelectedTickLabelFont
                    NOTIFY selectedTickLabelFontChanged)
     Q_PROPERTY(QFont selectedLabelFont READ selectedLabelFont WRITE setSelectedLabelFont NOTIFY
@@ -139,7 +140,7 @@ public:
     // Out of line: QCPPolarArea is incomplete here.
     [[nodiscard]] QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
-    [[nodiscard]] double angle() const { return mAngle; }
+    [[nodiscard]] QCP::Degrees angle() const { return QCP::Degrees { mAngle }; }
 
     [[nodiscard]] AngleReference angleReference() const { return mAngleReference; }
 
@@ -147,26 +148,26 @@ public:
 
     [[nodiscard]] bool tickLabels() const { return mTickLabels; }
 
-    [[nodiscard]] int tickLabelPadding() const { return mLabelPainter.padding(); }
+    [[nodiscard]] QCP::PixelLength tickLabelPadding() const { return QCP::PixelLength { double(mLabelPainter.padding()) }; }
 
     [[nodiscard]] QFont tickLabelFont() const { return mTickLabelFont; }
 
     [[nodiscard]] QColor tickLabelColor() const { return mTickLabelColor; }
 
-    [[nodiscard]] double tickLabelRotation() const { return mLabelPainter.rotation(); }
+    [[nodiscard]] QCP::Degrees tickLabelRotation() const { return QCP::Degrees { mLabelPainter.rotation() }; }
 
     [[nodiscard]] LabelMode tickLabelMode() const;
-    [[nodiscard]] QString numberFormat() const;
+    [[nodiscard]] QCP::NumberFormat numberFormat() const;
 
     [[nodiscard]] int numberPrecision() const { return mNumberPrecision; }
 
-    [[nodiscard]] int tickLengthIn() const;
-    [[nodiscard]] int tickLengthOut() const;
+    [[nodiscard]] QCP::PixelLength tickLengthIn() const;
+    [[nodiscard]] QCP::PixelLength tickLengthOut() const;
 
     [[nodiscard]] bool subTicks() const { return mSubTicks; }
 
-    [[nodiscard]] int subTickLengthIn() const;
-    [[nodiscard]] int subTickLengthOut() const;
+    [[nodiscard]] QCP::PixelLength subTickLengthIn() const;
+    [[nodiscard]] QCP::PixelLength subTickLengthOut() const;
 
     [[nodiscard]] QPen basePen() const { return mBasePen; }
 
@@ -180,7 +181,7 @@ public:
 
     [[nodiscard]] QString label() const { return mLabel; }
 
-    [[nodiscard]] int labelPadding() const;
+    [[nodiscard]] QCP::PixelLength labelPadding() const;
 
     [[nodiscard]] QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
 
@@ -197,31 +198,29 @@ public:
     [[nodiscard]] QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
 
     // setters:
-    void setAngle(double degrees);
+    void setAngle(QCP::Degrees degrees);
     void setAngleReference(AngleReference reference);
     void setTicks(bool show);
     void setTickLabels(bool show);
-    void setTickLabelPadding(int padding);
+    void setTickLabelPadding(QCP::PixelLength padding);
     void setTickLabelFont(const QFont& font);
     void setTickLabelColor(const QColor& color);
-    void setTickLabelRotation(double degrees);
+    void setTickLabelRotation(QCP::Degrees degrees);
     void setTickLabelMode(LabelMode mode);
-    void setNumberFormat(const QString& formatCode);
+    void setNumberFormat(QCP::NumberFormat format);
     void setNumberPrecision(int precision);
-    void setTickLength(int inside, int outside = 0);
-    void setTickLengthIn(int inside);
-    void setTickLengthOut(int outside);
+    void setTickLengthIn(QCP::PixelLength inside);
+    void setTickLengthOut(QCP::PixelLength outside);
     void setSubTicks(bool show);
-    void setSubTickLength(int inside, int outside = 0);
-    void setSubTickLengthIn(int inside);
-    void setSubTickLengthOut(int outside);
+    void setSubTickLengthIn(QCP::PixelLength inside);
+    void setSubTickLengthOut(QCP::PixelLength outside);
     void setBasePen(const QPen& pen);
     void setTickPen(const QPen& pen);
     void setSubTickPen(const QPen& pen);
     void setLabelFont(const QFont& font);
     void setLabelColor(const QColor& color);
     void setLabel(const QString& str);
-    void setLabelPadding(int padding);
+    void setLabelPadding(QCP::PixelLength padding);
     void setSelectedTickLabelFont(const QFont& font);
     void setSelectedLabelFont(const QFont& font);
     void setSelectedTickLabelColor(const QColor& color);
@@ -241,29 +240,29 @@ public:
     [[nodiscard]] SelectablePart getPartAt(const QPointF& pos) const override;
 
 signals:
-    void angleChanged(double angle);
+    void angleChanged(QCP::Degrees angle);
     void angleReferenceChanged(QCPPolarAxisRadial::AngleReference angleReference);
     void ticksChanged(bool ticks);
     void tickLabelsChanged(bool tickLabels);
-    void tickLabelPaddingChanged(int tickLabelPadding);
+    void tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding);
     void tickLabelFontChanged(const QFont& tickLabelFont);
     void tickLabelColorChanged(const QColor& tickLabelColor);
-    void tickLabelRotationChanged(double tickLabelRotation);
+    void tickLabelRotationChanged(QCP::Degrees tickLabelRotation);
     void tickLabelModeChanged(QCPPolarAxisRadial::LabelMode tickLabelMode);
-    void numberFormatChanged(const QString& numberFormat);
+    void numberFormatChanged(const QCP::NumberFormat& numberFormat);
     void numberPrecisionChanged(int numberPrecision);
-    void tickLengthInChanged(int tickLengthIn);
-    void tickLengthOutChanged(int tickLengthOut);
+    void tickLengthInChanged(QCP::PixelLength tickLengthIn);
+    void tickLengthOutChanged(QCP::PixelLength tickLengthOut);
     void subTicksChanged(bool subTicks);
-    void subTickLengthInChanged(int subTickLengthIn);
-    void subTickLengthOutChanged(int subTickLengthOut);
+    void subTickLengthInChanged(QCP::PixelLength subTickLengthIn);
+    void subTickLengthOutChanged(QCP::PixelLength subTickLengthOut);
     void basePenChanged(const QPen& basePen);
     void tickPenChanged(const QPen& tickPen);
     void subTickPenChanged(const QPen& subTickPen);
     void labelFontChanged(const QFont& labelFont);
     void labelColorChanged(const QColor& labelColor);
     void labelChanged(const QString& label);
-    void labelPaddingChanged(int labelPadding);
+    void labelPaddingChanged(QCP::PixelLength labelPadding);
     void selectedTickLabelFontChanged(const QFont& selectedTickLabelFont);
     void selectedLabelFontChanged(const QFont& selectedLabelFont);
     void selectedTickLabelColorChanged(const QColor& selectedTickLabelColor);
@@ -324,7 +323,7 @@ protected:
     QPointF mCenter;
     double mRadius;
     // The boxes of the tick labels last drawn: what a click on a label lands in.
-    QList<QRectF> mTickLabelBoxes;
+    QList<QPolygonF> mTickLabelBoxes;
     QCPLabelPainterPrivate mLabelPainter;
 
     // reimplemented virtual methods:
@@ -383,7 +382,7 @@ public:
         return this->apply([&](T& o) { o.setRangeReversed(reversed); });
     }
 
-    Ret setAngle(double degrees)
+    Ret setAngle(QCP::Degrees degrees)
     {
         return this->apply([&](T& o) { o.setAngle(degrees); });
     }
@@ -403,7 +402,7 @@ public:
         return this->apply([&](T& o) { o.setTickLabels(show); });
     }
 
-    Ret setTickLabelPadding(int padding)
+    Ret setTickLabelPadding(const QCP::PixelLength& padding)
     {
         return this->apply([&](T& o) { o.setTickLabelPadding(padding); });
     }
@@ -418,14 +417,14 @@ public:
         return this->apply([&](T& o) { o.setTickLabelColor(color); });
     }
 
-    Ret setTickLabelRotation(double degrees)
+    Ret setTickLabelRotation(QCP::Degrees degrees)
     {
         return this->apply([&](T& o) { o.setTickLabelRotation(degrees); });
     }
 
-    Ret setNumberFormat(const QString& formatCode)
+    Ret setNumberFormat(const QCP::NumberFormat& format)
     {
-        return this->apply([&](T& o) { o.setNumberFormat(formatCode); });
+        return this->apply([&](T& o) { o.setNumberFormat(format); });
     }
 
     Ret setNumberPrecision(int precision)
@@ -433,9 +432,13 @@ public:
         return this->apply([&](T& o) { o.setNumberPrecision(precision); });
     }
 
-    Ret setTickLength(int inside, int outside = 0)
+    Ret setTickLengthIn(const QCP::PixelLength& inside)
     {
-        return this->apply([&](T& o) { o.setTickLength(inside, outside); });
+        return this->apply([&](T& o) { o.setTickLengthIn(inside); });
+    }
+    Ret setTickLengthOut(const QCP::PixelLength& outside)
+    {
+        return this->apply([&](T& o) { o.setTickLengthOut(outside); });
     }
 
     Ret setSubTicks(bool show)
@@ -443,9 +446,13 @@ public:
         return this->apply([&](T& o) { o.setSubTicks(show); });
     }
 
-    Ret setSubTickLength(int inside, int outside = 0)
+    Ret setSubTickLengthIn(const QCP::PixelLength& inside)
     {
-        return this->apply([&](T& o) { o.setSubTickLength(inside, outside); });
+        return this->apply([&](T& o) { o.setSubTickLengthIn(inside); });
+    }
+    Ret setSubTickLengthOut(const QCP::PixelLength& outside)
+    {
+        return this->apply([&](T& o) { o.setSubTickLengthOut(outside); });
     }
 
     Ret setBasePen(const QPen& pen)
@@ -478,7 +485,7 @@ public:
         return this->apply([&](T& o) { o.setLabel(str); });
     }
 
-    Ret setLabelPadding(int padding)
+    Ret setLabelPadding(const QCP::PixelLength& padding)
     {
         return this->apply([&](T& o) { o.setLabelPadding(padding); });
     }

@@ -42,7 +42,7 @@ void TestQCustomPlot::anEmptyPlotReplotsQuietly()
     QCPGraph* graph = plot.axisRect()->add<QCPGraph>();
     graph->setData(QVector<double> { 0.0, 1.0, 2.0 }, QVector<double> { 0.0, 1.0, 0.0 });
     plot.replot();
-    const QImage before = plot.toPixmap(640, 480).toImage();
+    const QImage before = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage();
     QVERIFY(!before.isNull());
 
     // A replot at an empty size draws nothing and says nothing.
@@ -62,7 +62,7 @@ void TestQCustomPlot::anEmptyPlotReplotsQuietly()
     // A real size again draws what it drew before.
     plot.resize(640, 480);
     plot.replot();
-    const QImage after = plot.toPixmap(640, 480).toImage();
+    const QImage after = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage();
     QCOMPARE(after, before);
 }
 
@@ -94,17 +94,17 @@ void TestQCustomPlot::interface_plottables()
   QCOMPARE(mPlot->plottableAt<QCPBars>(QPointF(250, 170), false, nullptr), static_cast<QCPBars*>(nullptr));
 
   // test returned datapoint:
-  qsizetype index = -1;
-  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(180, 100), false, &index), static_cast<QCPGraph*>(nullptr));
-  QCOMPARE(index, -1);
-  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(200, 100), false, &index), g1);
-  QCOMPARE(index, 0);
-  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(249, 110), false, &index), g1);
-  QCOMPARE(index, 0);
-  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(251, 110), false, &index), g1);
-  QCOMPARE(index, 1);
-  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(300, 120), false, &index), g1);
-  QCOMPARE(index, 1);
+  QCPDataPoint point;
+  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(180, 100), false, &point), static_cast<QCPGraph*>(nullptr));
+  QCOMPARE(point, (QCPDataPoint { -1, -1 }));
+  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(200, 100), false, &point), g1);
+  QCOMPARE(point, (QCPDataPoint { 0, 0 }));
+  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(249, 110), false, &point), g1);
+  QCOMPARE(point, (QCPDataPoint { 0, 0 }));
+  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(251, 110), false, &point), g1);
+  QCOMPARE(point, (QCPDataPoint { 1, 0 }));
+  QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(300, 120), false, &point), g1);
+  QCOMPARE(point, (QCPDataPoint { 1, 0 }));
 
   /*
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -133,7 +133,7 @@ void TestQCustomPlot::interface_items()
   QCPItemTracer *t1 = mPlot->add<QCPItemTracer>();
   t1->position->set(QCP::Data { 250, 110 });
   t1->setStyle(QCPItemTracer::tsPlus);
-  t1->setSize(10);
+  t1->setSize(QCP::PixelLength { 10 });
 
   // test selectivity of template parameter:
   QCOMPARE(mPlot->itemAt<QCPItemLine>(QPointF(250, 110), false), l1);
@@ -338,16 +338,87 @@ QPoint pixelOf(QCustomPlot* plot, double key, double value)
 }
 } // namespace
 
-// 2.x gave the clicked point's index to plottableClick; a graph's details are a map, not a selection.
+// 2.x gave the clicked point's index to plottableClick; the signal now names the row and component.
 void TestQCustomPlot::plottableClickReportsTheGraphsDataIndex()
 {
   layOut(mPlot, QCP::iSelectPlottables);
-  flatGraph(mPlot);
-  int index = -1;
+  auto* graph = flatGraph(mPlot);
+  QCPHandle<QCPPlottable> clicked;
+  QCPDataPoint point;
   connect(mPlot, &QCustomPlot::plottableClick, mPlot,
-          [&index](QCPPlottable*, qsizetype dataIndex, QMouseEvent*) { index = dataIndex; });
+          [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+            clicked = plottable;
+            point = at;
+          });
   clickAt(mPlot, pixelOf(mPlot, 8, 5));
-  QCOMPARE(index, 2);
+  QCOMPARE(clicked.get(), static_cast<QCPPlottable*>(graph));
+  QCOMPARE(point, (QCPDataPoint { 2, 0 }));
+}
+
+void TestQCustomPlot::plottableAtFillsTheDataPoint()
+{
+  layOut(mPlot, QCP::iSelectPlottables);
+  auto* graph = flatGraph(mPlot);
+  QCPDataPoint point;
+  QCOMPARE(mPlot->plottableAt(pixelOf(mPlot, 8, 5), false, &point).get(),
+           static_cast<QCPPlottable*>(graph));
+  QCOMPARE(point, (QCPDataPoint { 2, 0 }));
+  QVERIFY(!mPlot->plottableAt(QPointF(0, 0), false, &point));
+  QCOMPARE(point, (QCPDataPoint { -1, -1 }));
+}
+
+void TestQCustomPlot::aDataPointPrintsAndCompares()
+{
+  const QCPDataPoint point { 3, 1 };
+  QCOMPARE(point, (QCPDataPoint { 3, 1 }));
+  QVERIFY(point != (QCPDataPoint { 3, 0 }));
+  QString text;
+  QDebug(&text) << point;
+  QVERIFY2(text.contains("row=3"), qPrintable(text));
+  QVERIFY2(text.contains("component=1"), qPrintable(text));
+}
+
+void TestQCustomPlot::aDefaultDataPointIsAMiss()
+{
+  const QCPDataPoint point;
+  QCOMPARE(point, (QCPDataPoint { -1, -1 }));
+  QCOMPARE(point.row, qsizetype(-1));
+  QCOMPARE(point.component, -1);
+}
+
+void TestQCustomPlot::clickSignalsHandHandles()
+{
+  layOut(mPlot, QCP::iSelectPlottables);
+  auto* graph = flatGraph(mPlot);
+  auto item = mPlot->add<QCPItemLine>();
+  item->start->setCoords(20, 20);
+  item->end->setCoords(30, 30);
+  QCPHandle<QCPPlottable> clickedPlottable;
+  QCPDataPoint clickedPoint;
+  QCPHandle<QCPItem> clickedItem;
+  QCPHandle<QCPAxis> clickedAxis;
+  connect(mPlot, &QCustomPlot::plottableClick, mPlot,
+          [&](const QCPHandle<QCPPlottable>& p, QCPDataPoint at, QMouseEvent*) {
+            clickedPlottable = p;
+            clickedPoint = at;
+          });
+  connect(mPlot, &QCustomPlot::itemClick, mPlot,
+          [&](const QCPHandle<QCPItem>& i, QMouseEvent*) { clickedItem = i; });
+  connect(mPlot, &QCustomPlot::axisClick, mPlot,
+          [&](const QCPHandle<QCPAxis>& a, QCPAxis::SelectablePart, QMouseEvent*) {
+            clickedAxis = a;
+          });
+  clickAt(mPlot, pixelOf(mPlot, 5, 5));
+  QCOMPARE(clickedPlottable.get(), static_cast<QCPPlottable*>(graph));
+  QCOMPARE(clickedPoint, (QCPDataPoint { 1, 0 }));
+
+  clickAt(mPlot, pixelOf(mPlot, 25, 25));
+  QCOMPARE(clickedItem.get(), static_cast<QCPItem*>(item.get()));
+
+  const QPoint onXAxis(qRound(mPlot->xAxis->coordToPixel(5.0)),
+                       mPlot->axisRect()->bottom() + 4);
+  clickAt(mPlot, onXAxis);
+  QCOMPARE(clickedAxis.get(), static_cast<QCPAxis*>(mPlot->xAxis.get()));
 }
 
 // A slot deleting the plottable from its own selection signal: QCP must not touch it afterwards.
@@ -496,7 +567,7 @@ void TestQCustomPlot::theInputHookWaitsForASlotOnAnInputSignal()
   QKeyEvent first(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &first);
   QVERIFY(gKeyOrder.isEmpty());
-  connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, qsizetype, QMouseEvent*) {});
+  connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](const QCPHandle<QCPPlottable>&, QCPDataPoint, QMouseEvent*) {});
   QKeyEvent second(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &second);
   QVERIFY(setInputEventHandler(previous) == recordHook);
@@ -573,7 +644,7 @@ void TestQCustomPlot::aSlotConnectedDuringAnEventGetsTheHookFromThenOn()
   flatGraph(mPlot);
   connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
     gKeyOrder << "connect";
-    connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, qsizetype, QMouseEvent*) {});
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](const QCPHandle<QCPPlottable>&, QCPDataPoint, QMouseEvent*) {});
   }, Qt::SingleShotConnection);
   gKeyOrder.clear();
   const auto previous = setInputEventHandler(recordHook);
@@ -626,7 +697,7 @@ void TestQCustomPlot::theLibrarysOwnInputConnectionsLeaveTheInputHookOff()
   QVERIFY(mPlot->addPlottableGroup(QStringLiteral("g")));
   QVERIFY(mPlot->axisRect()->add<QCPIntervals>());
   QCOMPARE(hookEntriesOfAKeyPress(mPlot), QStringList());
-  connect(mPlot, &QCustomPlot::legendDoubleClick, mPlot, [](QCPLegend*, QCPLegendItem*, QMouseEvent*) {});
+  connect(mPlot, &QCustomPlot::legendDoubleClick, mPlot, [](const QCPHandle<QCPLegend>&, const QCPHandle<QCPLegendItem>&, QMouseEvent*) {});
   QCOMPARE(hookEntriesOfAKeyPress(mPlot), (QStringList{"hook before", "hook after"}));
 }
 

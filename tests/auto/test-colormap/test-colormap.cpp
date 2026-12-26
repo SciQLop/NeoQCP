@@ -213,7 +213,7 @@ void TestColorMap::QCPColorMap_selectTestHitSetsDetails()
   const double result = cm->selectTest(QPointF(px, py), true, &details);
 
   QVERIFY(result > 0);
-  QCOMPARE(result, mPlot->selectionTolerance() * 0.99);
+  QCOMPARE(result, mPlot->selectionTolerance().px * 0.99);
   QVERIFY(details.canConvert<QCPDataSelection>());
   QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
 }
@@ -984,7 +984,7 @@ void TestColorMap::colourMapHonoursAVerticalKeyAxis()
   map->setDataRange(QCPRange(0, 1));
   settleColorMap(mPlot, map);
 
-  const QImage exported = mPlot->toPixmap(200, 200).toImage().convertToFormat(QImage::Format_ARGB32);
+  const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage().convertToFormat(QImage::Format_ARGB32);
   const QRect area = mPlot->axisRect()->rect();
   const auto at = [&](double fx, double fy) {
     return exported.pixel(area.left() + qRound(fx * area.width()),
@@ -1026,7 +1026,7 @@ void TestColorMap::colourMapExportWaitsForNoJobOfItsSize()
   mPlot->replot(); // lays the plot out at its size
   map->pipeline().onViewportChanged(ViewportParams::fromAxes(mPlot->xAxis, mPlot->yAxis));
 
-  const QImage exported = mPlot->toPixmap(200, 200).toImage().convertToFormat(QImage::Format_ARGB32);
+  const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage().convertToFormat(QImage::Format_ARGB32);
   const QRect area = mPlot->axisRect()->rect();
   const auto grayAtKey = [&](double key) {
     return qGray(exported.pixel(qRound(mPlot->xAxis->coordToPixel(key)), area.center().y()));
@@ -1091,12 +1091,12 @@ void TestColorMap::colourMapExportWhileJobsRunDrawsTheLatestRange()
   const QCPColorMapData* shown = map->pipeline().result();
   mPlot->xAxis->setRange(1, 6);
   mPlot->xAxis->setRange(2, 5);
-  const QImage exported = mPlot->toPixmap(200, 200).toImage();
+  const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage();
   QCOMPARE(map->pipeline().result(), shown);
 
   QTRY_VERIFY(!map->pipeline().isBusy());
   QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
-  QCOMPARE(exported, mPlot->toPixmap(200, 200).toImage());
+  QCOMPARE(exported, mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage());
 }
 
 // Same picture for a histogram, whose cells are not resampled: key column upper, value row
@@ -1126,7 +1126,7 @@ void TestColorMap::histogram2dHonoursAVerticalKeyAxis()
   mPlot->yAxis->setRange(0.5, 3.5);
   mPlot->xAxis->setRange(0.5, 1.5);
 
-  const QImage exported = mPlot->toPixmap(200, 200).toImage().convertToFormat(QImage::Format_ARGB32);
+  const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage().convertToFormat(QImage::Format_ARGB32);
   const QRect area = mPlot->axisRect()->rect();
   const auto at = [&](double fx, double fy) {
     return exported.pixel(area.left() + qRound(fx * area.width()),
@@ -1680,7 +1680,7 @@ void TestColorMap::verticalKeyAxisMapMatchesTheExport()
   // The frame is in device pixels: export the same logical plot at the screen's ratio, not a
   // plot laid out at the device size.
   const QImage exported
-      = mPlot->toPixmap(mPlot->width(), mPlot->height(), gpu.devicePixelRatio()).toImage();
+      = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = gpu.devicePixelRatio() }).toImage();
   QCOMPARE(gpu.size(), exported.size());
   QVERIFY(gpu.width() > 40 && gpu.height() > 40);
   // One probe per cell, at its centre: a cell edge lands on a different device pixel in the GPU
@@ -1752,7 +1752,7 @@ void TestColorMap::exportMatchesTheOldCode()
   mPlot->yAxis->setRange(0, 10);
 
   const QImage exported
-      = mPlot->toPixmap(400, 400).toImage().convertToFormat(QImage::Format_ARGB32);
+      = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage().convertToFormat(QImage::Format_ARGB32);
   QString why;
   const bool matches = qcp::test::matchesReference(
       exported, QStringLiteral("test-colormap"), QStringLiteral("classic-colormap-export.png"),
@@ -1802,7 +1802,7 @@ void TestColorMap::theHotCellLandsInItsCornerOnEveryAxisLayout()
     valueAxis->setRange(-0.5, 1.5);
 
     const QImage exported
-        = mPlot->toPixmap(200, 200).toImage().convertToFormat(QImage::Format_ARGB32);
+        = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect area = mPlot->axisRect()->rect();
     const int x = layout.hotOnRight ? area.left() + area.width() * 3 / 4
                                     : area.left() + area.width() / 4;
@@ -2167,7 +2167,7 @@ struct NineCells
 
     [[nodiscard]] bool isDrawn(double key, double value)
     {
-        const QImage image = plot.toPixmap(400, 400, 1).toImage();
+        const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage();
         return qGray(image.pixel(pixel(key, value))) < 128;
     }
 };
@@ -2304,6 +2304,73 @@ void TestColorMap::rowsFromTheTopDownAreWholeToo()
     QVERIFY(!cells.isDrawn(1, 2.55));
 }
 
+void TestColorMap::negativeLogAxesSpaceCellsGeometrically()
+{
+    const auto picture = [](bool negativeKey)
+    {
+        QCustomPlot plot;
+        plot.resize(400, 400);
+        plot.axisRect()->setAutoMargins(QCP::msNone);
+        plot.axisRect()->setMargins(QMargins(0, 0, 0, 0));
+        for (QCPAxis* axis : { plot.xAxis, plot.yAxis })
+        {
+            axis->setVisible(false);
+            axis->grid()->setVisible(false);
+        }
+        QCPAxis* logAxis = negativeKey ? plot.xAxis : plot.yAxis;
+        QCPAxis* linearAxis = negativeKey ? plot.yAxis : plot.xAxis;
+        logAxis->setScale(QCPScale::log());
+        logAxis->setRange(-1000, -1);
+        linearAxis->setRange(0, 1);
+        auto* map = plot.axisRect()
+                        ->add<QCPColorMap>(QCPHandle<QCPAxis>(plot.xAxis),
+                                           QCPHandle<QCPAxis>(plot.yAxis))
+                        .get();
+        const std::vector<double> keys { -1000, -100, -10 };
+        const std::vector<double> values { 0.5, 1.5 };
+        std::vector<double> cells;
+        for (std::size_t column = 0; column < keys.size(); ++column)
+            for (std::size_t row = 0; row < values.size(); ++row)
+                cells.push_back(negativeKey ? double(column) : double(row));
+        if (negativeKey)
+            map->setData(keys, values, cells);
+        else
+            map->setData(values, keys, cells);
+        map->setColorScale(nullptr);
+        map->setGradient(QCPColorGradient::gpGrayscale);
+        map->setDataRange(QCPRange(0, 2));
+        plot.replot();
+        const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+        const double value = negativeKey ? -200.0 : 1.0;
+        const double key = negativeKey ? 1.0 : -200.0;
+        const QPoint pixel(qRound(plot.xAxis->coordToPixel(key)),
+                           qRound(plot.yAxis->coordToPixel(value)));
+        return image.pixelColor(pixel);
+    };
+    const QColor keyColour = picture(true);
+    QVERIFY2(keyColour.red() > 80, qPrintable(keyColour.name()));
+    const QColor valueColour = picture(false);
+    QVERIFY2(valueColour.red() > 80, qPrintable(valueColour.name()));
+}
+
+void TestColorMap::logColourScaleSpacesANegativeRangeAndKeepsCrossingLinear()
+{
+    QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
+    const QCPScale log = QCPScale::log();
+    const QRgb low = gradient.color(-100.0, QCPRange(-100.0, -1.0), log);
+    const QRgb middle = gradient.color(-10.0, QCPRange(-100.0, -1.0), log);
+    const QRgb high = gradient.color(-1.0, QCPRange(-100.0, -1.0), log);
+    QCOMPARE(low, qRgb(0, 0, 0));
+    QCOMPARE(high, qRgb(255, 255, 255));
+    QVERIFY2(middle != low && middle != high, "negative log values collapse to one colour");
+    QVERIFY2(qAbs(qRed(middle) - 127) <= 2, qPrintable(QString::number(qRed(middle))));
+    const QRgb acrossLog = gradient.color(49.0, QCPRange(-1.0, 99.0), log);
+    const QRgb acrossLinear
+        = gradient.color(49.0, QCPRange(-1.0, 99.0), QCPScale::linear());
+    QCOMPARE(acrossLog, acrossLinear);
+    QVERIFY2(qRed(acrossLog) > 100, "a log range that crosses zero did not stay linear");
+}
+
 void TestColorMap::tightBoundaryIsAProperty()
 {
     NineCells cells(QCPScale::linear());
@@ -2320,7 +2387,7 @@ void TestColorMap::aMapThinnerThanAPixelIsStillDrawn()
 {
     NineCells cells(QCPScale::linear());
     cells.look(-500, 502, -1, 3);
-    const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+    const QImage image = cells.plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage();
     int darkest = 255;
     for (int x = 0; x < image.width(); ++x)
         darkest = std::min(darkest, qGray(image.pixel(x, 200)));
@@ -2334,7 +2401,7 @@ void TestColorMap::smoothingChangesThePicture()
                        std::vector<double> { 1, 1, 1, 2, 2, 2, 1, 1, 1 });
     const auto levels = [&]
     {
-        const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+        const QImage image = cells.plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage();
         std::set<int> found;
         for (int x = cells.pixel(0, 1).x(); x < cells.pixel(1, 1).x(); ++x)
             found.insert(qGray(image.pixel(x, cells.pixel(0, 1).y())));
@@ -2350,7 +2417,7 @@ void TestColorMap::cellAlphaShowsTheBackground()
     NineCells cells(QCPScale::linear());
     cells.map->setDataSource(std::make_shared<QCPGridSource2D>(
         QCPColorMapData(QCP::GridSize { 3, 3 }, QCP::Extent { QCPRange(10, 30), QCPRange(10, 30) }, QVector<double>(9, 1.0), { 255, 0, 128, 255, 0, 128, 255, 0, 128 })));
-    const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
+    const QImage image = cells.plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage();
     QCOMPARE(qGray(image.pixel(cells.pixel(0, 1))), 0);
     QCOMPARE(qGray(image.pixel(cells.pixel(1, 1))), 255);
     QVERIFY(std::abs(qGray(image.pixel(cells.pixel(2, 1))) - 127) < 3);
@@ -2385,7 +2452,7 @@ struct GreyCells
 
     [[nodiscard]] int grey(int keyIndex, int valueIndex) const
     {
-        return qGray(plot.toPixmap(400, 400, 1).toImage().pixel(nine.pixel(keyIndex, valueIndex)));
+        return qGray(plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage().pixel(nine.pixel(keyIndex, valueIndex)));
     }
 };
 
@@ -2440,8 +2507,8 @@ void TestColorMap::cellsAndArraysGiveTheSamePicture()
                 one->map->setInterpolate(smooth);
                 one->map->setTightBoundary(tight);
             }
-            const QImage expected = fromArrays.plot.toPixmap(400, 400, 1).toImage();
-            QCOMPARE(fromCells.plot.toPixmap(400, 400, 1).toImage(), expected);
+            const QImage expected = fromArrays.plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage();
+            QCOMPARE(fromCells.plot.toPixmap(QCPExportOptions { .size = QSize(400, 400), .scale = 1 }).toImage(), expected);
             QImage oneColour = expected;
             oneColour.fill(expected.pixelColor(0, 0));
             QVERIFY(expected != oneColour);
@@ -2654,6 +2721,33 @@ void TestColorMap::aLoneCellFitsItsWholeRange()
     mPlot->rescaleAxes();
     QCOMPARE(mPlot->xAxis->range(), QCPRange(2, 6));
     QCOMPARE(mPlot->yAxis->range(), QCPRange(-1, 1));
+}
+
+void TestColorMap::arrayCellEdgesPlaceUnevenCells()
+{
+    mPlot->resize(400, 400);
+    mPlot->axisRect()->setAutoMargins(QCP::msNone);
+    mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
+    for (QCPAxis* axis : { mPlot->xAxis, mPlot->yAxis })
+    {
+        axis->setVisible(false);
+        axis->grid()->setVisible(false);
+    }
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 5);
+    mColorMap->setData(std::vector<double> { 0, 1, 10 }, std::vector<double> { 0, 2, 5 },
+                       std::vector<double> { 0, 0, 1, 1 });
+    mColorMap->setColorScale(nullptr);
+    mColorMap->setGradient(QCPColorGradient::gpGrayscale);
+    mColorMap->setDataRange(QCPRange(0, 1));
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+    const auto pixelAt = [&](double key, double value)
+    {
+        return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                qRound(mPlot->yAxis->coordToPixel(value)));
+    };
+    QVERIFY(pixelAt(0.5, 1).red() < 60);
+    QVERIFY(pixelAt(4, 1).red() > 190);
 }
 
 void TestColorMap::everyColourMapIsListedByItsScale()

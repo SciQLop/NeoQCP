@@ -24,7 +24,7 @@ inline int run(QApplication& app, QCustomPlot& plot)
         return 2;
     }
     plot.replot();
-    return plot.savePng(args.at(file), plot.width(), plot.height()) ? 0 : 1;
+    return plot.savePng(args.at(file),QCPExportOptions { .size = QSize(plot.width(), plot.height()) }) ? 0 : 1;
 }
 
 #endif // NEOQCP_USER_CODE_RUN_H

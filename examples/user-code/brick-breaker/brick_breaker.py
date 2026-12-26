@@ -1,4 +1,6 @@
 """brick-breaker: a paddle, a ball and rows of bricks, each a Python item (Python twin of main.cpp)."""
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import math
 import sys
 
@@ -127,7 +129,7 @@ if __name__ == "__main__":
             sys.exit(2)
         plot.replot()
         png = sys.argv[index + 1]
-        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
+        sys.exit(0 if plot.savePng(png,QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
 
     plot.keyPress.connect(lambda e: game.launch() if e.key() == Qt.Key.Key_Space else None)
 

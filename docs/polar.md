@@ -40,7 +40,7 @@ It replaces it: clear the plot layout, then add the polar area in its place.
 By default the angular axis runs from 0 to 360, with 0 at the top and angles growing clockwise, like a compass.
 Three settings change that:
 
-- `setAngle(degrees)` sets where the start of the range sits on screen, in degrees measured clockwise from the right. The default is -90: the top.
+- `setAngle()` takes a `QCP::Degrees` and sets where the start of the range sits on screen, measured clockwise from the right. The default is `-90_deg`: the top.
 - `setRangeReversed(true)` makes angles grow counter-clockwise.
 - `setRange(lower, upper)` sets the coordinates that span one full turn. The ticker should match.
 
@@ -66,7 +66,7 @@ The radial axis behaves like a normal axis along a spoke.
 
 - `setRange()`, `setRangeReversed()` and `rescale()` work as on a `QCPAxis`. The default range is 0 to 5.
 - `setScale(QCPScale::log())` makes it logarithmic. Give it a `QCPAxisTickerLog` too.
-- `setAngle(degrees)` turns the spoke. With the default `setAngleReference(QCPPolarAxisRadial::arAngularAxis)`, the angle is measured from the angular axis' start, clockwise. The default is 45.
+- `setAngle()` takes a `QCP::Degrees` and turns the spoke. With the default `setAngleReference(QCPPolarAxisRadial::arAngularAxis)`, the angle is measured from the angular axis' start, clockwise. The default is `45_deg`.
 - `setTickLabelMode()` keeps the tick labels upright (`QCPPolarAxisRadial::lmUpright`, the default) or turns them with the spoke (`lmRotated`).
 - Labels, fonts, pens, ticks and number formats have the same setters as on a `QCPAxis`.
 
@@ -92,11 +92,22 @@ Rotating and zooming the angular axis with the mouse is off by default. Turn it 
 
 ## Items
 
-Items work on a polar area as on an axis rect. Bind their positions to the polar system:
-`position->setSystem(area->system(area->angularAxis(), area->radialAxis()))`, and clip them with `setClipArea(area)`.
+Items join a polar area as they join an axis rect: `area->add<QCPItemText>()` binds their positions to
+the polar system and clips them to the disc. `text()`, `annotation()` and `arrow()` make the common
+items in one call, with their positions in whatever space they name.
+
+```{literalinclude} snippets/polar.cpp
+:start-after: // [polar_items]
+:end-before: // [/polar_items]
+:language: cpp
+:dedent:
+```
 
 - Plot coordinates are (angle, radius): the item follows rotation and radial zoom.
-- `ptAxisRectRatio` is (fraction of the angular range, fraction of the radius).
-- A clipped item is cut by the disc, and a click outside the disc misses it.
-- Mixing plot coordinates on one axis and ratios on the other has no meaning on a disc: such a position is refused.
+- `QCP::AxisRatio` is measured in the area's bounding rect: its two axes are separable fractions of the
+  width and height.
+- A clipped item is cut by the disc, and a click outside the disc misses it. `clipRect()` is the
+  bounding rect of the clip area.
+- Mixing plot coordinates on one axis and ratios on the other still has no meaning on a disc: such a
+  position is refused.
 

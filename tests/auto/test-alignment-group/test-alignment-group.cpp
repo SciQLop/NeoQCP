@@ -56,7 +56,7 @@ int innerRight(QCustomPlot* plot)
 QCustomPlot* makePlot(bool wideLeftLabels = true)
 {
     auto* plot = new QCustomPlot;
-    plot->setMinimumSize(200, 80);
+    plot->setMinimumSize(QSize(200, 80));
     QCP_CHECK(plot->addGraph(), "the plot cannot make a graph");
     plot->graph(0)->setData({ 0, 1 }, { 0, 1 });
     plot->yAxis->setRange(0, wideLeftLabels ? 1e9 : 10);
@@ -239,7 +239,7 @@ QList<QCPLayoutElement*> colourScaleLayout(QCustomPlot& plot, Grouping grouping)
     vertical->setDataScale(QCPScale::log());
     vertical->setDataRange(QCPRange(1, 1000));
     vertical->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-    vertical->axis()->setNumberFormat("eb");
+    vertical->axis()->setNumberFormat(QCP::NumberFormat { 'e', true, false });
     vertical->axis()->setNumberPrecision(0);
     auto* horizontal = new QCPColorScale(&plot);
     QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(horizontal)),
@@ -282,8 +282,8 @@ QList<QCPLayoutElement*> advancedAxes(QCustomPlot& plot, Grouping grouping)
               "the layout cannot take the element");
     QCP_CHECK(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRight)),
               "the layout cannot take the element");
-    subRight->setMaximumSize(100, 100);
-    subRight->setMinimumSize(100, 100);
+    subRight->setMaximumSize(QSize(100, 100));
+    subRight->setMinimumSize(QSize(100, 100));
     QCP_CHECK(subLeft->addAxes(QCPAxis::atBottom | QCPAxis::atLeft).size() == 2,
               "the rect cannot take its two axes");
     QCP_CHECK(subRight->addAxes(QCPAxis::atBottom | QCPAxis::atRight).size() == 2,
@@ -449,7 +449,7 @@ void TestAlignmentGroup::rightEdgesAlignWithAColourScale()
 void TestAlignmentGroup::userColourScaleCellAligns()
 {
     auto* plot = new QCustomPlot;
-    plot->setMinimumSize(320, 200);
+    plot->setMinimumSize(QSize(320, 200));
     QVERIFY(plot->addGraph());
     plot->graph(0)->setData({ 0, 1 }, { 0, 1 });
     plot->yAxis->setRange(0, 1e9);
@@ -476,7 +476,7 @@ void TestAlignmentGroup::userColourScaleCellAligns()
 void TestAlignmentGroup::stackedRectsInOnePlotAlign()
 {
     auto* plot = new QCustomPlot;
-    plot->setMinimumSize(300, 240);
+    plot->setMinimumSize(QSize(300, 240));
     QVERIFY(plot->addGraph());
     plot->yAxis->setRange(0, 1e9);
     auto* second = new QCPAxisRect(plot);
@@ -1291,8 +1291,8 @@ void TestAlignmentGroup::anUnsettledLayoutStopsAndRepaintsLater()
     QCustomPlot plot;
     auto* restless = new RestlessRect(&plot);
     QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless)));
-    restless->setMinimumSize(100, 50); // a fixed inner width: its margin moves its outer left edge
-    restless->setMaximumSize(100, QWIDGETSIZE_MAX);
+    restless->setMinimumSize(QSize(100, 50)); // a fixed inner width: its margin moves its outer left edge
+    restless->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     QCOMPARE(restless->passes, 4); // the pass, then the three extra ones
@@ -1333,8 +1333,8 @@ void TestAlignmentGroup::anOscillatingLayoutGoesQuiet()
     QCustomPlot plot;
     auto* restless = new RestlessRect(&plot);
     QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless)));
-    restless->setMinimumSize(100, 50);
-    restless->setMaximumSize(100, QWIDGETSIZE_MAX);
+    restless->setMinimumSize(QSize(100, 50));
+    restless->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     int replots = 1;

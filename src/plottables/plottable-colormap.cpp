@@ -258,13 +258,20 @@ void QCPColorMap::installResampleTransform()
                 return nullptr;
 
             auto logFrac = [](const QCPRange& data, const QCPRange& vp) {
-                if (data.lower <= 0 || vp.lower <= 0)
+                const bool bothNegative = data.upper < 0 && vp.upper < 0;
+                const bool bothPositive = data.lower > 0 && vp.lower > 0;
+                if (!bothNegative && !bothPositive)
                 {
                     double vpSz = vp.size();
                     return vpSz > 0 ? data.size() / vpSz : 1.0;
                 }
-                double denom = std::log10(vp.upper) - std::log10(vp.lower);
-                return denom > 0 ? (std::log10(data.upper) - std::log10(data.lower)) / denom : 1.0;
+                const auto logSpan = [](const QCPRange& range)
+                {
+                    return std::abs(std::log10(std::abs(range.upper))
+                                    - std::log10(std::abs(range.lower)));
+                };
+                const double denom = logSpan(vp);
+                return denom > 0 ? logSpan(data) / denom : 1.0;
             };
             auto scaleFrac = [](const QCPRange& data, const QCPRange& vp, const QCPScale& scale) {
                 double denom = scale.toScale(vp.upper) - scale.toScale(vp.lower);
@@ -619,7 +626,7 @@ std::optional<double> QCPColorMap::hitTest(QCP::Pixels at, QVariant* details) co
         return std::nullopt;
     if (details)
         details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
-    return (mParentPlot ? mParentPlot->selectionTolerance() : 5.0) * 0.99;
+    return (mParentPlot ? mParentPlot->selectionTolerance().px : 5.0) * 0.99;
 }
 
 std::optional<qcp::algo2d::CellIndex> QCPColorMap::cellAt(const QPointF& pos) const

@@ -262,7 +262,7 @@ void TestColorScale::theColourBarFollowsTheDataScale()
     QVERIFY2(scale->dataScale().isSymlog(), "the bar did not take the data scale");
     QCOMPARE(scale->axis()->scale(), QCPScale::symlog(1));
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     auto lookup = [&](double z) {
         return QColor::fromRgba(scale->gradient().color(z, dataRange, scale->dataScale()));
     };
@@ -325,7 +325,7 @@ void TestColorScale::setTypeCarriesTheDataScale()
     QCOMPARE(scale->axis()->scale(), QCPScale::symlog(1));
     mPlot->replot();
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     auto lookup = [&](double z) {
         return QColor::fromRgba(scale->gradient().color(z, scale->dataRange(), scale->dataScale()));
     };

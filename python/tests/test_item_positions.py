@@ -1,6 +1,8 @@
 """Item positions and anchors: every QCP.Position form can be built and read back, positions and anchors can be
 read and moved, and the style and title setters that were removed for shiboken come back."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import gc
 import math
 import warnings
@@ -31,16 +33,18 @@ def form_builders(anchor):
     return {
         "Data": lambda: QCP.Data(0.3, 0.2),
         "AxisRatio": lambda: QCP.AxisRatio(0.1, 0.2),
+        "ViewportRatio": lambda: QCP.ViewportRatio(0.1, 0.2),
         "Pixels": lambda: QCP.Pixels(10, 20),
         "AnchorOffset": lambda: QCP.AnchorOffset(anchor, QCP.PixelOffset(0, -5)),
         "DataOffset": lambda: QCP.DataOffset(QCP.Data(0.3, 0.2), QCP.PixelOffset(5, 5)),
+        "RatioOffset": lambda: QCP.RatioOffset(QCP.AxisRatio(0.1, 0.2), QCP.PixelOffset(5, 5)),
         "DataXRatioY": lambda: QCP.DataXRatioY(0.3, 0.2),
         "RatioXDataY": lambda: QCP.RatioXDataY(0.3, 0.2),
     }
 
 
-@pytest.mark.parametrize("form", ["Data", "AxisRatio", "Pixels", "AnchorOffset", "DataOffset", "DataXRatioY",
-                                  "RatioXDataY"])
+@pytest.mark.parametrize("form", ["Data", "AxisRatio", "ViewportRatio", "Pixels", "AnchorOffset",
+                                  "DataOffset", "RatioOffset", "DataXRatioY", "RatioXDataY"])
 def test_every_position_form_places_a_text_and_reads_back(qapp, form):
     rect, anchor_text = rect_with_text()
     make = form_builders(anchor_text.top)[form]
@@ -151,7 +155,7 @@ def test_a_nan_shrink_draws_as_a_zero_shrink(qapp):
     def picture(shrink):
         plot = QCustomPlot()
         plot.axisRect().annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=shrink)
-        return plot.toPixmap(200, 150).toImage()
+        return plot.toPixmap(QCPExportOptions(size=QSize(200, 150))).toImage()
 
     assert picture(math.nan) == picture(0.0)
 

@@ -436,7 +436,7 @@ void QCPAxisBase::setTicker(QSharedPointer<QCPAxisTicker> ticker)
 {
     if (!ticker)
     {
-        qDebug() << Q_FUNC_INFO << "can not set nullptr as axis ticker";
+        qcp::reportMisuse(Q_FUNC_INFO, "an axis needs a ticker");
         return;
     }
     if (mTicker == ticker)
@@ -1151,7 +1151,7 @@ double QCPAxisBase::selectTest(const QPointF& pos, bool onlySelectable, QVariant
         return -1;
     if (details)
         details->setValue(part);
-    return mParentPlot->selectionTolerance() * 0.99;
+    return mParentPlot->selectionTolerance().px * 0.99;
 }
 
 QCP::Interaction QCPAxisBase::selectionCategory() const

@@ -254,7 +254,7 @@ struct QCPScatterOptions
 struct QCPErrorbarOptions
 {
     std::optional<QPen> pen = std::nullopt;
-    double capWidth = 6;
+    QCP::PixelLength capWidth = QCP::PixelLength { 6 };
     bool line = true;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
@@ -460,8 +460,8 @@ public:
                                             const QCPArrowOptions& options = { });
     // A tracer on \a key of \a graph, which must be on this rect: a dead or foreign graph is misuse,
     // one report and an empty handle. Defined in axisrect-shortcuts.h, after the tracer exists.
-    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPGraph>& graph, double key);
-    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPGraph>& graph, double key,
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key);
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key,
                                                  const QCPTracerOptions& options);
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
     // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:

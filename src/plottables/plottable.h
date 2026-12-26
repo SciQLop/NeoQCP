@@ -64,6 +64,19 @@ class FeedChannel;
 //! never reads that plottable: it may be gone already.
 QCP_LIB_DECL void postToPlottable(const QCPDataFeed& feed, std::function<void(QCPPlottable&)> call,
                                   const std::source_location& where);
+
+//! The two rows around a followed key, and how far the key lies between them: 0 on a row.
+struct FollowedRows
+{
+    qsizetype previous = 0;
+    qsizetype next = 0;
+    double fraction = 0.0;
+};
+
+//! The rows of \a data around \a key, and the fraction between them, for a tracer. Behind the
+//! ends, or without \a interpolating, both name the nearest row. None when \a data has no rows.
+[[nodiscard]] QCP_LIB_DECL std::optional<FollowedRows> followedRows(
+    const QCPPlottableInterface1D& data, double key, bool interpolating);
 } // namespace qcp::detail
 
 class QCP_LIB_DECL QCPSelectionDecorator
@@ -85,6 +98,9 @@ public:
     {
         return mUsedScatterProperties;
     }
+
+    //! True once one of the setters was called, even when it was given the default value back.
+    [[nodiscard]] bool isStyled() const { return mStyled; }
 
     // setters:
     void setPen(const QPen& pen);
@@ -109,6 +125,7 @@ protected:
     QCPScatterStyle::ScatterProperties mUsedScatterProperties;
     // non-property members:
     QCPPlottable* mPlottable;
+    bool mStyled = false;
 
     // introduced virtual methods:
     [[nodiscard]] virtual bool registerWithPlottable(QCPPlottable* plottable);
@@ -185,6 +202,14 @@ public:
     //! that draws several columns, or none for a plottable whose colour is its own (a colour map, a
     //! statistical box).
     [[nodiscard]] virtual int cycleSlots() const { return 1; }
+
+    //! The columns an item can follow; 0: none. A line plottable answers one or more, its rows
+    //! sorted by a key.
+    [[nodiscard]] virtual int followedColumns() const { return 0; }
+    //! The point at \a key of \a column, between two rows with \a interpolating, else that of the
+    //! nearest row. Empty when the plottable cannot give a point at that key.
+    [[nodiscard]] virtual std::optional<QCP::Data> followedPoint(double key, int column,
+                                                                 bool interpolating) const;
 
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
     //! in any other system.
@@ -352,16 +377,16 @@ public:
     void resetBusyIndicatorSymbol();
     void setBusyFadeAlpha(qreal alpha);
     void resetBusyFadeAlpha();
-    void setBusyShowDelayMs(int ms);
-    void resetBusyShowDelayMs();
-    void setBusyHideDelayMs(int ms);
-    void resetBusyHideDelayMs();
+    void setBusyShowDelay(std::chrono::milliseconds delay);
+    void resetBusyShowDelay();
+    void setBusyHideDelay(std::chrono::milliseconds delay);
+    void resetBusyHideDelay();
 
     // effective values (per-plottable override or theme fallback)
     [[nodiscard]] QString effectiveBusyIndicatorSymbol() const;
     [[nodiscard]] qreal effectiveBusyFadeAlpha() const;
-    [[nodiscard]] int effectiveBusyShowDelayMs() const;
-    [[nodiscard]] int effectiveBusyHideDelayMs() const;
+    [[nodiscard]] std::chrono::milliseconds effectiveBusyShowDelay() const;
+    [[nodiscard]] std::chrono::milliseconds effectiveBusyHideDelay() const;
 
 signals:
     void penChanged(const QPen& pen);
@@ -382,12 +407,17 @@ signals:
     void dataCommitted();
 
 protected:
+    //! The keys within the selection tolerance of \a pos: a click further than that from a row misses it.
+    //! Asks for a key axis.
+    [[nodiscard]] QCPRange keysAround(const QPointF& pos) const;
     //! Sends dataCommitted() through the plot's emission scope.
     void emitDataCommitted();
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.
     void setSystemRaw(QCPCoordinateSystem* system);
     //! What a family does with the frame, once the base class answered for both ends going away.
     virtual void doSetSystemRaw(QCPCoordinateSystem* system);
+    //! Gives the fresh selection decorator a brush of its own without marking it styled.
+    void setDefaultSelectedBrush(const QBrush& brush);
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
     //! Stops the busy debounce, which would otherwise fire on a retired plottable and ask for a
@@ -492,6 +522,12 @@ protected:
     //! Replays the icon recording. Final, so that a 2.x override fails to compile instead of being
     //! hidden: a plottable draws its icon through drawLegendIcon(QCPDrawContext&).
     virtual void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const final;
+    //! Every legend of the plot, wherever it sits in the layout.
+    [[nodiscard]] QList<QCPLegend*> legendsRaw() const;
+    //! The legend rows that show this plottable draw again: what they show changed.
+    void markLegendRows() const;
+    //! Whether the legend icon is drawn with antialiasing. A candle icon looks better without.
+    [[nodiscard]] virtual bool legendIconAntialiased() const { return true; }
 
     //! What the core reads from this plottable this frame.
     [[nodiscard]] QCPDrawnView view() const;
@@ -570,8 +606,8 @@ private:
 
     std::optional<QString> mBusyIndicatorSymbol;
     std::optional<qreal> mBusyFadeAlpha;
-    std::optional<int> mBusyShowDelayMs;
-    std::optional<int> mBusyHideDelayMs;
+    std::optional<std::chrono::milliseconds> mBusyShowDelay;
+    std::optional<std::chrono::milliseconds> mBusyHideDelay;
 
     void onDebounceTimeout();
     void runFeedCall(const std::function<void(QCPPlottable&)>& call);
@@ -588,8 +624,6 @@ private:
         mKeyAxis = nullptr;
         mValueAxis = nullptr;
     }
-    //! Marks the legend rows that show \a plottable, raw: a setter marks what a name change moved.
-    static void markLegendRows(QCPLayoutElement* element, QCPPlottable* plottable);
 
     friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
                                              std::function<void(QCPPlottable&)> call,
@@ -725,6 +759,11 @@ public:
     {
         return this->read(QCPScatterStyle(), [&](const QCPSelectionDecorator& d)
                           { return d.getFinalScatterStyle(unselected); });
+    }
+    [[nodiscard]] bool isStyled() const
+    {
+        return this->read(false,
+                          [](const QCPSelectionDecorator& d) { return d.isStyled(); });
     }
 
     QCPSelectionDecoratorOps setPen(const QPen& pen)

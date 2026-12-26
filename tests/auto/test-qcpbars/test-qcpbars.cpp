@@ -63,7 +63,7 @@ QImage frameOf(QCustomPlot* plot)
     plot->xAxis->grid()->setVisible(false);
     plot->yAxis->grid()->setVisible(false);
     plot->resize(300, 200);
-    return plot->toPixmap(300, 200).toImage();
+    return plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 }
 
 QColor pixelAt(const QImage& frame, QCustomPlot* plot, double key, double value)
@@ -653,12 +653,10 @@ void TestQCPBars::groupedBarsOnALogAxis()
         plot->yAxis->setRange(0, 4);
     }
     auto* group = new QCPBarsGroup(&changed);
-    group->setSpacingType(QCPBarsGroup::stPlotCoords);
     group->setSpacing(0.1);
     group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::red)));
     group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::green)));
     auto* referenceGroup = new QCPBarsGroup(&reference);
-    referenceGroup->setSpacingType(QCPBarsGroup::stPlotCoords);
     referenceGroup->setSpacing(0.1);
     referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::red)));
     referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::green)));
@@ -699,8 +697,7 @@ void TestQCPBars::pixelWidthBarsReRecordOnEveryPan()
     // a pan included (the pixels it baked all moved).
     auto* bars = mPlot->add<CountingBars>().get();
     bars->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
-    bars->setWidth(8);
-    bars->setWidthType(QCPBars::wtAbsolute);
+    bars->setWidth(QCP::PixelLength { 8 });
     mPlot->resize(300, 200);
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 4);
@@ -734,7 +731,7 @@ void TestQCPBars::barsSelectionReRecordsAndUsesTheDecorator()
 
     const auto pixelOfBar = [this](double key)
     {
-        const QImage image = mPlot->toPixmap(300, 200).toImage();
+        const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
         const double dpr = image.devicePixelRatio();
         return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key) * dpr),
                                 qRound(mPlot->yAxis->coordToPixel(1) * dpr));
@@ -771,8 +768,8 @@ void TestQCPBars::bracketDecorationOverTheBars()
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
     bracket->setBrush(Qt::blue); // the selected bar's fill, under the brackets
-    bracket->setBracketWidth(10);
-    bracket->setBracketHeight(40);
+    bracket->setBracketWidth(QCP::PixelLength { 10 });
+    bracket->setBracketHeight(QCP::PixelLength { 40 });
     bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
@@ -809,8 +806,8 @@ void TestQCPBars::bracketSubclassKeepsItsDrawBracket()
     auto bracket = std::make_unique<CustomBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
-    bracket->setBracketWidth(10);
-    bracket->setBracketHeight(40);
+    bracket->setBracketWidth(QCP::PixelLength { 10 });
+    bracket->setBracketHeight(QCP::PixelLength { 40 });
     CustomBracket* drawn = bracket.get();
     bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);

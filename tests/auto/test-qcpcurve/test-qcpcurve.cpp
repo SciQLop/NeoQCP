@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <random>
 #include <set>
 #include <vector>
 
@@ -53,7 +54,7 @@ int polygonCount(const QCPDrawList& list)
 
 QImage renderOf(QCustomPlot* plot)
 {
-  return plot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+  return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! A setter every drawing path must honour: the layer it dirties and the pixels it changes.
@@ -67,7 +68,7 @@ struct CurveSetterCase
 const std::vector<CurveSetterCase>& curveSetterCases()
 {
   const auto markersOn = [](QCPCurve* curve)
-  { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 7)); };
+  { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 7 })); };
   static const std::vector<CurveSetterCase> cases = {
       { QStringLiteral("setPen"),
         { },
@@ -81,7 +82,7 @@ const std::vector<CurveSetterCase>& curveSetterCases()
       { QStringLiteral("setScatterStyle"),
         { },
         [](QCPCurve* curve)
-        { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 9)); } },
+        { curve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 })); } },
       { QStringLiteral("setScatterSkip"), markersOn,
         [](QCPCurve* curve) { curve->setScatterSkip(1); } },
       { QStringLiteral("setComponentLineStyle"),
@@ -306,7 +307,7 @@ void TestQCPCurve::legendIconMarkerTakesTheCurvePen()
 {
   mCurve->setPen(QPen(Qt::red, 2));
   mCurve->setLineStyle(QCPCurve::lsNone);
-  mCurve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+  mCurve->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
   QImage image(40, 20, QImage::Format_ARGB32);
   image.fill(Qt::white);
   QCPPainter painter(&image);
@@ -416,13 +417,13 @@ void TestQCPCurve::clickOnASegmentSelectsTheCurve()
   const QPointF second(mPlot->xAxis->coordToPixel(1.0), mPlot->yAxis->coordToPixel(1.0));
   const double toNearestPoint
       = std::min(QCPVector2D(pos - first).length(), QCPVector2D(pos - second).length());
-  QVERIFY2(toNearestPoint > mPlot->selectionTolerance() * 3,
+  QVERIFY2(toNearestPoint > mPlot->selectionTolerance().px * 3,
            "the click is not between the data points");
 
   QVariant details;
   const double distance = mCurve->selectTest(pos, false, &details);
   QVERIFY2(distance >= 0.0, "the segment between two data points was not hit");
-  QVERIFY2(distance < mPlot->selectionTolerance(), "the hit is farther than the tolerance");
+  QVERIFY2(distance < mPlot->selectionTolerance().px, "the hit is farther than the tolerance");
   QVERIFY(!details.value<QCPDataSelection>().isEmpty());
 }
 
@@ -521,4 +522,64 @@ void TestQCPCurve::noSetterIsIgnored()
   plot.replot(QCustomPlot::rpImmediateRefresh);
   const QImage after = renderOf(&plot);
   QVERIFY2(before != after, qPrintable(setter + QStringLiteral(" changed nothing it draws")));
+}
+
+// Against the distance to each row and each segment, one by one: a click skips the rows whose box is far away.
+void TestQCPCurve::aClickFindsTheNearestRowOfALongCurve()
+{
+  std::mt19937 random(11);
+  std::normal_distribution<double> step(0, 0.2);
+  std::vector<double> t(20'000), keys(t.size()), values(t.size());
+  double key = 0, value = 0;
+  for (std::size_t i = 0; i < t.size(); ++i)
+  {
+    t[i] = double(i);
+    key = std::clamp(key + step(random), -10.0, 10.0);
+    value = std::clamp(value + step(random), -10.0, 10.0);
+    keys[i] = key;
+    values[i] = i % 1000 < 100 ? qQNaN() : value;
+  }
+  mCurve->setData(t, keys, values);
+  mPlot->xAxis->setRange(-8, 12);
+  mPlot->yAxis->setRange(-12, 8);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  std::vector<QPointF> pixels;
+  for (std::size_t i = 0; i < t.size(); ++i)
+    pixels.push_back(mCurve->coordsToPixels(keys[i], values[i]));
+
+  const QRect rect = mPlot->axisRect()->rect();
+  for (int click = 0; click < 200; ++click)
+  {
+    const QPointF pos(rect.left() + random() % rect.width(), rect.top() + random() % rect.height());
+    double rowSqr = std::numeric_limits<double>::max(), lineSqr = rowSqr;
+    for (std::size_t i = 0; i < pixels.size(); ++i)
+    {
+      const double toRow = QCPVector2D(pixels[i] - pos).lengthSquared();
+      if (toRow < rowSqr)
+        rowSqr = toRow;
+      const double toLine = i + 1 < pixels.size()
+          ? QCPVector2D(pos).distanceSquaredToLine(pixels[i], pixels[i + 1]) : qQNaN();
+      if (toLine < lineSqr)
+        lineSqr = toLine;
+    }
+    QVariant details;
+    const double found = mCurve->selectTest(pos, false, &details);
+    QVERIFY2(qAbs(found - std::sqrt(std::min(rowSqr, lineSqr))) < 1e-6, qPrintable(QString::number(found)));
+    const qsizetype row = details.value<QCPDataSelection>().dataRange(0).begin();
+    QVERIFY(qAbs(QCPVector2D(pixels[std::size_t(row)] - pos).lengthSquared() - rowSqr) < 1e-6);
+  }
+}
+
+void TestQCPCurve::aClickFollowsAnEditOfTheRows()
+{
+  mCurve->setData(std::vector<double> { 0, 1 }, std::vector<double> { 1, 2 }, std::vector<double> { 1, 1 });
+  mPlot->xAxis->setRange(0, 10);
+  mPlot->yAxis->setRange(0, 10);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  const QPointF far = mCurve->coordsToPixels(9, 9);
+  QVERIFY(mCurve->selectTest(far, false) > mPlot->selectionTolerance().px);
+
+  mCurve->addData(2, 9, 9);
+
+  QVERIFY(mCurve->selectTest(far, false) < 0.01);
 }

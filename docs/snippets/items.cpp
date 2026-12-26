@@ -41,6 +41,21 @@ DOC_SNIPPET(items_annotations, 600, 360)
     // [/items_annotations]
 }
 
+DOC_CODE(items_axis_tag)
+{
+    // [items_axis_tag]
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 10);
+    ax->yAxis().setRange(0, 10);
+    ax->line(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 2, 5, 3, 6 });
+    auto tag = ax->yAxis()->addTag(5.0, QStringLiteral("3.2 nT"));
+    tag->setValue(3.0);
+    tag->setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false });
+    auto automatic = ax->xAxis()->addTag(3.5);
+    Q_UNUSED(automatic)
+    // [/items_axis_tag]
+}
+
 DOC_SNIPPET(items_annotation, 600, 360)
 {
     // [items_annotation]
@@ -60,7 +75,7 @@ DOC_SNIPPET(items_annotation, 600, 360)
         QCP::Data { 0.0, 1.0 },  // the target: the peak's tip
         QCP::Data { 1.2, 0.5 },  // the text: where the label sits
         QStringLiteral("the only peak"),
-        { .connector = QCPConnector::elbow(-90, 180, 5_px), .pen = QPen(Qt::gray),
+        { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px), .pen = QPen(Qt::gray),
           .head = QCPLineEnding::esSpikeArrow, .shrink = 3_px,
           .textStyle = { .brush = Qt::white, .padding = QMarginsF(6, 3, 6, 3) } });
     // [/items_annotation]
@@ -81,7 +96,7 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     ax->yAxis().setRange(-1.3, 1.9);
 
     auto tracer = ax->tracer(graph, 12.5, { .style = QCPItemTracer::tsCircle,
-                                            .size = 8,
+                                            .size = QCP::PixelLength { 8 },
                                             .pen = QPen(QColor(214, 39, 40), 2),
                                             .brush = Qt::white })
                       .setInterpolating(true);
@@ -93,12 +108,25 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     auto bracket = customPlot->add<QCPItemBracket>();
     bracket->left->set(QCP::Data { 5, 1.2 });
     bracket->right->set(QCP::Data { 15, 1.2 });
-    bracket->setLength(12);
+    bracket->setLength(QCP::PixelLength { 12 });
     auto bracketLabel = customPlot->add<QCPItemText>();
     bracketLabel->position->set(bracket->center + QCP::PixelOffset { 0, -6 });
     bracketLabel->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
     bracketLabel->setText("wave packet");
     // [/items_tracer_bracket]
+}
+
+DOC_CODE(items_tracer_curve)
+{
+    // [items_tracer_curve]
+    auto ax = customPlot->axisRect();
+    const QCPHandle<QCPCurve> curve = ax->curve(std::vector<double> { 0, 1, 2 },
+                                                std::vector<double> { 0, 1, 0 },
+                                                std::vector<double> { 0, 1, 0 });
+    auto tracer = ax->tracer(curve, 1.5, { .style = QCPItemTracer::tsCircle, .size = QCP::PixelLength { 8 } });
+    tracer->setInterpolating(true);
+    tracer->updatePosition();
+    // [/items_tracer_curve]
 }
 
 DOC_SNIPPET(items_shapes, 600, 360)
@@ -112,7 +140,7 @@ DOC_SNIPPET(items_shapes, 600, 360)
     }
     y[45] += 4; // an outlier at x = 7.5
     auto ax = customPlot->axisRect();
-    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6) })
+    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) })
         .setLineStyle(QCPGraph::lsNone);
     ax->xAxis().setRange(-0.5, 10.5);
     ax->yAxis().setRange(-1, 11);
@@ -147,7 +175,6 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
     ax->yAxis().setRange(0, 7.5);
 
     auto summary = customPlot->add<QCPItemRichText>();
-    summary->position->setType(QCPItemPosition::ptAxisRectRatio);
     summary->position->set(QCP::AxisRatio { 0.97, 0.94 });
     summary->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     summary->setHtml("<b>Linear fit</b><br>slope = <span style='color:#d62728'>0.50</span>"
@@ -155,15 +182,14 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
     summary->setPadding(QMargins(8, 6, 8, 6));
     summary->setPen(QPen(Qt::gray));
     summary->setBrush(QColor(255, 255, 255, 230));
-    summary->setCornerRadius(4);
+    summary->setCornerRadius(QCP::PixelLength { 4 });
 
     QImage image(48, 48, QImage::Format_ARGB32);
     for (int px = 0; px < 48; ++px)
         for (int py = 0; py < 48; ++py)
             image.setPixelColor(px, py, QColor::fromHsv((px * 5 + py * 2) % 360, 150, 230));
     auto logo = customPlot->add<QCPItemPixmap>().setPixmap(QPixmap::fromImage(image));
-    logo->topLeft->setType(QCPItemPosition::ptAxisRectAbsolute);
-    logo->topLeft->setCoords(10, 10); // pixels from the axis rect's top-left corner
+    logo->topLeft->set(QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { 10, 10 });
     // [/items_rich_text_pixmap]
 }
 
@@ -183,21 +209,17 @@ DOC_SNIPPET(items_positions, 600, 380)
 
     ax->axvline(6, { .pen = QPen(QColor(214, 39, 40), 1.5) });
     auto eventLabel = customPlot->add<QCPItemText>();
-    eventLabel->position->setTypeX(QCPItemPosition::ptPlotCoords);
-    eventLabel->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
     eventLabel->position->set(QCP::DataXRatioY { 6.1, 0.03 }); // x = 6 in data, y = 3 % below the top
     eventLabel->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     eventLabel->setText("event at t = 6 s");
 
     auto corner = customPlot->add<QCPItemText>();
-    corner->position->setType(QCPItemPosition::ptAxisRectRatio);
     corner->position->set(QCP::AxisRatio { 0.02, 0.97 });
     corner->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
     corner->setText("axis rect ratio (0.02, 0.97)");
 
     auto stamp = customPlot->add<QCPItemText>();
-    stamp->position->setType(QCPItemPosition::ptViewportRatio);
-    stamp->position->setCoords(0.99, 0.99);
+    stamp->position->set(QCP::ViewportRatio { 0.99, 0.99 });
     stamp->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     stamp->setClipToAxisRect(false); // it sits in the margin, outside the axis rect
     stamp->setColor(Qt::gray);

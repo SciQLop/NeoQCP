@@ -24,7 +24,7 @@ def test_pixel_length_constructs_from_a_number():
     assert repr(length) == "QCP.PixelLength(5)"
 
 
-def test_value_types_construct_and_compare():
+def test_value_types_construct_and_compare(qapp):
     degrees = QCP.Degrees(45)
     assert degrees.degrees == 45.0
     assert degrees == QCP.Degrees(45)
@@ -35,6 +35,15 @@ def test_value_types_construct_and_compare():
     with pytest.raises(TypeError):
         QCP.Degrees("45")
 
+    viewport = QCP.ViewportRatio(0.25, 0.75)
+    assert (viewport.x, viewport.y) == (0.25, 0.75)
+    assert viewport == QCP.ViewportRatio(0.25, 0.75)
+    assert repr(viewport) == "QCP.ViewportRatio(0.25, 0.75)"
+    ratio_offset = QCP.RatioOffset(QCP.AxisRatio(0.5, 0.5), QCP.PixelOffset(10, -4))
+    assert ratio_offset.at == QCP.AxisRatio(0.5, 0.5)
+    assert ratio_offset.offset == QCP.PixelOffset(10, -4)
+    assert ratio_offset == QCP.RatioOffset(QCP.AxisRatio(0.5, 0.5), QCP.PixelOffset(10, -4))
+
     ratio = QCP.RatioLength(0.25)
     assert ratio.ratio == 0.25
     assert ratio == QCP.RatioLength(0.25)
@@ -44,6 +53,8 @@ def test_value_types_construct_and_compare():
     assert (cell.key, cell.value) == (1, 2)
     assert cell == QCP.CellIndex(1, 2)
     assert cell != QCP.CellIndex(2, 1)
+    with pytest.raises(OverflowError):
+        QCustomPlot().addColorMap().data().cellToCoord((2**40, 0))
     assert (QCP.CellIndex().key, QCP.CellIndex().value) == (0, 0)
 
     grid = QCP.GridSize(3, 4)
@@ -61,10 +72,11 @@ def test_value_types_construct_and_compare():
     assert number_format.format == "g"
     assert number_format.beautiful is True
     assert number_format.multiplyCross is False
-    number_format.format = "f"
-    number_format.beautiful = False
-    number_format.multiplyCross = True
-    assert QCP.NumberFormat(format="f", beautiful=False, multiplyCross=True) == number_format
+    assert QCP.NumberFormat("g") == number_format
+    assert QCP.NumberFormat(format="f", beautiful=False, multiplyCross=True) != number_format
+    for name, value in (("format", "f"), ("beautiful", False), ("multiplyCross", True)):
+        with pytest.raises(AttributeError):
+            setattr(number_format, name, value)
 
 
 def test_single_number_types_accept_numbers_and_refuse_wrong_types(qapp):
@@ -92,7 +104,7 @@ def test_text_style_keywords_and_defaults():
     alignment = Qt.AlignRight | Qt.AlignBottom
     padding = QMarginsF(1.0, 2.0, 3.0, 4.0)
     style = QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
-                         textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0, padding=padding,
+                         textFlags=int(Qt.AlignHCenter), rotation=45.0, padding=padding,
                          mathText=True)
     assert style.font == font
     assert style.color == color
@@ -100,11 +112,11 @@ def test_text_style_keywords_and_defaults():
     assert style.brush == brush
     assert style.alignment == alignment
     assert style.textFlags == int(Qt.AlignHCenter)
-    assert style.rotationDegrees == 45.0
+    assert style.rotation == QCP.Degrees(45)
     assert style.padding == padding
     assert style.mathText is True
     assert style == QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
-                                 textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0,
+                                 textFlags=int(Qt.AlignHCenter), rotation=45.0,
                                  padding=padding, mathText=True)
     assert style != QCPTextStyle()
 
@@ -115,7 +127,7 @@ def test_text_style_keywords_and_defaults():
     assert plain.brush.style() == Qt.NoBrush
     assert plain.alignment == (Qt.AlignLeft | Qt.AlignTop)
     assert plain.textFlags == int(Qt.AlignLeft)
-    assert plain.rotationDegrees == 0.0
+    assert plain.rotation == QCP.Degrees(0)
     assert plain.padding == QMarginsF()
     assert plain.mathText is False
     assert plain == QCPTextStyle()
@@ -133,7 +145,7 @@ def test_text_style_fields_write_as_attributes():
     style.brush = brush
     style.alignment = Qt.AlignLeft | Qt.AlignVCenter
     style.textFlags = int(Qt.AlignRight)
-    style.rotationDegrees = 12.5
+    style.rotation = QCP.Degrees(12.5)
     style.padding = QMarginsF(5.0, 6.0, 7.0, 8.0)
     style.mathText = True
     assert style.font == font
@@ -142,7 +154,7 @@ def test_text_style_fields_write_as_attributes():
     assert style.brush == brush
     assert style.alignment == (Qt.AlignLeft | Qt.AlignVCenter)
     assert style.textFlags == int(Qt.AlignRight)
-    assert style.rotationDegrees == 12.5
+    assert style.rotation == QCP.Degrees(12.5)
     assert style.padding == QMarginsF(5.0, 6.0, 7.0, 8.0)
     assert style.mathText is True
 

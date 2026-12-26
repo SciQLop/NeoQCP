@@ -11,10 +11,11 @@ import weakref
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtTest import QTest
 
+from NeoQCP import QCPExportOptions
 import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 from pictures import pixels
@@ -59,7 +60,7 @@ def test_grid_visibility_setters_change_the_picture(qapp):
 
     def picture():
         plot.replot()
-        return pixels(plot.toPixmap(300, 200).toImage())
+        return pixels(plot.toPixmap(QCPExportOptions(size=QSize(300, 200))).toImage())
 
     off_line = (int(rect.xAxis().coordToPixel(0.25)), int(rect.yAxis().coordToPixel(0.75)))
     grid.setVisible(True)
@@ -729,6 +730,40 @@ def test_the_selection_decorator_handle_changes_pen_and_brush(qapp):
     assert line.selectionDecorator().brush().color() == QColor("blue")
 
 
+def test_a_decorator_remembers_it_was_styled_and_copies_the_flag(qapp):
+    from PySide6.QtGui import QPen
+
+    decorator = NeoQCP.QCPSelectionDecorator()
+    assert decorator.isStyled() is False
+    decorator.setPen(QPen(QColor("red")))
+    assert decorator.isStyled() is True
+    copy = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(decorator)
+    assert copy.isStyled() is True
+    fresh = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(fresh)
+    assert copy.isStyled() is False
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    assert bracket.isStyled() is False
+    bracket.setBracketWidth(8)
+    assert bracket.isStyled() is True
+
+
+def test_fresh_decorators_stay_unstyled(qapp):
+    from PySide6.QtGui import QColor
+
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    plottables = (rect.line([0.0, 1.0], [0.0, 1.0]),
+                  rect.curve([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+                  rect.bar([0.0, 1.0], [1.0, 2.0]),
+                  rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+    assert plottables[2].selectionDecorator().brush().color() == QColor(160, 160, 255)
+    plot.setTheme(NeoQCP.QCPTheme.dark(plot))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+
+
 # Label renderers: an axis names the typesetter of its label; None draws plain text.
 
 
@@ -792,7 +827,7 @@ def test_an_installed_bracket_is_read_back_as_the_same_object(qapp):
     bracket.setBracketWidth(11)
     line.setSelectionDecorator(bracket)
     assert line.selectionDecorator() is bracket
-    assert bracket.bracketWidth() == 11
+    assert bracket.bracketWidth().px == 11.0
     assert bracket.bracketStyle() == NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus
 
 
@@ -1006,7 +1041,7 @@ CASES = [("plot", "theme", "theme"), ("plot", "theme", None), ("plot", "currentL
          ("x", "labelRenderer", None), ("line", "colorScale", "cscale"), ("cmap", "colorScale", None),
          ("line", "keyAxis", "y"), ("line", "valueAxis", "x"), ("line", "layer", "layer"),
          ("item", "clipAxisRect", "rect2"), ("item", "clipAxisRect", None), ("zoom", "inset", "rect2"),
-         ("tracer", "graph", None)]
+         ("tracer", "target", None)]
 for owner, name, value in CASES:
     z = fresh()
     assert z[owner].setProperty(name, z[value] if value else None) in (True, False)
@@ -1213,7 +1248,7 @@ def test_a_dead_python_made_part_raises_instead_of_crashing(qapp):
         title.text()
 
 
-def test_a_removed_axis_as_a_single_handle_argument_raises(qapp):
+def test_a_removed_axis_beside_a_live_one_raises(qapp):
     from PySide6.QtCore import QCoreApplication, QEvent
 
     rect = NeoQCP.QCustomPlot().axisRect()
@@ -1222,7 +1257,7 @@ def test_a_removed_axis_as_a_single_handle_argument_raises(qapp):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     before = rect.rangeDragAxes(Qt.Horizontal)
     with pytest.raises(RuntimeError):
-        rect.setRangeDragAxes(top, rect.axis(NeoQCP.QCPAxis.atLeft))
+        rect.setRangeDragAxes([top], [rect.axis(NeoQCP.QCPAxis.atLeft)])
     assert rect.rangeDragAxes(Qt.Horizontal) == before
     with pytest.raises(RuntimeError):
         rect.removeAxis(top)

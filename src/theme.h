@@ -2,10 +2,12 @@
 #define QCP_THEME_H
 
 #include "global.h"
+#include "coords.h"
 #include "handle.h"
 #include <QColor>
 #include <QList>
 #include <QObject>
+#include <chrono>
 
 class QCP_LIB_DECL QCPTheme : public QObject
 {
@@ -21,13 +23,13 @@ class QCP_LIB_DECL QCPTheme : public QObject
     Q_PROPERTY(QColor tooltipBackground READ tooltipBackground WRITE setTooltipBackground NOTIFY changed)
     Q_PROPERTY(QColor tooltipBorder READ tooltipBorder WRITE setTooltipBorder NOTIFY changed)
     Q_PROPERTY(QColor tooltipText READ tooltipText WRITE setTooltipText NOTIFY changed)
-    Q_PROPERTY(qreal tooltipCornerRadius READ tooltipCornerRadius WRITE setTooltipCornerRadius NOTIFY changed)
+    Q_PROPERTY(QCP::PixelLength tooltipCornerRadius READ tooltipCornerRadius WRITE setTooltipCornerRadius NOTIFY changed)
     Q_PROPERTY(QColor crosshairColor READ crosshairColor WRITE setCrosshairColor NOTIFY changed)
     Q_PROPERTY(QList<QColor> colorCycle READ colorCycle WRITE setColorCycle NOTIFY changed)
     Q_PROPERTY(QString busyIndicatorSymbol READ busyIndicatorSymbol WRITE setBusyIndicatorSymbol NOTIFY changed)
     Q_PROPERTY(qreal busyFadeAlpha READ busyFadeAlpha WRITE setBusyFadeAlpha NOTIFY changed)
-    Q_PROPERTY(int busyShowDelayMs READ busyShowDelayMs WRITE setBusyShowDelayMs NOTIFY changed)
-    Q_PROPERTY(int busyHideDelayMs READ busyHideDelayMs WRITE setBusyHideDelayMs NOTIFY changed)
+    Q_PROPERTY(std::chrono::milliseconds busyShowDelay READ busyShowDelay WRITE setBusyShowDelay NOTIFY changed)
+    Q_PROPERTY(std::chrono::milliseconds busyHideDelay READ busyHideDelay WRITE setBusyHideDelay NOTIFY changed)
 
 public:
     explicit QCPTheme(QObject* parent = nullptr);
@@ -42,15 +44,15 @@ public:
     [[nodiscard]] QColor tooltipBackground() const { return mTooltipBackground; }
     [[nodiscard]] QColor tooltipBorder() const { return mTooltipBorder; }
     [[nodiscard]] QColor tooltipText() const { return mTooltipText; }
-    [[nodiscard]] qreal tooltipCornerRadius() const { return mTooltipCornerRadius; }
+    [[nodiscard]] QCP::PixelLength tooltipCornerRadius() const { return QCP::PixelLength { mTooltipCornerRadius }; }
     [[nodiscard]] QColor crosshairColor() const { return mCrosshairColor; }
     //! The colours plottables without one of their own draw in, in the order their areas hand
     //! them out.
     [[nodiscard]] QList<QColor> colorCycle() const { return mColorCycle; }
     [[nodiscard]] QString busyIndicatorSymbol() const { return mBusyIndicatorSymbol; }
     [[nodiscard]] qreal busyFadeAlpha() const { return mBusyFadeAlpha; }
-    [[nodiscard]] int busyShowDelayMs() const { return mBusyShowDelayMs; }
-    [[nodiscard]] int busyHideDelayMs() const { return mBusyHideDelayMs; }
+    [[nodiscard]] std::chrono::milliseconds busyShowDelay() const { return mBusyShowDelay; }
+    [[nodiscard]] std::chrono::milliseconds busyHideDelay() const { return mBusyHideDelay; }
 
     void setBackground(const QColor& color);
     void setForeground(const QColor& color);
@@ -62,14 +64,14 @@ public:
     void setTooltipBackground(const QColor& color);
     void setTooltipBorder(const QColor& color);
     void setTooltipText(const QColor& color);
-    void setTooltipCornerRadius(qreal radius);
+    void setTooltipCornerRadius(QCP::PixelLength radius);
     void setCrosshairColor(const QColor& color);
     //! Replaces the cycle; an empty one is refused, as a plottable would have no colour to take.
     void setColorCycle(const QList<QColor>& colors);
     void setBusyIndicatorSymbol(const QString& symbol);
     void setBusyFadeAlpha(qreal alpha);
-    void setBusyShowDelayMs(int ms);
-    void setBusyHideDelayMs(int ms);
+    void setBusyShowDelay(std::chrono::milliseconds delay);
+    void setBusyHideDelay(std::chrono::milliseconds delay);
 
     //! The ten colours a theme starts with: matplotlib's tab10, the cycle 2.x handed out.
     [[nodiscard]] static QList<QColor> defaultColorCycle();
@@ -100,8 +102,8 @@ private:
     QList<QColor> mColorCycle;
     QString mBusyIndicatorSymbol = QStringLiteral("⟳");
     qreal mBusyFadeAlpha = 0.3;
-    int mBusyShowDelayMs = 500;
-    int mBusyHideDelayMs = 500;
+    std::chrono::milliseconds mBusyShowDelay { 500 };
+    std::chrono::milliseconds mBusyHideDelay { 500 };
 };
 
 #endif // QCP_THEME_H

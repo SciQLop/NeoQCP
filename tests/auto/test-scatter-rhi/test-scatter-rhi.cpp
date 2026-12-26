@@ -18,7 +18,7 @@ void TestScatterRhi::cleanup()
 
 void TestScatterRhi::renderToImageProducesNonEmptyImage()
 {
-    QCPScatterStyle style(QCPScatterStyle::ssDisc, 10);
+    QCPScatterStyle style(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 });
     QImage img = style.renderToImage(64);
     QCOMPARE(img.width(), 64);
     QCOMPARE(img.height(), 64);
@@ -33,7 +33,7 @@ void TestScatterRhi::renderToImageProducesNonEmptyImage()
 
 void TestScatterRhi::renderToImageDiscHasAlpha()
 {
-    QCPScatterStyle style(QCPScatterStyle::ssDisc, QColor(Qt::red), 10);
+    QCPScatterStyle style(QCPScatterStyle::ssDisc, QColor(Qt::red),QCP::PixelLength { 10 });
     QImage img = style.renderToImage(64);
 
     QCOMPARE(qAlpha(img.pixel(0, 0)), 0);
@@ -44,7 +44,7 @@ void TestScatterRhi::renderToImageRespectsPenColor()
 {
     QPen pen(Qt::blue);
     pen.setWidth(2);
-    QCPScatterStyle style(QCPScatterStyle::ssCircle, pen, Qt::NoBrush, 10);
+    QCPScatterStyle style(QCPScatterStyle::ssCircle, pen, Qt::NoBrush,QCP::PixelLength { 10 });
     QImage img = style.renderToImage(64);
 
     bool hasBlue = false;
@@ -61,7 +61,7 @@ void TestScatterRhi::renderToImageCustomPathWorks()
 {
     QPainterPath path;
     path.addRect(-5, -5, 10, 10);
-    QCPScatterStyle style(path, QPen(Qt::black), QBrush(Qt::white), 10);
+    QCPScatterStyle style(path, QPen(Qt::black), QBrush(Qt::white),QCP::PixelLength { 10 });
     QImage img = style.renderToImage(64);
 
     bool hasNonTransparent = false;
@@ -79,7 +79,7 @@ static QCPGraph* addMultiGraphWithScatter(QCustomPlot* plot,
                                         int nPoints = 100)
 {
     auto* graph = plot->add<QCPGraph>().get();
-    QCPScatterStyle style(shape, 8);
+    QCPScatterStyle style(shape,QCP::PixelLength { 8 });
     graph->setScatterStyle(style);
 
     std::vector<double> keys(nPoints), values(nPoints);
@@ -136,7 +136,7 @@ void TestScatterRhi::replotScatterCustomDoesNotCrash()
     auto* graph = mPlot->add<QCPGraph>().get();
     QPainterPath path;
     path.addEllipse(-4, -4, 8, 8);
-    QCPScatterStyle style(path, QPen(Qt::red), QBrush(Qt::yellow), 10);
+    QCPScatterStyle style(path, QPen(Qt::red), QBrush(Qt::yellow),QCP::PixelLength { 10 });
     graph->setScatterStyle(style);
 
     std::vector<double> keys(50), values(50);
@@ -159,7 +159,7 @@ void TestScatterRhi::exportWithScatterStillWorks()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     // toPixmap uses QPainter fallback path — verify it doesn't crash
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
     QCOMPARE(pm.width(), 400);
     QCOMPARE(pm.height(), 300);
@@ -204,7 +204,7 @@ void TestScatterRhi::painterFallbackAppliesScatterColorValues()
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QVERIFY2(hueBuckets(mPlot->toPixmap(400, 300)) > 5,
+    QVERIFY2(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5,
              "exported scatters are monochrome — the colour axis was ignored");
 }
 
@@ -215,7 +215,7 @@ void TestScatterRhi::painterFallbackWithoutColorValuesUsesPen()
     graph->setPen(QPen(QColor(Qt::red)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QCOMPARE(hueBuckets(mPlot->toPixmap(400, 300)), 1);
+    QCOMPARE(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })), 1);
 }
 
 void TestScatterRhi::painterFallbackTintsBrushOfFilledShapes()
@@ -224,13 +224,13 @@ void TestScatterRhi::painterFallbackTintsBrushOfFilledShapes()
     auto* graph = addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssCircle, n);
     graph->setLineStyle(QCPGraph::lsNone);
     // ssCircle with an explicit brush: both outline and fill must follow the data.
-    QCPScatterStyle style(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::black), 9);
+    QCPScatterStyle style(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::black),QCP::PixelLength { 9 });
     graph->setScatterStyle(style);
     graph->setColorValues(rampColorValues(n));
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QVERIFY(hueBuckets(mPlot->toPixmap(400, 300)) > 5);
+    QVERIFY(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5);
 }
 
 namespace {
@@ -252,7 +252,7 @@ void TestScatterRhi::painterFallbackToleratesShortColorValues()
     QCOMPARE(gShortValueMisuses, 1);
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
 
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
 }
 
@@ -270,7 +270,7 @@ void TestScatterRhi::emptyDataDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(true);
 }
@@ -279,7 +279,7 @@ void TestScatterRhi::singlePointDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setData(std::vector<double>{0.5}, std::vector<double>{0.5});
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -290,7 +290,7 @@ void TestScatterRhi::allNaNDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     // A SoA source: the owning setData refuses a non-finite key.
     graph->setDataSource(
@@ -305,7 +305,7 @@ void TestScatterRhi::mixedNaNDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     graph->setDataSource(
         std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
@@ -320,7 +320,7 @@ void TestScatterRhi::infDataDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     constexpr double inf = std::numeric_limits<double>::infinity();
     graph->setData(std::vector<double>{0.1, 0.5, 0.9},
                    std::vector<double>{inf, -inf, 0.5});
@@ -333,18 +333,18 @@ void TestScatterRhi::styleChangeBetweenReplots()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setData(std::vector<double>{0.1, 0.5, 0.9},
                    std::vector<double>{0.2, 0.8, 0.4});
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue, 10));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue,QCP::PixelLength { 10 }));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     QPainterPath path;
     path.addEllipse(-3, -3, 6, 6);
-    graph->setScatterStyle(QCPScatterStyle(path, QPen(Qt::black), QBrush(Qt::red), 8));
+    graph->setScatterStyle(QCPScatterStyle(path, QPen(Qt::black), QBrush(Qt::red),QCP::PixelLength { 8 }));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(true);
 }
@@ -353,7 +353,7 @@ void TestScatterRhi::scatterSkipRespected()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setScatterSkip(5);
     std::vector<double> keys(100), values(100);
     for (int i = 0; i < 100; ++i) {
@@ -370,7 +370,7 @@ void TestScatterRhi::scatterPlusLineDoesNotCrash()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsLine);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red,QCP::PixelLength { 6 }));
     graph->setData(std::vector<double>{0.1, 0.3, 0.5, 0.7, 0.9},
                    std::vector<double>{0.2, 0.8, 0.4, 0.9, 0.1});
     mPlot->rescaleAxes();
@@ -394,8 +394,8 @@ void TestScatterRhi::multiGraphScatterDoesNotCrash()
     mg->setComponentPens({QPen(Qt::red), QPen(Qt::blue)});
 
     // Set scatter styles on components
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red, 6));
-    mg->setComponentScatterStyle(1, QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue, 6));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red,QCP::PixelLength { 6 }));
+    mg->setComponentScatterStyle(1, QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue,QCP::PixelLength { 6 }));
 
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -414,7 +414,7 @@ bool showAndHasRhi(QCustomPlot* plot)
 
 QCPScatterStyle filledSquare(const QColor& color)
 {
-    return QCPScatterStyle(QCPScatterStyle::ssSquare, color, color, 16);
+    return QCPScatterStyle(QCPScatterStyle::ssSquare, color, color,QCP::PixelLength { 16 });
 }
 
 QColor pixelAt(const QImage& frame, QCustomPlot* plot, double key, double value)

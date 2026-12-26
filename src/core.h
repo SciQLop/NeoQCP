@@ -27,8 +27,10 @@
 #define QCP_CORE_H
 
 #include "axis/axis.h"
+#include "coords.h"
 #include "axis/range.h"
 #include "global.h"
+#include <chrono>
 #include "handle-ops.h"
 #include "items/item.h"
 #include "layoutelements/axisrect-grid.h"
@@ -233,6 +235,30 @@ struct QCPHit
     QVariant details;
 };
 
+//! The data point a click hit: the row and the component (column) it belongs to. A miss has
+//! row -1 and component -1; a plottable with one column answers component 0.
+struct QCP_LIB_DECL QCPDataPoint
+{
+    qsizetype row = -1;
+    int component = -1;
+
+    [[nodiscard]] constexpr bool operator==(const QCPDataPoint&) const = default;
+};
+Q_DECLARE_METATYPE(QCPDataPoint)
+QDebug operator<<(QDebug debug, const QCPDataPoint& point);
+
+namespace qcp
+{
+//! The data point a hit's \a details name: its row and its component, {-1, -1} when it names none.
+[[nodiscard]] inline QCPDataPoint dataPointFromDetails(const QVariant& details)
+{
+    const auto row = hitDataIndex(details);
+    if (!row || *row < 0)
+        return { -1, -1 };
+    return { *row, details.toMap().value(QStringLiteral("componentIndex"), 0).toInt() };
+}
+} // namespace qcp
+
 //! What unlisting a plottable left behind: the group it was in, and its legend row, detached but
 //! not deleted. The caller owns the row and deletes it in its own delete pass, where a slot the
 //! deletion runs can be answered (see QCustomPlot::deletePlottables).
@@ -257,6 +283,18 @@ namespace qcp::detail
 class InputEventScope;
 } // namespace qcp::detail
 
+struct QCP_LIB_DECL QCPExportOptions
+{
+    QSize size { };
+    double scale = 1.0;
+    int quality = -1;
+    int resolution = 96;
+    QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch;
+    QCP::ExportPen exportPen = QCP::epAllowCosmetic;
+    QString pdfCreator { };
+    QString pdfTitle { };
+};
+
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {
     Q_OBJECT
@@ -270,7 +308,7 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
                    setBackgroundScaledMode NOTIFY backgroundScaledModeChanged)
     Q_PROPERTY(bool autoAddPlottableToLegend READ autoAddPlottableToLegend WRITE
                    setAutoAddPlottableToLegend NOTIFY autoAddPlottableToLegendChanged)
-    Q_PROPERTY(int selectionTolerance READ selectionTolerance WRITE setSelectionTolerance NOTIFY
+    Q_PROPERTY(QCP::PixelLength selectionTolerance READ selectionTolerance WRITE setSelectionTolerance NOTIFY
                    selectionToleranceChanged)
     Q_PROPERTY(bool noAntialiasingOnDrag READ noAntialiasingOnDrag WRITE setNoAntialiasingOnDrag
                    NOTIFY noAntialiasingOnDragChanged)
@@ -310,10 +348,10 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
     Q_PROPERTY(bool skipReplotsWhenHidden READ skipReplotsWhenHidden WRITE setSkipReplotsWhenHidden
                    NOTIFY skipReplotsWhenHiddenChanged)
     Q_PROPERTY(bool itemIndexing READ itemIndexing WRITE setItemIndexing NOTIFY itemIndexingChanged)
-    Q_PROPERTY(int dataSwapDebounceMs READ dataSwapDebounceMs WRITE setDataSwapDebounceMs NOTIFY
-                   dataSwapDebounceMsChanged)
-    Q_PROPERTY(int dataSwapMaxWaitMs READ dataSwapMaxWaitMs WRITE setDataSwapMaxWaitMs NOTIFY
-                   dataSwapMaxWaitMsChanged)
+    Q_PROPERTY(std::chrono::milliseconds dataSwapDebounce READ dataSwapDebounce WRITE setDataSwapDebounce NOTIFY
+                   dataSwapDebounceChanged)
+    Q_PROPERTY(std::chrono::milliseconds dataSwapMaxWait READ dataSwapMaxWait WRITE setDataSwapMaxWait NOTIFY
+                   dataSwapMaxWaitChanged)
     Q_PROPERTY(
         QCPLayer* currentLayer READ currentLayer WRITE setCurrentLayerRaw NOTIFY currentLayerChanged)
     /// \endcond
@@ -428,7 +466,7 @@ public:
 
     [[nodiscard]] QCP::Interactions interactions() const { return mInteractions; }
 
-    [[nodiscard]] int selectionTolerance() const { return mSelectionTolerance; }
+    [[nodiscard]] QCP::PixelLength selectionTolerance() const { return QCP::PixelLength { mSelectionTolerance }; }
 
     [[nodiscard]] bool noAntialiasingOnDrag() const { return mNoAntialiasingOnDrag; }
 
@@ -482,7 +520,7 @@ public:
     void setAutoAddPlottableToLegend(bool on);
     void setInteractions(const QCP::Interactions& interactions);
     void setInteraction(const QCP::Interaction& interaction, bool enabled = true);
-    void setSelectionTolerance(int pixels);
+    void setSelectionTolerance(QCP::PixelLength pixels);
     void setNoAntialiasingOnDrag(bool enabled);
     void setPlottingHints(const QCP::PlottingHints& hints);
     void setPlottingHint(QCP::PlottingHint hint, bool enabled = true);
@@ -565,21 +603,21 @@ public:
 
     // Deferred data swap: plottables that staged a replacement data source call
     // requestDataSwap() once it is ready. The first request opens a window of
-    // dataSwapDebounceMs; every plottable ready by the end of it is committed and
+    // dataSwapDebounce; every plottable ready by the end of it is committed and
     // drawn in a single replot. Swapping mid-pan costs a full repaint in the
     // middle of a drag, so the window also acts as a settle timer: if the view
-    // translated (panned) within the last dataSwapDebounceMs, the commit is
-    // deferred by another window — but never later than dataSwapMaxWaitMs after
+    // translated (panned) within the last dataSwapDebounce, the commit is
+    // deferred by another window — but never later than dataSwapMaxWait after
     // the original request, so a continuously panning/auto-scrolling plot still
     // gets its data.
     Q_INVOKABLE void requestDataSwap();
-    void setDataSwapDebounceMs(int ms);
+    void setDataSwapDebounce(std::chrono::milliseconds delay);
 
-    [[nodiscard]] int dataSwapDebounceMs() const { return mDataSwapDebounceMs; }
+    [[nodiscard]] std::chrono::milliseconds dataSwapDebounce() const { return mDataSwapDebounce; }
 
-    void setDataSwapMaxWaitMs(int ms);
+    void setDataSwapMaxWait(std::chrono::milliseconds delay);
 
-    [[nodiscard]] int dataSwapMaxWaitMs() const { return mDataSwapMaxWaitMs; }
+    [[nodiscard]] std::chrono::milliseconds dataSwapMaxWait() const { return mDataSwapMaxWait; }
 
     // Whether the widget has been shown at least once (used by the hidden-replot guard).
     [[nodiscard]] bool wasShown() const { return mWasShown; }
@@ -606,9 +644,9 @@ public:
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
     [[nodiscard]] qcp::HandleFor<PlottableType>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, QCPDataPoint* point = nullptr) const;
     [[nodiscard]] qcp::HandleFor<QCPPlottable>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, QCPDataPoint* point = nullptr) const;
     [[nodiscard]] bool hasPlottable(const QCPHandle<QCPPlottable>& plottable) const;
 
     // Creates a T the plot owns and returns its fluent handle (qcp::HandleFor<T>). What args mean
@@ -726,25 +764,17 @@ public:
     [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
     Q_SLOT void deselectAll();
 
-    Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName, int width = 0, int height = 0,
-                                           QCP::ExportPen exportPen = QCP::epAllowCosmetic,
-                                           const QString& pdfCreator = QString(),
-                                           const QString& pdfTitle = QString());
-    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int quality = -1,
-                                           int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int quality = -1,
-                                           int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    [[nodiscard]] bool saveRastered(const QString& fileName, int width, int height, double scale,
-                                    const char* format, int quality = -1, int resolution = 96,
-                                    QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    [[nodiscard]] QPixmap toPixmap(int width = 0, int height = 0, double scale = 1.0);
+    Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    [[nodiscard]] bool saveRastered(const QString& fileName, const char* format,
+                                    const QCPExportOptions& options = { });
+    [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
     Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority
                        = QCustomPlot::rpImmediateRefresh);
@@ -769,19 +799,25 @@ signals:
     void backgroundScaledChanged(bool backgroundScaled);
     void backgroundScaledModeChanged(Qt::AspectRatioMode backgroundScaledMode);
     void autoAddPlottableToLegendChanged(bool autoAddPlottableToLegend);
-    void selectionToleranceChanged(int selectionTolerance);
+    void selectionToleranceChanged(QCP::PixelLength selectionTolerance);
     void noAntialiasingOnDragChanged(bool noAntialiasingOnDrag);
     void multiSelectModifierChanged(Qt::KeyboardModifier multiSelectModifier);
     void themeChanged();
 
-    void plottableClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
-    void plottableDoubleClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
-    void itemClick(QCPItem* item, QMouseEvent* event);
-    void itemDoubleClick(QCPItem* item, QMouseEvent* event);
-    void axisClick(QCPAxis* axis, QCPAxis::SelectablePart part, QMouseEvent* event);
-    void axisDoubleClick(QCPAxis* axis, QCPAxis::SelectablePart part, QMouseEvent* event);
-    void legendClick(QCPLegend* legend, QCPLegendItem* item, QMouseEvent* event);
-    void legendDoubleClick(QCPLegend* legend, QCPLegendItem* item, QMouseEvent* event);
+    void plottableClick(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point,
+                        QMouseEvent* event);
+    void plottableDoubleClick(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point,
+                              QMouseEvent* event);
+    void itemClick(const QCPHandle<QCPItem>& item, QMouseEvent* event);
+    void itemDoubleClick(const QCPHandle<QCPItem>& item, QMouseEvent* event);
+    void axisClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part,
+                   QMouseEvent* event);
+    void axisDoubleClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part,
+                         QMouseEvent* event);
+    void legendClick(const QCPHandle<QCPLegend>& legend, const QCPHandle<QCPLegendItem>& item,
+                     QMouseEvent* event);
+    void legendDoubleClick(const QCPHandle<QCPLegend>& legend,
+                           const QCPHandle<QCPLegendItem>& item, QMouseEvent* event);
 
     void selectionChangedByUser();
     void beforeReplot();
@@ -801,8 +837,8 @@ signals:
     void selectionRectChanged(QCPSelectionRect* selectionRect);
     void skipReplotsWhenHiddenChanged(bool skipReplotsWhenHidden);
     void itemIndexingChanged(bool itemIndexing);
-    void dataSwapDebounceMsChanged(int dataSwapDebounceMs);
-    void dataSwapMaxWaitMsChanged(int dataSwapMaxWaitMs);
+    void dataSwapDebounceChanged(std::chrono::milliseconds dataSwapDebounce);
+    void dataSwapMaxWaitChanged(std::chrono::milliseconds dataSwapMaxWait);
     void currentLayerChanged(QCPLayer* currentLayer);
 
     //! Announces that \a plottable has left this plot, the way a Qt model announces a removal: it is
@@ -858,10 +894,10 @@ private:
     void forgetSystemOf(QCPPlottable* plottable);
     bool detach(QCPItem* item, bool leaving = false);
     bool adopt(QCPPlottable* plottable);
-    // Both the plot's add<T> and QCPAxisRect::add<T> go through here: \a rect is the area the item
-    // lands in (null when the plot has none), and its first bottom and left axes are the pair bound
-    // to positions that name none.
-    bool adopt(QCPItem* item, QCPAxisRect* rect);
+    // The one adoption of an item, for both the plot's add<T>() and an area's add<T>(): \a area is
+    // where it lands (null when the plot has none) and \a system is the frame its positions that
+    // name none are bound to, or null when there is none.
+    bool adopt(QCPItem* item, QCPArea* area, QCPCoordinateSystem* system);
     // The part of adopt() after the default axes are known: a plottable joins this plot in the
     // given system, owned by the given area. What an area uses to readd an object of its own kind.
     bool adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* system, QCPArea* area);
@@ -906,7 +942,7 @@ protected:
     QList<QCPLayer*> mLayers;
     QCP::AntialiasedElements mAntialiasedElements, mNotAntialiasedElements;
     QCP::Interactions mInteractions;
-    int mSelectionTolerance;
+    double mSelectionTolerance;
     bool mNoAntialiasingOnDrag;
     QBrush mBackgroundBrush;
     QPixmap mBackgroundPixmap;
@@ -935,11 +971,11 @@ protected:
     // layer instead of redrawing it, i.e. the view is being panned.
     QElapsedTimer mLastTranslation;
     QTimer mDataSwapTimer;
-    int mDataSwapDebounceMs = 200;
+    std::chrono::milliseconds mDataSwapDebounce { 200 };
     // Started when requestDataSwap() arms mDataSwapTimer (not on ride-along
     // calls), so commitPendingData() can cap how long it defers for a settling pan.
     QElapsedTimer mDataSwapRequested;
-    int mDataSwapMaxWaitMs = 1000;
+    std::chrono::milliseconds mDataSwapMaxWait { 1000 };
     // Runs every plottable's commitPendingData() and replots (queued, robust
     // against a replot already in progress) only if at least one actually
     // committed — a window where every pending source was superseded is a
@@ -1059,10 +1095,12 @@ protected:
     // The signal each kind of clicked object reports, for a single click or for a double click.
     struct ClickSignals
     {
-        void (QCustomPlot::*plottable)(QCPPlottable*, qsizetype, QMouseEvent*);
-        void (QCustomPlot::*axis)(QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*);
-        void (QCustomPlot::*item)(QCPItem*, QMouseEvent*);
-        void (QCustomPlot::*legend)(QCPLegend*, QCPLegendItem*, QMouseEvent*);
+        void (QCustomPlot::*plottable)(const QCPHandle<QCPPlottable>&, QCPDataPoint,
+                                       QMouseEvent*);
+        void (QCustomPlot::*axis)(const QCPHandle<QCPAxis>&, QCPAxis::SelectablePart, QMouseEvent*);
+        void (QCustomPlot::*item)(const QCPHandle<QCPItem>&, QMouseEvent*);
+        void (QCustomPlot::*legend)(const QCPHandle<QCPLegend>&,
+                                    const QCPHandle<QCPLegendItem>&, QMouseEvent*);
     };
     void emitClickSignal(QMouseEvent* event);
     void emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& details, QMouseEvent* event);
@@ -1418,11 +1456,23 @@ qcp::HandleFor<T> QCustomPlot::add(std::unique_ptr<T> object)
     // Joining signals (its layer, the legend's rows): they wait until the object is dirtied, as a
     // slot may delete it or the plot.
     const QCPEmissionScope scope;
-    // An item lands in the plot's axis rect; a plottable resolves its system in its own adopt().
+    // An item lands in the plot's first axis rect, on its bottom and left axes' system; a
+    // plottable resolves its system in its own adopt().
     const bool joined = [&]
     {
         if constexpr (std::derived_from<T, QCPItem>)
-            return adopt(object.get(), firstAxisRect());
+        {
+            QCPAxisRect* const rect = firstAxisRect();
+            QCPCoordinateSystem* system = nullptr;
+            if (rect)
+            {
+                const QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
+                const QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
+                if (key && value)
+                    system = rect->system(key, value).get();
+            }
+            return adopt(object.get(), rect, system);
+        }
         else
             return adopt(object.get());
     }();
@@ -1470,7 +1520,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 */
 template <class PlottableType>
 qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
-                                                       qsizetype* dataIndex) const
+                                                       QCPDataPoint* point) const
 {
     PlottableType* resultPlottable = nullptr;
     QVariant resultDetails;
@@ -1494,7 +1544,7 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
         {
             QVariant details;
             double currentDistance
-                = currentPlottable->selectTest(pos, false, dataIndex ? &details : nullptr);
+                = currentPlottable->selectTest(pos, false, point ? &details : nullptr);
             if (currentDistance >= 0 && currentDistance < resultDistance)
             {
                 resultPlottable = currentPlottable;
@@ -1504,11 +1554,8 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
         }
     }
 
-    if (resultPlottable && dataIndex)
-    {
-        if (const auto index = qcp::hitDataIndex(resultDetails))
-            *dataIndex = *index;
-    }
+    if (point)
+        *point = resultPlottable ? qcp::dataPointFromDetails(resultDetails) : QCPDataPoint { -1, -1 };
     return qcp::HandleFor<PlottableType>(resultPlottable);
 }
 

@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QTransform>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -135,8 +136,8 @@ double textDistance(const qcp::TextCmd& cmd, const QCPDrawFrame& frame, const QP
 {
     const QCPTextStyle& style = *cmd.style;
     QPointF local = at - qcpResolvePosition(frame, cmd.at);
-    if (style.rotationDegrees != 0.0)
-        local = QTransform().rotate(-style.rotationDegrees).map(local);
+    if (style.rotation.degrees != 0.0)
+        local = QTransform().rotate(-style.rotation.degrees).map(local);
     return distanceTo(QRectF(qcpTextLayout(*cmd.style, cmd.glyphSize).box), local);
 }
 
@@ -319,7 +320,7 @@ double distanceTo(const qcp::QCPDrawCommand& command, const QCPDrawFrame& frame,
             else if constexpr (std::is_same_v<Command, qcp::MarkersCmd>)
             {
                 const std::vector<QPointF> pixels = resolve(*cmd.points, frame);
-                return distanceTo(pixels, at, false) - cmd.style->size() / 2.0;
+                return distanceTo(pixels, at, false) - cmd.style->size().px / 2.0;
             }
             else if constexpr (std::is_same_v<Command, qcp::ErrorBarsCmd>)
             {
@@ -376,8 +377,10 @@ struct QCPDrawnCore::State
     //! The ranges the recording was last painted at: the layer shifts from here on a pan.
     QCPRange paintedKey;
     QCPRange paintedValue;
-    //! The key window the painted recording was made for, when it was made for one.
-    std::optional<QCPRange> paintedWindow;
+    //! The windows the painted recording was made for, when it was made for some. A zoom is told from
+    //! them: an export has another scale, and a question asked before the margins settle too.
+    std::optional<QCPKeyWindow> paintedKeys;
+    std::optional<QCPKeyWindow> paintedValues;
     bool painted = false;
     bool movesWithTheData = false;
     quint64 iconGeneration = 0;
@@ -484,9 +487,11 @@ FrameMemo& frameMemo()
 //! memoFrame: that one owns a single slot and rewrites it in place.
 QCPDrawFrame makeFrame(const QCPDrawnView& view, const QRect& clip)
 {
+    const QRectF viewport = view.plot ? QRectF(view.plot->viewport()) : QRectF(clip);
     if (view.system)
         return { view.system->transform(),
-                 view.area ? view.area->ratioTransform() : QCPRatioTransform(), QRectF(clip) };
+                 view.area ? view.area->ratioTransform() : QCPRatioTransform(), QRectF(clip),
+                 viewport };
     return qcpMakeFrame(view.keyAxis, view.valueAxis, view.axisRect, QRectF(clip));
 }
 
@@ -660,6 +665,41 @@ bool QCPDrawnCore::frameTransformMatches(const QCPDrawnView& view, const QCPDraw
     return qcpViewTransform(view) == recorded;
 }
 
+namespace
+{
+// How much the size of a range that only moves may change by rounding: its bounds are rounded, and
+// those of a minute in epoch seconds are thirty million times its size.
+double roundingOfASpan(const QCPAxis& axis)
+{
+    const double lower = axis.scale().toScale(axis.range().lower);
+    const double upper = axis.scale().toScale(axis.range().upper);
+    return 4.0 * std::numeric_limits<double>::epsilon() * std::max(qAbs(lower), qAbs(upper)) / qAbs(upper - lower);
+}
+
+bool zoomedSince(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+{
+    if (!window)
+        return false;
+    if (!axis || !(axis->scale() == window->scale))
+        return true;
+    const double pixelsPerScale = qcpKeyPixelsPerScaleUnit(axis);
+    if (!(pixelsPerScale > 0.0) || !(window->pixelsPerScale > 0.0))
+        return true;
+    return qAbs(pixelsPerScale / window->pixelsPerScale - 1.0) > std::max(1e-9, roundingOfASpan(*axis));
+}
+
+// A window promises its range and scale: a pan inside it is a translation.
+bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+{
+    if (!window)
+        return false;
+    if (zoomedSince(axis, window))
+        return true;
+    const QCPRange shown = axis->range();
+    return shown.lower < window->keys.lower || shown.upper > window->keys.upper;
+}
+}
+
 bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
                                    const QCPDrawFrame* known) const
 {
@@ -675,21 +715,9 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
     // frame - once: the frame's paint and the queries it makes see the recording it built.
     const bool everyFrame = mState->recording.everyFrame
         && (!view.plot || mState->recordedFrame != (view.plot ? view.plot->frameEpoch() : 0));
-    const bool windowStale = mState->recording.keyWindow && [&]
-    {
-        // A key window only promises its key range and scale: a pan inside it is a translation, a
-        // value zoom re-resolves the commands, and anything that changes the key scale remakes it.
-        const QCPKeyWindow& window = *mState->recording.keyWindow;
-        if (!view.keyAxis || !(view.keyAxis->scale() == window.scale))
-            return true;
-        const double pixelsPerScale = qcpKeyPixelsPerScaleUnit(view.keyAxis);
-        if (!(pixelsPerScale > 0.0) || !(window.pixelsPerScale > 0.0))
-            return true;
-        if (qAbs(pixelsPerScale / window.pixelsPerScale - 1.0) > 1e-9)
-            return true;
-        const QCPRange keys = view.keyAxis->range();
-        return keys.lower < window.keys.lower || keys.upper > window.keys.upper;
-    }();
+    // Most recordings only ask for a key window: a value zoom resolves their commands again, no more.
+    const bool windowStale = leftTheWindow(view.keyAxis, mState->recording.keyWindow)
+        || leftTheWindow(view.valueAxis, mState->recording.valueWindow);
     return everyFrame
         || factsAreStale(recorded, mGeneration, epoch, itemsEpoch, object.dependencyRevision(),
                          object.dataSourceIdentity())
@@ -731,9 +759,8 @@ void QCPDrawnCore::notePainted(const QCPDrawnView& view)
         return;
     mState->paintedKey = view.keyAxis->range();
     mState->paintedValue = view.valueAxis->range();
-    mState->paintedWindow = mState->recording.keyWindow
-        ? std::optional(mState->recording.keyWindow->keys)
-        : std::nullopt;
+    mState->paintedKeys = mState->recording.keyWindow;
+    mState->paintedValues = mState->recording.valueWindow;
     mState->painted = true;
 }
 
@@ -764,10 +791,15 @@ bool QCPDrawnCore::drawnForAnotherRange(const QCPDrawnView& view) const
 {
     if (!mState || !view.keyAxis)
         return false;
-    const QCPRange now = qcp::algo::lineCacheKeyRange(view.keyAxis->range(), view.keyAxis->scale());
+    // A zoom leaves a narrow window. It shows all there is, and the first pan makes the wide one.
+    const auto madeForNow = [&axis = *view.keyAxis](const QCPRange& window)
+    {
+        return std::ranges::any_of(std::array { qcp::algo::kPanReach, qcp::algo::kZoomReach }, [&](double beside)
+                                   { return window == qcp::algo::lineCacheKeyRange(axis.range(), axis.scale(), beside); });
+    };
     const std::optional<QCPKeyWindow>& recorded = mState->recording.keyWindow;
-    return (mState->paintedWindow && !(*mState->paintedWindow == now))
-        || (recorded && !(recorded->keys == now));
+    return (mState->paintedKeys && !madeForNow(mState->paintedKeys->keys))
+        || (recorded && !madeForNow(recorded->keys));
 }
 
 void QCPDrawnCore::dropRecording()
@@ -888,6 +920,8 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
                                                        : QRectF(view.clip).translated(0, -1);
     QCPDrawContext context(view.keyAxis, view.valueAxis, view.area, view.theme, view.exporting,
                            clip, view.system, view.devicePixelRatio);
+    context.mKeysZoom = !view.exporting && zoomedSince(view.keyAxis, mState->paintedKeys);
+    context.mValuesZoom = !view.exporting && zoomedSince(view.valueAxis, mState->paintedValues);
     const InsideDraw drawing(mInsideDraw);
     object.draw(context);
     QCPDrawList recording = context.takeDrawList();
@@ -984,7 +1018,7 @@ double QCPDrawnCore::pixelPad() const
                            {
                                using Command = std::decay_t<decltype(cmd)>;
                                if constexpr (std::is_same_v<Command, qcp::MarkersCmd>)
-                                   return cmd.style->size() / 2.0;
+                                   return cmd.style->size().px / 2.0;
                                else if constexpr (std::is_same_v<Command, qcp::ErrorBarsCmd>)
                                    return cmd.whiskerWidth / 2.0 + halfPen(cmd.pen);
                                else if constexpr (std::is_same_v<Command, qcp::CircleCmd>)
@@ -1039,7 +1073,7 @@ std::optional<double> QCPDrawnCore::hitTest(const QCPDrawable& object, QCP::Pixe
     const QCPDrawFrame& frame = memoFrame(view, view.clip.translated(0, -1));
     if (!ensureRecording(object, view, &frame))
         return std::nullopt;
-    const double tolerance = view.plot ? double(view.plot->selectionTolerance()) : 5.0;
+    const double tolerance = view.plot ? double(view.plot->selectionTolerance().px) : 5.0;
     const QPointF point(at.x, at.y);
     // Culling uses the index box: the same box that decides whether the item index keeps it.
     const QCPDrawList::Box& side = mState->recording.index;
@@ -1322,6 +1356,23 @@ void QCPDrawnCore::paint(const QCPDrawable& object, QCPPainter& painter, const Q
     // aborts on the ones it hands to its arc code.
     if (!frame.transform.valid() && qcpNeedsAxes(mState->recording))
         return;
+    // A path-clipped recording (an item clipped to a polar disc) paints through the painter on
+    // screen too: the GPU scissor is a rect, and the system clip shape is already on the painter.
+    // A slice carries it above any GPU content the layer has drawn before it.
+    if (!painter.isExporting() && !qcpSystemClipShape(view).isEmpty())
+    {
+        QCPPainter* target = &painter;
+        if (view.layer && view.layer->gpuContentSeen())
+        {
+            if (QCPPainter* slice = view.layer->painterSlice(painter))
+                target = slice;
+        }
+        replayWithMarkersLast(mState->recording, *target, frame);
+        if (target != &painter)
+            view.layer->restoreSlicePainter();
+        notePainted(view);
+        return;
+    }
     QCPPlottableRhiLayer* plottables
         = painter.isExporting() ? nullptr : qcp::gpuLayer(view.plot, view.layer, false);
     QCPScatterRhiLayer* scatter = plottables ? view.plot->scatterRhiLayer(view.layer) : nullptr;
@@ -1425,6 +1476,6 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
     // rect, as every 2.x icon did, but a system may lay its legend icon out its own way.
     const QCPTransform transform = view.system ? view.system->iconTransform(fitBox, rect)
                                                : QCPTransform::fitted(fitBox, rect);
-    const QCPDrawFrame frame { transform, QCPRatioTransform::fitted(rect), rect };
+    const QCPDrawFrame frame { transform, QCPRatioTransform::fitted(rect), rect, rect };
     qcpReplayWithPainter(mState->icon, painter, frame, QCPReplayKinds::All);
 }

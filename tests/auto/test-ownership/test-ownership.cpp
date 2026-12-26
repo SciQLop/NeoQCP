@@ -54,7 +54,7 @@ void TestOwnership::cleanup()
 void TestOwnership::draw()
 {
     mPlot->replot();
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 QCPLegend* TestOwnership::addSecondLegend()
@@ -79,7 +79,7 @@ QCPGraph* TestOwnership::addRedGraph()
 
 bool TestOwnership::drawsRed()
 {
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
         {
@@ -160,7 +160,7 @@ void TestOwnership::deletingAPlottableFromAnotherDrawKeepsTheDeferredPainterSafe
     deleter->setData({ 4.0, 5.0 }, { 1.0, 2.0 });
     mPlot->rescaleAxes();
 
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(mPlot->plottableCount(), 1);
 }
 
@@ -730,14 +730,14 @@ void TestOwnership::deleteTracedGraph()
     auto tracer = mPlot->add<QCPItemTracer>();
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 6));
-    tracer->setSize(20);
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(5);
+    tracer->setSize(QCP::PixelLength { 20 });
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(5);
     QVERIFY(drawsRed());
 
     delete graph;
 
-    QVERIFY(tracer->graph() == nullptr);
+    QVERIFY(tracer->target() == nullptr);
     QVERIFY(!drawsRed());
     draw();
     QCOMPARE(gMisuses, 0);
@@ -876,7 +876,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     iv->setCategoryNames({ "a", "b" });
     iv->setCategoryColors({ Qt::red, Qt::blue });
     iv->setSelectedRows({ 0, 1 });
-    const QPointF inside = iv->pixelOf(20, 0);
+    const QPointF inside = *iv->pixelOf(20, 0);
     QVERIFY(!iv->legendEntries().empty());
     QVERIFY(!inside.isNull());
     QVERIFY(!iv->dataPixelPosition(0).isNull());
@@ -900,7 +900,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     sendMouse(plot, QEvent::MouseMove, pos.toPoint() + QPoint(30, 20), Qt::LeftButton);
     sendMouse(plot, QEvent::MouseButtonRelease, pos.toPoint() + QPoint(30, 20), Qt::NoButton);
     plot->replot();
-    QVERIFY(!plot->toPixmap(400, 300).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 } // namespace
 
@@ -925,7 +925,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
     orphaned->setData(twoIntervals());
     orphaned->setEditable(true);
     mPlot->replot();
-    const QPoint onBar = orphaned->pixelOf(25, 0).toPoint();
+    const QPoint onBar = orphaned->pixelOf(25, 0)->toPoint();
     sendMouse(mPlot, QEvent::MouseButtonPress, onBar, Qt::LeftButton);
     QVERIFY(orphaned->gestureActive());
     QCOMPARE(gMisuses, 0);
@@ -985,7 +985,7 @@ void TestOwnership::intervalsWithoutAxes()
     bereft->setData(twoIntervals());
     bereft->setEditable(true);
     mPlot->replot();
-    const QPoint onBar = bereft->pixelOf(25, 0).toPoint();
+    const QPoint onBar = bereft->pixelOf(25, 0)->toPoint();
     sendMouse(mPlot, QEvent::MouseButtonPress, onBar, Qt::LeftButton);
     QVERIFY(bereft->gestureActive());
     QCOMPARE(gMisuses, 0);
@@ -1542,7 +1542,7 @@ void TestOwnership::aSetterSurvivesASlotThatTakesTheItemOut()
     }
     {
         auto tracer = mPlot->add<QCPItemTracer>();
-        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(12); }));
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(QCP::PixelLength { 12 }); }));
     }
     {
         auto pixmap = mPlot->add<QCPItemPixmap>();

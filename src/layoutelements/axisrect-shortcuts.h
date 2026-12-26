@@ -126,7 +126,8 @@ inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
 {
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setComponentLineStyle(0, options.line ? QCPGraph::lsLine : QCPGraph::lsNone);
-    graph->setComponentErrorBars(0, 1, 2, options.capWidth, options.pen);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = options.pen,
+                                   .capWidth = options.capWidth });
     if (!options.name.isEmpty())
         graph->setName(options.name);
 }
@@ -160,6 +161,35 @@ inline void styleCandles(QCPFinancial* candles, const QCPCandlestickOptions& opt
         candles->setWidth(*options.width);
     if (!options.name.isEmpty())
         candles->setName(options.name);
+}
+
+inline void styleText(QCPItemText* item, const QCPTextStyle& style)
+{
+    item->setFont(style.font);
+    if (style.color.isValid())
+        item->setColor(style.color);
+    item->setPen(style.pen);
+    item->setBrush(style.brush);
+    item->setPositionAlignment(style.alignment);
+    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
+    item->setRotation(QCP::Degrees { style.rotation });
+    item->setPadding(style.padding.toMargins());
+    item->setMathText(style.mathText);
+}
+
+inline void styleAnnotation(QCPItemAnnotation* item, const QCPAnnotationOptions& options)
+{
+    item->setConnector(options.connector);
+    item->setPen(options.pen);
+    item->setHead(options.head);
+    item->setShrink(options.shrink);
+    item->setTextStyle(options.textStyle);
+}
+
+inline void styleArrow(QCPItemLine* item, const QCPArrowOptions& options)
+{
+    item->setPen(options.pen);
+    item->setHead(options.head);
 }
 
 // The axis a plottable is drawn on: the one its options name, or the rect's default when they name
@@ -273,9 +303,12 @@ BoxesOfSamples boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
             = qcp::stats::boxStats(qcp::toDoubles(samples));
         if (!stats)
             continue;
-        made.boxes.append(QCPStatisticalBoxData(key, stats->minimum, stats->lowerQuartile,
-                                                stats->median, stats->upperQuartile,
-                                                stats->maximum));
+        made.boxes.append(QCPStatisticalBoxData { .key = key,
+                                               .minimum = stats->minimum,
+                                               .lowerQuartile = stats->lowerQuartile,
+                                               .median = stats->median,
+                                               .upperQuartile = stats->upperQuartile,
+                                               .maximum = stats->maximum });
         for (const double outlier : stats->outliers)
         {
             made.outlierKeys.append(key);
@@ -467,13 +500,27 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
                         "x and y need at least one value each: a colour map is a grid",
                         qcp::HandleFor<QCPColorMap> { });
-    QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
-                        "z needs one value per grid point: x.size() * y.size() values",
+    const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(
+        static_cast<qsizetype>(keys.size()), static_cast<qsizetype>(values.size()),
+        static_cast<qsizetype>(numbers.size()));
+    if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
+        qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
+    if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
+    {
+        QCP_CHECK_OR_RETURN(false, qcp::algo2d::kAmbiguousGridMessage,
+                            qcp::HandleFor<QCPColorMap> { });
+    }
+    QCP_CHECK_OR_RETURN(shape.status == qcp::algo2d::GridShapeStatus::Ok,
+                        "z needs one value per grid point: x.size() * y.size() values, or one "
+                        "per cell when an axis gives cell edges",
                         qcp::HandleFor<QCPColorMap> { });
-    const qcp::HandleFor<QCPColorMap> map
-        = add<QCPColorMap>(std::move(keys), std::move(values), std::move(numbers));
+    const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
     if (!map)
         return map;
+    map->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
+                                                           std::vector<double>>>(
+        std::move(keys), std::move(values), std::move(numbers), shape.shape.xEdges,
+        shape.shape.yEdges));
     if (!options.colorBar)
         map->setColorScale(nullptr);
     map->setGradient(options.gradient);
@@ -516,24 +563,50 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     std::vector<double> values = qcp::toDoubles(y);
     std::vector<double> flat;
     std::size_t rows = 0;
-    bool first = true;
+    std::size_t columns = 0;
     for (const auto& column : qcp::columns(z))
     {
         const std::vector<double> numbers = qcp::toDoubles(column);
-        QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
+        QCP_CHECK_OR_RETURN(columns == 0 || numbers.size() == rows,
                             "the columns of z are ragged: every one needs the same number of "
                             "values",
                             qcp::HandleFor<QCPColorMap> { });
-        rows = first ? numbers.size() : rows;
-        first = false;
-        QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
-                            "each column of z needs one value per y value",
+        rows = columns == 0 ? numbers.size() : rows;
+        ++columns;
+        QCP_CHECK_OR_RETURN(rows > 0 && (numbers.size() == values.size()
+                                         || numbers.size() + 1 == values.size()),
+                            "each column of z needs one value per y value, or one fewer when y "
+                            "gives cell edges",
                             qcp::HandleFor<QCPColorMap> { });
         flat.insert(flat.end(), numbers.begin(), numbers.end());
     }
-    QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
-                        "the columns of z are one per x value", qcp::HandleFor<QCPColorMap> { });
-    return colorMap(keys, values, flat, options);
+    QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
+                        "x and y need at least one value each: a colour map is a grid",
+                        qcp::HandleFor<QCPColorMap> { });
+    QCP_CHECK_OR_RETURN(columns > 0 && (keys.size() == columns || keys.size() == columns + 1),
+                        "the columns of z are one per x value, or one fewer when x gives cell "
+                        "edges",
+                        qcp::HandleFor<QCPColorMap> { });
+    const bool xEdges = keys.size() == columns + 1;
+    const bool yEdges = values.size() == rows + 1;
+    if ((columns == 1 && !xEdges) || (rows == 1 && !yEdges))
+        qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
+    const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
+    if (!map)
+        return map;
+    map->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
+                                                           std::vector<double>>>(
+        std::move(keys), std::move(values), std::move(flat), xEdges, yEdges));
+    if (!options.colorBar)
+        map->setColorScale(nullptr);
+    map->setGradient(options.gradient);
+    map->setDataScale(options.dataScale);
+    map->setName(options.name);
+    if (options.dataRange)
+        map->setDataRange(*options.dataRange);
+    else
+        map->rescaleDataRange(true);
+    return map;
 }
 
 /*!
@@ -604,17 +677,7 @@ inline qcp::HandleFor<QCPItemText> QCPAxisRect::text(QCP::Position at, const QSt
         return item;
     item->setPosition(at);
     item->setText(text);
-
-    item->setFont(style.font);
-    if (style.color.isValid())
-        item->setColor(style.color);
-    item->setPen(style.pen);
-    item->setBrush(style.brush);
-    item->setPositionAlignment(style.alignment);
-    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
-    item->setRotation(style.rotationDegrees);
-    item->setPadding(style.padding.toMargins());
-    item->setMathText(style.mathText);
+    qcp::detail::styleText(item.get(), style);
     return item;
 }
 
@@ -638,11 +701,7 @@ QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& t
     item->position->set(at);
     item->target->set(target);
     item->setText(text);
-    item->setConnector(options.connector);
-    item->setPen(options.pen);
-    item->setHead(options.head);
-    item->setShrink(options.shrink);
-    item->setTextStyle(options.textStyle);
+    qcp::detail::styleAnnotation(item.get(), options);
     return item;
 }
 
@@ -789,8 +848,7 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
         return item;
     item->start->set(from);
     item->end->set(to);
-    item->setPen(options.pen);
-    item->setHead(options.head);
+    qcp::detail::styleArrow(item.get(), options);
     return item;
 }
 
@@ -801,40 +859,52 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
 struct QCPTracerOptions
 {
     QCPItemTracer::TracerStyle style = QCPItemTracer::tsCrosshair;
-    double size = 6;
+    QCP::PixelLength size = QCP::PixelLength { 6 };
     QPen pen = { };
     QBrush brush = { };
 };
 
-/*!
-  A tracer that follows \a graph at \a key, styled by \a options. The graph must be on this rect: a
-  dead or foreign graph is misuse, reported once, and gives an empty handle.
-*/
-inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
-                                                        double key)
+namespace qcp::detail
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
-    return tracer(graph, key, QCPTracerOptions {});
-}
-
-inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
-                                                        double key, const QCPTracerOptions& options)
+inline void styleTracer(QCPItemTracer* item, const QCPTracerOptions& options)
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
-    QCPGraph* const target
-        = graph.read("a tracer needs a graph", "the graph handle is dead").live();
-    if (!target)
-        return { };
-    QCP_CHECK_OR_RETURN(fillFrameOf(*target), "the tracer's graph must be on this rect", { });
-    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
-    if (!item)
-        return item;
-    item->setGraph(graph);
-    item->setGraphKey(key);
     item->setStyle(options.style);
     item->setSize(options.size);
     item->setPen(options.pen);
     item->setBrush(options.brush);
+}
+} // namespace qcp::detail
+
+/*!
+  A tracer that follows \a target at \a key, styled by \a options. The target must be a QCPGraph, a
+  QCPCurve or a QCPPolarGraph on this rect: a dead, foreign or unfollowable target is misuse,
+  reported once, and gives an empty handle.
+*/
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPPlottable>& target,
+                                                        double key)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return tracer(target, key, QCPTracerOptions {});
+}
+
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPPlottable>& targetHandle,
+                                                        double key, const QCPTracerOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    QCPPlottable* const target
+        = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
+    if (!target)
+        return { };
+    QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
+                        "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
+    QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
+                        "the tracer's target must be on this rect", { });
+    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
+    if (!item)
+        return item;
+    item->follow(targetHandle);
+    item->setKey(key);
+    qcp::detail::styleTracer(item.get(), options);
     return item;
 }
 

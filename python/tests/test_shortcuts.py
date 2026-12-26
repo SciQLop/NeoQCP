@@ -7,9 +7,11 @@ import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QBrush, QColor, QPen
 
+import NeoQCP
+
 from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
-                    QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
-                    QCPStatisticalBox, QCustomPlot)
+                    QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
+                    QCPPolarArea, QCPStatisticalBox, QCustomPlot)
 
 
 @pytest.fixture
@@ -69,13 +71,58 @@ def test_tracer_takes_its_size_as_a_keyword(rect):
     graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
     tracer = rect.tracer(graph, 1.0, size=9)
     assert isinstance(tracer, QCPItemTracer)
-    assert tracer.size() == 9
+    assert tracer.size().px == 9.0
 
 
 def test_tracer_takes_its_style_as_a_keyword(rect):
     graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
     tracer = rect.tracer(graph, 1.0, style=QCPItemTracer.tsCircle)
     assert tracer.style() == QCPItemTracer.tsCircle
+
+
+def test_tracer_follows_a_curve_and_a_graph(rect):
+    curve = rect.curve([0.0, 1.0, 2.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0])
+    tracer = rect.tracer(curve, 1.5)
+    assert tracer.target() is curve
+    assert tracer.key() == 1.5
+    tracer.setKey(2.0)
+    assert tracer.key() == 2.0
+    graph = rect.line([0.0, 1.0], [0.0, 1.0])
+    tracer.follow(graph)
+    assert tracer.target() is graph
+
+
+def test_a_tracer_interpolates_epoch_second_keys_closer_than_a_millisecond(qapp):
+    first = 1.7e9
+    second = first + 0.0005
+    middle = first + 0.00025
+    plot = QCustomPlot()
+    rect = plot.axisRect()
+    graph = rect.line([first, second], [0.0, 1.0])
+    tracer = rect.tracer(graph, middle, style=QCPItemTracer.tsNone)
+    tracer.setInterpolating(True)
+    plot.replot()
+    coords = tracer.position.coords()
+    assert coords.x() == pytest.approx(middle)
+    assert coords.y() == pytest.approx(0.5)
+
+
+def test_tracer_refuses_a_target_it_cannot_follow(rect):
+    bars = rect.bar([0.0, 1.0], [1.0, 2.0])
+    with pytest.warns(NeoQCP.MisuseWarning, match="QCPGraph"):
+        assert rect.tracer(bars, 1.0) is None
+
+
+def test_polar_area_tracer_follows_its_polar_graph(qapp):
+    plot = QCustomPlot()
+    plot.plotLayout().clear()
+    area = QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    graph = area.polarGraph([0.0, 90.0], [1.0, 2.0])
+    tracer = area.tracer(graph, 45.0)
+    assert isinstance(tracer, QCPItemTracer)
+    assert tracer.target() is graph
+    assert tracer.key() == 45.0
 
 
 def test_rect_takes_its_pen_as_a_keyword(rect):
@@ -134,3 +181,17 @@ def test_shortcuts_take_every_kind_of_column(rect, kind):
     assert rect.boxplot(keys[:2], [column(kind, [1.0, 2.0, 3.0]), column(kind, [2.0, 4.0])]).dataCount() == 2
     assert rect.curve(keys, values, values).dataCount() == 3
     assert rect.candlestick(keys, values, values, values, values).dataCount() == 3
+
+def test_polar_area_takes_items_and_shortcuts(qapp):
+    plot = QCustomPlot()
+    plot.plotLayout().clear()
+    area = QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    area.angularAxis().setRange(0, 360)
+    area.radialAxis().setRange(0, 1)
+    label = area.text(NeoQCP.QCP.Data(45.0, 0.7), "label")
+    assert isinstance(label, QCPItemText)
+    arrow = area.arrow(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9))
+    assert isinstance(arrow, QCPItemLine)
+    note = area.annotation(NeoQCP.QCP.Data(10.0, 0.2), NeoQCP.QCP.Data(60.0, 0.6), "note")
+    assert isinstance(note, QCPItemAnnotation)

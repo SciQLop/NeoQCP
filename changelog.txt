@@ -14,6 +14,16 @@ Rows are counted in qsizetype. QCPDataRange, QCPDataSelection, click signals and
 row indices as qsizetype, so selections and clicks work past INT_MAX rows; the limit left docs/limits.md.
 Breaking: see "Rows are qsizetype" in docs/migrating.md.
 
+Panning and markers of big graphs. A pan of a big graph showed a blank strip until the redraw after it: the lines on
+screen now reach one view width to each side. The markers of a dense graph were drawn on the lowest and highest point of
+each pixel column only, so a cloud of points lost its inside: every pixel with a point has a marker now. Markers left out by
+setScatterSkip() stay the same ones during a pan. QCPDrawContext::valueWindow() is new, the counterpart of keyWindow().
+
+Clicks near big data. A click finds the nearest row of a dense graph: it looked at the two rows around its key only, and
+missed a line that passes under the pointer when many rows share a pixel. It also follows the shape of step and impulse
+lines. Clicks beside big curves, bars, error bars, boxes and candles look only at the rows near the pointer, and error
+bars no longer scan every row for each frame.
+
 Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and their setters copy the
 shown theme into the plot's own theme first, so a stylesheet or setter on one plot leaves the other plots
 sharing that theme unchanged. Breaking: see "Theme shortcuts copy a shared theme" in docs/migrating.md.
@@ -94,6 +104,11 @@ Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with na
 and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as
 keys, and unknown names are added to the axis at the end. Huge ranges clamp before casting, and
 crowded category names keep a regular step by category index; other axes keep the older rule.
+Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing, legend, colour-scale and plot spacing, and shape sizes (scatter, tracer, line endings, brackets, error-bar and bar gaps, corner radii, selection brackets) take QCP::PixelLength; the two-number tick-length and layout-size overloads are gone and getters return QCP::PixelLength. Breaking: see "Pixel lengths" in docs/migrating.md.
+
+Angles and widths are typed. Tick-label rotations, text rotations, polar angles and connector angles take QCP::Degrees (`45_deg`); QCPTextStyle::rotation replaces rotationDegrees. Bar and financial widths and bar-group spacing take QCP::Length (axis units, QCP::PixelLength or QCP::RatioLength); WidthType and SpacingType are gone. Breaking: see "Angles and widths" in docs/migrating.md.
+
+Structs, durations and number formats. Exports take QCPExportOptions, setComponentFill takes QCPGraph::Fill, per-row additions take QCPFinancialData/QCPStatisticalBoxData, busy and data-swap delays use std::chrono::milliseconds without the Ms suffix, and axis number formats take QCP::NumberFormat. Breaking: see "Structs, durations and number formats" in docs/migrating.md.
 
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.

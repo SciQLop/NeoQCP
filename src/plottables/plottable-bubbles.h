@@ -165,7 +165,6 @@ protected:
 private:
     friend class QCPBubbleSizeLegendItem;
     friend class TestBubbles;
-    void markLegendRowsDirty() const;
     void updateAutoSizeRange();
 
     QCP::PixelLength mMinimumDiameter { 4.0 };

@@ -5,7 +5,7 @@
 #include <QAbstractTextDocumentLayout>
 #include <QPalette>
 
-/*! \fn void QCPItemRichText::cornerRadiusChanged(double cornerRadius)
+/*! \fn void QCPItemRichText::cornerRadiusChanged(QCP::PixelLength cornerRadius)
 
   This signal is emitted when \ref cornerRadius changes, after the plot delivers its deferred
   signals.
@@ -28,14 +28,14 @@ QCPItemRichText::~QCPItemRichText() { }
 /*!
   Sets the radius of the rounded corners of the box.
 */
-void QCPItemRichText::setCornerRadius(double radius)
+void QCPItemRichText::setCornerRadius(QCP::PixelLength radius)
 {
     const QCPEmissionScope scope;
-    if (radius == mCornerRadius)
+    if (radius.px == mCornerRadius)
         return;
     update();
-    mCornerRadius = radius;
-    qcpEmit(this, mParentPlot, &QCPItemRichText::cornerRadiusChanged, mCornerRadius);
+    mCornerRadius = radius.px;
+    qcpEmit(this, mParentPlot, &QCPItemRichText::cornerRadiusChanged, this->cornerRadius());
 }
 
 void QCPItemRichText::setHtml(const QString& html)

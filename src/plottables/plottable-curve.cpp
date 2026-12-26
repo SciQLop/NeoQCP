@@ -217,6 +217,12 @@ QCPCurve::QCPCurve()
 
 QCPCurve::~QCPCurve() { }
 
+QString QCPCurve::componentDefaultName(int index) const
+{
+    Q_UNUSED(index);
+    return QStringLiteral("curve");
+}
+
 QCPCurveFeed QCPCurve::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
@@ -356,12 +362,32 @@ double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
     {
         qsizetype closest = dataCount();
         double result = pointDistance(pos, closest);
-        if (details)
+        if (details && result >= 0)
             details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return result;
     }
     else
         return -1;
+}
+
+std::optional<QCP::Data> QCPCurve::followedPoint(double key, int column, bool interpolating) const
+{
+    if (column != 0)
+        return std::nullopt;
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPCurve*>(this)->interface1D().get();
+    if (!data)
+        return std::nullopt;
+    const std::optional<qcp::detail::FollowedRows> rows
+        = qcp::detail::followedRows(*data, key, interpolating);
+    if (!rows)
+        return std::nullopt;
+    const auto pointAt = [data](qsizetype index)
+    { return QCP::Data { data->dataMainKey(index), data->dataMainValue(index) }; };
+    if (rows->previous == rows->next)
+        return pointAt(rows->previous);
+    const QCP::Data a = pointAt(rows->previous), b = pointAt(rows->next);
+    return QCP::Data { a.x + (b.x - a.x) * rows->fraction, a.y + (b.y - a.y) * rows->fraction };
 }
 
 /* inherits documentation from base class */
@@ -594,59 +620,76 @@ double QCPCurve::pointDistance(const QPointF& pixelPoint, qsizetype& closest) co
     if (component(0).lineStyle == lsNone && component(0).scatterStyle.isNone())
         return -1.0;
 
-    double minDistSqr = (std::numeric_limits<double>::max)();
-    const int count = int(rows.size());
-    QVector<QPointF> pixels(count);
-    if (mSystem && !keyAxisRaw())
-    {
-        // One batch map, not one transform per point (C-6): a user system may build its mapping on
-        // every ask, and a hit test is O(n) anyway.
-        QVector<QPointF> data(count);
-        for (int i = 0; i < count; ++i)
-        {
-            const QCPCurveData point = rows[i];
-            data[i] = QPointF(point.key, point.value);
-        }
-        mSystem->transform().map(std::span<const QPointF>(data), std::span<QPointF>(pixels));
-    }
-    else
-    {
-        for (int i = 0; i < count; ++i)
-        {
-            const QCPCurveData point = rows[i];
-            pixels[i] = coordsToPixels(point.key, point.value);
-        }
-    }
-    for (int i = 0; i < pixels.size(); ++i)
-    {
-        const QPointF& pixel = pixels.at(i);
-        if (!qIsFinite(pixel.x()) || !qIsFinite(pixel.y()))
-            continue;
-        const double currentDistSqr = QCPVector2D(pixel - pixelPoint).lengthSquared();
-        if (currentDistSqr < minDistSqr)
-        {
-            minDistSqr = currentDistSqr;
-            closest = i;
-        }
-    }
-
-    // The distance to a segment is usually smaller than the distance to its endpoints, which is
-    // what makes a click midway along a line hit the curve.
-    if (component(0).lineStyle != lsNone)
-    {
-        for (int i = 0; i + 1 < pixels.size(); ++i)
-        {
-            const QPointF& a = pixels.at(i);
-            const QPointF& b = pixels.at(i + 1);
-            if (!qIsFinite(a.x()) || !qIsFinite(a.y()) || !qIsFinite(b.x()) || !qIsFinite(b.y()))
-                continue;
-            const double currentDistSqr = QCPVector2D(pixelPoint).distanceSquaredToLine(a, b);
-            if (currentDistSqr < minDistSqr)
-                minDistSqr = currentDistSqr;
-        }
-    }
-
-    if (minDistSqr == (std::numeric_limits<double>::max)())
+    const qcp::NearestRow found = keyAxisRaw() ? nearestRow(pixelPoint) : nearestMappedRow(pixelPoint);
+    if (found.row < 0)
         return -1.0;
-    return qSqrt(minDistSqr);
+    closest = found.row;
+    return qSqrt(found.distanceSqr());
+}
+
+qcp::NearestRow QCPCurve::nearestRow(const QPointF& click) const
+{
+    const Rows rows = currentRows();
+    const auto toPixel = [this](double key, double value) { return coordsToPixels(key, value); };
+    const auto pixelOf = [&](qsizetype row)
+    {
+        const QCPCurveData point = rows[row];
+        return coordsToPixels(point.key, point.value);
+    };
+    const bool hasLine = component(0).lineStyle != lsNone;
+    return rowBoxes().nearest(click, toPixel, [&](qsizetype begin, qsizetype end, qcp::NearestRow& found)
+    {
+        QPointF pixel = pixelOf(begin);
+        for (qsizetype row = begin; row < end; ++row)
+        {
+            found.addRow(QCPVector2D(pixel - click).lengthSquared(), row);
+            if (row + 1 >= rows.size())
+                return;
+            const QPointF next = pixelOf(row + 1);
+            if (hasLine)
+                found.addLine(QCPVector2D(click).distanceSquaredToLine(pixel, next));
+            pixel = next;
+        }
+    });
+}
+
+const qcp::RowBoxes& QCPCurve::rowBoxes() const
+{
+    const quint64 revision = dependencyRevision();
+    if (!mRowBoxes || mRowBoxes->revision != revision)
+    {
+        const Rows rows = currentRows();
+        mRowBoxes = { revision, qcp::RowBoxes(rows.size(), [&](qsizetype row)
+        {
+            const QCPCurveData point = rows[row];
+            return QPointF(point.key, point.value);
+        }) };
+    }
+    return mRowBoxes->boxes;
+}
+
+// A user system may bend the axes, so a box of rows says nothing in pixels: every row is mapped, in one batch
+// (C-6), since the system may build its mapping on every ask.
+qcp::NearestRow QCPCurve::nearestMappedRow(const QPointF& click) const
+{
+    qcp::NearestRow found;
+    if (!mSystem)
+        return found;
+    const Rows rows = currentRows();
+    std::vector<QPointF> data, pixels(static_cast<std::size_t>(rows.size()));
+    data.reserve(pixels.size());
+    for (qsizetype row = 0; row < rows.size(); ++row)
+    {
+        const QCPCurveData point = rows[row];
+        data.emplace_back(point.key, point.value);
+    }
+    mSystem->transform().map(std::span<const QPointF>(data), std::span<QPointF>(pixels));
+    const bool hasLine = component(0).lineStyle != lsNone;
+    for (std::size_t row = 0; row < pixels.size(); ++row)
+    {
+        found.addRow(QCPVector2D(pixels[row] - click).lengthSquared(), static_cast<qsizetype>(row));
+        if (hasLine && row + 1 < pixels.size())
+            found.addLine(QCPVector2D(click).distanceSquaredToLine(pixels[row], pixels[row + 1]));
+    }
+    return found;
 }

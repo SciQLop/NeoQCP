@@ -34,7 +34,7 @@ What that means for your code:
 - `setBufferDevicePixelRatio()` still exists. The ratio also follows the screen on its own when the window moves.
 - The `NEOQCP_RHI_BACKEND` environment variable forces a backend: `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12`.
 
-Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`, `toPainter()`) keep their signatures and still draw with `QPainter`.
+Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`) take `QCPExportOptions` (see "Structs, durations and number formats" below); `toPainter()` keeps its arguments. They still draw with `QPainter`.
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
@@ -171,7 +171,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
 - **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
-- **A tracer can follow a graph component.** `QCPItemTracer::setGraph(graph, component)` and `setComponent(component)` follow one column; the tracer is inert when the graph or the component goes.
+- **A tracer can follow a graph component.** `QCPItemTracer::follow(target, component)` and `setComponent(component)` follow one column; the tracer is inert when the target or the component goes.
 
 {doc}`performance` explains the asynchronous points and what they mean for code that reads results right after `setData()`.
 
@@ -218,7 +218,7 @@ These patterns stop compiling:
 
 `qcpConnect` is gone.
 Take a handle while its object is alive: a handle made from a pointer the plot already deleted reads freed memory (2.x matched such a pointer by address, 3.0 cannot), so never build one in a `destroyed()` slot or from a pointer that may be stale.
-Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
+Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `follow()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
@@ -270,12 +270,13 @@ These patterns need a change:
 | `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoADataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
-| `tracer->setGraph(graph)` and `setLineGraph(graph, component)` | `tracer->setGraph(graph, component)`. `lineGraph()` is `graph()`. |
+| `tracer->setGraph(graph)`, `setGraphKey(key)`, `graph()`, `graphKey()` | `tracer->follow(target, component)`, `setKey(key)`, `target()`, `key()`. `target` may be a `QCPGraph`, a `QCPCurve` or a `QCPPolarGraph`. |
+| `tracer->setLineGraph(graph, component)` | `tracer->follow(graph, component)`. |
 | `graph->setComponentFillBetween(a, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, graph, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `graph->setComponentFillToGraph(a, other, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, other, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `QCPGraph::LineStyle` | The same names: `QCPGraph::lsLine` and the others compile as before. |
 | A graph that drew with `QCPGraph2::setScatterColorValues()` | `setColorValues()` and `setGradient()`. |
-| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. There is no replacement yet. |
+| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. A graph draws one marker where many points share a pixel, so it needs no limit. |
 
 Behaviour that changed:
 
@@ -380,7 +381,7 @@ Hold the source by `QPointer` instead, and build a fresh `QBindable` inside the 
 
 A few more things to know:
 
-- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's graph are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
+- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's target are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
 - **Deleting the plot from a `destroyed()` slot is safe.** NeoQCP delivers nothing through its own signals while the plot is being destroyed, and a plottable or an item is unlisted and un-parented before it is deleted, so a slot never sees half a plot and nothing is freed twice. Qt's own `QObject::destroyed` still arrives; a call into the dying plot from such a slot answers quietly and changes nothing, whether it adds or removes: a dying object neither takes nor is taken. The same holds for a part whose destructor has started (`isBeingDestroyed()`), against a live plot or a dying one.
 - **A late connect can miss one change.** NeoQCP queues a change signal only if something listens at that moment. A slot connected after the write, but before delivery, does not get that change. Read the property once when you connect.
 
@@ -440,6 +441,7 @@ Plot-wide settings:
 | Overriding `QCPPlottable::systemChanged()` (NeoQCP 3.0 preview) | override `systemDidChange()`: `systemChanged(QCPCoordinateSystem*)` is now the `system` property's signal |
 | `QCPGraph2`, `QCPMultiGraph`, `QCPGraph::data()` (NeoQCP 3.0 preview) | see "One graph" above |
 | `QCPPolarArea::removeGraph(graph)` | `plot.remove(graph)`: the plot owns polar graphs; the area no longer deletes them |
+| A ratio position on a polar area (`ptAxisRectRatio`, NeoQCP 3.0 preview): a fraction of the angle and of the radius | Fractions of the area's bounding rect. An item joins the area with `area->add<QCPItem...>()`; `text()`, `annotation()` and `arrow()` make the common ones |
 | `QCPPolarLegendItem`, `QCPPolarGraph::addToLegend`/`removeFromLegend` (polar overloads) | the plottable ones: a polar graph has a `QCPPlottableLegendItem` row |
 | `QCPCoordinateSystem::ratioTransform()`, `frameRatioTransform()` (NeoQCP 3.0 preview) | `QCPArea::ratioTransform()`: the ratio space belongs to the area |
 | `setRangeZoomFactor` on each radial axis | `QCPPolarArea::setRangeZoomFactor` (one factor for the area) |
@@ -457,9 +459,11 @@ Plot-wide settings:
 | `QCPLayoutElement::alignmentGroup()` (3.0 preview, one group per element) | `alignmentGroup(side)`: an element holds one group per side |
 | `QCPItemSpan`/`QCPItemRSpan` `setPen()`, `setSelectedPen()`, `pen()`, `selectedPen()` and the `pen`/`selectedPen` properties | nothing: a span never drew its pen. It has no pen, so `handle.setPen(...)` on a span handle no longer compiles. Use `setBorderPen()`/`setSelectedBorderPen()` for the edge lines and `setBrush()` for the band |
 | `QCPPlottable::keyPress(QKeyEvent*)`, the virtual a plottable consumed a key through | connect to `QCustomPlot::keyPress`, and call `event->accept()` to take the key; `QCPIntervals` does its own through its plot's signal |
+| `QCPIntervals::pixelOf()` returning a `QPointF` with sentinels before layout or without a key axis | returns `std::optional<QPointF>`, empty when it cannot know; `dataPixelPosition()` still returns a `QPointF` |
 | `QCPItem::createAnchor(const QString&, int anchorId)` and the items' `AnchorIndex` enums | `createAnchor(name, std::function<QCP::Position()>)`, lambda over the maths; an anchor is addressed by name |
 | `QCPItem::anchorPixelPosition(int)` | the function the anchor was created with; a consumer still asks the position that hangs off it `pixelPosition()` |
 | `QCPItem::dataExtent()` | `dataRect()`; a subclass overrides the protected `indexExtent()` |
+| `QCPItemAxisTag::setFormat(const QString&)` (NeoQCP 3.0 preview) | `setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false })`: one typed format that keeps the beautiful powers and multiplication cross |
 | `QCPAxisRect::setupFullAxesBox(bool)` | `setFrame()`: four visible axes, the top and right ones taking the bottom and left ones' range, scale, ticker and format, without tick labels, and linked to them. The ranges are linked whatever the call, where `setupFullAxesBox()` left them apart. `setFrame({ .ticks = false, .grid = false })` draws a bare frame: a frame around axes whose ticks you turned off is `setFrame({ .ticks = false })`. A `ticks` field left at `true` leaves the axes as they are; `false` calls `setTicks(false)` on all four, which stops the ticks and their labels being drawn (the `tickLabels()` property still reads true) |
 | Overriding `QCPItem::mousePressEvent(QMouseEvent*, ...)`, `mouseMoveEvent`, `mouseReleaseEvent`, `mouseDoubleClickEvent` | the same four taking a `QCPMouseEvent*`; the `QMouseEvent` ones are `final` |
 | The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
@@ -490,6 +494,10 @@ The enums NeoQCP added are `enum class`, so their values carry the enum name and
 | `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
 | `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
 
+In Python the members named `None` are `None_`: `None` is a keyword, so shiboken renames them. That is
+`QCPIntervals.HitPart.None_`, `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`,
+`QCPItemSpan.HitPart.None_` and `QCPItemRSpan.HitPart.None_`.
+
 ## Rows are `qsizetype`
 
 Row indices, counts of points and hit details are `qsizetype`, so selections and clicks work past
@@ -499,8 +507,10 @@ Row indices, counts of points and hit details are `qsizetype`, so selections and
 |---|---|
 | `QCPDataRange` constructors, getters, setters and `adjusted()` take and return `int` | `qsizetype` |
 | `QCPDataSelection::dataPointCount()`, `dataRangeCount()`, `dataRange()`, `contains()` use `int` | `qsizetype` |
-| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `qsizetype dataIndex` |
-| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `qsizetype* dataIndex` |
+| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `(const QCPHandle<QCPPlottable>&, QCPDataPoint point, QMouseEvent*)` |
+| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `QCPDataPoint* point` |
+| `QCustomPlot::itemClick/itemDoubleClick(QCPItem*, event)`, `axisClick/axisDoubleClick(QCPAxis*, ...)`, `legendClick/legendDoubleClick(QCPLegend*, QCPLegendItem*, event)` | the first objects are `QCPHandle` handles; the legend item is a `QCPHandle<QCPLegendItem>`, empty on the legend frame |
+| `QCPPlottable *plottable` from a click signal, then `plottable->...` | still works through the handle, and a queued slot sees a deleted object as an empty handle |
 | Graph hit details store `dataIndex` as `int` | `qlonglong` (read with `toLongLong()` or `qcp::hitDataIndex()`) |
 
 
@@ -721,13 +731,17 @@ The fluent item position setters (`setStart()`, `setEnd()`, `setTopLeft()`, `set
 | `item->end->setCoords(4, 1.6)` (plot coordinates) | `item->end->set(QCP::Data { 4, 1.6 })` |
 | `position->setType(QCPItemPosition::ptAbsolute); position->setCoords(x, y)` | `position->set(QCP::Pixels { x, y })` |
 | `position->setType(QCPItemPosition::ptAxisRectRatio); position->setCoords(x, y)` | `position->set(QCP::AxisRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptViewportRatio); position->setCoords(x, y)` | `position->set(QCP::ViewportRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptAxisRectAbsolute); position->setCoords(dx, dy)` | `position->set(QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { dx, dy })` |
+| `position->setCoords(QPointF(x, y))` | `position->set(QCP::Data { x, y })` or the space's typed value |
+| `position->setPixelPosition(QPointF(x, y))` | `position->setPixelPosition(QCP::Pixels { x, y })` |
 | `setStart(1, 2)` on an item handle | `setStart(QCP::Data { 1, 2 })` |
 | a position anchored to an anchor plus an offset | `position->set(anchor + QCP::PixelOffset { dx, dy })` |
 | `QCPAxisRect::zoomAt(QPointF, double)` | `zoomAt(QCP::Pixels { x, y }, factor)` |
 | `QCPAxisRect::panByPixels(QPointF)` | `panByPixels(QCP::PixelOffset { dx, dy })` |
 | `QCPAxisRect::addInset(QRectF(x, y, width, height))` | `addInset(QCP::AxisRatio { x, y }, QCP::AxisRatio { x + width, y + height })` |
 
-`ptViewportRatio` and `ptAxisRectAbsolute` positions, single-axis anchored positions and type-preserving `setPixelPosition()` have no `QCP::Position` form yet: their `setCoords()` and `setPixelPosition()` remain.
+`setCoords(double key, double value)` stays on the position and its handle for the two cases one `QCP::Position` cannot name: a mixed pair chosen with `setTypeX/Y()` and a one-sided anchor chosen with `setParentAnchorX/Y()`. Every other position goes through `set()`. `setPixelPosition(QCP::Pixels { x, y })` stays because it keeps the position's space and type while moving it to that pixel.
 
 ## A position can carry a pixel offset
 
@@ -825,7 +839,7 @@ given to the constructor (a handle from `add<QCPLaneLayout>()`) is the one it ke
 added to another plot gets that plot's layout (the old one stays behind with its plot).
 
 A taken plottable or item lets go of every other object of the plot it left. Error bars drop their data
-plottable, a fill between two graphs drops both lines, a tracer drops its graph, and a zoom indicator
+plottable, a fill between two graphs drops both lines, a tracer drops its target, and a zoom indicator
 drops its inset. Added to another plot, each draws nothing until you give it objects of that plot.
 The objects that stay behind let go too: error bars whose data plottable is taken drop it, as a tracer
 drops a taken graph. A fill whose line is taken keeps the link and draws nothing while the line is
@@ -833,3 +847,75 @@ elsewhere.
 
 A plottable built outside a plot keeps one pipeline job, the newest: calling `setData` several times before
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.
+
+An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that follows a value on any `QCPAxis` (a colour scale axis too; polar axes are not `QCPAxis`), covers the tick labels, hides out of range or where the axis gives no finite pixel, and asks for no margin. It replaces the hand-wired tracer, arrow and text of `examples/axis-tags`; the example keeps working.
+
+An intervals timeline has the other plottables' data calls now: `addData(columns)`, `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)` and `clearData()`, also on its feed. A row belongs to a key range by its start; `addData()` throws `std::invalid_argument` on invalid columns and leaves the data as it was. Without `ids`, rows are numbered from 0 on `setData()` and after the greatest id present on `addData()`; an id already in the timeline is reported as misuse and changes nothing. Selection and a running drag follow rows by their id; removing a row a drag moves ends the drag without `intervalsEdited`.
+
+An intervals plottable works on a vertical key axis too: bars run up, lanes stand side by side, and labels, lane names, clicks, drags and the arrow keys follow the axis. Its `setKeyAxis()`/`setValueAxis()` pair selects the orientation.
+
+## Pixel lengths
+
+A pixel distance is a `QCP::PixelLength` (`8_px`, or `QCP::PixelLength { 8 }`). Python accepts a plain number
+and returns a `QCP::PixelLength`.
+
+| 2.x code | What to write |
+|---|---|
+| `ax->setTickLength(inside, outside)` / `setSubTickLength(inside, outside)` | `ax->setTickLengthIn(QCP::PixelLength { inside }); ax->setTickLengthOut(QCP::PixelLength { outside });` (and `setSubTickLengthIn/Out`) |
+| `ax->setTickLengthIn(n)`, `setTickLengthOut(n)`, `setSubTickLengthIn/Out(n)` | `QCP::PixelLength { n }`, or `5_px` for a constant |
+| `ax->setTickLabelPadding(n)`, `setLabelPadding(n)`, `setPadding(n)`, `setOffset(n)` | the same calls with `QCP::PixelLength` |
+| `grid->setRowSpacing(n)`, `setColumnSpacing(n)` | `QCP::PixelLength` |
+| `legend->setIconSize(w, h)` | `setIconSize(QSize(w, h))` |
+| `legend->setIconTextPadding(n)`, `QCPColorScale::setBarWidth(n)` | `QCP::PixelLength` |
+| `plot->setSelectionTolerance(n)` | `QCP::PixelLength` |
+| `element->setMinimumSize(w, h)`, `setMaximumSize(w, h)` | `setMinimumSize(QSize(w, h))` / `setMaximumSize(QSize(w, h))` |
+| `QCPScatterStyle(shape, size)` and `setSize(size)` | `QCP::PixelLength` for the size (likewise every colour and pen constructor) |
+| `QCPItemTracer::setSize(size)` | `QCP::PixelLength` |
+| `QCPLineEnding(style, width, length, inverted)` and `setWidth`/`setLength` | `QCP::PixelLength` for width and length |
+| `QCPItemBracket::setLength(n)` | `QCP::PixelLength` |
+| `QCPErrorBars::setWhiskerWidth(n)` / `setSymbolGap(n)` | `QCP::PixelLength` |
+| `QCPBars::setStackingGap(n)` | `QCP::PixelLength` |
+| `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
+| `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
+| `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidth = QCP::PixelLength { cap } })` |
+
+## Angles and widths
+
+Angles are a `QCP::Degrees` (`45_deg`, or `QCP::Degrees { 45 }`); widths and spacings are a `QCP::Length`
+(a plain number in axis units, a `QCP::PixelLength`, or a `QCP::RatioLength`). Python accepts plain numbers.
+
+| 2.x code | What to write |
+|---|---|
+| `axis->setTickLabelRotation(45)` | `axis->setTickLabelRotation(45_deg)` |
+| `text->setRotation(30)` | `text->setRotation(30_deg)` |
+| `polarAxis->setAngle(45)` | `polarAxis->setAngle(45_deg)` |
+| `QCPConnector::elbow(-90, 180)` / `curve(90, 0)` / `arms(-90, 30_px, 0, 30_px)` / `bracket(0.3, 180)` | wrap the angle arguments in `QCP::Degrees` (`-90_deg`, `180_deg`, …) |
+| `style.rotationDegrees` | `style.rotation` (`QCP::Degrees`) |
+| `bars->setWidthType(QCPBars::wtPlotCoords); bars->setWidth(0.75)` | `bars->setWidth(0.75)` |
+| `bars->setWidthType(QCPBars::wtAbsolute); bars->setWidth(8)` | `bars->setWidth(8_px)` |
+| `bars->setWidthType(QCPBars::wtAxisRectRatio); bars->setWidth(0.1)` | `bars->setWidth(QCP::RatioLength { 0.1 })` |
+| `financial->setWidthType(QCPFinancial::wtPlotCoords); financial->setWidth(0.5)` | `financial->setWidth(0.5)` |
+| `financial->setWidthType(QCPFinancial::wtAbsolute)` / `wtAxisRectRatio` | the same `QCP::PixelLength` / `QCP::RatioLength` forms |
+| `group->setSpacingType(QCPBarsGroup::stAbsolute); group->setSpacing(4)` | `group->setSpacing(4_px)` |
+| `group->setSpacingType(QCPBarsGroup::stPlotCoords)` / `stAxisRectRatio` | `group->setSpacing(0.1)` / `setSpacing(QCP::RatioLength { 0.1 })` |
+| `QCPBars::widthType()`, `QCPFinancial::widthType()`, `QCPBarsGroup::spacingType()` | gone: `width()` and `spacing()` return `QCP::Length` |
+
+## Structs, durations and number formats
+
+Exports take a `QCPExportOptions` struct; per-row additions take the row's data struct; delays take
+`std::chrono::milliseconds`; axis number formats take `QCP::NumberFormat`.
+
+| 2.x code | What to write |
+|---|---|
+| `plot.toPixmap(width, height, scale)` | `plot.toPixmap(QCPExportOptions { .size = QSize(width, height), .scale = scale })` |
+| `plot.savePng(path, width, height, scale, quality, resolution, unit)` | `plot.savePng(path, QCPExportOptions { .size = QSize(width, height), .scale = scale, .quality = quality, .resolution = resolution, .resolutionUnit = unit })` |
+| `saveJpg`, `saveBmp`, `savePdf`, `saveRastered` extra arguments | the matching `QCPExportOptions` fields (`.exportPen`, `.pdfCreator`, `.pdfTitle` for PDF) |
+| `graph->setComponentFill(owner, value, brush)` | `graph->setComponentFill({ .owner = owner, .target = value, .brush = brush })` |
+| `financial->addData(key, open, high, low, close)` | `financial->addData(QCPFinancialData { .key = key, .open = open, .high = high, .low = low, .close = close })` |
+| `box->addData(key, min, q1, median, q3, max, outliers)` | `box->addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` |
+| `setBusyShowDelayMs(ms)`, `setBusyHideDelayMs(ms)`, `resetBusyShowDelayMs()`, `effectiveBusyShowDelayMs()` | `setBusyShowDelay(ms)`, `setBusyHideDelay(ms)`, `resetBusyShowDelay()`, `effectiveBusyShowDelay()` taking/returning `std::chrono::milliseconds` (`200ms`) |
+| `QCPTheme::setBusyShowDelayMs`, `busyShowDelayMs` and the hide twins | `setBusyShowDelay`, `busyShowDelay` and the hide twins (`std::chrono::milliseconds`) |
+| `plot->setDataSwapDebounceMs(ms)`, `setDataSwapMaxWaitMs(ms)`, `dataSwapDebounceMs()`, `dataSwapMaxWaitMs()` | `setDataSwapDebounce(ms)`, `setDataSwapMaxWait(ms)`, `dataSwapDebounce()`, `dataSwapMaxWait()` (`std::chrono::milliseconds`; the changed signals lose the `Ms`) |
+| `axis->setNumberFormat(QStringLiteral("eb"))` | `axis->setNumberFormat(QCP::NumberFormat { 'e', true, false })` (fields: format letter, beautiful powers, multiplication cross) |
+| `axis->setNumberFormat(QStringLiteral("g"))` (also `"e"`, `"f"`) | `axis->setNumberFormat(QCP::NumberFormat { .format = 'g', .beautiful = false })` (same for `'e'`, `'f'`: a bare letter has no beautified powers; the struct's default `{ 'g', true, false }` is the axis' default, `"gb"`) |
+| Python `axis.setNumberFormat("g")` (also `"e"`, `"f"`) | `axis.setNumberFormat(QCP.NumberFormat(format="g", beautiful=False))` (same for `"e"`, `"f"`; `QCP.NumberFormat(format="g")` is the axis' default, `"gb"`) |

@@ -1,4 +1,5 @@
 #include "snippets.h"
+#include "items/item-text.h"
 
 #include <cmath>
 #include <numbers>
@@ -30,6 +31,19 @@ DOC_SNIPPET(polar_basic, 600, 420)
     // [/polar_basic]
 }
 
+DOC_CODE(polar_items)
+{
+    // [polar_items]
+    auto area = customPlot->add<QCPPolarArea>(1, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1.05);
+    auto label = area->text(QCP::Data { 45.0, 0.7 }, "marker");
+    auto marker = area->add<QCPItemEllipse>();
+    marker->topLeft->set(QCP::Data { 40.0, 0.65 });
+    marker->bottomRight->set(QCP::Data { 50.0, 0.75 });
+    // [/polar_items]
+}
+
 DOC_SNIPPET(polar_radians, 600, 420)
 {
     // [polar_radians]
@@ -39,7 +53,7 @@ DOC_SNIPPET(polar_radians, 600, 420)
     auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
     ticker->setTickCount(8);
     auto angleAxis = area->angularAxis();
-    angleAxis->setAngle(0);                  // 0 on the right ...
+    angleAxis->setAngle(QCP::Degrees { 0 });                  // 0 on the right ...
     angleAxis->setRangeReversed(true);       // ... and counter-clockwise, as in mathematics
     angleAxis->setTicker(ticker);
     angleAxis->setRange(0, 2 * std::numbers::pi);

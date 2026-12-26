@@ -45,7 +45,7 @@ Its constructor swaps them if they come in the wrong order.
 Fonts and colours have their own setters: `setLabelFont()`, `setLabelColor()`, `setTickLabelFont()`, `setTickLabelColor()`.
 {doc}`styling` covers pens, fonts and themes.
 
-Three paddings control the space around the axis, in pixels:
+Three paddings control the space around the axis, in pixels. Their setters take a `QCP::PixelLength` (`5_px` or `QCP::PixelLength { 5 }`):
 
 - `setTickLabelPadding()`: between the tick marks and the tick labels.
 - `setLabelPadding()`: between the tick labels and the label.
@@ -53,11 +53,11 @@ Three paddings control the space around the axis, in pixels:
 
 Tick marks and tick labels have their own switches:
 
-- `setTicks(false)` hides the tick marks and their labels. To keep the labels without marks, use `setTickLength(0, 0)`.
+- `setTicks(false)` hides the tick marks and their labels. To keep the labels without marks, use `setTickLengthIn(0_px)` and `setTickLengthOut(0_px)`.
 - `setTickLabels(false)` hides the tick labels.
 - `setSubTicks(false)` hides the small ticks between the labelled ones.
-- `setTickLength(inside, outside)` and `setSubTickLength(inside, outside)` set their lengths.
-- `setTickLabelRotation(degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
+- `setTickLengthIn()`/`setTickLengthOut()` and `setSubTickLengthIn()`/`setSubTickLengthOut()` set their lengths in `QCP::PixelLength`.
+- `setTickLabelRotation(QCP::Degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
 
 ## The range follows the data
 
@@ -196,16 +196,17 @@ All tickers share three settings:
 ## Number formats
 
 Numeric tick labels follow `setNumberFormat()` and `setNumberPrecision()`.
-The format code has one to three characters:
+`setNumberFormat()` takes a `QCP::NumberFormat`:
 
-1. The first is a `QString::number()` format: `f` fixed, `e` scientific, `g` whichever is shorter.
-2. A second `b` ("beautiful") writes exponents as 5·10³ instead of 5e+03. It works with `e` and `g` only.
-3. A third `c` uses a cross (×) for the multiplication, `d` a dot (·). The dot is the default.
+- `format`: the `QString::number()` format letter: `f` fixed, `e` scientific, `g` whichever is shorter.
+- `beautiful`: writes exponents as 5·10³ instead of 5e+03. It works with `e` and `g` only.
+- `multiplyCross`: uses a cross (×) for the multiplication instead of a dot (·).
 
-The default format is `gb`.
+The default is `QCP::NumberFormat { 'g', true, false }`.
+A bare old-style format letter is explicit: `setNumberFormat("g")` is `QCP::NumberFormat { .format = 'g', .beautiful = false }`, the same for `'e'` and `'f'` (in Python, `QCP.NumberFormat(format="g", beautiful=False)`).
 The precision is the number of significant digits for `g`, and the number of decimals for `f` and `e`. The default is 6.
 
-On a logarithmic axis, `setNumberFormat("eb")` with `setNumberPrecision(0)` gives clean powers: 10³ rather than 1·10³.
+On a logarithmic axis, `setNumberFormat(QCP::NumberFormat { 'e', true, false })` with `setNumberPrecision(0)` gives clean powers: 10³ rather than 1·10³.
 
 Tick labels are always plain text. They do not go through the LaTeX typesetter.
 

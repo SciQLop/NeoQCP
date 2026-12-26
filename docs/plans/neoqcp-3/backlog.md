@@ -21,19 +21,19 @@ say otherwise.
 | a1 | 5a | Data-space hit test maps every row per click/hover | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a2 | 5a | No dense error band on a user system | limit → [limits.md#coordinate-systems](../../limits.md#coordinate-systems) | coordinate-systems.md |
 | a3 | 5a | Cartesian fill to zero on negative log range uses the far bound (B1) | stale | `plottables/plottable-graph.cpp` |
-| a4 | 5a | Tracer cannot follow a curve or a polar graph | limit → [limits.md#items](../../limits.md#items) | items.md |
+| a4 | 5a | Tracer cannot follow a curve or a polar graph | **fixed** 09fe246c | `QCPItemTracer::follow()` |
 | a5 | 5a | Qt QThreadPool noise in TSan runs | dev note | - |
 | a6 | 4j | No culling/decimation on a user system | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a7 | 4j | Bracket decorator draws nothing on a user system | fixed ca11384 | `selectiondecorator-bracket.cpp` |
-| a8 | 4j | Tracer on a polar graph | limit → [limits.md#items](../../limits.md#items) | items.md |
-| a9 | 4j | `area->add<Item>()` missing | project 4 | additive API, J-8 |
+| a8 | 4j | Tracer on a polar graph | **fixed** 09fe246c | `QCPItemTracer::follow()` |
+| a9 | 4j | `area->add<Item>()` missing | **fixed** efc825ea | `polar/polar-area.h` |
 | a10 | 4j | Position whose frame went away is inert without a report | stale | `drawable.cpp` |
 | a11 | 4j | Curve colour scale does not follow the rect on a user system | stale | `plottables/plottable-colormapped.cpp` |
 | a12 | 4j | `QCPDrawn_*` A/B rows bimodal under Xvfb | dev note | - |
-| a13 | 4h | `QCPPolarArea::add<T>` lacks the friendly static_assert, builds before refusing, needs a polar ctor | project 4 | `construct.h` |
+| a13 | 4h | `QCPPolarArea::add<T>` lacks the friendly static_assert, builds before refusing, needs a polar ctor | **fixed** f51d2279 | `construct.h` |
 | a14 | 4h | `QCPDrawnCore::hitTest` has no box cull for non-cartesian frames | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a15 | 4g | `QCPMultiGraph` requires `capColourScale` | stale | `plottables/plottable-graph.h` |
-| a16 | 4g | Polar rubber-band selects through the disc; rescaleAxes moves polar radial axes | limit → [limits.md#polar-plots](../../limits.md#polar-plots) | polar.md |
+| a16 | 4g | Polar rubber-band selects through the disc; rescaleAxes moves polar radial axes | selection: stale, the band asks each row's pixel; axes: limit → [limits.md#polar-plots](../../limits.md#polar-plots) | polar.md |
 | a17 | 4g | Listener connected+disconnected within one setter takes the direct path | dev note | `axis/axis-base.cpp` |
 | a18 | 4g | `defersEmissions()` O(systems of the area) | dev note | `layoutelements/area.cpp` |
 | a19 | 4g | Item position resolved outside drawing needs the `report` flag | dev note | `painting/draw-commands.h` |
@@ -47,7 +47,7 @@ say otherwise.
 | a27 | 4e | Per-item replay overhead | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a28 | 4e | Span edge in pixels / on an anchor re-records every frame | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a29 | 4e | `QCPLineEnding::draw` builds a QPainterPath per call | dev note | - |
-| a30 | 4e | Unclipped tracer crosshair spans the axis rect, not the widget | limit → [limits.md#items](../../limits.md#items) | items.md |
+| a30 | 4e | Unclipped tracer crosshair spans the axis rect, not the widget | **fixed** 5d1c9610 | `items/item-tracer.cpp` |
 | a31 | 4e | Rect/ellipse keep a positions-based `dataExtent` | dev note | `items/item-rect.cpp` |
 | a32 | 4e | Layer index pads an error-bar command by its pen only | fixed 45dfc64 | `drawable.cpp`, `plottables/plottable-errorbar.cpp` |
 | a33 | 4e | Two-colour OHLC strokes grouped per colour | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
@@ -62,11 +62,11 @@ say otherwise.
 | a42 | 4c | Colour-map legend icon stretches to the icon rect | gone: the icon is the gradient | colormaps.md |
 | a43 | 4c | Export reference compare skips outer row/column | dev note | - |
 | a44 | 4c | Zero-height histogram bin draws no base hairline | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
-| a45 | 4c | Step histogram legend icon is a box, not a line | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
+| a45 | 4c | Step histogram legend icon is a box, not a line | **fixed** 1bd1511e | `plottable-histogram.cpp` |
 | a46 | 4c | Curve given data of another size keeps colour values: bar shown, curve uncoloured | fixed d9192c5, 3596de6 | `plottables/plottable-curve.cpp` |
 | a47 | 4c | Moving a plottable to another rect's axes keeps the old rect's scale | fixed 61640ed, ce2817b, 7e6edd6 | `plottables/plottable-colormapped.cpp` |
 | a48 | 4c | 1000-text zoom 5 % slower on llvmpipe | dev note | - |
-| a49 | 5b | Handle hash changes when its object dies | limit → [limits.md#api-reference](../../limits.md#api-reference) | api.md |
+| a49 | 5b | Handle hash changes when its object dies | stale | `handle.h` |
 | a50 | 5b | `Q_FUNC_INFO` strings show the handle type | dev note | - |
 | a51 | 5b | `QCPArea::allAxesRaw()` new protected virtual | limit → [limits.md#coordinate-systems](../../limits.md#coordinate-systems) | coordinate-systems.md |
 | a52 | 5b | Graph family still raw | stale | `core.h` |
@@ -79,33 +79,33 @@ say otherwise.
 | a59 | 4b | No test that marker colours reach the GPU | dev note | - |
 | a60 | 4b | Error-bar caps lopsided on a log key axis | limit → [limits.md#line-and-scatter-graphs](../../limits.md#line-and-scatter-graphs) | graphs.md |
 | a61 | 4b | Gap inside a filled curve puts a NaN vertex in the fill polygon | fixed d0a4a10 | `plottables/plottable-curve.cpp` |
-| a62 | 4b | Clicking near a curve maps every point | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a62 | 4b | Clicking near a curve maps every point | fixed (speed) | speed-rulings.md |
 | a63 | 4b | 1M multigraph zoom 0.69 ms vs 0.61 limit | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
-| a64 | 4b | Big graph blank edges during a pan until the 150 ms settle | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a64 | 4b | Big graph blank edges during a pan until the 150 ms settle | fixed (speed) | speed-rulings.md |
 | a65 | 4b | Data sources still carry the old pixel line API | stale | - |
 | a66 | 5e | No `BINDABLE` storage | limit → [limits.md#api-reference](../../limits.md#api-reference) | api.md |
 | a67 | 5e | Stretch-factor bursts on legend add/remove | fixed 8b0ce9e | `layout.cpp` |
 | a68 | 5e | Layout-sensitive bench rows | dev note | - |
 | a69 | 5e | A setter's scope costs something when nothing listens | dev note | - |
 | a70 | 5e | No bench row adds/removes plottables or touches legend/theme | dev note | - |
-| a71 | 5e | `QCPHitAction` not registered | project 4 | `core.h` |
-| a72 | 5d | Financial/error-bar legend icons assume a plain fit transform | limit → [limits.md#export](../../limits.md#export) | export.md |
+| a71 | 5e | `QCPHitAction` not registered | stale | an enum class needs no registration in Qt 6; nothing carries it in a signal |
+| a72 | 5d | Financial/error-bar legend icons assume a plain fit transform | **fixed** 992040a2 | icons recorded in ratios of their box |
 | a73 | 5d | Mixed line widths on HiDPI without the GPU | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a74 | 5d | 19 tests assume device ratio 1 | dev note | - |
 | a75 | 5d | `QCPAlignmentGroup.png` rendered with workspace fonts | dev note | - |
-| a76 | 5c | Pan on a log key axis re-records the graph | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
-| a77 | 5c | "User set a decorator" is a heuristic | limit → [limits.md#styling](../../limits.md#styling) | styling.md |
-| a78 | 5c | `QCPGraphComponent` shared with the curve (name) | project 4 | rename |
+| a76 | 5c | Pan on a log key axis re-records the graph | fixed (speed) | speed-rulings.md |
+| a77 | 5c | "User set a decorator" is a heuristic | **fixed** 54308adb | `isStyled()` |
+| a78 | 5c | `QCPGraphComponent` shared with the curve (name) | **fixed** 356dd000 | `QCPLineComponent` |
 | a79 | 5c | MSVC has not seen the component struct order | stale | - |
 | a80 | 5c | Removing the points of a NaN key removes nothing, unreported | fixed 3d38d44 | `plottables/plottable-graph.cpp` |
 | a81 | 5c | Remove-data bench rows time the busy clone | dev note | - |
-| a82 | 5c | Default component name comparison heuristic | limit → [limits.md#line-and-scatter-graphs](../../limits.md#line-and-scatter-graphs) | graphs.md |
+| a82 | 5c | Default component name comparison heuristic | **fixed** 92a5d5a7 | `plottable-line.h` |
 | a83 | 5c | `setBrush` replaces fills to a constant or between columns | fixed bbd6a3c | `plottables/plottable-graph.cpp` |
-| a84 | 5c | No `QCPGraph::scatterStyle()` getter | project 4 | API shape |
-| a85 | 5c | Selected error bars use the selected pen for all bars | limit → [limits.md#line-and-scatter-graphs](../../limits.md#line-and-scatter-graphs) | graphs.md |
-| a86 | 5c | `setScatterMaxPoints` removed; scatter-only 1M+ unchecked | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a84 | 5c | No `QCPGraph::scatterStyle()` getter | stale | `QCPLine::scatterStyle()`, for graphs and curves |
+| a85 | 5c | Selected error bars use the selected pen for all bars | **fixed** cf4e0867 | `plottable-graph.cpp` |
+| a86 | 5c | `setScatterMaxPoints` removed; scatter-only 1M+ unchecked | fixed (speed) | speed-rulings.md |
 | a87 | 5c | Out-of-date architecture pages | fixed bef9d99 | `docs/architecture/` |
-| a88 | 5c | Names kept from the rename (TestMultiGraph, test-multigraph dir, ...) | project 4 | rename |
+| a88 | 5c | Names kept from the rename (TestMultiGraph, test-multigraph dir, ...) | **fixed** 356dd000 | `tests/auto/` |
 
 ## Milestones 1 to 4a (rulings files)
 
@@ -139,7 +139,7 @@ say otherwise.
 | b26 | M1 T6b | intervals inert test asserts gMisuses>=1 | dev note | `test-ownership.cpp` |
 | b27 | M1 T6b | mid-drag tests check gestureActive() only after release | dev note | `test-ownership.cpp` |
 | b28 | M1 T6b | deleteTracedGraph does not check selectTest == -1 | dev note | `test-ownership.cpp` |
-| b29 | M1 T6b | pixelOf returns x=0 / y=-1 without axis or layout, undocumented | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
+| b29 | M1 T6b | pixelOf returns x=0 / y=-1 without axis or layout, undocumented | **fixed** 84c9e551 | `pixelOf()` is optional |
 | b30 | M1 T6b | misuse messages name the guard (Q_FUNC_INFO), not the public method | dev note: message text names the failing call | `misuse.h` |
 | b31 | M1 T7 | colour scale detects teardown via "axis rect has no axes" | dev note | `layoutelement-colorscale.cpp` |
 | b32 | M1 T7 | setSelectionRect unguarded during teardown | dev note | `core.cpp` |
@@ -155,7 +155,7 @@ say otherwise.
 | b42 | M2 | duplicate include in test-repaint.cpp | stale | - |
 | b43 | M2 | QCPAxisRect null-plot guard in markLayoutAppearanceDirty untested | stale | `layoutelement-axisrect.cpp` |
 | b44 | M2 | tracer on another layer than its graph shows old position | stale | `item-tracer.cpp` |
-| b45 | M2 | item ops repeat a setPen already in QCPItemOps | project 4 | ops surface cleanup |
+| b45 | M2 | item ops repeat a setPen already in QCPItemOps | **fixed** 9ec8a3b7 | `items/item.h` |
 | b46 | M2 | graph2 scatter-colour handle test checks pixels only | stale | - |
 | b47 | M2 | polar add<T> rollback untested | dev note | `polar-area.h` |
 | b48 | M2 | three of four remove() routing tests pin the contract only | dev note | - |
@@ -191,7 +191,7 @@ say otherwise.
 | b78 | M3 | src/ size sweep stopped at -214 lines | dev note | - |
 | b79 | M3 | QCPAxis_SetRange10k crept 1.2 -> 1.5 ms | dev note | - |
 | b80 | M3 | port Graph2/Multigraph/ColorMap2/Histogram2D to drawing API, fold QCPDrawn | stale | `plottable-colormap2.cpp` |
-| b81 | M3 | strong-type inventory (raw double/int/QPointF/QString) | project 4 | `strong-type-candidates.md` |
+| b81 | M3 | strong-type inventory (raw double/int/QPointF/QString) | **fixed** ff99b0d3..b333dbe2 | `api-cleanup-rulings.md` |
 | b82 | M3 | bar stack staleness check O(N^2) in depth | dev note | - |
 | b83 | M3 fmt | R1, R7, R2 done | stale | - |
 | b84 | M3 fmt | R3 typed batch commands to decide | stale | `milestone-4b-rulings.md` |
@@ -214,7 +214,7 @@ say otherwise.
 | f3 | 5f probe | Unity build: `unitBoxPixels` defined twice in one chunk | fixed 589886e, 06b416f | `plottables/plottable-errorbar.cpp` |
 | f4 | 5f | No unity build in CI: a duplicate-helper clash can come back unnoticed | dev note | CI workflow |
 | f5 | 5f | Old data containers' `remove*` on a NaN key do nothing, unreported (2.x) | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | `datacontainer.h` |
-| f6 | 5f | Rotated radial tick label: the click box is the upright bounding box, empty corners hit | limit → [limits.md#polar-plots](../../limits.md#polar-plots) | `polar/radialaxis.cpp` |
+| f6 | 5f | Rotated radial tick label: the click box is the upright bounding box, empty corners hit | **fixed** ac7a5302 | `polar/radialaxis.cpp` |
 | f7 | 5f | Error-bar hit test builds the backbone and whisker list per bar on every click | dev note | `plottables/plottable-errorbar.cpp` |
 | f8 | 5f | Curve fill records one polygon per NaN run (GPU: one raster per run) | dev note | `plottables/plottable-curve.cpp` |
 | f9 | 5f | Bracket user-system test checks strokes near the skewed ends only, not their absence elsewhere | dev note | `tests/auto/` |

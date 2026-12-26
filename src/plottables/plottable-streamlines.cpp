@@ -418,27 +418,3 @@ void QCPStreamlines::drawLegendIcon(QCPDrawContext& icon) const
     icon.line(head[0], head[1], mPen);
     icon.line(head[0], head[2], mPen);
 }
-
-#include "../datasource/soa-datasource-2d.h"
-
-template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
-void QCPStreamlines::setData(const X& x, const Y& y, const U& u, const V& v)
-{
-    std::vector<double> xs = qcp::toDoubles(x);
-    std::vector<double> ys = qcp::toDoubles(y);
-    std::vector<double> us = qcp::toDoubles(u);
-    std::vector<double> vs = qcp::toDoubles(v);
-    if (xs.empty() || ys.empty() || us.size() != xs.size() * ys.size()
-        || vs.size() != xs.size() * ys.size())
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "u and v need one value per grid point: x.size() * y.size()");
-        return;
-    }
-    auto uSource = std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
-                                                       std::vector<double>>>(
-        xs, ys, us);
-    auto vSource = std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
-                                                       std::vector<double>>>(
-        xs, ys, vs);
-    setDataSource(std::move(uSource), std::move(vSource));
-}

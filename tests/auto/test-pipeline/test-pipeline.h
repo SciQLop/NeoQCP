@@ -295,8 +295,8 @@ private slots:
     void graphThinningFollowsTheScaleWindow();
     void stepCentreOnASymlogAxis();
     void stepCentreOnANegativeLogAxis();
-    void aPanDrawsTheNewPartOnceItSettles_data();
-    void aPanDrawsTheNewPartOnceItSettles();
+    void aPanShowsTheNewPartAtOnce_data();
+    void aPanShowsTheNewPartAtOnce();
     void aResizeWithANewRangeDrawsTheWholeView_data();
     void aResizeWithANewRangeDrawsTheWholeView();
     void aFreshFrameNeedsNoSettle_data();

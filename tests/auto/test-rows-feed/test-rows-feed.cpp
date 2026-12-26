@@ -81,13 +81,13 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
     QTest::newRow("candles") << Rows([] {
         return rowsAfter<QCPFinancial>([](const QCPFinancialFeed& feed) {
             feed.setData(three, three, three, three, three);
-            feed.addData(5, 5, 5, 5, 5);
+            feed.addData(QCPFinancialData { .key = 5, .open = 5, .high = 5, .low = 5, .close = 5 });
         });
     }) << 4;
     QTest::newRow("boxes") << Rows([] {
         return rowsAfter<QCPStatisticalBox>([](const QCPStatisticalBoxFeed& feed) {
             feed.setData(three, three, three, three, three, three);
-            feed.addData(5, 5, 5, 5, 5, 5, QVector<double> { 9 });
+            feed.addData(QCPStatisticalBoxData { .key = 5, .minimum = 5, .lowerQuartile = 5, .median = 5, .upperQuartile = 5, .maximum = 5 }, QVector<double> { 9 });
         });
     }) << 4;
     QTest::newRow("error bars") << Rows([] {
@@ -114,6 +114,27 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
         const auto intervals = plot.axisRect()->add<QCPIntervals>();
         const QCPIntervalsFeed feed = intervals->feed();
         onAWorker([&] { feed.setData(oneInterval()); });
+        QCoreApplication::processEvents();
+        return qsizetype(intervals->rowCount());
+    }) << 1;
+    QTest::newRow("intervals, data calls") << Rows([] {
+        QCustomPlot plot;
+        const auto intervals = plot.axisRect()->add<QCPIntervals>();
+        const QCPIntervalsFeed feed = intervals->feed();
+        onAWorker([&] {
+            feed.setData(oneInterval());
+            auto later = oneInterval();
+            later.start = { 10 };
+            later.stop = { 11 };
+            later.ids = { 8 };
+            feed.addData(std::move(later));
+            feed.removeDataBefore(1);
+            feed.addData(oneInterval());
+            feed.removeDataAfter(5);
+            feed.removeData(0, 0);
+            feed.clearData();
+            feed.addData(oneInterval());
+        });
         QCoreApplication::processEvents();
         return qsizetype(intervals->rowCount());
     }) << 1;
@@ -318,4 +339,46 @@ void TestRowsFeed::invalidIntervalsThrowOnTheCallingThread()
         }
     });
     QVERIFY(threw);
+}
+
+void TestRowsFeed::addingARowWithAnIdAlreadyPresentReportsMisuseOnThePlotThread()
+{
+    QCustomPlot plot;
+    const auto intervals = onAPlot<QCPIntervals>(plot);
+    const QCPIntervalsFeed feed = intervals->feed();
+    const test_misuse::Scoped misuse;
+    onAWorker([&] { feed.setData(oneInterval()); });
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QVERIFY(test_misuse::calls.empty());
+    qcp::intervals::Columns clashing = oneInterval();
+    clashing.start = { 10 };
+    clashing.stop = { 11 };
+    onAWorker([&] { feed.addData(clashing); });
+    QVERIFY(test_misuse::calls.empty());
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QCOMPARE(intervals->columns().start.front(), 0.0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(QString::fromStdString(test_misuse::calls[0].what).contains(QStringLiteral("7")));
+}
+
+void TestRowsFeed::intervalDataCallsReachThePlottable()
+{
+    QCustomPlot plot;
+    const auto intervals = plot.axisRect()->add<QCPIntervals>();
+    const QCPIntervalsFeed feed = intervals->feed();
+    onAWorker([&] {
+        feed.setData(oneInterval());
+        auto later = oneInterval();
+        later.start = { 10 };
+        later.stop = { 11 };
+        later.ids = { 8 };
+        feed.addData(std::move(later));
+        feed.removeDataBefore(5);
+    });
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QCOMPARE(intervals->columns().start.front(), 10.0);
+    QCOMPARE(intervals->columns().ids.front(), qint64 { 8 });
 }

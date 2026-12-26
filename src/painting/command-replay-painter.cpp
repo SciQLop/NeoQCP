@@ -155,8 +155,8 @@ void replayText(const qcp::TextCmd& cmd, QCPPainter& painter, const QCPDrawFrame
     const QColor color = style.color.isValid() ? style.color : painter.pen().color();
     painter.save();
     painter.translate(qcpResolvePosition(frame, cmd.at));
-    if (style.rotationDegrees != 0.0)
-        painter.rotate(style.rotationDegrees);
+    if (style.rotation.degrees != 0.0)
+        painter.rotate(style.rotation.degrees);
     const qcp::QCPTextLayout layout = qcpTextLayout(style, cmd.glyphSize);
     if (style.brush.style() != Qt::NoBrush || style.pen.style() != Qt::NoPen)
     {

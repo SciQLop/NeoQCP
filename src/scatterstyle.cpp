@@ -127,8 +127,8 @@ QCPScatterStyle::QCPScatterStyle()
   Since the pen is undefined (\ref isPenDefined returns false), the scatter color will be inherited
   from the plottable that uses this scatter style.
 */
-QCPScatterStyle::QCPScatterStyle(ScatterShape shape, double size)
-        : mSize(size), mShape(shape), mPen(Qt::NoPen), mBrush(Qt::NoBrush), mPenDefined(false)
+QCPScatterStyle::QCPScatterStyle(ScatterShape shape, QCP::PixelLength size)
+        : mSize(size.px), mShape(shape), mPen(Qt::NoPen), mBrush(Qt::NoBrush), mPenDefined(false)
 {
 }
 
@@ -136,8 +136,8 @@ QCPScatterStyle::QCPScatterStyle(ScatterShape shape, double size)
   Creates a new QCPScatterStyle instance with shape set to \a shape, the pen color set to \a color,
   and size to \a size. No brush is defined, i.e. the scatter point will not be filled.
 */
-QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, double size)
-        : mSize(size), mShape(shape), mPen(QPen(color)), mBrush(Qt::NoBrush), mPenDefined(true)
+QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, QCP::PixelLength size)
+        : mSize(size.px), mShape(shape), mPen(QPen(color)), mBrush(Qt::NoBrush), mPenDefined(true)
 {
 }
 
@@ -146,8 +146,8 @@ QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, double
   the brush color to \a fill (with a solid pattern), and size to \a size.
 */
 QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, const QColor& fill,
-                                 double size)
-        : mSize(size), mShape(shape), mPen(QPen(color)), mBrush(QBrush(fill)), mPenDefined(true)
+                                 QCP::PixelLength size)
+        : mSize(size.px), mShape(shape), mPen(QPen(color)), mBrush(QBrush(fill)), mPenDefined(true)
 {
 }
 
@@ -157,7 +157,7 @@ QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, const 
 
   \warning In some cases it might be tempting to directly use a pen style like <tt>Qt::NoPen</tt> as
   \a pen and a color like <tt>Qt::blue</tt> as \a brush. Notice however, that the corresponding
-  call\n <tt>QCPScatterStyle(QCPScatterShape::ssCircle, Qt::NoPen, Qt::blue, 5)</tt>\n doesn't
+  call\n <tt>QCPScatterStyle(QCPScatterShape::ssCircle, Qt::NoPen, Qt::blue,QCP::PixelLength { 5 })</tt>\n doesn't
   necessarily lead C++ to use this constructor in some cases, but might mistake <tt>Qt::NoPen</tt>
   for a QColor and use the
   \ref QCPScatterStyle(ScatterShape shape, const QColor &color, const QColor &fill, double size)
@@ -167,8 +167,8 @@ QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QColor& color, const 
   wanted.
 */
 QCPScatterStyle::QCPScatterStyle(ScatterShape shape, const QPen& pen, const QBrush& brush,
-                                 double size)
-        : mSize(size)
+                                 QCP::PixelLength size)
+        : mSize(size.px)
         , mShape(shape)
         , mPen(pen)
         , mBrush(brush)
@@ -200,8 +200,8 @@ QCPScatterStyle::QCPScatterStyle(const QPixmap& pixmap)
   original size by default. To for example double the size of the path, set \a size to 12.
 */
 QCPScatterStyle::QCPScatterStyle(const QPainterPath& customPath, const QPen& pen,
-                                 const QBrush& brush, double size)
-        : mSize(size)
+                                 const QBrush& brush, QCP::PixelLength size)
+        : mSize(size.px)
         , mShape(ssCustom)
         , mPen(pen)
         , mBrush(brush)
@@ -247,9 +247,9 @@ void QCPScatterStyle::setFromOther(const QCPScatterStyle& other, ScatterProperti
 
   \see setShape
 */
-void QCPScatterStyle::setSize(double size)
+void QCPScatterStyle::setSize(QCP::PixelLength size)
 {
-    mSize = size;
+    mSize = size.px;
 }
 
 /*!

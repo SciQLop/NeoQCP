@@ -197,13 +197,13 @@ void TestItemIndex::randomItemsMatchUnindexed()
                     break;
                 case 2:
                     if (auto* bracket = qobject_cast<QCPItemBracket*>(item))
-                        bracket->setLength(
-                            std::uniform_real_distribution<double>(10.0, 400.0)(rng));
+                        bracket->setLength(QCP::PixelLength {
+                            std::uniform_real_distribution<double>(10.0, 400.0)(rng) });
                     if (auto* line = qobject_cast<QCPItemLine*>(item))
                     {
                         line->setHead(
-                            QCPLineEnding(QCPLineEnding::esSpikeArrow, 20.0, 10.0));
-                        line->setTail(QCPLineEnding(QCPLineEnding::esDisc, 30.0, 10.0));
+                            QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 20.0 },QCP::PixelLength { 10.0 }));
+                        line->setTail(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 30.0 },QCP::PixelLength { 10.0 }));
                     }
                     break;
                 case 3:
@@ -331,7 +331,7 @@ void TestItemIndex::scaleTypeChangeRebuildsTheIndex()
     // built for the linear axis must not answer after the switch.
     auto bracket = plot.add<QCPItemBracket>();
     bracket->setPen(QPen(Qt::darkGreen, 3));
-    bracket->setLength(300);
+    bracket->setLength(QCP::PixelLength { 300 });
     bracket->left->set(QCP::Data { -1, 20 });
     bracket->right->set(QCP::Data { -1, 80 });
     auto inside = plot.add<QCPItemLine>();
@@ -364,7 +364,7 @@ void TestItemIndex::scaleTypeChangeRebuildsTheIndex()
     fresh.yAxis->setRange(0, 100);
     auto freshBracket = fresh.add<QCPItemBracket>();
     freshBracket->setPen(QPen(Qt::darkGreen, 3));
-    freshBracket->setLength(300);
+    freshBracket->setLength(QCP::PixelLength { 300 });
     freshBracket->left->set(QCP::Data { -1, 20 });
     freshBracket->right->set(QCP::Data { -1, 80 });
     auto freshInside = fresh.add<QCPItemLine>();
@@ -390,8 +390,8 @@ void TestItemIndex::emptyClickVisitsOnlySelectedItems()
     for (int i = 0; i < 50; ++i)
     {
         auto line = plot.add<DeselectCountingLine>();
-        line->start->set(QCP::Data { i, 10 });
-        line->end->set(QCP::Data { i + 0.5, 20 });
+        line->start->set(QCP::Data { double(i), 10 });
+        line->end->set(QCP::Data { double(i) + 0.5, 20 });
         line->setSelected(i % 10 == 0);
         lines.push_back(line);
     }
@@ -647,7 +647,7 @@ void TestItemIndex::anItemWithAPixelOffsetEndIsNotCulled()
     QCoreApplication::processEvents();
 
     const QPointF drawnAt(plot.xAxis->coordToPixel(5.0), plot.yAxis->coordToPixel(5.0));
-    const QColor pixel = plot.toPixmap(400, 300).toImage().pixelColor(drawnAt.toPoint());
+    const QColor pixel = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(drawnAt.toPoint());
     QVERIFY2(pixel.lightness() < 120,
              qPrintable(QStringLiteral("the line is not drawn where its offset end is: %1,%2,%3")
                             .arg(pixel.red())

@@ -34,7 +34,7 @@ MainWindow::MainWindow(QWidget *parent) :
   connect(ui->cbUseCurrentSize, &QCheckBox::toggled, ui->sbWidth, &QSpinBox::setDisabled);
   connect(ui->cbUseCurrentSize, &QCheckBox::toggled, ui->sbHeight, &QSpinBox::setDisabled);
   
-  ui->plot->axisRect()->setMinimumSize(300, 180);
+  ui->plot->axisRect()->setMinimumSize(QSize(300, 180));
   setupPlot();
   
   // register the plot document object (only needed once, no matter how many plots will be in the QTextDocument):

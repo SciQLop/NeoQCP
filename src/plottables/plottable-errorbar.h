@@ -27,6 +27,7 @@
 #define QCP_PLOTTABLE_ERRORBAR_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../axis/range.h"
 #include "../datasource/held-rows.h"
 #include "../global.h"
@@ -58,8 +59,8 @@ class QCP_LIB_DECL QCPErrorBars : public QCPPlottable, public QCPPlottableInterf
                    dataPlottableChanged)
     Q_PROPERTY(ErrorType errorType READ errorType WRITE setErrorType NOTIFY errorTypeChanged)
     Q_PROPERTY(
-        double whiskerWidth READ whiskerWidth WRITE setWhiskerWidth NOTIFY whiskerWidthChanged)
-    Q_PROPERTY(double symbolGap READ symbolGap WRITE setSymbolGap NOTIFY symbolGapChanged)
+        QCP::PixelLength whiskerWidth READ whiskerWidth WRITE setWhiskerWidth NOTIFY whiskerWidthChanged)
+    Q_PROPERTY(QCP::PixelLength symbolGap READ symbolGap WRITE setSymbolGap NOTIFY symbolGapChanged)
     /// \endcond
 
 public:
@@ -112,9 +113,9 @@ public:
 
     [[nodiscard]] ErrorType errorType() const { return mErrorType; }
 
-    [[nodiscard]] double whiskerWidth() const { return mWhiskerWidth; }
+    [[nodiscard]] QCP::PixelLength whiskerWidth() const { return QCP::PixelLength { mWhiskerWidth }; }
 
-    [[nodiscard]] double symbolGap() const { return mSymbolGap; }
+    [[nodiscard]] QCP::PixelLength symbolGap() const { return QCP::PixelLength { mSymbolGap }; }
 
     // setters:
     void setData(const QVector<double>& error);
@@ -149,8 +150,8 @@ public:
     }
     void setDataPlottable(const QCPHandle<QCPPlottable>& plottable);
     void setErrorType(ErrorType type);
-    void setWhiskerWidth(double pixels);
-    void setSymbolGap(double pixels);
+    void setWhiskerWidth(QCP::PixelLength pixels);
+    void setSymbolGap(QCP::PixelLength pixels);
 
     // non-property methods:
     void addData(const QVector<double>& error);
@@ -198,8 +199,8 @@ public:
 signals:
     void dataPlottableChanged(QCPPlottable* dataPlottable);
     void errorTypeChanged(QCPErrorBars::ErrorType errorType);
-    void whiskerWidthChanged(double whiskerWidth);
-    void symbolGapChanged(double symbolGap);
+    void whiskerWidthChanged(QCP::PixelLength whiskerWidth);
+    void symbolGapChanged(QCP::PixelLength symbolGap);
 
 protected:
     virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
@@ -227,7 +228,6 @@ protected:
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
     [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
@@ -238,6 +238,12 @@ protected:
     void detachDataPlottable();
     void getErrorBarLines(qsizetype index, QVector<QLineF>& backbones, QVector<QLineF>& whiskers) const;
     [[nodiscard]] QCPDataRange visibleBars() const;
+    //! The bars from the first to the last one that reaches into \a keys.
+    [[nodiscard]] QCPDataRange barsReaching(const QCPRange& keys) const;
+    //! The keys the bar covers, its whiskers included; none for a bar without a place.
+    [[nodiscard]] std::optional<QCPRange> keysOf(qsizetype index) const;
+    //! The longest error, in keys: how far a horizontal bar can reach from its data point.
+    [[nodiscard]] double longestError() const;
     [[nodiscard]] double pointDistance(const QPointF& pixelPoint, qsizetype& closestBar) const;
     // helpers:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
@@ -245,7 +251,7 @@ protected:
     void recordSegments(QCPDrawContext& context, const QList<QCPDataRange>& segments,
                         bool selected) const;
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, const QPen& pen) const;
-    [[nodiscard]] bool errorBarVisible(qsizetype index) const;
+    [[nodiscard]] bool reachesInto(qsizetype index, const QCPRange& keys) const;
     //! How many bars have a data point: the errors may be ahead of the data plottable, or behind it.
     [[nodiscard]] qsizetype barCount() const;
     void announceData();
@@ -256,6 +262,12 @@ protected:
 
 private:
     qcp::detail::CountedRows mRows; // columns: minus, plus
+    struct LongestError
+    {
+        quint64 revision = 0; //!< of the rows it was found in
+        double length = 0;
+    };
+    mutable std::optional<LongestError> mLongestError;
 };
 
 //! Sends data to a \ref QCPErrorBars from any thread.
@@ -304,12 +316,12 @@ public:
         return this->apply([&](T& o) { o.setErrorType(type); });
     }
 
-    Ret setWhiskerWidth(double pixels)
+    Ret setWhiskerWidth(const QCP::PixelLength& pixels)
     {
         return this->apply([&](T& o) { o.setWhiskerWidth(pixels); });
     }
 
-    Ret setSymbolGap(double pixels)
+    Ret setSymbolGap(const QCP::PixelLength& pixels)
     {
         return this->apply([&](T& o) { o.setSymbolGap(pixels); });
     }

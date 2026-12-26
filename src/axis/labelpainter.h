@@ -28,6 +28,7 @@
 
 #include "../global.h"
 #include "../vector2d.h"
+#include <QPolygonF>
 
 class QCPPainter;
 class QCustomPlot;
@@ -127,7 +128,8 @@ public:
 
     // non-property methods:
     //! Draws one label at \a tickPos and returns the rect it covers, in pixels.
-    [[nodiscard]] QRectF drawTickLabel(QCPPainter* painter, const QPointF& tickPos, const QString& text);
+    [[nodiscard]] QPolygonF drawTickLabel(QCPPainter* painter, const QPointF& tickPos,
+                                          const QString& text);
     void clearCache();
     //! The plot whose pixel ratio and hints this painter reads: a taken area brings it to another
     //! one, and the cached labels were measured for the old one.
@@ -142,6 +144,7 @@ protected:
     {
         QPoint offset;
         QPixmap pixmap;
+        QPolygonF shape; // in the label anchor's coordinates
     };
 
     struct LabelData
@@ -182,9 +185,9 @@ protected:
     QFontMetrics mCachedFontMetrics {QFont()};
 
     // introduced virtual methods:
-    [[nodiscard]] virtual QRectF drawLabelMaybeCached(QCPPainter* painter, const QFont& font, const QColor& color,
-                                      const QPointF& pos, AnchorSide side, double rotation,
-                                      const QString& text);
+    [[nodiscard]] virtual QPolygonF drawLabelMaybeCached(QCPPainter* painter, const QFont& font,
+                                      const QColor& color, const QPointF& pos, AnchorSide side,
+                                      double rotation, const QString& text);
     [[nodiscard]] virtual QByteArray generateLabelParameterHash()
         const; // TODO: get rid of this in favor of invalidation flag upon setters?
 

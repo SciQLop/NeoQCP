@@ -180,9 +180,14 @@ private slots:
     // Selection
     void selectTestFindsClosestComponent();
     void selectTestReturnsComponentInDetails();
+    void aClickFindsTheNearestRowOfADenseLine_data();
+    void aClickFindsTheNearestRowOfADenseLine();
+    void aClickHitsTheLineAsItsStyleDrawsIt_data();
+    void aClickHitsTheLineAsItsStyleDrawsIt();
     void selectTestRectDoesNotMutateState();
     void selectTestRectPerComponent();
     void aSourceLargerThanIntMaxSelectsAndHitsRows();
+    void aClickNamesTheComponent();
     void selectEventSingleComponent();
     void selectEventRectSelection();
     void selectEventAdditive();
@@ -203,6 +208,7 @@ private slots:
     void legendHeaderDoesNotLeakClassNameWhenEmpty();
     void legendHeaderShowsNameWhileEmpty();
     void aOneComponentGraphRowShowsTheGraphName();
+    void aComponentNamedLikeTheDefaultStillShowsItsName();
     void anEmptyGraphRowDrawsThePenLine();
     void anExplicitComponentNameWins();
     void legendCollapsedFitsExpanderMarker();
@@ -253,6 +259,9 @@ private slots:
     void errorBoundsBelowZeroOnALogAxisReachTheEdge();
     void errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline();
     void selectedErrorBarsUseTheSelectedPen();
+    void onlySelectedErrorBarsTakeTheSelectedPen();
+    void selectedRowsOfADenseErrorBandKeepTheirColours();
+    void anAlternatingDenseErrorBandRecordsTwoFills();
     void dashedErrorBarsAreDrawn();
     void errorBarsAreDroppedWhenABoundColumnDisappears();
     void anEmptySourceKeepsFillsAndErrorBars();
@@ -319,6 +328,11 @@ private slots:
 
     // Recorded lines and markers
     void panningABigGraphDoesNotRecord();
+    void aPanMovesTheLinesItHas_data();
+    void aPanMovesTheLinesItHas();
+    void aPanOfAFewSecondsIsNoZoom();
+    void aZoomPreparesOnlyTheView();
+    void aZoomKeepsTheErrorBarsBesideTheView();
     void panPastTheWindowRecordsFreshLines();
     void theSettleAfterAPanRecordsAgain();
     void logKeyAxisLinesMatchTheData();
@@ -365,6 +379,8 @@ private slots:
     // R1: selection as 2.x
     void setSelectionDrawsTheSelectedSegments();
     void theDecoratorPenIsUsed();
+    void aDecoratorStyledBackToDefaultCountsAsUsers();
+    void freshDecoratorsStayUnstyled();
     void theBracketDecoratorDraws();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();
@@ -406,6 +422,16 @@ private slots:
     void componentSetterOutOfRangeReportsOnce();
     void longComponentListsStopAtTheLastComponent();
     void setComponentPenToItsThemedPenSticks();
+
+    // markers of many rows
+    void aCloudHasAMarkerWhereverItHasRows_data();
+    void aCloudHasAMarkerWhereverItHasRows();
+    void aCloudKeepsItsMarkersInAPanAndNotInAZoom();
+    void aCloudIsDrawnOnTheWidestLogAxes();
+    void aCloudOnNegativeLogAxesHasItsMarkers();
+    void eachPixelOfTheSelectedRowsHasASelectedMarker();
+    void theMarkersLeftOutStayTheSameInAPan();
+    void fewRowsHaveAMarkerEach();
 
 private:
     static std::shared_ptr<std::vector<qsizetype>> rowsOfLandedJobs(QCPGraph* graph);

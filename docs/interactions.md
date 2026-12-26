@@ -88,7 +88,7 @@ With `iMultiSelect`, holding the multi-select modifier keeps the old selection. 
 ![A selected graph and a selected x axis](images/interactions-select.png)
 
 - A click is a press and release that moved less than 3 pixels. A longer move is a drag.
-- `setSelectionTolerance()` is how far, in pixels, a click may land from a line and still hit it. The default is 8.
+- `setSelectionTolerance()` takes a `QCP::PixelLength`: how far a click may land from a line and still hit it. The default is `8_px`.
 - An axis has parts: `spAxis` (line and ticks), `spTickLabels` and `spAxisLabel`. `QCPAxis::setSelectableParts()` limits which ones a click can select. A legend has `spLegendBox` and `spItems` in the same way.
 - Selected objects use their `selected...` pens, fonts and colours, for example `QCPAxis::setSelectedBasePen()` or `QCPLegend::setSelectedTextColor()`. A {doc}`theme <styling>` sets them to its selection colour.
 
@@ -207,8 +207,8 @@ A Qt event filter sees the press first:
 `QCustomPlot` re-emits the raw mouse events, then more specific ones:
 
 - `mousePress`, `mouseMove`, `mouseRelease`, `mouseDoubleClick`, `mouseWheel`: every event, passed as is. They arrive once the plot has handled the event, before Qt goes on with it, so a slot may delete the plot, preferably with `deleteLater()`. `event->ignore()` in a slot passes a mouse event or wheel on to the parent widget only if you clear `Qt::WA_NoMousePropagation`, which the plot sets by default, as in 2.x. The click signals below arrive the same way.
-- `plottableClick(plottable, dataIndex, event)` and `plottableDoubleClick`: `dataIndex` is the data point that was hit.
-- `axisClick(axis, part, event)`, `legendClick(legend, item, event)`, `itemClick(item, event)` and their double-click versions.
+- `plottableClick(plottable, point, event)` and `plottableDoubleClick`: `plottable` is a handle and `point` is a `QCPDataPoint` with the `row` and `component` that were hit. A click that hit no row gives row -1 and component -1; a plottable with one column uses component 0. A default `QCPDataPoint` is such a miss.
+- `axisClick(axis, part, event)`, `legendClick(legend, item, event)`, `itemClick(item, event)` and their double-click versions: the objects arrive as handles, and `legendClick` gives an empty item on the legend frame itself.
 - `selectionChangedByUser()`: a click or a selection rect changed what is selected. It is not emitted for changes made from code.
 - `beforeReplot()`, `afterLayout()` and `afterReplot()`: around each replot.
 
@@ -275,7 +275,7 @@ NeoQCP turns on mouse tracking, so `mouseMove` arrives even with no button press
 
 `QCPDataLocator` is not a `QObject`. The lambda owns it through a shared pointer, so it lives as long as the connection.
 
-To find which plottable is under the cursor in the first place, use `customPlot->plottableAt(pos, onlySelectable, &dataIndex)`.
+To find which plottable is under the cursor in the first place, use `customPlot->plottableAt(pos, onlySelectable, &point)`, where `point` is a `QCPDataPoint`.
 
 ## The busy indicator
 
@@ -302,7 +302,7 @@ The look comes from the {doc}`theme <styling>`, and each plottable can override 
 
 - `setBusyFadeAlpha()`: the opacity while busy, 0.3 by default.
 - `setBusyIndicatorSymbol()`: the legend prefix. An empty string shows none.
-- `setBusyShowDelayMs()` and `setBusyHideDelayMs()`: the two delays.
+- `setBusyShowDelay()` and `setBusyHideDelay()`: the two delays, as `std::chrono::milliseconds`.
 
 The `reset...()` methods drop a plottable's override and fall back to the theme again.
 

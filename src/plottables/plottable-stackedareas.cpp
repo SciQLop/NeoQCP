@@ -364,7 +364,7 @@ void QCPStackedAreas::setNames(const QStringList& names)
         return;
     mNames = names;
     update();
-    markLegendRowsDirty();
+    markLegendRows();
     qcpEmit(this, mParentPlot, &QCPStackedAreas::namesChanged, mNames);
 }
 
@@ -470,7 +470,7 @@ std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details
     double key, value;
     pixelsToCoords(pixel, key, value);
     const qsizetype count = rowCount();
-    const double tol = mParentPlot ? mParentPlot->selectionTolerance() : 5.0;
+    const double tol = mParentPlot ? mParentPlot->selectionTolerance().px : 5.0;
     qsizetype row = 0;
     double t = 0;
     if (key <= keyAt(0))
@@ -611,7 +611,7 @@ void QCPStackedAreas::draw(QCPDrawContext& context) const
     const double scaleLow = keyScale.toScale(keyRange.lower);
     const double scaleHigh = keyScale.toScale(keyRange.upper);
     const double scaleSpan = std::abs(scaleHigh - scaleLow);
-    const double scalePixels = qcpKeyPixelsPerScaleUnit(*keyAxis);
+    const double scalePixels = qcpKeyPixelsPerScaleUnit(keyAxis);
     const qsizetype pixelColumns = scalePixels > 0.0 && scaleSpan > 0.0
         ? std::max<qsizetype>(1, qsizetype(std::floor(scaleSpan * scalePixels)))
         : 0;
@@ -784,14 +784,19 @@ void QCPStackedAreas::drawLegendIcon(QCPDrawContext& icon) const
     icon.rect(lowerLeft, upperRight, QPen(Qt::NoPen), QBrush(columnColor(0)));
 }
 
-void QCPStackedAreas::removeLegendRows(QCPLegend* legend) const
+QList<QCPStackedAreasLegendItem*> QCPStackedAreas::legendRowsIn(QCPLegend* legend) const
 {
     QList<QCPStackedAreasLegendItem*> rows;
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
             item && item->stackedAreas().get() == this)
             rows.append(item);
-    for (QCPStackedAreasLegendItem* item : rows)
+    return rows;
+}
+
+void QCPStackedAreas::removeLegendRows(QCPLegend* legend) const
+{
+    for (QCPStackedAreasLegendItem* item : legendRowsIn(legend))
         legend->removeItem(QCPHandle<QCPLegendItem>(item));
 }
 
@@ -800,10 +805,8 @@ void QCPStackedAreas::doAddToLegend(QCPLegend* legend)
     QCP_CHECK_OR_RETURN(legendAllowed(), "the stacked areas are grouped or do not want a legend row");
     QCP_CHECK_OR_RETURN(legend->parentPlot() == mParentPlot,
                         "the legend isn't in the same QCustomPlot as these areas");
-    for (int i = 0; i < legend->itemCount(); ++i)
-        if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
-            item && item->stackedAreas().get() == this)
-            return;
+    if (!legendRowsIn(legend).isEmpty())
+        return;
     for (int column = 0; column < columnCount(); ++column)
         legend->addItem(std::make_unique<QCPStackedAreasLegendItem>(legend, const_cast<QCPStackedAreas*>(this),
                                                                     column));
@@ -815,47 +818,20 @@ void QCPStackedAreas::doRemoveFromLegend(QCPLegend* legend) const
     QCPPlottable::doRemoveFromLegend(legend);
 }
 
-void QCPStackedAreas::refreshLegendRowsIn(QCPLayoutElement* element)
-{
-    if (!element)
-        return;
-    if (auto* legend = qobject_cast<QCPLegend*>(element))
-    {
-        bool hasRows = false;
-        for (int i = 0; i < legend->itemCount(); ++i)
-            if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
-                item && item->stackedAreas().get() == this)
-            {
-                hasRows = true;
-                break;
-            }
-        if (hasRows && !qcp::detail::goingAway(legend))
-        {
-            removeLegendRows(legend);
-            doAddToLegend(legend);
-        }
-        return;
-    }
-    for (QCPLayoutElement* child : element->elementsRaw(false))
-        refreshLegendRowsIn(child);
-}
-
 void QCPStackedAreas::refreshLegendRows()
 {
-    if (!mParentPlot)
-        return;
-    refreshLegendRowsIn(mParentPlot->plotLayout());
-}
-
-void QCPStackedAreas::markLegendRowsDirty() const
-{
-    if (!mParentPlot)
-        return;
-    QCPPlottable::markLegendRows(mParentPlot->plotLayout(), const_cast<QCPStackedAreas*>(this));
+    for (QCPLegend* legend : legendsRaw())
+    {
+        const qsizetype rows = legendRowsIn(legend).size();
+        if (rows == 0 || rows == columnCount() || qcp::detail::goingAway(legend))
+            continue;
+        removeLegendRows(legend);
+        doAddToLegend(legend);
+    }
 }
 
 void QCPStackedAreas::cycleColorsChanged()
 {
     update();
-    markLegendRowsDirty();
+    markLegendRows();
 }

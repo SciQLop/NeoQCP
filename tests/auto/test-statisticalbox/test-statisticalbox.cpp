@@ -38,7 +38,7 @@ struct Scene
 
 QImage imageOf(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! The pixels around \a at that are mostly red: what a marker in a red pen leaves.
@@ -79,9 +79,9 @@ Scene statisticalBoxScene(bool verticalKey, bool selected)
         = key->axisRect()
               ->add<RecordingBox>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value))
               .get();
-    box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
-    box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
-    box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
+    box->addData(QCPStatisticalBoxData { .key = 0.8, .minimum = 1.0, .lowerQuartile = 2.5, .median = 4.0, .upperQuartile = 6.0, .maximum = 8.5 });
+    box->addData(QCPStatisticalBoxData { .key = 1.8, .minimum = 0.5, .lowerQuartile = 3.0, .median = 5.2, .upperQuartile = 7.0, .maximum = 9.5 });
+    box->addData(QCPStatisticalBoxData { .key = 2.8, .minimum = 2.0, .lowerQuartile = 3.5, .median = 5.5, .upperQuartile = 7.5, .maximum = 9.0 });
     box->setWidth(0.5);
     box->setWhiskerWidth(0.3);
     if (selected)
@@ -100,9 +100,9 @@ RecordingBox* makeBoxPlot(QCustomPlot& plot)
     plot.xAxis->setRange(0, 4);
     plot.yAxis->setRange(0, 10);
     auto* box = plot.add<RecordingBox>().get();
-    box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
-    box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
-    box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
+    box->addData(QCPStatisticalBoxData { .key = 0.8, .minimum = 1.0, .lowerQuartile = 2.5, .median = 4.0, .upperQuartile = 6.0, .maximum = 8.5 });
+    box->addData(QCPStatisticalBoxData { .key = 1.8, .minimum = 0.5, .lowerQuartile = 3.0, .median = 5.2, .upperQuartile = 7.0, .maximum = 9.5 });
+    box->addData(QCPStatisticalBoxData { .key = 2.8, .minimum = 2.0, .lowerQuartile = 3.5, .median = 5.5, .upperQuartile = 7.5, .maximum = 9.0 });
     box->setOutliers(QVector<double> { 0.8, 0.8 }, QVector<double> { 0.6, 9.2 });
     box->setWidth(0.5);
     box->setWhiskerWidth(0.3);
@@ -156,7 +156,7 @@ void TestStatisticalBox::everyStyleSetterReRecords()
              "setWhiskerAntialiased did not remake the recording");
     QVERIFY2(reRecords([&] { box->setMedianPen(QPen(Qt::green)); }),
              "setMedianPen did not remake the recording");
-    QVERIFY2(reRecords([&] { box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 8)); }),
+    QVERIFY2(reRecords([&] { box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 8 })); }),
              "setOutlierStyle did not remake the recording");
     QVERIFY2(reRecords([&] { box->setPen(QPen(Qt::darkCyan)); }),
              "setPen did not remake the recording");
@@ -173,7 +173,7 @@ void TestStatisticalBox::anUnstyledOutlierMarkerTakesTheBoxPen()
     QCustomPlot plot;
     RecordingBox* box = makeBoxPlot(plot);
     box->setPen(QPen(Qt::red, 2));
-    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     plot.replot();
     const QPointF outlier(plot.xAxis->coordToPixel(0.8), plot.yAxis->coordToPixel(9.2));
     QVERIFY2(redPixelsNear(imageOf(plot), outlier, 6) > 0,
@@ -190,8 +190,8 @@ void TestStatisticalBox::boxesAtOneKeyDrawTheirOutliersOnce()
     plot.yAxis->setRange(0, 10);
     const auto boxes = plot.axisRect()->add<RecordingBox>();
     boxes->setSelectable(QCP::stMultipleDataRanges);
-    boxes->addData(1, 1, 2, 3, 4, 5, { 8 });
-    boxes->addData(1, 2, 3, 4, 5, 6);
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 }, { 8 });
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 2, .lowerQuartile = 3, .median = 4, .upperQuartile = 5, .maximum = 6 });
     const auto markersWith = [&](const QCPDataSelection& selection) {
         boxes->setSelection(selection);
         plot.replot();
@@ -207,7 +207,7 @@ void TestStatisticalBox::theLegendIconIsRecorded()
     QCustomPlot plot;
     auto* box = plot.add<RecordingBox>().get();
     plot.legend->setVisible(true);
-    [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
+    [[maybe_unused]] const QPixmap painted = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
     const QCPDrawList& icon = box->iconList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
     // The icon names positions in the icon rect: no data box, or the replay would fit it.
@@ -222,11 +222,11 @@ namespace
 int blendedIconPixels(QCustomPlot& plot, const QColor& fill)
 {
     // The export paints half a pixel off the grid: a 20 px icon puts every edge between pixels.
-    plot.legend->setIconSize(32, 20);
+    plot.legend->setIconSize(QSize(32, 20));
     // The plot's default forces antialiasing on every plottable: each layerable keeps its own here.
     plot.setAntialiasedElements(QCP::aeNone);
     plot.resize(400, 300);
-    const QImage image = plot.toPixmap(400, 300, 1.0).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 1.0 }).toImage();
     const QRect icon(plot.legend->item(0)->rect().topLeft(), plot.legend->iconSize());
     int blended = 0;
     for (int y = icon.top(); y <= icon.bottom(); ++y)

@@ -52,7 +52,7 @@ struct QCP_LIB_DECL QCPTextStyle
     QBrush brush = Qt::NoBrush; //!< the box's background
     Qt::Alignment alignment = Qt::AlignLeft | Qt::AlignTop;
     int textFlags = Qt::AlignLeft; //!< how the glyphs are measured and drawn inside the box
-    double rotationDegrees = 0.0;
+    QCP::Degrees rotation = { };
     QMarginsF padding = { };
     bool mathText = false;
 
@@ -64,13 +64,15 @@ struct QCP_LIB_DECL QCPTextStyle
 
   The transforms snapshot the axes and the axis rect when the frame is built, so a recorder can hand
   out its frame once per frame and the replay stays independent of what happens to the plot later.
-  \a clip is in pixels; an empty clip means no clipping.
+  \a clip is in pixels; an empty clip means no clipping. \a viewport is the whole widget's rect,
+  which a QCP::ViewportRatio is a fraction of.
 */
 struct QCP_LIB_DECL QCPDrawFrame
 {
-    QCPTransform transform;
-    QCPRatioTransform ratio;
-    QRectF clip;
+    QCPTransform transform { };
+    QCPRatioTransform ratio { };
+    QRectF clip { };
+    QRectF viewport { };
 };
 
 /*!
@@ -86,9 +88,9 @@ struct QCP_LIB_DECL QCPDrawFrame
 */
 struct QCP_LIB_DECL QCPKeyWindow
 {
-    QCPRange keys;
+    QCPRange keys { };
     double pixelsPerKey = 0.0;
-    QCPScale scale;
+    QCPScale scale { };
     double pixelsPerScale = 0.0;
 };
 
@@ -191,6 +193,16 @@ public:
       scale and the pixels per unit of that scale's scale space: a pan there stays a translation.
     */
     [[nodiscard]] QCPKeyWindow keyWindow() const;
+
+    /*!
+      The value range this recording stays valid for: the view's, widened by one view height on each
+      side. As with \ref keyWindow, a pan inside it moves the recording, and a pan out of it or
+      another value scale makes it again. For a drawing that leaves out what the view cannot show, such
+      as markers that share a pixel.
+
+      Empty, so unbounded, in a frame that is not cartesian.
+    */
+    [[nodiscard]] QCPRange valueWindow() const;
 
     /*!
       Whether this frame is an export: a vectorised painter, or one that caches nothing.
@@ -328,6 +340,8 @@ private:
     friend class TestRepaint; //!< the GPU replay tests record through the same door
     friend class Benchmark; //!< records through the same door to time the replay
     friend class QCPDrawnCore; //!< the adapter records an object's draw() into its cache
+    friend class QCPGraph; //!< spares zooms, as does the next one
+    friend class QCPFillBetween;
 
     const QCPAxis* mKeyAxis = nullptr;
     const QCPAxis* mValueAxis = nullptr;
@@ -337,7 +351,18 @@ private:
     QCPTransform mTransform;
     QCPRatioTransform mRatio;
     QRectF mClip;
+    QRectF mViewport;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
     double mDevicePixelRatio = 1.0;
+    //! From here on the windows are little more than the view when the scale changed since the
+    //! recording before: the next frame of a zoom makes the recording again. For a drawing whose cost
+    //! follows the window, and that nothing far beside the view reaches into.
+    void spareZooms() { mSparesZooms = true; }
+    [[nodiscard]] double reach(bool zooms) const;
+    //! How far keyWindow() goes beside the view, in view widths.
+    [[nodiscard]] double keyReach() const { return reach(mKeysZoom); }
+    bool mSparesZooms = false;
+    bool mKeysZoom = false;
+    bool mValuesZoom = false;
 };

@@ -50,7 +50,7 @@ def test_add_bracket_takes_a_length(qapp):
     bracket = QCustomPlot().addBracket()
     assert isinstance(bracket, QCPItemBracket)
     bracket.setLength(33.0)
-    assert bracket.length() == 33.0
+    assert bracket.length().px == 33.0
 
 
 def test_add_rich_text_holds_its_text(qapp):

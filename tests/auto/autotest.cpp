@@ -87,6 +87,7 @@
 #include "test-user-system/test-user-system.h"
 #include "test-waterfall/test-waterfall.h"
 #include "test-zoom-indicator/test-zoom-indicator.h"
+#include "test-axis-tag/test-axis-tag.h"
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
 #include "test-categories/test-categories.h"
 #include "test-stacked-areas/test-stacked-areas.h"
@@ -277,6 +278,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestUserSystem);
     QCPTEST(TestMetaSurface);
     QCPTEST(TestZoomIndicator);
+    QCPTEST(TestAxisTag);
     QCPTEST(TestShortcutsMpl);
     QCPTEST(TestCategories);
     QCPTEST(TestStackedAreas);

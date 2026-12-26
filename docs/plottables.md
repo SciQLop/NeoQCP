@@ -32,11 +32,11 @@ Reference: <a href="api/classQCPCurve.html">QCPCurve</a>.
 `QCPBars` draws one bar per key, from a base value (0 by default) up to the value.
 `setData(keys, values)` copies the data. The pen draws the outline, the brush fills the bar.
 
-The width is set with `setWidth()`, and `setWidthType()` says what the number means:
+The width is a `QCP::Length` passed to `setWidth()`:
 
-- `wtPlotCoords`, the default: in key units. The bars grow as you zoom in. The default width is 0.75.
-- `wtAbsolute`: in pixels.
-- `wtAxisRectRatio`: as a fraction of the axis rect width.
+- a plain number is in key units (the default: 0.75). The bars grow as you zoom in.
+- a `QCP::PixelLength` is in pixels (`8_px`).
+- a `QCP::RatioLength` is a fraction of the axis rect width.
 
 ### Side by side
 
@@ -53,7 +53,7 @@ A `QCPBarsGroup` places them side by side. Add each series with `setBarsGroup(gr
 ![Three bar series side by side, with day names on the axis](images/plottables-bars-grouped.png)
 
 `setSpacing()` sets the gap between bars of one key, 4 pixels by default.
-`setSpacingType()` takes `stAbsolute` (pixels), `stAxisRectRatio` or `stPlotCoords`, like the width.
+`setSpacing()` also takes a `QCP::Length`: plain axis units, `QCP::PixelLength` or `QCP::RatioLength`.
 The day names come from a text ticker; {doc}`axes` explains tickers.
 
 ### Stacked
@@ -72,7 +72,7 @@ Chain it to stack as many series as you need.
 
 - Stacked series must have the same keys and be on the same axes.
 - Positive values stack upwards, negative values downwards, each from the base value.
-- `setStackingGap()` leaves a gap between stacked bars, 1 pixel by default.
+- `setStackingGap()` leaves a gap between stacked bars, `1_px` by default; it takes a `QCP::PixelLength`.
 - `moveAbove(nullptr)` takes a series out of its stack.
 
 Reference: <a href="api/classQCPBars.html">QCPBars</a>, <a href="api/classQCPBarsGroup.html">QCPBarsGroup</a>.
@@ -100,7 +100,7 @@ Bins are centred on multiples of `binSize` (shifted by an optional offset). Each
 - A rising bin uses the positive pen and brush, a falling one the negative ones: green and red by default.
 - `setTwoColored(false)` uses the plottable's own pen and brush for both.
 - `setPenPositive()`, `setBrushPositive()`, `setPenNegative()` and `setBrushNegative()` change the colours.
-- Width and width type work as for bars. The default width is 0.5 key units.
+- Width works as for bars: a number in key units, a `QCP::PixelLength` or a `QCP::RatioLength`. The default width is 0.5 key units.
 
 Reference: <a href="api/classQCPFinancial.html">QCPFinancial</a>.
 
@@ -125,8 +125,8 @@ Both must be in the same plot: when either one is taken out with `take()`, the e
 - `setErrorType(etValueError)`, the default, draws errors along the value axis. `etKeyError` draws them along the key axis. For both, use two `QCPErrorBars`.
 - `addData()` appends errors, for the points that were appended. `removeFirst(n)` drops the errors of the first `n` points, when a rolling window dropped the points.
 - `viewData(errorMinus, errorPlus, keeper)` reads your own arrays without a copy.
-- `setWhiskerWidth()` sets the width of the end caps in pixels, 9 by default.
-- `setSymbolGap()` leaves a gap around the data point, 10 pixels by default, so the bar does not cross the marker.
+- `setWhiskerWidth()` sets the width of the end caps as a `QCP::PixelLength`, `9_px` by default.
+- `setSymbolGap()` leaves a gap around the data point as a `QCP::PixelLength`, `10_px` by default, so the bar does not cross the marker.
 - `rescaleAxes()` takes the error bars into account.
 
 A `QCPGraph` draws its own error bars from two bound columns, and turns them into a band when the points are dense. See {doc}`graphs`.
@@ -148,9 +148,9 @@ You compute these numbers yourself; the plottable only draws them.
 
 ![Three boxes, two with outliers](images/plottables-statistical-box.png)
 
-- `addData(key, min, q1, median, q3, max, outliers)` adds one box. The outliers are optional.
+- `addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` adds one box. The outliers are optional.
 - `setData()` takes six vectors, for boxes without outliers.
-- `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps, 0.2 by default.
+- `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps in key units, 0.2 by default.
 - `setMedianPen()`, `setWhiskerPen()` and `setWhiskerBarPen()` style the median, the whisker lines and the end caps.
 - `setOutlierStyle()` takes a scatter style. The default is a blue circle.
 
@@ -290,10 +290,12 @@ The layout is a `QObject`: give it a parent, here the plot, so it lives as long 
 
 `setPlacement()` says how lanes use the axis rect:
 
-- `Placement::Strip`, the default: each lane is `laneHeight()` pixels tall, 14 by default, stacked from the top. The lane names are drawn at the left, over the bars.
-- `Placement::Lanes`: the lanes share the full height of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
+- `Placement::Strip`, the default: each lane is `laneHeight()` pixels thick, 14 by default, stacked from the top. The lane names are drawn at the start of the axis, over the bars.
+- `Placement::Lanes`: the lanes share the full extent of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
 
 Lanes are placed in pixels. The value axis does not move them, so you can hide it.
+
+With a vertical key axis the timeline turns with it: bars run up along the key axis and lanes stand side by side on the value axis. Drawing, labels, lane names, clicks, drags and the arrow keys follow: Up/Down move the keys, Left/Right change lanes. Put the plottable on a y/x pair with `rect->add<QCPIntervals>(rect->yAxis(), rect->xAxis(), lanes)`, or call `setKeyAxis()` and `setValueAxis()` on it.
 
 ### Data
 
@@ -302,11 +304,19 @@ Lanes are placed in pixels. The value axis does not move them, so you can hide i
 - `start` and `stop`, in key units. `stop` must not be before `start`, and neither can be NaN.
 - `lane`, a lane index from the layout.
 - `category`, an integer that picks the colour.
-- `ids`, your own identifiers. Selection and edits report them.
+- `ids`, your own unique identifiers, optional: empty numbers the rows, 0 to n - 1 in `setData()` and on from
+  the greatest id in the timeline in `addData()` (from 0 when there is no row or every id is negative). The
+  plottable keeps its ids. Selection and edits report them; a repeated id is invalid.
 - `labels`, optional: empty, or one string per interval. A label is drawn inside its bar when it fits.
 
-All the columns must have the same length. If the data breaks a rule, `setData()` throws `std::invalid_argument`.
-Create the lanes before you call `setData()`: an interval on a lane the layout does not know is not drawn until that lane is added.
+All the columns other than `labels` and `ids` must have the same length; `labels` and `ids` can be left empty.
+If the data breaks a rule, `setData()` throws `std::invalid_argument`. Numbering past the greatest `qint64`
+is a misuse report. Create the lanes before you call `setData()`: an interval on a lane the layout does not
+know is not drawn until that lane is added.
+
+`addData()` appends rows with the same columns and rules, and throws `std::invalid_argument` without changing
+anything when the new rows break a rule, including an id repeated in the batch. An id already in the timeline
+is reported as misuse and leaves the rows as they were. A row belongs to a key range by its start: `removeDataBefore(key)` drops rows whose start is below `key`, `removeDataAfter(key)` those above it, and `removeData(from, to)` those whose start lies in `[from, to]` (both bounds included). `clearData()` drops every row. Selection and a running drag follow the rows by their id through every data call; when a removal takes a row a drag moves, the drag ends without emitting `intervalsEdited`. The feed has the same calls.
 
 ### Colours, stacking and style
 

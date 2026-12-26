@@ -50,7 +50,7 @@ QPoint pixelFor(const QCPPolarArea& area, double angle, double radius)
 
 QColor pixelAt(QCustomPlot& plot, QPoint point)
 {
-    return plot.toPixmap(400, 300).toImage().pixelColor(point);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(point);
 }
 
 QColor colourOf(const QCPPolarColorMap& map, double z)
@@ -222,7 +222,7 @@ void TestPolarColorMap::exportDrawsAtItsOwnResolution()
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             screenImage = image->pixels->image.size();
     QVERIFY(screenImage.width() > 0);
-    const QImage exported = mPlot->toPixmap(800, 600).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(800, 600) }).toImage();
     QVERIFY(!exported.isNull());
     QSize exportImage;
     for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
@@ -315,7 +315,7 @@ void TestPolarColorMap::exportAtScaleTwoUsesDevicePixels()
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             screenImage = image->pixels->image.size();
     QVERIFY(screenImage.width() > 0);
-    const QImage exported = mPlot->toPixmap(400, 300, 2.0).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 2.0 }).toImage();
     QVERIFY(!exported.isNull());
     QSize exportImage;
     for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)

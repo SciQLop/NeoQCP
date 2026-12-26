@@ -96,7 +96,7 @@ protected:
     [[nodiscard]] QPen mainPen(const QColor& foreground) const;
     //! Records the connector and its head: the part of \a path between the box and the target.
     void recordConnector(QCPDrawContext& context, const QTransform& frame, const QPainterPath& path,
-                         const QRectF& box, double rotationDegrees, const QPen& pen) const;
+                         const QRectF& box, double rotation, const QPen& pen) const;
 
     // property members:
     QString mText;

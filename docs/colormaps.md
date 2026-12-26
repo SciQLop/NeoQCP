@@ -23,10 +23,10 @@ A <a href="api/classQCPColorScale.html">QCPColorScale</a> shows that mapping nex
 
 The data layout is:
 
-- `x` has one value per column. It must be sorted.
-- `y` has either one value per row, shared by all columns, or one value per cell (`nx * ny` values), for channels that drift from column to column.
+- `x` has one value per column, or one value per cell edge (`nx + 1` values, for uneven cells). It must be sorted.
+- `y` has either one value per row, one value per cell edge (`ny + 1` values), or one value per cell for channels that drift from column to column.
 - `z` has `nx * ny` values, column after column: `z[i * ny + j]` is column `i`, row `j`.
-- Shapes that do not fit are rejected with a warning. The map then stays empty.
+- Shapes that do not fit are rejected with a warning. The map then stays empty. One centre along an axis is accepted and installed, with a warning: it has no cell width, so give its edges (`nx + 1` numbers for `nx` cells) to draw it. When `x` and `y` have the same length `k` and `z` has `k * (k - 1)` values, either axis could be the cell edges: pass the 2-D array form in Python, or the columns form in C++, to say which, or the map is refused with a message naming both.
 
 There are two ways to hand the arrays over:
 
@@ -76,7 +76,7 @@ So the picture goes half a cell beyond the outer centres. `setTightBoundary(true
 
 `rescaleAxes()` fits the axes to the centres. Zoom out a little to see the outer cells whole.
 
-A single column or row of cells fills the range you set for it. Arrays with one column or one row draw nothing, because the size of their cells is unknown.
+A single column or row of cells fills the range you set for it. Arrays with one column or one row draw with the cell edges (two values for one cell); a lone centre is accepted and installed with a warning naming the edges, because it has no width to draw with.
 
 ## Gaps stay blank
 
@@ -102,7 +102,7 @@ This also covers NaN values in z, and pixels no column reaches.
 ![A log-y, log-z spectrogram](images/colormaps-log.png)
 
 - On a logarithmic or symlog **x** or **y** axis, each cell sits at its own coordinate and reaches halfway to its neighbours as the axis shows it. A row or a column centred at or below zero is not drawn on a logarithmic axis with a positive range.
-- For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean.
+- For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean. A negative data range is drawn geometrically too, with its two ends at the first and last colour; a range that crosses zero stays linear.
 - For a symlog **z**, pass `QCPScale::symlog(threshold)`. Each value is colourised where the scale puts it, so a range that straddles zero keeps its two signs apart and the linear band readable. The colour bar takes the same data scale.
 
 Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change the ticker.
@@ -118,8 +118,8 @@ NaN and infinite values are left out.
 
 `QCPAxisRect::colorMap(x, y, z, options)` is `add<QCPColorMap>()` with the styling a caller would
 apply right after, the way a one-call `ax->line()` is a graph with its pen. Flat `z` is x-major,
-`z[i * ny + j]`, as `setData()` reads it. `x` and `y` need a value each and `z` exactly
-`x.size() * y.size()` values: a grid that does not fit is refused with a warning, and no map is made
+`z[i * ny + j]`, as `setData()` reads it. `x` and `y` need a value each and `z` one value per cell; an axis can also give edge coordinates
+(one more value than cells). A grid that does not fit is refused with a warning, and no map is made
 rather than an empty one.
 
 ```{literalinclude} snippets/colormaps.cpp
@@ -140,10 +140,10 @@ The options are named after the setter each one feeds:
   `rescaleDataRange(true)` does.
 - `name`: the name a legend shows.
 
-One column of z per x value works too: give `z` as a range of ranges, `z[i]` the column at `x[i]`,
-each of `y.size()` values. The columns are flattened x-major for you. Ragged columns, a column
-length other than `y.size()`, or a column count other than `x.size()`, are refused with a warning,
-and no map is made.
+One column of z per x cell works too: give `z` as a range of ranges, `z[i]` the column at `x[i]`,
+each of `y.size()` values (or one fewer when `y` gives cell edges). The columns are flattened x-major
+for you. Ragged columns, a column length that matches neither, or a column count that matches neither
+`x.size()` nor `x.size() - 1` for `x` edges, are refused with a warning, and no map is made.
 
 The bar belongs to the rect, not to the map: a second `colorMap()` on the same rect re-styles the
 same bar, so the first map changes with it. Give the second map a colour scale of its own with
@@ -248,7 +248,7 @@ So attach the scale first, then set the gradient and the range. Or set them on t
 - `axis()` is a normal <a href="api/classQCPAxis.html">QCPAxis</a>: change its ticker, number format and fonts as on any axis.
 - `setDataScale()` on the scale also gives that scale to the bar's axis, so the bar's ticks come from the matching ticker: a log data scale brings a `QCPAxisTickerLog`. Changing the data scale therefore resets the bar's ticker; set a custom one after it.
 - `setType()` places the bar: `QCPAxis::atRight` (the default), `atLeft`, `atTop` or `atBottom`.
-- `setBarWidth()` sets its thickness in pixels.
+- `setBarWidth()` sets its thickness as a `QCP::PixelLength`.
 - `setRangeDrag()` and `setRangeZoom()` let the user drag and zoom the data range with the mouse.
 
 A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as {doc}`layout` shows, to line their edges up.

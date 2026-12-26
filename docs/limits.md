@@ -30,12 +30,6 @@ See {doc}`graphs`.
 
 See {doc}`graphs`.
 
-- **Selected error bars all use the selected pen.**
-  With part of a graph selected, every error bar of that component looks selected.
-  The line and the markers show the selection correctly.
-- **A column named "Component 0" by hand counts as unnamed.**
-  A one-column graph's legend row then shows the graph's name instead.
-  Workaround: pick any other name.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 
@@ -78,11 +72,6 @@ See {doc}`plottables`.
 - **A zero-height bar draws no hairline at the base.**
   In the bar style, an empty bin leaves a gap in the baseline on a linear axis.
   A step outline walks along the base through it.
-- **A step histogram's legend icon is a box**, not a line sample.
-  With one column the box is empty and outlined; with several it is lightly filled.
-- **`QCPIntervals::pixelOf()` returns -1 as y before the first layout, and 0 as x without a key axis.**
-  Neither is reported. Replot once before asking for pixels.
-- **`QCPIntervals` has no `addData()`.** Give it all its bars again with `setData()`.
 
 ## Colormaps
 
@@ -91,18 +80,11 @@ See {doc}`colormaps`.
 - **A colour map may use a colour scale of another axis rect.**
   Nothing checks it. The bar then sits next to the other rect.
   Prefer the rect's own scale, or one you place yourself next to the right rect.
-- **On a logarithmic axis with a negative range, the cells are spaced linearly.**
-  The outer borders of the picture are right, and the cells between them are not. Workaround: plot the absolute values.
-- **Arrays with one column or one row draw nothing.**
-  The size of their cells is unknown. Workaround: a `QCPColorMapData` with one column, whose range says how wide it is.
 
 ## Items
 
 See {doc}`items`.
 
-- **A tracer only follows a graph.**
-  It cannot follow a curve or a polar graph. Workaround: place it yourself with `position->set(QCP::Data { key, value })`.
-- **An unclipped tracer's crosshair spans the axis rect**, not the whole widget as in 2.x.
 - **Adding an item taken from a plot resets its positions to the default axes**, even on the same plot.
   Set its axes again after `add()`.
 - **A removed item's `destroyed()` runs after `clearItems()` returns.**
@@ -117,22 +99,11 @@ See {doc}`interactions`.
   This only happens when a slot deletes the plot while other signals wait.
   `QObject::destroyed` still fires.
 
-## Styling
-
-See {doc}`styling`.
-
-- **A graph guesses whether you set its selection decorator.**
-  A decorator styled back to exactly the default looks untouched.
-  The graph then draws the selection the 3.0 way, with its own colours.
-
 ## Polar plots
 
 See {doc}`polar`.
 
-- **A rubber-band selection selects through the whole disc**, not only the part under the band.
 - **`rescaleAxes()` also moves the radial axes of polar plottables with data.**
-- **A rotated radial tick label's click box is its upright bounding box.**
-  A click in an empty corner of that box still hits the label.
 
 ## Coordinate systems
 
@@ -152,16 +123,14 @@ See {doc}`export`.
 
 - **Financial and error-bar legend icons can be misplaced under a scaled, rotated export.**
   They draw in pixels and assume a plain fit of the icon rect.
+- **Contour labels are a picture in PDF and SVG**, not text.
 
 ## Performance
 
 See {doc}`performance`.
 
-- **Clicking or hovering near a big graph or curve maps every point.**
-  A hover over a million-point graph pays that on each mouse move.
 - **A user system has no culling and no thinning.**
   Every point is mapped on every repaint, and every click scans every recorded shape.
-- **A big graph shows blank edges during a pan**, until the redraw 150 ms after the pan stops.
 - **Zooming a million-point graph costs about 0.7 ms**, a little over the target.
 - **A layer takes at most 8 painter slices per frame.**
   A slice is opened where painter-only content follows GPU content, and each one is an image of the output.
@@ -174,10 +143,8 @@ See {doc}`performance`.
 - **Each painter slice is uploaded again on every frame it is submitted.**
   It is an image of the output at the buffer's device resolution, so a slice on a 4K viewport uploads 4K pixels
   per repaint. A layer that holds a slice is also painted again on a pan instead of being shifted.
-- **A pan on a log key axis records the graph again on every frame.**
-  On a linear axis a pan only moves the picture.
-- **A scatter-only graph of millions of points has no point cap.**
-  `setScatterMaxPoints` is gone. Thin the markers yourself, or with `setScatterSkip()`.
+- **Translucent markers that share a pixel count once in a graph of more than 50 000 points in reach.**
+  They would add up otherwise. `setAdaptiveSampling(false)` draws every one, as slowly as that is.
 - **A visible colour bar costs about 0.07 ms per pan frame.**
 - **Images in a recording are never culled by the view.** Each one keeps its texture, at most 16.
 - **A recording made again allocates fresh buffers.** A click that selects an item costs a few microseconds more.
@@ -195,8 +162,6 @@ See {doc}`performance`.
 
 See {doc}`api`.
 
-- **A handle's hash changes when its object dies.**
-  Do not keep handles in a `QSet` or `std::unordered_set` longer than their objects live.
 - **`QPointer<T> p = handle;` does not compile.** Write `QPointer<T> p(handle);` instead.
 - **Properties have no `BINDABLE` storage.**
   Bind through Qt's adaptor: `QBindable<T>(object, "name")`.

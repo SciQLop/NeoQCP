@@ -21,6 +21,10 @@ struct Probe : QCPHistogram
     using QCPHistogram::QCPHistogram;
     using QCPHistogram::canProduceContent;
     void paintOn(QCPPainter* painter) { QCPPlottable::draw(painter); }
+    void drawIcon(QCPPainter* painter, const QRectF& rect) const
+    {
+        QCPPlottable::drawLegendIcon(painter, rect);
+    }
     [[nodiscard]] const QCPDrawnCore& core() const { return mCore; }
 };
 
@@ -257,7 +261,7 @@ void TestHistogramPlottable::exportBinsSynchronously()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setDataSource(values({0, 1, 2, 3}));
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(h->histogram()); // drawn without waiting for the pipeline
     Q_UNUSED(img);
 }
@@ -384,7 +388,7 @@ void TestHistogramPlottable::exportRightAfterAScaleChangeBinsForTheNewScale()
     QVERIFY(settle(h));
     mPlot->xAxis2->setScale(QCPScale::log());
     h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(h->histogram()->scale.isLog());
     QCOMPARE(h->histogram()->edges.front(), 1.0);
     QCOMPARE(h->histogram()->edges.back(), 1000.0);
@@ -557,7 +561,7 @@ void TestHistogramPlottable::exportBinningEmitsNothing()
     auto* h = mPlot->add<QCPHistogram>().get();
     QSignalSpy ready(h, &QCPHistogram::histogramReady);
     h->setDataSource(values({0, 1, 2, 3}));
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(h->histogram());
     QCOMPARE(ready.count(), 0);
 }
@@ -572,7 +576,7 @@ void TestHistogramPlottable::exportWhileBinningShowsTheNewData()
     QVERIFY(settle(h));
     h->setDataSource(values({1, 2, 3, 4, 5}));
     QVERIFY(h->pipeline().isBusy());
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(h->histogram()->heights[0][0], 5.0);
 }
 
@@ -592,7 +596,7 @@ void TestHistogramPlottable::exportAfterAScreenFrameWhileBinningShowsTheNewBars(
     h->setDataSource(values({ 1, 2, 3, 4, 5 }));
     QVERIFY(h->pipeline().isBusy());
     mPlot->replot(); // screen frame while the new binning runs: still the old bars
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor inside = img.pixelColor(int(mPlot->xAxis->coordToPixel(5)),
                                          int(mPlot->yAxis->coordToPixel(4)));
     QVERIFY2(inside.red() > 150 && inside.green() < 120 && inside.blue() < 120,
@@ -608,7 +612,7 @@ void TestHistogramPlottable::barsAreDrawnUpToTheirHeight()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto px = [&](double x, double y) {
         return img.pixelColor(int(mPlot->xAxis->coordToPixel(x)), int(mPlot->yAxis->coordToPixel(y)));
     };
@@ -625,7 +629,7 @@ void TestHistogramPlottable::barsRecordFillAndOutline()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(batch->brush.color(), QColor(Qt::red));
@@ -638,7 +642,7 @@ void TestHistogramPlottable::barsRecordAtTheirAxisCoordinates()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(batch->boxes->aKey, (std::vector<double> {0, 1}));
@@ -653,7 +657,7 @@ void TestHistogramPlottable::histogramColumnIsOneBatch()
     h->setBinned({0, 1, 2, 3}, {{3, 6, 2}});
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(int(h->core().recordedCommandCount()), 1);
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
@@ -666,11 +670,11 @@ void TestHistogramPlottable::aPanKeepsTheRecording()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(h->core().hasRecording());
     const auto recordings = h->core().recordingCount();
     mPlot->xAxis->moveRange(0.5);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(h->core().recordingCount(), recordings);
 }
 
@@ -682,7 +686,7 @@ void TestHistogramPlottable::stepIsOnePolylinePerColumn()
     h->setBinned({0, 1, 2}, {{3, 6}, {1, 2}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(commandCount<qcp::PolylineDataCmd>(h->core()), 2);
     QCOMPARE(commandCount<qcp::RectsCmd>(h->core()), 2);
 }
@@ -695,7 +699,7 @@ void TestHistogramPlottable::stepRecordsOnlyAPolyline()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(commandCount<qcp::RectsCmd>(h->core()), 0);
     const auto* line = firstPolyline(h->core());
     QVERIFY(line);
@@ -715,7 +719,7 @@ void TestHistogramPlottable::stepDropsToTheBaseOnlyAtRunEnds()
     h->setBinned({0, 1, 2, 3}, {{3, 6, 2}});
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* line = firstPolyline(h->core());
     QVERIFY(line);
     const std::vector<QPointF> expected {{0, 0}, {0, 3}, {1, 3}, {1, 6}, {2, 6}, {2, 2}, {3, 2}, {3, 0}};
@@ -729,7 +733,7 @@ void TestHistogramPlottable::logValueAxisDrawsOnlyPositiveHeights()
     mPlot->yAxis->setRange(1, 10);
     h->setBinned({0, 1, 2, 3, 4, 5}, {{1, 0, -3, qQNaN(), 4}});
     mPlot->xAxis->setRange(0, 5);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(int(batch->boxes->aKey.size()), 2);
@@ -748,11 +752,11 @@ void TestHistogramPlottable::logValueAxisBaseFollowsTheAxisBottom()
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(1, 100);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(firstBatch(bars->core())->boxes->aValue, (std::vector<double> {1, 1}));
     QCOMPARE(firstPolyline(step->core())->points->front(), QPointF(0, 1));
     mPlot->yAxis->setRange(10, 1000);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(firstBatch(bars->core())->boxes->aValue, (std::vector<double> {10, 10}));
     QCOMPARE(firstPolyline(step->core())->points->front(), QPointF(0, 10));
 }
@@ -765,7 +769,7 @@ void TestHistogramPlottable::stepBreaksAtAnAbsentBar()
     mPlot->yAxis->setRange(1, 10);
     h->setBinned({0, 1, 2, 3}, {{4, 0, 4}});
     mPlot->xAxis->setRange(0, 3);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(h->core().recordedPolylineNaNs() > 0);
 }
 
@@ -776,7 +780,7 @@ void TestHistogramPlottable::emptyBinsOnALogAxisHaveNoBoxes()
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(1, 10);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(int(batch->boxes->aKey.size()), 2);
@@ -801,7 +805,7 @@ void TestHistogramPlottable::verticalKeyAxisGrowsBarsAlongX()
     h->setBinned({0, 1, 2}, {{6, 2}});
     mPlot->yAxis->setRange(0, 2);
     mPlot->xAxis->setRange(0, 8);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto at = [&](double value, double key) {
         return QPointF(mPlot->xAxis->coordToPixel(value), mPlot->yAxis->coordToPixel(key));
     };
@@ -853,13 +857,13 @@ void TestHistogramPlottable::emptyBinOnALinearAxisKeepsTheStepLine()
     h->setBinned({0, 1, 2, 3}, {{4, 0, 4}});
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 10);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(h->core().recordedPolylineNaNs(), 0);
 }
 namespace {
 QColor exportedPixel(QCustomPlot* plot, double x, double y)
 {
-    const QImage img = plot->toPixmap(400, 300).toImage();
+    const QImage img = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     return img.pixelColor(int(plot->xAxis->coordToPixel(x)), int(plot->yAxis->coordToPixel(y)));
 }
 bool isLightRed(QColor c) { return c.red() > 200 && c.green() > 150 && c.green() < 235; }
@@ -887,6 +891,40 @@ void TestHistogramPlottable::stepWithSeveralColumnsHasALightFill()
     mPlot->yAxis->setRange(0, 8);
     const QColor inside = exportedPixel(mPlot, 0.5, 2);
     QVERIFY2(isLightRed(inside), qPrintable(inside.name()));
+}
+
+void TestHistogramPlottable::stepLegendIconIsAStepLine()
+{
+    auto* h = mPlot->add<Probe>().get();
+    h->setColumnColors({Qt::red});
+    h->setStyle(QCPHistogram::Style::Step);
+    h->setBinned({0, 1, 2}, {{3, 6}});
+    QImage image(60, 20, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QCPPainter painter(&image);
+        h->drawIcon(&painter, QRectF(0, 0, 60, 20));
+    }
+    const QColor onStep = image.pixelColor(30, 9);
+    QVERIFY2(isRedish(onStep), qPrintable(onStep.name()));
+}
+
+void TestHistogramPlottable::stepLegendIconFillsOnlyBelowTheStep()
+{
+    auto* h = mPlot->add<Probe>().get();
+    h->setColumnColors({Qt::red, Qt::blue});
+    h->setStyle(QCPHistogram::Style::Step);
+    h->setBinned({0, 1, 2}, {{3, 6}, {0, 0}});
+    QImage image(60, 20, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QCPPainter painter(&image);
+        h->drawIcon(&painter, QRectF(0, 0, 60, 20));
+    }
+    const QColor above = image.pixelColor(8, 3);
+    QVERIFY2(above.green() > 240, qPrintable(above.name()));
+    const QColor below = image.pixelColor(8, 15);
+    QVERIFY2(isLightRed(below), qPrintable(below.name()));
 }
 
 void TestHistogramPlottable::barsKeepATranslucentUserColour()
@@ -935,7 +973,7 @@ namespace {
 QImage exportWithoutAntialiasing(QCustomPlot* plot)
 {
     plot->setNotAntialiasedElements(QCP::aeAll);
-    return plot->toPixmap(400, 300).toImage();
+    return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 }
 
 int pixelX(QCustomPlot* plot, double x) { return int(plot->xAxis->coordToPixel(x)); }
@@ -1188,7 +1226,7 @@ void TestHistogramPlottable::exportOfPreBinnedBarsDoesNotRebin()
     mPlot->xAxis2->setScale(QCPScale::log());
     const auto before = h->pipeline().currentGeneration();
     QSignalSpy ready(h, &QCPHistogram::histogramReady);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(h->pipeline().currentGeneration(), before);
     QCOMPARE(ready.count(), 0);
 }
@@ -1201,7 +1239,7 @@ void TestHistogramPlottable::exportOfPreBinnedBarsOnAStaleScaleQueuesOneReset()
     h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     setScaleTypeSilently(mPlot->xAxis2, QCPScale::log());
     const auto before = h->pipeline().currentGeneration();
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QTest::qWait(50);
     QCOMPARE(h->pipeline().currentGeneration() - before, uint64_t(1));
 }
@@ -1221,7 +1259,7 @@ void TestHistogramPlottable::exportOfAStaleScaleForgetsTheAutoRange()
     QCOMPARE(h->histogram()->edges.front(), 1.0);
     mPlot->xAxis2->setScale(QCPScale::log());
     h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(h->histogram()->scale.isLog());
     QCOMPARE(h->histogram()->edges.front(), 10.0);
     QCOMPARE(h->histogram()->edges.back(), 100.0);
@@ -1371,7 +1409,7 @@ void TestHistogramPlottable::anAlmostTransparentFillIsRecorded()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(batch->brush.color().alpha(), 1);

@@ -1,4 +1,5 @@
 #include "snippets.h"
+#include <chrono>
 
 #include <cmath>
 #include <memory>
@@ -129,8 +130,8 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
 DOC_CODE(performance_swap_delays)
 {
     // [performance_swap_delays]
-    customPlot->setDataSwapDebounceMs(50);  // show new data sooner
-    customPlot->setDataSwapMaxWaitMs(500);  // never hold it back more than half a second
+    customPlot->setDataSwapDebounce(std::chrono::milliseconds { 50 });  // show new data sooner
+    customPlot->setDataSwapMaxWait(std::chrono::milliseconds { 500 });  // never hold it back more than half a second
     // [/performance_swap_delays]
 }
 

@@ -19,9 +19,16 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 ## Names
 
 - Classes, methods and enums keep their C++ names: `QCustomPlot`, `axisRect()`, `QCPColorGradient.gpViridis`.
+- An enum value named `None` is `None_` in Python, since `None` is a keyword: `QCPIntervals.HitPart.None_`,
+  `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`, `QCPItemSpan.HitPart.None_`,
+  `QCPItemRSpan.HitPart.None_`.
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
   `QCPLineOptions` the same way.
+- A plain number goes where C++ takes a value with a unit: `axis.setPadding(5)` is `axis.setPadding(QCP.PixelLength(5))`, and
+  `item.setRotation(45)` is in degrees. Reading gives the value type, and `float(axis.padding())` the number.
+  A `QCP.NumberFormat` is read only: make a new one, `axis.setNumberFormat(QCP.NumberFormat("f", beautiful=False))`.
+  A delay is a whole number of milliseconds, both ways: `graph.setBusyShowDelay(300)`.
 - Colours and pens go where C++ takes a `QColor` or `QBrush`: a `QColor` is accepted for a brush.
 - PySide's `from __feature__ import snake_case, true_property` is opt-in, as for any PySide6 class. With it,
   `plot.axis_rect().x_axis()` works and `Q_PROPERTY` values read and write as attributes. Without it, the C++ spelling
@@ -76,8 +83,9 @@ The rules:
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
 offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), dicts, sets, `datetime64` and
-complex values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is read as
-integers: it stays exact above `2**53`, and an id that is not a whole number or outside the 64-bit range raises `ValueError`.
+complex values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is
+optional; when given it is read as integers: it stays exact above `2**53`, and an id that is not a whole number or
+outside the 64-bit range raises `ValueError`. When omitted, the rows are numbered as in C++.
 
 For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,
 `float32`, `int8` to `int64` or `uint8` to `uint64`. A 2-D `values` array is cut into columns: a Fortran-order
@@ -322,7 +330,8 @@ with `None` and `-1` on a miss.
 
 ```python
 distance, details = line.selectTest(QPointF(x, y), False)
-plottable, data_index = plot.plottableAt(QPointF(x, y))
+plottable, point = plot.plottableAt(QPointF(x, y))
+plot.plottableClick.connect(lambda plottable, point, event: print(plottable, point.row, point.component))
 ```
 
 `plot.itemAt(pixel)` returns the item at the pixel, or `None`. A Python `selectTest` override may return a number or a

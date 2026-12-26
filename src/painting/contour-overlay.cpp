@@ -596,7 +596,7 @@ void QCPContourOverlay::recordLabels(QCPDrawContext& context,
         style.color = label.pen.color();
         style.alignment = Qt::AlignCenter;
         style.textFlags = Qt::AlignCenter;
-        style.rotationDegrees = label.angle;
+        style.rotation = QCP::Degrees { label.angle };
         context.text(QCP::Pixels { label.position.x(), label.position.y() }, label.text, style,
                      label.glyphSize);
     }

@@ -117,14 +117,14 @@ void MainWindow::setupItemAnchorTest(QCustomPlot *customPlot)
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->left->set(QCP::Data { -2, -2 });
   bracket->right->set(QCP::Data { 2, -2 });
-  bracket->setLength(12);
+  bracket->setLength(QCP::PixelLength { 12 });
   labelItemAnchors(bracket);
   
   QCPItemText *text = customPlot->add<QCPItemText>();
   text->position->set(QCP::Data { 0, -2.6 });
   text->setText("QCustomPlot");
   text->setFont(QFont(font().family(), 26));
-  text->setRotation(12);
+  text->setRotation(QCP::Degrees { 12 });
   text->setPadding(QMargins(5, 5, 40, 5));
   text->setBrush(QBrush(QColor(0, 0, 0, 30)));
   labelItemAnchors(text);
@@ -135,7 +135,7 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   QCPItemTracer *tracer1 = customPlot->add<QCPItemTracer>();
   tracer1->position->set(QCP::Data { 1, 3 });
   tracer1->setStyle(QCPItemTracer::tsCircle);
-  tracer1->setSize(20);
+  tracer1->setSize(QCP::PixelLength { 20 });
 
   QCPItemTracer *tracer2 = customPlot->add<QCPItemTracer>();
   tracer2->position->set(QCP::Data { 2, 2.5 });
@@ -144,12 +144,12 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   QCPItemTracer *tracer3 = customPlot->add<QCPItemTracer>();
   tracer3->position->set(QCP::Data { 3, 2 });
   tracer3->setStyle(QCPItemTracer::tsPlus);
-  tracer3->setSize(20);
+  tracer3->setSize(QCP::PixelLength { 20 });
 
   QCPItemTracer *tracer4 = customPlot->add<QCPItemTracer>();
   tracer4->position->set(QCP::Data { 4, 1.5 });
   tracer4->setStyle(QCPItemTracer::tsSquare);
-  tracer4->setSize(20);
+  tracer4->setSize(QCP::PixelLength { 20 });
 
   QCPGraph *graph = customPlot->addGraph();
   int n = 20;
@@ -162,8 +162,8 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   graph->setData(x, y);
 
   QCPItemTracer *graphTracer = customPlot->add<QCPItemTracer>();
-  graphTracer->setGraph(QCPHandle<QCPGraph>(graph));
-  graphTracer->setGraphKey(2.3);
+  graphTracer->follow(QCPHandle<QCPGraph>(graph));
+  graphTracer->setKey(2.3);
   graphTracer->setStyle(QCPItemTracer::tsNone);
   graphTracer->setInterpolating(true);
   tracerTestTracer = graphTracer;
@@ -239,12 +239,12 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
     customPlot->graph()->setPen(QPen(Qt::blue, penWidth));
   }
   customPlot->rescaleAxes();
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"), 500, 400, QCP::epAllowCosmetic);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"), 500, 400, QCP::epNoCosmetic);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"), 500, 400);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"), 500, 400, 2);
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"), 500, 400);
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"), 500, 400, 2);
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epAllowCosmetic });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test floating-point precision of vectorized (pdf) export:
@@ -263,10 +263,10 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->xAxis->setRange(0, 1.1);
   customPlot->yAxis->setRange(0, 101);
   //customPlot->setAntialiasedElements(QCP::aeAll);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"), 500, 400, 0.2);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"), 500, 400);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"), 500, 400, 5);
-  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"), 500, 400);
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 0.2 });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 5 });
+  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"),QCPExportOptions { .size = QSize(500, 400) });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test transparent/colored background:
@@ -281,11 +281,11 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->graph()->setData(x, y);
   customPlot->rescaleAxes();
   customPlot->setBackground(Qt::transparent);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"), 500, 400);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"), 500, 400, QCP::epNoCosmetic);
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   customPlot->setBackground(QColor(100, 100, 155));
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"), 500, 400);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"), 500, 400, QCP::epNoCosmetic);
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   QTimer::singleShot(100, qApp, SLOT(quit()));
@@ -322,15 +322,15 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   customPlot->yAxis->setRange(1, 10000);
   customPlot->setAntialiasedElement(QCP::aeAxes, true);
   customPlot->setAntialiasedElement(QCP::aeGrid, true);
-  qDebug() << customPlot->savePdf("./out.pdf", 400, 300);
-  qDebug() << customPlot->savePng("./out.png", 400, 300, 3.0);
+  qDebug() << customPlot->savePdf("./out.pdf",QCPExportOptions { .size = QSize(400, 300) });
+  qDebug() << customPlot->savePng("./out.png",QCPExportOptions { .size = QSize(400, 300), .scale = 3.0 });
 }
 
 void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)
 {
   customPlot->yAxis->setScale(QCPScale::log());
   customPlot->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-  customPlot->yAxis->setNumberFormat("eb");
+  customPlot->yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   customPlot->yAxis->setNumberPrecision(0);
   customPlot->yAxis->grid()->setSubGridVisible(true);
   int n = 11;
@@ -442,7 +442,7 @@ void MainWindow::setupSelectTest(QCustomPlot *customPlot)
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
   bracket->left->set(QCP::Data { -0.2, 0.35 });
   bracket->right->set(QCP::Data { 1.2, 0.65 });
-  bracket->setLength(22);
+  bracket->setLength(QCP::PixelLength { 22 });
   
   // QCPFinancial:
   QCPFinancial *f = customPlot->add<QCPFinancial>().get();
@@ -534,9 +534,9 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   mainLayout->setColumnStretchFactors(QList<double>() << 1 << 2 << 1);
   mainLayout->setRowStretchFactors(QList<double>() << 1 << 2 << 3);
   
-  mainLayout->element(0, 0)->setMinimumSize(200, 100);
-  mainLayout->element(0, 1)->setMaximumSize(150, 100);
-  mainLayout->element(2, 2)->setMinimumSize(100, 100);
+  mainLayout->element(0, 0)->setMinimumSize(QSize(200, 100));
+  mainLayout->element(0, 1)->setMaximumSize(QSize(150, 100));
+  mainLayout->element(2, 2)->setMinimumSize(QSize(100, 100));
   
   
   /*
@@ -549,8 +549,8 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   customPlot->axisRect(0)->axis(QCPAxis::atBottom)->setTickLabelFont(customPlot->font());
   
   QCPLayoutGrid *layout = customPlot->plotLayout();
-  layout->setRowSpacing(8);
-  layout->setColumnSpacing(8);
+  layout->setRowSpacing(QCP::PixelLength { 8 });
+  layout->setColumnSpacing(QCP::PixelLength { 8 });
   layout->addElement(0, 1, new QCPAxisRect(customPlot));
   layout->addElement(1, 0, new QCPAxisRect(customPlot));
   
@@ -614,11 +614,11 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   }
   
   topLayout->setColumnStretchFactors(QList<double>() << 1 << 1e9 << 1e7 << 1e9 << 1e3 << 1e1);
-  rects.at(0)->setMaximumSize(300, QWIDGETSIZE_MAX);
-  rects.at(1)->setMaximumSize(250, QWIDGETSIZE_MAX);
-  rects.at(2)->setMinimumSize(200, 0);
-  rects.at(3)->setMaximumSize(150, QWIDGETSIZE_MAX);
-  rects.at(4)->setMaximumSize(100, QWIDGETSIZE_MAX);
+  rects.at(0)->setMaximumSize(QSize(300, QWIDGETSIZE_MAX));
+  rects.at(1)->setMaximumSize(QSize(250, QWIDGETSIZE_MAX));
+  rects.at(2)->setMinimumSize(QSize(200, 0));
+  rects.at(3)->setMaximumSize(QSize(150, QWIDGETSIZE_MAX));
+  rects.at(4)->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
   
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
   topLayout->addElement(1, 3, subLayout);
@@ -628,7 +628,7 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   QCPAxisRect *r1 = new QCPAxisRect(customPlot);
   subLayout->addElement(0, 1, r1);
   r1->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
-  r1->setMaximumSize(200, QWIDGETSIZE_MAX);*/
+  r1->setMaximumSize(QSize(200, QWIDGETSIZE_MAX));*/
 }
 
 void MainWindow::setupMultiAxisTest(QCustomPlot *customPlot)
@@ -683,7 +683,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
   customPlot->addLayer("insetLayer");
   customPlot->setCurrentLayer("insetLayer");
   QCPAxisRect *insetAxRect = new QCPAxisRect(customPlot);
-  insetAxRect->setMinimumSize(300, 250);
+  insetAxRect->setMinimumSize(QSize(300, 250));
   customPlot->axisRect(0)->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetAxRect), Qt::AlignRight|Qt::AlignTop);
   insetAxRect->setFrame();
   insetAxRect->setBackground(QBrush(QColor(240, 240, 240)));
@@ -692,7 +692,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
 void MainWindow::setupLegendTest(QCustomPlot *customPlot)
 {
   customPlot->legend->setVisible(true);
-  //customPlot->legend->setMinimumSize(300, 150);
+  //customPlot->legend->setMinimumSize(QSize(300, 150));
   //customPlot->axisRect()->setMinimumMargins(QMargins(15, 0, 15, 15));
   
   customPlot->addGraph()->setName("first graph");
@@ -728,7 +728,7 @@ void MainWindow::setupMultiAxisRectInteractions(QCustomPlot *customPlot)
   customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(r3));
   
   QCPAxisRect *inset = new QCPAxisRect(customPlot);
-  inset->setMinimumSize(150, 120);
+  inset->setMinimumSize(QSize(150, 120));
   inset->setFrame();
   foreach (QCPAxis *ax, inset->axes())
     ax->ticker()->setTickCount(3);
@@ -815,17 +815,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -839,17 +836,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -864,17 +858,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->xAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -888,17 +879,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->xAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -914,17 +902,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBaseValue(2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -939,17 +924,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
   bars->setBaseValue(2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -965,17 +947,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBaseValue(-2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -990,17 +969,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
   bars->setBaseValue(-2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -1243,7 +1219,7 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   g->setScatterStyle(QCPScatterStyle::ssPlus);
   g->setLineStyle(QCPGraph::lsLine);
   g->selectionDecorator()->setPen(QPen(Qt::red));
-  g->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red));
+  g->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QCP::PixelLength { double(Qt::red) }));
   g->selectionDecorator()->setUsedScatterProperties(QCPScatterStyle::spPen|QCPScatterStyle::spShape);
   g->setSelectable(QCP::stMultipleDataRanges);
   
@@ -1254,14 +1230,14 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   curve->addData(QVector<double>() << 1 << 2 << 3 << 4 << 3 << 2 << 1, QVector<double>() << 5 << 4 << 7 << 8 << 2 << 1 << 1);
   curve->setScatterStyle(QCPScatterStyle::ssPlus);
   curve->selectionDecorator()->setPen(QPen(Qt::red));
-  curve->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red));
+  curve->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QCP::PixelLength { double(Qt::red) }));
   curve->selectionDecorator()->setUsedScatterProperties(QCPScatterStyle::spPen|QCPScatterStyle::spShape);
   curve->setSelectable(QCP::stMultipleDataRanges);
   
   QCPStatisticalBox *statBox = customPlot->add<QCPStatisticalBox>().get();
-  statBox->addData(10, 1, 3, 3.5, 5, 7);
-  statBox->addData(11, 2, 3.5, 5, 6, 7.5, QVector<double>() << 0 << 0.5 << 7.9 << 9 << 11);
-  statBox->addData(12, 3, 4, 5, 6.5, 9);
+  statBox->addData(QCPStatisticalBoxData { .key = 10, .minimum = 1, .lowerQuartile = 3, .median = 3.5, .upperQuartile = 5, .maximum = 7 });
+  statBox->addData(QCPStatisticalBoxData { .key = 11, .minimum = 2, .lowerQuartile = 3.5, .median = 5, .upperQuartile = 6, .maximum = 7.5 }, QVector<double>() << 0 << 0.5 << 7.9 << 9 << 11);
+  statBox->addData(QCPStatisticalBoxData { .key = 12, .minimum = 3, .lowerQuartile = 4, .median = 5, .upperQuartile = 6.5, .maximum = 9 });
   statBox->setSelectable(QCP::stMultipleDataRanges);
   
   QCPBars *bars = customPlot->add<QCPBars>().get();
@@ -1271,9 +1247,9 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   bars->setSelectable(QCP::stMultipleDataRanges);
   
   QCPFinancial *financial = customPlot->add<QCPFinancial>().get();
-  financial->addData(16, 1, 3, 0, 2.2);
-  financial->addData(17, 2, 3.5, 1.2, 3.2);
-  financial->addData(18, 3, 7, 2, 6);
+  financial->addData(QCPFinancialData { .key = 16, .open = 1, .high = 3, .low = 0, .close = 2.2 });
+  financial->addData(QCPFinancialData { .key = 17, .open = 2, .high = 3.5, .low = 1.2, .close = 3.2 });
+  financial->addData(QCPFinancialData { .key = 18, .open = 3, .high = 7, .low = 2, .close = 6 });
   financial->setTwoColored(true);
   financial->setChartStyle(QCPFinancial::csCandlestick);
   financial->setSelectable(QCP::stMultipleDataRanges);
@@ -1350,8 +1326,8 @@ void MainWindow::setupPolarAxisTest(QCustomPlot *customPlot)
   //area->radialAxis()->setScale(QCPScale::log());
   //area->radialAxis()->setTicker(QSharedPointer<QCPAxisTicker>(new QCPAxisTickerLog));
   //area->radialAxis()->setRange(0.001, 1e1);
-  area->radialAxis()->setTickLabelRotation(0);
-  area->radialAxis()->setAngle(45);
+  area->radialAxis()->setTickLabelRotation(QCP::Degrees { 0 });
+  area->radialAxis()->setAngle(QCP::Degrees { 45 });
   
   area->grid()->setAngularPen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
   area->grid()->setSubGridType(QCPPolarGrid::gtAll);
@@ -1600,7 +1576,7 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       label->setColor(Qt::blue);
       label->setText(QString("%2 (%1)").arg(i).arg(anchors.at(i)->name()));
       label->position->set(anchors.at(i)
-                           + QCP::PixelOffset { 0, circle ? fontSize * 2 * (labelBelow ? 1 : -1) : 0 });
+                           + QCP::PixelOffset { 0, double(circle ? fontSize * 2 * (labelBelow ? 1 : -1) : 0) });
       label->setTextAlignment(Qt::AlignCenter);
     }
   }
@@ -1629,7 +1605,7 @@ void MainWindow::showSelectTestColorMap(QCustomPlot *customPlot)
           int b = qBlue(p[x]);
           r += int(255.0/(dist*0.25+1.0));
           b += int(-255.0/(dist*0.25+1.0));
-          if (qAbs(dist-customPlot->selectionTolerance()) < 0.5)
+          if (qAbs(dist-customPlot->selectionTolerance().px) < 0.5)
             g += 255;
           p[x] = qRgb(qBound(0, r, 255), qBound(0, g, 255), qBound(0, b, 255));
         }
@@ -1653,7 +1629,7 @@ void MainWindow::showSelectTestColorMap(QCustomPlot *customPlot)
           int b = qBlue(p[x]);
           r += int(255.0/(dist*0.25+1.0));
           b += int(-255.0/(dist*0.25+1.0));
-          if (qAbs(dist-customPlot->selectionTolerance()) < 0.5)
+          if (qAbs(dist-customPlot->selectionTolerance().px) < 0.5)
             g += 255;
           p[x] = qRgb(qBound(0, r, 255), qBound(0, g, 255), qBound(0, b, 255));
         }
@@ -1693,7 +1669,7 @@ void MainWindow::selectionRectChooser(QMouseEvent *event)
 
 void MainWindow::tracerTestMouseMove(QMouseEvent *event)
 {
-  tracerTestTracer->setGraphKey(mCustomPlot->xAxis->pixelToCoord(event->pos().x()));
+  tracerTestTracer->setKey(mCustomPlot->xAxis->pixelToCoord(event->pos().x()));
   mCustomPlot->replot();
 }
 
@@ -1704,10 +1680,10 @@ void MainWindow::selectTestColorMapRefresh()
 
 void MainWindow::mouseMoveRotateTickLabels(QMouseEvent *event)
 {
-  mCustomPlot->xAxis->setTickLabelRotation(event->pos().y()-mCustomPlot->height()/2.0);
-  mCustomPlot->yAxis->setTickLabelRotation(event->pos().y()-mCustomPlot->height()/2.0);
-  mCustomPlot->yAxis2->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
-  mCustomPlot->xAxis2->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
+  mCustomPlot->xAxis->setTickLabelRotation(QCP::Degrees { event->pos().y()-mCustomPlot->height()/2.0 });
+  mCustomPlot->yAxis->setTickLabelRotation(QCP::Degrees { event->pos().y()-mCustomPlot->height()/2.0 });
+  mCustomPlot->yAxis2->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
+  mCustomPlot->xAxis2->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
   mCustomPlot->replot();
 }
 
@@ -1716,8 +1692,8 @@ void MainWindow::mouseMoveRotateAngularTickLabels(QMouseEvent *event)
   if (QCPPolarArea *area = qobject_cast<QCPPolarArea*>(mCustomPlot->plotLayout()->element(0, 0)))
   {
     QCPPolarAxisAngular *polarAxis = area->angularAxis();
-    //polarAxis->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
-    polarAxis->setAngle(std::atan2(event->pos().y()-mCustomPlot->height()/2.0, event->pos().x()-mCustomPlot->width()/2.0)/M_PI*180.0);
+    //polarAxis->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
+    polarAxis->setAngle(QCP::Degrees { std::atan2(event->pos().y()-mCustomPlot->height()/2.0, event->pos().x()-mCustomPlot->width()/2.0)/M_PI*180.0 });
   }
   mCustomPlot->replot();
 }

@@ -46,7 +46,7 @@ std::vector<std::vector<QPointF>> recordedPolygons(const QCPDrawnCore& core)
 
 QColor pixelAt(QCustomPlot& plot, QPointF pos)
 {
-    return QColor(plot.toPixmap(400, 300).toImage().pixel(pos.toPoint()));
+    return QColor(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixel(pos.toPoint()));
 }
 } // namespace
 
@@ -295,7 +295,7 @@ void TestPolarBars::aRotationKeepsTheRecording()
     mPlot->replot();
     mPlot->replot();
     const int recorded = mBars->mCore.recordingCount();
-    mArea->angularAxis()->setAngle(30);
+    mArea->angularAxis()->setAngle(QCP::Degrees { 30 });
     mPlot->replot();
     QCOMPARE(mBars->mCore.recordingCount(), recorded);
 }

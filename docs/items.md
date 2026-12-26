@@ -1,5 +1,7 @@
 # Items
 
+An item joins an axis rect or a polar area with `add<QCPItemText>()` on it: its positions use that area's system and it clips to the area.
+
 Items are annotations: text, arrows, shapes, markers, highlighted ranges.
 They are not data, so they never appear in the legend and `rescaleAxes()` ignores them.
 This page shows each item type, how to position items and tie them together, and the NeoQCP additions: spans, the message overlay, and interactive item creation.
@@ -26,7 +28,7 @@ Remove it with `customPlot->removeItem(item)`, or all of them with `clearItems()
 - `setPositionAlignment()` says which point of the text sits on the position. The default is the centre.
 - `setTextAlignment()` aligns the lines of a multi-line text.
 - `setPadding()`, `setPen()` and `setBrush()` draw a box around the text.
-- `setRotation()` turns the text, in degrees.
+- `setRotation()` takes a `QCP::Degrees` (`45_deg`) and turns the text.
 - `$...$` spans are typeset as LaTeX, like axis labels.
 
 <a href="api/classQCPItemLine.html">QCPItemLine</a> joins `start` to `end`.
@@ -35,6 +37,33 @@ Its `startDir` and `endDir` positions are the control points: the curve leaves `
 
 Both take line endings with `setHead()` and `setTail()`.
 A <a href="api/classQCPLineEnding.html">QCPLineEnding</a> is a style plus a size: `esSpikeArrow`, `esFlatArrow`, `esLineArrow`, `esDisc`, `esSquare`, `esDiamond`, `esBar`, `esHalfBar`, `esSkewedBar`.
+
+## Axis tags
+
+An axis tag is an arrow-shaped label that follows one value on an axis, outside the axis rect over
+the tick labels:
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_axis_tag]
+:end-before: // [/items_axis_tag]
+:language: cpp
+:dedent:
+```
+
+<a href="api/classQCPItemAxisTag.html">QCPItemAxisTag</a> comes from `axis->addTag(value, text)` on
+any `QCPAxis` (a colour scale's axis too; polar axes are not `QCPAxis`).
+`setValue()` moves it; `setFormat()` takes a `QCP::NumberFormat` (letter, beautiful powers and
+multiplication cross), with the axis' precision. With
+no text it shows the value through the axis' ticker, so a date axis shows a date.
+It hides while the value is outside the axis range or cannot be placed on a logarithmic axis, and it
+goes when its axis is removed.
+It is recorded: a pan moves the recording without measuring its label again, and it is measured
+again when the extent of the tick labels changes.
+Its body starts at the axis line with its arrow head, covers the tick labels, and is at least as
+wide as they are across the axis.
+It asks for no margin, and it has the same pen, brush, font, colour and selected twins as
+`QCPItemText`; without styling its fill takes the axis' base pen colour and its text the theme's
+background colour.
 
 ## Annotations
 
@@ -86,24 +115,32 @@ space that falls outside the rect hides the whole annotation, as matplotlib's `a
 ![A wave packet with a bracket over it and a circle marker on the curve](images/items-tracer-bracket.png)
 
 <a href="api/classQCPItemTracer.html">QCPItemTracer</a> marks a point.
-Give it a graph with `setGraph()` and a key with `setGraphKey()`, and it sits on the graph's data at that key.
-For a graph with several columns, follow one with `setGraph(graph, component)` and change it later with `setComponent(component)`.
-`graph()` and `component()` read them back.
+Give it a target with `follow()` and a key with `setKey()`, and it sits on the target's data at that key. A `QCPGraph`, a `QCPCurve` (its key is `t`) and a `QCPPolarGraph` can be followed; any other plottable is a misuse whose message names the three.
+For a graph with several columns, follow one with `follow(graph, component)` and change it later with `setComponent(component)`.
+`target()`, `key()` and `component()` read them back.
 
 - With `setInterpolating(true)` it follows the line between data points. Without, it snaps to the nearest point.
 - Outside the graph's keys, it stays at the first or last point.
 - It updates its position when the plot is drawn. To read `position` right after changing the data, call `updatePosition()` first.
 - Styles: `tsNone`, `tsPlus`, `tsCrosshair` (the default, across the whole axis rect), `tsCircle`, `tsSquare`.
 - It follows one component of a `QCPGraph`: component 0 unless you say otherwise. Without a target it stays where `position` says, and `setComponent()` does nothing.
-- When the graph is deleted, or the graph loses the component it followed, the tracer becomes inert: it keeps its last position but records no marker. Taking a target out of the plot clears the tracer's target; a deleted target hides the marker.
-- `setGraph(graph, component)` sets the component on the new target; a later `setComponent()` changes it.
+- A polar target is placed on the polar area of its axes.
+- When the target is deleted, or the target loses the component it followed, the tracer becomes inert: it keeps its last position but records no marker. Taking a target out of the plot clears the tracer's target; a deleted target hides the marker.
+- `follow(target, component)` sets the component on the new target; a later `setComponent()` changes it.
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_tracer_curve]
+:end-before: // [/items_tracer_curve]
+:language: cpp
+:dedent:
+```
 
 A tracer with `tsNone` draws nothing, but its position still moves along the graph.
 Use it as an invisible anchor for a label that follows the data.
 
 <a href="api/classQCPItemBracket.html">QCPItemBracket</a> embraces the span from `left` to `right`.
 When `left` is left of `right`, it opens downwards.
-`setLength()` sets how far it reaches out, in pixels.
+`setLength()` takes a `QCP::PixelLength` and sets how far it reaches out.
 Styles: `bsSquare`, `bsRound`, `bsCurly`, `bsCalligraphic` (the default).
 
 ## Shapes and lines
@@ -136,7 +173,7 @@ A circle stays a circle only if both axes zoom together.
 
 <a href="api/classQCPItemRichText.html">QCPItemRichText</a> is a `QCPItemText` that renders HTML.
 It understands the subset of HTML that `QTextDocument` does: bold, colours, sub- and superscripts, tables.
-`setCornerRadius()` rounds the box.
+`setCornerRadius()` takes a `QCP::PixelLength` and rounds the box.
 `clearHtml()` goes back to plain text.
 
 <a href="api/classQCPItemPixmap.html">QCPItemPixmap</a> draws a `QPixmap`.
@@ -155,9 +192,9 @@ The position type set with `setType()` still names the space the coordinates mea
 | Type | Meaning of the coordinates |
 |---|---|
 | `ptPlotCoords` (default) | Data coordinates on the position's axes. The item moves with pan and zoom. |
-| `ptAxisRectRatio` | Fractions of the position's area: on an axis rect (0, 0) top-left, (1, 1) bottom-right; on a polar area the fraction of the angular range and the fraction of the radius. |
-| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. |
-| `ptViewportRatio` | Fractions of the whole widget. |
+| `ptAxisRectRatio` | Fractions of the position's area: (0, 0) top-left, (1, 1) bottom-right. On a polar area the area's bounding rect. |
+| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. Prefer `QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { x, y }` or `ptAxisRectRatio`; `ptAxisRectAbsolute` remains as the old spelling. |
+| `ptViewportRatio` | Fractions of the whole widget; `QCP::ViewportRatio { x, y }` sets it. |
 | `ptAbsolute` | Pixels from the widget's top-left corner. |
 
 ```{literalinclude} snippets/items.cpp
@@ -174,10 +211,9 @@ The position type set with `setType()` still names the space the coordinates mea
 - Behind `setAxes()`, a position is bound to a coordinate system: `setSystem(area->system(key, value))` does the same for any area, a polar area included. `system()` returns it.
 - The ratio and axis-rect types use the first axis rect by default. `setAxisRect()` picks another; `setArea()` does the same for any area. Binding a system also takes its area.
 - A position given one axis only (`setAxes(nullptr, axis)`) keeps that axis and has no system, as in 2.x.
-- `ptViewportRatio` and `ptAxisRectAbsolute` are not part of `QCP::Position`: set them with `setType()` and `setCoords()` as before, and `setPixelPosition()` still moves a constructed position to a pixel, whatever its type.
-
-Prefer `ptAxisRectAbsolute` to `ptAbsolute` for pixel offsets inside the data area.
-It follows the axis rect when margins or the widget size change.
+- `QCP::ViewportRatio { x, y }` is a fraction of the whole widget. `QCP::AxisRatio { x, y } + QCP::PixelOffset { dx, dy }` is a corner of the axis rect nudged by pixels, "10 pixels from the top-left corner"; prefer it to `ptAbsolute` for pixel offsets inside the data area, because it follows the area when margins or the widget size change.
+- `setCoords(double key, double value)` still writes two numbers in the space `setType()`, `setTypeX/Y()` and `setParentAnchorX/Y()` chose; that is the only place a single `QCP::Position` cannot spell the two slots. Use `set(QCP::Position)` everywhere else.
+- `setPixelPosition(QCP::Pixels { x, y })` moves the position to a pixel while keeping its space and its type.
 
 ## Anchors
 

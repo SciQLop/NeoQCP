@@ -60,6 +60,7 @@ private slots:
     void aDataChangeRedrawsTheLabels();
     void aTickLabelColourChangeReInksTheWaveBackdrop();
 
+    void pixelOfIsEmptyWhenItCannotKnow();
     void hitTestOnEmptyPlottable();
     void hitTestFindsBodyAndEdges();
     void narrowBarResizesFromJustOutside();
@@ -125,6 +126,24 @@ private slots:
 
     void setDataDropsSelectionOfVanishedIds();
     void setDataSelectionFollowsTheId();
+
+    void addDataAppendsRowsAndKeepsSelection();
+    void addDataRejectsInvalidColumns();
+    void addDataWithoutIdsNumbersRows();
+    void duplicateIdsAreInvalid();
+    void addDataIdAlreadyPresentReportsMisuse();
+    void addDataNumberingPastTheIdLimitReportsMisuse();
+    void verticalLaneNamesHugTheTopEdge();
+    void removeDataUsesTheRowStart();
+    void removeDataWithNaNReportsMisuse();
+    void clearDataEmptiesTheTimeline();
+    void removingADraggedRowEndsTheDrag();
+    void removingAnotherRowKeepsTheDragOnItsId();
+
+    void verticalKeyAxisDrawsBarsUpAlongIt();
+    void verticalKeyAxisDragsAndCreatesAlongIt();
+    void verticalKeyAxisArrowKeysWorkAlongIt();
+    void verticalKeyAxisLabelsRunAlongIt();
 
     void clickReachesABarUnderASiblingsEmptySpace();
     void plottableAtPrefersABarOverASiblingsEmptySpace();

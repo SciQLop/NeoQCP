@@ -41,15 +41,11 @@ class QCPAxis;
 class QCP_LIB_DECL QCPStatisticalBoxData
 {
 public:
-    QCPStatisticalBoxData();
-    QCPStatisticalBoxData(double key, double minimum, double lowerQuartile, double median,
-                          double upperQuartile, double maximum);
-
     [[nodiscard]] inline double sortKey() const { return key; }
 
     [[nodiscard]] inline static QCPStatisticalBoxData fromSortKey(double sortKey)
     {
-        return QCPStatisticalBoxData(sortKey, 0, 0, 0, 0, 0);
+        return QCPStatisticalBoxData { .key = sortKey };
     }
 
     [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
@@ -60,7 +56,7 @@ public:
 
     [[nodiscard]] inline QCPRange valueRange() const { return QCPRange(minimum, maximum); }
 
-    double key, minimum, lowerQuartile, median, upperQuartile, maximum;
+    double key = 0, minimum = 0, lowerQuartile = 0, median = 0, upperQuartile = 0, maximum = 0;
 };
 
 Q_DECLARE_TYPEINFO(QCPStatisticalBoxData, Q_PRIMITIVE_TYPE);
@@ -180,9 +176,7 @@ public:
                 qcp::detail::toContainer<QVector<double>>(upperQuartile),
                 qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
     }
-    void addData(double key, double minimum, double lowerQuartile, double median,
-                 double upperQuartile, double maximum,
-                 const QVector<double>& outliers = QVector<double>());
+    void addData(const QCPStatisticalBoxData& data, const QVector<double>& outliers);
 
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
@@ -222,6 +216,8 @@ protected:
     // non-virtual methods:
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, bool selected) const;
     [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
+    //! The rows whose shape reaches into \a keys.
+    [[nodiscard]] QCPDataRange rowsReaching(const Rows& rows, const QCPRange& keys) const;
     [[nodiscard]] QRectF getQuartileBox(const QCPStatisticalBoxData& box) const;
     [[nodiscard]] QVector<QLineF> getWhiskerBackboneLines(const QCPStatisticalBoxData& box) const;
     void rowsRemoved(double from, double to) override;

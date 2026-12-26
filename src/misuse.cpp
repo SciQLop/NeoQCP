@@ -54,6 +54,16 @@ void reportMisuse(const char* where, const char* what)
     handler().load()(tSite ? tSite : where, what);
 }
 
+void reportWarning(const char* where, const char* what)
+{
+    const char* const at = tSite ? tSite : where;
+    const MisuseHandler report = handler().load();
+    if (report == defaultHandler)
+        qWarning("NeoQCP warning in %s: %s", at, what);
+    else
+        report(at, what);
+}
+
 std::optional<int> checkedInt(qsizetype n, const char* where)
 {
     if (n < static_cast<qsizetype>(std::numeric_limits<int>::min())

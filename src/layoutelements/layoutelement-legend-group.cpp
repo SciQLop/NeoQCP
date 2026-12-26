@@ -108,13 +108,10 @@ QString QCPGroupLegendItem::headerName() const
     const QVector<int> shown = graphRaw()->legendComponents();
     // One shown component stands for the graph, as 2.x's row did: the graph's name, unless the
     // component was named.
-    // simplify: "named" means the name differs from the default one, so a component named exactly
-    // "Component 0" by hand shows the graph's name. A flag set by every name write is the upgrade.
     if (shown.size() == 1)
     {
-        const QString& only = graphRaw()->component(shown.first()).name;
-        return only == QCPGraph::defaultComponentName(shown.first()) ? graphRaw()->name()
-                                                                           : only;
+        const QCPLineComponent& only = graphRaw()->component(shown.first());
+        return only.named ? only.name : graphRaw()->name();
     }
     if (!graphRaw()->name().isEmpty()) return graphRaw()->name();
     // No name and no components yet (e.g. async data still loading): show an
@@ -165,7 +162,7 @@ double QCPGroupLegendItem::selectTest(const QPointF& pos, bool onlySelectable, Q
         *details = detailMap;
     }
 
-    return mParentPlot->selectionTolerance() * 0.99;
+    return mParentPlot->selectionTolerance().px * 0.99;
 }
 
 void QCPGroupLegendItem::selectEvent([[maybe_unused]] QMouseEvent* event,

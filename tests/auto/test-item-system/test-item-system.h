@@ -20,7 +20,8 @@ private slots:
     void aCreatedItemBindsTheNewRectsSystem();
 
     void aTextFollowsAPolarDataPoint();
-    void aPolarRatioIsAngleAndRadiusFractions();
+    void aPolarRatioIsMeasuredInTheAreasRect();
+    void aPolarAreaTakesItemsAndShortcuts();
     void aPolarItemClipsToTheDisc();
     void anUnclippedPolarItemIsNotClipped();
     void aPolarItemIsHittable();

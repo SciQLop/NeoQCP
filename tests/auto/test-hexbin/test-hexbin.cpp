@@ -519,7 +519,7 @@ void TestHexbin::sameColourBinsHaveNoPaleSeam()
     mPlot->rescaleAxes();
     mHexbin->setGradient(gradient);
     mHexbin->setDataRange(QCPRange(0.0, 2.0));
-    const QImage image = mPlot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const auto* result = mHexbin->pipeline().result();
     QVERIFY(result);
     QVERIFY(result->cells.size() > 1);

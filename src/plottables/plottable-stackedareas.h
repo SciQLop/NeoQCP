@@ -16,6 +16,7 @@
 #include <vector>
 
 class QCPStackedAreas;
+class QCPStackedAreasLegendItem;
 
 /*!
   Stacked filled areas: one row source with N columns, one area per column stacked on a baseline.
@@ -137,9 +138,8 @@ private:
     friend class TestStackedAreas;
     void announceDataChange();
     void refreshLegendRows();
-    void refreshLegendRowsIn(QCPLayoutElement* element);
+    [[nodiscard]] QList<QCPStackedAreasLegendItem*> legendRowsIn(QCPLegend* legend) const;
     void removeLegendRows(QCPLegend* legend) const;
-    void markLegendRowsDirty() const;
     [[nodiscard]] bool validShape(const std::vector<double>& keys,
                                   const std::vector<std::vector<double>>& columns) const;
     [[nodiscard]] std::shared_ptr<QCPGrowableDataSource> ownedSource() const;

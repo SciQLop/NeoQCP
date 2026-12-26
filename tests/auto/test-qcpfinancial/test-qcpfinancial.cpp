@@ -100,15 +100,15 @@ void TestQCPFinancial::dataManipulation()
   QCOMPARE(mFinancial->dataCount(), 0);
   
   // add single data points:
-  mFinancial->addData(5, 19, 28, 18, 20);
+  mFinancial->addData(QCPFinancialData { .key = 5, .open = 19, .high = 28, .low = 18, .close = 20 });
   QCOMPARE(mFinancial->dataCount(), 1);
-  mFinancial->addData(4, 21, 30, 20, 22);
+  mFinancial->addData(QCPFinancialData { .key = 4, .open = 21, .high = 30, .low = 20, .close = 22 });
   QCOMPARE(mFinancial->dataCount(), 2);
   QCOMPARE(mFinancial->at(0).open, 21.0);
   QCOMPARE(mFinancial->at(1).open, 19.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->addData(3, 19, 28, 18, 20);
+  mFinancial->addData(QCPFinancialData { .key = 3, .open = 19, .high = 28, .low = 18, .close = 20 });
   QCOMPARE(mFinancial->dataCount(), 5);
   QCOMPARE(mFinancial->at(0).open, 15.0);
   QCOMPARE(mFinancial->at(1).open, 11.0);
@@ -155,7 +155,7 @@ void TestQCPFinancial::dataSharing()
   
   // decouple data again:
   mFinancial->setDataSource(nullptr);
-  mFinancial->addData(1, 1, 6, 0, 3);
+  mFinancial->addData(QCPFinancialData { .key = 1, .open = 1, .high = 6, .low = 0, .close = 3 });
   QCOMPARE(mFinancial->dataCount(), 1);
   QCOMPARE(financial2->dataCount(), 5);
 }
@@ -171,6 +171,8 @@ class RecordingFinancial : public QCPFinancial
 {
 public:
   using QCPFinancial::QCPFinancial;
+  using QCPPlottable::drawLegendIcon;
+  using QCPFinancial::drawLegendIcon;
 
   [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
   [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
@@ -186,7 +188,7 @@ struct Scene
 
 QImage imageOf(QCustomPlot& plot)
 {
-  return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+  return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! The scene the reference suite renders: the same data, width and axes, through a plottable that
@@ -310,8 +312,8 @@ void TestQCPFinancial::everyStyleSetterReRecords()
            "setChartStyle did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setWidth(0.3); }),
            "setWidth did not remake the recording");
-  QVERIFY2(reRecords([&] { financial->setWidthType(QCPFinancial::wtAbsolute); }),
-           "setWidthType did not remake the recording");
+  QVERIFY2(reRecords([&] { financial->setWidth(QCP::PixelLength { 0.3 }); }),
+           "a width in pixels did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setTwoColored(false); }),
            "setTwoColored did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setBrushPositive(QBrush(Qt::red)); }),
@@ -338,7 +340,6 @@ void TestQCPFinancial::aLogKeyAxisCentresTheBodyInPixels()
   plot.yAxis->setRange(0, 10);
   auto* chart = plot.add<RecordingFinancial>().get();
   chart->setChartStyle(QCPFinancial::csCandlestick);
-  chart->setWidthType(QCPFinancial::wtPlotCoords);
   chart->setWidth(10.0);
   chart->setTwoColored(false);
   chart->setPen(Qt::NoPen);
@@ -366,17 +367,71 @@ void TestQCPFinancial::aLogKeyAxisCentresTheBodyInPixels()
                           .arg(centre)));
 }
 
-// The legend row paints the icon from a recording of its own, boxed by the unit square, and not
+// The legend row paints the icon from a recording of its own, in ratios of the icon box, and not
 // from the chart's data: the icon is drawn even with no data at all.
 void TestQCPFinancial::theLegendIconIsRecorded()
 {
   QCustomPlot plot;
   auto* financial = plot.add<RecordingFinancial>().get();
+  financial->setChartStyle(QCPFinancial::csCandlestick);
+  financial->setTwoColored(true);
   plot.legend->setVisible(true);
-  [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
+  [[maybe_unused]] const QPixmap painted = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
   const QCPDrawList& icon = financial->iconList();
   QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
   // The icon names positions in the icon rect: no data box, or the replay would fit it.
   QVERIFY2(!icon.data.keyBounded && !icon.data.valueBounded,
   "the icon records in the icon rect, not in data coordinates");
+  bool polygon = false;
+  for (const qcp::QCPDrawCommand& command : icon.commands)
+  {
+    QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
+             "the icon is painted through a callback instead of recorded in ratios");
+    if (const auto* shape = std::get_if<qcp::PolygonCmd>(&command))
+    {
+      polygon = true;
+      for (const QCP::Position& point : shape->points)
+        QVERIFY(std::holds_alternative<QCP::AxisRatio>(point));
+    }
+    if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+      QVERIFY(std::holds_alternative<QCP::AxisRatio>(line->a)
+              && std::holds_alternative<QCP::AxisRatio>(line->b));
+  }
+  QVERIFY2(polygon, "a two-coloured candle icon has no half body");
+  for (const QCPFinancial::ChartStyle style : { QCPFinancial::csOhlc, QCPFinancial::csCandlestick })
+  {
+    financial->setChartStyle(style);
+    financial->setTwoColored(false);
+    [[maybe_unused]] const QPixmap again = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
+    for (const qcp::QCPDrawCommand& command : financial->iconList().commands)
+      QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
+               "a single-colour icon is painted through a callback");
+  }
+}
+
+void TestQCPFinancial::candlestickLegendIconDrawsWithoutAntialiasing()
+{
+  RecordingFinancial financial;
+  financial.setChartStyle(QCPFinancial::csCandlestick);
+  financial.setTwoColored(true);
+  financial.setPenPositive(QPen(QColor(255, 0, 0)));
+  financial.setBrushPositive(QBrush(QColor(255, 0, 0)));
+  financial.setPenNegative(QPen(QColor(0, 0, 255)));
+  financial.setBrushNegative(QBrush(QColor(0, 0, 255)));
+  QImage image(64, 36, QImage::Format_ARGB32);
+  image.fill(Qt::white);
+  QCPPainter painter(&image);
+  painter.setAntialiasing(true);
+  financial.drawLegendIcon(&painter, QRectF(0, 0, 64, 36));
+  painter.end();
+  const QColor red(255, 0, 0), blue(0, 0, 255), white(255, 255, 255);
+  int blended = 0;
+  for (int y = 0; y < image.height(); ++y)
+    for (int x = 0; x < image.width(); ++x)
+    {
+      const QColor colour = image.pixelColor(x, y);
+      if (colour != red && colour != blue && colour != white)
+        ++blended;
+    }
+  QCOMPARE(blended, 0);
 }

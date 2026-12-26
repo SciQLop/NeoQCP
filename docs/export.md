@@ -21,9 +21,9 @@ Every `save...()` function returns `true` on success. They are `[[nodiscard]]`, 
 
 The size parameters work the same way for all raster formats:
 
-- `width` and `height` are the layout size, in pixels. The axes, labels and legend are placed as on a widget of that size.
-- `scale` multiplies the number of pixels. With 600 × 360 and a scale of 2, the file is 1200 × 720 and everything in it, lines and text included, is twice as big. It is rendered at full resolution, not stretched.
-- With `width` or `height` at 0, the widget's current size is used. A widget that was never shown has no meaningful size yet, so pass explicit values.
+- `QCPExportOptions::size` is the layout size, in pixels. The axes, labels and legend are placed as on a widget of that size.
+- `QCPExportOptions::scale` multiplies the number of pixels. With 600 × 360 and a scale of 2, the file is 1200 × 720 and everything in it, lines and text included, is twice as big. It is rendered at full resolution, not stretched.
+- With `size` width or height at 0, the widget's current size is used. A widget that was never shown has no meaningful size yet, so pass explicit values.
 
 The images on this page were made exactly like this: 600 × 360 at scale 2.
 
@@ -36,7 +36,7 @@ The images on this page were made exactly like this: 600 × 360 at scale 2.
 :dedent:
 ```
 
-- `saveJpg()` and `savePng()` take a `quality` from 0 to 100, or -1 for the format's default. For PNG it controls compression, not quality.
+- `saveJpg()` and `savePng()` take `QCPExportOptions`: `.size`, `.scale`, `.quality` from 0 to 100 or -1 for the format's default, `.resolution` and `.resolutionUnit`. PNG quality controls compression, not quality.
 - `saveRastered()` takes any format name Qt can write, such as `"PPM"` or `"WEBP"`. Which ones exist depends on the Qt image plugins installed: see `QImageWriter::supportedImageFormats()`.
 - `resolution` and `resolutionUnit` are only written into the file header. They change nothing in the pixels. They tell other programs how large the image is on paper. Here the PNG says 300 dots per inch.
 
@@ -56,7 +56,7 @@ The images on this page were made exactly like this: 600 × 360 at scale 2.
 - The page is `width` × `height` points, with no margins. The layout is the one of a widget of that many pixels.
 - `QCP::epAllowCosmetic`, the default, keeps cosmetic pens (width 0) as cosmetic. A PDF viewer draws them one screen pixel wide at any zoom.
 - `QCP::epNoCosmetic` turns them into real 1-pixel pens. Use it when the PDF will be edited in a vector program such as Inkscape, which can lose cosmetic lines.
-- The last two arguments fill the PDF's creator and title fields.
+- `QCPExportOptions::pdfCreator` and `pdfTitle` fill the PDF's creator and title fields.
 - A white background is left out, so the page stays transparent. Any other background colour is painted.
 - Colour maps are embedded as images, even in a PDF.
 
@@ -73,7 +73,7 @@ Qt built without printer support (`QT_NO_PRINTER`) cannot write PDFs. `savePdf()
 :dedent:
 ```
 
-The `width`, `height` and `scale` parameters work as for `savePng()`.
+The `.size` and `.scale` fields work as for `savePng()`.
 For a crisp picture on a HiDPI screen, render at a scale equal to the screen's device pixel ratio, and give the pixmap that ratio with `setDevicePixelRatio()`.
 
 ## Draw with your own painter

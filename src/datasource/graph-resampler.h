@@ -80,14 +80,15 @@ inline MultiColumnBinResult orderColumnsByTrend(MultiColumnBinResult bins)
 class KeyBinning
 {
 public:
-    KeyBinning(const QCPRange& range, int numBins, const QCPScale& scale)
+    //! \a numBins over \a range, and as wide ones over \a beside times the range on either side.
+    KeyBinning(const QCPRange& range, int numBins, const QCPScale& scale, double beside = 0.0)
         : mScale(scale)
         , mLinear(scale.isLinear())
         , mSign(scale.isLog() && range.upper < 0 ? -1.0 : 1.0)
-        , mBins(numBins)
-        , mLo(position(range.lower))
-        , mWidth((position(range.upper) - mLo) / numBins)
+        , mBins(numBins + 2 * binsBeside(numBins, beside))
+        , mWidth((position(range.upper) - position(range.lower)) / numBins)
         , mInvWidth(1.0 / mWidth)
+        , mLo(position(range.lower) - binsBeside(numBins, beside) * mWidth)
     {}
 
     //! Width of a bin in the shown space, not positive or NaN when the axis cannot show the range.
@@ -124,6 +125,7 @@ private:
             return mBins - 1;
         return int(bin);
     }
+    [[nodiscard]] static int binsBeside(int numBins, double beside) { return int(std::ceil(numBins * beside)); }
     [[nodiscard]] double keyAt(double position) const
     {
         return mLinear ? position : mSign * mScale.fromScale(mSign * position);
@@ -133,9 +135,9 @@ private:
     bool mLinear;
     double mSign;
     int mBins;
-    double mLo;
     double mWidth;
     double mInvWidth;
+    double mLo;
 };
 
 constexpr int kResampleThreshold = 100'000;
@@ -168,33 +170,45 @@ private:
     bool mNaN = false;
 };
 
-// The keys a graph's line cache covers: one view width on each side, so a GPU-translated pan
+//! How far lines are made beside the view, in view widths. While the user zooms, the next frame makes
+//! them again: then only what a marker at the edge needs.
+constexpr double kPanReach = 1.0;
+constexpr double kZoomReach = 0.125;
+
+// The keys a graph's line cache covers: \a beside view widths on each side, so a GPU-translated pan
 // does not expose uncovered edges before the lines are rebuilt. On a log axis a width is a
-// ratio, so [1, 10] covers [0.1, 100], and [-10, -1] covers [-100, -0.1].
-inline QCPRange lineCacheKeyRange(const QCPRange& view, bool logScale)
+// ratio, so [1, 10] covers [0.1, 100], and [-10, -1] covers [-100, -0.1]. It ends where the
+// numbers end: a log axis can show more than half of them.
+inline QCPRange lineCacheKeyRange(const QCPRange& view, bool logScale, double beside = kPanReach)
 {
+    constexpr double least = std::numeric_limits<double>::min(), most = std::numeric_limits<double>::max();
+    const auto widthsOf = [beside](double ratio) { return beside == 1.0 ? ratio : std::pow(ratio, beside); };
     if (logScale && view.lower > 0)
     {
-        const double ratio = view.upper / view.lower;
-        return {view.lower / ratio, view.upper * ratio};
+        const double ratio = widthsOf(view.upper / view.lower);
+        return {std::max(view.lower / ratio, least), std::min(view.upper * ratio, most)};
     }
     if (logScale && view.upper < 0)
     {
-        const double ratio = view.lower / view.upper;
-        return {view.lower * ratio, view.upper / ratio};
+        const double ratio = widthsOf(view.lower / view.upper);
+        return {std::max(view.lower * ratio, -most), std::min(view.upper / ratio, -least)};
     }
-    return {view.lower - view.size(), view.upper + view.size()};
+    return {view.lower - beside * view.size(), view.upper + beside * view.size()};
 }
 
 // The same window, written in the key axis' scale space: a span in scale units is a width on a
 // linear axis, a ratio on a log one, and the band plus both log halves on a symlog one.
-inline QCPRange lineCacheKeyRange(const QCPRange& view, const QCPScale& scale)
+inline QCPRange lineCacheKeyRange(const QCPRange& view, const QCPScale& scale, double beside = kPanReach)
 {
+    if (beside == 0.0)
+        return view;
     if (!scale.isSymlog())
-        return lineCacheKeyRange(view, scale.isLog());
+        return lineCacheKeyRange(view, scale.isLog(), beside);
     const double lower = scale.toScale(view.lower);
-    const double span = scale.toScale(view.upper) - lower;
-    return {scale.fromScale(lower - span), scale.fromScale(scale.toScale(view.upper) + span)};
+    const double span = beside * (scale.toScale(view.upper) - lower);
+    constexpr double most = std::numeric_limits<double>::max();
+    return {std::max(scale.fromScale(lower - span), -most),
+            std::min(scale.fromScale(scale.toScale(view.upper) + span), most)};
 }
 
 inline int l2BinCount(const ViewportParams& vp)

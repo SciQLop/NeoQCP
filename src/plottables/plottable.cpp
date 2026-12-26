@@ -89,6 +89,7 @@ QCPSelectionDecorator::~QCPSelectionDecorator() { }
 */
 void QCPSelectionDecorator::setPen(const QPen& pen)
 {
+    mStyled = true;
     mPen = pen;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -99,6 +100,7 @@ void QCPSelectionDecorator::setPen(const QPen& pen)
 */
 void QCPSelectionDecorator::setBrush(const QBrush& brush)
 {
+    mStyled = true;
     mBrush = brush;
     if (mPlottable)
         mPlottable->update();
@@ -114,6 +116,7 @@ void QCPSelectionDecorator::setBrush(const QBrush& brush)
 void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
                                             QCPScatterStyle::ScatterProperties usedProperties)
 {
+    mStyled = true;
     mScatterStyle = scatterStyle;
     setUsedScatterProperties(usedProperties);
     if (mPlottable)
@@ -130,6 +133,7 @@ void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
 void QCPSelectionDecorator::setUsedScatterProperties(
     const QCPScatterStyle::ScatterProperties& properties)
 {
+    mStyled = true;
     mUsedScatterProperties = properties;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -164,9 +168,13 @@ QCPSelectionDecorator::getFinalScatterStyle(const QCPScatterStyle& unselectedSty
 */
 void QCPSelectionDecorator::copyFrom(const QCPSelectionDecorator* other)
 {
-    setPen(other->pen());
-    setBrush(other->brush());
-    setScatterStyle(other->scatterStyle(), other->usedScatterProperties());
+    mPen = other->mPen;
+    mBrush = other->mBrush;
+    mScatterStyle = other->mScatterStyle;
+    mUsedScatterProperties = other->mUsedScatterProperties;
+    mStyled = other->mStyled;
+    if (mPlottable)
+        mPlottable->update();
 }
 
 /*!
@@ -643,6 +651,47 @@ std::optional<double> QCPPlottable::hitTest(QCP::Pixels at, QVariant* details) c
     return mCore.hitTest(*this, at, details, view());
 }
 
+namespace qcp::detail
+{
+std::optional<FollowedRows> followedRows(const QCPPlottableInterface1D& data, double key,
+                                         bool interpolating)
+{
+    const qsizetype count = data.dataCount();
+    if (count <= 0)
+        return std::nullopt;
+    if (count == 1)
+        return FollowedRows { 0, 0, 0.0 };
+    const double firstKey = data.dataSortKey(0);
+    const double lastKey = data.dataSortKey(count - 1);
+    if (key <= firstKey)
+        return FollowedRows { 0, 0, 0.0 };
+    if (key >= lastKey)
+        return FollowedRows { count - 1, count - 1, 0.0 };
+    qsizetype previous = data.findBegin(key);
+    if (previous < 0)
+        previous = 0;
+    const qsizetype next = qMin(previous + 1, count - 1);
+    if (next == previous)
+        return FollowedRows { previous, previous, 0.0 };
+    const double previousKey = data.dataSortKey(previous);
+    const double nextKey = data.dataSortKey(next);
+    if (interpolating)
+    {
+        const double fraction
+            = nextKey > previousKey ? (key - previousKey) / (nextKey - previousKey) : 0.0;
+        return FollowedRows { previous, next, fraction };
+    }
+    if (key < (previousKey + nextKey) * 0.5)
+        return FollowedRows { previous, previous, 0.0 };
+    return FollowedRows { next, next, 0.0 };
+}
+} // namespace qcp::detail
+
+std::optional<QCP::Data> QCPPlottable::followedPoint(double, int, bool) const
+{
+    return std::nullopt;
+}
+
 /*!
   A click inside the axis rect hits the recording. \a details then names the whole recording as a
   data selection: the recording keeps no per-point index to hand out, and an empty selection would
@@ -816,6 +865,8 @@ QCPRange QCPPlottable::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
 void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
 {
     applyDefaultAntialiasingHint(painter);
+    if (!legendIconAntialiased())
+        painter->setAntialiasing(false);
     mCore.paintIcon(*this, *painter, rect, view());
 }
 
@@ -829,23 +880,29 @@ void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
   legend sits in an axis rect's inset layout, so the walk descends the whole element tree. Raw, so a
   name change pays no handle per legend row (K8).
 */
-void QCPPlottable::markLegendRows(QCPLayoutElement* element, QCPPlottable* plottable)
+QList<QCPLegend*> QCPPlottable::legendsRaw() const
 {
-    if (!element)
-        return;
-    if (auto* legend = qobject_cast<QCPLegend*>(element))
-    {
+    QList<QCPLegend*> legends;
+    if (!mParentPlot)
+        return legends;
+    const QCPLayoutElement* const root = mParentPlot->plotLayout();
+    for (QCPLayoutElement* element : root->elementsRaw(true))
+        if (auto* legend = qobject_cast<QCPLegend*>(element))
+            legends.append(legend);
+    return legends;
+}
+
+void QCPPlottable::markLegendRows() const
+{
+    for (QCPLegend* legend : legendsRaw())
         for (int i = 0; i < legend->itemCount(); ++i)
         {
             QCPLegendItem* item = legend->itemRaw(i);
-            if (!item || item->representedRaw() != plottable)
+            if (!item || item->representedRaw() != this)
                 continue;
             item->update();
             legend->update(); // the row may not carry the legend's layer yet
         }
-    }
-    for (QCPLayoutElement* child : element->elementsRaw(false))
-        markLegendRows(child, plottable);
 }
 
 void QCPPlottable::setName(const QString& name)
@@ -853,8 +910,7 @@ void QCPPlottable::setName(const QString& name)
     const QCPEmissionScope scope;
     if (name == mName)
         return;
-    if (mParentPlot) // an orphan plottable has no legend to mark, but still has a name
-        markLegendRows(mParentPlot->plotLayout(), this);
+    markLegendRows();
     mName = name;
     qcpEmit(this, mParentPlot, &QCPPlottable::nameChanged, this->name());
 }
@@ -1292,6 +1348,12 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 
   The currently set decorator can be accessed via \ref selectionDecorator.
 */
+void QCPPlottable::setDefaultSelectedBrush(const QBrush& brush)
+{
+    if (mSelectionDecorator)
+        mSelectionDecorator->mBrush = brush;
+}
+
 void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
     const QCPEmissionScope scope;
@@ -1395,6 +1457,15 @@ QPointF QCPPlottable::coordsToPixels(double key, double value) const
         return QPointF(keyAxis->coordToPixel(key), valueAxis->coordToPixel(value));
     else
         return QPointF(valueAxis->coordToPixel(value), keyAxis->coordToPixel(key));
+}
+
+QCPRange QCPPlottable::keysAround(const QPointF& pos) const
+{
+    const QCPAxis* axis = keyAxisRaw();
+    const double at = axis->orientation() == Qt::Horizontal ? pos.x() : pos.y();
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
+    const double one = axis->pixelToCoord(at - tolerance), other = axis->pixelToCoord(at + tolerance);
+    return { qMin(one, other), qMax(one, other) };
 }
 
 /*!
@@ -1812,8 +1883,9 @@ void QCPPlottable::updateEffectiveBusy()
 
     mEffectiveBusy = newBusy;
     mBusyDebounceTimer.stop();
-    const int delay = mEffectiveBusy ? effectiveBusyShowDelayMs() : effectiveBusyHideDelayMs();
-    mBusyDebounceTimer.start(delay);
+    const std::chrono::milliseconds delay
+        = mEffectiveBusy ? effectiveBusyShowDelay() : effectiveBusyHideDelay();
+    mBusyDebounceTimer.start(int(delay.count()));
     // Last: a slot may delete this plottable.
     qcpEmit(this, mParentPlot, &QCPPlottable::busyChanged, mEffectiveBusy);
 }
@@ -1854,24 +1926,24 @@ void QCPPlottable::resetBusyFadeAlpha()
     mBusyFadeAlpha.reset();
 }
 
-void QCPPlottable::setBusyShowDelayMs(int ms)
+void QCPPlottable::setBusyShowDelay(std::chrono::milliseconds delay)
 {
-    mBusyShowDelayMs = ms;
+    mBusyShowDelay = delay;
 }
 
-void QCPPlottable::resetBusyShowDelayMs()
+void QCPPlottable::resetBusyShowDelay()
 {
-    mBusyShowDelayMs.reset();
+    mBusyShowDelay.reset();
 }
 
-void QCPPlottable::setBusyHideDelayMs(int ms)
+void QCPPlottable::setBusyHideDelay(std::chrono::milliseconds delay)
 {
-    mBusyHideDelayMs = ms;
+    mBusyHideDelay = delay;
 }
 
-void QCPPlottable::resetBusyHideDelayMs()
+void QCPPlottable::resetBusyHideDelay()
 {
-    mBusyHideDelayMs.reset();
+    mBusyHideDelay.reset();
 }
 
 // effective values: per-plottable override, then theme, then hardcoded fallback
@@ -1894,22 +1966,22 @@ qreal QCPPlottable::effectiveBusyFadeAlpha() const
     return 0.3;
 }
 
-int QCPPlottable::effectiveBusyShowDelayMs() const
+std::chrono::milliseconds QCPPlottable::effectiveBusyShowDelay() const
 {
-    if (mBusyShowDelayMs)
-        return *mBusyShowDelayMs;
+    if (mBusyShowDelay)
+        return *mBusyShowDelay;
     if (mParentPlot && mParentPlot->theme())
-        return mParentPlot->theme()->busyShowDelayMs();
-    return 500;
+        return mParentPlot->theme()->busyShowDelay();
+    return std::chrono::milliseconds { 500 };
 }
 
-int QCPPlottable::effectiveBusyHideDelayMs() const
+std::chrono::milliseconds QCPPlottable::effectiveBusyHideDelay() const
 {
-    if (mBusyHideDelayMs)
-        return *mBusyHideDelayMs;
+    if (mBusyHideDelay)
+        return *mBusyHideDelay;
     if (mParentPlot && mParentPlot->theme())
-        return mParentPlot->theme()->busyHideDelayMs();
-    return 500;
+        return mParentPlot->theme()->busyHideDelay();
+    return std::chrono::milliseconds { 500 };
 }
 
 namespace qcp::ops

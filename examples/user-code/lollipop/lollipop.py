@@ -1,4 +1,6 @@
 """lollipop: rainfall as lollipops, a plottable subclass that draws its data points (Python twin of main.cpp)."""
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import sys
 
 from PySide6.QtGui import QBrush, QColor, QPen
@@ -56,6 +58,6 @@ if __name__ == "__main__":
             sys.exit(2)
         plot.replot()
         png = sys.argv[index + 1]
-        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
+        sys.exit(0 if plot.savePng(png,QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
     plot.show()
     app.exec()

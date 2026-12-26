@@ -59,7 +59,7 @@ class QCP_LIB_DECL QCPItemText : public QCPItem
                    NOTIFY positionAlignmentChanged)
     Q_PROPERTY(Qt::Alignment textAlignment READ textAlignment WRITE setTextAlignment NOTIFY
                    textAlignmentChanged)
-    Q_PROPERTY(double rotation READ rotation WRITE setRotation NOTIFY rotationChanged)
+    Q_PROPERTY(QCP::Degrees rotation READ rotation WRITE setRotation NOTIFY rotationChanged)
     Q_PROPERTY(QMargins padding READ padding WRITE setPadding NOTIFY paddingChanged)
     Q_PROPERTY(bool mathText READ mathText WRITE setMathText NOTIFY mathTextChanged)
     /// \endcond
@@ -94,7 +94,7 @@ public:
 
     Qt::Alignment textAlignment() const { return mTextAlignment; }
 
-    [[nodiscard]] double rotation() const { return mRotation; }
+    [[nodiscard]] QCP::Degrees rotation() const { return QCP::Degrees { mRotation }; }
 
     [[nodiscard]] QMargins padding() const { return mPadding; }
 
@@ -112,7 +112,7 @@ public:
     void setText(const QString& text);
     void setPositionAlignment(Qt::Alignment alignment);
     void setTextAlignment(Qt::Alignment alignment);
-    void setRotation(double degrees);
+    void setRotation(QCP::Degrees degrees);
     void setPadding(const QMargins& padding);
     void setMathText(bool mathText);
 
@@ -143,7 +143,7 @@ signals:
     void textChanged(const QString& text);
     void positionAlignmentChanged(Qt::Alignment positionAlignment);
     void textAlignmentChanged(Qt::Alignment textAlignment);
-    void rotationChanged(double rotation);
+    void rotationChanged(QCP::Degrees rotation);
     void paddingChanged(const QMargins& padding);
     void mathTextChanged(bool mathText);
 
@@ -247,7 +247,7 @@ public:
         return this->apply([&](T& o) { o.setTextAlignment(alignment); });
     }
 
-    Ret setRotation(double degrees)
+    Ret setRotation(QCP::Degrees degrees)
     {
         return this->apply([&](T& o) { o.setRotation(degrees); });
     }

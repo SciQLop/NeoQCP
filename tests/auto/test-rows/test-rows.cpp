@@ -363,7 +363,7 @@ void TestRows::rowsOfSomebodyElseCannotBeEdited()
 void TestRows::aSourceOfAnotherShapeIsRefused()
 {
     QCPFinancial candles;
-    candles.addData(1, 2, 4, 1, 3);
+    candles.addData(QCPFinancialData { .key = 1, .open = 2, .high = 4, .low = 1, .close = 3 });
     candles.setDataSource(std::make_shared<QCPGrowableDataSource>(
         std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { { 3, 4 } }));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
@@ -423,8 +423,8 @@ void TestRows::viewedArraysAreReadInPlace()
 void TestRows::outliersBelongToTheirBox()
 {
     auto* boxes = mPlot->add<QCPStatisticalBox>().get();
-    boxes->addData(3, 1, 2, 3, 4, 5, { 9.1, 0.2 });
-    boxes->addData(1, 1, 2, 3, 4, 5);
+    boxes->addData(QCPStatisticalBoxData { .key = 3, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 }, { 9.1, 0.2 });
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 });
     QCOMPARE(boxes->outliers(3), (QVector<double> { 9.1, 0.2 }));
     QVERIFY(boxes->outliers(1).isEmpty());
     bool found = false;
@@ -445,8 +445,8 @@ void TestRows::outliersBelongToTheirBox()
 void TestRows::theValueRangeOfABoxHoldsItsOutliers()
 {
     QCPStatisticalBox boxes;
-    boxes.addData(1, 2, 3, 4, 5, 6, { 9, -1 });
-    boxes.addData(2, 2, 3, 4, 5, 6);
+    boxes.addData(QCPStatisticalBoxData { .key = 1, .minimum = 2, .lowerQuartile = 3, .median = 4, .upperQuartile = 5, .maximum = 6 }, { 9, -1 });
+    boxes.addData(QCPStatisticalBoxData { .key = 2, .minimum = 2, .lowerQuartile = 3, .median = 4, .upperQuartile = 5, .maximum = 6 });
     QCOMPARE(boxes.dataValueRange(0), QCPRange(-1, 9));
     QCOMPARE(boxes.dataValueRange(1), QCPRange(2, 6));
     QCOMPARE(boxes.dataValueRange(2), QCPRange(0, 0));
@@ -478,7 +478,7 @@ void TestRows::outliersGoWithTheirBox()
     test_misuse::calls.clear();
     boxes.setDataSource(std::make_shared<QCPGrowableDataSource>(
         std::vector<double> { 1 }, std::vector<std::vector<double>> { { 1 }, { 2 }, { 3 }, { 4 }, { 5 } }));
-    boxes.addData(2, 1, 2, 3, 4, 5, { 9 }); // a view: the box is refused, and so are its outliers
+    boxes.addData(QCPStatisticalBoxData { .key = 2, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 }, { 9 }); // a view: the box is refused, and so are its outliers
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(boxes.outliers(2).isEmpty());
 }
@@ -486,10 +486,10 @@ void TestRows::outliersGoWithTheirBox()
 void TestRows::anOutlierWithoutABoxIsNotShown()
 {
     auto* boxes = mPlot->add<QCPStatisticalBox>().get();
-    boxes->addData(1, 1, 2, 3, 4, 5);
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 });
     boxes->setOutliers(QVector<double> { 1, 2 }, QVector<double> { 6, 100 });
     bool found = false;
     QCOMPARE(boxes->getValueRange(found), QCPRange(1, 6));
-    boxes->addData(2, 1, 2, 3, 4, 5); // its box came
+    boxes->addData(QCPStatisticalBoxData { .key = 2, .minimum = 1, .lowerQuartile = 2, .median = 3, .upperQuartile = 4, .maximum = 5 }); // its box came
     QCOMPARE(boxes->getValueRange(found), QCPRange(1, 100));
 }

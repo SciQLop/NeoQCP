@@ -1,5 +1,8 @@
 """fill-between: the Up and Down keys move the orange line by a tenth, and nothing else moves it."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
+from NeoQCP import QCP
 import numpy as np
 import pytest
 from PySide6.QtCore import Qt
@@ -85,7 +88,7 @@ def crossing_plot(below):
 
 def pixel_at(plot, rect, x, y):
     plot.replot()
-    image = plot.toPixmap(300, 200).toImage()
+    image = plot.toPixmap(QCPExportOptions(size=QSize(300, 200))).toImage()
     return image.pixel(int(rect.xAxis().coordToPixel(x)), int(rect.yAxis().coordToPixel(y)))
 
 

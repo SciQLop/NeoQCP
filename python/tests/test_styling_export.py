@@ -1,7 +1,10 @@
 """The theme, the legend and the exports: a theme switch changes what the plot shows, a legend keeps its
 rows until they are removed, and each export writes a picture that is not blank."""
-
 from __feature__ import true_property  # the legend and the theme read as Q_PROPERTY attributes
+
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
+from NeoQCP import QCP
 
 import gc
 import weakref
@@ -89,7 +92,7 @@ def test_pdf_starts_with_the_header_and_grows_with_content(plot, tmp_path):
 
 
 def test_to_pixmap_is_not_blank(plot):
-    pixmap = plot.toPixmap(240, 160)
+    pixmap = plot.toPixmap(QCPExportOptions(size=QSize(240, 160)))
     assert (pixmap.width(), pixmap.height()) == (240, 160)
     assert colours_in(pixmap.toImage()) > 1
 
@@ -118,3 +121,20 @@ def test_parts_go_to_the_plot_only_through_paths_that_keep_them(plot):
     gc.collect()
     assert group_ref() is not None and group_ref().spacing == 7
     plot.replot()
+
+
+def test_export_options_and_millisecond_durations(plot):
+    options = QCPExportOptions(size=QSize(240, 160), scale=2.0, quality=80, resolution=300,
+                              resolutionUnit=QCP.ResolutionUnit.ruDotsPerInch,
+                              exportPen=QCP.ExportPen.epNoCosmetic, pdfCreator="app", pdfTitle="title")
+    assert options.size == QSize(240, 160)
+    assert options.scale == 2.0
+    assert options.quality == 80
+    assert options.resolution == 300
+    assert options.resolutionUnit == QCP.ResolutionUnit.ruDotsPerInch
+    assert options.exportPen == QCP.ExportPen.epNoCosmetic
+    assert options.pdfCreator == "app"
+    assert options.pdfTitle == "title"
+    assert plot.dataSwapDebounce == 200
+    plot.dataSwapDebounce = 7
+    assert plot.dataSwapDebounce == 7

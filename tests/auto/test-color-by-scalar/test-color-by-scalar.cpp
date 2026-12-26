@@ -1,4 +1,5 @@
 #include "test-color-by-scalar.h"
+#include <chrono>
 #include "datasource/algorithms.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/resampled-datasource.h"
@@ -76,14 +77,14 @@ void TestColorByScalar::setLineStyleInvalidatesLineCache()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     const int recordings = mg->mCore.recordingCount();
-    const QImage diagonal = mPlot->toPixmap(400, 300).toImage();
+    const QImage diagonal = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(isRed(pixelAt(mPlot, diagonal, 0.75, 0.75)), "the diagonal line is missing");
 
     mg->setLineStyle(QCPGraph::lsStepLeft);
     mPlot->replot();
     QVERIFY2(mg->mCore.recordingCount() > recordings, "the new line style was never recorded");
 
-    const QImage stepped = mPlot->toPixmap(400, 300).toImage();
+    const QImage stepped = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(!isRed(pixelAt(mPlot, stepped, 0.75, 0.75)), "the diagonal line is still drawn");
     QVERIFY2(isRed(pixelAt(mPlot, stepped, 0.75, 0.0)),
              "the step does not hold the previous value");
@@ -728,7 +729,7 @@ void TestColorByScalar::coloredLineRendersTheGradient()
     mg->setColorValues(scalar);
     mPlot->xAxis->setRange(0, 199);
     mPlot->yAxis->setRange(-1, 1);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     const int y = qRound(mPlot->yAxis->coordToPixel(0));
     const QColor left = img.pixelColor(qRound(mPlot->xAxis->coordToPixel(10)), y);
@@ -749,7 +750,7 @@ void TestColorByScalar::coloredRunsMeetWithButtEndsOnExport()
     mg->setColorValues(std::vector<double>{0, 0, 1});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(-1, 1);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     const int y = qRound(mPlot->yAxis->coordToPixel(0));
     const double boundary = mPlot->xAxis->coordToPixel(1);
@@ -801,7 +802,7 @@ void TestColorByScalar::coloredDashedLineRendersTheGradient()
     std::iota(keys.begin(), keys.end(), 0.0);
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(200));
     mg->setComponentPens({QPen(QBrush(Qt::black), 6, Qt::DashLine)});
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     // A dash may fall on the probe: look at a few pixels around it.
     auto anyRed = [&](double key) { for (int d = 0; d < 6; ++d) if (isRed(pixelAt(mPlot, img, key + d, 0))) return true; return false; };
     auto anyBlue = [&](double key) { for (int d = 0; d < 6; ++d) if (isBlue(pixelAt(mPlot, img, key - d, 0))) return true; return false; };
@@ -815,7 +816,7 @@ void TestColorByScalar::coloredStepLineRendersTheGradient()
     std::iota(keys.begin(), keys.end(), 0.0);
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(200));
     mg->setLineStyle(QCPGraph::lsStepLeft);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(isRed(pixelAt(mPlot, img, 10, 0)));
     QVERIFY(isBlue(pixelAt(mPlot, img, 189, 0)));
 }
@@ -831,7 +832,7 @@ void TestColorByScalar::coloredImpulsesRenderTheGradient()
     // order in QCustomPlot's constructor). Widen the range so the first impulse renders
     // clear of the axis line; this doesn't change what's asserted, only where it's sampled.
     mPlot->xAxis->setRange(-10, 199);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(isRed(pixelAt(mPlot, img, 0, 0.4)));
     QVERIFY(isBlue(pixelAt(mPlot, img, 190, 0.4)));
 }
@@ -856,7 +857,7 @@ void TestColorByScalar::coloredImpulsesFollowThePanOffset()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage(); // an export records afresh
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); // an export records afresh
     const int y = qRound(mPlot->yAxis->coordToPixel(0.4));
     QVERIFY2(isRed(img.pixelColor(qRound(mPlot->xAxis->coordToPixel(0)), y)),
              "impulse for key 0 did not follow the pan");
@@ -885,7 +886,7 @@ void TestColorByScalar::plainImpulsesFollowThePanOffset()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage(); // an export records afresh
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); // an export records afresh
     const int y
         = qRound(mPlot->yAxis->coordToPixel(0.4)); // mid-line, clear of the tip's antialiasing
     QVERIFY2(qGray(img.pixel(qRound(mPlot->xAxis->coordToPixel(0)), y)) < 128,
@@ -915,7 +916,7 @@ void TestColorByScalar::exportAfterOnscreenPanUsesCurrentPixelsNotStaleOffset()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     const int x = qRound(mPlot->xAxis->coordToPixel(100));
     const int correctY = qRound(mPlot->yAxis->coordToPixel(0.5));
@@ -935,7 +936,7 @@ void TestColorByScalar::nanScalarLeavesAGap()
     // Key 100 and value 0 sit on grid lines, whose dots land on the probe on some platforms.
     mPlot->xAxis->grid()->setVisible(false);
     mPlot->yAxis->grid()->setVisible(false);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor background = pixelAt(mPlot, img, 100, 0.8);   // nothing is drawn up there
     QCOMPARE(pixelAt(mPlot, img, 100, 0), background);
     QVERIFY(isRed(pixelAt(mPlot, img, 10, 0)));
@@ -947,10 +948,10 @@ void TestColorByScalar::scatterEntriesKeepTheirOwnSizeAndMode()
     const std::vector<float> pts {10, 10, 0, 20, 20, 0};
     QImage cmap(256, 1, QImage::Format_ARGB32_Premultiplied);
     cmap.fill(Qt::red);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 10), QRect(0, 0, 400, 300), 1.0, 300);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 20), QRect(0, 0, 400, 300), 1.0, 300,
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 20 }), QRect(0, 0, 400, 300), 1.0, 300,
                      0, 0, cmap);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc, 6), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }), QRect(0, 0, 400, 300), 1.0, 300);
     QCOMPARE(layer.mDrawEntries.size(), 3);
     QCOMPARE(layer.mDrawEntries[0].halfSize, 5.0f);
     QCOMPARE(layer.mDrawEntries[1].halfSize, 10.0f);
@@ -968,8 +969,8 @@ void TestColorByScalar::coloredScatterStagesColoursPerMarker()
     const std::vector<float> plain {1, 1, 0};
     const std::vector<float> xy {10, 10, 20, 20};
     const std::vector<float> rgba {1, 0, 0, 1,  0, 0, 1, 1};
-    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc, 8), QRect(0, 0, 400, 300), 1.0, 300);
-    layer.addScatterColored(xy, rgba, QCPScatterStyle(QCPScatterStyle::ssDisc, 8),
+    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatterColored(xy, rgba, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }),
                             QRect(0, 0, 400, 300), 1.0, 300);
     QCOMPARE(layer.mDrawEntries.size(), 2);
     const auto& e = layer.mDrawEntries[1];
@@ -988,12 +989,12 @@ void TestColorByScalar::coloredMarkersTakeTheirPointsColour()
     for (int i = 0; i < 20; ++i) keys[i] = i * 10.0;
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(20));
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 12));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 12 }));
     // Key 0 is also the x-axis range's lower bound, so it sits under the y-axis
     // spine, which paints over the graph (see coloredImpulsesRenderTheGradient).
     // Widen the range so the first marker renders clear of it.
     mPlot->xAxis->setRange(-10, 199);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(isRed(pixelAt(mPlot, img, 0, 0)));
     QVERIFY(isBlue(pixelAt(mPlot, img, 190, 0)));
 }
@@ -1067,7 +1068,7 @@ void TestColorByScalar::aLineFollowsItsScale()
 
     QCPColorScale* scale = mg->colorScale();
     QVERIFY(scale);
-    const QImage before = mPlot->toPixmap(400, 300).toImage();
+    const QImage before = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(isRed(pixelAt(mPlot, before, 10, 0)), "the line did not take its own gradient");
     QVERIFY2(isBlue(pixelAt(mPlot, before, 189, 0)), "the line did not take its own gradient");
 
@@ -1075,7 +1076,7 @@ void TestColorByScalar::aLineFollowsItsScale()
     mPlot->replot();
 
     QCOMPARE(mg->gradient(), QCPColorGradient(QCPColorGradient::gpGrayscale));
-    const QImage after = mPlot->toPixmap(400, 300).toImage();
+    const QImage after = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor left = pixelAt(mPlot, after, 10, 0);
     QVERIFY2(qAbs(left.red() - left.green()) <= 2 && qAbs(left.green() - left.blue()) <= 2,
              qPrintable(QString("the line kept its own gradient: pixel is %1").arg(left.name())));
@@ -1108,7 +1109,7 @@ void TestColorByScalar::aColouredLineTakesSymlog()
     mPlot->xAxis->setRange(0, 199);
     mPlot->yAxis->setRange(-1, 1);
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor painted = pixelAt(mPlot, img, 100.0, 0.0);
     QVERIFY2(qAbs(painted.red() - 155) <= 8,
              qPrintable(QStringLiteral("the line's grey is %1, the symlog lookup gives 155 "
@@ -1158,7 +1159,7 @@ void TestColorByScalar::aCurveFollowsItsScale()
 
     QCPColorScale* scale = curve->colorScale();
     QVERIFY(scale);
-    const QImage before = mPlot->toPixmap(400, 300).toImage();
+    const QImage before = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(isRed(pixelAt(mPlot, before, 10, 0)), "the curve did not take its own gradient");
     QVERIFY2(isBlue(pixelAt(mPlot, before, 189, 0)), "the curve did not take its own gradient");
 
@@ -1166,7 +1167,7 @@ void TestColorByScalar::aCurveFollowsItsScale()
     mPlot->replot();
 
     QCOMPARE(curve->gradient(), QCPColorGradient(QCPColorGradient::gpGrayscale));
-    const QImage after = mPlot->toPixmap(400, 300).toImage();
+    const QImage after = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor left = pixelAt(mPlot, after, 10, 0);
     QVERIFY2(qAbs(left.red() - left.green()) <= 2 && qAbs(left.green() - left.blue()) <= 2,
              qPrintable(QString("the curve kept its own gradient: pixel is %1").arg(left.name())));
@@ -1211,7 +1212,7 @@ void TestColorByScalar::coloredGraphDrawnFromL2KeepsIndicesConsistent()
         mPlot->replot();
         QVERIFY(mg->mL2Result);
         QVERIFY(mg->mL2HasOrigin);
-        const QImage img = mPlot->toPixmap(400, 300).toImage();
+        const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
         QVERIFY2(isRed(colourAtKey(img, firstHalfKey)),
                  qPrintable(QString("key %1 drawn as %2")
                                 .arg(firstHalfKey)
@@ -1237,7 +1238,7 @@ void TestColorByScalar::multiGraphScatterColoursFollowTheirPointAcrossBreaks()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::black, Qt::black, 12));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::black, Qt::black,QCP::PixelLength { 12 }));
     graph->setGradient(redToBlue());
     // A key gap after key 3, and a NaN value at key 12.
     graph->setData(std::vector<double>{1, 2, 3, 10, 11, 12, 13},
@@ -1246,7 +1247,7 @@ void TestColorByScalar::multiGraphScatterColoursFollowTheirPointAcrossBreaks()
     mPlot->xAxis->setRange(0, 14);
     mPlot->yAxis->setRange(0, 2);
 
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto colourAt = [&](double key) {
         return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
                                 qRound(mPlot->yAxis->coordToPixel(1)));
@@ -1356,7 +1357,7 @@ void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     mg->setData(ramp(0, n), ramp(0, n));
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
 
@@ -1376,7 +1377,7 @@ void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
     const auto drawnColours = [&]
     {
         std::set<QRgb> colours;
-        const QImage image = mPlot->toPixmap(400, 300).toImage();
+        const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
         for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
             if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command); line && line->colours)
                 colours.insert(line->colours->begin(), line->colours->end());
@@ -1496,7 +1497,7 @@ void TestColorByScalar::firstColouredCommitSlotDeletingTheGraphIsSafe()
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(mg->mL1Cache != nullptr && mg->hasRenderedRange(), 5000);
 
-    mPlot->setDataSwapDebounceMs(60'000); // the test commits by hand
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 }); // the test commits by hand
     mg->setDataSource(makeSource(keys, {values}));
     QVERIFY(mg->hasPendingData());
     mg->setColorValues(scalar); // stashed for the pending source

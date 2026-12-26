@@ -285,8 +285,8 @@ void TestQCPLayout::layoutGridLayout()
   }
   
   // disable spacing for testing of layout functions:
-  mainLayout->setRowSpacing(0);
-  mainLayout->setColumnSpacing(0);
+  mainLayout->setRowSpacing(QCP::PixelLength { 0 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 0 });
   mPlot->replot();
   foreach (QCPAxisRect *r, rlist)
   {
@@ -308,7 +308,7 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->element(2, 2)->outerRect().height(), qRound(500/6.0*3));
   
   // test maximum size:
-  mainLayout->element(0, 0)->setMaximumSize(100, QWIDGETSIZE_MAX);
+  mainLayout->element(0, 0)->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 1)->outerRect().width(), qRound(380/3.0*2)); // 380 = 500-100-20 (total-element0width-element0margin)
@@ -322,7 +322,7 @@ void TestQCPLayout::layoutGridLayout()
   
   // test minimum size:
   mainLayout->element(0, 0)->setSizeConstraintRect(QCPLayoutElement::scrInnerRect);
-  mainLayout->element(0, 0)->setMinimumSize(100, 200);
+  mainLayout->element(0, 0)->setMinimumSize(QSize(100, 200));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 0)->rect().height(), 200);
@@ -341,10 +341,412 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 + 10+50+10 + 10+50+10, 10+200+10 + 10+50+10 + 10+50+10));
   
   // add spacing:
-  mainLayout->setRowSpacing(10);
-  mainLayout->setColumnSpacing(15);
+  mainLayout->setRowSpacing(QCP::PixelLength { 10 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 15 });
   // test minimum size hint on parent layout with spacing:
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 +15+ 10+50+10 +15+ 10+50+10, 10+200+10 +10+ 10+50+10 +10+ 10+50+10));
+}
+
+void TestQCPLayout::aGridCellCoversItsWholeSpan()
+{
+  using namespace QCP::Literals;
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  layout->setColumnSpacing(QCP::PixelLength { 4 });
+  layout->setRowSpacing(QCP::PixelLength { 3 });
+  mPlot->setGeometry(50, 50, 400, 300);
+
+  auto wide = mPlot->add<QCPAxisRect>(
+      QCPGridCell { .row = 0, .column = 0, .rowSpan = 2, .columnSpan = 2 });
+  auto right = mPlot->add<QCPAxisRect>(QCPGridCell { .row = 0, .column = 2 });
+  auto bottom = mPlot->add<QCPAxisRect>(QCPGridCell { .row = 2, .column = 0 });
+  QVERIFY(wide && right && bottom);
+  for (auto* rect : { wide.get(), right.get(), bottom.get() })
+  {
+    rect->setAutoMargins(QCP::msNone);
+    rect->setMargins(QMargins());
+  }
+  QCOMPARE(layout->rowCount(), 3);
+  QCOMPARE(layout->columnCount(), 3);
+  QCOMPARE(layout->elementCount(), 9);
+
+  QVERIFY(layout->hasElement(0, 0));
+  QVERIFY(layout->hasElement(0, 1));
+  QVERIFY(layout->hasElement(1, 0));
+  QVERIFY(layout->hasElement(1, 1));
+  QCOMPARE(layout->element(0, 0).get(), wide.get());
+  QCOMPARE(layout->element(0, 1).get(), wide.get());
+  QCOMPARE(layout->element(1, 0).get(), wide.get());
+  QCOMPARE(layout->element(1, 1).get(), wide.get());
+  QCOMPARE(layout->element(0, 2).get(), right.get());
+  QCOMPARE(layout->element(2, 0).get(), bottom.get());
+
+  // A walk meets the spanning element at its anchor only, and elementAt() there only.
+  QCOMPARE(layout->elementAt(0).get(), wide.get());
+  QVERIFY(!layout->elementAt(1));
+  QVERIFY(!layout->elementAt(layout->rowColToIndex(1, 1)));
+  QVERIFY(!layout->elementAt(layout->rowColToIndex(2, 2)));
+  QCOMPARE(layout->elements(false).size(), 3);
+
+  QCPGridCell span = layout->span(wide);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.rowSpan, 2);
+  QCOMPARE(span.columnSpan, 2);
+  span = layout->span(right);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 2);
+  QCOMPARE(span.rowSpan, 1);
+  QCOMPARE(span.columnSpan, 1);
+
+  layout->setColumnWidth(0, 100_px);
+  layout->setColumnWidth(1, 60_px);
+  layout->setColumnWidth(2, 50_px);
+  layout->setRowHeight(0, 40_px);
+  layout->setRowHeight(1, 30_px);
+  layout->setRowHeight(2, 20_px);
+  mPlot->replot();
+  QCOMPARE(wide->outerRect().width(), 100 + 4 + 60);
+  QCOMPARE(wide->outerRect().height(), 40 + 3 + 30);
+  QCOMPARE(right->outerRect().x(), wide->outerRect().right() + 1 + 4);
+  QCOMPARE(right->outerRect().width(), 50);
+  QCOMPARE(bottom->outerRect().y(), wide->outerRect().bottom() + 1 + 3);
+  QCOMPARE(bottom->outerRect().height(), 20);
+}
+
+void TestQCPLayout::aGridSpanOverlapIsMisuse()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  QVERIFY(layout->addElement(QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 },
+                             std::make_unique<QCPAxisRect>(mPlot)));
+  QCOMPARE(gMisuses, 0);
+
+  QVERIFY(!mPlot->add<QCPAxisRect>(QCPGridCell { .row = 0, .column = 1 }));
+  QCOMPARE(gMisuses, 1);
+  QVERIFY2(gLastMisuse == "that cell of the plot layout is taken", gLastMisuse.c_str());
+
+  QVERIFY(!layout->addElement(QCPGridCell { .row = 1, .column = 1, .rowSpan = 1,
+                                           .columnSpan = 2 },
+                              std::make_unique<QCPAxisRect>(mPlot)));
+  QCOMPARE(gMisuses, 2);
+  QVERIFY2(gLastMisuse
+               == "that cell of the layout is taken — the element handed in was deleted",
+           gLastMisuse.c_str());
+
+  auto other = mPlot->add<QCPAxisRect>(QCPGridCell { .row = 1, .column = 0 });
+  QVERIFY(other);
+  QVERIFY(!layout->addElement(QCPGridCell { .row = 0, .column = 1 }, other));
+  QCOMPARE(gMisuses, 3);
+  QVERIFY2(gLastMisuse == "that cell of the layout is taken", gLastMisuse.c_str());
+  QCOMPARE(layout->element(1, 0).get(), other.get());
+
+  QVERIFY(!layout->addElement(QCPGridCell { .row = 0, .column = 2, .rowSpan = 0 },
+                              std::make_unique<QCPAxisRect>(mPlot)));
+  QCOMPARE(gMisuses, 4);
+
+  QVERIFY(!layout->addElement(QCPGridCell { .row = 0, .column = 2, .columnSpan = 0 }, other));
+  QCOMPARE(gMisuses, 5);
+  QCOMPARE(layout->element(1, 0).get(), other.get());
+}
+
+void TestQCPLayout::aGridSpanFollowsInsertedRowsAndColumns()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  auto wide = layout->addElement(QCPGridCell { .row = 0, .column = 0, .rowSpan = 2,
+                                               .columnSpan = 2 },
+                                 std::make_unique<QCPAxisRect>(mPlot))
+                  .as<QCPAxisRect>();
+  QVERIFY(wide);
+
+  layout->insertRow(0);
+  QCPGridCell span = layout->span(wide);
+  QCOMPARE(span.row, 1);
+  QCOMPARE(span.rowSpan, 2);
+  QCOMPARE(layout->rowCount(), 3);
+  QVERIFY(layout->hasElement(1, 1));
+  QVERIFY(layout->hasElement(2, 1));
+  QVERIFY(!layout->hasElement(0, 0));
+
+  layout->insertRow(2);
+  span = layout->span(wide);
+  QCOMPARE(span.row, 1);
+  QCOMPARE(span.rowSpan, 3);
+  QCOMPARE(layout->rowCount(), 4);
+  for (int row = 1; row < 4; ++row)
+  {
+    QVERIFY(layout->hasElement(row, 0));
+    QVERIFY(layout->hasElement(row, 1));
+    QCOMPARE(layout->element(row, 1).get(), wide.get());
+  }
+  QCOMPARE(layout->elementAt(layout->rowColToIndex(1, 0)).get(), wide.get());
+  QVERIFY(!layout->elementAt(layout->rowColToIndex(2, 0)));
+
+  layout->clear();
+  wide = layout->addElement(QCPGridCell { .row = 0, .column = 0, .rowSpan = 2,
+                                         .columnSpan = 2 },
+                            std::make_unique<QCPAxisRect>(mPlot))
+             .as<QCPAxisRect>();
+  QVERIFY(wide);
+  layout->insertColumn(0);
+  span = layout->span(wide);
+  QCOMPARE(span.column, 1);
+  QCOMPARE(span.columnSpan, 2);
+  QCOMPARE(layout->columnCount(), 3);
+  layout->insertColumn(2);
+  span = layout->span(wide);
+  QCOMPARE(span.column, 1);
+  QCOMPARE(span.columnSpan, 3);
+  QCOMPARE(layout->columnCount(), 4);
+  for (int column = 1; column < 4; ++column)
+  {
+    QVERIFY(layout->hasElement(0, column));
+    QVERIFY(layout->hasElement(1, column));
+    QCOMPARE(layout->element(1, column).get(), wide.get());
+  }
+}
+
+void TestQCPLayout::aGridSimplifyKeepsCoveredRows()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  auto wide = layout->addElement(QCPGridCell { .row = 1, .column = 1, .rowSpan = 2,
+                                               .columnSpan = 2 },
+                                 std::make_unique<QCPAxisRect>(mPlot))
+                  .as<QCPAxisRect>();
+  QVERIFY(wide);
+  QCOMPARE(layout->rowCount(), 3);
+  QCOMPARE(layout->columnCount(), 3);
+  QVERIFY(!layout->hasElement(0, 0));
+  QVERIFY(!layout->hasElement(1, 0));
+  QVERIFY(!layout->hasElement(0, 1));
+
+  layout->simplify();
+  QCOMPARE(layout->rowCount(), 2);
+  QCOMPARE(layout->columnCount(), 2);
+  QCPGridCell span = layout->span(wide);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.rowSpan, 2);
+  QCOMPARE(span.columnSpan, 2);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+    {
+      QVERIFY(layout->hasElement(row, column));
+      QCOMPARE(layout->element(row, column).get(), wide.get());
+    }
+}
+
+void TestQCPLayout::aGridFreeCellSkipsCoveredCells()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  QVERIFY(layout->addElement(QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 },
+                             std::make_unique<QCPAxisRect>(mPlot)));
+  auto next = layout->addElement(std::make_unique<QCPAxisRect>(mPlot)).as<QCPAxisRect>();
+  QVERIFY(next);
+  QCPGridCell span = layout->span(next);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 2);
+  QCOMPARE(span.rowSpan, 1);
+  QCOMPARE(span.columnSpan, 1);
+
+  layout->clear();
+  layout->setWrap(2);
+  QVERIFY(layout->addElement(QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 },
+                             std::make_unique<QCPAxisRect>(mPlot)));
+  next = layout->addElement(std::make_unique<QCPAxisRect>(mPlot)).as<QCPAxisRect>();
+  QVERIFY(next);
+  span = layout->span(next);
+  QCOMPARE(span.row, 1);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(layout->rowCount(), 2);
+}
+
+void TestQCPLayout::aGridFillOrderReplacesSpansAndWrapKeepsCells()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  layout->setWrap(3);
+  auto wide = layout->addElement(QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 },
+                                 std::make_unique<QCPAxisRect>(mPlot))
+                  .as<QCPAxisRect>();
+  auto first = layout->addElement(QCPGridCell { .row = 0, .column = 2 },
+                                  std::make_unique<QCPAxisRect>(mPlot))
+                   .as<QCPAxisRect>();
+  auto second = layout->addElement(QCPGridCell { .row = 0, .column = 3 },
+                                   std::make_unique<QCPAxisRect>(mPlot))
+                    .as<QCPAxisRect>();
+  QVERIFY(wide && first && second);
+
+  layout->setFillOrder(QCPLayoutGrid::foColumnsFirst, true);
+  QCPGridCell span = layout->span(wide);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.columnSpan, 2);
+  span = layout->span(first);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 2);
+  span = layout->span(second);
+  QCOMPARE(span.row, 1);
+  QCOMPARE(span.column, 0);
+
+  layout->setFillOrder(QCPLayoutGrid::foRowsFirst, true);
+  span = layout->span(wide);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.rowSpan, 1);
+  QCOMPARE(span.columnSpan, 2);
+  span = layout->span(first);
+  QCOMPARE(span.row, 1);
+  QCOMPARE(span.column, 0);
+  span = layout->span(second);
+  QCOMPARE(span.row, 2);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(layout->rowCount(), 3);
+  QCOMPARE(layout->columnCount(), 2);
+
+  layout->clear();
+  auto lone = layout->addElement(QCPGridCell { .row = 2, .column = 0 },
+                                 std::make_unique<QCPAxisRect>(mPlot))
+                  .as<QCPAxisRect>();
+  QVERIFY(lone);
+  layout->setWrap(5);
+  span = layout->span(lone);
+  QCOMPARE(span.row, 2);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(layout->rowCount(), 3);
+  QCOMPARE(layout->columnCount(), 1);
+}
+
+void TestQCPLayout::aGridFillOrderKeepsSizesAndStretchFactors()
+{
+  using namespace QCP::Literals;
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  layout->setWrap(2);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+      QVERIFY(layout->addElement(QCPGridCell { row, column },
+                                 std::make_unique<QCPAxisRect>(mPlot)));
+  layout->setRowHeight(1, 40_px);
+  layout->setColumnWidth(1, 80_px);
+  layout->setRowStretchFactor(1, 2.0);
+  layout->setColumnStretchFactor(1, 3.0);
+
+  layout->setFillOrder(QCPLayoutGrid::foRowsFirst, true);
+
+  QCOMPARE(layout->rowCount(), 2);
+  QCOMPARE(layout->columnCount(), 2);
+  QVERIFY(layout->rowHeight(1) == 40_px);
+  QVERIFY(layout->columnWidth(1) == 80_px);
+  QCOMPARE(layout->rowStretchFactors().at(1), 2.0);
+  QCOMPARE(layout->columnStretchFactors().at(1), 3.0);
+}
+
+void TestQCPLayout::aGridFixedSizesWinOverElements()
+{
+  using namespace QCP::Literals;
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  layout->setRowSpacing(0_px);
+  layout->setColumnSpacing(0_px);
+  mPlot->setGeometry(50, 50, 300, 200);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+    {
+      auto rect = layout->addElement(QCPGridCell { row, column },
+                                     std::make_unique<QCPAxisRect>(mPlot))
+                      .as<QCPAxisRect>();
+      QVERIFY(rect);
+      rect->setAutoMargins(QCP::msNone);
+      rect->setMargins(QMargins());
+    }
+  auto corner = layout->element(0, 0).as<QCPAxisRect>();
+  corner->setMinimumSize(QSize(120, 100));
+
+  QVERIFY(!layout->columnWidth(0).has_value());
+  QVERIFY(!layout->rowHeight(0).has_value());
+  layout->setColumnWidth(0, 80_px);
+  layout->setRowHeight(0, 60_px);
+  QVERIFY(layout->columnWidth(0) == 80_px);
+  QVERIFY(layout->rowHeight(0) == 60_px);
+  QCOMPARE(layout->minimumOuterSizeHint(), QSize(80, 60));
+  QVERIFY(!layout->columnWidth(2).has_value());
+  QVERIFY(!layout->rowHeight(2).has_value());
+
+  mPlot->replot();
+  QCOMPARE(corner->outerRect().width(), 80);
+  QCOMPARE(corner->outerRect().height(), 60);
+  QCOMPARE(layout->element(0, 1)->outerRect().width(), 220);
+  QCOMPARE(layout->element(0, 1)->outerRect().height(), 60);
+  QCOMPARE(layout->element(1, 0)->outerRect().width(), 80);
+  QCOMPARE(layout->element(1, 0)->outerRect().height(), 140);
+
+  layout->setColumnWidth(0, std::nullopt);
+  layout->setRowHeight(0, std::nullopt);
+  QVERIFY(!layout->columnWidth(0).has_value());
+  QVERIFY(!layout->rowHeight(0).has_value());
+  QVERIFY(layout->minimumOuterSizeHint().width() >= 120);
+  QVERIFY(layout->minimumOuterSizeHint().height() >= 100);
+
+  layout->setColumnWidth(0, 80_px);
+  layout->setColumnWidth(1, 40_px);
+  layout->setRowHeight(0, 60_px);
+  layout->setRowHeight(1, 30_px);
+  QCOMPARE(layout->minimumOuterSizeHint(), QSize(120, 90));
+  QCOMPARE(layout->maximumOuterSizeHint(), QSize(120, 90));
+}
+
+void TestQCPLayout::aGridTakeAndRemoveFreeTheirSpan()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  auto wide = layout->addElement(QCPGridCell { .row = 0, .column = 0, .rowSpan = 2,
+                                               .columnSpan = 2 },
+                                 std::make_unique<QCPAxisRect>(mPlot))
+                  .as<QCPAxisRect>();
+  QVERIFY(wide);
+
+  auto taken = layout->take(wide);
+  QVERIFY(taken);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+      QVERIFY(!layout->hasElement(row, column));
+
+  QVERIFY(layout->addElement(QCPGridCell { .row = 0, .column = 0, .rowSpan = 2,
+                                          .columnSpan = 2 },
+                             std::move(taken)));
+  wide = layout->element(0, 0).as<QCPAxisRect>();
+  QVERIFY(wide);
+  layout->remove(wide);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+      QVERIFY(!layout->hasElement(row, column));
+}
+
+void TestQCPLayout::aGridSpanOfAnotherLayoutIsMisuse()
+{
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  QCustomPlot otherPlot;
+  const QCPHandle<QCPLayoutElement> foreign(otherPlot.axisRect());
+  QCPGridCell span = layout->span(foreign);
+  QCOMPARE(gMisuses, 1);
+  QVERIFY2(gLastMisuse == "the element is not in this layout", gLastMisuse.c_str());
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.rowSpan, 1);
+  QCOMPARE(span.columnSpan, 1);
+
+  const QCPHandle<QCPLayoutElement> dead;
+  span = layout->span(dead);
+  QCOMPARE(gMisuses, 2);
+  QCOMPARE(span.row, 0);
+  QCOMPARE(span.column, 0);
+  QCOMPARE(span.rowSpan, 1);
+  QCOMPARE(span.columnSpan, 1);
 }
 
 void TestQCPLayout::alignmentGroupOnTheLeft()
@@ -377,12 +779,12 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
   QCOMPARE(ar0->alignmentGroup(QCP::msLeft), leftGroup);
   QCOMPARE(ar2->alignmentGroup(QCP::msLeft), leftGroup);
   
-  ar0->axis(QCPAxis::atLeft)->setPadding(10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(5);
+  ar0->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 10 });
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 5 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 10);
   QCOMPARE(ar2->margins().left(), 10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(11);
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 11 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 11);
   QCOMPARE(ar2->margins().left(), 11);
@@ -610,7 +1012,7 @@ void TestQCPLayout::aTakenAxisDoesNotClick()
   QCPAxisRect* rect = mPlot->axisRect().get();
   int clicks = 0;
   connect(mPlot, &QCustomPlot::axisClick, this,
-          [&clicks](QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*) { ++clicks; });
+          [&clicks](const QCPHandle<QCPAxis>&, QCPAxis::SelectablePart, QMouseEvent*) { ++clicks; });
   const QPoint onAxis(rect->rect().center().x(), rect->rect().bottom());
 
   QTest::mousePress(mPlot, Qt::LeftButton, Qt::NoModifier, onAxis);
@@ -656,12 +1058,12 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
 {
   auto* other = new QCustomPlot;
   other->resize(300, 200);
-  other->setSelectionTolerance(3);
+  other->setSelectionTolerance(QCP::PixelLength { 3 });
   auto* rect = new QCPAxisRect(other, true);
   QVERIFY(other->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
 
   mPlot->resize(400, 300);
-  mPlot->setSelectionTolerance(20);
+  mPlot->setSelectionTolerance(QCP::PixelLength { 20 });
   std::unique_ptr<QCPLayoutElement> taken = other->plotLayout()->takeAt(1);
   QVERIFY(taken);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::move(taken)));

@@ -17,6 +17,7 @@ private slots:
   void deselectSlotDeletingTheLegendIsSafe();
   void clickAwayDeletingTheLegendFromItsDeselectionIsSafe();
   void clickAwayDeletingTheLegendFromAnItemDeselectionIsSafe();
+  void aClickOnTheLegendFrameHasNoItem();
   void aRowAddedAsAnElementBelongsToItsNewLegend();
   void aSlotDeletingTheLegendARowJoinsIsSafe();
   void aRowTakenOutOfItsLegendOutlivesIt();

@@ -1,5 +1,7 @@
 """Python label renderers: overrides through the axis drawing path and the default renderer lifetime."""
 
+from NeoQCP import QCPExportOptions
+from NeoQCP import QCP
 import contextlib
 import gc
 import os
@@ -40,7 +42,7 @@ def _shown_plot(size=QSize(640, 480)):
 
 
 def _image(plot):
-    return plot.toPixmap(plot.width(), plot.height()).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(plot.width(), plot.height()))).toImage()
 
 
 def _pixels(image):
@@ -301,7 +303,7 @@ plot.axisRect().xAxis().setLabel("debug allocator")
 plot.axisRect().xAxis().setLabelRenderer(renderer)
 for _ in range(20):
     plot.replot()
-    plot.toPixmap(240, 160)
+    plot.toPixmap(NeoQCP.QCPExportOptions(size=QSize(240, 160)))
 assert NoKeepRenderer.calls > 0, "draw was not reached"
 print("draw_calls", NoKeepRenderer.calls)
 """
@@ -350,7 +352,7 @@ gc.collect()
 alive = ref() is not None
 for _ in range(5):
     plot.replot()
-    plot.toPixmap(240, 160)
+    plot.toPixmap(NeoQCP.QCPExportOptions(size=QSize(240, 160)))
 assert alive, "the renderer was freed while the axis still uses it"
 assert NoKeepRenderer.calls > 0, "draw was not reached"
 print("draw_calls", NoKeepRenderer.calls)

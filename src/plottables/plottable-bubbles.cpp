@@ -120,7 +120,7 @@ void QCPBubbles::setDiameters(QCP::PixelLength minimum, QCP::PixelLength maximum
     mMinimumDiameter = minimum;
     mMaximumDiameter = maximum;
     update();
-    markLegendRowsDirty();
+    markLegendRows();
     qcpEmit(this, mParentPlot, &QCPBubbles::diametersChanged, mMinimumDiameter, mMaximumDiameter);
 }
 
@@ -163,7 +163,7 @@ void QCPBubbles::setSizeRange(double minimum, double maximum)
     }
     mFixedSizeRange = QCPRange(minimum, maximum);
     update();
-    markLegendRowsDirty();
+    markLegendRows();
 }
 
 void QCPBubbles::setSizeRange(const QCPRange& range)
@@ -267,26 +267,19 @@ QCPRange QCPBubbles::getValueRange(bool& foundRange, QCP::SignDomain inSignDomai
 void QCPBubbles::rowsChanged()
 {
     mAutoSizeValid = false;
-    markLegendRowsDirty();
+    markLegendRows();
 }
 
 void QCPBubbles::cycleColorsChanged()
 {
     update();
-    markLegendRowsDirty();
+    markLegendRows();
 }
 
 void QCPBubbles::setPen(const QPen& pen)
 {
     QCPPlottable1D<QCPBubblesData, QCPColorMapped>::setPen(pen);
-    markLegendRowsDirty();
-}
-
-void QCPBubbles::markLegendRowsDirty() const
-{
-    if (!mParentPlot)
-        return;
-    QCPPlottable::markLegendRows(mParentPlot->plotLayout(), const_cast<QCPBubbles*>(this));
+    markLegendRows();
 }
 
 void QCPBubbles::draw(QCPDrawContext& context) const

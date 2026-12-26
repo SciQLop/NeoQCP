@@ -87,7 +87,7 @@ void TestContourLabels::labelsAreTextCommandsAndLineIsCut()
             ++textCommands;
             QCOMPARE(text->text, QStringLiteral("2.5"));
             QVERIFY(std::holds_alternative<QCP::Pixels>(text->at));
-            QVERIFY(std::abs(text->style->rotationDegrees) <= 90.0);
+            QVERIFY(std::abs(text->style->rotation.degrees) <= 90.0);
         }
         else if (std::get_if<qcp::ImageCmd>(&command))
             ++imageCommands;
@@ -248,8 +248,8 @@ void TestContourLabels::labelsAreNeverUpsideDown()
         if (const auto* text = std::get_if<qcp::TextCmd>(&command))
         {
             sawText = true;
-            QVERIFY(text->style->rotationDegrees > -90.0);
-            QVERIFY(text->style->rotationDegrees <= 90.0);
+            QVERIFY(text->style->rotation.degrees > -90.0);
+            QVERIFY(text->style->rotation.degrees <= 90.0);
         }
     QVERIFY(sawText);
 }

@@ -131,7 +131,7 @@ AxisIndex radialIndex(const QCPDataSource2D& source, qsizetype column, const QCP
         }
         return index;
     }
-    const qcp::algo2d::AxisSpace space = qcp::algo2d::axisSpace(scale, radialRange.lower);
+    const qcp::algo2d::AxisSpace space = qcp::algo2d::axisSpace(scale, radialRange);
     std::vector<double> lowers;
     std::vector<double> uppers;
     std::vector<qsizetype> rows;
@@ -305,7 +305,7 @@ std::optional<double> QCPPolarColorMap::hitTest(QCP::Pixels at, QVariant* detail
         return std::nullopt;
     if (details)
         details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
-    return (mParentPlot ? mParentPlot->selectionTolerance() : 5.0) * 0.99;
+    return (mParentPlot ? mParentPlot->selectionTolerance().px : 5.0) * 0.99;
 }
 
 void QCPPolarColorMap::colorMappingChanged()

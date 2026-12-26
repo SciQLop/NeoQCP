@@ -73,6 +73,7 @@ QCPSelectionDecoratorBracket::~QCPSelectionDecoratorBracket() { }
 */
 void QCPSelectionDecoratorBracket::setBracketPen(const QPen& pen)
 {
+    mStyled = true;
     mBracketPen = pen;
 }
 
@@ -82,6 +83,7 @@ void QCPSelectionDecoratorBracket::setBracketPen(const QPen& pen)
 */
 void QCPSelectionDecoratorBracket::setBracketBrush(const QBrush& brush)
 {
+    mStyled = true;
     mBracketBrush = brush;
 }
 
@@ -90,9 +92,10 @@ void QCPSelectionDecoratorBracket::setBracketBrush(const QBrush& brush)
   the data, or the tangent direction of the current data slope, if \ref setTangentToData is
   enabled.
 */
-void QCPSelectionDecoratorBracket::setBracketWidth(int width)
+void QCPSelectionDecoratorBracket::setBracketWidth(QCP::PixelLength width)
 {
-    mBracketWidth = width;
+    mStyled = true;
+    mBracketWidth = width.px;
 }
 
 /*!
@@ -100,9 +103,10 @@ void QCPSelectionDecoratorBracket::setBracketWidth(int width)
   of the data, or the tangent direction of the current data slope, if \ref setTangentToData is
   enabled.
 */
-void QCPSelectionDecoratorBracket::setBracketHeight(int height)
+void QCPSelectionDecoratorBracket::setBracketHeight(QCP::PixelLength height)
 {
-    mBracketHeight = height;
+    mStyled = true;
+    mBracketHeight = height.px;
 }
 
 /*!
@@ -112,6 +116,7 @@ void QCPSelectionDecoratorBracket::setBracketHeight(int height)
 */
 void QCPSelectionDecoratorBracket::setBracketStyle(QCPSelectionDecoratorBracket::BracketStyle style)
 {
+    mStyled = true;
     mBracketStyle = style;
 }
 
@@ -124,6 +129,7 @@ void QCPSelectionDecoratorBracket::setBracketStyle(QCPSelectionDecoratorBracket:
 */
 void QCPSelectionDecoratorBracket::setTangentToData(bool enabled)
 {
+    mStyled = true;
     mTangentToData = enabled;
 }
 
@@ -137,6 +143,7 @@ void QCPSelectionDecoratorBracket::setTangentToData(bool enabled)
 */
 void QCPSelectionDecoratorBracket::setTangentAverage(int pointCount)
 {
+    mStyled = true;
     mTangentAverage = pointCount;
     if (mTangentAverage < 1)
         mTangentAverage = 1;
