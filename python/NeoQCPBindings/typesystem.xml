@@ -2298,6 +2298,7 @@
     <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;)" remove="all"/>
         <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
         <modify-function signature="rawData()const" remove="all"/>
