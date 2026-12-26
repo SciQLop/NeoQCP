@@ -473,7 +473,8 @@ void TestCoordinateSystem::aPolarPlottableIsClippedToItsDisc()
     const QImage image = plot.toPixmap().toImage();
     const QPointF centre = area->center();
     const double radius = area->radius();
-    QCOMPARE(image.pixelColor(qRound(centre.x()), qRound(centre.y())), QColor(Qt::red));
+    // Beside the centre: the axes above the sheet start there.
+    QCOMPARE(image.pixelColor(qRound(centre.x()) - 20, qRound(centre.y())), QColor(Qt::red));
     const QPoint corner(qRound(centre.x() + 0.9 * radius), qRound(centre.y() - 0.9 * radius));
     QCOMPARE(image.pixelColor(corner), QColor(Qt::white));
 }
