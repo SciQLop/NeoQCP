@@ -366,12 +366,14 @@ void TestQCPFinancial::aLogKeyAxisCentresTheBodyInPixels()
                           .arg(centre)));
 }
 
-// The legend row paints the icon from a recording of its own, boxed by the unit square, and not
+// The legend row paints the icon from a recording of its own, in ratios of the icon box, and not
 // from the chart's data: the icon is drawn even with no data at all.
 void TestQCPFinancial::theLegendIconIsRecorded()
 {
   QCustomPlot plot;
   auto* financial = plot.add<RecordingFinancial>().get();
+  financial->setChartStyle(QCPFinancial::csCandlestick);
+  financial->setTwoColored(true);
   plot.legend->setVisible(true);
   [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
   const QCPDrawList& icon = financial->iconList();
@@ -379,4 +381,29 @@ void TestQCPFinancial::theLegendIconIsRecorded()
   // The icon names positions in the icon rect: no data box, or the replay would fit it.
   QVERIFY2(!icon.data.keyBounded && !icon.data.valueBounded,
   "the icon records in the icon rect, not in data coordinates");
+  bool polygon = false;
+  for (const qcp::QCPDrawCommand& command : icon.commands)
+  {
+    QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
+             "the icon is painted through a callback instead of recorded in ratios");
+    if (const auto* shape = std::get_if<qcp::PolygonCmd>(&command))
+    {
+      polygon = true;
+      for (const QCP::Position& point : shape->points)
+        QVERIFY(std::holds_alternative<QCP::AxisRatio>(point));
+    }
+    if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+      QVERIFY(std::holds_alternative<QCP::AxisRatio>(line->a)
+              && std::holds_alternative<QCP::AxisRatio>(line->b));
+  }
+  QVERIFY2(polygon, "a two-coloured candle icon has no half body");
+  for (const QCPFinancial::ChartStyle style : { QCPFinancial::csOhlc, QCPFinancial::csCandlestick })
+  {
+    financial->setChartStyle(style);
+    financial->setTwoColored(false);
+    [[maybe_unused]] const QPixmap again = plot.toPixmap(300, 200);
+    for (const qcp::QCPDrawCommand& command : financial->iconList().commands)
+      QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
+               "a single-colour icon is painted through a callback");
+  }
 }

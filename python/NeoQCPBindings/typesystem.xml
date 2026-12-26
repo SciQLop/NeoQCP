@@ -3318,7 +3318,6 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <enum-type name="ErrorType" python-type="IntEnum"/>
@@ -3747,7 +3746,6 @@
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
         <enum-type name="WidthType" python-type="IntEnum"/>

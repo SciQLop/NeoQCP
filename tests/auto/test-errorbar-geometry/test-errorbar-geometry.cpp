@@ -632,8 +632,8 @@ void TestErrorBarGeometry::aStackedBarsErrorBarSitsOnTheTopOfTheStack()
     QCOMPARE(redPixelsNear(imageOf(plot), onTheRawValue, 2), 0);
 }
 
-// The legend row paints the icon from a recording of its own, laid out in the icon rect by the
-// painter, and not from the chart's data: the icon is drawn even with no data at all.
+// The legend row draws the icon from a recording of its own, in ratios of the icon box, and not
+// from the chart's data: the icon is drawn even with no data at all.
 void TestErrorBarGeometry::theLegendIconIsRecorded()
 {
     QCustomPlot plot;
@@ -642,10 +642,16 @@ void TestErrorBarGeometry::theLegendIconIsRecorded()
     [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
     const QCPDrawList& icon = bars->iconList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
-    // No data box: the painter gets the icon rect itself, which an icon with no data position is
-    // laid out in (P-6).
     QVERIFY2(!icon.data.keyBounded && !icon.data.valueBounded,
              "the icon records no data position");
+    for (const qcp::QCPDrawCommand& command : icon.commands)
+    {
+        QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
+                 "the icon is painted through a callback instead of recorded in ratios");
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+            QVERIFY(std::holds_alternative<QCP::AxisRatio>(line->a)
+                    && std::holds_alternative<QCP::AxisRatio>(line->b));
+    }
 }
 
 void TestErrorBarGeometry::aCapIsSymmetricInPixelsOnALogKeyAxis()

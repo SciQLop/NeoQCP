@@ -43,48 +43,6 @@ namespace
 //! A separator between two segments of one polyline.
 constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 
-// The strokes of the OHLC icon: a bar across the middle, an open tick on the left and a close tick
-// on the right.
-void drawOhlcStrokes(QCPPainter* painter, const QRectF& rect)
-{
-    painter->drawLine(QLineF(0, rect.height() * 0.5, rect.width(), rect.height() * 0.5)
-                          .translated(rect.topLeft()));
-    painter->drawLine(QLineF(rect.width() * 0.2, rect.height() * 0.3, rect.width() * 0.2,
-                             rect.height() * 0.5)
-                          .translated(rect.topLeft()));
-    painter->drawLine(QLineF(rect.width() * 0.8, rect.height() * 0.5, rect.width() * 0.8,
-                             rect.height() * 0.7)
-                          .translated(rect.topLeft()));
-}
-
-// The strokes of the candlestick icon: a body with a wick on each side.
-void drawCandlestickStrokes(QCPPainter* painter, const QRectF& rect)
-{
-    painter->drawLine(
-        QLineF(0, rect.height() * 0.5, rect.width() * 0.25, rect.height() * 0.5)
-            .translated(rect.topLeft()));
-    painter->drawLine(
-        QLineF(rect.width() * 0.75, rect.height() * 0.5, rect.width(), rect.height() * 0.5)
-            .translated(rect.topLeft()));
-    painter->drawRect(QRectF(rect.width() * 0.25, rect.height() * 0.25, rect.width() * 0.5,
-                             rect.height() * 0.5)
-                          .translated(rect.topLeft()));
-}
-
-using IconStrokes = void (*)(QCPPainter*, const QRectF&);
-
-// Draws the strokes in one colour, clipped to the half of the icon that the triangle from its
-// bottom-left and top-right corners to \a corner covers.
-void paintIconHalf(QCPPainter* painter, const QRectF& rect, const QBrush& brush, const QPen& pen,
-                   const QPointF& corner, IconStrokes strokes)
-{
-    painter->setBrush(brush);
-    painter->setPen(pen);
-    painter->setClipRegion(QRegion(QPolygon() << rect.bottomLeft().toPoint()
-                                              << rect.topRight().toPoint() << corner.toPoint()));
-    strokes(painter, rect);
-}
-
 QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double key, double value)
 {
     const double keyPixel = keyAxis.coordToPixel(key);
@@ -674,36 +632,41 @@ void QCPFinancial::draw(QCPDrawContext& context) const
 /* inherits documentation from base class */
 void QCPFinancial::drawLegendIcon(QCPDrawContext& icon) const
 {
-    // The icon clips to two diagonal halves and turns antialiasing off, which no native command
-    // expresses: the painter gets the icon rect itself, which an icon with no data position is laid
-    // out in (P-6).
-    icon.painter([this](QCPPainter& painter, const QCPTransform& transform)
-                 { paintLegendIcon(&painter, qcp::unitBoxPixels(transform)); });
-}
-
-//! The icon's painter code, in \a rect.
-void QCPFinancial::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
-{
-    painter->setAntialiasing(
-        false); // legend icon especially of csCandlestick looks better without antialiasing
-    IconStrokes strokes = nullptr;
+    const auto at = [](double x, double y) { return QCP::AxisRatio { x, y }; };
     if (mChartStyle == csOhlc)
-        strokes = drawOhlcStrokes;
-    else if (mChartStyle == csCandlestick)
-        strokes = drawCandlestickStrokes;
-    if (!strokes)
-        return;
-
-    if (!mTwoColored)
     {
-        painter->setBrush(mBrush);
-        painter->setPen(mPen);
-        strokes(painter, rect);
+        if (!mTwoColored)
+        {
+            icon.line(at(0.0, 0.5), at(1.0, 0.5), mPen);
+            icon.line(at(0.2, 0.3), at(0.2, 0.5), mPen);
+            icon.line(at(0.8, 0.5), at(0.8, 0.7), mPen);
+            return;
+        }
+        icon.line(at(0.0, 0.5), at(0.5, 0.5), mPenPositive);
+        icon.line(at(0.2, 0.3), at(0.2, 0.5), mPenPositive);
+        icon.line(at(0.5, 0.5), at(1.0, 0.5), mPenNegative);
+        icon.line(at(0.8, 0.5), at(0.8, 0.7), mPenNegative);
         return;
     }
-    // The upper left half is drawn with the positive colour, the bottom right half with the negative.
-    paintIconHalf(painter, rect, mBrushPositive, mPenPositive, rect.topLeft(), strokes);
-    paintIconHalf(painter, rect, mBrushNegative, mPenNegative, rect.bottomRight(), strokes);
+    if (mChartStyle != csCandlestick)
+        return;
+    if (!mTwoColored)
+    {
+        icon.line(at(0.0, 0.5), at(0.25, 0.5), mPen);
+        icon.line(at(0.75, 0.5), at(1.0, 0.5), mPen);
+        icon.rect(at(0.25, 0.25), at(0.75, 0.75), mPen, mBrush);
+        return;
+    }
+    icon.line(at(0.0, 0.5), at(0.25, 0.5), mPenPositive);
+    icon.line(at(0.75, 0.5), at(1.0, 0.5), mPenNegative);
+    icon.polygon({ at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75) }, QPen(Qt::NoPen),
+                 mBrushPositive);
+    icon.line(at(0.25, 0.25), at(0.75, 0.25), mPenPositive);
+    icon.line(at(0.25, 0.25), at(0.25, 0.75), mPenPositive);
+    icon.polygon({ at(0.75, 0.25), at(0.75, 0.75), at(0.25, 0.75) }, QPen(Qt::NoPen),
+                 mBrushNegative);
+    icon.line(at(0.75, 0.25), at(0.75, 0.75), mPenNegative);
+    icon.line(at(0.25, 0.75), at(0.75, 0.75), mPenNegative);
 }
 
 /*! \internal
