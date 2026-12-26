@@ -441,6 +441,7 @@ Plot-wide settings:
 | Overriding `QCPPlottable::systemChanged()` (NeoQCP 3.0 preview) | override `systemDidChange()`: `systemChanged(QCPCoordinateSystem*)` is now the `system` property's signal |
 | `QCPGraph2`, `QCPMultiGraph`, `QCPGraph::data()` (NeoQCP 3.0 preview) | see "One graph" above |
 | `QCPPolarArea::removeGraph(graph)` | `plot.remove(graph)`: the plot owns polar graphs; the area no longer deletes them |
+| A ratio position on a polar area (`ptAxisRectRatio`, NeoQCP 3.0 preview): a fraction of the angle and of the radius | Fractions of the area's bounding rect. An item joins the area with `area->add<QCPItem...>()`; `text()`, `annotation()` and `arrow()` make the common ones |
 | `QCPPolarLegendItem`, `QCPPolarGraph::addToLegend`/`removeFromLegend` (polar overloads) | the plottable ones: a polar graph has a `QCPPlottableLegendItem` row |
 | `QCPCoordinateSystem::ratioTransform()`, `frameRatioTransform()` (NeoQCP 3.0 preview) | `QCPArea::ratioTransform()`: the ratio space belongs to the area |
 | `setRangeZoomFactor` on each radial axis | `QCPPolarArea::setRangeZoomFactor` (one factor for the area) |

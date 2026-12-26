@@ -302,26 +302,24 @@ void TestCoordinateSystem::polarSystemMapsLikeTheArea()
     QCOMPARE(window.pixelsPerKey, area->radius() * 2.0 * M_PI / 360.0);
 }
 
-void TestCoordinateSystem::polarAreaRatioIsTheDisc()
+void TestCoordinateSystem::polarAreaRatioIsItsRect()
 {
     QCustomPlot plot;
     QCPPolarArea* area = polarArea(plot);
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
     QVERIFY(system);
 
-    // The disc is a ratio of its own: x is a fraction of the turn, y a fraction of the radius. It
-    // is not separable, and asking for it is not misuse.
+    // A polar area measures an axis ratio in its bounding rect, like any area: x and y are the
+    // fractions of its width and height, and the two axes are separable.
     const QCPRatioTransform ratio = area->ratioTransform();
     QVERIFY(ratio.valid());
-    QVERIFY(!ratio.separable());
+    QVERIFY(ratio.separable());
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 
-    // The default offset is -90 degrees, so a quarter turn lands on the +x ray, half way out.
     const QCP::Pixels pixels = ratio.map(QCP::AxisRatio { 0.25, 0.5 });
-    QVERIFY(qFuzzyCompare(pixels.x + 1.0, area->center().x() + 0.5 * area->radius() + 1.0));
-    QVERIFY(qFuzzyCompare(pixels.y + 1.0, area->center().y() + 1.0));
+    QVERIFY(qFuzzyCompare(pixels.x + 1.0, area->rect().left() + 0.25 * area->rect().width() + 1.0));
+    QVERIFY(qFuzzyCompare(pixels.y + 1.0, area->rect().top() + 0.5 * area->rect().height() + 1.0));
 
-    // And back: the pixel on that ray answers the same fractions.
     const QCP::AxisRatio back = ratio.inverse(QPointF(pixels.x, pixels.y));
     QVERIFY(qFuzzyCompare(back.x + 1.0, 0.25 + 1.0));
     QVERIFY(qFuzzyCompare(back.y + 1.0, 0.5 + 1.0));

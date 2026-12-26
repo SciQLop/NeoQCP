@@ -10,7 +10,7 @@ from PySide6.QtGui import QBrush, QColor, QPen
 import NeoQCP
 
 from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
-                    QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
+                    QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
                     QCPPolarArea, QCPStatisticalBox, QCustomPlot)
 
 
@@ -166,3 +166,17 @@ def test_shortcuts_take_every_kind_of_column(rect, kind):
     assert rect.boxplot(keys[:2], [column(kind, [1.0, 2.0, 3.0]), column(kind, [2.0, 4.0])]).dataCount() == 2
     assert rect.curve(keys, values, values).dataCount() == 3
     assert rect.candlestick(keys, values, values, values, values).dataCount() == 3
+
+def test_polar_area_takes_items_and_shortcuts(qapp):
+    plot = QCustomPlot()
+    plot.plotLayout().clear()
+    area = QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    area.angularAxis().setRange(0, 360)
+    area.radialAxis().setRange(0, 1)
+    label = area.text(NeoQCP.QCP.Data(45.0, 0.7), "label")
+    assert isinstance(label, QCPItemText)
+    arrow = area.arrow(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9))
+    assert isinstance(arrow, QCPItemLine)
+    note = area.annotation(NeoQCP.QCP.Data(10.0, 0.2), NeoQCP.QCP.Data(60.0, 0.6), "note")
+    assert isinstance(note, QCPItemAnnotation)

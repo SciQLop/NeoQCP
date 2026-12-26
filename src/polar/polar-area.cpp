@@ -303,9 +303,7 @@ QRegion QCPPolarArea::exactClipRegion() const
 
 QCPRatioTransform QCPPolarArea::ratioTransform() const
 {
-    const double start = mAngularAxis ? mAngularAxis->angle() / 180.0 * M_PI : 0.0;
-    const bool reversed = mAngularAxis && mAngularAxis->rangeReversed();
-    return QCPRatioTransform(mCenter, mRadius, start, 2.0 * M_PI, reversed);
+    return QCPRatioTransform::fitted(rect());
 }
 
 QPainterPath QCPPolarArea::clipPath() const
@@ -733,5 +731,57 @@ QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPl
     item->setSize(options.size);
     item->setPen(options.pen);
     item->setBrush(options.brush);
+    return item;
+}
+
+QCPItemTextOps<QCPItemText, void> QCPPolarArea::text(QCP::Position at, const QString& text,
+                                                     const QCPTextStyle& style)
+{
+    const QCPItemTextOps<QCPItemText, void> item = add<QCPItemText>();
+    if (!item)
+        return item;
+    item->setPosition(at);
+    item->setText(text);
+    item->setFont(style.font);
+    if (style.color.isValid())
+        item->setColor(style.color);
+    item->setPen(style.pen);
+    item->setBrush(style.brush);
+    item->setPositionAlignment(style.alignment);
+    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
+    item->setRotation(style.rotationDegrees);
+    item->setPadding(style.padding.toMargins());
+    item->setMathText(style.mathText);
+    return item;
+}
+
+QCPItemOps<QCPItemAnnotation, void>
+QCPPolarArea::annotation(QCP::Position target, QCP::Position at, const QString& text,
+                         const QCPAnnotationOptions& options)
+{
+    const QCPItemOps<QCPItemAnnotation, void> item = add<QCPItemAnnotation>();
+    if (!item)
+        return item;
+    item->position->set(at);
+    item->target->set(target);
+    item->setText(text);
+    item->setConnector(options.connector);
+    item->setPen(options.pen);
+    item->setHead(options.head);
+    item->setShrink(options.shrink);
+    item->setTextStyle(options.textStyle);
+    return item;
+}
+
+QCPItemLineOps<QCPItemLine, void> QCPPolarArea::arrow(QCP::Position from, QCP::Position to,
+                                                      const QCPArrowOptions& options)
+{
+    const QCPItemLineOps<QCPItemLine, void> item = add<QCPItemLine>();
+    if (!item)
+        return item;
+    item->start->set(from);
+    item->end->set(to);
+    item->setPen(options.pen);
+    item->setHead(options.head);
     return item;
 }

@@ -888,10 +888,10 @@ private:
     void forgetSystemOf(QCPPlottable* plottable);
     bool detach(QCPItem* item, bool leaving = false);
     bool adopt(QCPPlottable* plottable);
-    // Both the plot's add<T> and QCPAxisRect::add<T> go through here: \a rect is the area the item
-    // lands in (null when the plot has none), and its first bottom and left axes are the pair bound
-    // to positions that name none.
-    bool adopt(QCPItem* item, QCPAxisRect* rect);
+    // The one adoption of an item, for both the plot's add<T>() and an area's add<T>(): \a area is
+    // where it lands (null when the plot has none) and \a system is the frame its positions that
+    // name none are bound to, or null when there is none.
+    bool adopt(QCPItem* item, QCPArea* area, QCPCoordinateSystem* system);
     // The part of adopt() after the default axes are known: a plottable joins this plot in the
     // given system, owned by the given area. What an area uses to readd an object of its own kind.
     bool adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* system, QCPArea* area);
@@ -1449,11 +1449,23 @@ qcp::HandleFor<T> QCustomPlot::add(std::unique_ptr<T> object)
     // Joining signals (its layer, the legend's rows): they wait until the object is dirtied, as a
     // slot may delete it or the plot.
     const QCPEmissionScope scope;
-    // An item lands in the plot's axis rect; a plottable resolves its system in its own adopt().
+    // An item lands in the plot's first axis rect, on its bottom and left axes' system; a
+    // plottable resolves its system in its own adopt().
     const bool joined = [&]
     {
         if constexpr (std::derived_from<T, QCPItem>)
-            return adopt(object.get(), firstAxisRect());
+        {
+            QCPAxisRect* const rect = firstAxisRect();
+            QCPCoordinateSystem* system = nullptr;
+            if (rect)
+            {
+                const QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
+                const QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
+                if (key && value)
+                    system = rect->system(key, value).get();
+            }
+            return adopt(object.get(), rect, system);
+        }
         else
             return adopt(object.get());
     }();

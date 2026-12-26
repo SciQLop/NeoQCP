@@ -13,7 +13,7 @@ private slots:
     void aPairMustBelongToTheArea();
     void cartesianTransformIsTheAxes();
     void polarSystemMapsLikeTheArea();
-    void polarAreaRatioIsTheDisc();
+    void polarAreaRatioIsItsRect();
     void aMixedPositionInAPolarAreaReportsOnce();
     void revisionBumpsOnAnyMappingChange();
     void systemRevisionsAreNeverShared();

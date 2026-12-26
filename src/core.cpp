@@ -2259,22 +2259,20 @@ bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* 
 
 /*! \internal
 
-  QCustomPlot::add(std::unique_ptr) for an item: the item joins this plot, clipped to \a rect unless
-  it asked not to be, on the annotations layer (see registerItem). A position that names no system, or
-  one of another plot, is bound to \a rect's first bottom and left axes (unbound with no rect); a
-  position that names this plot's axes keeps them, and one that already has an area of this plot keeps
-  it too.
+  QCustomPlot::add(std::unique_ptr) for an item and every area's add<T>(): the item joins this plot,
+  clipped to \a area unless it asked not to be, on the annotations layer (see registerItem). A
+  position that names no system, or one of another plot, is bound to \a system; a position that
+  already names this plot's frame keeps it, and one that already has an area of this plot keeps it
+  too. \a area is null when the plot has none; \a system is null when the area has no frame.
 */
-bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
+bool QCustomPlot::adopt(QCPItem* item, QCPArea* area, QCPCoordinateSystem* system)
 {
     if (isBeingDestroyed())
         return false;
     QCP_CHECK_OR_RETURN(!item->parentPlot(), "the object already belongs to a plot: take it first",
                         false);
-    // A plot with no axis rect still holds items (a polar-only scene, or pixel-positioned ones):
-    // they join with no area, and the positions that name no system stay unbound.
-    QCPAxis* keyAxis = rect ? rect->xAxis() : nullptr;
-    QCPAxis* valueAxis = rect ? rect->yAxis() : nullptr;
+    QCP_CHECK_OR_RETURN(!area || !system || system->area().get() == area,
+                        "the item's system must belong to the area it joins", false);
     const auto needsBinding = [this](const QCPItemPosition* position)
     {
         const bool unbound = !position->system() && !position->keyAxis() && !position->valueAxis();
@@ -2282,8 +2280,8 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     };
     // Every refusal comes before the first mutation: a refused item is left as it was.
     const bool anyToBind = std::ranges::any_of(item->mPositions, needsBinding);
-    QCP_CHECK_OR_RETURN(!rect || !anyToBind || (keyAxis && valueAxis),
-                        "the area the item is placed in has no bottom and left axis", false);
+    QCP_CHECK_OR_RETURN(!area || !anyToBind || system,
+                        "the area the item is placed in has no coordinate system", false);
     // registerItem's layer and colours signal: they wait until the item is in, as a slot may
     // delete it or the plot.
     const QCPEmissionScope scope;
@@ -2294,24 +2292,25 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     for (QCPItemPosition* position : item->mPositions)
     {
         const bool elsewhere = positionBoundElsewhere(position, this);
-        if (rect && needsBinding(position))
-            position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
+        if (area && needsBinding(position))
+            position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         else if (elsewhere)
             position->setAxes(nullptr, nullptr);
-        if (!rect && elsewhere)
-            position->setAxisRect(nullptr);
-        if (rect && (elsewhere || !position->area()))
-            position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+        if (!area && elsewhere)
+            position->setArea(nullptr);
+        if (area && (elsewhere || !position->area()))
+            position->setArea(QCPHandle<QCPArea>(area));
     }
     if (!registerItem(item))
         return false;
     // An inset draws above its parent, its items included.
-    if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        item->setLayer(QCPHandle<QCPLayer>(own));
+    if (auto* rect = qobject_cast<QCPAxisRect*>(area))
+        if (QCPLayer* own = rect->ownDataLayer())
+            item->setLayer(QCPHandle<QCPLayer>(own));
     item->mRegisteredPlot = this;
-    if (rect)
+    if (area)
         // re-parents the layerable when the item clips
-        item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+        item->setClipArea(QCPHandle<QCPArea>(area));
     return true;
 }
 

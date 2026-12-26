@@ -3952,6 +3952,56 @@
         <add-function signature="grid()const" return-type="QCPPolarGrid*">
             <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->grid().get(), self);</inject-code>
         </add-function>
+
+        <!-- Items joined to the disc: their positions take QCP.Data as (angle, radius) or QCP.AxisRatio as a fraction of the area's rect. -->
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="text(PyObject@at@, QString@text@, QCPTextStyle@style@ = QCPTextStyle())" return-type="QCPItemText*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; at) { return %CPPSELF->text(at, %2, %3).get(); }, %1);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), *item, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
+        <modify-function signature="annotation(QCP::Position,QCP::Position,const QString&amp;,const QCPAnnotationOptions&amp;)" remove="all"/>
+        <add-function signature="annotation(PyObject@target@, PyObject@at@, QString@text@ = QString(), QCPConnector@connector@ = QCPConnector(), PyObject@pen@ = nullptr, QCPLineEnding@head@ = QCPLineEnding(), double@shrink@ = 0, QCPTextStyle@textStyle@ = QCPTextStyle())" return-type="QCPItemAnnotation*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -> QCPItemAnnotation* {
+                    QCPAnnotationOptions options;
+                    options.connector = %4;
+                    std::optional&lt;QPen&gt; pen;
+                    if (!penArgument(%5, pen))
+                        return nullptr;
+                    if (pen)
+                        options.pen = *pen;
+                    options.head = %6;
+                    options.shrink = QCP::PixelLength{%7};
+                    options.textStyle = %8;
+                    return %CPPSELF->annotation(target, at, %3, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), *item, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
+        <modify-function signature="arrow(QCP::Position,QCP::Position,const QCPArrowOptions&amp;)" remove="all"/>
+        <add-function signature="arrow(PyObject@from@, PyObject@to@, PyObject@pen@ = nullptr, QCPLineEnding::EndingStyle@head@ = QCPLineEnding::esSpikeArrow)" return-type="QCPItemLine*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -> QCPItemLine* {
+                    QCPArrowOptions options;
+                    std::optional&lt;QPen&gt; pen;
+                    if (!penArgument(%3, pen))
+                        return nullptr;
+                    options.pen = pen.value_or(QPen());
+                    options.head = QCPLineEnding(%4);
+                    return %CPPSELF->arrow(from, to, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), *item, self);
+            </inject-code>
+        </add-function>
+
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">

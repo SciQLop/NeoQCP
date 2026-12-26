@@ -221,10 +221,43 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
     QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.
+    QCPCoordinateSystem* frame = nullptr;
+    {
+        const QCPHandle<QCPAxis> key = xAxis();
+        const QCPHandle<QCPAxis> value = yAxis();
+        if (key && value)
+            frame = system(key, value).get();
+    }
+    QCP_CHECK_OR_RETURN(frame, "the area the item is placed in has no coordinate system",
+                        Handle { });
     const QCPEmissionScope scope;
     auto created = std::make_unique<T>(std::forward<Args>(args)...);
     // adopt() reports the refusal itself: one report per refused item, not two.
-    if (!mParentPlot->adopt(created.get(), this))
+    if (!mParentPlot->adopt(created.get(), this, frame))
+        return Handle { };
+    Handle handle = qcp::makeHandle<Handle>(created.release());
+    handle.get()->update();
+    return handle;
+}
+
+// The item form of QCPPolarArea::add: built from the item's own arguments, then adopted into this
+// area, clipped to the disc and bound to its polar system.
+template <typename T, typename... Args>
+    requires std::derived_from<T, QCPItem>
+qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
+{
+    using Handle = qcp::HandleFor<T>;
+    static_assert(std::constructible_from<T, Args...>,
+                  "add<T>(args...): T has no constructor taking these arguments");
+    if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
+        return Handle { };
+    QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
+    QCPCoordinateSystem* const frame = systemToAddTo();
+    if (!frame)
+        return Handle { };
+    const QCPEmissionScope scope;
+    auto created = std::make_unique<T>(std::forward<Args>(args)...);
+    if (!mParentPlot->adopt(created.get(), this, frame))
         return Handle { };
     Handle handle = qcp::makeHandle<Handle>(created.release());
     handle.get()->update();

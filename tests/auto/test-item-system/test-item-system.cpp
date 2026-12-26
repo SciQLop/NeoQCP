@@ -353,23 +353,59 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     QVERIFY(!samePixel(text->position->pixelPosition(), afterAngle));
 }
 
-void TestItemSystem::aPolarRatioIsAngleAndRadiusFractions()
+void TestItemSystem::aPolarRatioIsMeasuredInTheAreasRect()
 {
     QCPPolarArea* area = polarOnly(mPlot);
     auto item = mPlot->add<QCPItemLine>();
     QCPItemPosition* position = item->positions().first().get();
     position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     position->setType(QCPItemPosition::ptAxisRectRatio);
-    // x is a fraction of the angular span, y a fraction of the radius. The default offset is -90
-    // degrees, so a quarter of 0..360 lands on the 90 degree data angle, i.e. screen +x.
-    position->setCoords(0.25, 0.5);
-    const QPointF expected(area->center().x() + 0.5 * area->radius(), area->center().y());
+    position->setCoords(0.25, 0.75);
+    const QRect rect = area->rect();
+    const QPointF expected(rect.left() + 0.25 * rect.width(), rect.top() + 0.75 * rect.height());
     QVERIFY2(samePixel(position->pixelPosition(), expected),
              qPrintable(QStringLiteral("ratio pixel %1,%2, expected %3,%4")
                             .arg(position->pixelPosition().x())
                             .arg(position->pixelPosition().y())
                             .arg(expected.x())
                             .arg(expected.y())));
+}
+
+void TestItemSystem::aPolarAreaTakesItemsAndShortcuts()
+{
+    QCPPolarArea* area = polarOnly(mPlot);
+    QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
+    const QCPHandle<QCPItemText> added = area->add<QCPItemText>();
+    QVERIFY(added);
+    QCOMPARE(added->position->system().get(), system);
+    QCOMPARE(added->position->area().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(added->clipArea().get(), static_cast<QCPArea*>(area));
+
+    const QCPHandle<QCPItemText> text = area->text(QCP::Data { 45.0, 0.5 }, QStringLiteral("label"));
+    QVERIFY(text);
+    QCOMPARE(text->position->system().get(), system);
+    QCOMPARE(text->clipArea().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(text->position->pixelPosition(),
+             area->radialAxis()->coordToPixel(45.0, 0.5));
+
+    const QCPHandle<QCPItemLine> arrow
+        = area->arrow(QCP::Data { 0.0, 0.2 }, QCP::AxisRatio { 0.75, 0.25 },
+                      { .pen = QPen(Qt::blue), .head = QCPLineEnding(QCPLineEnding::esDisc) });
+    QVERIFY(arrow);
+    QCOMPARE(arrow->start->system().get(), system);
+    QCOMPARE(arrow->end->system().get(), system);
+    const QRect rect = area->rect();
+    QVERIFY(samePixel(arrow->end->pixelPosition(),
+                      QPointF(rect.left() + 0.75 * rect.width(),
+                              rect.top() + 0.25 * rect.height())));
+
+    const QCPHandle<QCPItemAnnotation> annotation
+        = area->annotation(QCP::Data { 90.0, 0.8 }, QCP::Data { 270.0, 0.4 },
+                           QStringLiteral("note"));
+    QVERIFY(annotation);
+    QCOMPARE(annotation->position->system().get(), system);
+    QCOMPARE(annotation->target->system().get(), system);
+    QCOMPARE(annotation->clipArea().get(), static_cast<QCPArea*>(area));
 }
 
 void TestItemSystem::aPolarItemClipsToTheDisc()

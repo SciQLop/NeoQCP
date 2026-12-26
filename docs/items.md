@@ -1,5 +1,7 @@
 # Items
 
+An item joins an axis rect or a polar area with `add<QCPItemText>()` on it: its positions use that area's system and it clips to the area.
+
 Items are annotations: text, arrows, shapes, markers, highlighted ranges.
 They are not data, so they never appear in the legend and `rescaleAxes()` ignores them.
 This page shows each item type, how to position items and tie them together, and the NeoQCP additions: spans, the message overlay, and interactive item creation.
@@ -162,7 +164,7 @@ What the numbers mean depends on the position type, set with `setType()`:
 | Type | Meaning of the coordinates |
 |---|---|
 | `ptPlotCoords` (default) | Data coordinates on the position's axes. The item moves with pan and zoom. |
-| `ptAxisRectRatio` | Fractions of the position's area: on an axis rect (0, 0) top-left, (1, 1) bottom-right; on a polar area the fraction of the angular range and the fraction of the radius. |
+| `ptAxisRectRatio` | Fractions of the position's area: (0, 0) top-left, (1, 1) bottom-right. On a polar area the area's bounding rect. |
 | `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. |
 | `ptViewportRatio` | Fractions of the whole widget. |
 | `ptAbsolute` | Pixels from the widget's top-left corner. |
