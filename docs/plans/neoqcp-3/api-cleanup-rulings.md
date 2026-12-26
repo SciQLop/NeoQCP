@@ -27,3 +27,11 @@ Project 4, first stage. `53032c99..` the commit that adds this file. Design:
 A review of all commits by another model (DeepSeek V4 Pro): no change in what is drawn. Of its 4 findings one became
 ruling 6, one is ruling 5, one lists removed overloads that no longer compile (intended), and one is a class kept for the
 life of the process (intended).
+
+## Results
+
+- C++, Python and the display run pass, and so does the C++ suite with the address sanitizer. No reference picture changed.
+- `QCP::Length` is a union in the Python signatures: a number, `QCP.PixelLength` or `QCP.RatioLength`.
+- A signature shows a default as Python writes it: `QCP.PixelLength(6)`.
+- Two faults were found by the security review of the last commits, and fixed: a tuple given for a cell index asked its own converter
+  without end, and a number larger than 32 bits was cut instead of refused.
