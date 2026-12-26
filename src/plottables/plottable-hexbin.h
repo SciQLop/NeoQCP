@@ -169,6 +169,7 @@ protected:
     [[nodiscard]] bool canProduceContent() const override;
     void systemDidChange() override;
     void didLeavePlot() override;
+    void didJoinRectScale() override;
 
 private:
     struct Layout
@@ -193,6 +194,7 @@ private:
     [[nodiscard]] bool hasTheShapeOf(const Layout& layout) const;
     void settleShape();
     void queueSettleShape();
+    [[nodiscard]] bool rangeWasSetSince(const QCPRange& range) const;
     void fitRequestedRange();
 
     std::shared_ptr<QCPDataSource> mDataSource;
@@ -204,7 +206,8 @@ private:
     Layout mBinnedLayout; //!< what the bins were asked for
     bool mShapeSettled = false; //!< drawn since the data came
     bool mSettleQueued = false;
-    std::optional<QCPRange> mRangeToReplace;
+    mutable bool mPainted = false; //!< there were hexagons on the screen
+    std::optional<QCPRange> mRangeToReplace; //!< the range when a fit was asked for
     QCPColormapRenderer mRenderer;
     QMetaObject::Connection mKeyScaleLink;
     QMetaObject::Connection mValueScaleLink;

@@ -652,3 +652,90 @@ void TestHexbin::aRangeSetBeforeTheBinsStays()
     settle(*mPlot, hexbin.get());
     QCOMPARE(hexbin->dataRange(), QCPRange(0, 10));
 }
+
+void TestHexbin::aHexbinMovedToARectWithoutASizeIsBinnedThere()
+{
+    auto hexbin = mPlot->axisRect()->hexbin(std::vector<double> { 1, 1, 9 }, std::vector<double> { 1, 1, 9 });
+    QVERIFY(hexbin);
+    settle(*mPlot, hexbin.get());
+    auto* rect = new QCPAxisRect(mPlot);
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
+    hexbin.setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    settle(*mPlot, hexbin.get());
+    settle(*mPlot, hexbin.get());
+    const auto* result = hexbin->pipeline().result();
+    QVERIFY(result && !result->cells.empty());
+    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+}
+
+void TestHexbin::aLogScaleKeepsTheRequestedFit()
+{
+    const std::vector<double> x(50, 5.0);
+    for (const bool throughTheBar : { false, true })
+    {
+        QCustomPlot plot;
+        plot.resize(400, 300);
+        const auto hexbin = plot.axisRect()->hexbin(x, x);
+        QVERIFY(hexbin);
+        if (throughTheBar)
+            hexbin->colorScale()->setDataScale(QCPScale::log());
+        else
+            hexbin->setDataScale(QCPScale::log());
+        settle(plot, hexbin.get());
+        settle(plot, hexbin.get());
+        bool found = false;
+        const QCPRange bounds = hexbin->colorDataBounds(found);
+        QVERIFY(found);
+        QCOMPARE(hexbin->dataRange(), bounds);
+    }
+}
+
+void TestHexbin::aFitAskedOutsideAPlotIsMade()
+{
+    auto made = std::make_unique<QCPHexbin>(std::vector<double> { 1, 1, 1, 9 }, std::vector<double> { 1, 1, 1, 9 });
+    made->rescaleDataRange();
+    const auto hexbin = mPlot->add(std::move(made));
+    QVERIFY(hexbin);
+    settle(*mPlot, hexbin.get());
+    settle(*mPlot, hexbin.get());
+    QCOMPARE(hexbin->dataRange(), QCPRange(1, 3));
+}
+
+void TestHexbin::theColoursFitTheFinalBins()
+{
+    std::vector<double> x, y;
+    for (int i = 0; i < 20000; ++i)
+    {
+        x.push_back(i % 101);
+        y.push_back(i % 37);
+    }
+    QCustomPlot plot;
+    plot.resize(300, 300);
+    const auto hexbin = plot.axisRect()->hexbin(x, y, { .columns = 8 });
+    QVERIFY(hexbin);
+    plot.resize(600, 200);
+    plot.replot(); // before the first bins land
+    settle(plot, hexbin.get());
+    settle(plot, hexbin.get());
+    bool found = false;
+    const QCPRange bounds = hexbin->colorDataBounds(found);
+    QVERIFY(found);
+    QCOMPARE(hexbin->dataRange(), bounds);
+    hexbin->setDataRange(QCPRange(0, 1)); // the fit is over: a range set now stays
+    hexbin->refreshBinning();
+    settle(plot, hexbin.get());
+    QCOMPARE(hexbin->dataRange(), QCPRange(0, 1));
+}
+
+void TestHexbin::newDataKeepTheHexagonsUntilTheNewOnesCome()
+{
+    const auto hexbin = mPlot->axisRect()->hexbin(std::vector<double> { 1, 1, 9 }, std::vector<double> { 1, 1, 9 });
+    QVERIFY(hexbin);
+    settle(*mPlot, hexbin.get());
+    settle(*mPlot, hexbin.get());
+    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    hexbin->setData(std::vector<double> { 2, 2, 8 }, std::vector<double> { 2, 2, 8 });
+    mPlot->resize(300, 280); // as wider tick labels would
+    mPlot->replot();
+    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+}

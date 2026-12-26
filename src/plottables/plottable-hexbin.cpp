@@ -449,6 +449,8 @@ void QCPHexbin::installTransform()
 {
     const Layout layout = captureLayout();
     mBinnedLayout = layout;
+    if (!layout.valid)
+        mShapeSettled = false; // no bins without a size: the first drawing asks again
     mPipeline.setTransform(TransformKind::ViewportIndependent,
         [layout](const QCPDataSource& source, const ViewportParams&, std::any&)
             -> std::shared_ptr<QCPHexbinGrid> { return QCPHexbin::binHexagons(source, layout); });
@@ -476,6 +478,7 @@ void QCPHexbin::followAxisScales()
 void QCPHexbin::systemDidChange()
 {
     followAxisScales();
+    mShapeSettled = false; // regular in the new rect too
     if (mDataSource)
         refreshBinning();
     else
@@ -514,18 +517,29 @@ void QCPHexbin::rescaleDataRange(bool recalc)
         fitRequestedRange();
 }
 
+// A fit asked for before the hexbin was in a plot replaces what the scale brought, too.
+void QCPHexbin::didJoinRectScale()
+{
+    if (mRangeToReplace && !mDataRangeChosen)
+        mRangeToReplace = dataRange();
+}
+
+// A log scale moves a bound off zero by itself: nobody set that range.
+bool QCPHexbin::rangeWasSetSince(const QCPRange& range) const
+{
+    return dataRange() != range && dataRange() != range.sanitizedForLogScale();
+}
+
 // The range asked for before the bins were there. One set meanwhile stays. The request holds until the
-// hexagons have their shape, since that counts again.
+// hexagons have their shape and its bins are there, since that counts again.
 void QCPHexbin::fitRequestedRange()
 {
     if (!mRangeToReplace)
         return;
-    const bool untouched = *mRangeToReplace == dataRange();
-    mRangeToReplace.reset();
-    if (!untouched)
+    if (rangeWasSetSince(*std::exchange(mRangeToReplace, std::nullopt)))
         return;
     QCPColorMapped::rescaleDataRange();
-    if (!mShapeSettled)
+    if (!mShapeSettled || mPipeline.isBusy())
         mRangeToReplace = dataRange();
 }
 
@@ -714,7 +728,8 @@ void QCPHexbin::draw(QCPDrawContext& context) const
         if (!layout.valid)
             return;
         const_cast<QCPHexbin*>(this)->queueSettleShape();
-        if (!hasTheShapeOf(layout))
+        // Hexagons already on the screen stay until the new ones are there.
+        if (!mPainted && !hasTheShapeOf(layout))
             return;
     }
     const QCPHexbinGrid* grid = mPipeline.result();
@@ -726,6 +741,7 @@ void QCPHexbin::draw(QCPDrawContext& context) const
         QRgb colour = 0;
         QColor fill;
     };
+    mPainted = mPainted || (!context.exporting() && !grid->cells.empty());
     std::vector<Drawn> drawn;
     drawn.reserve(grid->cells.size());
     QCPColorGradient gradient = this->gradient();

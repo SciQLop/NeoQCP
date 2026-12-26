@@ -37,6 +37,7 @@ private slots:
     void bubblesOnAPolarArea();
     void bubbleBesideALogViewIsDrawn();
     void onlyColouredBubblesShowAColourBar();
+    void bubblesWithoutColoursFollowTheSharedScale();
 
 private:
     QCustomPlot* mPlot = nullptr;

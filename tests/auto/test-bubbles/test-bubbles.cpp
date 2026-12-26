@@ -449,5 +449,18 @@ void TestBubbles::onlyColouredBubblesShowAColourBar()
     QVERIFY(bubbles->colorScale());
     QVERIFY(bubbles->colorScale()->visible());
     bubbles->setData(QVector<double> { 0, 1 }, QVector<double> { 1, 2 }, QVector<double> { 1, 4 });
-    QVERIFY(!bubbles->colorScale());
+    mPlot->replot();
+    QVERIFY(!mPlot->axisRect()->colorScale()->visible());
+}
+
+void TestBubbles::bubblesWithoutColoursFollowTheSharedScale()
+{
+    const QVector<double> x { 0, 1 }, y { 1, 2 }, sizes { 1, 4 };
+    const auto bubbles = mPlot->axisRect()->bubbles(x, y, sizes, { .values = std::vector<double> { 5, 6 } });
+    QVERIFY(bubbles);
+    bubbles->rescaleDataRange();
+    bubbles->setData(x, y, sizes);
+    mPlot->axisRect()->colorScale()->setDataRange(QCPRange(0, 100));
+    bubbles->setData(x, y, sizes, QVector<double> { 5, 6 });
+    QCOMPARE(bubbles->dataRange(), QCPRange(0, 100));
 }

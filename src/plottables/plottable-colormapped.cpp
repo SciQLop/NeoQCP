@@ -95,6 +95,12 @@ void QCPColorMapped::leaveRectScale()
         attachColorScale(nullptr);
 }
 
+void QCPColorMapped::scaleUseChanged()
+{
+    if (mColorScale)
+        mColorScale->usersChanged();
+}
+
 bool QCPColorMapped::hasUserColorScale() const
 {
     return mScaleChoice == ScaleChoice::User && namedColorScale();
@@ -238,5 +244,6 @@ void QCPColorMapped::followKeyAxisRectScale()
     attachColorScale(liveScale, true);
     if (!alive)
         return;
+    didJoinRectScale();
     colorMappingChanged();
 }

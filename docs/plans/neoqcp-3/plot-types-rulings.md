@@ -25,7 +25,8 @@ What follows was decided while the code was written and reviewed.
 12. **An export computes before it paints.** `QCPPlottable::prepareExport()` runs after the layout. What it changes, such as the
     numbers beside a colour scale, is laid out once more. Before, the hexagons changed the colour range in the middle of the painting.
 13. **Stacked areas without data have one legend row**, as every plottable without data has. The rows follow the columns from there.
-14. **Bubbles join the colour scale when a row has a colour value**, as a line does. Plain bubbles show no colour bar.
+14. **Bubbles join the colour scale when a row has a colour value**, as a line does. Plain bubbles show no colour bar. Bubbles that lose their
+    colours stay on the scale, which hides, so they still follow its range.
 15. **The key arrow in the legend is as long as an arrow of the plot.** With an automatic scale the legend is painted again when a
     zoom changes that scale.
 16. **A row of `violin()` without its list of samples is a `ValueError`** in Python, in every call that takes samples.
@@ -36,3 +37,5 @@ What follows was decided while the code was written and reviewed.
 - The first code had two reviews by other models (11 findings, all fixed). Several types were rewritten after them.
 - The rewritten code had a full review by a third reader: 19 findings, all right, all fixed with a test each. The most serious: names on a
   fresh axis read past an object, `stack()` had no legend rows, and the line of a contour ran through its label.
+- The fixes had a review of their own: 5 more findings, 4 of them in the reworked hexagons, all fixed with a test each. The most
+  serious: hexagons moved to a rect without a size stayed blank.

@@ -32,6 +32,11 @@ private slots:
     void hexagonsAreRegularInTheRectTheyAreFirstDrawnIn();
     void anExportFitsTheColoursBeforeItPaints();
     void aRangeSetBeforeTheBinsStays();
+    void aHexbinMovedToARectWithoutASizeIsBinnedThere();
+    void aLogScaleKeepsTheRequestedFit();
+    void aFitAskedOutsideAPlotIsMade();
+    void theColoursFitTheFinalBins();
+    void newDataKeepTheHexagonsUntilTheNewOnesCome();
 
 private:
     QCustomPlot* mPlot = nullptr;

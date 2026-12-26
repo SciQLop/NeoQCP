@@ -97,6 +97,10 @@ protected:
     //! Leaves the rect's scale when this plottable follows it; a scale the user picked stays.
     //! For a plottable that stops colouring: a plain line shows no colour bar.
     void leaveRectScale();
+    //! The rect's scale was joined, and filled in what the caller did not choose.
+    virtual void didJoinRectScale() { }
+    //! Tells the scale that showsColorScale() answers something else now.
+    void scaleUseChanged();
     //! Whether the scale attached is one setColorScale() picked, not the rect's.
     [[nodiscard]] bool hasUserColorScale() const;
 

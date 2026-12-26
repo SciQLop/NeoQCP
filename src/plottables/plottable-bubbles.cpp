@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace
 {
@@ -267,12 +268,15 @@ QCPRange QCPBubbles::getValueRange(bool& foundRange, QCP::SignDomain inSignDomai
 void QCPBubbles::rowsChanged()
 {
     mAutoSizeValid = false;
-    mHasColors = std::ranges::any_of(currentRows(), [](const QCPBubblesData& row)
-                                     { return std::isfinite(row.color); });
-    if (!mHasColors)
-        leaveRectScale(); // plain bubbles show no colour bar
-    else if (!namedColorScale())
+    const bool hadColors = std::exchange(
+        mHasColors, std::ranges::any_of(currentRows(), [](const QCPBubblesData& row)
+                                        { return std::isfinite(row.color); }));
+    // Bubbles that lose their colours keep the scale, to hear of its changes. It hides without a user
+    // that shows it.
+    if (mHasColors && !namedColorScale())
         followKeyAxisRectScale();
+    else if (hadColors != mHasColors)
+        scaleUseChanged();
     markLegendRows();
 }
 
