@@ -365,3 +365,13 @@ void TestAxisBase::coordToPixelRoundTrips()
                             .arg(axis->coordToPixel(expected.knownValue))
                             .arg(knownPixel)));
 }
+
+void TestAxisBase::swappedBoundsAreToldAbout()
+{
+    QCustomPlot plot;
+    QTest::ignoreMessage(QtWarningMsg, "setRange(10, 0): the bounds are swapped. For a reversed axis, "
+                                       "call setRangeReversed(true)");
+    plot.xAxis->setRange(10, 0);
+    QCOMPARE(plot.xAxis->range(), QCPRange(0, 10));
+    QVERIFY(!plot.xAxis->rangeReversed());
+}

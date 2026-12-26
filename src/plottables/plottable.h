@@ -442,9 +442,6 @@ protected:
     [[nodiscard]] std::shared_ptr<qcp::detail::FeedChannel> feedChannel();
     //! Disconnects every feed of this plottable, for good.
     void closeFeed();
-    //! Whether a feed call is running on this plottable: its change asks for a queued repaint, so a
-    //! burst of calls repaints once. An edit a slot makes directly while the call runs counts too.
-    [[nodiscard]] bool isBeingFed() const { return mBeingFed; }
     //! The legend row, per family: a graph adds a group row, intervals their own.
     virtual void doAddToLegend(QCPLegend* legend);
     virtual void doRemoveFromLegend(QCPLegend* legend) const;
@@ -613,7 +610,6 @@ private:
     mutable bool mReportedLostAxis = false; // one misuse per loss, not one per replot
     QTimer mBusyDebounceTimer;
     std::shared_ptr<qcp::detail::FeedChannel> mFeedChannel;
-    bool mBeingFed = false;
     QList<QPointer<QCPLayerable>> mDependents;
 
     std::optional<QString> mBusyIndicatorSymbol;
@@ -622,7 +618,6 @@ private:
     std::optional<std::chrono::milliseconds> mBusyHideDelay;
 
     void onDebounceTimeout();
-    void runFeedCall(const std::function<void(QCPPlottable&)>& call);
     //! Puts the cycle's colour on mPen and on the components (through cycleColorsChanged()), then
     //! repaints.
     void applyCycleColors();
@@ -637,9 +632,6 @@ private:
         mValueAxis = nullptr;
     }
 
-    friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
-                                             std::function<void(QCPPlottable&)> call,
-                                             const std::source_location& where);
     friend class QCustomPlot;
     friend class QCPSelectionDecorator;
     friend class QCPArea; // its pen and brush are part of what a plottable draws
@@ -651,7 +643,7 @@ private:
     friend class QCPPlottableLegendItem;
     friend class QCPPlottableGroup;
     friend class QCPPlottableGroupLegendItem;
-    friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };
 
 namespace qcp::ops
@@ -735,6 +727,54 @@ public:
     Ret setAxes(const QCPHandle<QCPAxis>& keyAxis, const QCPHandle<QCPAxis>& valueAxis)
     {
         return this->apply([&](T& p) { qcp::ops::setAxes(p, keyAxis, valueAxis); });
+    }
+    Ret setAntialiasedFill(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setAntialiasedFill(enabled); });
+    }
+    Ret setAntialiasedScatters(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setAntialiasedScatters(enabled); });
+    }
+    Ret setKeyAxis(const QCPHandle<QCPAxis>& axis)
+    {
+        return this->apply([&](T& o) { o.setKeyAxis(axis); });
+    }
+    Ret setValueAxis(const QCPHandle<QCPAxis>& axis)
+    {
+        return this->apply([&](T& o) { o.setValueAxis(axis); });
+    }
+    Ret setSystem(const QCPHandle<QCPCoordinateSystem>& system)
+    {
+        return this->apply([&](T& o) { o.setSystem(system); });
+    }
+    Ret setSelection(QCPDataSelection selection)
+    {
+        return this->apply([&](T& o) { o.setSelection(selection); });
+    }
+    Ret setWantsLegend(bool wants)
+    {
+        return this->apply([&](T& o) { o.setWantsLegend(wants); });
+    }
+    Ret setBusy(bool busy)
+    {
+        return this->apply([&](T& o) { o.setBusy(busy); });
+    }
+    Ret setBusyIndicatorSymbol(const QString& symbol)
+    {
+        return this->apply([&](T& o) { o.setBusyIndicatorSymbol(symbol); });
+    }
+    Ret setBusyFadeAlpha(qreal alpha)
+    {
+        return this->apply([&](T& o) { o.setBusyFadeAlpha(alpha); });
+    }
+    Ret setBusyShowDelay(std::chrono::milliseconds delay)
+    {
+        return this->apply([&](T& o) { o.setBusyShowDelay(delay); });
+    }
+    Ret setBusyHideDelay(std::chrono::milliseconds delay)
+    {
+        return this->apply([&](T& o) { o.setBusyHideDelay(delay); });
     }
 };
 

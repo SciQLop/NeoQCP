@@ -505,6 +505,38 @@ public:
     {
         return this->apply([&](T& o) { o.setAutoscale(enabled); });
     }
+    Ret setTickLabelMode(QCPPolarAxisRadial::LabelMode mode)
+    {
+        return this->apply([&](T& o) { o.setTickLabelMode(mode); });
+    }
+    Ret setSelectedTickLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickLabelFont(font); });
+    }
+    Ret setSelectedLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedLabelFont(font); });
+    }
+    Ret setSelectedTickLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickLabelColor(color); });
+    }
+    Ret setSelectedLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedLabelColor(color); });
+    }
+    Ret setSelectedBasePen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedBasePen(pen); });
+    }
+    Ret setSelectedTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickPen(pen); });
+    }
+    Ret setSelectedSubTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedSubTickPen(pen); });
+    }
 };
 
 #endif // QCP_RADIALAXIS_H

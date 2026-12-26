@@ -43,6 +43,7 @@ private slots:
     void anAnchorMadeBeforeThePlot();
     void aPositionlessItemOnASystemAreaMeasuresInItsSystem();
     void aPositionHangingFromAFunctionAnchorRepaintsWhenItMoves();
+    void axesAndAreasOfAnotherPlotAreRefused();
 
 private:
     QCustomPlot* mPlot = nullptr;

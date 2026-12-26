@@ -459,6 +459,14 @@ public:
             return qcp::HandleFor<Graph> { };
         return area->template add<Graph>(std::move(plottable));
     }
+    Ret setColorScaleGap(QCP::PixelLength gap)
+    {
+        return this->apply([&](T& o) { o.setColorScaleGap(gap); });
+    }
+    Ret setRangeZoomFactor(double factor)
+    {
+        return this->apply([&](T& o) { o.setRangeZoomFactor(factor); });
+    }
 };
 
 // The handle is complete with only this header included: plot.add<QCPPolarArea>() is usable without

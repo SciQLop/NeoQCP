@@ -147,6 +147,10 @@ public:
     {
         return this->apply([&](T& l) { l.setAntialiased(enabled); });
     }
+    Ret setMouseTransparent(bool transparent)
+    {
+        return this->apply([&](T& o) { o.setMouseTransparent(transparent); });
+    }
 };
 
 #endif // QCP_HANDLE_OPS_H

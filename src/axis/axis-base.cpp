@@ -292,11 +292,15 @@ void QCPAxisBase::setRange(const QCPRange& range)
 /*!
   \overload
 
-  Sets the lower and upper bound of the axis range. The upper bound is overridden by the lower one
-  if the range is invalid, and the range is sanitized to what the scale type can show.
+  Sets the lower and upper bound of the axis range. Swapped bounds are put in order, with a warning:
+  the direction of an axis is \ref setRangeReversed. The range is sanitized to what the scale type
+  can show.
 */
 void QCPAxisBase::setRange(double lower, double upper)
 {
+    if (lower > upper)
+        qWarning("setRange(%g, %g): the bounds are swapped. For a reversed axis, call setRangeReversed(true)",
+                 lower, upper);
     commitRange(QCPRange(lower, upper), RangeOrigin::Asked);
 }
 

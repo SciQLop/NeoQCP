@@ -152,7 +152,7 @@ private:
     friend class QCPPolarArea; // same, for the polar disc
     friend class QCPItem; // its index box reads the axes raw, once per item and rebuild
     friend class QCPItemPosition; // binding a system reads its frame raw, once per position
-    friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
     Q_DISABLE_COPY_MOVE(QCPCoordinateSystem)
 };
 

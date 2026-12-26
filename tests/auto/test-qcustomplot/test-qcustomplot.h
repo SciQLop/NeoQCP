@@ -76,6 +76,7 @@ private slots:
   void angularWheelSlotDeletingTheAreaIsSafe();
   void radialDragSlotDeletingTheAreaRestoresAntialiasing();
   void panAndZoomAreOnByDefault();
+  void polarAreaTakesTheUnusedRectsPlace();
 
 private:
   QCustomPlot *mPlot;

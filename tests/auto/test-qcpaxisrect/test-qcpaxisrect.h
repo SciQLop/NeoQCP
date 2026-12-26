@@ -131,6 +131,8 @@ private slots:
   void aLinkedScaledAxisDragMovesItsSourceLinearly();
   void theRendererGettersHandOutReferences();
   void anAxisLabelsThroughTheEffectiveRenderer();
+  void twinAxesHaveTheirOwnRange();
+  void anAxisIsStyledInOneChain();
   
 private:
   QCustomPlot *mPlot;

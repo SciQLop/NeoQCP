@@ -267,6 +267,14 @@ public:
     {
         return this->apply([&](T& p) { p.setDataScale(scale); });
     }
+    Ret setRangeDrag(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setRangeDrag(enabled); });
+    }
+    Ret setRangeZoom(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setRangeZoom(enabled); });
+    }
 };
 
 #endif // QCP_LAYOUTELEMENT_COLORSCALE_H

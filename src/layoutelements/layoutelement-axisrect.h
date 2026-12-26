@@ -621,6 +621,11 @@ public:
 
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
+    //! A second value axis, on the right: visible, without a grid, with a range of its own. Each call
+    //! gives another one. Draw against it with <tt>line(x, y, { .valueAxis = twin })</tt>.
+    qcp::HandleFor<QCPAxis> twinY() { return twinAxis(QCPAxis::atRight); }
+    //! A second key axis, at the top. See twinY().
+    qcp::HandleFor<QCPAxis> twinX() { return twinAxis(QCPAxis::atTop); }
     void removeAxis(const QCPHandle<QCPAxis>& axis);
 
     void zoom(const QRectF& pixelRect);
@@ -786,6 +791,7 @@ protected:
     void markLayoutAppearanceDirty() override;
 
 private:
+    [[nodiscard]] qcp::HandleFor<QCPAxis> twinAxis(QCPAxis::AxisType type);
     Q_DISABLE_COPY_MOVE(QCPAxisRect)
 
     // The items whose positions name this rect, one of its axes or one of its systems: the ones
@@ -909,6 +915,30 @@ public:
     Ret setColorScaleGap(QCP::PixelLength gap)
     {
         return this->apply([&](T& p) { p.setColorScaleGap(gap); });
+    }
+    Ret setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
+    {
+        return this->apply([&](T& o) { o.setRangeDragAxes(axes); });
+    }
+    Ret setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal, const QList<QCPHandle<QCPAxis>>& vertical)
+    {
+        return this->apply([&](T& o) { o.setRangeDragAxes(horizontal, vertical); });
+    }
+    Ret setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
+    {
+        return this->apply([&](T& o) { o.setRangeZoomAxes(axes); });
+    }
+    Ret setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal, const QList<QCPHandle<QCPAxis>>& vertical)
+    {
+        return this->apply([&](T& o) { o.setRangeZoomAxes(horizontal, vertical); });
+    }
+    Ret setTitle(const QString& title)
+    {
+        return this->apply([&](T& o) { o.setTitle(title); });
+    }
+    Ret setTitle(const QString& title, const QCPTextStyle& style)
+    {
+        return this->apply([&](T& o) { o.setTitle(title, style); });
     }
 };
 

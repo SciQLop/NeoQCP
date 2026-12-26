@@ -166,6 +166,22 @@ public:
     {
         return this->apply([&](T& p) { p.setTextColor(color); });
     }
+    Ret setSelectedFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedFont(font); });
+    }
+    Ret setSelectedTextColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedTextColor(color); });
+    }
+    Ret setSelectable(QCP::SelectionType selectable)
+    {
+        return this->apply([&](T& o) { o.setSelectable(selectable); });
+    }
+    Ret setSelected(bool selected)
+    {
+        return this->apply([&](T& o) { o.setSelected(selected); });
+    }
 };
 
 #endif // QCP_LAYOUTELEMENT_TEXTELEMENT_H

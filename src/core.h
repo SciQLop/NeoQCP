@@ -65,6 +65,7 @@ class QCPItem;
 class QCPAxis;
 class QCPArea;
 class QCPAxisRect;
+class QCPPolarArea;
 class QCPGraph;
 class QCPLegend;
 class QCPLegendItem;
@@ -748,6 +749,9 @@ public:
     //! The rect in \a row and \a column of the grid; a cell holding no rect is misuse and an empty
     //! handle.
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRect(int row, int column) const;
+    //! The polar area in \a row and \a column of the grid, made by the first call: it takes the place
+    //! of an axis rect that holds no plottable and no item yet.
+    QCPPolarAreaOps<QCPPolarArea> polarArea(int row = 0, int column = 0);
     [[nodiscard]] QList<qcp::HandleFor<QCPAxisRect>> axisRects() const;
     //! The areas of the plot, in layout order: axis rects and polar areas alike.
     [[nodiscard]] QList<QCPHandle<QCPArea>> areas() const;

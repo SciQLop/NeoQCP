@@ -838,3 +838,16 @@ void TestItemPosition::parentAnchorTakesAHandle()
     arrow->start->setParentAnchor(label->left);
     QCOMPARE(arrow->start->parentAnchor().name(), QStringLiteral("left"));
 }
+
+void TestItemPosition::axesAndAreasOfAnotherPlotAreRefused()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot other;
+    const auto line = mPlot->add<QCPItemLine>();
+    line->start->setAxes(other.xAxis, other.yAxis);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(line->start->keyAxis() == mPlot->xAxis);
+    line->start->setAxisRect(other.axisRect());
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    QVERIFY(line->start->area() == mPlot->axisRect());
+}

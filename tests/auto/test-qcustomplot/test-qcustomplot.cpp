@@ -1385,3 +1385,23 @@ void TestQCustomPlot::panAndZoomAreOnByDefault()
   dragFromTo(mPlot, centre.toPoint(), centre.toPoint() + QPoint(40, 0));
   QCOMPARE(mPlot->xAxis->range(), still);
 }
+
+void TestQCustomPlot::polarAreaTakesTheUnusedRectsPlace()
+{
+  const test_misuse::Scoped misuse;
+  QCustomPlot plot;
+  const auto area = plot.polarArea();
+  QVERIFY(area);
+  QCOMPARE(plot.axisRectCount(), 0);
+  QVERIFY(plot.polarArea() == area);
+  const auto second = plot.polarArea(1, 0);
+  QVERIFY(second && second != area);
+  QCOMPARE(plot.areas().size(), 2);
+
+  QCustomPlot used;
+  used.axisRect()->line(std::vector<double> { 1, 2 }, std::vector<double> { 1, 2 });
+  QVERIFY(test_misuse::calls.empty());
+  QVERIFY(!used.polarArea());
+  QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+  QCOMPARE(used.plottableCount(), 1);
+}

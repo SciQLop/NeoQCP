@@ -480,8 +480,8 @@ private:
     friend class QCPColormapRenderer; // reads the layer raw when invalidating its map image
     //! An element no layout holds tells the owner it named as its parent that it left.
     friend void qcp::detail::removeObject(QCPLayoutElement& element);
-    friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
-    friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };
 
 #endif // QCP_LAYER_H

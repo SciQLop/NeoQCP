@@ -571,6 +571,11 @@ bool QCPItemPosition::needsFrame() const
     return slot(mPositionTypeX) || slot(mPositionTypeY);
 }
 
+bool QCPItemPosition::isOfAnotherPlot(const QCPLayerable* part) const
+{
+    return part && mParentPlot && part->parentPlot() && part->parentPlot() != mParentPlot;
+}
+
 void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
     const QCPEmissionScope scope;
@@ -583,6 +588,7 @@ void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
         return;
     if (mArea.names(resolved))
         return;
+    QCP_CHECK_OR_RETURN(!isOfAnotherPlot(resolved), "the area of an item position must belong to its plot");
     if (mParentItem)
         mParentItem->update();
     mArea = resolved;
@@ -1179,6 +1185,8 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
         QCP_CHECK_OR_RETURN(resolved,
                             "the axes of an item position must be the two axes of one area");
     }
+    QCP_CHECK_OR_RETURN(!isOfAnotherPlot(key) && !isOfAnotherPlot(value),
+                        "the axes of an item position must belong to its plot");
     if (mParentItem)
         mParentItem->update();
     const bool projections = resolved && resolved->kind() == QCPTransform::Kind::Cartesian;

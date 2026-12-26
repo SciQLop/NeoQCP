@@ -16,6 +16,7 @@ private slots:
     void cartesianAxisApiStillCompiles();
     void axisPropertiesStillNotify();
     void selectedFontsAreTheAxisFontInBold();
+    void swappedBoundsAreToldAbout();
 
     void coordToPixelRoundTrips_data();
     void coordToPixelRoundTrips();

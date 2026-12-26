@@ -628,8 +628,8 @@ private:
     friend class QCPCartesianSystem; // clipRect and contains read the rect per hit test
     friend struct qcp::transform::Snapshot; // take reads the rect per axis snapshot
     friend QCPCoordinateSystem* qcp::detail::systemOfAxes(QCPAxis*, QCPAxis*);
-    friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
-    friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPAxis::AxisTypes)
 
@@ -884,10 +884,127 @@ public:
     {
         return this->apply([&](T& a) { a.setAutoscale(enabled); });
     }
+    //! Chains \ref QCPAxisBase::rescale: fits the range to the data now, and stops the autoscale.
+    Ret rescale(bool onlyVisiblePlottables = true)
+    {
+        return this->apply([&](T& a) { a.rescale(onlyVisiblePlottables); });
+    }
     Ret linkTo(const QCPHandle<QCPAxis>& source, const QCPAxisFunction& forward = {},
                const QCPAxisFunction& inverse = {})
     {
         return this->apply([&](T& a) { a.linkTo(source, forward, inverse); });
+    }
+    Ret setTickLabelPadding(QCP::PixelLength padding)
+    {
+        return this->apply([&](T& o) { o.setTickLabelPadding(padding); });
+    }
+    Ret setTickLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setTickLabelFont(font); });
+    }
+    Ret setTickLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setTickLabelColor(color); });
+    }
+    Ret setTickLabelSide(QCPAxis::LabelSide side)
+    {
+        return this->apply([&](T& o) { o.setTickLabelSide(side); });
+    }
+    Ret setNumberPrecision(int precision)
+    {
+        return this->apply([&](T& o) { o.setNumberPrecision(precision); });
+    }
+    Ret setBasePen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setBasePen(pen); });
+    }
+    Ret setTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setTickPen(pen); });
+    }
+    Ret setSubTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSubTickPen(pen); });
+    }
+    Ret setLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setLabelFont(font); });
+    }
+    Ret setLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setLabelColor(color); });
+    }
+    Ret setLabelRenderer(QCPLabelRenderer* renderer)
+    {
+        return this->apply([&](T& o) { o.setLabelRenderer(renderer); });
+    }
+    Ret setLabelPadding(QCP::PixelLength padding)
+    {
+        return this->apply([&](T& o) { o.setLabelPadding(padding); });
+    }
+    Ret setPadding(QCP::PixelLength padding)
+    {
+        return this->apply([&](T& o) { o.setPadding(padding); });
+    }
+    Ret setOffset(QCP::PixelLength offset)
+    {
+        return this->apply([&](T& o) { o.setOffset(offset); });
+    }
+    Ret setSelectedTickLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickLabelFont(font); });
+    }
+    Ret setSelectedLabelFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedLabelFont(font); });
+    }
+    Ret setSelectedTickLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickLabelColor(color); });
+    }
+    Ret setSelectedLabelColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedLabelColor(color); });
+    }
+    Ret setSelectedBasePen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedBasePen(pen); });
+    }
+    Ret setSelectedTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedTickPen(pen); });
+    }
+    Ret setSelectedSubTickPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedSubTickPen(pen); });
+    }
+    Ret setLowerEnding(const QCPLineEnding& ending)
+    {
+        return this->apply([&](T& o) { o.setLowerEnding(ending); });
+    }
+    Ret setScaleRatio(const QCPHandle<QCPAxis>& otherAxis, double ratio = 1.0)
+    {
+        return this->apply([&](T& o) { o.setScaleRatio(otherAxis, ratio); });
+    }
+    Ret setRangeLower(double lower)
+    {
+        return this->apply([&](T& o) { o.setRangeLower(lower); });
+    }
+    Ret setRangeUpper(double upper)
+    {
+        return this->apply([&](T& o) { o.setRangeUpper(upper); });
+    }
+    Ret setRescaleMargin(double fraction)
+    {
+        return this->apply([&](T& o) { o.setRescaleMargin(fraction); });
+    }
+    Ret setSelectableParts(const QCPAxisBase::SelectableParts& selectableParts)
+    {
+        return this->apply([&](T& o) { o.setSelectableParts(selectableParts); });
+    }
+    Ret setSelectedParts(const QCPAxisBase::SelectableParts& selectedParts)
+    {
+        return this->apply([&](T& o) { o.setSelectedParts(selectedParts); });
     }
 };
 

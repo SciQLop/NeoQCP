@@ -48,6 +48,7 @@
 #include "items/item-text.h"
 #include "items/item-tracer.h"
 #include "polar/angularaxis.h"
+#include "polar/polar-area.h"
 #include "polar/polargraph.h"
 #include "polar/radialaxis.h"
 #include "layer.h"
@@ -3399,6 +3400,23 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int row, int column) const
         if (auto* rect = qobject_cast<QCPAxisRect*>(mPlotLayout->element(row, column).get()))
             return qcp::HandleFor<QCPAxisRect>(rect);
     QCP_CHECK_OR_RETURN(false, "there is no axis rect in that grid cell", { });
+}
+
+qcp::HandleFor<QCPPolarArea> QCustomPlot::polarArea(int row, int column)
+{
+    const QCPEmissionScope scope;
+    QCP_CHECK_OR_RETURN(row >= 0 && column >= 0, "a grid cell needs a non-negative row and column", { });
+    if (mPlotLayout && mPlotLayout->hasElement(row, column))
+    {
+        QCPLayoutElement* const held = mPlotLayout->element(row, column).get();
+        if (auto* area = qobject_cast<QCPPolarArea*>(held))
+            return qcp::HandleFor<QCPPolarArea>(area);
+        auto* const rect = qobject_cast<QCPAxisRect*>(held);
+        QCP_CHECK_OR_RETURN(rect && rect->plottables().isEmpty() && rect->items().isEmpty(),
+                            "that grid cell is in use: a polar area needs one of its own", { });
+        mPlotLayout->remove(mPlotLayout->element(row, column));
+    }
+    return add<QCPPolarArea>(row, column);
 }
 
 /*!

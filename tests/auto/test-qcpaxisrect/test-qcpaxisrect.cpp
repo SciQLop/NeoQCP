@@ -1132,7 +1132,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     QCPAxisRect* parent = plot.axisRect().get();
     auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     auto item = plot.add<QCPItemRect>();
-    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps& position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
@@ -1147,7 +1147,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     QVERIFY2(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed) > 100,
              "an item placed on an inset is drawn in it");
 
-    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps& position : { item->topLeft, item->bottomRight })
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
     plot.replot();
     image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
@@ -1343,7 +1343,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
 
     auto item = plot.add<QCPItemRect>();
     item->setLayer(QCPHandle<QCPLayer>(mine));
-    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps& position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
@@ -1353,7 +1353,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     item->bottomRight->set(QCP::AxisRatio { 0.8, 0.8 });
     item->setBrush(QBrush(Qt::blue));
     item->setPen(QPen(Qt::NoPen));
-    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps& position : { item->topLeft, item->bottomRight })
     {
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
         QCOMPARE(item->layer(), mine);
@@ -3064,7 +3064,7 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     auto item = plot.add<QCPItemRect>();
-    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps& position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
@@ -3472,4 +3472,34 @@ void TestQCPAxisRect::aReturningInsetPutsItsTitleBackOnItsOwnAxesLayer()
            qPrintable(QStringLiteral("the returning inset's title is on \"%1\", not an "
                                      "\"inset N axes\" layer")
                           .arg(titleLayer)));
+}
+
+void TestQCPAxisRect::twinAxesHaveTheirOwnRange()
+{
+  const auto rect = mPlot->axisRect();
+  const std::vector<double> x { 0, 1 };
+  rect->line(x, std::vector<double> { 0, 1 });
+  const auto pressure = rect->twinY();
+  QVERIFY(pressure == mPlot->yAxis2);
+  QVERIFY(pressure->visible());
+  QVERIFY(!pressure->grid()->visible());
+  rect->line(x, std::vector<double> { 1000, 1020 }, { .valueAxis = pressure });
+  mPlot->replot();
+  QVERIFY(pressure->range().lower > 990 && mPlot->yAxis->range().upper < 2);
+  const auto humidity = rect->twinY();
+  QVERIFY(humidity && humidity != pressure);
+  QCOMPARE(rect->axisCount(QCPAxis::atRight), 2);
+  QVERIFY(rect->twinX() == mPlot->xAxis2);
+}
+
+void TestQCPAxisRect::anAxisIsStyledInOneChain()
+{
+  auto axis = mPlot->axisRect()->twinY();
+  axis.setLabel(QStringLiteral("p")).setLabelColor(Qt::red).setTickPen(QPen(Qt::blue)).setNumberPrecision(3)
+      .setTickLabelSide(QCPAxis::lsInside).setRangeLower(1).setMouseTransparent(true).rescale();
+  QCOMPARE(axis->labelColor(), QColor(Qt::red));
+  QCOMPARE(axis->tickPen().color(), QColor(Qt::blue));
+  QCOMPARE(axis->numberPrecision(), 3);
+  QCOMPARE(axis->tickLabelSide(), QCPAxis::lsInside);
+  QVERIFY(axis->mouseTransparent());
 }

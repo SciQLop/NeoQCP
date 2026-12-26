@@ -1282,7 +1282,7 @@ void TestItemRecording::dataRectOfAPositionlessItem()
 
     // An item drawn in pixels alone holds no data position, so there is no data box.
     auto pixel = plot.add<QCPItemRect>();
-    for (const QCPItemPositionOps position : { pixel->topLeft, pixel->bottomRight })
+    for (const QCPItemPositionOps& position : { pixel->topLeft, pixel->bottomRight })
     {
         position->setType(QCPItemPosition::ptAbsolute);
     }

@@ -709,6 +709,21 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
     return QCPRatioTransform(this);
 }
 
+// The rect's own hidden axis of that side comes first.
+qcp::HandleFor<QCPAxis> QCPAxisRect::twinAxis(QCPAxis::AxisType type)
+{
+    const QCPEmissionScope scope;
+    const QList<QCPAxis*>& there = mAxes[type];
+    const bool firstIsFree = !there.isEmpty() && !there.first()->visible() && there.first()->plottables().isEmpty();
+    const auto twin = firstIsFree ? qcp::HandleFor<QCPAxis>(there.first()) : addAxis(type);
+    if (twin)
+    {
+        twin->setVisible(true);
+        twin->grid()->setVisible(false);
+    }
+    return twin;
+}
+
 /*!
   Adds a new axis to the axis rect side specified with \a type, and returns it. QCustomPlot owns the
   returned axis, so if you want to remove an axis, use \ref removeAxis instead of deleting it

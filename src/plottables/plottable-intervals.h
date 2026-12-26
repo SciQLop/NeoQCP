@@ -423,4 +423,48 @@ public:
     {
         return this->apply([&](T& p) { p.setData(std::move(columns)); });
     }
+    Ret setCategoryColors(const QVector<QColor>& colors)
+    {
+        return this->apply([&](T& o) { o.setCategoryColors(colors); });
+    }
+    Ret setCategoryNames(const QStringList& names)
+    {
+        return this->apply([&](T& o) { o.setCategoryNames(names); });
+    }
+    Ret setStackMode(QCPIntervals::StackMode mode)
+    {
+        return this->apply([&](T& o) { o.setStackMode(mode); });
+    }
+    Ret setCategoryOrder(std::vector<int> order)
+    {
+        return this->apply([&](T& o) { o.setCategoryOrder(std::move(order)); });
+    }
+    Ret setForbidOverlap(bool forbid)
+    {
+        return this->apply([&](T& o) { o.setForbidOverlap(forbid); });
+    }
+    Ret setStyle(QCPIntervals::Style style)
+    {
+        return this->apply([&](T& o) { o.setStyle(style); });
+    }
+    Ret setSelectedRows(const QVector<qsizetype>& rows)
+    {
+        return this->apply([&](T& o) { o.setSelectedRows(rows); });
+    }
+    Ret setEditable(bool editable)
+    {
+        return this->apply([&](T& o) { o.setEditable(editable); });
+    }
+    Ret setEditModes(QCPIntervals::EditModes modes)
+    {
+        return this->apply([&](T& o) { o.setEditModes(modes); });
+    }
+    Ret setSnap(QCPIntervals::SnapMode mode, double step = 0)
+    {
+        return this->apply([&](T& o) { o.setSnap(mode, step); });
+    }
+    Ret setSnapTimes(std::vector<double> times)
+    {
+        return this->apply([&](T& o) { o.setSnapTimes(std::move(times)); });
+    }
 };

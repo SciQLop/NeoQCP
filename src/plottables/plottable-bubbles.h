@@ -231,4 +231,12 @@ public:
     {
         return this->apply([&](T& b) { b.setData(keys, values, sizes, alreadySorted); });
     }
+    Ret setMinimumDiameter(QCP::PixelLength diameter)
+    {
+        return this->apply([&](T& o) { o.setMinimumDiameter(diameter); });
+    }
+    Ret setMaximumDiameter(QCP::PixelLength diameter)
+    {
+        return this->apply([&](T& o) { o.setMaximumDiameter(diameter); });
+    }
 };

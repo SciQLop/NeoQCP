@@ -276,6 +276,7 @@ private:
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const;
     [[nodiscard]] QCPArea* areaRaw() const;
 
+    [[nodiscard]] bool isOfAnotherPlot(const QCPLayerable* part) const;
     //! Drops a parent anchor the caller already knows is set, without turning the type ptAbsolute.
     void detachFromParent();
 
@@ -286,7 +287,7 @@ private:
     friend class QCPItemAnchor; // detaches its children by the raw link, while the item tears down
     friend class QCustomPlot; // cuts the anchor links of an item it removes
     friend class QCPItemPositionOps; // builds the anchor handle of the parent anchor
-    friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
 
     // True when the pixel dependency graph above  parent comes back here: a position depends on its
     // own parent anchor on the same axis, a plain anchor on every position of its item.
@@ -576,7 +577,7 @@ protected:
     // K8: the drawn view reads the clip raw, once per item per frame.
     [[nodiscard]] QCPArea* clipAreaRaw() const;
     [[nodiscard]] QCPAxisRect* clipAxisRectRaw() const;
-    friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
+    friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
 };
 
 /*!
@@ -602,6 +603,22 @@ public:
     Ret setPen(const QPen& pen)
     {
         return this->apply([&](T& i) { i.setPen(pen); });
+    }
+    Ret setClipAxisRect(const QCPHandle<QCPAxisRect>& rect)
+    {
+        return this->apply([&](T& o) { o.setClipAxisRect(rect); });
+    }
+    Ret setClipArea(const QCPHandle<QCPArea>& area)
+    {
+        return this->apply([&](T& o) { o.setClipArea(area); });
+    }
+    Ret setSelectable(QCP::SelectionType selectable)
+    {
+        return this->apply([&](T& o) { o.setSelectable(selectable); });
+    }
+    Ret setSelected(bool selected)
+    {
+        return this->apply([&](T& o) { o.setSelected(selected); });
     }
 };
 

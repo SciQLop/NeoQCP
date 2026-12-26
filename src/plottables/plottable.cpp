@@ -28,7 +28,6 @@
 #include "../layoutelements/area.h"
 
 #include "axis/axis.h"
-#include <QScopeGuard>
 #include <QSet>
 #include <utility>
 #include "core.h"
@@ -611,18 +610,6 @@ void QCPPlottable::closeFeed()
 {
     if (mFeedChannel)
         mFeedChannel->close();
-}
-
-void QCPPlottable::runFeedCall(const std::function<void(QCPPlottable&)>& call)
-{
-    const bool outer = std::exchange(mBeingFed, true);
-    const auto restore = qScopeGuard(
-        [alive = QPointer<QCPPlottable>(this), outer]
-        {
-            if (alive) // a slot of the call may delete the plottable
-                alive->mBeingFed = outer;
-        });
-    call(*this);
 }
 
 /*!

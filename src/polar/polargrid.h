@@ -218,6 +218,10 @@ public:
     {
         return this->apply([&](T& o) { o.setRadialZeroLinePen(pen); });
     }
+    Ret setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis)
+    {
+        return this->apply([&](T& o) { o.setRadialAxis(axis); });
+    }
 };
 
 #endif // QCP_POLARGRID_H
