@@ -23,6 +23,10 @@ Shorter calls, and what a review of the whole library found.
         on 10 million rows.
   - Removing many graphs is fast again. Each removal laid out the whole legend, which is hidden by default: clearing 500
         graphs took 1.3 s. A hidden legend is not laid out during a pan either.
+  - An edit in a beforeReplot() slot shows in the replot that follows, without a second one.
+  - A hidden element takes no part in its alignment group.
+  - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
+        run in Python.
 
 Names and enum classes. QCPGraphComponent is QCPLineComponent, the test suites are TestGraph and
 TestMultiColumnSource, and NeoQCP's added enums are enum class with plain value names (QCPIntervals::Style::Wave).

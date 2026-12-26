@@ -34,3 +34,9 @@ easy to misuse, what is slow, what takes too many lines. Every claim was checked
 5. **A hidden inset, the legend among them, is not laid out.** Its rect is the one of its last layout until it shows again.
 6. **The density of streamlines stops at 10**: 40 took nine seconds, for a picture that is black.
 7. **Coordinate types stay as they are.** Fewer of them would bring back numbers without a unit.
+8. **An edit made in a `beforeReplot()` slot asks for no second replot**: the one that follows shows it. Edits are queued
+   since this round, and a slot that edits on every frame would have replotted for ever.
+9. **A hidden element takes no part in an alignment group.** A hidden inset keeps an old rect, which moved the others.
+10. **Every program of `examples/user-code` runs in Python and a test starts it.** `callout` and `peak-fit` were drafts that
+    never ran.
+11. **C++ code called during a replot must not throw**, as for any Qt event handler. The library does not catch it.
