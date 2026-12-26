@@ -490,6 +490,10 @@ The enums NeoQCP added are `enum class`, so their values carry the enum name and
 | `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
 | `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
 
+In Python the members named `None` are `None_`: `None` is a keyword, so shiboken renames them. That is
+`QCPIntervals.HitPart.None_`, `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`,
+`QCPItemSpan.HitPart.None_` and `QCPItemRSpan.HitPart.None_`.
+
 ## Rows are `qsizetype`
 
 Row indices, counts of points and hit details are `qsizetype`, so selections and clicks work past
@@ -901,3 +905,5 @@ Exports take a `QCPExportOptions` struct; per-row additions take the row's data 
 | `QCPTheme::setBusyShowDelayMs`, `busyShowDelayMs` and the hide twins | `setBusyShowDelay`, `busyShowDelay` and the hide twins (`std::chrono::milliseconds`) |
 | `plot->setDataSwapDebounceMs(ms)`, `setDataSwapMaxWaitMs(ms)`, `dataSwapDebounceMs()`, `dataSwapMaxWaitMs()` | `setDataSwapDebounce(ms)`, `setDataSwapMaxWait(ms)`, `dataSwapDebounce()`, `dataSwapMaxWait()` (`std::chrono::milliseconds`; the changed signals lose the `Ms`) |
 | `axis->setNumberFormat(QStringLiteral("eb"))` | `axis->setNumberFormat(QCP::NumberFormat { 'e', true, false })` (fields: format letter, beautiful powers, multiplication cross) |
+| `axis->setNumberFormat(QStringLiteral("g"))` (also `"e"`, `"f"`) | `axis->setNumberFormat(QCP::NumberFormat { .format = 'g', .beautiful = false })` (same for `'e'`, `'f'`: a bare letter has no beautified powers; the struct's default `{ 'g', true, false }` is the axis' default, `"gb"`) |
+| Python `axis.setNumberFormat("g")` (also `"e"`, `"f"`) | `axis.setNumberFormat(QCP.NumberFormat(format="g", beautiful=False))` (same for `"e"`, `"f"`; `QCP.NumberFormat(format="g")` is the axis' default, `"gb"`) |

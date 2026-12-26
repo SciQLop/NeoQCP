@@ -593,7 +593,7 @@ QSize QCPPlottableLegendItem::minimumOuterSizeHint() const
   signals.
 */
 
-/*! \fn void QCPLegend::iconTextPaddingChanged(int iconTextPadding)
+/*! \fn void QCPLegend::iconTextPaddingChanged(QCP::PixelLength iconTextPadding)
 
   This signal is emitted when \ref iconTextPadding changes, after the plot delivers its deferred
   signals.

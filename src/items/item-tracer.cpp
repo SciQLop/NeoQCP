@@ -92,7 +92,7 @@
   signals.
 */
 
-/*! \fn void QCPItemTracer::sizeChanged(double size)
+/*! \fn void QCPItemTracer::sizeChanged(QCP::PixelLength size)
 
   This signal is emitted when \ref size changes, after the plot delivers its deferred
   signals.

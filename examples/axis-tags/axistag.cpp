@@ -99,5 +99,5 @@ void AxisTag::updatePosition(double value)
   // set the horizontal pixel position of the arrow end (head) to the axis offset (the pixel
   // distance to the axis rect border). This works because the parent anchor of the arrow end is
   // the dummy tracer, which, as described earlier, is tied to the right axis rect border.
-  mArrow->end->set(mDummyTracer->position + QCP::PixelOffset { mAxis->offset(), 0 });
+  mArrow->end->set(mDummyTracer->position + QCP::PixelOffset { mAxis->offset().px, 0 });
 }

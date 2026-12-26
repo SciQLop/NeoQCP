@@ -100,7 +100,7 @@ Bins are centred on multiples of `binSize` (shifted by an optional offset). Each
 - A rising bin uses the positive pen and brush, a falling one the negative ones: green and red by default.
 - `setTwoColored(false)` uses the plottable's own pen and brush for both.
 - `setPenPositive()`, `setBrushPositive()`, `setPenNegative()` and `setBrushNegative()` change the colours.
-- Width and width type work as for bars. The default width is 0.5 key units.
+- Width works as for bars: a number in key units, a `QCP::PixelLength` or a `QCP::RatioLength`. The default width is 0.5 key units.
 
 Reference: <a href="api/classQCPFinancial.html">QCPFinancial</a>.
 

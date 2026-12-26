@@ -105,7 +105,7 @@ QList<QPointer<QCPColorMapped>> liveUsers(const QList<QCPColorMapped*>& users)
   signals.
 */
 
-/*! \fn void QCPColorScale::barWidthChanged(int barWidth)
+/*! \fn void QCPColorScale::barWidthChanged(QCP::PixelLength barWidth)
 
   This signal is emitted when \ref barWidth changes, after the plot delivers its deferred
   signals.

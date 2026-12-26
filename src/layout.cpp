@@ -1502,13 +1502,13 @@ QSize QCPLayout::getFinalMaximumOuterSize(const QCPLayoutElement* el)
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::columnSpacingChanged(int columnSpacing)
+/*! \fn void QCPLayoutGrid::columnSpacingChanged(QCP::PixelLength columnSpacing)
 
   This signal is emitted when \ref columnSpacing changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::rowSpacingChanged(int rowSpacing)
+/*! \fn void QCPLayoutGrid::rowSpacingChanged(QCP::PixelLength rowSpacing)
 
   This signal is emitted when \ref rowSpacing changes, after the plot delivers its deferred
   signals.

@@ -184,9 +184,10 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
   convenience function \ref timeSeriesToOhlc to generate binned OHLC-data which can then be passed
   to \ref setData.
 
-  The width of the OHLC bars/candlesticks can be controlled with \ref setWidth and \ref
-  setWidthType. A typical choice is to set the width type to \ref WidthKind::PlotCoords (the default) and
-  the width to (or slightly less than) one time bin interval width.
+  The width of the OHLC bars/candlesticks can be controlled with \ref setWidth. It is a
+  \ref QCP::Length: a number in plot coordinates (the default), a \ref QCP::PixelLength or a
+  \ref QCP::RatioLength. A typical choice is the width of (or slightly less than) one time bin
+  interval, in plot coordinates.
 
   \section qcpfinancial-appearance Changing the appearance
 
@@ -224,15 +225,9 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
   signals.
 */
 
-/*! \fn void QCPFinancial::widthChanged(double width)
+/*! \fn void QCPFinancial::widthChanged(QCP::Length width)
 
   This signal is emitted when \ref width changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPFinancial::widthTypeChanged(QCPFinancial::WidthType widthType)
-
-  This signal is emitted when \ref widthType changes, after the plot delivers its deferred
   signals.
 */
 
@@ -744,7 +739,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     rows.limitIteratorsToDataRange(begin, end, segment);
     if (begin == end)
         return;
-    // A point of the chart, in the space the width type allows.
+    // A point of the chart, in data space when the width is in plot coordinates, else in pixels.
     const auto at = [&](double key, double value) -> QCP::Position
     {
         if (dataSpace)
@@ -844,7 +839,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
 /*! \internal
 
   This function is used to determine the width of the bar at coordinate \a key, according to the
-  specified width (\ref setWidth) and width type (\ref setWidthType). Provide the pixel position of
+  specified width (\ref setWidth). Provide the pixel position of
   \a key in \a keyPixel (because usually this was already calculated via \ref QCPAxis::coordToPixel
   when this function is called).
 

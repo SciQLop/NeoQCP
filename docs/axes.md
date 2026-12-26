@@ -203,6 +203,7 @@ Numeric tick labels follow `setNumberFormat()` and `setNumberPrecision()`.
 - `multiplyCross`: uses a cross (×) for the multiplication instead of a dot (·).
 
 The default is `QCP::NumberFormat { 'g', true, false }`.
+A bare old-style format letter is explicit: `setNumberFormat("g")` is `QCP::NumberFormat { .format = 'g', .beautiful = false }`, the same for `'e'` and `'f'` (in Python, `QCP.NumberFormat(format="g", beautiful=False)`).
 The precision is the number of significant digits for `g`, and the number of decimals for `f` and `e`. The default is 6.
 
 On a logarithmic axis, `setNumberFormat(QCP::NumberFormat { 'e', true, false })` with `setNumberPrecision(0)` gives clean powers: 10³ rather than 1·10³.

@@ -640,7 +640,7 @@ void TestIntervals::recordedIntervalsMatchTheirReferences()
     intervals->setCategoryNames(QStringList { QStringLiteral("A") });
     intervals->setCategoryColors(QVector<QColor> { QColor(70, 130, 200) });
     if (selected)
-        intervals->setSelectedRows(QVector<int> { 1, 2 });
+        intervals->setSelectedRows(QVector<qsizetype> { 1, 2 });
     if (legend)
     {
         plot.legend->setVisible(true);
@@ -850,11 +850,11 @@ void TestIntervals::clickSelectsAndCtrlClickToggles()
     QCPLaneLayout layout;
     auto* iv = laidOutTwoBars(mPlot, &layout);
     click(mPlot, iv->pixelOf(25, 0).toPoint());
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 0 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 0 }));
     click(mPlot, iv->pixelOf(75, 1).toPoint(), Qt::ControlModifier);
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 0, 1 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 0, 1 }));
     click(mPlot, iv->pixelOf(25, 0).toPoint(), Qt::ControlModifier);
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 1 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 1 }));
     QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
 }
 
@@ -876,7 +876,7 @@ void TestIntervals::shiftDragSelectsRowsInTheRect()
     press(mPlot, from, Qt::ShiftModifier);
     moveTo(mPlot, to, Qt::ShiftModifier);
     release(mPlot, to, Qt::ShiftModifier);
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 0, 1 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 0, 1 }));
 }
 
 void TestIntervals::selectTestRectFindsRows()
@@ -981,7 +981,7 @@ void TestIntervals::clickWithoutMovingEmitsNothing()
     QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
     click(mPlot, iv->pixelOf(25, 0).toPoint());
     QCOMPARE(spy.count(), 0);
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 0 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 0 }));
 }
 
 void TestIntervals::dragRightEdgeResizes()
@@ -1237,7 +1237,7 @@ void TestIntervals::setDataSelectionFollowsTheId()
     auto c = columns({ 60, 10 }, { 90, 40 }, { 1, 0 });
     c.ids = { 101, 100 };
     iv->setData(std::move(c));
-    QCOMPARE(iv->selectedRows(), QVector<int>({ 0 }));
+    QCOMPARE(iv->selectedRows(), QVector<qsizetype>({ 0 }));
     QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
 }
 
@@ -1258,7 +1258,7 @@ void TestIntervals::clickReachesABarUnderASiblingsEmptySpace()
     auto* b = siblingOnLaneA(mPlot, &layout);
     mPlot->replot();
     click(mPlot, a->pixelOf(25, 0).toPoint());
-    QCOMPARE(a->selectedRows(), QVector<int>({ 0 }));
+    QCOMPARE(a->selectedRows(), QVector<qsizetype>({ 0 }));
     QVERIFY(b->selectedRows().isEmpty());
 }
 
@@ -1872,13 +1872,13 @@ void TestIntervals::nestedRepacksNotifyOnceAfterTheOuterCall()
             iv->setCategoryOrder({ 0 });
         },
         Qt::SingleShotConnection);
-    QList<int> rowsWhenNotified;
+    QList<qsizetype> rowsWhenNotified;
     QObject::connect(&layout, &QCPLaneLayout::changed, mPlot,
                      [&] { rowsWhenNotified.append(layout.totalRows()); });
     auto c = columns({ 10, 20, 30 }, { 50, 60, 70 }, { 0, 0, 0 });
     std::iota(c.ids.begin(), c.ids.end(), qint64 { 7 }); // the selected id vanishes
     iv->setData(std::move(c));
-    QCOMPARE(rowsWhenNotified, QList<int>({ 1 }));
+    QCOMPARE(rowsWhenNotified, QList<qsizetype>({ 1 }));
 }
 
 // A changed slot that re-applies the current settings (a view syncing itself back) must not

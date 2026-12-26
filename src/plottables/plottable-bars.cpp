@@ -57,7 +57,7 @@
   Alternatively to appending to the group like shown above, you can also set the group on the
   QCPBars plottable via \ref QCPBars::setBarsGroup.
 
-  The spacing between the bars can be configured via \ref setSpacingType and \ref setSpacing. The
+  The spacing between the bars can be configured via \ref setSpacing. The
   bars in this group appear in the plot in the order they were appended. To insert a bars plottable
   at a certain index position, or to reposition a bars plottable which is already in the group, use
   \ref insert.
@@ -73,13 +73,7 @@
   \snippet documentation/doc-image-generator/mainwindow.cpp qcpbarsgroup-example
 */
 
-/*! \fn void QCPBarsGroup::spacingTypeChanged(QCPBarsGroup::SpacingType spacingType)
-
-  This signal is emitted when \ref spacingType changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPBarsGroup::spacingChanged(double spacing)
+/*! \fn void QCPBarsGroup::spacingChanged(QCP::Length spacing)
 
   This signal is emitted when \ref spacing changes, after the plot delivers its deferred
   signals.
@@ -156,11 +150,8 @@ std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
 }
 
 /*!
-  Sets how the spacing between adjacent bars is interpreted. See \ref SpacingType.
-
-  The actual spacing can then be specified with \ref setSpacing.
-
-  \see setSpacing
+  Returns the spacing between adjacent bars: a \ref QCP::PixelLength, a \ref QCP::RatioLength or a
+  number in plot coordinates, as set with \ref setSpacing.
 */
 QCP::Length QCPBarsGroup::spacing() const
 {
@@ -538,7 +529,7 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   \section qcpbars-appearance Changing the appearance
 
   The appearance of the bars is determined by the pen and the brush (\ref setPen, \ref setBrush).
-  The width of the individual bars can be controlled with \ref setWidthType and \ref setWidth.
+  The width of the individual bars can be controlled with \ref setWidth.
 
   Bar charts are stackable. This means, two QCPBars plottables can be placed on top of each other
   (see \ref QCPBars::moveAbove). So when two bars are at the same key position, they will appear
@@ -563,15 +554,9 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   \snippet documentation/doc-code-snippets/mainwindow.cpp qcpbars-creation-2
 */
 
-/*! \fn void QCPBars::widthChanged(double width)
+/*! \fn void QCPBars::widthChanged(QCP::Length width)
 
   This signal is emitted when \ref width changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPBars::widthTypeChanged(QCPBars::WidthType widthType)
-
-  This signal is emitted when \ref widthType changes, after the plot delivers its deferred
   signals.
 */
 
@@ -587,7 +572,7 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   signals.
 */
 
-/*! \fn void QCPBars::stackingGapChanged(double stackingGap)
+/*! \fn void QCPBars::stackingGapChanged(QCP::PixelLength stackingGap)
 
   This signal is emitted when \ref stackingGap changes, after the plot delivers its deferred
   signals.
@@ -670,10 +655,8 @@ void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values
 }
 
 /*!
-  Sets the width of the bars.
-
-  How the number passed as \a width is interpreted (e.g. screen pixels, plot coordinates,...),
-  depends on the currently set width type, see \ref setWidthType and \ref WidthType.
+  Returns the width of the bars: a \ref QCP::PixelLength, a \ref QCP::RatioLength or a number in
+  plot coordinates, as set with \ref setWidth.
 */
 QCP::Length QCPBars::width() const
 {
@@ -1291,7 +1274,7 @@ QRectF QCPBars::getBarRect(double key, double value) const
 /*! \internal
 
   This function is used to determine the width of the bar at coordinate \a key, according to the
-  specified width (\ref setWidth) and width type (\ref setWidthType).
+  specified width (\ref setWidth).
 
   The output parameters \a lower and \a upper return the number of pixels the bar extends to lower
   and higher keys, relative to the \a key coordinate (so with a non-reversed horizontal axis, \a

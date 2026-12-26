@@ -116,13 +116,13 @@ QCPErrorBarsData::QCPErrorBarsData(double errorMinus, double errorPlus)
   signals.
 */
 
-/*! \fn void QCPErrorBars::whiskerWidthChanged(double whiskerWidth)
+/*! \fn void QCPErrorBars::whiskerWidthChanged(QCP::PixelLength whiskerWidth)
 
   This signal is emitted when \ref whiskerWidth changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPErrorBars::symbolGapChanged(double symbolGap)
+/*! \fn void QCPErrorBars::symbolGapChanged(QCP::PixelLength symbolGap)
 
   This signal is emitted when \ref symbolGap changes, after the plot delivers its deferred
   signals.

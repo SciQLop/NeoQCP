@@ -5,7 +5,7 @@
 #include <QAbstractTextDocumentLayout>
 #include <QPalette>
 
-/*! \fn void QCPItemRichText::cornerRadiusChanged(double cornerRadius)
+/*! \fn void QCPItemRichText::cornerRadiusChanged(QCP::PixelLength cornerRadius)
 
   This signal is emitted when \ref cornerRadius changes, after the plot delivers its deferred
   signals.

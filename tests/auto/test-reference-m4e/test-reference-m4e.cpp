@@ -214,7 +214,7 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
             intervals->setCategoryNames(QStringList { QStringLiteral("A") });
             intervals->setCategoryColors(QVector<QColor> { QColor(70, 130, 200) });
             if (selected)
-                intervals->setSelectedRows(QVector<int> { 1, 2 });
+                intervals->setSelectedRows(QVector<qsizetype> { 1, 2 });
             if (legend)
             {
                 plot.legend->setVisible(true);

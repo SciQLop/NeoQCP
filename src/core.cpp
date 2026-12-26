@@ -392,7 +392,7 @@ const SignalPointerTypes signalPointerTypes;
   deferred signals.
 */
 
-/*! \fn void QCustomPlot::selectionToleranceChanged(int selectionTolerance)
+/*! \fn void QCustomPlot::selectionToleranceChanged(QCP::PixelLength selectionTolerance)
 
   This signal is emitted when \ref selectionTolerance changes, after the plot delivers its deferred
   signals.
@@ -4111,15 +4111,15 @@ void QCustomPlot::fitAutoscalingAxes()
 
 /*!
   Saves a PDF with the vectorized plot to the file \a fileName. The axis ratio as well as the scale
-  of texts and lines will be derived from the specified \a width and \a height. This means, the
-  output will look like the normal on-screen output of a QCustomPlot widget with the corresponding
-  pixel width and height. If either \a width or \a height is zero, the exported image will have the
-  same dimensions as the QCustomPlot widget currently has.
+  of texts and lines will be derived from \a options.size. This means, the output will look like
+  the normal on-screen output of a QCustomPlot widget with the corresponding pixel width and
+  height. If either side of \a options.size is zero, the exported image will have the same
+  dimensions as the QCustomPlot widget currently has.
 
-  Setting \a exportPen to \ref QCP::epNoCosmetic allows to disable the use of cosmetic pens when
-  drawing to the PDF file. Cosmetic pens are pens with numerical width 0, which are always drawn as
-  a one pixel wide line, no matter what zoom factor is set in the PDF-Viewer. For more information
-  about cosmetic pens, see the QPainter and QPen documentation.
+  Setting \a options.exportPen to \ref QCP::epNoCosmetic allows to disable the use of cosmetic pens
+  when drawing to the PDF file. Cosmetic pens are pens with numerical width 0, which are always
+  drawn as a one pixel wide line, no matter what zoom factor is set in the PDF-Viewer. For more
+  information about cosmetic pens, see the QPainter and QPen documentation.
 
   The objects of the plot will appear in the current selection state. If you don't want any
   selected objects to be painted in their selected look, deselect everything with \ref deselectAll
@@ -4129,17 +4129,18 @@ void QCustomPlot::fitAutoscalingAxes()
 
   \warning
   \li If you plan on editing the exported PDF file with a vector graphics editor like Inkscape, it
-  is advised to set \a exportPen to \ref QCP::epNoCosmetic to avoid losing those cosmetic lines
-  (which might be quite many, because cosmetic pens are the default for e.g. axes and tick marks).
+  is advised to set \a options.exportPen to \ref QCP::epNoCosmetic to avoid losing those cosmetic
+  lines (which might be quite many, because cosmetic pens are the default for e.g. axes and tick
+  marks).
   \li If calling this function inside the constructor of the parent of the QCustomPlot widget
-  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide
-  explicit non-zero widths and heights. If you leave \a width or \a height as 0 (default), this
+  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide an
+  explicit non-zero \a options.size. If you leave a side of \a options.size as 0 (default), this
   function uses the current width and height of the QCustomPlot widget. However, in Qt, these
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
 
-  \a pdfCreator and \a pdfTitle may be used to set the according metadata fields in the resulting
-  PDF file.
+  \a options.pdfCreator and \a options.pdfTitle may be used to set the according metadata fields in
+  the resulting PDF file.
 
   \note On Android systems, this method does nothing and issues an according qDebug warning
   message. This is also the case if for other reasons the define flag \c QT_NO_PRINTER is set.
@@ -4208,30 +4209,30 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
 }
 
 /*!
-  Saves a PNG image file to \a fileName on disc. The output plot will have the dimensions \a width
-  and \a height in pixels, multiplied by \a scale. If either \a width or \a height is zero, the
-  current width and height of the QCustomPlot widget is used instead. Line widths and texts etc.
-  are not scaled up when larger widths/heights are used. If you want that effect, use the \a scale
-  parameter.
+  Saves a PNG image file to \a fileName on disc. The output plot will have the dimensions
+  \a options.size in pixels, multiplied by \a options.scale. If either side of \a options.size is
+  zero, the current width and height of the QCustomPlot widget is used instead. Line widths and
+  texts etc. are not scaled up when larger widths/heights are used. If you want that effect, use
+  \a options.scale.
 
-  For example, if you set both \a width and \a height to 100 and \a scale to 2, you will end up with
-  an image file of size 200*200 in which all graphical elements are scaled up by factor 2 (line
-  widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result will have
-  full 200*200 pixel resolution.
+  For example, if you set both sides of \a options.size to 100 and \a options.scale to 2, you will
+  end up with an image file of size 200*200 in which all graphical elements are scaled up by factor
+  2 (line widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result
+  will have full 200*200 pixel resolution.
 
   If you use a high scaling factor, it is recommended to enable antialiasing for all elements by
   temporarily setting \ref QCustomPlot::setAntialiasedElements to \ref QCP::aeAll as this allows
   QCustomPlot to place objects with sub-pixel accuracy.
 
-  image compression can be controlled with the \a quality parameter which must be between 0 and 100
-  or -1 to use the default setting.
+  Image compression can be controlled with \a options.quality, which must be between 0 and 100 or
+  -1 to use the default setting.
 
-  The \a resolution will be written to the image file header and has no direct consequence for the
-  quality or the pixel size. However, if opening the image with a tool which respects the metadata,
-  it will be able to scale the image to match either a given size in real units of length (inch,
-  centimeters, etc.), or the target display DPI. You can specify in which units \a resolution is
-  given, by setting \a resolutionUnit. The \a resolution is converted to the format's expected
-  resolution unit internally.
+  \a options.resolution will be written to the image file header and has no direct consequence for
+  the quality or the pixel size. However, if opening the image with a tool which respects the
+  metadata, it will be able to scale the image to match either a given size in real units of length
+  (inch, centimeters, etc.), or the target display DPI. You can specify in which units
+  \a options.resolution is given, by setting \a options.resolutionUnit. The resolution is converted
+  to the format's expected resolution unit internally.
 
   Returns true on success. If this function fails, most likely the PNG format isn't supported by
   the system, see Qt docs about QImageWriter::supportedImageFormats().
@@ -4244,8 +4245,8 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
   with no brush (Qt::NoBrush) or a transparent color (Qt::transparent), before saving.
 
   \warning If calling this function inside the constructor of the parent of the QCustomPlot widget
-  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide
-  explicit non-zero widths and heights. If you leave \a width or \a height as 0 (default), this
+  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide an
+  explicit non-zero \a options.size. If you leave a side of \a options.size as 0 (default), this
   function uses the current width and height of the QCustomPlot widget. However, in Qt, these
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
@@ -4258,30 +4259,30 @@ bool QCustomPlot::savePng(const QString& fileName, const QCPExportOptions& optio
 }
 
 /*!
-  Saves a JPEG image file to \a fileName on disc. The output plot will have the dimensions \a width
-  and \a height in pixels, multiplied by \a scale. If either \a width or \a height is zero, the
-  current width and height of the QCustomPlot widget is used instead. Line widths and texts etc.
-  are not scaled up when larger widths/heights are used. If you want that effect, use the \a scale
-  parameter.
+  Saves a JPEG image file to \a fileName on disc. The output plot will have the dimensions
+  \a options.size in pixels, multiplied by \a options.scale. If either side of \a options.size is
+  zero, the current width and height of the QCustomPlot widget is used instead. Line widths and
+  texts etc. are not scaled up when larger widths/heights are used. If you want that effect, use
+  \a options.scale.
 
-  For example, if you set both \a width and \a height to 100 and \a scale to 2, you will end up with
-  an image file of size 200*200 in which all graphical elements are scaled up by factor 2 (line
-  widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result will have
-  full 200*200 pixel resolution.
+  For example, if you set both sides of \a options.size to 100 and \a options.scale to 2, you will
+  end up with an image file of size 200*200 in which all graphical elements are scaled up by factor
+  2 (line widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result
+  will have full 200*200 pixel resolution.
 
   If you use a high scaling factor, it is recommended to enable antialiasing for all elements by
   temporarily setting \ref QCustomPlot::setAntialiasedElements to \ref QCP::aeAll as this allows
   QCustomPlot to place objects with sub-pixel accuracy.
 
-  image compression can be controlled with the \a quality parameter which must be between 0 and 100
-  or -1 to use the default setting.
+  Image compression can be controlled with \a options.quality, which must be between 0 and 100 or
+  -1 to use the default setting.
 
-  The \a resolution will be written to the image file header and has no direct consequence for the
-  quality or the pixel size. However, if opening the image with a tool which respects the metadata,
-  it will be able to scale the image to match either a given size in real units of length (inch,
-  centimeters, etc.), or the target display DPI. You can specify in which units \a resolution is
-  given, by setting \a resolutionUnit. The \a resolution is converted to the format's expected
-  resolution unit internally.
+  \a options.resolution will be written to the image file header and has no direct consequence for
+  the quality or the pixel size. However, if opening the image with a tool which respects the
+  metadata, it will be able to scale the image to match either a given size in real units of length
+  (inch, centimeters, etc.), or the target display DPI. You can specify in which units
+  \a options.resolution is given, by setting \a options.resolutionUnit. The resolution is converted
+  to the format's expected resolution unit internally.
 
   Returns true on success. If this function fails, most likely the JPEG format isn't supported by
   the system, see Qt docs about QImageWriter::supportedImageFormats().
@@ -4291,8 +4292,8 @@ bool QCustomPlot::savePng(const QString& fileName, const QCPExportOptions& optio
   calling this function.
 
   \warning If calling this function inside the constructor of the parent of the QCustomPlot widget
-  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide
-  explicit non-zero widths and heights. If you leave \a width or \a height as 0 (default), this
+  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide an
+  explicit non-zero \a options.size. If you leave a side of \a options.size as 0 (default), this
   function uses the current width and height of the QCustomPlot widget. However, in Qt, these
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
@@ -4305,27 +4306,27 @@ bool QCustomPlot::saveJpg(const QString& fileName, const QCPExportOptions& optio
 }
 
 /*!
-  Saves a BMP image file to \a fileName on disc. The output plot will have the dimensions \a width
-  and \a height in pixels, multiplied by \a scale. If either \a width or \a height is zero, the
-  current width and height of the QCustomPlot widget is used instead. Line widths and texts etc.
-  are not scaled up when larger widths/heights are used. If you want that effect, use the \a scale
-  parameter.
+  Saves a BMP image file to \a fileName on disc. The output plot will have the dimensions
+  \a options.size in pixels, multiplied by \a options.scale. If either side of \a options.size is
+  zero, the current width and height of the QCustomPlot widget is used instead. Line widths and
+  texts etc. are not scaled up when larger widths/heights are used. If you want that effect, use
+  \a options.scale.
 
-  For example, if you set both \a width and \a height to 100 and \a scale to 2, you will end up with
-  an image file of size 200*200 in which all graphical elements are scaled up by factor 2 (line
-  widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result will have
-  full 200*200 pixel resolution.
+  For example, if you set both sides of \a options.size to 100 and \a options.scale to 2, you will
+  end up with an image file of size 200*200 in which all graphical elements are scaled up by factor
+  2 (line widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result
+  will have full 200*200 pixel resolution.
 
   If you use a high scaling factor, it is recommended to enable antialiasing for all elements by
   temporarily setting \ref QCustomPlot::setAntialiasedElements to \ref QCP::aeAll as this allows
   QCustomPlot to place objects with sub-pixel accuracy.
 
-  The \a resolution will be written to the image file header and has no direct consequence for the
-  quality or the pixel size. However, if opening the image with a tool which respects the metadata,
-  it will be able to scale the image to match either a given size in real units of length (inch,
-  centimeters, etc.), or the target display DPI. You can specify in which units \a resolution is
-  given, by setting \a resolutionUnit. The \a resolution is converted to the format's expected
-  resolution unit internally.
+  \a options.resolution will be written to the image file header and has no direct consequence for
+  the quality or the pixel size. However, if opening the image with a tool which respects the
+  metadata, it will be able to scale the image to match either a given size in real units of length
+  (inch, centimeters, etc.), or the target display DPI. You can specify in which units
+  \a options.resolution is given, by setting \a options.resolutionUnit. The resolution is converted
+  to the format's expected resolution unit internally.
 
   Returns true on success. If this function fails, most likely the BMP format isn't supported by
   the system, see Qt docs about QImageWriter::supportedImageFormats().
@@ -4335,8 +4336,8 @@ bool QCustomPlot::saveJpg(const QString& fileName, const QCPExportOptions& optio
   calling this function.
 
   \warning If calling this function inside the constructor of the parent of the QCustomPlot widget
-  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide
-  explicit non-zero widths and heights. If you leave \a width or \a height as 0 (default), this
+  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide an
+  explicit non-zero \a options.size. If you leave a side of \a options.size as 0 (default), this
   function uses the current width and height of the QCustomPlot widget. However, in Qt, these
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
@@ -6057,19 +6058,19 @@ QList<QCPLayerable*> QCustomPlot::layerableListAt(const QPointF& pos, bool onlyS
 
 /*!
   Saves the plot to a rastered image file \a fileName in the image format \a format. The plot is
-  sized to \a width and \a height in pixels and scaled with \a scale. (width 100 and scale 2.0 lead
-  to a full resolution file with width 200.) If the \a format supports compression, \a quality may
-  be between 0 and 100 to control it.
+  sized to \a options.size in pixels and scaled with \a options.scale. (size 100 and scale 2.0 lead
+  to a full resolution file with width 200.) If the \a format supports compression,
+  \a options.quality may be between 0 and 100 to control it.
 
   Returns true on success. If this function fails, most likely the given \a format isn't supported
   by the system, see Qt docs about QImageWriter::supportedImageFormats().
 
-  The \a resolution will be written to the image file header (if the file format supports this) and
-  has no direct consequence for the quality or the pixel size. However, if opening the image with a
-  tool which respects the metadata, it will be able to scale the image to match either a given size
-  in real units of length (inch, centimeters, etc.), or the target display DPI. You can specify in
-  which units \a resolution is given, by setting \a resolutionUnit. The \a resolution is converted
-  to the format's expected resolution unit internally.
+  \a options.resolution will be written to the image file header (if the file format supports this)
+  and has no direct consequence for the quality or the pixel size. However, if opening the image
+  with a tool which respects the metadata, it will be able to scale the image to match either a
+  given size in real units of length (inch, centimeters, etc.), or the target display DPI. You can
+  specify in which units \a options.resolution is given, by setting \a options.resolutionUnit. The
+  resolution is converted to the format's expected resolution unit internally.
 
   \see saveBmp, saveJpg, savePng, savePdf
 */
@@ -6104,7 +6105,7 @@ bool QCustomPlot::saveRastered(const QString& fileName, const char* format,
 /*!
   Renders the plot to a pixmap and returns it.
 
-  The plot is sized to \a width and \a height in pixels and scaled with \a scale. (width 100 and
+  The plot is sized to \a options.size in pixels and scaled with \a options.scale. (size 100 and
   scale 2.0 lead to a full resolution pixmap with width 200.)
 
   \see toPainter, saveRastered, saveBmp, savePng, saveJpg, savePdf

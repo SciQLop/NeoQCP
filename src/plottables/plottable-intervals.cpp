@@ -88,7 +88,7 @@ QCPLayer* layerAbove(QCustomPlot* plot, QCPLayer* base)
   signals.
 */
 
-/*! \fn void QCPIntervals::selectedRowsChanged(const QVector<int>& selectedRows)
+/*! \fn void QCPIntervals::selectedRowsChanged(const QVector<qsizetype>& selectedRows)
 
   This signal is emitted when \ref selectedRows changes, after the plot delivers its deferred
   signals.
@@ -239,13 +239,13 @@ void QCPIntervals::setData(qcp::intervals::Columns columns)
     emitDataCommitted();
 }
 
-QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
+QVector<qsizetype> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 {
     const QSet<qint64> wanted(ids.begin(), ids.end());
-    QVector<int> rows;
+    QVector<qsizetype> rows;
     for (qsizetype row = 0; row < rowCount(); ++row)
         if (wanted.contains(mColumns.ids[row]))
-            rows.append(static_cast<int>(row));
+            rows.append(row);
     return rows;
 }
 
@@ -567,19 +567,19 @@ void QCPIntervals::emitSelectionChanged()
 {
     const QCPEmissionScope scope;
     QCPPlottable::emitSelectionChanged();
-    QVector<int> rows = selectedRows();
+    QVector<qsizetype> rows = selectedRows();
     if (rows == mNotifiedRows)
         return;
     mNotifiedRows = std::move(rows);
     qcpEmit(this, mParentPlot, &QCPIntervals::selectedRowsChanged, mNotifiedRows);
 }
 
-QVector<int> QCPIntervals::selectedRows() const
+QVector<qsizetype> QCPIntervals::selectedRows() const
 {
-    QVector<int> rows;
+    QVector<qsizetype> rows;
     for (const QCPDataRange& range : mSelection.dataRanges())
         for (qsizetype row = range.begin(); row < range.end(); ++row)
-            rows.append(static_cast<int>(row));
+            rows.append(row);
     return rows;
 }
 
@@ -591,7 +591,7 @@ QVector<qint64> QCPIntervals::selectedIds() const
     return ids;
 }
 
-void QCPIntervals::setSelectedRows(const QVector<int>& rows)
+void QCPIntervals::setSelectedRows(const QVector<qsizetype>& rows)
 {
     QCPDataSelection sel;
     for (const qsizetype row : rows)
@@ -602,9 +602,9 @@ void QCPIntervals::setSelectedRows(const QVector<int>& rows)
     setSelection(sel);
 }
 
-QVector<int> QCPIntervals::rowsInRect(const QRectF& rect) const
+QVector<qsizetype> QCPIntervals::rowsInRect(const QRectF& rect) const
 {
-    QVector<int> rows;
+    QVector<qsizetype> rows;
     if (!laidOut())
         return rows;
     const double a = keyAxisRaw()->pixelToCoord(rect.left()), b = keyAxisRaw()->pixelToCoord(rect.right());
@@ -616,7 +616,7 @@ QVector<int> QCPIntervals::rowsInRect(const QRectF& rect) const
         const auto [begin, end] = qcp::intervals::candidateRange(mLanes[lane], std::min(a, b), std::max(a, b));
         for (qsizetype i = begin; i < end; ++i)
             if (const qsizetype row = mLanes[lane].rows[i]; barRect(row).intersects(rect))
-                rows.append(static_cast<int>(row));
+                rows.append(row);
     }
     std::ranges::sort(rows);
     return rows;
@@ -754,7 +754,7 @@ std::vector<qcp::intervals::DraggedRow> QCPIntervals::draggedRowsFor(const Hit& 
         return qcp::intervals::DraggedRow { row, mColumns.start[row], mColumns.stop[row], mColumns.lane[row] };
     };
     std::vector<qcp::intervals::DraggedRow> rows { dragged(hit.row) };
-    const QVector<int> selection = selectedRows();
+    const QVector<qsizetype> selection = selectedRows();
     if (kind == Gesture::Move && selection.contains(hit.row))
         for (const qsizetype row : selection)
             if (row != hit.row)

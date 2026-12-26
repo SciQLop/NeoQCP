@@ -48,7 +48,7 @@
   \warning In this QCustomPlot version, polar plots are a tech preview. Expect documentation and
   functionality to be incomplete, as well as changing public interfaces in the future.
 */
-/*! \fn void QCPPolarAxisAngular::angleChanged(double angle)
+/*! \fn void QCPPolarAxisAngular::angleChanged(QCP::Degrees angle)
 
   This signal is emitted when \ref angle changes, after the plot delivers its deferred
   signals.
@@ -66,7 +66,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLabelPaddingChanged(int tickLabelPadding)
+/*! \fn void QCPPolarAxisAngular::tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding)
 
   This signal is emitted when \ref tickLabelPadding changes, after the plot delivers its deferred
   signals.
@@ -84,7 +84,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLabelRotationChanged(double tickLabelRotation)
+/*! \fn void QCPPolarAxisAngular::tickLabelRotationChanged(QCP::Degrees tickLabelRotation)
 
   This signal is emitted when \ref tickLabelRotation changes, after the plot delivers its deferred
   signals.
@@ -96,7 +96,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::numberFormatChanged(const QString& numberFormat)
+/*! \fn void QCPPolarAxisAngular::numberFormatChanged(const QCP::NumberFormat& numberFormat)
 
   This signal is emitted when \ref numberFormat changes, after the plot delivers its deferred
   signals.
@@ -108,13 +108,13 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLengthInChanged(int tickLengthIn)
+/*! \fn void QCPPolarAxisAngular::tickLengthInChanged(QCP::PixelLength tickLengthIn)
 
   This signal is emitted when \ref tickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLengthOutChanged(int tickLengthOut)
+/*! \fn void QCPPolarAxisAngular::tickLengthOutChanged(QCP::PixelLength tickLengthOut)
 
   This signal is emitted when \ref tickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -126,13 +126,13 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::subTickLengthInChanged(int subTickLengthIn)
+/*! \fn void QCPPolarAxisAngular::subTickLengthInChanged(QCP::PixelLength subTickLengthIn)
 
   This signal is emitted when \ref subTickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::subTickLengthOutChanged(int subTickLengthOut)
+/*! \fn void QCPPolarAxisAngular::subTickLengthOutChanged(QCP::PixelLength subTickLengthOut)
 
   This signal is emitted when \ref subTickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -174,7 +174,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::labelPaddingChanged(int labelPadding)
+/*! \fn void QCPPolarAxisAngular::labelPaddingChanged(QCP::PixelLength labelPadding)
 
   This signal is emitted when \ref labelPadding changes, after the plot delivers its deferred
   signals.
@@ -611,34 +611,17 @@ void QCPPolarAxisAngular::setTickLabelMode(LabelMode mode)
 }
 
 /*!
-  Sets the number format for the numbers in tick labels. This \a formatCode is an extended version
-  of the format code used e.g. by QString::number() and QLocale::toString(). For reference about
-  that, see the "Argument Formats" section in the detailed description of the QString class.
+  Sets the number format for the numbers in tick labels. In \a format, \c format.format is one of
+  'e', 'E', 'f', 'g' or 'G', as for QString::number() and QLocale::toString(): 'e'/'E' scientific,
+  'f' fixed, 'g'/'G' scientific or fixed, whichever is shorter. For 'e', 'E' and 'f',
+  \ref setNumberPrecision is the number of digits after the decimal point; for 'g' and 'G' it is
+  the maximum number of significant digits, with trailing zeroes omitted.
 
-  \a formatCode is a string of one, two or three characters. The first character is identical to
-  the normal format code used by Qt. In short, this means: 'e'/'E' scientific format, 'f' fixed
-  format, 'g'/'G' scientific or fixed, whichever is shorter.
-
-  The second and third characters are optional and specific to QCustomPlot:\n If the first char was
-  'e' or 'g', numbers are/might be displayed in the scientific format, e.g. "5.5e9", which might be
-  visually unappealing in a plot. So when the second char of \a formatCode is set to 'b' (for
-  "beautiful"), those exponential numbers are formatted in a more natural way, i.e. "5.5
-  [multiplication sign] 10 [superscript] 9". By default, the multiplication sign is a centered dot.
-  If instead a cross should be shown (as is usual in the USA), the third char of \a formatCode can
-  be set to 'c'. The inserted multiplication signs are the UTF-8 characters 215 (0xD7) for the
-  cross and 183 (0xB7) for the dot.
-
-  Examples for \a formatCode:
-  \li \c g normal format code behaviour. If number is small, fixed format is used, if number is
-  large, normal scientific format is used
-  \li \c gb If number is small, fixed format is used, if number is large, scientific format is used
-  with beautifully typeset decimal powers and a dot as multiplication sign
-  \li \c ebc All numbers are in scientific format with beautifully typeset decimal power and a cross
-  as multiplication sign
-  \li \c fb illegal format code, since fixed format doesn't support (or need) beautifully typeset
-  decimal powers. Format code will be reduced to 'f'.
-  \li \c hello illegal format code, since first char is not 'e', 'E', 'f', 'g' or 'G'. Current
-  format code will not be changed.
+  If the format is 'e' or 'g' and \a format.beautiful is true, an exponential number such as
+  "5.5e9" is formatted in a more natural way, i.e. "5.5 [multiplication sign] 10 [superscript] 9".
+  With \a format.multiplyCross true the multiplication sign is a cross (as is usual in the USA),
+  otherwise a centered dot. The inserted signs are the UTF-8 characters 215 (0xD7) for the cross
+  and 183 (0xB7) for the dot.
 */
 void QCPPolarAxisAngular::setNumberFormat(QCP::NumberFormat format)
 {
@@ -777,7 +760,7 @@ void QCPPolarAxisAngular::setBasePen(const QPen& pen)
 /*!
   Sets the pen, tick marks will be drawn with.
 
-  \see setTickLength, setBasePen
+  \see setTickLengthIn, setTickLengthOut, setBasePen
 */
 void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 {
@@ -791,7 +774,7 @@ void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 /*!
   Sets the pen, subtick marks will be drawn with.
 
-  \see setSubTickCount, setSubTickLength, setBasePen
+  \see setSubTickCount, setSubTickLengthIn, setSubTickLengthOut, setBasePen
 */
 void QCPPolarAxisAngular::setSubTickPen(const QPen& pen)
 {

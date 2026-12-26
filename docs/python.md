@@ -19,6 +19,9 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 ## Names
 
 - Classes, methods and enums keep their C++ names: `QCustomPlot`, `axisRect()`, `QCPColorGradient.gpViridis`.
+- An enum value named `None` is `None_` in Python, since `None` is a keyword: `QCPIntervals.HitPart.None_`,
+  `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`, `QCPItemSpan.HitPart.None_`,
+  `QCPItemRSpan.HitPart.None_`.
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
   `QCPLineOptions` the same way.

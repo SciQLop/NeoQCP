@@ -321,4 +321,21 @@ inline QCP::Data dataFromPython(const char* function, PyObject* object)
 }
 
 
+inline bool installFloatSlot(PyTypeObject* type)
+{
+    Shiboken::AutoDecRef descriptor(PyObject_GetAttrString(reinterpret_cast<PyObject*>(type), "__float__"));
+    if (!descriptor.object())
+        return false;
+    return PyObject_SetAttrString(reinterpret_cast<PyObject*>(type), "__float__", descriptor.object()) == 0;
+}
+
+// CPython only fills nb_float from a method table built before type creation; setting the method
+// on the type afterwards makes the slot wrapper pick up the shiboken descriptor.
+inline bool installFloatSlots()
+{
+    return installFloatSlot(Shiboken::SbkType<QCP::PixelLength>())
+           && installFloatSlot(Shiboken::SbkType<QCP::Degrees>());
+}
+
+
 #endif

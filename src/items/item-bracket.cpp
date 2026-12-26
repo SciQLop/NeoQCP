@@ -65,7 +65,7 @@
   signals.
 */
 
-/*! \fn void QCPItemBracket::lengthChanged(double length)
+/*! \fn void QCPItemBracket::lengthChanged(QCP::PixelLength length)
 
   This signal is emitted when \ref length changes, after the plot delivers its deferred
   signals.

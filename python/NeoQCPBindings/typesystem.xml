@@ -30,6 +30,10 @@
     <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
     <inject-code class="native" position="beginning" file="glue.h"/>
     <inject-code class="native" position="beginning" file="glue-misuse.h"/>
+    <inject-code class="target" position="end">
+        if (!installFloatSlots())
+            return -1;
+    </inject-code>
     <!-- Every misuse report while the module is loaded is a warning of the class __init__.py passes in
          (NeoQCP.MisuseWarning). Without it a debug build would abort on misuse. -->
     <add-function signature="installMisuseHandler(PyObject@warningClass@)">
@@ -4957,7 +4961,7 @@
                     return -1;
                 cptr = new ::QCP::PixelLength(value);</inject-code>
             </add-function>
-            <add-function signature="__float__" return-type="double">
+            <add-function signature="__float__" return-type="PyObject">
                 <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.px);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
@@ -4986,7 +4990,7 @@
                     return -1;
                 cptr = new ::QCP::Degrees(value);</inject-code>
             </add-function>
-            <add-function signature="__float__" return-type="double">
+            <add-function signature="__float__" return-type="PyObject">
                 <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.degrees);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
@@ -5089,7 +5093,7 @@
             <add-function signature="NumberFormat()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::NumberFormat{};</inject-code>
             </add-function>
-            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@, bool@multiplyCross@)">
+            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@ = true, bool@multiplyCross@ = false)">
                 <inject-code class="target" position="beginning">char formatValue = 'g';
                 if (!numberFormatFromPython(%1, formatValue))
                     return -1;

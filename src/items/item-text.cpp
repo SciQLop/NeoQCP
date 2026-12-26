@@ -129,7 +129,7 @@ QCP::Pixels midpoint(const QPointF& first, const QPointF& second)
   signals.
 */
 
-/*! \fn void QCPItemText::rotationChanged(double rotation)
+/*! \fn void QCPItemText::rotationChanged(QCP::Degrees rotation)
 
   This signal is emitted when \ref rotation changes, after the plot delivers its deferred
   signals.
