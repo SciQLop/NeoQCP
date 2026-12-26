@@ -51,6 +51,15 @@ def test_legend_has_one_row_per_column(qapp):
     assert rows[0].stackedAreas() is not None
 
 
+def test_stack_fixes_columns_and_pen(rect, qapp):
+    plot = rect.stack([0.0], [[1.0]])
+    plot.setData([0.0, 1.0], [[1.0, 2.0], [3.0, 4.0]])
+    assert plot.columnCount() == 2
+    assert plot.rowCount() == 2
+    plot.setPen(NeoQCP.QPen(NeoQCP.QColor("red")))
+    qapp.processEvents()
+
+
 def test_feed_replaces_rows(rect, qapp):
     plot = rect.stack([0.0], [[1.0], [2.0]])
     feed = plot.feed()

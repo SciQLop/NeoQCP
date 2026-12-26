@@ -81,7 +81,9 @@ rect->stack(keys, columns, { .names = { "H", "He", "O" }, .baseline = QCPStacked
 ```
 
 `QCPStackedAreas`: one row source with N columns, one legend row per column, one colour of the cycle per column. Baselines: zero,
-centred. A NaN counts as nothing. The value range and the pointer give the column's own value, not the sum.
+centred. A NaN counts as nothing. The value range and the pointer give the column's own value, not the sum. Each column records
+one fill between its edges per run of equal look, dense rows collapse to a lowest-low/highest-high band per pixel column, the
+pen draws the upper edge (default NoPen), and every legend showing the areas follows their columns.
 
 ### Events (n6)
 

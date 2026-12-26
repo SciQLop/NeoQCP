@@ -347,7 +347,10 @@ It is one row source with N value columns: one legend row and one cycle colour p
 - A NaN value counts as nothing: it adds no height and leaves the stack where it was.
 - `setData()` and `addData()` take `keys` and a list of columns; `removeDataBefore()`, `removeDataAfter()` and `removeData()` drop rows.
 - `columnValueRange()` and `valueAt()` report a column's own values, not the running sums.
+- Each column records one `fillBetween()` per run of equal look (column and selection), not one polygon per segment; dense data (more rows than pixel columns) is reduced to one lowest-low/highest-high band per pixel column.
+- `setPen()` draws the upper edge of each area; its default pen is `NoPen`.
 - The rows are the keys: clicks and rectangle selections pick a key row.
+- Legend rows follow the columns in every legend that shows them, not only the plot's default legend.
 
 Reference: <a href="api/classQCPStackedAreas.html">QCPStackedAreas</a>.
 

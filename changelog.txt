@@ -76,7 +76,9 @@ column of a line while keeping selected ticks drawn with the selection decorator
 zoom reuse; rect->events() takes one array of times per line, offsets and tick length.
 
 Stacked areas. QCPStackedAreas draws one filled area per value column, either stacked from zero or
-centred on zero, with one legend row and one cycle colour per column; rect->stack() makes one in a call.
+centred on zero, with one legend row and one cycle colour per column in every legend showing it;
+it records one fillBetween per run of equal look, collapses dense rows to a per-pixel band, draws
+the upper edge with its pen (no pen by default), and rect->stack() makes one in a call.
 
 Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with names at 0, 1, 2...
 and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as

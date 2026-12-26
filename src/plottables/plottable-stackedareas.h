@@ -137,6 +137,7 @@ private:
     friend class TestStackedAreas;
     void announceDataChange();
     void refreshLegendRows();
+    void refreshLegendRowsIn(QCPLayoutElement* element);
     void removeLegendRows(QCPLegend* legend) const;
     void markLegendRowsDirty() const;
     [[nodiscard]] bool validShape(const std::vector<double>& keys,

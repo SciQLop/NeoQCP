@@ -175,6 +175,7 @@ private slots:
     void QCPVectorField_Record1M();
     void QCPStreamlines_Record1M();
     void QCPViolin_Record1M();
+    void QCPStackedAreas_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -3504,12 +3505,35 @@ void Benchmark::QCPStreamlines_Record1M()
     }
 }
 
+void Benchmark::QCPStackedAreas_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> keys(static_cast<std::size_t>(n));
+    std::vector<std::vector<double>> columns(2, std::vector<double>(static_cast<std::size_t>(n)));
+    for (int i = 0; i < n; ++i)
+    {
+        keys[static_cast<std::size_t>(i)] = 10.0 * i / n;
+        columns[0][static_cast<std::size_t>(i)] = 1.0 + std::sin(0.01 * i);
+        columns[1][static_cast<std::size_t>(i)] = 1.0 + std::cos(0.013 * i);
+    }
+    auto* areas = mPlot->add<QCPStackedAreas>().get();
+    areas->setData(keys, columns);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 6);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        areas->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPViolin_Record1M()
 {
     const int n = 1000000;
-    std::vector<double> samples(std::size_t(n));
+    std::vector<double> samples(static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i)
-        samples[std::size_t(i)] = std::sin(0.001 * i) + 0.25 * std::cos(0.017 * i);
+        samples[static_cast<std::size_t>(i)] = std::sin(0.001 * i) + 0.25 * std::cos(0.017 * i);
     auto* violin = mPlot->add<QCPViolin>().get();
     violin->setData(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { samples });
     mPlot->xAxis->setRange(-1, 1);

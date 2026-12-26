@@ -13,6 +13,9 @@ private slots:
     void cleanup();
 
     void recordedAreasCarryColumnColours();
+    void oneFillPerRunOfEqualLook();
+    void upperEdgePenIsDrawnOnlyWhenSet();
+    void denseRowsAreReducedPerPixelColumn();
     void clickSelectsTheRowUnderThePointer();
     void rectangleSelectsRowsByKey();
     void rangesCoverTheStack();
@@ -22,6 +25,7 @@ private slots:
     void logAxisRangeStaysPositive();
     void legendHasOneRowPerColumn();
     void replacingColumnsUpdatesTheLegend();
+    void anotherLegendFollowsTheColumns();
     void feedReplacesTheRows();
     void aPanKeepsTheRecording();
     void mismatchedColumnsAreRefusedAndChangeNothing();

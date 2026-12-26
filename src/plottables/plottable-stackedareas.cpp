@@ -32,10 +32,11 @@ using Bands = std::vector<Band>;
 constexpr int kSwatchWidth = 16, kSwatchGap = 6;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
-Bands bandsAt(const QCPDataSource& source, qsizetype row, QCPStackedAreas::Baseline baseline)
+void bandsAt(const QCPDataSource& source, qsizetype row, QCPStackedAreas::Baseline baseline,
+             Bands& bands)
 {
     const int columns = source.columnCount();
-    Bands bands(static_cast<std::size_t>(std::max(0, columns)));
+    bands.assign(static_cast<std::size_t>(std::max(0, columns)), Band { });
     double up = 0;
     double down = 0;
     if (baseline == QCPStackedAreas::Baseline::Centered)
@@ -73,7 +74,6 @@ Bands bandsAt(const QCPDataSource& source, qsizetype row, QCPStackedAreas::Basel
             down = band.low;
         }
     }
-    return bands;
 }
 
 Band interpolate(const Band& a, const Band& b, double t)
@@ -264,7 +264,8 @@ void QCPStackedAreas::announceDataChange()
 void QCPStackedAreas::setData(std::vector<double> keys, std::vector<std::vector<double>> columns,
                               bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(validShape(keys, columns), "the data was refused", );
+    if (!validShape(keys, columns))
+        return;
     auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys), std::move(columns),
                                                           alreadySorted);
     mSource = source;
@@ -285,7 +286,8 @@ void QCPStackedAreas::setData(const QVector<double>& keys,
 void QCPStackedAreas::addData(std::vector<double> keys, std::vector<std::vector<double>> columns,
                               bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(validShape(keys, columns), "the data was refused", );
+    if (!validShape(keys, columns))
+        return;
     const auto source = ownedSource();
     if (!source)
         return;
@@ -433,11 +435,12 @@ QCPDataSelection QCPStackedAreas::selectTestRect(const QRectF& rect, bool onlySe
     const QCPRange valueRange(value1, value2);
     const qsizetype begin = mSource->findBegin(keyRange.lower, false);
     const qsizetype end = mSource->findEnd(keyRange.upper, false);
+    Bands bands;
     for (qsizetype row = begin; row < end; ++row)
     {
         if (!keyRange.contains(keyAt(row)))
             continue;
-        const Bands bands = bandsAt(*mSource, row, mBaseline);
+        bandsAt(*mSource, row, mBaseline, bands);
         for (const Band& band : bands)
             if (band.high >= valueRange.lower && band.low <= valueRange.upper)
             {
@@ -487,7 +490,6 @@ std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details
         }
     }
     const double rowKey = keyAt(row);
-    const double nextKey = keyAt(std::min(row + 1, count - 1));
     const double keyPixel = keyAxisRaw()->orientation() == Qt::Horizontal
         ? coordsToPixels(rowKey, value).x()
         : coordsToPixels(rowKey, value).y();
@@ -496,9 +498,9 @@ std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details
         return std::nullopt;
     if (row == count - 1 && key > rowKey && std::abs(clickKeyPixel - keyPixel) > tol)
         return std::nullopt;
-    Q_UNUSED(nextKey)
-    const Bands a = bandsAt(*mSource, row, mBaseline);
-    const Bands b = bandsAt(*mSource, std::min(row + 1, count - 1), mBaseline);
+    Bands a, b;
+    bandsAt(*mSource, row, mBaseline, a);
+    bandsAt(*mSource, std::min(row + 1, count - 1), mBaseline, b);
     const double valuePixel = valueAxisRaw()->coordToPixel(value);
     double bestGap = std::numeric_limits<double>::infinity();
     int bestColumn = -1;
@@ -549,6 +551,7 @@ QCPRange QCPStackedAreas::getValueRange(bool& foundRange, QCP::SignDomain inSign
     const qsizetype end = restricted ? mSource->findEnd(inKeyRange.upper, false) : rowCount();
     double lower = 0, upper = 0;
     bool anyFinite = false;
+    Bands bands;
     for (qsizetype row = begin; row < end; ++row)
     {
         if (restricted && !inKeyRange.contains(keyAt(row)))
@@ -556,7 +559,7 @@ QCPRange QCPStackedAreas::getValueRange(bool& foundRange, QCP::SignDomain inSign
         for (int c = 0; c < columnCount(); ++c)
             if (std::isfinite(valueAt(row, c)))
                 anyFinite = true;
-        const Bands bands = bandsAt(*mSource, row, mBaseline);
+        bandsAt(*mSource, row, mBaseline, bands);
         for (const Band& band : bands)
         {
             double low = band.low, high = band.high;
@@ -602,33 +605,166 @@ void QCPStackedAreas::draw(QCPDrawContext& context) const
     }
     if (end - begin < 2)
         return;
-    Bands previous = bandsAt(source, begin, mBaseline);
-    for (qsizetype row = begin; row + 1 < end; ++row)
+    const QCPAxis* const keyAxis = keyAxisRaw();
+    const QCPScale keyScale = keyAxis->scale();
+    const QCPRange keyRange = keyAxis->range();
+    const double scaleLow = keyScale.toScale(keyRange.lower);
+    const double scaleHigh = keyScale.toScale(keyRange.upper);
+    const double scaleSpan = std::abs(scaleHigh - scaleLow);
+    const double scalePixels = qcpKeyPixelsPerScaleUnit(*keyAxis);
+    const qsizetype pixelColumns = scalePixels > 0.0 && scaleSpan > 0.0
+        ? std::max<qsizetype>(1, qsizetype(std::floor(scaleSpan * scalePixels)))
+        : 0;
+    const int columns = columnCount();
+    const bool dense = !selected() && pixelColumns >= 1 && end - begin > pixelColumns;
+    if (dense)
     {
-        const Bands next = bandsAt(source, row + 1, mBaseline);
-        const bool selected = selection().contains(row) || selection().contains(row + 1);
-        const double k0 = source.keyAt(row), k1 = source.keyAt(row + 1);
-        for (int c = 0; c < columnCount(); ++c)
+        context.noteTransformDependency();
+        const double scaleMinimum = std::min(scaleLow, scaleHigh);
+        const double binWidth = scaleSpan / double(pixelColumns);
+        struct ColumnPoints
         {
-            const Band& a = previous[static_cast<std::size_t>(c)];
-            const Band& b = next[static_cast<std::size_t>(c)];
-            if (!(a.high > a.low) && !(b.high > b.low))
+            std::vector<QPointF> high;
+            std::vector<QPointF> low;
+        };
+        std::vector<ColumnPoints> columnsOut(static_cast<std::size_t>(columns));
+        std::vector<double> low(static_cast<std::size_t>(columns),
+                                std::numeric_limits<double>::infinity());
+        std::vector<double> high(static_cast<std::size_t>(columns),
+                                 -std::numeric_limits<double>::infinity());
+        qint64 currentBin = -1;
+        bool hasBin = false;
+        Bands bands;
+        const auto flushBin = [&]()
+        {
+            if (!hasBin)
+                return;
+            const double key = keyScale.fromScale(scaleMinimum
+                                                  + (double(currentBin) + 0.5) * binWidth);
+            if (std::isfinite(key))
+                for (int c = 0; c < columns; ++c)
+                    if (std::isfinite(low[std::size_t(c)]) && std::isfinite(high[std::size_t(c)]))
+                    {
+                        columnsOut[std::size_t(c)].high.emplace_back(key, high[std::size_t(c)]);
+                        columnsOut[std::size_t(c)].low.emplace_back(key, low[std::size_t(c)]);
+                        low[std::size_t(c)] = std::numeric_limits<double>::infinity();
+                        high[std::size_t(c)] = -std::numeric_limits<double>::infinity();
+                    }
+            hasBin = false;
+        };
+        for (qsizetype row = begin; row < end; ++row)
+        {
+            const double position = keyScale.toScale(source.keyAt(row));
+            if (!std::isfinite(position) || position < scaleMinimum
+                || position > scaleMinimum + scaleSpan)
                 continue;
-            QBrush brush = QBrush(columnColor(c));
-            if (selected && mSelectionDecorator && mSelectionDecorator->brush().style() != Qt::NoBrush)
-                brush = mSelectionDecorator->brush();
-            const QPen pen = selected && mSelectionDecorator ? mSelectionDecorator->pen()
-                                                             : QPen(Qt::NoPen);
+            const qint64 bin = std::clamp<qint64>(
+                qint64(std::floor((position - scaleMinimum) / binWidth)), 0, pixelColumns - 1);
+            if (bin != currentBin)
+            {
+                flushBin();
+                currentBin = bin;
+                hasBin = true;
+            }
+            bandsAt(source, row, mBaseline, bands);
+            for (int c = 0; c < columns; ++c)
+            {
+                const Band& band = bands[std::size_t(c)];
+                low[std::size_t(c)] = std::min(low[std::size_t(c)], band.low);
+                high[std::size_t(c)] = std::max(high[std::size_t(c)], band.high);
+            }
+        }
+        flushBin();
+        for (int c = 0; c < columns; ++c)
+        {
+            ColumnPoints& points = columnsOut[std::size_t(c)];
+            if (points.high.size() < 2)
+                continue;
+            const QBrush brush(columnColor(c));
             if (brush.style() == Qt::NoBrush || brush.color().alpha() == 0)
                 continue;
-            const QCP::Position points[4] = { QCP::Data { k0, a.high }, QCP::Data { k1, b.high },
-                                              QCP::Data { k1, b.low }, QCP::Data { k0, a.low } };
-            context.setDataIndex(row);
-            context.polygon(std::span<const QCP::Position>(points, 4), pen, brush);
+            auto upper = std::make_shared<const std::vector<QPointF>>(std::move(points.high));
+            auto lower = std::make_shared<const std::vector<QPointF>>(std::move(points.low));
+            context.fillBetween(upper, lower, brush);
+            if (mPen.style() != Qt::NoPen)
+                context.polyline(upper, mPen);
         }
-        previous = next;
     }
-    context.setDataIndex(-1);
+    else
+    {
+        struct OpenRun
+        {
+            bool open = false;
+            bool selected = false;
+            QBrush brush;
+            QPen pen;
+            std::vector<QPointF> upper;
+            std::vector<QPointF> lower;
+        };
+        std::vector<OpenRun> runs(static_cast<std::size_t>(columns));
+        const auto flushRun = [&](int c)
+        {
+            OpenRun& run = runs[std::size_t(c)];
+            if (!run.open)
+                return;
+            if (run.upper.size() >= 2)
+            {
+                auto upper = std::make_shared<const std::vector<QPointF>>(std::move(run.upper));
+                auto lower = std::make_shared<const std::vector<QPointF>>(std::move(run.lower));
+                context.fillBetween(upper, lower, run.brush);
+                if (run.pen.style() != Qt::NoPen)
+                    context.polyline(upper, run.pen);
+            }
+            run = OpenRun();
+        };
+        Bands previous, next;
+        bandsAt(source, begin, mBaseline, previous);
+        for (qsizetype row = begin; row + 1 < end; ++row)
+        {
+            bandsAt(source, row + 1, mBaseline, next);
+            const bool selectedRow = selection().contains(row) || selection().contains(row + 1);
+            const double k0 = source.keyAt(row), k1 = source.keyAt(row + 1);
+            for (int c = 0; c < columns; ++c)
+            {
+                const Band& a = previous[std::size_t(c)];
+                const Band& b = next[std::size_t(c)];
+                if (!(a.high > a.low) && !(b.high > b.low))
+                {
+                    flushRun(c);
+                    continue;
+                }
+                QBrush brush(columnColor(c));
+                if (selectedRow && mSelectionDecorator
+                    && mSelectionDecorator->brush().style() != Qt::NoBrush)
+                    brush = mSelectionDecorator->brush();
+                const QPen pen = selectedRow && mSelectionDecorator ? mSelectionDecorator->pen()
+                                                                     : mPen;
+                if (brush.style() == Qt::NoBrush || brush.color().alpha() == 0)
+                {
+                    flushRun(c);
+                    continue;
+                }
+                OpenRun& run = runs[std::size_t(c)];
+                if (run.open
+                    && (run.selected != selectedRow || run.brush != brush || run.pen != pen))
+                    flushRun(c);
+                if (!run.open)
+                {
+                    run.open = true;
+                    run.selected = selectedRow;
+                    run.brush = brush;
+                    run.pen = pen;
+                    run.upper.emplace_back(k0, a.high);
+                    run.lower.emplace_back(k0, a.low);
+                }
+                run.upper.emplace_back(k1, b.high);
+                run.lower.emplace_back(k1, b.low);
+            }
+            std::swap(previous, next);
+        }
+        for (int c = 0; c < columns; ++c)
+            flushRun(c);
+    }
     if (mSelectionDecorator && !selection().isEmpty()
         && typeid(*mSelectionDecorator) != typeid(QCPSelectionDecorator))
     {
@@ -679,35 +815,43 @@ void QCPStackedAreas::doRemoveFromLegend(QCPLegend* legend) const
     QCPPlottable::doRemoveFromLegend(legend);
 }
 
+void QCPStackedAreas::refreshLegendRowsIn(QCPLayoutElement* element)
+{
+    if (!element)
+        return;
+    if (auto* legend = qobject_cast<QCPLegend*>(element))
+    {
+        bool hasRows = false;
+        for (int i = 0; i < legend->itemCount(); ++i)
+            if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
+                item && item->stackedAreas().get() == this)
+            {
+                hasRows = true;
+                break;
+            }
+        if (hasRows && !qcp::detail::goingAway(legend))
+        {
+            removeLegendRows(legend);
+            doAddToLegend(legend);
+        }
+        return;
+    }
+    for (QCPLayoutElement* child : element->elementsRaw(false))
+        refreshLegendRowsIn(child);
+}
+
 void QCPStackedAreas::refreshLegendRows()
 {
-    if (!mParentPlot || !mParentPlot->legend || qcp::detail::goingAway(mParentPlot->legend.get()))
+    if (!mParentPlot)
         return;
-    QCPLegend* legend = mParentPlot->legend.get();
-    bool hasRows = false;
-    for (int i = 0; i < legend->itemCount(); ++i)
-        if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
-            item && item->stackedAreas().get() == this)
-        {
-            hasRows = true;
-            break;
-        }
-    if (!hasRows)
-        return;
-    removeLegendRows(legend);
-    doAddToLegend(legend);
+    refreshLegendRowsIn(mParentPlot->plotLayout());
 }
 
 void QCPStackedAreas::markLegendRowsDirty() const
 {
-    if (!mParentPlot || !mParentPlot->legend)
+    if (!mParentPlot)
         return;
-    QCPLegend* legend = mParentPlot->legend.get();
-    for (int i = 0; i < legend->itemCount(); ++i)
-        if (auto* item = qobject_cast<QCPStackedAreasLegendItem*>(legend->item(i));
-            item && item->stackedAreas().get() == this)
-            item->update();
-    legend->update();
+    QCPPlottable::markLegendRows(mParentPlot->plotLayout(), const_cast<QCPStackedAreas*>(this));
 }
 
 void QCPStackedAreas::cycleColorsChanged()

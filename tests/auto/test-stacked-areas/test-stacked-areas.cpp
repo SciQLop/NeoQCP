@@ -50,20 +50,104 @@ void TestStackedAreas::recordedAreasCarryColumnColours()
 
     std::set<QRgb> brushes;
     bool sawData = false;
+    int polygons = 0;
     for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
-        if (const auto* polygon = std::get_if<qcp::PolygonCmd>(&command))
+    {
+        polygons += std::holds_alternative<qcp::PolygonCmd>(command);
+        if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
         {
-            brushes.insert(polygon->brush.color().rgba());
-            for (const QCP::Position& position : polygon->points)
-                if (const auto* data = std::get_if<QCP::Data>(&position))
-                {
-                    sawData = true;
-                    QVERIFY(data->x >= 0.0 && data->x <= 2.0);
-                }
+            brushes.insert(fill->brush.color().rgba());
+            QVERIFY(fill->upper && fill->lower);
+            QCOMPARE(fill->upper->size(), fill->lower->size());
+            for (const QPointF& point : *fill->upper)
+            {
+                sawData = true;
+                QVERIFY(point.x() >= 0.0 && point.x() <= 2.0);
+            }
         }
+    }
+    QCOMPARE(polygons, 0);
     QVERIFY(sawData);
     QVERIFY(brushes.count(mStacked->columnColor(0).rgba()) == 1);
     QVERIFY(brushes.count(mStacked->columnColor(1).rgba()) == 1);
+}
+
+void TestStackedAreas::oneFillPerRunOfEqualLook()
+{
+    const auto stacked = stackSample(mPlot->axisRect());
+    QVERIFY(stacked);
+    mStacked = stacked.get();
+    mPlot->replot();
+    auto fillCount = [this]
+    {
+        mPlot->replot();
+        int fills = 0;
+        for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+            fills += std::holds_alternative<qcp::FillBetweenCmd>(command);
+        return fills;
+    };
+    QCOMPARE(fillCount(), 2);
+    mStacked->selectionDecorator()->setBrush(QBrush(Qt::yellow));
+    mStacked->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
+    QCOMPARE(fillCount(), 4);
+    bool sawSelectedBrush = false;
+    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+        if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+            sawSelectedBrush = sawSelectedBrush || fill->brush.color() == QColor(Qt::yellow);
+    QVERIFY(sawSelectedBrush);
+}
+
+void TestStackedAreas::upperEdgePenIsDrawnOnlyWhenSet()
+{
+    const auto stacked = stackSample(mPlot->axisRect());
+    QVERIFY(stacked);
+    mStacked = stacked.get();
+    mPlot->replot();
+    auto lineCount = [this]
+    {
+        mPlot->replot();
+        int lines = 0;
+        for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+            lines += std::holds_alternative<qcp::PolylineDataCmd>(command);
+        return lines;
+    };
+    QCOMPARE(lineCount(), 0);
+    mStacked->setPen(QPen(Qt::red, 2.0));
+    QCOMPARE(lineCount(), 2);
+    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+        {
+            QCOMPARE(line->pen.color(), QColor(Qt::red));
+            QVERIFY(line->points && line->points->size() >= 2);
+        }
+}
+
+void TestStackedAreas::denseRowsAreReducedPerPixelColumn()
+{
+    const int n = 2000;
+    std::vector<double> keys(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+        keys[static_cast<std::size_t>(i)] = 2.0 * i / (n - 1);
+    std::vector<std::vector<double>> columns(1, std::vector<double>(keys.size()));
+    for (int i = 0; i < n; ++i)
+        columns[0][static_cast<std::size_t>(i)] = 1.0 + std::sin(0.1 * i);
+    const auto stacked = mPlot->axisRect()->stack(keys, columns);
+    QVERIFY(stacked);
+    mStacked = stacked.get();
+    mPlot->replot();
+    const int width = mPlot->axisRect()->width();
+    int fills = 0;
+    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+        if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+        {
+            ++fills;
+            QVERIFY(fill->upper && fill->lower);
+            QCOMPARE(fill->upper->size(), fill->lower->size());
+            QVERIFY(fill->upper->size() <= std::size_t(width));
+            for (std::size_t i = 0; i < fill->upper->size(); ++i)
+                QVERIFY((*fill->upper)[i].y() >= (*fill->lower)[i].y());
+        }
+    QCOMPARE(fills, 1);
 }
 
 void TestStackedAreas::clickSelectsTheRowUnderThePointer()
@@ -205,6 +289,30 @@ void TestStackedAreas::replacingColumnsUpdatesTheLegend()
             item && item->stackedAreas().get() == mStacked)
             ++rows;
     QCOMPARE(rows, 3);
+}
+
+void TestStackedAreas::anotherLegendFollowsTheColumns()
+{
+    const auto stacked = stackSample(mPlot->axisRect());
+    QVERIFY(stacked);
+    mStacked = stacked.get();
+    auto second = std::make_unique<QCPLegend>();
+    QCPLegend* extra = second.get();
+    mPlot->plotLayout()->addElement(0, 1, std::move(second));
+    mStacked->addToLegend(QCPHandle<QCPLegend>(extra));
+    auto rowCount = [extra, this]
+    {
+        int rows = 0;
+        for (int i = 0; i < extra->itemCount(); ++i)
+            if (const auto* item = qobject_cast<QCPStackedAreasLegendItem*>(extra->item(i));
+                item && item->stackedAreas().get() == mStacked)
+                ++rows;
+        return rows;
+    };
+    QCOMPARE(rowCount(), 2);
+    mStacked->setData(std::vector<double> { 0, 1 },
+                      std::vector<std::vector<double>> { { 1, 2 }, { 1, 1 }, { 2, 2 } });
+    QCOMPARE(rowCount(), 3);
 }
 
 void TestStackedAreas::feedReplacesTheRows()
