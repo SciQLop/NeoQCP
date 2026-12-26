@@ -30,6 +30,7 @@ private slots:
     void mismatchedShortcutIsRefused();
     void invalidOptionsAreRefused();
     void ringOutlineDrawsNoSeam();
+    void theAngularRangeSaysWhatAFullRingIs();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -982,6 +982,8 @@ protected:
     // no-op and must not force a replot.
     void commitPendingData();
     [[nodiscard]] bool commitEveryPendingSource();
+    //! True when a plottable changed what the layout has to hold.
+    [[nodiscard]] bool prepareEveryExport();
     void takeEveryEdit();
     // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current
     // one.

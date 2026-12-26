@@ -27,6 +27,8 @@ private slots:
     void crowdedPlainAxisKeepsGreedyRule();
     void pannedCategoriesKeepTheirNames();
     void thinnedNamesNeverOverlap();
+    void anAxisWithoutCategoriesSaysSo();
+    void aRepeatedNameIsOneCategory();
 
 private:
     QCustomPlot* mPlot = nullptr;

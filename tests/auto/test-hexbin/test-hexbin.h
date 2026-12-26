@@ -28,6 +28,10 @@ private slots:
     void latticeIndexRefusesHugePixelOffsets();
     void sameColourBinsHaveNoPaleSeam();
     void seeThroughCellsHaveNoOutline();
+    void aSlotMayDeleteTheHexbin();
+    void hexagonsAreRegularInTheRectTheyAreFirstDrawnIn();
+    void anExportFitsTheColoursBeforeItPaints();
+    void aRangeSetBeforeTheBinsStays();
 
 private:
     QCustomPlot* mPlot = nullptr;

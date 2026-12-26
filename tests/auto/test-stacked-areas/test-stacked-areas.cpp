@@ -446,3 +446,50 @@ void TestStackedAreas::aNewWindowPutsTheSameRowsTogether()
     }
     QVERIFY(shared > 10);
 }
+
+void TestStackedAreas::areasWithoutDataKeepTheirLegendRow()
+{
+    mStacked = mPlot->axisRect()->add<QCPStackedAreas>().get();
+    QVERIFY(mStacked);
+    QCOMPARE(mStacked->legendRowsIn(mPlot->legend.get()).size(), 1);
+    mStacked->setData(std::vector<double> { 0, 1, 2 }, sampleColumns());
+    QCOMPARE(mStacked->legendRowsIn(mPlot->legend.get()).size(), 2);
+    mStacked->setDataSource(std::shared_ptr<QCPDataSource> { });
+    mStacked->setData(std::vector<double> { 0, 1, 2 }, sampleColumns());
+    QCOMPARE(mStacked->legendRowsIn(mPlot->legend.get()).size(), 2);
+}
+
+void TestStackedAreas::aClickFollowsTheEdgeOnALogAxis()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1, 100);
+    mPlot->yAxis->setRange(0, 10);
+    const auto stacked = mPlot->axisRect()->stack(std::vector<double> { 1, 100 },
+                                                  std::vector<std::vector<double>> { { 1, 9 } });
+    QVERIFY(stacked);
+    mPlot->replot();
+    const double x = mPlot->xAxis->coordToPixel(10); // halfway on screen, where the edge is at 5
+    QCOMPARE(stacked->hitTest(QCP::Pixels { x, mPlot->yAxis->coordToPixel(4) }, nullptr), 0.0);
+    QVERIFY(!stacked->hitTest(QCP::Pixels { x, mPlot->yAxis->coordToPixel(7) }, nullptr));
+}
+
+void TestStackedAreas::pixelColumnsAreOnePixelOnEveryLogBase()
+{
+    mPlot->xAxis->setScale(QCPScale::log(2));
+    mPlot->xAxis->setRange(1, 1024);
+    std::vector<double> keys, values;
+    for (int i = 0; i < 5000; ++i)
+    {
+        keys.push_back(std::exp2(10.0 * i / 4999.0));
+        values.push_back(1.0 + i % 3);
+    }
+    const auto stacked = mPlot->axisRect()->stack(keys, std::vector<std::vector<double>> { values });
+    QVERIFY(stacked);
+    mPlot->replot();
+    qsizetype points = 0;
+    for (const qcp::QCPDrawCommand& command : stacked->mCore.recordedList().commands)
+        if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+            points += qsizetype(fill->upper->size());
+    QVERIFY2(std::abs(double(points) - mPlot->axisRect()->width()) < 5.0,
+             qPrintable(QString::number(points)));
+}

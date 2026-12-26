@@ -30,6 +30,8 @@ private slots:
     void shortcutSortsDescendingAnglesAndRadii();
     void onlyThisPlottableGetsItsFirstFrame();
     void hitTestNeedsADrawnCellInsideDisc();
+    void aMapOfPartOfTheTurnShowsEveryCell();
+    void newDataIsAnnouncedOnceItIsThere();
 
 private:
     QCustomPlot* mPlot = nullptr;

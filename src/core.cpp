@@ -3760,6 +3760,17 @@ bool QCustomPlot::commitEveryPendingSource()
     return committed;
 }
 
+bool QCustomPlot::prepareEveryExport()
+{
+    // A slot of what is computed may remove plottables: walk a snapshot, skip the gone ones.
+    bool changed = false;
+    const QList<QPointer<QCPPlottable>> plottables(mPlottables.cbegin(), mPlottables.cend());
+    for (const auto& plottable : plottables)
+        if (plottable)
+            changed |= plottable->prepareExport();
+    return changed;
+}
+
 void QCustomPlot::takeEveryEdit()
 {
     // A busyChanged slot may remove plottables: walk a snapshot, skip the gone ones.
@@ -5350,6 +5361,10 @@ void QCustomPlot::draw(QCPPainter* painter)
     if (!alive)
         return;
     updateLayout();
+    if (!alive)
+        return;
+    if (prepareEveryExport())
+        updateLayout();
     if (!alive)
         return;
     {

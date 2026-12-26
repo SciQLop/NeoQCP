@@ -36,6 +36,7 @@ private slots:
     void invalidSizeRangeIsRefused();
     void bubblesOnAPolarArea();
     void bubbleBesideALogViewIsDrawn();
+    void onlyColouredBubblesShowAColourBar();
 
 private:
     QCustomPlot* mPlot = nullptr;

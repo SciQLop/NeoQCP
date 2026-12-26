@@ -189,7 +189,11 @@ private:
                                                       const Layout& layout);
     void installTransform();
     void followAxisScales();
-    [[nodiscard]] bool binForExport();
+    [[nodiscard]] bool prepareExport() override;
+    [[nodiscard]] bool hasTheShapeOf(const Layout& layout) const;
+    void settleShape();
+    void queueSettleShape();
+    void fitRequestedRange();
 
     std::shared_ptr<QCPDataSource> mDataSource;
     int mColumns = 40;
@@ -197,8 +201,10 @@ private:
     QCPHexbinPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
-    bool mLastLayoutValid = false;
-    bool mAutoRescale = false;
+    Layout mBinnedLayout; //!< what the bins were asked for
+    bool mShapeSettled = false; //!< drawn since the data came
+    bool mSettleQueued = false;
+    std::optional<QCPRange> mRangeToReplace;
     QCPColormapRenderer mRenderer;
     QMetaObject::Connection mKeyScaleLink;
     QMetaObject::Connection mValueScaleLink;

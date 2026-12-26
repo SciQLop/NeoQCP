@@ -144,6 +144,8 @@ protected:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void rowsChanged() override;
+    void systemDidChange() override;
+    void didLeavePlot() override;
 
 private:
     friend class TestVectorField;
@@ -159,6 +161,8 @@ private:
 
     [[nodiscard]] const PlacedRows& placedRows() const;
     [[nodiscard]] double arrowScale() const;
+    void followKeyArrowScale();
+    void dropAxisLinks();
     void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
 
     mutable std::optional<PlacedRows> mPlaced;
@@ -167,6 +171,8 @@ private:
     bool mColorByLength = false;
     double mKeyArrowLength = 0.0;
     QString mKeyArrowText;
+    mutable double mKeyArrowScale = 0.0; //!< of the key arrow drawn last
+    QList<QMetaObject::Connection> mAxisLinks;
 };
 
 /*!

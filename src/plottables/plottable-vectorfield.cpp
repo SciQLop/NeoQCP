@@ -75,6 +75,7 @@ void QCPVectorField::setUnitsPerPixel(std::optional<double> unitsPerPixel)
         return;
     mUnitsPerPixel = unitsPerPixel;
     update();
+    markLegendRows();
     qcpEmit(this, mParentPlot, &QCPVectorField::unitsPerPixelChanged, mUnitsPerPixel);
 }
 
@@ -115,14 +116,51 @@ void QCPVectorField::setKeyArrow(double length, const QString& text)
     mKeyArrowLength = length;
     mKeyArrowText = text;
     update();
+    markLegendRows();
     qcpEmit(this, mParentPlot, &QCPVectorField::keyArrowChanged);
 }
 
 void QCPVectorField::rowsChanged()
 {
     mPlaced.reset();
+    followKeyArrowScale();
     if (mColorByLength)
         rescaleDataRange();
+}
+
+void QCPVectorField::systemDidChange()
+{
+    dropAxisLinks();
+    const auto follow = [this](const QCPAxis* axis)
+    {
+        if (!axis)
+            return;
+        mAxisLinks << connect(axis, &QCPAxis::rangeChanged, this,
+                              &QCPVectorField::followKeyArrowScale)
+                   << connect(axis, &QCPAxis::scaleChanged, this,
+                              &QCPVectorField::followKeyArrowScale);
+    };
+    follow(keyAxisRaw());
+    follow(valueAxisRaw());
+    followKeyArrowScale();
+}
+
+void QCPVectorField::didLeavePlot()
+{
+    dropAxisLinks();
+}
+
+void QCPVectorField::dropAxisLinks()
+{
+    for (const QMetaObject::Connection& link : std::exchange(mAxisLinks, { }))
+        disconnect(link);
+}
+
+// The key arrow in the legend is as long as an arrow of the plot: an automatic scale follows the axes.
+void QCPVectorField::followKeyArrowScale()
+{
+    if (!mUnitsPerPixel && mKeyArrowLength > 0.0 && arrowScale() != mKeyArrowScale)
+        markLegendRows();
 }
 
 namespace
@@ -380,7 +418,8 @@ void QCPVectorField::drawLegendIcon(QCPDrawContext& icon) const
 
 void QCPVectorField::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
 {
-    const double lengthPx = mKeyArrowLength * arrowScale();
+    mKeyArrowScale = arrowScale();
+    const double lengthPx = mKeyArrowLength * mKeyArrowScale;
     const QPointF centre = rect.center();
     painter->setPen(mPen);
     painter->setBrush(mPen.color());

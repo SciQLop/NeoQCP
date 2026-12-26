@@ -587,3 +587,68 @@ void TestHexbin::seeThroughCellsHaveNoOutline()
         QVERIFY(cells > 0);
     }
 }
+
+void TestHexbin::aSlotMayDeleteTheHexbin()
+{
+    const QPointer<QCPHexbin> hexbin = mPlot->axisRect()->hexbin(std::vector<double> { 1, 1, 1, 9 },
+                                                                 std::vector<double> { 1, 1, 1, 9 }).get();
+    QVERIFY(hexbin);
+    connect(hexbin, &QCPColorMapped::dataRangeChanged, this, [&] { delete hexbin.data(); });
+    QTRY_VERIFY(!hexbin);
+}
+
+void TestHexbin::hexagonsAreRegularInTheRectTheyAreFirstDrawnIn()
+{
+    QCustomPlot plot;
+    plot.resize(20, 20); // no room for the axis rect
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 10);
+    std::vector<double> x, y;
+    for (int i = 0; i <= 100; ++i)
+    {
+        x.push_back(i % 11);
+        y.push_back(i / 10.0);
+    }
+    const auto hexbin = plot.axisRect()->hexbin(x, y, { .columns = 8 });
+    QVERIFY(hexbin);
+    settle(plot, hexbin.get());
+    plot.resize(500, 300);
+    settle(plot, hexbin.get());
+    settle(plot, hexbin.get());
+    const auto* result = hexbin->pipeline().result();
+    QVERIFY(result && !result->cells.empty());
+    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    plot.rescaleAxes();
+    plot.replot();
+    const std::vector<double> lengths
+        = sideLengths(inPixels(*plot.xAxis, *plot.yAxis, result->cells.front().polygon));
+    const auto [shortest, longest] = std::ranges::minmax(lengths);
+    // The colour bar's labels may still take a few pixels of the rect.
+    QVERIFY2(longest - shortest < 0.05 * longest,
+             qPrintable(QStringLiteral("sides %1 to %2").arg(shortest).arg(longest)));
+}
+
+void TestHexbin::anExportFitsTheColoursBeforeItPaints()
+{
+    const test_misuse::Scoped misuse;
+    std::vector<double> x(50, 5.0), y(50, 5.0);
+    x.push_back(1.0);
+    y.push_back(1.0);
+    const auto hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 8 });
+    QVERIFY(hexbin);
+    const QImage image = mPlot->toPixmap().toImage();
+    QVERIFY(test_misuse::calls.empty());
+    QCOMPARE(hexbin->dataRange(), QCPRange(1, 50));
+    QCOMPARE(hexbin->colorScale()->dataRange(), QCPRange(1, 50));
+    QCOMPARE(image, mPlot->toPixmap().toImage()); // the first picture is the final one
+}
+
+void TestHexbin::aRangeSetBeforeTheBinsStays()
+{
+    const auto hexbin = mPlot->axisRect()->hexbin(std::vector<double> { 1, 1, 1, 9 },
+                                                  std::vector<double> { 1, 1, 1, 9 });
+    QVERIFY(hexbin);
+    hexbin->setDataRange(QCPRange(0, 10));
+    settle(*mPlot, hexbin.get());
+    QCOMPARE(hexbin->dataRange(), QCPRange(0, 10));
+}

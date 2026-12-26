@@ -153,6 +153,8 @@ public:
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                          const QCPRange& inKeyRange = QCPRange()) const override;
 
+    [[nodiscard]] bool joinsOnArrival() const override { return mHasColors; }
+
 signals:
     void diametersChanged(QCP::PixelLength minimumDiameter, QCP::PixelLength maximumDiameter);
 
@@ -165,13 +167,14 @@ protected:
 private:
     friend class QCPBubbleSizeLegendItem;
     friend class TestBubbles;
-    void updateAutoSizeRange();
+    [[nodiscard]] bool showsColorScale() const override { return mHasColors; }
 
     QCP::PixelLength mMinimumDiameter { 4.0 };
     QCP::PixelLength mMaximumDiameter { 40.0 };
     std::optional<QCPRange> mFixedSizeRange;
     mutable QCPRange mAutoSizeRange;
     mutable bool mAutoSizeValid = false;
+    bool mHasColors = false;
 };
 
 using QCPBubblesFeed = QCPRowsFeed<QCPBubbles>;

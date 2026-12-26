@@ -361,3 +361,20 @@ void TestCategories::thinnedNamesNeverOverlap()
         }
     }
 }
+
+void TestCategories::anAxisWithoutCategoriesSaysSo()
+{
+    QCOMPARE(mPlot->xAxis->categories(), QStringList());
+    QCOMPARE(mPlot->xAxis->categoryIndex(QStringLiteral("apple")), qsizetype(-1));
+}
+
+void TestCategories::aRepeatedNameIsOneCategory()
+{
+    const auto bars = mPlot->axisRect()->bar(
+        QStringList { QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("a") },
+        std::vector<double> { 1.0, 2.0, 3.0 });
+    QVERIFY(bars);
+    QCOMPARE(mPlot->xAxis->categories(), QStringList({ QStringLiteral("a"), QStringLiteral("b") }));
+    QCOMPARE(bars->dataCount(), 3);
+    QCOMPARE(bars->at(1).key, 0.0);
+}

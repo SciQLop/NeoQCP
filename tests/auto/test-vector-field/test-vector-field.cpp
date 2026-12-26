@@ -11,6 +11,7 @@
 #include <QImage>
 #include <QSignalSpy>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <variant>
 #include <span>
@@ -624,4 +625,25 @@ void TestVectorField::aPolarAreaRefusesTheField()
     const test_misuse::Scoped misuse;
     QVERIFY(!area->add<QCPVectorField>());
     QVERIFY(!test_misuse::calls.empty());
+}
+
+void TestVectorField::theLegendFollowsTheKeyArrow()
+{
+    const auto field = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 },
+        std::vector<double> { 1.0, 0.0 }, std::vector<double> { 0.0, 1.0 });
+    QVERIFY(field);
+    mPlot->legend->setVisible(true);
+    const auto repaintsTheLegend = [&](const std::function<void()>& change)
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
+        const bool clean = buffer && !buffer->contentDirty();
+        change();
+        return clean && buffer->contentDirty();
+    };
+    QVERIFY(repaintsTheLegend([&] { field->setKeyArrow(1.0, QStringLiteral("1 m/s")); }));
+    QVERIFY(repaintsTheLegend([&] { mPlot->xAxis->setRange(-2, 4); }));
+    QVERIFY(repaintsTheLegend([&] { field->setUnitsPerPixel(0.1); }));
+    QVERIFY(!repaintsTheLegend([&] { mPlot->xAxis->setRange(-3, 6); })); // the scale is fixed now
 }

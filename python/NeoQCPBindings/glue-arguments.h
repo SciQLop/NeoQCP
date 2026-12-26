@@ -37,6 +37,27 @@ inline std::optional<std::vector<std::vector<double>>> samplesPerKeyOf(PyObject*
     return samples;
 }
 
+// The strings of a sequence of names; a TypeError for anything else, a single string included.
+inline bool namesOf(PyObject* object, QStringList& out)
+{
+    out.clear();
+    Shiboken::AutoDecRef names(PyUnicode_Check(object) ? nullptr : PySequence_Fast(object, ""));
+    const Py_ssize_t count = names.isNull() ? 0 : PySequence_Fast_GET_SIZE(names.object());
+    bool strings = !names.isNull();
+    for (Py_ssize_t i = 0; strings && i < count; ++i) {
+        PyObject* item = PySequence_Fast_GET_ITEM(names.object(), i);
+        Py_ssize_t size = 0;
+        const char* utf8 = PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
+        if (utf8)
+            out.append(QString::fromUtf8(utf8, qsizetype(size)));
+        else
+            strings = false;
+    }
+    if (!strings)
+        PyErr_SetString(PyExc_TypeError, "names must be a sequence of strings");
+    return strings;
+}
+
 // Whether two arrays have the same length; otherwise a ValueError is set and false returned.
 inline bool hasSameLength(const std::vector<double>& first, const std::vector<double>& second)
 {

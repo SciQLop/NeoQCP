@@ -126,6 +126,7 @@ public:
                                          const QCPRange& inKeyRange = QCPRange()) const override;
 
 protected:
+    [[nodiscard]] quint64 dependencyRevision() const override;
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
 

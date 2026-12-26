@@ -141,6 +141,8 @@ private:
     void drawPixelColumns(QCPDrawContext& context, double pixelsPerScale, qsizetype begin, qsizetype end) const;
     void drawRuns(QCPDrawContext& context, qsizetype begin, qsizetype end) const;
     [[nodiscard]] QList<QCPStackedAreasLegendItem*> legendRowsIn(QCPLegend* legend) const;
+    [[nodiscard]] int legendRowCount() const;
+    [[nodiscard]] double alongTheEdge(qsizetype row, QCP::Pixels at) const;
     void removeLegendRows(QCPLegend* legend) const;
     [[nodiscard]] bool validShape(const std::vector<double>& keys,
                                   const std::vector<std::vector<double>>& columns) const;

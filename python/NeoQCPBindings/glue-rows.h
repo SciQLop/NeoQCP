@@ -85,34 +85,31 @@ inline std::optional<NumberColumns> columnCopiesOf(PyObject* values, const char*
     return copiesOf(*columns);
 }
 
-// A list or tuple of category names. False, with no error set, for anything else.
+// A sequence of category names: a list, a tuple, an array. False, with no error set, for anything else.
 inline bool stringListOf(PyObject* object, QStringList& out)
 {
     out.clear();
-    if (!PyList_Check(object) && !PyTuple_Check(object))
+    if (!PySequence_Check(object) || PyUnicode_Check(object))
         return false;
-    const Py_ssize_t size = PySequence_Size(object);
-    if (size <= 0)
-        return false;
-    PyObject* first = PySequence_GetItem(object, 0);
+    const Py_ssize_t count = PySequence_Size(object);
+    PyObject* first = count > 0 ? PySequence_GetItem(object, 0) : nullptr;
     const bool strings = first && PyUnicode_Check(first);
     Py_XDECREF(first);
-    if (!strings)
+    if (!strings) {
+        PyErr_Clear();
         return false;
-    for (Py_ssize_t i = 0; i < size; ++i) {
-        PyObject* item = PySequence_GetItem(object, i);
-        Py_ssize_t size = 0;
-        const char* utf8 = item && PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
-        if (!utf8) {
-            Py_XDECREF(item);
-            if (!PyErr_Occurred())
-                PyErr_SetString(PyExc_TypeError, "category names must be strings");
-            return false;
-        }
-        out.append(QString::fromUtf8(utf8, static_cast<qsizetype>(size)));
-        Py_DECREF(item);
     }
-    return true;
+    return namesOf(object, out);
+}
+
+// One list of samples per key, or a ValueError.
+template <typename Keys, typename Samples>
+bool oneListPerKey(const Keys& keys, const Samples& samples)
+{
+    if (std::ranges::ssize(keys) == std::ranges::ssize(samples))
+        return true;
+    PyErr_SetString(PyExc_ValueError, "violin needs one list of samples per key");
+    return false;
 }
 
 // \a plottable is the plottable or its feed.

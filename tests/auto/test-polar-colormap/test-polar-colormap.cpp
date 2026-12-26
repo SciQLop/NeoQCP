@@ -517,3 +517,52 @@ void TestPolarColorMap::hitTestNeedsADrawnCellInsideDisc()
     QVERIFY(mMap->hitTest(QCP::Pixels { drawn.x(), drawn.y() }, &details).has_value());
     QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
 }
+
+void TestPolarColorMap::aMapOfPartOfTheTurnShowsEveryCell()
+{
+    std::vector<double> angles, values;
+    for (int i = 0; i < 18; ++i)
+    {
+        angles.push_back(180.0 + 10.0 * i);
+        values.insert(values.end(), { double(i), double(i) });
+    }
+    const auto map = mArea->colorMap(angles, std::vector<double> { 0.25, 0.75 }, values,
+                                     { .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    const auto hit = [&](double angle)
+    {
+        const QPointF pixel = mArea->angularAxis()->coordToPixel(angle, 0.5);
+        return mMap->hitTest(QCP::Pixels { pixel.x(), pixel.y() }, nullptr).has_value();
+    };
+    QVERIFY(hit(200));
+    QVERIFY(hit(300));
+    QVERIFY(!hit(90));
+    QVERIFY(sameColour(pixelAt(*mPlot, pixelFor(*mArea, 300, 0.5)), colourOf(*mMap, 12)));
+}
+
+void TestPolarColorMap::newDataIsAnnouncedOnceItIsThere()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.25, 0.75 },
+        std::vector<double> { 0, 1, 2, 3, 4, 5, 6, 7 });
+    QVERIFY(map);
+    mMap = map.get();
+    mPlot->replot(); // its job runs from here
+    const std::shared_ptr<QCPDataSource2D> newer
+        = std::make_shared<QCPSoADataSource2D<QVector<double>, QVector<double>, QVector<double>>>(
+            QVector<double> { 0, 90, 180, 270 }, QVector<double> { 0.25, 0.75 },
+            QVector<double> { 7, 6, 5, 4, 3, 2, 1, 0 });
+    mMap->setDataSource(newer);
+    int early = 0, announced = 0;
+    connect(mMap, &QCPPlottable::dataCommitted, this,
+            [&]
+            {
+                ++announced;
+                early += mMap->pipeline().result() == nullptr;
+            });
+    settle(*mPlot, mMap);
+    QCOMPARE(announced, 1);
+    QCOMPARE(early, 0);
+}

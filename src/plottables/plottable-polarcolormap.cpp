@@ -34,28 +34,19 @@ struct AxisIndex
     qsizetype count = 0;
     std::vector<double> bounds;
     std::vector<qsizetype> rows; //!< source row of each cell when some rows are skipped
-    bool periodic = false;
-    double period = 0;
+    bool periodic = false; //!< the cells cover the whole turn
+    double period = 0; //!< of an angle, 0 for a radius
 
     [[nodiscard]] bool lookup(double value, qsizetype& index) const
     {
         if (count <= 0 || bounds.size() < std::size_t(count) + 1)
             return false;
-        if (periodic)
+        if (period > 0.0) // the turn the cells are written in
         {
-            if (!(period > 0.0))
-                return false;
-            double offset = std::fmod(value - bounds.front(), period);
-            if (offset < 0.0)
-                offset += period;
-            const double wrapped = bounds.front() + offset;
-            const auto it = std::upper_bound(bounds.begin(), bounds.end(), wrapped);
-            qsizetype found = static_cast<qsizetype>(it - bounds.begin()) - 1;
-            found = std::clamp<qsizetype>(found, 0, count - 1);
-            index = found;
-            return true;
+            const double offset = std::fmod(value - bounds.front(), period);
+            value = bounds.front() + (offset < 0.0 ? offset + period : offset);
         }
-        if (value < bounds.front() || value > bounds.back())
+        if (!periodic && !(value >= bounds.front() && value <= bounds.back()))
             return false;
         const auto it = std::upper_bound(bounds.begin(), bounds.end(), value);
         qsizetype found = static_cast<qsizetype>(it - bounds.begin()) - 1;
@@ -77,11 +68,11 @@ AxisIndex angularIndex(const QCPDataSource2D& source, double turn)
     if (count <= 0 || !(turn > 0.0))
         return index;
     index.count = count;
+    index.period = turn;
     if (count == 1)
     {
         const double centre = source.xAt(0);
         index.periodic = true;
-        index.period = turn;
         index.bounds = { centre - turn * 0.5, centre + turn * 0.5 };
         return index;
     }
@@ -96,7 +87,6 @@ AxisIndex angularIndex(const QCPDataSource2D& source, double turn)
     index.bounds.reserve(static_cast<std::size_t>(count + 1));
     if (index.periodic)
     {
-        index.period = turn;
         const double first = (centres.back() + (centres.front() - turn)) * 0.5;
         index.bounds.push_back(first);
         for (qsizetype i = 1; i < count; ++i)
@@ -220,7 +210,8 @@ void QCPPolarColorMap::setDataSource(std::shared_ptr<QCPDataSource2D> source)
     mPipeline.setSource(mDataSource);
     if (!alive)
         return;
-    mDataGeneration = mPipeline.currentGeneration();
+    mPipeline.supersedeEarlierJobs(); // a job on the old data announces nothing about the new
+    mDataGeneration = mPipeline.currentGeneration() + 1; // the drawing asks for it
     mDataAnnounced = false;
 }
 

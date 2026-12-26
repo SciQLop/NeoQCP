@@ -446,9 +446,10 @@ void QCPContourOverlay::update(const QCPColorMapData* grid, QCPDrawContext& cont
     mLastLabels.clear();
     QVector<PlacedLabel> placed;
     if (mLabelsEnabled && keyAxis->axisRectRaw() && !mDrawn->lines.isEmpty())
+    {
+        context.noteTransformDependency(); // also without a label: there may be room after a zoom
         placed = placeLabels(grid, *mDrawn, keyAxis, valueAxis);
-    if (!placed.isEmpty())
-        context.noteTransformDependency();
+    }
     recordLines(context, grid, *mDrawn, keyAxis->scale(), valueAxis->scale(), placed);
     recordLabels(context, placed);
 }
@@ -550,19 +551,13 @@ void QCPContourOverlay::recordLines(QCPDrawContext& context, const QCPColorMapDa
                         remaining.append(piece);
                         continue;
                     }
+                    // A piece wholly under the label leaves nothing.
+                    cut = true;
                     const QPointF delta = piece.b - piece.a;
                     if (tMin > 1e-9)
-                    {
                         remaining.append({ piece.a, piece.a + delta * tMin });
-                        cut = true;
-                    }
                     if (tMax < 1.0 - 1e-9)
-                    {
                         remaining.append({ piece.a + delta * tMax, piece.b });
-                        cut = true;
-                    }
-                    if (tMin <= 1e-9 && tMax >= 1.0 - 1e-9)
-                        remaining.append(piece);
                 }
                 pieces = remaining;
             }

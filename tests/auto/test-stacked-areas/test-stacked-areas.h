@@ -32,6 +32,9 @@ private slots:
     void valueAtReturnsTheColumnsOwnValue();
     void aPanKeepsTheDenseRecording();
     void aNewWindowPutsTheSameRowsTogether();
+    void areasWithoutDataKeepTheirLegendRow();
+    void aClickFollowsTheEdgeOnALogAxis();
+    void pixelColumnsAreOnePixelOnEveryLogBase();
 
 private:
     QCustomPlot* mPlot = nullptr;

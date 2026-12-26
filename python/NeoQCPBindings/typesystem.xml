@@ -2008,7 +2008,7 @@
         <add-function signature="setCategories(PyObject@names@)" return-type="void">
             <inject-code class="target" position="beginning">
                 QStringList names;
-                if (!stringListOf(%1, names))
+                if (!namesOf(%1, names))
                     return nullptr;
                 %CPPSELF->setCategories(names);
             </inject-code>
@@ -2244,6 +2244,9 @@
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="commitPendingData()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="prepareExport()">
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="retireParts()">
@@ -3508,14 +3511,12 @@
                 QStringList names;
                 QCPViolin* violin = nullptr;
                 if (stringListOf(%1, names)) {
-                    if (std::ranges::distance(samples-&gt;begin(), samples-&gt;end()) != names.size()) {
-                        PyErr_SetString(PyExc_ValueError, "violin needs one list of samples per key");
+                    if (!oneListPerKey(names, *samples))
                         return nullptr;
-                    }
                     violin = %CPPSELF->violin(names, *samples, options).get();
                 } else {
                     const auto keys = doublesOf(%1, "keys");
-                    if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
+                    if (!keys || !oneListPerKey(*keys, *samples))
                         return nullptr;
                     violin = %CPPSELF->violin(*keys, *samples, options).get();
                 }
@@ -4219,7 +4220,7 @@
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
-                if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
                     return nullptr;
                 %CPPSELF-&gt;setData(*keys, *samples);
             </inject-code>
@@ -4228,7 +4229,7 @@
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
-                if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
                     return nullptr;
                 %CPPSELF-&gt;addData(*keys, *samples);
             </inject-code>
@@ -4455,7 +4456,7 @@
         <add-function signature="setNames(PyObject@names@)" return-type="void">
             <inject-code class="target" position="beginning">
                 QStringList names;
-                if (!stringListOf(%1, names) &amp;&amp; !labelsOf(%1, names))
+                if (!namesOf(%1, names))
                     return nullptr;
                 %CPPSELF->setNames(names);
             </inject-code>
@@ -5582,7 +5583,7 @@
         <add-function signature="setCategories(PyObject@names@)" return-type="void">
             <inject-code class="target" position="beginning">
                 QStringList names;
-                if (!stringListOf(%1, names))
+                if (!namesOf(%1, names))
                     return nullptr;
                 %CPPSELF->setCategories(names);
             </inject-code>
@@ -5832,7 +5833,7 @@
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
-                if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
                     return nullptr;
                 %CPPSELF-&gt;setData(*keys, *samples);
             </inject-code>
@@ -5841,7 +5842,7 @@
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
-                if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
                     return nullptr;
                 %CPPSELF-&gt;addData(*keys, *samples);
             </inject-code>

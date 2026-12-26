@@ -494,3 +494,11 @@ void TestViolin::rowsWithAndWithoutSamplesShareAKey()
     for (qsizetype i = 0; i < 2; ++i)
         QCOMPARE(mViolin->densityAt(i), mViolin->at(i).minimum == 1.0 ? first : std::vector<double> { });
 }
+
+void TestViolin::aSlotMayDeleteTheViolinThatTakesData()
+{
+    const QPointer<QCPViolin> violin = violinSample(mPlot->axisRect()).get();
+    connect(violin, &QCPPlottable::dataCommitted, this, [&] { delete violin.data(); });
+    violin->setData(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { { 1, 2, 3 } });
+    QVERIFY(!violin);
+}

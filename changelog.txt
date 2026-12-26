@@ -61,8 +61,8 @@ are text commands on the longest straight part of each contour piece visible in 
 upside down, and the line is cut under them.
 
 Hexagonal bins. QCPHexbin bins scattered (x, y) samples into hexagons on a pipeline: `columns`
-span the key extent of the data, hexagon height follows the rect's pixel ratio to the axes'
-full-data ranges, and the bins stay fixed in data coordinates afterwards (regular in axis space on
+span the key extent of the data, the hexagons are regular in the rect they are first drawn in when
+the axes show all the data, and the bins stay fixed in data coordinates afterwards (regular in axis space on
 log axes). Colour is the count or the mean of an optional third column through the rect's colour
 scale; rect->hexbin() makes one in a call.
 

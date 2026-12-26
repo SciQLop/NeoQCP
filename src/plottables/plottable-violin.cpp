@@ -190,6 +190,7 @@ void QCPViolin::rowsChanged()
 
 void QCPViolin::setData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey)
 {
+    const QCPEmissionScope scope; // a slot may delete the violin
     std::optional<std::vector<Body>> bodies = bodiesOf(keys, samplesPerKey);
     if (!bodies)
         return;
@@ -210,6 +211,7 @@ void QCPViolin::setData(const QVector<double>& keys,
 
 void QCPViolin::addData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey)
 {
+    const QCPEmissionScope scope; // a slot may delete the violin
     std::optional<std::vector<Body>> bodies = bodiesOf(keys, samplesPerKey);
     if (!bodies)
         return;

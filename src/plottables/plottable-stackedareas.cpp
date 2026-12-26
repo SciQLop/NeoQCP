@@ -78,11 +78,6 @@ void bandsAt(const QCPDataSource& source, qsizetype row, QCPStackedAreas::Baseli
     }
 }
 
-Band interpolate(const Band& a, const Band& b, double t)
-{
-    return { a.low + (b.low - a.low) * t, a.high + (b.high - a.high) * t };
-}
-
 bool inDomain(QCP::SignDomain domain, double value)
 {
     return domain == QCP::sdBoth || (domain == QCP::sdNegative ? value < 0 : value > 0);
@@ -464,6 +459,17 @@ qsizetype QCPStackedAreas::findEnd(double sortKey, bool expandedRange) const
     return mSource ? mSource->findEnd(sortKey, expandedRange) : 0;
 }
 
+// How far \a at is from \a row to the next one. The edges are straight on the screen, whatever the scale.
+double QCPStackedAreas::alongTheEdge(qsizetype row, QCP::Pixels at) const
+{
+    const QCPAxis& axis = *keyAxisRaw();
+    const double from = axis.coordToPixel(keyAt(row));
+    const double to = axis.coordToPixel(keyAt(std::min(row + 1, rowCount() - 1)));
+    const double pixel = axis.orientation() == Qt::Horizontal ? at.x : at.y;
+    const double t = (pixel - from) / (to - from);
+    return std::isfinite(t) ? std::clamp(t, 0.0, 1.0) : 0.0;
+}
+
 std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details) const
 {
     if (!mSource || rowCount() == 0 || columnCount() <= 0 || !keyAxisRaw() || !valueAxisRaw())
@@ -487,14 +493,11 @@ std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details
         else
         {
             row = std::max<qsizetype>(0, upper - 1);
-            const double k0 = keyAt(row), k1 = keyAt(std::min(row + 1, count - 1));
-            t = k1 > k0 ? std::clamp((key - k0) / (k1 - k0), 0.0, 1.0) : 0.0;
+            t = alongTheEdge(row, at);
         }
     }
     const double rowKey = keyAt(row);
-    const double keyPixel = keyAxisRaw()->orientation() == Qt::Horizontal
-        ? coordsToPixels(rowKey, value).x()
-        : coordsToPixels(rowKey, value).y();
+    const double keyPixel = keyAxisRaw()->coordToPixel(rowKey);
     const double clickKeyPixel = keyAxisRaw()->orientation() == Qt::Horizontal ? pixel.x() : pixel.y();
     if (row == 0 && key < rowKey && std::abs(clickKeyPixel - keyPixel) > tol)
         return std::nullopt;
@@ -504,13 +507,16 @@ std::optional<double> QCPStackedAreas::hitTest(QCP::Pixels at, QVariant* details
     bandsAt(*mSource, row, mBaseline, a);
     bandsAt(*mSource, std::min(row + 1, count - 1), mBaseline, b);
     const double valuePixel = valueAxisRaw()->coordToPixel(value);
+    const auto edgePixel = [&](double edge)
+    { return valueAxisRaw()->coordToPixel(qcp::fill::fillValue(*valueAxisRaw(), edge)); };
     double bestGap = std::numeric_limits<double>::infinity();
     int bestColumn = -1;
     for (int c = 0; c < columnCount(); ++c)
     {
-        const Band band = interpolate(a[static_cast<std::size_t>(c)], b[static_cast<std::size_t>(c)], t);
-        const double p1 = valueAxisRaw()->coordToPixel(band.low);
-        const double p2 = valueAxisRaw()->coordToPixel(band.high);
+        const Band& from = a[static_cast<std::size_t>(c)];
+        const Band& to = b[static_cast<std::size_t>(c)];
+        const double p1 = std::lerp(edgePixel(from.low), edgePixel(to.low), t);
+        const double p2 = std::lerp(edgePixel(from.high), edgePixel(to.high), t);
         const double low = std::min(p1, p2), high = std::max(p1, p2);
         const double gap = valuePixel < low ? low - valuePixel : valuePixel > high ? valuePixel - high : 0.0;
         if (gap < bestGap)
@@ -638,6 +644,7 @@ void QCPStackedAreas::drawPixelColumns(QCPDrawContext& context, double pixelsPer
     constexpr double kInfinity = std::numeric_limits<double>::infinity();
     const QCPDataSource& source = *mSource;
     const qcp::fill::StepSpace space(keyAxisRaw());
+    pixelsPerScale *= space.scaleUnits();
     const std::size_t columns = std::size_t(columnCount());
     std::vector<Edges> edges(columns);
     Bands joined(columns, Band { kInfinity, -kInfinity });
@@ -789,6 +796,13 @@ void QCPStackedAreas::removeLegendRows(QCPLegend* legend) const
         legend->removeItem(QCPHandle<QCPLegendItem>(item));
 }
 
+// Without data the areas have one row, as every plottable without data has: the legend then knows
+// that they belong to it when the columns come.
+int QCPStackedAreas::legendRowCount() const
+{
+    return std::max(1, columnCount());
+}
+
 void QCPStackedAreas::doAddToLegend(QCPLegend* legend)
 {
     QCP_CHECK_OR_RETURN(legendAllowed(), "the stacked areas are grouped or do not want a legend row");
@@ -796,7 +810,7 @@ void QCPStackedAreas::doAddToLegend(QCPLegend* legend)
                         "the legend isn't in the same QCustomPlot as these areas");
     if (!legendRowsIn(legend).isEmpty())
         return;
-    for (int column = 0; column < columnCount(); ++column)
+    for (int column = 0; column < legendRowCount(); ++column)
         legend->addItem(std::make_unique<QCPStackedAreasLegendItem>(legend, const_cast<QCPStackedAreas*>(this),
                                                                     column));
 }
@@ -812,7 +826,7 @@ void QCPStackedAreas::refreshLegendRows()
     for (QCPLegend* legend : legendsRaw())
     {
         const qsizetype rows = legendRowsIn(legend).size();
-        if (rows == 0 || rows == columnCount() || qcp::detail::goingAway(legend))
+        if (rows == 0 || rows == legendRowCount() || qcp::detail::goingAway(legend))
             continue;
         removeLegendRows(legend);
         doAddToLegend(legend);

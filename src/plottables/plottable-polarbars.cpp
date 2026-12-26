@@ -247,6 +247,13 @@ QCPRange QCPPolarBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
     return foundRange ? QCPRange(lower, upper) : QCPRange();
 }
 
+quint64 QCPPolarBars::dependencyRevision() const
+{
+    double lower = 0, span = 0; // what a full ring is, and where its points lie
+    const bool known = system() && angularGeometry(system(), lower, span);
+    return qHashMulti(QCPPlottable1D<QCPPolarBarsData>::dependencyRevision(), known, lower, span);
+}
+
 void QCPPolarBars::draw(QCPDrawContext& context) const
 {
     if (!hasRows() || !system())

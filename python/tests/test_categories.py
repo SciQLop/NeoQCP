@@ -67,3 +67,23 @@ def test_unknown_names_are_appended(rect):
     assert rect.xAxis().categories() == ["apple", "pear", "fig"]
     assert bars.at(0).key == 2.0
     assert bars.at(1).key == 1.0
+
+
+@pytest.mark.parametrize("names", [[], (), np.array([], dtype=str)])
+def test_categories_can_be_emptied(rect, names):
+    rect.xAxis().setCategories(["a"])
+    rect.xAxis().setCategories(names)
+    assert rect.xAxis().categories() == []
+
+
+def test_categories_take_an_array_of_strings(rect):
+    names = np.array(["a", "b"])
+    rect.xAxis().setCategories(names)
+    assert rect.xAxis().categories() == ["a", "b"]
+    assert rect.bar(names, [1.0, 2.0]).at(1).key == 1.0
+
+
+@pytest.mark.parametrize("names", [[1, 2], ["a", 2], 3, "ab"])
+def test_categories_must_be_strings(rect, names):
+    with pytest.raises(TypeError):
+        rect.xAxis().setCategories(names)

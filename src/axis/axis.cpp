@@ -1612,7 +1612,7 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
 */
 QStringList QCPAxis::categories() const
 {
-    const auto categoryTicker = qSharedPointerCast<QCPAxisTickerCategory>(ticker());
+    const auto categoryTicker = qSharedPointerDynamicCast<QCPAxisTickerCategory>(ticker());
     return categoryTicker ? categoryTicker->categories() : QStringList { };
 }
 
@@ -1625,7 +1625,7 @@ void QCPAxis::setCategories(const QStringList& names)
 
 qsizetype QCPAxis::categoryIndex(const QString& name) const
 {
-    const auto categoryTicker = qSharedPointerCast<QCPAxisTickerCategory>(ticker());
+    const auto categoryTicker = qSharedPointerDynamicCast<QCPAxisTickerCategory>(ticker());
     return categoryTicker ? categoryTicker->categoryIndex(name) : -1;
 }
 

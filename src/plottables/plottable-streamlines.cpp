@@ -62,9 +62,10 @@ public:
     [[nodiscard]] double xMax() const { return xMin() + xExtent(); }
     [[nodiscard]] double yMax() const { return yMin() + yExtent(); }
 
+    //! Of a usable() field.
     [[nodiscard]] bool sample(double x, double y, double& fu, double& fv) const
     {
-        if (!usable() || x < xMin() || x > xMax() || y < yMin() || y > yMax())
+        if (x < xMin() || x > xMax() || y < yMin() || y > yMax())
             return false;
         const qsizetype ix = indexOf(mXs, x);
         const qsizetype iy = indexOf(mYs, y);

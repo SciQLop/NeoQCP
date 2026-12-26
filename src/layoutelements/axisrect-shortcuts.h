@@ -223,8 +223,6 @@ inline std::vector<double> categoryKeys(QCPAxis* axis, const QStringList& names)
     const bool hadCategories
         = !qSharedPointerDynamicCast<QCPAxisTickerCategory>(axis->ticker()).isNull();
     bool grown = !hadCategories;
-    if (!hadCategories)
-        categories = names;
     for (const QString& name : names)
         if (!categories.contains(name))
         {

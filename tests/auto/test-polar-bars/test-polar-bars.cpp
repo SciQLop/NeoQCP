@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <vector>
 
 namespace
@@ -361,4 +362,20 @@ void TestPolarBars::ringOutlineDrawsNoSeam()
             if (isRed(pixelAt(*mPlot, outer + QPointF(dx, dy))))
                 sawOutline = true;
     QVERIFY(sawOutline);
+}
+
+void TestPolarBars::theAngularRangeSaysWhatAFullRingIs()
+{
+    mArea->angularAxis()->setRange(0, 2.0 * M_PI);
+    const auto bars = mArea->bar(std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+                                 { .width = 30.0, .base = 0.4 });
+    QVERIFY(bars);
+    mPlot->replot();
+    QVERIFY(recordedPolygons(bars->mCore).at(0).size() > 200); // a ring
+    mArea->angularAxis()->setRange(0, 360);
+    mPlot->replot();
+    const auto polygons = recordedPolygons(bars->mCore);
+    QCOMPARE(polygons.size(), std::size_t(1));
+    const auto [low, high] = std::ranges::minmax(polygons[0] | std::views::transform(&QPointF::x));
+    QCOMPARE(high - low, 30.0);
 }

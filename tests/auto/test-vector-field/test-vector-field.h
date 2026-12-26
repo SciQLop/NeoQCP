@@ -41,6 +41,7 @@ private slots:
     void arrowsKeepTheirLengthOverALogPan();
     void aNegativeLogAxisPlacesItsArrows();
     void aPolarAreaRefusesTheField();
+    void theLegendFollowsTheKeyArrow();
 
 private:
     QCustomPlot* mPlot = nullptr;

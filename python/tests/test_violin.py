@@ -85,3 +85,10 @@ def test_violin_legend_row(rect):
     rows = [legend.item(i) for i in range(legend.itemCount())
             if isinstance(legend.item(i), NeoQCP.QCPPlottableLegendItem)]
     assert any(row.plottable() == violin for row in rows)
+
+
+def test_violin_data_calls_need_one_list_per_key(rect):
+    violin = rect.violin([0.0], [[1.0, 2.0, 3.0]])
+    for call in (rect.violin, violin.setData, violin.addData, violin.feed().setData):
+        with pytest.raises(ValueError):
+            call([1.0, 2.0], [[1.0, 2.0, 3.0]])

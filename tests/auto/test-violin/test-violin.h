@@ -39,6 +39,7 @@ private slots:
     void addedRowsKeepTheOtherDensities();
     void removedKeysTakeTheirSamplesAlong();
     void rowsWithAndWithoutSamplesShareAKey();
+    void aSlotMayDeleteTheViolinThatTakesData();
 
 private:
     QCustomPlot* mPlot = nullptr;

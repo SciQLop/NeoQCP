@@ -66,14 +66,10 @@ QCPHexbin::QCPHexbin() : QCPColorMapped(true), mPipeline(nullptr, this), mRender
     connect(&mPipeline, &QCPHexbinPipeline::finished, this,
             [this](uint64_t generation)
             {
-                if (mAutoRescale)
-                {
-                    mAutoRescale = false;
-                    QCPColorMapped::rescaleDataRange(false);
-                }
+                const QCPEmissionScope scope; // a slot may delete the hexbin
+                fitRequestedRange();
                 mRenderer.invalidateMapImage();
                 update();
-                const QCPEmissionScope scope;
                 qcpEmit(this, mParentPlot, &QCPHexbin::histogramReady);
                 if (generation >= mDataGeneration && !mDataAnnounced)
                 {
@@ -155,6 +151,7 @@ void QCPHexbin::setDataSource(std::shared_ptr<QCPDataSource> source)
         return;
     mDataGeneration = mPipeline.currentGeneration();
     mDataAnnounced = false;
+    mShapeSettled = false;
 }
 
 QCPDataSourceOps<QCPHexbin, const QCPDataSource> QCPHexbin::dataSource() const
@@ -451,7 +448,7 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
 void QCPHexbin::installTransform()
 {
     const Layout layout = captureLayout();
-    mLastLayoutValid = layout.valid;
+    mBinnedLayout = layout;
     mPipeline.setTransform(TransformKind::ViewportIndependent,
         [layout](const QCPDataSource& source, const ViewportParams&, std::any&)
             -> std::shared_ptr<QCPHexbinGrid> { return QCPHexbin::binHexagons(source, layout); });
@@ -512,13 +509,55 @@ QCPRange QCPHexbin::colorDataBounds(bool& found) const
 
 void QCPHexbin::rescaleDataRange(bool recalc)
 {
-    if (!mPipeline.result() || mPipeline.isBusy())
-    {
-        mAutoRescale = true;
+    mRangeToReplace = dataRange();
+    if (mPipeline.result() && !mPipeline.isBusy())
+        fitRequestedRange();
+}
+
+// The range asked for before the bins were there. One set meanwhile stays. The request holds until the
+// hexagons have their shape, since that counts again.
+void QCPHexbin::fitRequestedRange()
+{
+    if (!mRangeToReplace)
         return;
-    }
-    mAutoRescale = false;
-    QCPColorMapped::rescaleDataRange(recalc);
+    const bool untouched = *mRangeToReplace == dataRange();
+    mRangeToReplace.reset();
+    if (!untouched)
+        return;
+    QCPColorMapped::rescaleDataRange();
+    if (!mShapeSettled)
+        mRangeToReplace = dataRange();
+}
+
+bool QCPHexbin::hasTheShapeOf(const Layout& layout) const
+{
+    return mBinnedLayout.valid && mBinnedLayout.keyPixels == layout.keyPixels
+        && mBinnedLayout.valuePixels == layout.valuePixels;
+}
+
+// Hexagons are regular in the rect they are first drawn in. Data often come before the plot is shown,
+// when its rect has another size or none, so the first drawing bins again where the size differs.
+void QCPHexbin::settleShape()
+{
+    const Layout layout = captureLayout();
+    if (mShapeSettled || !layout.valid)
+        return;
+    mShapeSettled = true;
+    if (!hasTheShapeOf(layout))
+        refreshBinning();
+    else if (!mPipeline.isBusy())
+        mRangeToReplace.reset();
+}
+
+// Binning emits busyChanged at once, and nothing may emit during a paint.
+void QCPHexbin::queueSettleShape()
+{
+    if (std::exchange(mSettleQueued, true))
+        return;
+    QMetaObject::invokeMethod(this, [this] {
+        mSettleQueued = false;
+        settleShape();
+    }, Qt::QueuedConnection);
 }
 
 void QCPHexbin::colorMappingChanged()
@@ -638,30 +677,29 @@ bool QCPHexbin::canProduceContent() const
         && (mPipeline.result() != nullptr || mPipeline.isBusy());
 }
 
-bool QCPHexbin::binForExport()
+// An export runs no event loop: a job's bins would come too late. The screen keeps its own shape.
+bool QCPHexbin::prepareExport()
 {
-    if (mPipeline.result() && !mPipeline.isBusy())
-        return true;
+    const Layout layout = captureLayout();
+    if (!mDataSource || !layout.valid)
+        return false;
+    const bool reshape = !mShapeSettled && !hasTheShapeOf(layout);
+    if (mPipeline.result() && !mPipeline.isBusy() && !reshape)
+        return false;
+    if (reshape)
+        installTransform();
     if (!mPipeline.runSynchronously(ViewportParams {}))
-        return mPipeline.result() != nullptr;
+        return false;
     mPipeline.supersedeEarlierJobs();
-    if (mAutoRescale)
-    {
-        mAutoRescale = false;
-        QCPColorMapped::rescaleDataRange(false);
-    }
+    const QCPEmissionScope scope;
+    fitRequestedRange();
+    update();
     if (!mDataAnnounced)
     {
         mDataAnnounced = true;
-        const uint64_t generation = mDataGeneration;
-        QMetaObject::invokeMethod(this, [this, generation] {
-            if (mDataAnnounced && mDataGeneration == generation)
-            {
-                const QCPEmissionScope scope;
-                emitDataCommitted();
-            }
-        }, Qt::QueuedConnection);
+        emitDataCommitted();
     }
+    updateEffectiveBusy();
     return true;
 }
 
@@ -669,23 +707,16 @@ void QCPHexbin::draw(QCPDrawContext& context) const
 {
     if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource)
         return;
-    auto* self = const_cast<QCPHexbin*>(this);
-    if (!self->mLastLayoutValid)
+    if (!mShapeSettled && !context.exporting())
     {
-        const Layout layout = self->captureLayout();
-        if (layout.valid)
-        {
-            self->mLastLayoutValid = true;
-            self->refreshBinning();
-            if (!context.exporting())
-                return;
-        }
-        else
+        context.noteTransformDependency(); // drawn again when the rect gets its size
+        const Layout layout = captureLayout();
+        if (!layout.valid)
+            return;
+        const_cast<QCPHexbin*>(this)->queueSettleShape();
+        if (!hasTheShapeOf(layout))
             return;
     }
-    if (context.exporting() && (!mPipeline.result() || mPipeline.isBusy())
-        && !self->binForExport())
-        return;
     const QCPHexbinGrid* grid = mPipeline.result();
     if (!grid)
         return;

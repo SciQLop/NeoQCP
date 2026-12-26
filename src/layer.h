@@ -318,6 +318,7 @@ private:
     friend class TestHistogramPlottable;
     friend class TestPipeline;
     friend class TestRepaint;
+    friend class TestVectorField;
     friend class QCPDrawnCore;
 };
 

@@ -20,3 +20,19 @@ What follows was decided while the code was written and reviewed.
 9. **Thinned category names are tested as they are drawn.** The step counts from the category's own number, so a pan keeps the names
    it shows.
 10. **The polar area owns its colour scale through the class the axis rect uses** (`QCPColorScaleHost`).
+11. **Hexagons take their shape at the first drawing.** Data often come before the plot is shown, when its rect has another size. The
+    colour range asked for with the data is fitted again with the final bins. A range set by hand meanwhile stays.
+12. **An export computes before it paints.** `QCPPlottable::prepareExport()` runs after the layout. What it changes, such as the
+    numbers beside a colour scale, is laid out once more. Before, the hexagons changed the colour range in the middle of the painting.
+13. **Stacked areas without data have one legend row**, as every plottable without data has. The rows follow the columns from there.
+14. **Bubbles join the colour scale when a row has a colour value**, as a line does. Plain bubbles show no colour bar.
+15. **The key arrow in the legend is as long as an arrow of the plot.** With an automatic scale the legend is painted again when a
+    zoom changes that scale.
+16. **A row of `violin()` without its list of samples is a `ValueError`** in Python, in every call that takes samples.
+
+## Reviews
+
+- The design had one critique by another model before the code.
+- The first code had two reviews by other models (11 findings, all fixed). Several types were rewritten after them.
+- The rewritten code had a full review by a third reader: 19 findings, all right, all fixed with a test each. The most serious: names on a
+  fresh axis read past an object, `stack()` had no legend rows, and the line of a contour ran through its label.

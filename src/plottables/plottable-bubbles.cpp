@@ -267,6 +267,12 @@ QCPRange QCPBubbles::getValueRange(bool& foundRange, QCP::SignDomain inSignDomai
 void QCPBubbles::rowsChanged()
 {
     mAutoSizeValid = false;
+    mHasColors = std::ranges::any_of(currentRows(), [](const QCPBubblesData& row)
+                                     { return std::isfinite(row.color); });
+    if (!mHasColors)
+        leaveRectScale(); // plain bubbles show no colour bar
+    else if (!namedColorScale())
+        followKeyAxisRectScale();
     markLegendRows();
 }
 

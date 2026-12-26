@@ -23,6 +23,8 @@ private slots:
     void colorMapOptionsCarryContours();
     void rectContourDrawsLinesWithoutColours();
     void contoursOnNegativeLogRanges();
+    void shortSegmentsUnderALabelAreNotDrawn();
+    void histogramLabelsAppearAfterAZoom();
 
 private:
     QCPColorMap* mapWithData(const QVector<double>& x, const QVector<double>& y,

@@ -419,3 +419,55 @@ void TestContourLabels::contoursOnNegativeLogRanges()
                 }
     QVERIFY(points > 0);
 }
+
+void TestContourLabels::shortSegmentsUnderALabelAreNotDrawn()
+{
+    QVector<double> x, y, z;
+    for (int i = 0; i <= 200; ++i)
+        x << i / 50.0;
+    y = x;
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z << y[vi];
+    QCPColorMap* map = mapWithData(x, y, z);
+    map->setContourLevels({ 2.5 });
+    map->setContourLabelEnabled(true);
+    mPlot->replot();
+    QCOMPARE(map->lastContourLabels().size(), 1);
+    const QPointF label = map->lastContourLabels().first().position;
+    int points = 0;
+    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            for (const QPointF& point : *line->points)
+            {
+                if (!std::isfinite(point.x()))
+                    continue;
+                ++points;
+                QVERIFY(std::abs(mPlot->xAxis->coordToPixel(point.x()) - label.x()) > 6.0);
+            }
+    QVERIFY(points > 100);
+}
+
+void TestContourLabels::histogramLabelsAppearAfterAZoom()
+{
+    QVector<double> keys, values;
+    for (int i = 0; i < 4000; ++i)
+    {
+        const double angle = 0.1 * i, radius = 40.0 * std::sqrt((i % 97) / 97.0);
+        keys << 150.0 + radius * std::cos(angle);
+        values << 150.0 + radius * std::sin(angle);
+    }
+    auto* histogram = mPlot->add<QCPHistogram2D>().get();
+    histogram->setData(keys, values);
+    histogram->setContourLevels({ 1.0 });
+    histogram->setContourLabelEnabled(true);
+    QTRY_VERIFY(!histogram->pipeline().isBusy());
+    mPlot->xAxis->setRange(0, 1);
+    mPlot->yAxis->setRange(0, 1);
+    mPlot->replot();
+    QVERIFY(histogram->lastContourLabels().isEmpty());
+    mPlot->xAxis->setRange(100, 200);
+    mPlot->yAxis->setRange(100, 200);
+    mPlot->replot();
+    QVERIFY(!histogram->lastContourLabels().isEmpty());
+}

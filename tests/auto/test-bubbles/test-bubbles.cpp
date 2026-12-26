@@ -433,3 +433,21 @@ void TestBubbles::bubbleBesideALogViewIsDrawn()
         QCOMPARE(discs, 1);
     }
 }
+
+void TestBubbles::onlyColouredBubblesShowAColourBar()
+{
+    const auto bubbles = mPlot->axisRect()->bubbles(std::vector<double> { 0, 1 }, std::vector<double> { 1, 2 },
+                                                    std::vector<double> { 1, 4 });
+    QVERIFY(bubbles);
+    mPlot->replot();
+    QVERIFY(!bubbles->colorScale());
+    const QCPColorScale* bar = mPlot->axisRect()->colorScale().get();
+    QVERIFY(!bar || !bar->visible());
+    bubbles->setData(QVector<double> { 0, 1 }, QVector<double> { 1, 2 }, QVector<double> { 1, 4 },
+                     QVector<double> { 5, 6 });
+    mPlot->replot();
+    QVERIFY(bubbles->colorScale());
+    QVERIFY(bubbles->colorScale()->visible());
+    bubbles->setData(QVector<double> { 0, 1 }, QVector<double> { 1, 2 }, QVector<double> { 1, 4 });
+    QVERIFY(!bubbles->colorScale());
+}

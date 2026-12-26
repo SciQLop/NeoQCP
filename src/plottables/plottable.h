@@ -372,6 +372,10 @@ public:
     [[nodiscard]] virtual bool hasPendingData() const { return false; }
     [[nodiscard]] virtual bool commitPendingData() { return false; }
 
+    //! An export has laid the plot out and paints next, without an event loop: compute here what a
+    //! job would bring too late. True when the plot has to be laid out again for what it changed.
+    [[nodiscard]] virtual bool prepareExport() { return false; }
+
     // per-plottable overrides (std::optional -- nullopt falls through to theme)
     void setBusyIndicatorSymbol(const QString& symbol);
     void resetBusyIndicatorSymbol();
