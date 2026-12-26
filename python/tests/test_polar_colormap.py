@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from NeoQCP import QCPPolarArea, QCPPolarColorMap, QCustomPlot
+from test_data_feed import in_a_thread, run_queued_calls
 
 
 def polar_area(plot):
@@ -45,3 +46,19 @@ def test_color_map_bad_grid_raises(qapp):
     area = polar_area(plot)
     with pytest.raises(ValueError):
         area.colorMap([0.0, 90.0], [0.25, 0.75], [1.0, 2.0, 3.0])
+
+
+def test_color_map_feed_sends_a_grid_from_a_thread(qapp):
+    plot = QCustomPlot()
+    area = polar_area(plot)
+    heat = area.colorMap([0.0, 180.0], [0.5], [1.0, 2.0])
+    feed = heat.feed()
+    assert feed.connected()
+    error = in_a_thread(lambda: feed.setData(
+        np.array([0.0, 90.0, 180.0, 270.0]), np.array([0.25, 0.75]),
+        np.array([[4.0, 5.0], [6.0, 7.0], [8.0, 9.0], [10.0, 11.0]])))
+    assert error is None
+    run_queued_calls(qapp)
+    heat.rescaleDataRange(True)
+    assert heat.dataRange().lower == 4.0
+    assert heat.dataRange().upper == 11.0

@@ -34,6 +34,7 @@
 
 class QCPPolarArea;
 class QCPPolarColorMap;
+class QCPPolarColorMapFeed;
 
 /*!
   How a polar area's colorMap() colours the map it makes: its gradient and data scale, whether it
@@ -79,7 +80,7 @@ public:
     void setDataSource(std::shared_ptr<QCPDataSource2D> source);
     [[nodiscard]] std::shared_ptr<QCPDataSource2D> dataSource() const { return mDataSource; }
 
-    [[nodiscard]] QCPRowsFeed<QCPPolarColorMap> feed();
+    [[nodiscard]] QCPPolarColorMapFeed feed();
 
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
     void setData(XC&& x, YC&& y, ZC&& z)
@@ -182,7 +183,30 @@ private:
     uint64_t mRequestedGeneration = 0;
 };
 
-using QCPPolarColorMapFeed = QCPRowsFeed<QCPPolarColorMap>;
+class QCP_LIB_DECL QCPPolarColorMapFeed : public QCPDataFeed
+{
+public:
+    QCPPolarColorMapFeed() = default;
+
+    template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
+    void setData(XC&& angles, YC&& radii, ZC&& z) const
+    {
+        qcp::detail::post<QCPPolarColorMap>(
+            *this,
+            [angles = qcp::detail::owned(std::forward<XC>(angles)),
+             radii = qcp::detail::owned(std::forward<YC>(radii)),
+             z = qcp::detail::owned(std::forward<ZC>(z))](QCPPolarColorMap& map) mutable
+            { map.setData(std::move(angles), std::move(radii), std::move(z)); },
+            std::source_location::current());
+    }
+
+    void setDataSource(std::shared_ptr<QCPDataSource2D> source) const;
+
+private:
+    friend class QCPPolarColorMap;
+    QCPPolarColorMapFeed(std::shared_ptr<qcp::detail::FeedChannel> channel,
+                         QCPPolarColorMap* map);
+};
 
 template <typename T, typename Self>
 class QCPPolarColorMapOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPPolarColorMapOps<T>>>

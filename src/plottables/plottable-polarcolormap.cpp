@@ -227,7 +227,22 @@ void QCPPolarColorMap::setDataSource(std::shared_ptr<QCPDataSource2D> source)
 QCPPolarColorMapFeed QCPPolarColorMap::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPPolarColorMapFeed());
-    return { feedChannel(), this };
+    return QCPPolarColorMapFeed(feedChannel(), this);
+}
+
+QCPPolarColorMapFeed::QCPPolarColorMapFeed(std::shared_ptr<qcp::detail::FeedChannel> channel,
+                                           QCPPolarColorMap* map)
+        : QCPDataFeed(std::move(channel), map)
+{
+}
+
+void QCPPolarColorMapFeed::setDataSource(std::shared_ptr<QCPDataSource2D> source) const
+{
+    qcp::detail::post<QCPPolarColorMap>(
+        *this,
+        [source = std::move(source)](QCPPolarColorMap& map) mutable
+        { map.setDataSource(std::move(source)); },
+        std::source_location::current());
 }
 
 QCPRange QCPPolarColorMap::colorDataBounds(bool& found) const

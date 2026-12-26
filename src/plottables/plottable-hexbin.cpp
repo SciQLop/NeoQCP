@@ -100,10 +100,24 @@ void QCPHexbin::retireParts()
     QCPPlottable::retireParts();
 }
 
-QCPRowsFeed<QCPHexbin> QCPHexbin::feed()
+QCPHexbinFeed QCPHexbin::feed()
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPRowsFeed<QCPHexbin>());
-    return { feedChannel(), this };
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPHexbinFeed());
+    return QCPHexbinFeed(feedChannel(), this);
+}
+
+QCPHexbinFeed::QCPHexbinFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPHexbin* hexbin)
+        : QCPDataFeed(std::move(channel), hexbin)
+{
+}
+
+void QCPHexbinFeed::setDataSource(std::shared_ptr<QCPDataSource> source) const
+{
+    qcp::detail::post<QCPHexbin>(
+        *this,
+        [source = std::move(source)](QCPHexbin& hexbin) mutable
+        { hexbin.setDataSource(std::move(source)); },
+        std::source_location::current());
 }
 
 void QCPHexbin::setData(const QVector<double>& keys, const QVector<double>& values)

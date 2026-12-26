@@ -258,6 +258,16 @@ inline bool setPolarGridInPlace(QCPPolarColorMap& map, PyObject* angles, PyObjec
     return true;
 }
 
+inline bool feedPolarGrid(const QCPPolarColorMapFeed& feed, PyObject* angles, PyObject* radii,
+                          PyObject* z)
+{
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    feed.setDataSource(std::move(source));
+    return true;
+}
+
 // The styling a polar colour map takes from QCPPolarColorMapOptions.
 inline void stylePolarColorMap(QCPPolarColorMap& map, const QCPPolarColorMapOptions& options)
 {
@@ -324,6 +334,15 @@ inline bool setHexbinInPlace(QCPHexbin& hexbin, PyObject* x, PyObject* y, PyObje
     if (!source && PyErr_Occurred())
         return false;
     hexbin.setDataSource(std::move(source));
+    return true;
+}
+
+inline bool feedHexbin(const QCPHexbinFeed& feed, PyObject* x, PyObject* y, PyObject* third = nullptr)
+{
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return false;
+    feed.setDataSource(std::move(source));
     return true;
 }
 

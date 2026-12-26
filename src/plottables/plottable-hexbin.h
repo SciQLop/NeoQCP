@@ -34,6 +34,7 @@
 #include <vector>
 
 class QCPHexbin;
+class QCPHexbinFeed;
 
 /*!
   How QCPAxisRect::hexbin() styles the bins it makes: the number of hexagon columns across the key
@@ -98,7 +99,7 @@ public:
         setData(std::forward<KC>(keys), std::forward<VC>(values));
     }
 
-    [[nodiscard]] QCPRowsFeed<QCPHexbin> feed();
+    [[nodiscard]] QCPHexbinFeed feed();
     void setData(const QVector<double>& keys, const QVector<double>& values);
     void setData(const QVector<double>& keys, const QVector<double>& values,
                  const QVector<double>& third);
@@ -215,7 +216,39 @@ private:
                                     bool valuePositiveOnly) const;
 };
 
-using QCPHexbinFeed = QCPRowsFeed<QCPHexbin>;
+class QCP_LIB_DECL QCPHexbinFeed : public QCPDataFeed
+{
+public:
+    QCPHexbinFeed() = default;
+
+    template <IndexableNumericRange KC, IndexableNumericRange VC>
+    void setData(KC&& keys, VC&& values) const
+    {
+        qcp::detail::post<QCPHexbin>(
+            *this,
+            [keys = qcp::detail::owned(std::forward<KC>(keys)),
+             values = qcp::detail::owned(std::forward<VC>(values))](QCPHexbin& hexbin) mutable
+            { hexbin.setData(std::move(keys), std::move(values)); },
+            std::source_location::current());
+    }
+    template <IndexableNumericRange KC, IndexableNumericRange VC, IndexableNumericRange TC>
+    void setData(KC&& keys, VC&& values, TC&& third) const
+    {
+        qcp::detail::post<QCPHexbin>(
+            *this,
+            [keys = qcp::detail::owned(std::forward<KC>(keys)),
+             values = qcp::detail::owned(std::forward<VC>(values)),
+             third = qcp::detail::owned(std::forward<TC>(third))](QCPHexbin& hexbin) mutable
+            { hexbin.setData(std::move(keys), std::move(values), std::move(third)); },
+            std::source_location::current());
+    }
+
+    void setDataSource(std::shared_ptr<QCPDataSource> source) const;
+
+private:
+    friend class QCPHexbin;
+    QCPHexbinFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPHexbin* hexbin);
+};
 
 template <typename T, typename Self>
 class QCPHexbinOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPHexbinOps<T>>>

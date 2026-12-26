@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from NeoQCP import QCPHexbin, QCustomPlot
+from test_data_feed import in_a_thread, run_queued_calls, wait_until
 
 
 @pytest.fixture
@@ -40,3 +41,16 @@ def test_hexbin_bad_lengths_raise(rect):
 def test_hexbin_bad_options_raise(rect):
     with pytest.raises(ValueError):
         rect.hexbin([0.0, 1.0], [0.0, 1.0], columns=0)
+
+
+def test_hexbin_feed_sends_samples_from_a_thread(rect, qapp):
+    bins = rect.hexbin(np.array([1.0, 2.0]), np.array([1.0, 2.0]), columns=8)
+    feed = bins.feed()
+    assert feed.connected()
+    error = in_a_thread(lambda: feed.setData(
+        np.array([1.0, 8.0]), np.array([1.0, 8.0]), np.array([10.0, 20.0])))
+    assert error is None
+    run_queued_calls(qapp)
+    bins.rescaleDataRange(True)
+    wait_until(qapp, lambda: not bins.busy() and bins.dataRange().upper == 20.0)
+    assert bins.dataRange().lower == 10.0

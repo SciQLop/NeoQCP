@@ -2341,6 +2341,12 @@
                     return nullptr;
             </inject-code>
         </add-function>
+        <add-function signature="feed()" return-type="QCPHexbinFeed">
+            <inject-code class="target" position="beginning">
+                const QCPHexbinFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPHexbinFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
@@ -4755,6 +4761,12 @@
                     return nullptr;
             </inject-code>
         </add-function>
+        <add-function signature="feed()" return-type="QCPPolarColorMapFeed">
+            <inject-code class="target" position="beginning">
+                const QCPPolarColorMapFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPPolarColorMapFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPPolarBars" parent-management="yes">
         <modify-function signature="QCPPolarBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -5875,6 +5887,26 @@
         <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!feedGrid(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPHexbinFeed" default-constructor="QCPHexbinFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!feedHexbin(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPPolarColorMapFeed" default-constructor="QCPPolarColorMapFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@z@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!feedPolarGrid(*%CPPSELF, %1, %2, %3))
                     return nullptr;
             </inject-code>
         </add-function>
