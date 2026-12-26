@@ -1597,19 +1597,6 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
     qcpEmit(this, mParentPlot, &QCPAxis::upperEndingChanged, upperEnding());
 }
 
-/*!
-  Scales the range of this axis to have a certain scale \a ratio to \a otherAxis. The scaling will
-  be done around the center of the current axis range.
-
-  For example, if \a ratio is 1, this axis is the \a yAxis and \a otherAxis is \a xAxis, graphs
-  plotted with those axes will appear in a 1:1 aspect ratio, independent of the aspect ratio the
-  axis rect has.
-
-  This is an operation that changes the range of this axis once, it doesn't fix the scale ratio
-  indefinitely. Note that calling this function in the constructor of the QCustomPlot's parent
-  won't have the desired effect, since the widget dimensions aren't defined yet, and a resizeEvent
-  will follow.
-*/
 QStringList QCPAxis::categories() const
 {
     const auto categoryTicker = qSharedPointerDynamicCast<QCPAxisTickerCategory>(ticker());
@@ -1629,6 +1616,19 @@ qsizetype QCPAxis::categoryIndex(const QString& name) const
     return categoryTicker ? categoryTicker->categoryIndex(name) : -1;
 }
 
+/*!
+  Scales the range of this axis to have a certain scale \a ratio to \a otherAxis. The scaling will
+  be done around the center of the current axis range.
+
+  For example, if \a ratio is 1, this axis is the \a yAxis and \a otherAxis is \a xAxis, graphs
+  plotted with those axes will appear in a 1:1 aspect ratio, independent of the aspect ratio the
+  axis rect has.
+
+  This is an operation that changes the range of this axis once, it doesn't fix the scale ratio
+  indefinitely. Note that calling this function in the constructor of the QCustomPlot's parent
+  won't have the desired effect, since the widget dimensions aren't defined yet, and a resizeEvent
+  will follow.
+*/
 void QCPAxis::setScaleRatio(const QCPHandle<QCPAxis>& otherHandle, double ratio)
 {
     const QCPAxis* const otherAxis
@@ -2598,9 +2598,6 @@ void QCPAxisPainterPrivate::drawEndings(QCPPainter* painter, const QLineF& baseL
 
 namespace
 {
-//! Where a tick label starts and ends along its axis; none for an empty label.
-using LabelSpan = std::optional<std::pair<double, double>>;
-
 //! The first of the visible ticks, numbered from \a firstTickIndex, whose number is a multiple of
 //! \a stride: a pan then keeps the labels it shows.
 int firstOfStride(qint64 firstTickIndex, int stride)
@@ -2609,9 +2606,9 @@ int firstOfStride(qint64 firstTickIndex, int stride)
     return past > 0 ? stride - past : -past;
 }
 
-bool overlapsAtStride(const std::vector<LabelSpan>& spans, int first, int stride)
+bool overlapsAtStride(const std::vector<QCPTickLabelSpan>& spans, int first, int stride)
 {
-    LabelSpan previous;
+    QCPTickLabelSpan previous;
     for (std::size_t i = std::size_t(first); i < spans.size(); i += std::size_t(stride))
     {
         if (!spans[i])
@@ -2624,7 +2621,7 @@ bool overlapsAtStride(const std::vector<LabelSpan>& spans, int first, int stride
 }
 
 //! The smallest stride whose labels do not overlap; one label is left when none does.
-int labelStride(const std::vector<LabelSpan>& spans, qint64 firstTickIndex)
+int labelStride(const std::vector<QCPTickLabelSpan>& spans, qint64 firstTickIndex)
 {
     int stride = 1;
     while (stride < int(spans.size())
@@ -2632,6 +2629,26 @@ int labelStride(const std::vector<LabelSpan>& spans, qint64 firstTickIndex)
         ++stride;
     return stride;
 }
+}
+
+std::vector<QCPTickLabelSpan> QCPAxisPainterPrivate::tickLabelSpans(int count)
+{
+    const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
+    std::vector<QCPTickLabelSpan> spans(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        if (tickLabels.at(i).isEmpty())
+            continue;
+        const TickLabelData data = getTickLabelData(tickLabelFont, tickLabels.at(i));
+        const QPointF offset = getTickLabelDrawOffset(data);
+        const double from = tickPositions.at(i)
+            + (horizontal ? offset.x() + data.rotatedTotalBounds.left()
+                          : offset.y() + data.rotatedTotalBounds.top());
+        const double length
+            = horizontal ? data.rotatedTotalBounds.width() : data.rotatedTotalBounds.height();
+        spans[std::size_t(i)] = std::pair { from, from + length };
+    }
+    return spans;
 }
 
 /*! \internal
@@ -2657,23 +2674,8 @@ int QCPAxisPainterPrivate::drawTickLabels(QCPPainter* painter, int margin, QSize
         int distanceToAxis = margin;
         if (tickLabelSide == QCPAxis::lsInside)
             distanceToAxis = -(qMax(tickLengthIn, subTickLengthIn) + tickLabelPadding);
-        const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
-        std::vector<LabelSpan> spans(static_cast<std::size_t>(maxLabelIndex));
-        for (int i = 0; i < maxLabelIndex; ++i)
-        {
-            if (tickLabels.at(i).isEmpty())
-                continue;
-            const TickLabelData data = getTickLabelData(tickLabelFont, tickLabels.at(i));
-            const QPointF offset = getTickLabelDrawOffset(data);
-            const double from = tickPositions.at(i)
-                + (horizontal ? offset.x() + data.rotatedTotalBounds.left()
-                              : offset.y() + data.rotatedTotalBounds.top());
-            const double length = horizontal ? data.rotatedTotalBounds.width()
-                                             : data.rotatedTotalBounds.height();
-            spans[std::size_t(i)] = std::pair { from, from + length };
-        }
         mLastTickLabelSpan.reset();
-        const int stride = numberedTicks ? labelStride(spans, firstTickIndex) : 1;
+        const int stride = numberedTicks ? labelStride(tickLabelSpans(maxLabelIndex), firstTickIndex) : 1;
         for (int i = firstOfStride(firstTickIndex, stride); i < maxLabelIndex; i += stride)
             placeTickLabel(painter, tickPositions.at(i), distanceToAxis, tickLabels.at(i), &tickLabelsSize);
         if (tickLabelSide == QCPAxis::lsOutside)

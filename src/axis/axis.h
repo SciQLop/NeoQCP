@@ -633,6 +633,9 @@ private:
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPAxis::AxisTypes)
 
+//! Where a tick label starts and ends along its axis; none for an empty label.
+using QCPTickLabelSpan = std::optional<std::pair<double, double>>;
+
 class QCPAxisPainterPrivate
 {
 public:
@@ -730,7 +733,7 @@ protected:
     QFont mCachedMetricsFont;
     QFontMetrics mCachedFontMetrics {QFont()};
     // Along the axis, where the tick label drawn last spans; empty before the first of a draw.
-    std::optional<std::pair<double, double>> mLastTickLabelSpan;
+    QCPTickLabelSpan mLastTickLabelSpan;
 
     [[nodiscard]] QSize axisLabelSize();
     [[nodiscard]] bool overlapsLastTickLabel(double from, double to);
@@ -757,6 +760,7 @@ private:
                    const QVector<double>& positions, int lengthIn, int lengthOut,
                    const QPen& pen);
     void drawEndings(QCPPainter* painter, const QLineF& baseLine);
+    std::vector<QCPTickLabelSpan> tickLabelSpans(int count);
     int drawTickLabels(QCPPainter* painter, int margin, QSize& tickLabelsSize);
     QSize drawAxisLabel(QCPPainter* painter, const QPoint& origin, int margin);
     void updateSelectionBoxes(const QPoint& origin, const QSize& tickLabelsSize,
