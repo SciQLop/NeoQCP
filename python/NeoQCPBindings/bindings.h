@@ -18,6 +18,10 @@
 #define QCPBubblesFeed QCPBubblesFeedTemplate
 #define QCPViolinFeed QCPViolinFeedTemplate
 #define QCPVectorFieldFeed QCPVectorFieldFeedTemplate
+// QCPPlottable1D is its own base for the parser (plottable1d.h), without the 1D interface: its subclasses then
+// override nothing.
+#include <QtWidgets>
+#define override
 #endif
 #include <qcustomplot.h>
 

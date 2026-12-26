@@ -2,15 +2,15 @@
 
 import pytest
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtCore import QMargins, QRectF
-from PySide6.QtGui import QBrush, QColor, QPen
+from PySide6.QtCore import QMargins, QRectF, QSize
+from PySide6.QtGui import QBrush, QColor, QImage, QPen
 
-from NeoQCP import QCP, QCPAxisTickerDateTime, QCPItemAxisTag, QCustomPlot, QCPScale
+from NeoQCP import QCP, QCPAxisTickerDateTime, QCPExportOptions, QCPItemAxisTag, QCustomPlot, QCPScale
 
 
 def render(plot):
     plot.replot()
-    return plot.toPixmap(420, 320).toImage().convertToFormat(Qt.Format_ARGB32)
+    return plot.toPixmap(QCPExportOptions(size=QSize(420, 320))).toImage().convertToFormat(QImage.Format.Format_ARGB32)
 
 
 def count_near(image, color, at, half=8):
@@ -29,14 +29,14 @@ def make_plot():
     plot = QCustomPlot()
     plot.resize(420, 320)
     plot.setBackground(Qt.white)
-    plot.xAxis().setRange(0, 10)
-    plot.yAxis().setRange(0, 10)
+    plot.xAxis.setRange(0, 10)
+    plot.yAxis.setRange(0, 10)
     return plot
 
 
 def test_a_tag_follows_its_value_on_its_axis(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(5.0, "3.2 nT")
+    tag = plot.yAxis.addTag(5.0, "3.2 nT")
     assert isinstance(tag, QCPItemAxisTag)
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
@@ -56,26 +56,26 @@ def test_a_tag_without_text_uses_the_axis_ticker_label(qapp):
     plot = make_plot()
     ticker = QCPAxisTickerDateTime()
     ticker.setDateTimeFormat("yyyy-MM-dd")
-    plot.yAxis().setTicker(ticker)
+    plot.yAxis.setTicker(ticker)
     value = 1609459200.0
-    plot.yAxis().setRange(value - 1000, value + 1000)
-    tag = plot.yAxis().addTag(value)
+    plot.yAxis.setRange(value - 1000, value + 1000)
+    tag = plot.yAxis.addTag(value)
     assert isinstance(tag, QCPItemAxisTag)
     assert tag.text() == ""
 
 
 def test_a_tag_hides_out_of_range_and_on_log_non_positive(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(5.0, "tag")
+    tag = plot.yAxis.addTag(5.0, "tag")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
     image = render(plot)
     assert count_near(image, QColor(200, 0, 0), tag.position.pixelPosition(), 12) > 20
-    plot.yAxis().setRange(100, 200)
+    plot.yAxis.setRange(100, 200)
     image = render(plot)
     assert count_near(image, QColor(200, 0, 0), QPointF(10, 160), 60) == 0
-    plot.yAxis().setRange(1, 10)
-    plot.yAxis().setScale(QCPScale.log())
+    plot.yAxis.setRange(1, 10)
+    plot.yAxis.setScale(QCPScale.log())
     tag.setValue(0.0)
     render(plot)
     tag.setValue(3.0)
@@ -85,9 +85,9 @@ def test_a_tag_hides_out_of_range_and_on_log_non_positive(qapp):
 
 def test_a_negative_log_axis_shows_negative_tags(qapp):
     plot = make_plot()
-    plot.yAxis().setScale(QCPScale.log())
-    plot.yAxis().setRange(-100, -1)
-    tag = plot.yAxis().addTag(-10.0, "neg")
+    plot.yAxis.setScale(QCPScale.log())
+    plot.yAxis.setRange(-100, -1)
+    tag = plot.yAxis.addTag(-10.0, "neg")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
     image = render(plot)
@@ -96,12 +96,12 @@ def test_a_negative_log_axis_shows_negative_tags(qapp):
 
 def test_a_pan_does_not_record_the_tag_again(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(5.0, "tag")
+    tag = plot.yAxis.addTag(5.0, "tag")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
     render(plot)
     before = tag.position.pixelPosition()
-    plot.yAxis().setRange(2, 12)
+    plot.yAxis.setRange(2, 12)
     image = render(plot)
     after = tag.position.pixelPosition()
     assert after != before
@@ -110,14 +110,14 @@ def test_a_pan_does_not_record_the_tag_again(qapp):
 
 def test_a_tiny_span_change_records_the_tag_again(qapp):
     plot = make_plot()
-    plot.yAxis().setTickLabels(False)
-    plot.yAxis().setRange(0, 1e-13)
-    tag = plot.yAxis().addTag(5e-14, "tag")
+    plot.yAxis.setTickLabels(False)
+    plot.yAxis.setRange(0, 1e-13)
+    tag = plot.yAxis.addTag(5e-14, "tag")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
     render(plot)
     before = tag.position.pixelPosition()
-    plot.yAxis().setRange(0, 2e-13)
+    plot.yAxis.setRange(0, 2e-13)
     image = render(plot)
     after = tag.position.pixelPosition()
     assert after != before
@@ -126,13 +126,13 @@ def test_a_tiny_span_change_records_the_tag_again(qapp):
 
 def test_a_pan_that_widens_the_tick_labels_records_the_tag_again(qapp):
     plot = make_plot()
-    plot.yAxis().setRange(0, 9)
-    tag = plot.yAxis().addTag(5.0, "t")
+    plot.yAxis.setRange(0, 9)
+    tag = plot.yAxis.addTag(5.0, "t")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     tag.setPen(QPen(Qt.NoPen))
-    rect = plot.axisRect().rect()
 
     def row_red_count(image, y):
+        rect = plot.axisRect().rect()
         row = round(y)
         return sum(
             1 for x in range(max(0, rect.left() - 100), rect.left() + 2)
@@ -144,7 +144,7 @@ def test_a_pan_that_widens_the_tick_labels_records_the_tag_again(qapp):
 
     before_image = render(plot)
     before = row_red_count(before_image, tag.position.pixelPosition().y())
-    plot.yAxis().setRange(1, 10)
+    plot.yAxis.setRange(1, 10)
     after_image = render(plot)
     after = row_red_count(after_image, tag.position.pixelPosition().y())
     assert after > before
@@ -152,10 +152,10 @@ def test_a_pan_that_widens_the_tick_labels_records_the_tag_again(qapp):
 
 def test_a_tag_goes_with_its_axis(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(2.0, "tag")
+    tag = plot.yAxis.addTag(2.0, "tag")
     assert isinstance(tag, QCPItemAxisTag)
     assert plot.itemCount() == 1
-    plot.axisRect().removeAxis(plot.yAxis())
+    plot.axisRect().removeAxis(plot.yAxis)
     assert plot.itemCount() == 0
 
 
@@ -171,21 +171,21 @@ def test_a_tag_works_on_a_color_scale_axis(qapp):
 
 def test_a_tag_is_hit_on_its_body_and_misses_far_away(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(5.0, "tag")
+    tag = plot.yAxis.addTag(5.0, "tag")
     tag.setBrush(QBrush(QColor(200, 0, 0)))
     render(plot)
     rect = plot.axisRect().rect()
     on_body = QPointF(rect.left() - 18.0, tag.position.pixelPosition().y())
-    assert tag.selectTest(on_body, False) >= 0.0
-    assert tag.selectTest(QPointF(rect.right() + 20.0, rect.bottom() + 20.0), False) < 0.0
+    assert tag.selectTest(on_body, False)[0] >= 0.0
+    assert tag.selectTest(QPointF(rect.right() + 20.0, rect.bottom() + 20.0), False)[0] < 0.0
 
 
 def test_a_tag_styles_and_signals(qapp):
     plot = make_plot()
-    tag = plot.yAxis().addTag(4.0)
-    assert tag.brush().color() == plot.yAxis().basePen().color()
+    tag = plot.yAxis.addTag(4.0)
+    assert tag.brush().color() == plot.yAxis.basePen().color()
     assert tag.color() == plot.themeBackground()
-    assert tag.selectedBrush().color() == plot.yAxis().selectedBasePen().color()
+    assert tag.selectedBrush().color() == plot.yAxis.selectedBasePen().color()
     tag.setBrush(QBrush(Qt.NoBrush))
     assert tag.brush().style() == Qt.NoBrush
     tag.setPen(QPen(Qt.red))
@@ -202,8 +202,8 @@ def test_a_tag_styles_and_signals(qapp):
 
 def test_a_tag_formats_the_value(qapp):
     plot = make_plot()
-    plot.yAxis().setNumberPrecision(2)
-    tag = plot.yAxis().addTag(3.14159)
+    plot.yAxis.setNumberPrecision(2)
+    tag = plot.yAxis.addTag(3.14159)
     tag.setFormat(QCP.NumberFormat(format="f", beautiful=False, multiplyCross=False))
     assert tag.format().format == "f"
     tag.setFormat(QCP.NumberFormat(format="e", beautiful=True, multiplyCross=True))
@@ -214,7 +214,7 @@ def test_a_tag_formats_the_value(qapp):
 
 def test_a_tag_on_an_inset_follows_the_inset(qapp):
     plot = make_plot()
-    inset = plot.axisRect().addInset(QRectF(0.55, 0.55, 0.35, 0.35))
+    inset = plot.axisRect().addInset(QCP.AxisRatio(0.55, 0.55), QCP.AxisRatio(0.9, 0.9))
     inset.xAxis().setRange(0, 10)
     inset.yAxis().setRange(0, 10)
     tag = inset.yAxis().addTag(5.0, "in")

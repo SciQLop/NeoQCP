@@ -3399,8 +3399,8 @@ void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
     auto* const grid
         = plot.add(std::unique_ptr<ProbeGridReader>(new ProbeGridReader(columns))).get();
     QVERIFY2(grid, "the plot did not take the colour map 2D probe");
-    grid->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                  std::vector<double> { 1, 2, 3, 4 });
+    grid->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1 },
+                  std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     delete grid;
     QCOMPARE(columns, 4);
     QVERIFY2(test_misuse::calls.empty(),

@@ -10,12 +10,13 @@ import textwrap
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QSize, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QMouseEvent, QPen
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 import NeoQCP
-from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem,
+from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPExportOptions, QCPGraph, QCPGroupLegendItem,
                     QCPIntervalEdit, QCPIntervals, QCPIntervalsLegendItem, QCPItem, QCPItemPosition,
                     QCPLaneBand, QCPLaneLayout, QCPPlottableGroup, QCPPlottableGroupLegendItem,
                     QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem, QCPWaterfallGraph, QCustomPlot)
@@ -458,7 +459,7 @@ def test_intervals_without_ids_are_numbered_across_calls(qapp):
 def test_intervals_add_data_with_an_id_already_present_is_misuse(qapp):
     rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], ids=[100, 101])
     with pytest.warns(MisuseWarning, match="100"):
-        rows.addData([70.0], [95.0], ids=[102, 100])
+        rows.addData([70.0, 75.0], [95.0, 98.0], ids=[102, 100])
     assert rows.dataCount() == 2
     rows.addData([70.0], [95.0], ids=[102])
     rows.setSelectedRows([2])
@@ -472,10 +473,10 @@ def test_vertical_lane_names_hug_the_top_edge(qapp):
     layout.laneIndex("long lane name")
     layout.laneIndex("s")
     plot.setBackground(Qt.white)
-    plot.xAxis().grid().setVisible(False)
-    plot.yAxis().grid().setVisible(False)
-    plot.xAxis().setTicks(False)
-    plot.yAxis().setTicks(False)
+    plot.xAxis.grid().setVisible(False)
+    plot.yAxis.grid().setVisible(False)
+    plot.xAxis.setTicks(False)
+    plot.yAxis.setTicks(False)
     rows = plot.axisRect().intervals([], [], laneLayout=layout)
     rows.setKeyAxis(plot.axisRect().yAxis())
     rows.setValueAxis(plot.axisRect().xAxis())
@@ -483,7 +484,7 @@ def test_vertical_lane_names_hug_the_top_edge(qapp):
     plot.axisRect().xAxis().setRange(0.0, 100.0)
     plot.resize(400, 300)
     plot.replot()
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(Qt.Format_ARGB32)
+    image = plot.toPixmap(QCPExportOptions(size=QSize(400, 300))).toImage().convertToFormat(QImage.Format.Format_ARGB32)
     rect = plot.axisRect().rect()
     dpr = image.devicePixelRatio()
 
@@ -596,6 +597,7 @@ def vertical_intervals(plot, layout, modes=None):
     if modes is not None:
         rows.setEditable(True)
         rows.setEditModes(modes)
+        plot.setInteractions(QCP.Interaction.iSelectPlottables)
     plot.replot()
     return rows
 
@@ -647,7 +649,7 @@ def test_vertical_key_axis_labels_run_along_it(qapp):
     rows = vertical_intervals(plot, layout)
     rows.setData([0.0], [100.0], lane=[layout.laneIndex("a")], labels=["wide label"])
     plot.replot()
-    assert isinstance(plot.toPixmap(400, 300), object)
+    assert isinstance(plot.toPixmap(QCPExportOptions(size=QSize(400, 300))), object)
     assert rows.dataCount() == 1
 
 

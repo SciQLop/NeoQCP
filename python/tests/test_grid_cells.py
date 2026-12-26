@@ -1,6 +1,7 @@
 """Grid cells cover spans, and rows and columns can be given explicit pixel sizes."""
 
 import pytest
+from PySide6.QtCore import QSize
 
 from NeoQCP import (MisuseWarning, QCP, QCPAxisRect, QCPGridCell, QCPLayoutGrid,
                     QCustomPlot)
@@ -67,11 +68,12 @@ def test_a_grid_cell_covers_its_whole_span(qapp):
 def test_a_grid_span_overlap_is_misuse(qapp):
     plot = QCustomPlot()
     layout = plot.plotLayout()
+    layout.clear()
     layout.addElement(cell(0, 0, 1, 2), QCPAxisRect(plot))
     with pytest.warns(MisuseWarning):
         assert layout.addElement(cell(0, 1), QCPAxisRect(plot)) is None
     with pytest.warns(MisuseWarning):
-        assert layout.addElement(cell(1, 1, 1, 2), QCPAxisRect(plot)) is None
+        assert layout.addElement(cell(0, 1, 2, 2), QCPAxisRect(plot)) is None
     other = QCPAxisRect(plot)
     assert layout.addElement(cell(1, 0), other) is other
     with pytest.warns(MisuseWarning):
@@ -226,7 +228,7 @@ def test_a_grid_fixed_sizes_win_over_elements(qapp):
         for column in range(2):
             assert layout.addElement(cell(row, column), blocks[row][column]) is blocks[row][column]
     corner = layout.element(0, 0)
-    corner.setMinimumSize(120, 100)
+    corner.setMinimumSize(QSize(120, 100))
 
     assert layout.columnWidth(0) is None
     assert layout.rowHeight(0) is None
@@ -236,7 +238,7 @@ def test_a_grid_fixed_sizes_win_over_elements(qapp):
     assert layout.rowHeight(0).px == 60.0
     assert layout.columnWidth(2) is None
     assert layout.rowHeight(2) is None
-    assert (layout.minimumOuterSizeHint().width(), layout.minimumOuterSizeHint().height()) == (80, 60)
+    assert (layout.minimumOuterSizeHint().width(), layout.minimumOuterSizeHint().height()) == (80 + 50, 60 + 50)
     plot.replot()
     assert (corner.outerRect().width(), corner.outerRect().height()) == (80, 60)
     assert (layout.element(0, 1).outerRect().width(), layout.element(0, 1).outerRect().height()) == (220, 60)

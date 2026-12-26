@@ -13,6 +13,13 @@ What follows was decided while the code was written and reviewed.
    angle and radius.
 6. **Polar rubber band and `rescaleAxes()`** (a16). The band asks the pixel of each row, so nothing is selected through the disc.
    `rescaleAxes()` still moves a polar radial axis, and stays documented.
+7. **A y with as many numbers as z is 2-D**, the rows of each column in turn. With two columns, a y in order is read as the edges of one
+   column and its rows instead: both have the same counts. One row per column is a lone centre, with its warning.
+8. **Queries are quiet.** `QCPIntervals::pixelOf()` and `hitTest()` answer nothing without axes; only a draw reports the lost system.
+9. **The Python generator sees a row plottable as its base class.** shiboken loses every base behind a template, so curves, bars, candles,
+   boxes and polar graphs were no plottables in Python. For the parser alone, `QCPPlottable1D<Row, Base>` is an alias of `Base`; the
+   module checks at import that the base sits at offset zero, which that view needs.
+10. **No return-value heuristic.** It made one result, the inset, a Python child of the rect asked, and it died with that wrapper.
 
 ## Reviews
 
@@ -21,3 +28,8 @@ What follows was decided while the code was written and reviewed.
   were lost after `setWrap()` and `setFillOrder(order, true)`.
 - The first form of ruling 1 had two faults, found when read again: a second `addData()` without ids always clashed, and a clash through
   a feed threw in the event loop.
+- The first test run of the whole stage found three bugs no review had: the picture of a colour map ignored the given cell edges (clicks
+  and fits used them), `yAt()` too, and a map of two columns with drifting rows was read as one column. The axis tag drew again at each pan
+  that changed the ink of a label.
+- The first Python run found the two binding faults of rulings 9 and 10, both older than this stage, and a flat y per cell refused beside
+  a 2-D z.

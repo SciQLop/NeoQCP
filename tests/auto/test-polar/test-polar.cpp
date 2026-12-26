@@ -1913,8 +1913,8 @@ void TestPolar::aTracerInterpolatesEpochSecondKeysCloserThanAMillisecond()
     QCustomPlot plot;
     QCPPolarArea* area = polarArea(plot);
     const double first = 1.7e9;
-    const double second = first + 0.0005;
-    const double middle = first + 0.00025;
+    const double second = first + 1.0 / 2048; // both steps are exact at this size of a number
+    const double middle = first + 1.0 / 4096;
     const QCPHandle<QCPPolarGraph> graph
         = area->add<QCPPolarGraph>(QVector<double> { first, second }, QVector<double> { 0.0, 1.0 });
     const QCPHandle<QCPItemTracer> tracer = area->tracer(graph, middle);
