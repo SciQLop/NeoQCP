@@ -4,6 +4,7 @@
 #include "plottables/graph-errorbars.h"
 #include "qcustomplot.h"
 #include "reference-image.h"
+#include <numeric>
 #include <QImage>
 #include <cmath>
 #include <functional>
@@ -71,7 +72,7 @@ struct Scene
 
 QImage imageOf(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! How many of the pixels in the box around \a at are the bars' red.
@@ -118,7 +119,7 @@ Scene errorBarsScene(bool verticalKey, bool logValue, bool selected,
               .get();
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setPen(QPen(Qt::blue, 0));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setData(QVector<double> { 0.5, 1.5, 2.5, 3.5, 4.5, 5.5 },
                    logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                             : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
@@ -129,7 +130,7 @@ Scene errorBarsScene(bool verticalKey, bool logValue, bool selected,
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });
-    bars->setWhiskerWidth(6);
+    bars->setWhiskerWidth(QCP::PixelLength { 6 });
     bars->setPen(QPen(QColor(200, 30, 30)));
     if (selected)
     {
@@ -158,7 +159,7 @@ std::unique_ptr<QCustomPlot> makeBarsPlot(RecordingErrorBars** out)
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.4, 0.4, 0.4 });
-    bars->setWhiskerWidth(6);
+    bars->setWhiskerWidth(QCP::PixelLength { 6 });
     bars->setPen(QPen(QColor(200, 30, 30)));
     plot->replot();
     *out = bars;
@@ -219,7 +220,7 @@ void TestErrorBarGeometry::barsFollowTheirPlottablesData()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.4, 0.4, 0.4, 0.4, 0.4, 0.4 });
-    bars->setWhiskerWidth(6);
+    bars->setWhiskerWidth(QCP::PixelLength { 6 });
     bars->setPen(QPen(QColor(200, 30, 30)));
     plot.replot();
     const int recorded = bars->recordings();
@@ -275,8 +276,8 @@ void TestErrorBarGeometry::everyStyleSetterReRecords()
     };
     reRecords("setErrorType did not remake the recording",
               [&] { bars->setErrorType(QCPErrorBars::etKeyError); });
-    reRecords("setWhiskerWidth did not remake the recording", [&] { bars->setWhiskerWidth(10); });
-    reRecords("setSymbolGap did not remake the recording", [&] { bars->setSymbolGap(6); });
+    reRecords("setWhiskerWidth did not remake the recording", [&] { bars->setWhiskerWidth(QCP::PixelLength { 10 }); });
+    reRecords("setSymbolGap did not remake the recording", [&] { bars->setSymbolGap(QCP::PixelLength { 6 }); });
     reRecords("setPen did not remake the recording", [&] { bars->setPen(QPen(Qt::red, 3)); });
     bars->setSelectable(QCP::stDataRange);
     plot->replot();
@@ -385,6 +386,68 @@ void TestErrorBarGeometry::aLongFirstBarIsHitWhenItsPointIsOutOfView()
     QCOMPARE(details.value<QCPDataSelection>().dataRange(), QCPDataRange(0, 1));
 }
 
+// The bars beside the view are walked until none can reach it, whatever the lengths of the ones between.
+void TestErrorBarGeometry::aLongBarAmongShortOnesIsHitFarFromItsPoint()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    std::vector<double> keys(1000), values(1000), errors(1000, 0.1);
+    for (int i = 0; i < 1000; ++i)
+    {
+        keys[i] = i;
+        values[i] = i == 5 ? 8 : i == 995 ? 6 : 2;
+    }
+    errors[5] = errors[995] = 700;
+    auto graph = plot.axisRect()->line(keys, values);
+    auto bars = plot.add<QCPErrorBars>();
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
+    bars->setErrorType(QCPErrorBars::etKeyError);
+    bars->setData(errors);
+    plot.yAxis->setRange(0, 10);
+
+    for (const auto& [lower, row] : { std::pair { 640.0, 5 }, std::pair { 310.0, 995 } })
+    {
+        const double value = values[std::size_t(row)];
+        plot.xAxis->setRange(lower, lower + 10);
+        plot.replot(QCustomPlot::rpImmediateRefresh);
+        QVariant details;
+        const double distance = bars->selectTest(bars->coordsToPixels(lower + 5, value), false, &details);
+        QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
+        QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(row, row + 1)));
+    }
+}
+
+// A group moves its bars, and their error bars with them, by pixels: far more rows than one here.
+void TestErrorBarGeometry::theErrorBarsOfGroupedBarsAreHitWhereTheyAre()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    std::vector<double> keys(200), values(200, 5);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    auto group = plot.add<QCPBarsGroup>();
+    QCPErrorBars* errors = nullptr;
+    for (int member = 0; member < 2; ++member)
+    {
+        auto bars = plot.axisRect()->bar(keys, values);
+        bars->setWidth(QCP::PixelLength { 60 });
+        group->append(QCPHandle<QCPBars>(bars));
+        auto added = plot.add<QCPErrorBars>();
+        added->setDataPlottable(QCPHandle<QCPPlottable>(bars));
+        added->setData(std::vector<double>(200, 1));
+        errors = added.get();
+    }
+    plot.xAxis->setRange(0, 200);
+    plot.yAxis->setRange(0, 10);
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+
+    const QPointF centre = errors->interface1D()->dataPixelPosition(100);
+    QVERIFY(qAbs(centre.x() - plot.xAxis->coordToPixel(100)) > 20);
+    QVariant details;
+    const double distance = errors->selectTest(centre - QPointF(0, 10), false, &details);
+    QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
+    QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(100, 101)));
+}
+
 void TestErrorBarGeometry::aReplotWithoutADataAccessDoesNotReRecord()
 {
     RecordingErrorBars* bars = nullptr;
@@ -449,7 +512,7 @@ void TestErrorBarGeometry::aDecoratorChangeReRecords()
     plot->replot();
     QVERIFY2(bars->recordings() > before, "a new selection decorator kept the old recording");
     before = bars->recordings();
-    bars->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 9));
+    bars->selectionDecorator()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 9 }));
     plot->replot();
     QVERIFY2(bars->recordings() > before, "a decorator scatter style kept the old recording");
     before = bars->recordings();
@@ -485,8 +548,8 @@ void TestErrorBarGeometry::aDecoratorScatterStyleReachesTheSelectedOutliers()
     plot.xAxis->setRange(0, 6);
     plot.yAxis->setRange(0, 10);
     auto* box = plot.add<QCPStatisticalBox>().get();
-    box->addData(2.0, 1.0, 3.0, 4.0, 6.0, 7.0, QVector<double> { 9.0 });
-    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    box->addData(QCPStatisticalBoxData { .key = 2.0, .minimum = 1.0, .lowerQuartile = 3.0, .median = 4.0, .upperQuartile = 6.0, .maximum = 7.0 }, QVector<double> { 9.0 });
+    box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     box->setSelectable(QCP::stDataRange);
     box->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
     plot.replot();
@@ -494,7 +557,7 @@ void TestErrorBarGeometry::aDecoratorScatterStyleReachesTheSelectedOutliers()
     const int small = inkNear(imageOf(plot), outlier, 12);
 
     box->selectionDecorator()->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssCross, 20),
+        QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 20 }),
         QCPScatterStyle::spShape | QCPScatterStyle::spSize | QCPScatterStyle::spPen);
     plot.replot();
     const int big = inkNear(imageOf(plot), outlier, 12);
@@ -541,7 +604,7 @@ void TestErrorBarGeometry::aCurveRecordsEveryBar()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(curve));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double>(n, 0.3));
-    bars->setWhiskerWidth(6);
+    bars->setWhiskerWidth(QCP::PixelLength { 6 });
     bars->setPen(QPen(QColor(200, 30, 30)));
     plot.replot();
 
@@ -589,7 +652,7 @@ void TestErrorBarGeometry::aGroupedBarsErrorBarSitsOnItsOwnBar()
         bars->setDataPlottable(QCPHandle<QCPPlottable>(bar));
         bars->setErrorType(QCPErrorBars::etValueError);
         bars->setData(QVector<double> { 0.1 });
-        bars->setWhiskerWidth(6);
+        bars->setWhiskerWidth(QCP::PixelLength { 6 });
         bars->setPen(QPen(QColor(200, 30, 30)));
     }
     plot.replot();
@@ -621,7 +684,7 @@ void TestErrorBarGeometry::aStackedBarsErrorBarSitsOnTheTopOfTheStack()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(above));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.1 });
-    bars->setWhiskerWidth(6);
+    bars->setWhiskerWidth(QCP::PixelLength { 6 });
     bars->setPen(QPen(QColor(200, 30, 30)));
     plot.replot();
 
@@ -639,7 +702,7 @@ void TestErrorBarGeometry::theLegendIconIsRecorded()
     QCustomPlot plot;
     auto* bars = plot.add<RecordingErrorBars>().get();
     plot.legend->setVisible(true);
-    [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
+    [[maybe_unused]] const QPixmap painted = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
     const QCPDrawList& icon = bars->iconList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
     QVERIFY2(!icon.data.keyBounded && !icon.data.valueBounded,
@@ -668,7 +731,7 @@ void TestErrorBarGeometry::aCapIsSymmetricInPixelsOnALogKeyAxis()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 2 });
-    bars->setWhiskerWidth(41);
+    bars->setWhiskerWidth(QCP::PixelLength { 41 });
     bars->setPen(QPen(QColor(200, 30, 30), 1));
     plot.replot();
 
@@ -699,7 +762,7 @@ void TestErrorBarGeometry::aGraphCapIsSymmetricInPixelsOnALogKeyAxis()
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setData(QVector<double> { 30 },
                    std::vector<QVector<double>> { { 5 }, { 3 }, { 7 } });
-    graph->setComponentErrorBars(0, 1, 2, 41.0, QPen(QColor(200, 30, 30), 1));
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = QPen(QColor(200, 30, 30), 1), .capWidth = QCP::PixelLength { 41.0 } });
     plot.replot();
 
     const QImage image = imageOf(plot);

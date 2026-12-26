@@ -167,10 +167,10 @@ void QCPItemCreationState::applyPositioner(double key, double value)
     auto positions = mCurrentItem->positions();
     if (positions.size() == 2) {
         const QPointer<QCPItem> alive(mCurrentItem);
-        positions[0].setType(QCPItemPosition::ptPlotCoords).setCoords(mAnchorKey, mAnchorValue);
+        positions[0].set(QCP::Data { mAnchorKey, mAnchorValue });
         if (alive.isNull())
             return;
-        positions[1].setType(QCPItemPosition::ptPlotCoords).setCoords(key, value);
+        positions[1].set(QCP::Data { key, value });
     }
 }
 

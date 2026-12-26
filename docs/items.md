@@ -28,7 +28,7 @@ Remove it with `customPlot->removeItem(item)`, or all of them with `clearItems()
 - `setPositionAlignment()` says which point of the text sits on the position. The default is the centre.
 - `setTextAlignment()` aligns the lines of a multi-line text.
 - `setPadding()`, `setPen()` and `setBrush()` draw a box around the text.
-- `setRotation()` turns the text, in degrees.
+- `setRotation()` takes a `QCP::Degrees` (`45_deg`) and turns the text.
 - `$...$` spans are typeset as LaTeX, like axis labels.
 
 <a href="api/classQCPItemLine.html">QCPItemLine</a> joins `start` to `end`.
@@ -140,7 +140,7 @@ Use it as an invisible anchor for a label that follows the data.
 
 <a href="api/classQCPItemBracket.html">QCPItemBracket</a> embraces the span from `left` to `right`.
 When `left` is left of `right`, it opens downwards.
-`setLength()` sets how far it reaches out, in pixels.
+`setLength()` takes a `QCP::PixelLength` and sets how far it reaches out.
 Styles: `bsSquare`, `bsRound`, `bsCurly`, `bsCalligraphic` (the default).
 
 ## Shapes and lines
@@ -173,7 +173,7 @@ A circle stays a circle only if both axes zoom together.
 
 <a href="api/classQCPItemRichText.html">QCPItemRichText</a> is a `QCPItemText` that renders HTML.
 It understands the subset of HTML that `QTextDocument` does: bold, colours, sub- and superscripts, tables.
-`setCornerRadius()` rounds the box.
+`setCornerRadius()` takes a `QCP::PixelLength` and rounds the box.
 `clearHtml()` goes back to plain text.
 
 <a href="api/classQCPItemPixmap.html">QCPItemPixmap</a> draws a `QPixmap`.
@@ -185,15 +185,16 @@ It understands the subset of HTML that `QTextDocument` does: bold, colours, sub-
 ## Positions
 
 Every item places itself through one or more <a href="api/classQCPItemPosition.html">QCPItemPosition</a> members: `position` for a text, `start` and `end` for a line, `topLeft` and `bottomRight` for a rect.
-`setCoords(x, y)` sets a position.
-What the numbers mean depends on the position type, set with `setType()`:
+`set(QCP::Position)` sets a position: `QCP::Data { key, value }`, `QCP::Pixels { x, y }`, `QCP::AxisRatio { x, y }`, their mixed forms, or an anchor plus a pixel offset.
+The fluent item setters (`setStart()`, `setPosition()`, ...) take the same `QCP::Position`.
+The position type set with `setType()` still names the space the coordinates mean:
 
 | Type | Meaning of the coordinates |
 |---|---|
 | `ptPlotCoords` (default) | Data coordinates on the position's axes. The item moves with pan and zoom. |
 | `ptAxisRectRatio` | Fractions of the position's area: (0, 0) top-left, (1, 1) bottom-right. On a polar area the area's bounding rect. |
-| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. |
-| `ptViewportRatio` | Fractions of the whole widget. |
+| `ptAxisRectAbsolute` | Pixels from the top-left corner of the position's area. Prefer `QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { x, y }` or `ptAxisRectRatio`; `ptAxisRectAbsolute` remains as the old spelling. |
+| `ptViewportRatio` | Fractions of the whole widget; `QCP::ViewportRatio { x, y }` sets it. |
 | `ptAbsolute` | Pixels from the widget's top-left corner. |
 
 ```{literalinclude} snippets/items.cpp
@@ -210,10 +211,9 @@ What the numbers mean depends on the position type, set with `setType()`:
 - Behind `setAxes()`, a position is bound to a coordinate system: `setSystem(area->system(key, value))` does the same for any area, a polar area included. `system()` returns it.
 - The ratio and axis-rect types use the first axis rect by default. `setAxisRect()` picks another; `setArea()` does the same for any area. Binding a system also takes its area.
 - A position given one axis only (`setAxes(nullptr, axis)`) keeps that axis and has no system, as in 2.x.
-- `setPixelPosition()` moves a position to a pixel, whatever its type.
-
-Prefer `ptAxisRectAbsolute` to `ptAbsolute` for pixel offsets inside the data area.
-It follows the axis rect when margins or the widget size change.
+- `QCP::ViewportRatio { x, y }` is a fraction of the whole widget. `QCP::AxisRatio { x, y } + QCP::PixelOffset { dx, dy }` is a corner of the axis rect nudged by pixels, "10 pixels from the top-left corner"; prefer it to `ptAbsolute` for pixel offsets inside the data area, because it follows the area when margins or the widget size change.
+- `setCoords(double key, double value)` still writes two numbers in the space `setType()`, `setTypeX/Y()` and `setParentAnchorX/Y()` chose; that is the only place a single `QCP::Position` cannot spell the two slots. Use `set(QCP::Position)` everywhere else.
+- `setPixelPosition(QCP::Pixels { x, y })` moves the position to a pixel while keeping its space and its type.
 
 ## Anchors
 

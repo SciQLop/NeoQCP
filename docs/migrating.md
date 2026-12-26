@@ -34,7 +34,7 @@ What that means for your code:
 - `setBufferDevicePixelRatio()` still exists. The ratio also follows the screen on its own when the window moves.
 - The `NEOQCP_RHI_BACKEND` environment variable forces a backend: `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12`.
 
-Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`, `toPainter()`) keep their signatures and still draw with `QPainter`.
+Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`) take `QCPExportOptions` (see "Structs, durations and number formats" below); `toPainter()` keeps its arguments. They still draw with `QPainter`.
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
@@ -276,7 +276,7 @@ These patterns need a change:
 | `graph->setComponentFillToGraph(a, other, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, other, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `QCPGraph::LineStyle` | The same names: `QCPGraph::lsLine` and the others compile as before. |
 | A graph that drew with `QCPGraph2::setScatterColorValues()` | `setColorValues()` and `setGradient()`. |
-| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. There is no replacement yet. |
+| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. A graph draws one marker where many points share a pixel, so it needs no limit. |
 
 Behaviour that changed:
 
@@ -299,7 +299,7 @@ Behaviour that changed:
 
 NeoQCP 3.0 has one colour map class, `QCPColorMap`.
 It is what NeoQCP 2 called `QCPColorMap2`: arrays or cells, resampled on a worker thread.
-`data()`, `setCell()` and the rest of `QCPColorMapData` work as before.
+`data()` and the rest of `QCPColorMapData` take typed cells and extents; see "Cells and drag axes" below.
 
 | 2.x, or a NeoQCP 3.0 preview | 3.0 |
 |---|---|
@@ -493,6 +493,10 @@ The enums NeoQCP added are `enum class`, so their values carry the enum name and
 | `QCPOverlay::Top`, `Bottom`, `Left`, `Right` | `QCPOverlay::Position::Top`, `Bottom`, `Left`, `Right` |
 | `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
 | `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
+
+In Python the members named `None` are `None_`: `None` is a keyword, so shiboken renames them. That is
+`QCPIntervals.HitPart.None_`, `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`,
+`QCPItemSpan.HitPart.None_` and `QCPItemRSpan.HitPart.None_`.
 
 ## Rows are `qsizetype`
 
@@ -700,6 +704,45 @@ alignment and the colour the plot themes, so `ax->text(at, "t")` is a plain anno
 the plottable colour a new graph takes, so `ax->line(x, y)` draws the colour the next graph in that rect would,
 while a pen you do set is used as it is, a plain black one included.
 
+## Cells and drag axes
+
+`QCPColorMapData` takes `QCP::GridSize`, `QCP::Extent`, `QCP::CellIndex` and `QCP::Data`; `QCPHistogram2D::setBins()` takes a `QCP::GridSize`. The two-axis `setRangeDragAxes()` and `setRangeZoomAxes()` overloads are gone (pass one list of axes), and `setRangeZoomFactor(Qt::Orientation, double)` replaces the two-number overload.
+
+| 2.x code | What to write |
+|---|---|
+| `setSize(keySize, valueSize)` | `setSize(QCP::GridSize { keySize, valueSize })` |
+| `setRange(keyRange, valueRange)` | `setRange(QCP::Extent { keyRange, valueRange })` |
+| `setCell(keyIndex, valueIndex, z)`, `cell(keyIndex, valueIndex)` | `setCell(QCP::CellIndex { keyIndex, valueIndex }, z)`, `cell(QCP::CellIndex { keyIndex, valueIndex })` |
+| `setAlpha(keyIndex, valueIndex, alpha)`, `alpha(keyIndex, valueIndex)` | `setAlpha(QCP::CellIndex { keyIndex, valueIndex }, alpha)`, `alpha(QCP::CellIndex { keyIndex, valueIndex })` |
+| `setData(key, value, z)`, `data(key, value)` | `setData(QCP::Data { key, value }, z)`, `data(QCP::Data { key, value })` |
+| `coordToCell(key, value, &keyIndex, &valueIndex)` | `QCP::CellIndex cell = coordToCell(QCP::Data { key, value })` |
+| `cellToCoord(keyIndex, valueIndex, &key, &value)` | `QCP::Data at = cellToCoord(QCP::CellIndex { keyIndex, valueIndex })` |
+| `QCPHistogram2D::setBins(keyBins, valueBins)` | `setBins(QCP::GridSize { keyBins, valueBins })` |
+| `setRangeDragAxes(horizontalAxis, verticalAxis)` / `setRangeZoomAxes(horizontalAxis, verticalAxis)` | `setRangeDragAxes(QList<QCPHandle<QCPAxis>> { horizontalAxis, verticalAxis })` (or the two-list overload) |
+| `setRangeZoomFactor(horizontal, vertical)` | `setRangeZoomFactor(Qt::Horizontal, horizontal)` and `setRangeZoomFactor(Qt::Vertical, vertical)` |
+| Python `cell(k, v)` / `setCell(k, v, z)` / `setSize(k, v)` | `cell(QCP.CellIndex(k, v))` / `setCell(QCP.CellIndex(k, v), z)` / `setSize(QCP.GridSize(k, v))`; tuples of the right length work too |
+
+## Item positions take a QCP::Position
+
+The fluent item position setters (`setStart()`, `setEnd()`, `setTopLeft()`, `setPosition()`, ...) take a `QCP::Position` instead of a key and value. `QCPItemPosition::set()` takes the same typed value.
+
+| 2.x code | What to write |
+|---|---|
+| `item->end->setCoords(4, 1.6)` (plot coordinates) | `item->end->set(QCP::Data { 4, 1.6 })` |
+| `position->setType(QCPItemPosition::ptAbsolute); position->setCoords(x, y)` | `position->set(QCP::Pixels { x, y })` |
+| `position->setType(QCPItemPosition::ptAxisRectRatio); position->setCoords(x, y)` | `position->set(QCP::AxisRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptViewportRatio); position->setCoords(x, y)` | `position->set(QCP::ViewportRatio { x, y })` |
+| `position->setType(QCPItemPosition::ptAxisRectAbsolute); position->setCoords(dx, dy)` | `position->set(QCP::AxisRatio { 0, 0 } + QCP::PixelOffset { dx, dy })` |
+| `position->setCoords(QPointF(x, y))` | `position->set(QCP::Data { x, y })` or the space's typed value |
+| `position->setPixelPosition(QPointF(x, y))` | `position->setPixelPosition(QCP::Pixels { x, y })` |
+| `setStart(1, 2)` on an item handle | `setStart(QCP::Data { 1, 2 })` |
+| a position anchored to an anchor plus an offset | `position->set(anchor + QCP::PixelOffset { dx, dy })` |
+| `QCPAxisRect::zoomAt(QPointF, double)` | `zoomAt(QCP::Pixels { x, y }, factor)` |
+| `QCPAxisRect::panByPixels(QPointF)` | `panByPixels(QCP::PixelOffset { dx, dy })` |
+| `QCPAxisRect::addInset(QRectF(x, y, width, height))` | `addInset(QCP::AxisRatio { x, y }, QCP::AxisRatio { x + width, y + height })` |
+
+`setCoords(double key, double value)` stays on the position and its handle for the two cases one `QCP::Position` cannot name: a mixed pair chosen with `setTypeX/Y()` and a one-sided anchor chosen with `setParentAnchorX/Y()`. Every other position goes through `set()`. `setPixelPosition(QCP::Pixels { x, y })` stays because it keeps the position's space and type while moving it to that pixel.
+
 ## A position can carry a pixel offset
 
 `QCP::DataOffset` is a new alternative of `QCP::Position`: a data point with a pixel offset riding on
@@ -807,8 +850,72 @@ the add, or resizing a viewport it does not own yet, runs one transform when it 
 
 An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that follows a value on any `QCPAxis` (a colour scale axis too; polar axes are not `QCPAxis`), covers the tick labels, hides out of range or where the axis gives no finite pixel, and asks for no margin. It replaces the hand-wired tracer, arrow and text of `examples/axis-tags`; the example keeps working.
 
-
 An intervals timeline has the other plottables' data calls now: `addData(columns)`, `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)` and `clearData()`, also on its feed. A row belongs to a key range by its start; `addData()` throws `std::invalid_argument` on invalid columns and leaves the data as it was. Without `ids`, rows are numbered from 0 on `setData()` and after the greatest id present on `addData()`; an id already in the timeline is reported as misuse and changes nothing. Selection and a running drag follow rows by their id; removing a row a drag moves ends the drag without `intervalsEdited`.
 
-
 An intervals plottable works on a vertical key axis too: bars run up, lanes stand side by side, and labels, lane names, clicks, drags and the arrow keys follow the axis. Its `setKeyAxis()`/`setValueAxis()` pair selects the orientation.
+
+## Pixel lengths
+
+A pixel distance is a `QCP::PixelLength` (`8_px`, or `QCP::PixelLength { 8 }`). Python accepts a plain number
+and returns a `QCP::PixelLength`.
+
+| 2.x code | What to write |
+|---|---|
+| `ax->setTickLength(inside, outside)` / `setSubTickLength(inside, outside)` | `ax->setTickLengthIn(QCP::PixelLength { inside }); ax->setTickLengthOut(QCP::PixelLength { outside });` (and `setSubTickLengthIn/Out`) |
+| `ax->setTickLengthIn(n)`, `setTickLengthOut(n)`, `setSubTickLengthIn/Out(n)` | `QCP::PixelLength { n }`, or `5_px` for a constant |
+| `ax->setTickLabelPadding(n)`, `setLabelPadding(n)`, `setPadding(n)`, `setOffset(n)` | the same calls with `QCP::PixelLength` |
+| `grid->setRowSpacing(n)`, `setColumnSpacing(n)` | `QCP::PixelLength` |
+| `legend->setIconSize(w, h)` | `setIconSize(QSize(w, h))` |
+| `legend->setIconTextPadding(n)`, `QCPColorScale::setBarWidth(n)` | `QCP::PixelLength` |
+| `plot->setSelectionTolerance(n)` | `QCP::PixelLength` |
+| `element->setMinimumSize(w, h)`, `setMaximumSize(w, h)` | `setMinimumSize(QSize(w, h))` / `setMaximumSize(QSize(w, h))` |
+| `QCPScatterStyle(shape, size)` and `setSize(size)` | `QCP::PixelLength` for the size (likewise every colour and pen constructor) |
+| `QCPItemTracer::setSize(size)` | `QCP::PixelLength` |
+| `QCPLineEnding(style, width, length, inverted)` and `setWidth`/`setLength` | `QCP::PixelLength` for width and length |
+| `QCPItemBracket::setLength(n)` | `QCP::PixelLength` |
+| `QCPErrorBars::setWhiskerWidth(n)` / `setSymbolGap(n)` | `QCP::PixelLength` |
+| `QCPBars::setStackingGap(n)` | `QCP::PixelLength` |
+| `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
+| `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
+| `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidth = QCP::PixelLength { cap } })` |
+
+## Angles and widths
+
+Angles are a `QCP::Degrees` (`45_deg`, or `QCP::Degrees { 45 }`); widths and spacings are a `QCP::Length`
+(a plain number in axis units, a `QCP::PixelLength`, or a `QCP::RatioLength`). Python accepts plain numbers.
+
+| 2.x code | What to write |
+|---|---|
+| `axis->setTickLabelRotation(45)` | `axis->setTickLabelRotation(45_deg)` |
+| `text->setRotation(30)` | `text->setRotation(30_deg)` |
+| `polarAxis->setAngle(45)` | `polarAxis->setAngle(45_deg)` |
+| `QCPConnector::elbow(-90, 180)` / `curve(90, 0)` / `arms(-90, 30_px, 0, 30_px)` / `bracket(0.3, 180)` | wrap the angle arguments in `QCP::Degrees` (`-90_deg`, `180_deg`, …) |
+| `style.rotationDegrees` | `style.rotation` (`QCP::Degrees`) |
+| `bars->setWidthType(QCPBars::wtPlotCoords); bars->setWidth(0.75)` | `bars->setWidth(0.75)` |
+| `bars->setWidthType(QCPBars::wtAbsolute); bars->setWidth(8)` | `bars->setWidth(8_px)` |
+| `bars->setWidthType(QCPBars::wtAxisRectRatio); bars->setWidth(0.1)` | `bars->setWidth(QCP::RatioLength { 0.1 })` |
+| `financial->setWidthType(QCPFinancial::wtPlotCoords); financial->setWidth(0.5)` | `financial->setWidth(0.5)` |
+| `financial->setWidthType(QCPFinancial::wtAbsolute)` / `wtAxisRectRatio` | the same `QCP::PixelLength` / `QCP::RatioLength` forms |
+| `group->setSpacingType(QCPBarsGroup::stAbsolute); group->setSpacing(4)` | `group->setSpacing(4_px)` |
+| `group->setSpacingType(QCPBarsGroup::stPlotCoords)` / `stAxisRectRatio` | `group->setSpacing(0.1)` / `setSpacing(QCP::RatioLength { 0.1 })` |
+| `QCPBars::widthType()`, `QCPFinancial::widthType()`, `QCPBarsGroup::spacingType()` | gone: `width()` and `spacing()` return `QCP::Length` |
+
+## Structs, durations and number formats
+
+Exports take a `QCPExportOptions` struct; per-row additions take the row's data struct; delays take
+`std::chrono::milliseconds`; axis number formats take `QCP::NumberFormat`.
+
+| 2.x code | What to write |
+|---|---|
+| `plot.toPixmap(width, height, scale)` | `plot.toPixmap(QCPExportOptions { .size = QSize(width, height), .scale = scale })` |
+| `plot.savePng(path, width, height, scale, quality, resolution, unit)` | `plot.savePng(path, QCPExportOptions { .size = QSize(width, height), .scale = scale, .quality = quality, .resolution = resolution, .resolutionUnit = unit })` |
+| `saveJpg`, `saveBmp`, `savePdf`, `saveRastered` extra arguments | the matching `QCPExportOptions` fields (`.exportPen`, `.pdfCreator`, `.pdfTitle` for PDF) |
+| `graph->setComponentFill(owner, value, brush)` | `graph->setComponentFill({ .owner = owner, .target = value, .brush = brush })` |
+| `financial->addData(key, open, high, low, close)` | `financial->addData(QCPFinancialData { .key = key, .open = open, .high = high, .low = low, .close = close })` |
+| `box->addData(key, min, q1, median, q3, max, outliers)` | `box->addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` |
+| `setBusyShowDelayMs(ms)`, `setBusyHideDelayMs(ms)`, `resetBusyShowDelayMs()`, `effectiveBusyShowDelayMs()` | `setBusyShowDelay(ms)`, `setBusyHideDelay(ms)`, `resetBusyShowDelay()`, `effectiveBusyShowDelay()` taking/returning `std::chrono::milliseconds` (`200ms`) |
+| `QCPTheme::setBusyShowDelayMs`, `busyShowDelayMs` and the hide twins | `setBusyShowDelay`, `busyShowDelay` and the hide twins (`std::chrono::milliseconds`) |
+| `plot->setDataSwapDebounceMs(ms)`, `setDataSwapMaxWaitMs(ms)`, `dataSwapDebounceMs()`, `dataSwapMaxWaitMs()` | `setDataSwapDebounce(ms)`, `setDataSwapMaxWait(ms)`, `dataSwapDebounce()`, `dataSwapMaxWait()` (`std::chrono::milliseconds`; the changed signals lose the `Ms`) |
+| `axis->setNumberFormat(QStringLiteral("eb"))` | `axis->setNumberFormat(QCP::NumberFormat { 'e', true, false })` (fields: format letter, beautiful powers, multiplication cross) |
+| `axis->setNumberFormat(QStringLiteral("g"))` (also `"e"`, `"f"`) | `axis->setNumberFormat(QCP::NumberFormat { .format = 'g', .beautiful = false })` (same for `'e'`, `'f'`: a bare letter has no beautified powers; the struct's default `{ 'g', true, false }` is the axis' default, `"gb"`) |
+| Python `axis.setNumberFormat("g")` (also `"e"`, `"f"`) | `axis.setNumberFormat(QCP.NumberFormat(format="g", beautiful=False))` (same for `"e"`, `"f"`; `QCP.NumberFormat(format="g")` is the axis' default, `"gb"`) |

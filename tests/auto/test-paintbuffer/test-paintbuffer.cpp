@@ -146,8 +146,8 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
@@ -172,8 +172,8 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setPixelPosition(QPointF(50, 50));
-    line->end->setPixelPosition(QPointF(150, 150));
+    line->start->setPixelPosition(QCP::Pixels { 50, 50 });
+    line->end->setPixelPosition(QCP::Pixels { 150, 150 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
@@ -206,7 +206,7 @@ void TestPaintBuffer::replotAndExport_smokeTest()
     mPlot->addGraph()->setData({1.0, 2.0}, {3.0, 4.0});
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QPixmap result = mPlot->toPixmap(200, 150);
+    QPixmap result = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
     QVERIFY(!result.isNull());
     QCOMPARE(result.size(), QSize(200, 150));
 }
@@ -256,7 +256,7 @@ void TestPaintBuffer::replotOnFirstShow_tabWidget()
     QVERIFY2(!anyDirty, "Paint buffers still dirty after tab switch — replot did not run");
 
     // Verify non-blank content via toPixmap (QPainter export path)
-    QPixmap snap = plot->toPixmap(200, 150);
+    QPixmap snap = plot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
     QVERIFY(!snap.isNull());
     QImage img = snap.toImage();
     // The image should not be uniformly one color (i.e. content was drawn)
@@ -318,8 +318,8 @@ void TestPaintBuffer::skipRepaint_disabledWithItems()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QStringLiteral("main"));; // same layer as the graph
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->xAxis->setRange(0, 6);
     mPlot->yAxis->setRange(0, 6);
@@ -366,8 +366,8 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
     line->setVisible(false);
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -397,8 +397,8 @@ void TestPaintBuffer::setVisible_noOpWhenUnchanged()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = overlay->mPaintBuffer.toStrongRef();
@@ -548,7 +548,7 @@ void TestPaintBuffer::colormap_stallOffsetNullOnZoom()
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(cm->hasRenderedRange());
 
     mPlot->xAxis->setRange(0, 20);  // zoom out 2x
@@ -570,7 +570,7 @@ void TestPaintBuffer::colormap_drawSkipsNonOverlappingStaleResample()
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
 
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());  // synchronous draw establishes a rendered baseline for key~[0,10]
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());  // synchronous draw establishes a rendered baseline for key~[0,10]
     QVERIFY(cm->hasRenderedRange());
 
     // Pan far beyond the data's own extent so the (still cached, stale)
@@ -578,7 +578,7 @@ void TestPaintBuffer::colormap_drawSkipsNonOverlappingStaleResample()
     // already holds a non-null result, so this second toPixmap() call draws
     // straight from that stale cache instead of re-resampling.
     mPlot->xAxis->setRange(1000, 1010);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 
     // A small further pan should be rejected as out-of-bounds by
     // stallPixelOffset() -- UNLESS the previous draw() wrongly moved the

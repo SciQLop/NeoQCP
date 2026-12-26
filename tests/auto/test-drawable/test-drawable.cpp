@@ -1,4 +1,5 @@
 #include "test-drawable.h"
+#include <chrono>
 
 #include <algorithm>
 #include <drawable.h>
@@ -59,7 +60,7 @@ public:
     TestShape() : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor"));
-        mAnchor->setCoords(3, 3);
+        mAnchor->set(QCP::Data { 3, 3 });
     }
 
     // The old painter virtual is final in the adapter: keep it visible so overriding the new
@@ -561,7 +562,7 @@ public:
     BareShape() : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor"));
-        mAnchor->setCoords(5, 5);
+        mAnchor->set(QCP::Data { 5, 5 });
     }
 
     void draw(QCPDrawContext& context) const override
@@ -846,7 +847,7 @@ void TestDrawable::itemTextMeasuresOnceForItsQueries()
     auto item = f.plot->add<QCPItemText>();
     item->setText(QStringLiteral("measured once"));
     item->setFont(QFont(QStringLiteral("DejaVu Sans"), 14));
-    item->position->setCoords(5, 5);
+    item->position->set(QCP::Data { 5, 5 });
     f.plot->replot();
 
     // The box the recording measured serves the hit tests and the anchors of the frame.
@@ -1386,7 +1387,7 @@ void TestDrawable::fadeSplitsTheRun()
 
     // The second one fades: its alpha no longer matches, so it must keep its own run instead of
     // being folded into the first object's and drawn at the wrong opacity.
-    second->setBusyShowDelayMs(0);
+    second->setBusyShowDelay(std::chrono::milliseconds { 0 });
     second->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(second->visuallyBusy(), 5000);
     f.plot->replot();
@@ -1405,7 +1406,7 @@ void TestDrawable::exportDoesNotPoisonTheResolveCache()
     const quint64 remaps = shape->remaps();
     QVERIFY2(remaps > 0, "the first frame must resolve the line");
 
-    const QPixmap exported = f.plot->toPixmap(800, 600); // its own transform, its own pixels
+    const QPixmap exported = f.plot->toPixmap(QCPExportOptions { .size = QSize(800, 600) }); // its own transform, its own pixels
     QVERIFY(!exported.isNull());
     QCOMPARE(shape->remaps(), remaps);
 
@@ -1638,14 +1639,14 @@ void TestDrawable::aUserPlottableIsNotRestyledWhenSelected()
     f.plot->setInteractions(QCP::iSelectPlottables);
     f.plot->replot();
 
-    const QImage before = f.plot->toPixmap(300, 200).toImage();
+    const QImage before = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     const QPointF middle(f.plot->xAxis->coordToPixel(5), f.plot->yAxis->coordToPixel(5));
     const QColor drawn = before.pixelColor(int(middle.x()), int(middle.y()));
     QVERIFY2(drawn.red() > 150 && drawn.green() < 100, qPrintable(drawn.name()));
 
     line->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
     QVERIFY(line->selected());
-    const QImage after = f.plot->toPixmap(300, 200).toImage();
+    const QImage after = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     QCOMPARE(after, before);
     QCOMPARE(after.pixelColor(int(middle.x()), int(middle.y())), drawn);
@@ -1721,7 +1722,7 @@ void TestDrawable::aWhiskerTipIsHittable()
     Fixture f;
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Whiskers;
-    f.plot->setSelectionTolerance(2);
+    f.plot->setSelectionTolerance(QCP::PixelLength { 2 });
     f.plot->replot();
 
     const QPointF tip(f.plot->xAxis->coordToPixel(5) - 15, f.plot->yAxis->coordToPixel(7));
@@ -1811,8 +1812,8 @@ void TestDrawable::twoRectsOneLayerDrawInTheirOwnFrames()
         auto line = plot.add<QCPItemLine>();
         line->start->setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
         line->end->setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
-        line->start->setCoords(1, 1);
-        line->end->setCoords(9, 9);
+        line->start->set(QCP::Data { 1, 1 });
+        line->end->set(QCP::Data { 9, 9 });
         return line;
     };
     QCPItemLine* a = lineOn(first);
@@ -1985,7 +1986,7 @@ void TestDrawable::setCoordsMovesTheItem()
     QCOMPARE(before->keyLower, 3.0);
     QCOMPARE(before->valueLower, 3.0);
 
-    shape->mAnchor->setCoords(5, 6); // an old-base setter, through QCPItem::update
+    shape->mAnchor->set(QCP::Data { 5, 6 }); // an old-base setter, through QCPItem::update
     f.plot->replot();
     QCOMPARE(shape->drawCalls, 2);
     const std::optional<QCPDataBox> after = shape->drawnDataRange();
@@ -2079,7 +2080,7 @@ void TestDrawable::anchoredShapeFollowsItsParent()
     hideAxes(f.plot.get());
     auto host = f.plot->add<QCPItemLine>();
     host->setPen(QPen(Qt::NoPen)); // the anchor's item must not be part of the ink
-    host->start->setCoords(3, 3);
+    host->start->set(QCP::Data { 3, 3 });
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Anchored; // a quad at the anchor, 20 px across
     shape->externalAnchor = host->start;
@@ -2089,7 +2090,7 @@ void TestDrawable::anchoredShapeFollowsItsParent()
     const int records = shape->recordings();
     const quint64 strokes = QCPLineExtruder::extruderCallCount();
 
-    host->start->setCoords(6, 6);
+    host->start->set(QCP::Data { 6, 6 });
     f.plot->replot(QCustomPlot::rpImmediateRefresh);
     // The recording is kept - the anchor moved, nothing the object knows changed - and its vertices
     // are rebuilt because a recording of positions is neither data-only nor static, so it may not
@@ -2223,7 +2224,7 @@ void TestDrawable::removedAnchorItemDoesNotDangle()
 {
     Fixture f;
     auto host = f.plot->add<QCPItemLine>();
-    host->start->setCoords(3, 3);
+    host->start->set(QCP::Data { 3, 3 });
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Anchored;
     shape->externalAnchor = host->start;
@@ -2253,7 +2254,7 @@ void TestDrawable::rangeBandExampleDraws()
     f.plot->xAxis->grid()->setVisible(false);
     f.plot->yAxis->grid()->setVisible(false);
     f.plot->replot();
-    const QImage frame = f.plot->toPixmap(300, 200).toImage();
+    const QImage frame = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     QCOMPARE(pixelAt(frame, f.plot.get(), 2.0, 4.0), fill);
     QCOMPARE(pixelAt(frame, f.plot.get(), 8.0, 3.5), fill);
@@ -2342,7 +2343,7 @@ void TestDrawable::rangeBandLegendIconIsInked()
     f.plot->legend->setVisible(true);
     f.plot->replot();
 
-    const QImage frame = f.plot->toPixmap(300, 200).toImage();
+    const QImage frame = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     int inked = 0;
     for (int y = 0; y < frame.height(); ++y)
         for (int x = 0; x < frame.width(); ++x)
@@ -2361,7 +2362,6 @@ void TestDrawable::exportStacksLikeTheScreen()
         QSKIP("No QRhi available - this compares the screen with the export paths");
 
     auto* bars = f.plot->add<QCPBars>().get();
-    bars->setWidthType(QCPBars::wtPlotCoords);
     bars->setWidth(6);
     bars->setData(QVector<double> { 5 }, QVector<double> { 8 }); // 0..8, so it covers the text
     bars->setPen(QPen(Qt::NoPen));
@@ -2375,7 +2375,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     font.setPixelSize(20);
     text->setFont(font);
     text->setPositionAlignment(Qt::AlignCenter);
-    text->position->setCoords(5, 4);
+    text->position->set(QCP::Data { 5, 4 });
 
     const QRect glyphBox(
         QPoint(qRound(f.plot->xAxis->coordToPixel(5)), qRound(f.plot->yAxis->coordToPixel(4)))
@@ -2400,7 +2400,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     QVERIFY2(onScreen > 20,
              qPrintable(QStringLiteral("%1 glyph pixels under the bars on screen").arg(onScreen)));
 
-    const QImage pixmap = f.plot->toPixmap(300, 200).toImage();
+    const QImage pixmap = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     const int inPixmap = inkIn(pixmap, glyphBox);
     QVERIFY2(qAbs(inPixmap - onScreen) <= onScreen / 4 + 2,
              qPrintable(QStringLiteral("toPixmap stacks %1 glyph pixels, the screen %2")
@@ -2410,7 +2410,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("out.png"));
-    QVERIFY(f.plot->savePng(path, 300, 200));
+    QVERIFY(f.plot->savePng(path,QCPExportOptions { .size = QSize(300, 200) }));
     const QImage png = QImage(path).convertToFormat(QImage::Format_ARGB32);
     QVERIFY(!png.isNull());
     const int inPng = inkIn(png, glyphBox);

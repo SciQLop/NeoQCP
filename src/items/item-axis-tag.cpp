@@ -38,14 +38,14 @@ namespace
 constexpr double kHeadLength = 6.0;
 constexpr double kSidePadding = 2.0;
 
-QSizeF rotatedLabelSize(const QString& text, const QFont& font, double rotationDegrees)
+QSizeF rotatedLabelSize(const QString& text, const QFont& font, QCP::Degrees rotation)
 {
     const QFontMetricsF metrics(font);
     QRectF bounds = metrics.boundingRect(text);
-    if (!qFuzzyIsNull(rotationDegrees))
+    if (!qFuzzyIsNull(rotation.degrees))
     {
         QTransform transform;
-        transform.rotate(-rotationDegrees);
+        transform.rotate(-rotation.degrees);
         bounds = transform.mapRect(bounds);
     }
     return QSizeF(bounds.width(), bounds.height());
@@ -58,7 +58,7 @@ double tickLabelAcrossExtent(const QCPAxis& axis, bool vertical)
         return 0.0;
     double extent = 0.0;
     const QFont font = axis.tickLabelFont();
-    const double rotation = axis.tickLabelRotation();
+    const QCP::Degrees rotation = axis.tickLabelRotation();
     for (const QString& label : axis.tickVectorLabels())
     {
         const QSizeF size = rotatedLabelSize(label, font, rotation);
@@ -567,7 +567,7 @@ void QCPItemAxisTag::draw(QCPDrawContext& context) const
     style.brush = QBrush(Qt::NoBrush);
     style.alignment = Qt::AlignCenter;
     style.textFlags = int(Qt::AlignCenter);
-    style.rotationDegrees = 0.0;
+    style.rotation = QCP::Degrees { 0 };
     style.padding = QMarginsF(kSidePadding, kSidePadding, kSidePadding, kSidePadding);
     style.mathText = true;
     const QSize glyphs = mGlyphs.size(style, label);
@@ -577,10 +577,10 @@ void QCPItemAxisTag::draw(QCPDrawContext& context) const
     const QRect inner = rect->rect();
     if (inner.isEmpty())
         return;
-    const double offset = axis->offset();
+    const double offset = axis->offset().px;
     const double acrossLabels = tickLabelAcrossExtent(*axis, vertical);
-    const double tickOut = qMax(axis->tickLengthOut(), axis->subTickLengthOut());
-    const double padding = axis->tickLabelPadding();
+    const double tickOut = qMax(axis->tickLengthOut().px, axis->subTickLengthOut().px);
+    const double padding = axis->tickLabelPadding().px;
     const double labelExtent = acrossLabels > 0.0 ? tickOut + padding + acrossLabels : 0.0;
 
     const QPointF anchorPixel = raw(position)->pixelPosition();

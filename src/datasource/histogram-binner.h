@@ -189,7 +189,7 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
                      cells[qsizetype{vAxis.index(v)} * keyBins + kAxis.index(k)] += 1.0;
                  });
 
-    return new QCPColorMapData(keyBins, valueBins, keyRange, valRange, std::move(counts));
+    return new QCPColorMapData(QCP::GridSize { keyBins, valueBins }, QCP::Extent { keyRange, valRange }, std::move(counts));
 }
 
 } // namespace qcp::algo

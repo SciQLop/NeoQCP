@@ -81,13 +81,13 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
     QTest::newRow("candles") << Rows([] {
         return rowsAfter<QCPFinancial>([](const QCPFinancialFeed& feed) {
             feed.setData(three, three, three, three, three);
-            feed.addData(5, 5, 5, 5, 5);
+            feed.addData(QCPFinancialData { .key = 5, .open = 5, .high = 5, .low = 5, .close = 5 });
         });
     }) << 4;
     QTest::newRow("boxes") << Rows([] {
         return rowsAfter<QCPStatisticalBox>([](const QCPStatisticalBoxFeed& feed) {
             feed.setData(three, three, three, three, three, three);
-            feed.addData(5, 5, 5, 5, 5, 5, QVector<double> { 9 });
+            feed.addData(QCPStatisticalBoxData { .key = 5, .minimum = 5, .lowerQuartile = 5, .median = 5, .upperQuartile = 5, .maximum = 5 }, QVector<double> { 9 });
         });
     }) << 4;
     QTest::newRow("error bars") << Rows([] {

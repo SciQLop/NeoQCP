@@ -116,8 +116,9 @@ Q_DECLARE_TYPEINFO(QCPRange, Q_MOVABLE_TYPE);
 */
 inline QDebug operator<<(QDebug d, const QCPRange& range)
 {
+    const QDebugStateSaver saver(d);
     d.nospace() << "QCPRange(" << range.lower << ", " << range.upper << ")";
-    return d.space();
+    return d;
 }
 
 /*!

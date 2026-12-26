@@ -57,7 +57,7 @@
   Alternatively to appending to the group like shown above, you can also set the group on the
   QCPBars plottable via \ref QCPBars::setBarsGroup.
 
-  The spacing between the bars can be configured via \ref setSpacingType and \ref setSpacing. The
+  The spacing between the bars can be configured via \ref setSpacing. The
   bars in this group appear in the plot in the order they were appended. To insert a bars plottable
   at a certain index position, or to reposition a bars plottable which is already in the group, use
   \ref insert.
@@ -73,13 +73,7 @@
   \snippet documentation/doc-image-generator/mainwindow.cpp qcpbarsgroup-example
 */
 
-/*! \fn void QCPBarsGroup::spacingTypeChanged(QCPBarsGroup::SpacingType spacingType)
-
-  This signal is emitted when \ref spacingType changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPBarsGroup::spacingChanged(double spacing)
+/*! \fn void QCPBarsGroup::spacingChanged(QCP::Length spacing)
 
   This signal is emitted when \ref spacing changes, after the plot delivers its deferred
   signals.
@@ -126,7 +120,7 @@ QList<QCPBarsOps<QCPBars>> QCPBarsGroup::bars() const
   Constructs a new bars group for the specified QCustomPlot instance.
 */
 QCPBarsGroup::QCPBarsGroup(QCustomPlot* parentPlot)
-        : QObject(parentPlot), mParentPlot(parentPlot), mSpacingType(stAbsolute), mSpacing(4)
+        : QObject(parentPlot), mParentPlot(parentPlot), mSpacingKind(SpacingKind::Absolute), mSpacing(4)
 {
 }
 
@@ -156,38 +150,45 @@ std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
 }
 
 /*!
-  Sets how the spacing between adjacent bars is interpreted. See \ref SpacingType.
-
-  The actual spacing can then be specified with \ref setSpacing.
-
-  \see setSpacing
+  Returns the spacing between adjacent bars: a \ref QCP::PixelLength, a \ref QCP::RatioLength or a
+  number in plot coordinates, as set with \ref setSpacing.
 */
-void QCPBarsGroup::setSpacingType(SpacingType spacingType)
+QCP::Length QCPBarsGroup::spacing() const
 {
-    const QCPEmissionScope scope;
-    if (mSpacingType == spacingType)
-        return;
-    for (QCPBars* bar : bars())
-        bar->update();
-    mSpacingType = spacingType;
-    bumpRevision();
-    qcpEmit(this, mParentPlot, &QCPBarsGroup::spacingTypeChanged, this->spacingType());
+    switch (mSpacingKind)
+    {
+        case SpacingKind::Absolute:
+            return QCP::PixelLength { mSpacing };
+        case SpacingKind::AxisRectRatio:
+            return QCP::RatioLength { mSpacing };
+        case SpacingKind::PlotCoords:
+            break;
+    }
+    return mSpacing;
 }
 
-/*!
-  Sets the spacing between adjacent bars. What the number passed as \a spacing actually means, is
-  defined by the current \ref SpacingType, which can be set with \ref setSpacingType.
-
-  \see setSpacingType
-*/
-void QCPBarsGroup::setSpacing(double spacing)
+void QCPBarsGroup::setSpacing(const QCP::Length& spacing)
 {
     const QCPEmissionScope scope;
-    if (mSpacing == spacing)
+    if (spacing == this->spacing())
         return;
     for (QCPBars* bar : bars())
         bar->update();
-    mSpacing = spacing;
+    if (const auto* pixels = std::get_if<QCP::PixelLength>(&spacing.value()))
+    {
+        mSpacingKind = SpacingKind::Absolute;
+        mSpacing = pixels->px;
+    }
+    else if (const auto* ratio = std::get_if<QCP::RatioLength>(&spacing.value()))
+    {
+        mSpacingKind = SpacingKind::AxisRectRatio;
+        mSpacing = ratio->ratio;
+    }
+    else
+    {
+        mSpacingKind = SpacingKind::PlotCoords;
+        mSpacing = std::get<double>(spacing.value());
+    }
     bumpRevision();
     qcpEmit(this, mParentPlot, &QCPBarsGroup::spacingChanged, this->spacing());
 }
@@ -415,18 +416,18 @@ double QCPBarsGroup::keyPixelOffset(const QCPBars* bars, double keyCoord)
 
   \note Typically the returned value doesn't depend on \a bars or \a keyCoord. \a bars is only
   needed to get access to the key axis transformation and axis rect for the modes \ref
-  stAxisRectRatio and \ref stPlotCoords. The \a keyCoord is only relevant for spacings given in
-  \ref stPlotCoords on a logarithmic axis.
+  SpacingKind::AxisRectRatio and \ref SpacingKind::PlotCoords. The \a keyCoord is only relevant for spacings given in
+  \ref SpacingKind::PlotCoords on a logarithmic axis.
 */
 double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
 {
-    switch (mSpacingType)
+    switch (mSpacingKind)
     {
-        case stAbsolute:
+        case SpacingKind::Absolute:
         {
             return mSpacing;
         }
-        case stAxisRectRatio:
+        case SpacingKind::AxisRectRatio:
         {
             const QCPAxisRect* rect = QCPPlottable::axisRectOf(bars->keyAxisRaw());
             if (bars->keyAxisRaw()->orientation() == Qt::Horizontal)
@@ -434,7 +435,7 @@ double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
             else
                 return rect->height() * mSpacing;
         }
-        case stPlotCoords:
+        case SpacingKind::PlotCoords:
         {
             double keyPixel = bars->keyAxisRaw()->coordToPixel(keyCoord);
             return qAbs(bars->keyAxisRaw()->coordToPixel(keyCoord + mSpacing) - keyPixel);
@@ -528,7 +529,7 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   \section qcpbars-appearance Changing the appearance
 
   The appearance of the bars is determined by the pen and the brush (\ref setPen, \ref setBrush).
-  The width of the individual bars can be controlled with \ref setWidthType and \ref setWidth.
+  The width of the individual bars can be controlled with \ref setWidth.
 
   Bar charts are stackable. This means, two QCPBars plottables can be placed on top of each other
   (see \ref QCPBars::moveAbove). So when two bars are at the same key position, they will appear
@@ -553,15 +554,9 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   \snippet documentation/doc-code-snippets/mainwindow.cpp qcpbars-creation-2
 */
 
-/*! \fn void QCPBars::widthChanged(double width)
+/*! \fn void QCPBars::widthChanged(QCP::Length width)
 
   This signal is emitted when \ref width changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPBars::widthTypeChanged(QCPBars::WidthType widthType)
-
-  This signal is emitted when \ref widthType changes, after the plot delivers its deferred
   signals.
 */
 
@@ -577,7 +572,7 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
   signals.
 */
 
-/*! \fn void QCPBars::stackingGapChanged(double stackingGap)
+/*! \fn void QCPBars::stackingGapChanged(QCP::PixelLength stackingGap)
 
   This signal is emitted when \ref stackingGap changes, after the plot delivers its deferred
   signals.
@@ -614,7 +609,7 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
 QCPBars::QCPBars()
         : QCPPlottable1D<QCPBarsData>()
         , mWidth(0.75)
-        , mWidthType(wtPlotCoords)
+        , mWidthKind(WidthKind::PlotCoords)
         , mBarsGroup(nullptr)
         , mBaseValue(0)
         , mStackingGap(1)
@@ -660,47 +655,48 @@ void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values
 }
 
 /*!
-  Sets the width of the bars.
-
-  How the number passed as \a width is interpreted (e.g. screen pixels, plot coordinates,...),
-  depends on the currently set width type, see \ref setWidthType and \ref WidthType.
+  Returns the width of the bars: a \ref QCP::PixelLength, a \ref QCP::RatioLength or a number in
+  plot coordinates, as set with \ref setWidth.
 */
-void QCPBars::setWidth(double width)
+QCP::Length QCPBars::width() const
+{
+    switch (mWidthKind)
+    {
+        case WidthKind::Absolute:
+            return QCP::PixelLength { mWidth };
+        case WidthKind::AxisRectRatio:
+            return QCP::RatioLength { mWidth };
+        case WidthKind::PlotCoords:
+            break;
+    }
+    return mWidth;
+}
+
+void QCPBars::setWidth(const QCP::Length& width)
 {
     const QCPEmissionScope scope;
-    if (mWidth == width)
+    if (width == this->width())
         return;
     update();
-    mWidth = width;
+    if (const auto* pixels = std::get_if<QCP::PixelLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::Absolute;
+        mWidth = pixels->px;
+    }
+    else if (const auto* ratio = std::get_if<QCP::RatioLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::AxisRectRatio;
+        mWidth = ratio->ratio;
+    }
+    else
+    {
+        mWidthKind = WidthKind::PlotCoords;
+        mWidth = std::get<double>(width.value());
+    }
     notifyGroupRevision();
     qcpEmit(this, mParentPlot, &QCPBars::widthChanged, this->width());
 }
 
-/*!
-  Sets how the width of the bars is defined. See the documentation of \ref WidthType for an
-  explanation of the possible values for \a widthType.
-
-  The default value is \ref wtPlotCoords.
-
-  \see setWidth
-*/
-void QCPBars::setWidthType(QCPBars::WidthType widthType)
-{
-    const QCPEmissionScope scope;
-    if (mWidthType == widthType)
-        return;
-    update();
-    mWidthType = widthType;
-    notifyGroupRevision();
-    qcpEmit(this, mParentPlot, &QCPBars::widthTypeChanged, this->widthType());
-}
-
-/*!
-  Sets to which QCPBarsGroup this QCPBars instance belongs to. Alternatively, you can also use \ref
-  QCPBarsGroup::append.
-
-  To remove this QCPBars from any group, set \a barsGroup to \c nullptr.
-*/
 void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
     const QCPEmissionScope scope;
@@ -767,13 +763,13 @@ void QCPBars::setBaseValue(double baseValue)
   allows specifying a distance in \a pixels, by which the drawn bar rectangles will be separated by
   the bars below it.
 */
-void QCPBars::setStackingGap(double pixels)
+void QCPBars::setStackingGap(QCP::PixelLength pixels)
 {
     const QCPEmissionScope scope;
-    if (mStackingGap == pixels)
+    if (mStackingGap == pixels.px)
         return;
     update();
-    mStackingGap = pixels;
+    mStackingGap = pixels.px;
     qcpEmit(this, mParentPlot, &QCPBars::stackingGapChanged, stackingGap());
 }
 
@@ -945,15 +941,15 @@ std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
     // selection tolerance does not grow it. The axis rect check is the adapter's.
     const QPointF pos(at.x, at.y);
     const Rows rows = currentRows();
-    const QCPDataRange visible = visibleRows(rows);
-    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
+    const QCPDataRange near = visibleRows(rows).intersection(rowsReaching(rows, keysAround(pos)));
+    for (qsizetype i = near.begin(); i < near.end(); ++i)
     {
         const QCPBarsData bar = rows[i];
         if (getBarRect(bar.key, bar.value).contains(pos))
         {
             if (details)
                 details->setValue(QCPDataSelection(QCPDataRange(i, i + 1)));
-            return mParentPlot->selectionTolerance() * 0.99;
+            return mParentPlot->selectionTolerance().px * 0.99;
         }
     }
     return std::nullopt;
@@ -1152,7 +1148,7 @@ void QCPBars::recordBar(QCPDrawContext& context, double key, double value, const
 */
 bool QCPBars::hasPixelGeometry() const
 {
-    if (mWidthType != wtPlotCoords)
+    if (mWidthKind != WidthKind::PlotCoords)
         return true;
     // A group's centring and a bar's stack are pixel arithmetic whatever their units, and a bar on
     // a log axis cannot turn a pixel offset back into a coordinate one: both read the transform.
@@ -1199,11 +1195,15 @@ void QCPBars::drawLegendIcon(QCPDrawContext& icon) const
 */
 QCPDataRange QCPBars::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw() || rows.isEmpty())
+    return keyAxisRaw() ? rowsReaching(rows, keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPBars::rowsReaching(const Rows& rows, const QCPRange& range) const
+{
+    if (rows.isEmpty())
         return {};
 
     const QCPAxis* const keyAxis = keyAxisRaw();
-    const QCPRange range = keyAxis->range();
     qsizetype begin = rows.findBegin(range.lower).index();
     qsizetype end = rows.findEnd(range.upper).index();
     // Progress along the key axis: pixels that grow with the key, whichever way the axis runs.
@@ -1278,7 +1278,7 @@ QRectF QCPBars::getBarRect(double key, double value) const
 /*! \internal
 
   This function is used to determine the width of the bar at coordinate \a key, according to the
-  specified width (\ref setWidth) and width type (\ref setWidthType).
+  specified width (\ref setWidth).
 
   The output parameters \a lower and \a upper return the number of pixels the bar extends to lower
   and higher keys, relative to the \a key coordinate (so with a non-reversed horizontal axis, \a
@@ -1288,15 +1288,15 @@ void QCPBars::getPixelWidth(double key, double& lower, double& upper) const
 {
     lower = 0;
     upper = 0;
-    switch (mWidthType)
+    switch (mWidthKind)
     {
-        case wtAbsolute:
+        case WidthKind::Absolute:
         {
             upper = mWidth * 0.5 * keyAxisRaw()->pixelOrientation();
             lower = -upper;
             break;
         }
-        case wtAxisRectRatio:
+        case WidthKind::AxisRectRatio:
         {
             if (keyAxisRaw() && axisRectOf(keyAxisRaw()))
             {
@@ -1310,7 +1310,7 @@ void QCPBars::getPixelWidth(double key, double& lower, double& upper) const
             }
             break;
         }
-        case wtPlotCoords:
+        case WidthKind::PlotCoords:
         {
             if (keyAxisRaw())
             {

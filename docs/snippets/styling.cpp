@@ -97,10 +97,10 @@ DOC_SNIPPET(styling_scatter_gallery, 600, 360)
         const double y = 2.6 - i / 5;
         ax->line(QVector<double> { x }, QVector<double> { y },
                  { .scatterStyle = QCPScatterStyle(shapes[i], QPen(QColor(31, 119, 180), 1.5),
-                                                   QBrush(QColor(31, 119, 180, 70)), 18) })
+                                                   QBrush(QColor(31, 119, 180, 70)),QCP::PixelLength { 18 }) })
             .setLineStyle(QCPGraph::lsNone);
         auto label = customPlot->add<QCPItemText>();
-        label->position->setCoords(x, y - 0.3);
+        label->position->set(QCP::Data { x, y - 0.3 });
         label->setText(names[i]);
     }
     // [/styling_scatter_gallery]
@@ -129,12 +129,12 @@ DOC_SNIPPET(styling_line_endings, 600, 360)
     {
         const double y = styles.size() - 1 - i;
         auto line = customPlot->add<QCPItemLine>();
-        line->start->setCoords(1.5, y);
-        line->end->setCoords(6, y);
+        line->start->set(QCP::Data { 1.5, y });
+        line->end->set(QCP::Data { 6, y });
         line->setPen(QPen(QColor(60, 60, 60), 1.5));
-        line->setHead(QCPLineEnding(styles[i], 12, 14));
+        line->setHead(QCPLineEnding(styles[i],QCP::PixelLength { 12 },QCP::PixelLength { 14 }));
         auto label = customPlot->add<QCPItemText>();
-        label->position->setCoords(6.5, y);
+        label->position->set(QCP::Data { 6.5, y });
         label->setPositionAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         label->setText(names[i]);
     }
@@ -164,7 +164,7 @@ DOC_SNIPPET(styling_legend, 600, 360)
     legend->setBrush(QColor(255, 255, 255, 220));
     legend->setBorderPen(QPen(QColor(160, 160, 160)));
     legend->setFont(QFont(customPlot->font().family(), 9));
-    legend->setIconSize(24, 10);
+    legend->setIconSize(QSize(24, 10));
     ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignHCenter);
     // [/styling_legend]
 }

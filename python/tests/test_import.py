@@ -1,5 +1,8 @@
 """Task 1: the package skeleton imports, and a plot exists."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
+from NeoQCP import QCP
 import ast
 import os
 import re
@@ -89,7 +92,7 @@ def test_saved_png_is_not_blank(qapp, tmp_path):
     plot.resize(200, 150)
     plot.axisRect().line([0, 1, 2], [0, 1, 0])
     path = tmp_path / "p.png"
-    assert plot.savePng(str(path), 200, 150)
+    assert plot.savePng(str(path),QCPExportOptions(size=QSize(200, 150)))
     image = QImage(str(path))
     assert len({image.pixel(x, y) for x in range(0, 200, 7) for y in range(0, 150, 7)}) > 2
 

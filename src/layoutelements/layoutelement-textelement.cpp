@@ -479,7 +479,7 @@ double QCPTextElement::selectTest(const QPointF& pos, bool onlySelectable,
         return -1;
 
     if (mTextBoundingRect.contains(pos.toPoint()))
-        return mParentPlot->selectionTolerance() * 0.99;
+        return mParentPlot->selectionTolerance().px * 0.99;
     else
         return -1;
 }

@@ -107,17 +107,16 @@ bool tryAllocating(Allocate allocate)
 /* end of documentation of inline functions */
 
 /*!
-  Constructs a new QCPColorMapData instance. The instance has \a keySize cells in the key direction
-  and \a valueSize cells in the value direction. These cells will be displayed by the \ref
-  QCPColorMap at the coordinates \a keyRange and \a valueRange.
+  Constructs a new QCPColorMapData instance. The instance has \a size.key cells in the key direction
+  and \a size.value cells in the value direction. These cells will be displayed by the \ref
+  QCPColorMap at the coordinates \a range.key and \a range.value.
 
   \see setSize, setKeySize, setValueSize, setRange, setKeyRange, setValueRange
 */
-QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                                 const QCPRange& valueRange)
-        : mKeyRange(keyRange), mValueRange(valueRange)
+QCPColorMapData::QCPColorMapData(QCP::GridSize size, const QCP::Extent& range)
+        : mKeyRange(range.key), mValueRange(range.value)
 {
-    setSize(keySize, valueSize);
+    setSize(size);
 }
 
 /*!
@@ -126,17 +125,16 @@ QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& key
   copied, unless \a cells is moved in. \a alpha holds the alpha of each in the same order, or nothing
   when all are opaque. Another number of them is a misuse, and gives an empty grid.
 */
-QCPColorMapData::QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                                 const QCPRange& valueRange, QVector<double> cells,
-                                 QVector<unsigned char> alpha)
-        : mKeyRange(keyRange), mValueRange(valueRange)
+QCPColorMapData::QCPColorMapData(QCP::GridSize size, const QCP::Extent& range,
+                                 QVector<double> cells, QVector<unsigned char> alpha)
+        : mKeyRange(range.key), mValueRange(range.value)
 {
-    QCP_CHECK_OR_RETURN(keySize >= 0 && valueSize >= 0
-                            && cells.size() == qsizetype { keySize } * valueSize
+    QCP_CHECK_OR_RETURN(size.key >= 0 && size.value >= 0
+                            && cells.size() == qsizetype { size.key } * size.value
                             && (alpha.isEmpty() || alpha.size() == cells.size()),
                         "the number of cells is not the key size times the value size", );
-    mKeySize = keySize;
-    mValueSize = valueSize;
+    mKeySize = size.key;
+    mValueSize = size.value;
     mCells = std::move(cells);
     mAlpha = std::move(alpha);
     // The caller may keep a pointer to the numbers and go on writing while a job reads them.
@@ -202,18 +200,15 @@ void QCPColorMapData::widenDataBounds(double z)
 }
 
 /* undocumented getter */
-double QCPColorMapData::data(double key, double value) const
+double QCPColorMapData::data(QCP::Data at) const
 {
-    int keyIndex = 0;
-    int valueIndex = 0;
-    coordToCell(key, value, &keyIndex, &valueIndex);
-    return cell(keyIndex, valueIndex);
+    return cell(coordToCell(at));
 }
 
 /* undocumented getter */
-double QCPColorMapData::cell(int keyIndex, int valueIndex) const
+double QCPColorMapData::cell(QCP::CellIndex cell) const
 {
-    return hasCell(keyIndex, valueIndex) ? mCells.at(indexOf(keyIndex, valueIndex)) : 0;
+    return hasCell(cell.key, cell.value) ? mCells.at(indexOf(cell.key, cell.value)) : 0;
 }
 
 /*!
@@ -224,11 +219,11 @@ double QCPColorMapData::cell(int keyIndex, int valueIndex) const
 
   \see setAlpha
 */
-unsigned char QCPColorMapData::alpha(int keyIndex, int valueIndex) const
+unsigned char QCPColorMapData::alpha(QCP::CellIndex cell) const
 {
-    if (mAlpha.isEmpty() || !hasCell(keyIndex, valueIndex))
+    if (mAlpha.isEmpty() || !hasCell(cell.key, cell.value))
         return 255;
-    return mAlpha.at(indexOf(keyIndex, valueIndex));
+    return mAlpha.at(indexOf(cell.key, cell.value));
 }
 
 /*!
@@ -243,11 +238,11 @@ unsigned char QCPColorMapData::alpha(int keyIndex, int valueIndex) const
 
   \see setRange, setKeySize, setValueSize
 */
-void QCPColorMapData::setSize(int keySize, int valueSize)
+void QCPColorMapData::setSize(QCP::GridSize size)
 {
-    QCP_CHECK(keySize >= 0 && valueSize >= 0, "a size must not be negative");
-    keySize = std::max(keySize, 0);
-    valueSize = std::max(valueSize, 0);
+    QCP_CHECK(size.key >= 0 && size.value >= 0, "a size must not be negative");
+    int keySize = std::max(size.key, 0);
+    int valueSize = std::max(size.value, 0);
     if (keySize == mKeySize && valueSize == mValueSize)
         return;
     const bool hadAlpha = !mAlpha.isEmpty();
@@ -285,7 +280,7 @@ void QCPColorMapData::setSize(int keySize, int valueSize)
 */
 void QCPColorMapData::setKeySize(int keySize)
 {
-    setSize(keySize, mValueSize);
+    setSize(QCP::GridSize { keySize, mValueSize });
 }
 
 /*!
@@ -300,7 +295,7 @@ void QCPColorMapData::setKeySize(int keySize)
 */
 void QCPColorMapData::setValueSize(int valueSize)
 {
-    setSize(mKeySize, valueSize);
+    setSize(QCP::GridSize { mKeySize, valueSize });
 }
 
 /*!
@@ -313,10 +308,10 @@ void QCPColorMapData::setValueSize(int valueSize)
 
   \see setSize
 */
-void QCPColorMapData::setRange(const QCPRange& keyRange, const QCPRange& valueRange)
+void QCPColorMapData::setRange(const QCP::Extent& range)
 {
-    setKeyRange(keyRange);
-    setValueRange(valueRange);
+    setKeyRange(range.key);
+    setValueRange(range.value);
 }
 
 /*!
@@ -364,13 +359,11 @@ void QCPColorMapData::setValueRange(const QCPRange& valueRange)
 
   \see setCell, setRange
 */
-void QCPColorMapData::setData(double key, double value, double z)
+void QCPColorMapData::setData(QCP::Data at, double z)
 {
-    int keyIndex = 0;
-    int valueIndex = 0;
-    coordToCell(key, value, &keyIndex, &valueIndex);
-    if (hasCell(keyIndex, valueIndex))
-        setCell(keyIndex, valueIndex, z);
+    const QCP::CellIndex cellIndex = coordToCell(at);
+    if (hasCell(cellIndex.key, cellIndex.value))
+        setCell(cellIndex, z);
 }
 
 /*!
@@ -384,14 +377,14 @@ void QCPColorMapData::setData(double key, double value, double z)
 
   \see setData, setSize
 */
-void QCPColorMapData::setCell(int keyIndex, int valueIndex, double z)
+void QCPColorMapData::setCell(QCP::CellIndex cell, double z)
 {
-    if (!hasCell(keyIndex, valueIndex))
+    if (!hasCell(cell.key, cell.value))
     {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << keyIndex << valueIndex;
+        qDebug() << Q_FUNC_INFO << "index out of bounds:" << cell.key << cell.value;
         return;
     }
-    mCells[indexOf(keyIndex, valueIndex)] = z;
+    mCells[indexOf(cell.key, cell.value)] = z;
     widenDataBounds(z);
     dataChanged();
 }
@@ -411,16 +404,16 @@ void QCPColorMapData::setCell(int keyIndex, int valueIndex, double z)
 
   \see fillAlpha, clearAlpha
 */
-void QCPColorMapData::setAlpha(int keyIndex, int valueIndex, unsigned char alpha)
+void QCPColorMapData::setAlpha(QCP::CellIndex cell, unsigned char alpha)
 {
-    if (!hasCell(keyIndex, valueIndex))
+    if (!hasCell(cell.key, cell.value))
     {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << keyIndex << valueIndex;
+        qDebug() << Q_FUNC_INFO << "index out of bounds:" << cell.key << cell.value;
         return;
     }
     if (mAlpha.isEmpty() && !tryAllocating([&] { mAlpha.fill(255, mCells.size()); }))
         return;
-    mAlpha[indexOf(keyIndex, valueIndex)] = alpha;
+    mAlpha[indexOf(cell.key, cell.value)] = alpha;
     dataChanged();
 }
 
@@ -459,7 +452,7 @@ void QCPColorMapData::recalculateDataBounds()
 */
 void QCPColorMapData::clear()
 {
-    setSize(0, 0);
+    setSize(QCP::GridSize { 0, 0 });
 }
 
 /*!
@@ -501,14 +494,8 @@ void QCPColorMapData::fillAlpha(unsigned char alpha)
 }
 
 /*!
-  Transforms plot coordinates given by \a key and \a value to cell indices of this QCPColorMapData
-  instance. The resulting cell indices are returned via the output parameters \a keyIndex and \a
-  valueIndex.
-
+  Transforms plot coordinates given by \a at to cell indices of this QCPColorMapData instance.
   The retrieved key/value cell indices can then be used for example with \ref setCell.
-
-  If you are only interested in a key or value index, you may pass \c nullptr as \a valueIndex or
-  \a keyIndex.
 
   \note The QCPColorMap always displays the data at equal key/value intervals, even if the key or
   value axis is set to a logarithmic or symlog scaling. If you want to use QCPColorMap with log
@@ -518,24 +505,19 @@ void QCPColorMapData::fillAlpha(unsigned char alpha)
 
   \see cellToCoord, QCPAxis::coordToPixel
 */
-void QCPColorMapData::coordToCell(double key, double value, int* keyIndex, int* valueIndex) const
+QCP::CellIndex QCPColorMapData::coordToCell(QCP::Data at) const
 {
-    if (keyIndex)
-        *keyIndex = int(
-            (key - mKeyRange.lower) / (mKeyRange.upper - mKeyRange.lower) * (mKeySize - 1) + 0.5);
-    if (valueIndex)
-        *valueIndex = int((value - mValueRange.lower) / (mValueRange.upper - mValueRange.lower)
-                              * (mValueSize - 1)
-                          + 0.5);
+    const int keyIndex
+        = int((at.x - mKeyRange.lower) / (mKeyRange.upper - mKeyRange.lower) * (mKeySize - 1) + 0.5);
+    const int valueIndex
+        = int((at.y - mValueRange.lower) / (mValueRange.upper - mValueRange.lower)
+                  * (mValueSize - 1)
+              + 0.5);
+    return QCP::CellIndex { keyIndex, valueIndex };
 }
 
 /*!
-  Transforms cell indices given by \a keyIndex and \a valueIndex to cell indices of this
-  QCPColorMapData instance. The resulting coordinates are returned via the output parameters \a key
-  and \a value.
-
-  If you are only interested in a key or value coordinate, you may pass \c nullptr as \a key or \a
-  value.
+  Transforms a cell index to coordinates in this QCPColorMapData instance.
 
   \note The QCPColorMap always displays the data at equal key/value intervals, even if the key or
   value axis is set to a logarithmic or symlog scaling. If you want to use QCPColorMap with log
@@ -545,20 +527,19 @@ void QCPColorMapData::coordToCell(double key, double value, int* keyIndex, int* 
 
   \see coordToCell, QCPAxis::pixelToCoord
 */
-void QCPColorMapData::cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const
+QCP::Data QCPColorMapData::cellToCoord(QCP::CellIndex cell) const
 {
     // A size-1 dimension has no spacing to divide by; its single cell spans
     // the whole range, so its coordinate is the range's midpoint rather
     // than the NaN that keyIndex/double(size-1) would otherwise produce.
-    if (key)
-        *key = mKeySize > 1 ? keyIndex / double(mKeySize - 1) * (mKeyRange.upper - mKeyRange.lower)
-                + mKeyRange.lower
-                            : (mKeyRange.lower + mKeyRange.upper) * 0.5;
-    if (value)
-        *value = mValueSize > 1
-            ? valueIndex / double(mValueSize - 1) * (mValueRange.upper - mValueRange.lower)
-                + mValueRange.lower
-            : (mValueRange.lower + mValueRange.upper) * 0.5;
+    const double key = mKeySize > 1
+        ? cell.key / double(mKeySize - 1) * (mKeyRange.upper - mKeyRange.lower) + mKeyRange.lower
+        : (mKeyRange.lower + mKeyRange.upper) * 0.5;
+    const double value = mValueSize > 1
+        ? cell.value / double(mValueSize - 1) * (mValueRange.upper - mValueRange.lower)
+            + mValueRange.lower
+        : (mValueRange.lower + mValueRange.upper) * 0.5;
+    return QCP::Data { key, value };
 }
 
 // Only the first change since the map took the cells asks for a repaint: while the flag is set one is

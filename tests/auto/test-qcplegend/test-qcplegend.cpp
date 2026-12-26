@@ -505,7 +505,7 @@ void TestQCPLegend::aRatioOnlyIconIsDrawn()
     mPlot->replot();
     const QRect icon = iconRectOf(*mPlot);
     QVERIFY(!icon.isEmpty());
-    const QImage frame = mPlot->toPixmap(400, 300).toImage();
+    const QImage frame = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     // The half way point of the rect, which is where a ratio of 0.5 lands: not QRect::center(),
     // which rounds the middle of an even width to the left.
     const int middle = icon.left() + icon.width() / 2;
@@ -524,7 +524,7 @@ void TestQCPLegend::aPixelIconSitsInTheIconRect()
     mPlot->replot();
     const QRect icon = iconRectOf(*mPlot);
     QVERIFY(!icon.isEmpty());
-    const QImage frame = mPlot->toPixmap(400, 300).toImage();
+    const QImage frame = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QRect disc;
     int count = 0;
     for (int x = icon.left(); x <= icon.right(); ++x)

@@ -92,7 +92,7 @@ int QCPLaneLayout::laneAt(double y, const QRect& axisRect) const
     const double offset = (y - axisRect.top()) / lanePixelHeight(axisRect);
     if (offset < 0)
         return -1;
-    int rows = 0;
+    qsizetype rows = 0;
     for (int lane : mOrder)
     {
         rows += laneRows(lane);
@@ -102,7 +102,7 @@ int QCPLaneLayout::laneAt(double y, const QRect& axisRect) const
     return -1;
 }
 
-void QCPLaneLayout::setLaneRows(const QObject* owner, std::vector<int> rowsPerLane)
+void QCPLaneLayout::setLaneRows(const QObject* owner, std::vector<qsizetype> rowsPerLane)
 {
     auto it = std::ranges::find(mLaneRows, owner, &decltype(mLaneRows)::value_type::first);
     if (it != mLaneRows.end() && it->second == rowsPerLane)
@@ -120,9 +120,9 @@ void QCPLaneLayout::removeLaneRows(const QObject* owner)
         notify();
 }
 
-int QCPLaneLayout::laneRows(int lane) const
+qsizetype QCPLaneLayout::laneRows(int lane) const
 {
-    int rows = 1;
+    qsizetype rows = 1;
     for (const auto& [owner, perLane] : mLaneRows)
         if (lane >= 0 && lane < static_cast<int>(perLane.size()))
             rows = std::max(rows, perLane[lane]);
@@ -131,15 +131,15 @@ int QCPLaneLayout::laneRows(int lane) const
 
 // simplify: walks the display order on each call, O(lanes); fine for the tens of lanes a
 // timeline holds. Cache cumulative rows on notify() if a plot ever has thousands of lanes.
-int QCPLaneLayout::rowsBefore(int position) const
+qsizetype QCPLaneLayout::rowsBefore(int position) const
 {
-    int rows = 0;
+    qsizetype rows = 0;
     for (int i = 0; i < position && i < static_cast<int>(mOrder.size()); ++i)
         rows += laneRows(mOrder[i]);
     return rows;
 }
 
-int QCPLaneLayout::totalRows() const
+qsizetype QCPLaneLayout::totalRows() const
 {
     return rowsBefore(static_cast<int>(mOrder.size()));
 }

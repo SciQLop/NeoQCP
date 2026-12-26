@@ -9,8 +9,8 @@ void TestSpanRhi::init()
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
     mSpan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-    mSpan->lowerEdge->setCoords(2, 0);
-    mSpan->upperEdge->setCoords(4, 0);
+    mSpan->lowerEdge->set(QCP::DataXRatioY { 2, 0 });
+    mSpan->upperEdge->set(QCP::DataXRatioY { 4, 0 });
     // Shown so that resize() delivers a resizeEvent (hidden widgets defer it),
     // which is what propagates the new viewport into the axis rect layout.
     mPlot->show();
@@ -73,7 +73,7 @@ void TestSpanRhi::exportedSpanHasNoOutlineTheScreenLacks()
     span->setRange(QCPRange(2, 8));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    const QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height()).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()) }).toImage();
     const QRect r = mPlot->axisRect()->rect();
     const int x = qRound(mPlot->xAxis->coordToPixel(5));
     for (int y = r.top() - 1; y <= r.top() + 1; ++y)
@@ -99,8 +99,7 @@ void TestSpanRhi::dashedSpanBorderIsDashedOnScreen()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     const QImage screen = mPlot->grabFramebuffer();
-    QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height(),
-                                      screen.devicePixelRatio()).toImage();
+    QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = screen.devicePixelRatio() }).toImage();
     exported.setDevicePixelRatio(screen.devicePixelRatio()); // the export is scaled, not tagged
     const double onScreen = darkFractionDown(screen, mPlot, 5);
     const double inExport = darkFractionDown(exported, mPlot, 5);
@@ -124,7 +123,7 @@ void TestSpanRhi::gradientSpanBrushLooksTheSameOnScreen()
 
     const QImage screen = mPlot->grabFramebuffer();
     const double dpr = screen.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height(), dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = dpr }).toImage();
     const int x = qRound(mPlot->xAxis->coordToPixel(7) * dpr);
     const int y = qRound(mPlot->yAxis->coordToPixel(5) * dpr);
     const QColor onScreen = screen.pixelColor(x, y), inExport = exported.pixelColor(x, y);

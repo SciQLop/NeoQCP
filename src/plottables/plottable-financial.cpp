@@ -120,16 +120,9 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
 /*!
   Constructs a data point with key and all values set to zero.
 */
-QCPFinancialData::QCPFinancialData() : key(0), open(0), high(0), low(0), close(0) { }
-
 /*!
   Constructs a data point with the specified \a key and OHLC values.
 */
-QCPFinancialData::QCPFinancialData(double key, double open, double high, double low, double close)
-        : key(key), open(open), high(high), low(low), close(close)
-{
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPFinancial
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -149,9 +142,10 @@ QCPFinancialData::QCPFinancialData(double key, double open, double high, double 
   convenience function \ref timeSeriesToOhlc to generate binned OHLC-data which can then be passed
   to \ref setData.
 
-  The width of the OHLC bars/candlesticks can be controlled with \ref setWidth and \ref
-  setWidthType. A typical choice is to set the width type to \ref wtPlotCoords (the default) and
-  the width to (or slightly less than) one time bin interval width.
+  The width of the OHLC bars/candlesticks can be controlled with \ref setWidth. It is a
+  \ref QCP::Length: a number in plot coordinates (the default), a \ref QCP::PixelLength or a
+  \ref QCP::RatioLength. A typical choice is the width of (or slightly less than) one time bin
+  interval, in plot coordinates.
 
   \section qcpfinancial-appearance Changing the appearance
 
@@ -189,15 +183,9 @@ QCPFinancialData::QCPFinancialData(double key, double open, double high, double 
   signals.
 */
 
-/*! \fn void QCPFinancial::widthChanged(double width)
+/*! \fn void QCPFinancial::widthChanged(QCP::Length width)
 
   This signal is emitted when \ref width changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPFinancial::widthTypeChanged(QCPFinancial::WidthType widthType)
-
-  This signal is emitted when \ref widthType changes, after the plot delivers its deferred
   signals.
 */
 
@@ -245,7 +233,7 @@ QCPFinancial::QCPFinancial()
         : QCPPlottable1D<QCPFinancialData>()
         , mChartStyle(csCandlestick)
         , mWidth(0.5)
-        , mWidthType(wtPlotCoords)
+        , mWidthKind(WidthKind::PlotCoords)
         , mTwoColored(true)
         , mBrushPositive(QBrush(QColor(50, 160, 0)))
         , mBrushNegative(QBrush(QColor(180, 0, 15)))
@@ -300,43 +288,44 @@ void QCPFinancial::setChartStyle(QCPFinancial::ChartStyle style)
 
   A typical choice is to set it to (or slightly less than) one bin interval width.
 */
-void QCPFinancial::setWidth(double width)
+QCP::Length QCPFinancial::width() const
+{
+    switch (mWidthKind)
+    {
+        case WidthKind::Absolute:
+            return QCP::PixelLength { mWidth };
+        case WidthKind::AxisRectRatio:
+            return QCP::RatioLength { mWidth };
+        case WidthKind::PlotCoords:
+            break;
+    }
+    return mWidth;
+}
+
+void QCPFinancial::setWidth(const QCP::Length& width)
 {
     const QCPEmissionScope scope;
-    if (mWidth == width)
+    if (width == this->width())
         return;
     update();
-    mWidth = width;
+    if (const auto* pixels = std::get_if<QCP::PixelLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::Absolute;
+        mWidth = pixels->px;
+    }
+    else if (const auto* ratio = std::get_if<QCP::RatioLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::AxisRectRatio;
+        mWidth = ratio->ratio;
+    }
+    else
+    {
+        mWidthKind = WidthKind::PlotCoords;
+        mWidth = std::get<double>(width.value());
+    }
     qcpEmit(this, mParentPlot, &QCPFinancial::widthChanged, this->width());
 }
 
-/*!
-  Sets how the width of the financial bars is defined. See the documentation of \ref WidthType for
-  an explanation of the possible values for \a widthType.
-
-  The default value is \ref wtPlotCoords.
-
-  \see setWidth
-*/
-void QCPFinancial::setWidthType(QCPFinancial::WidthType widthType)
-{
-    const QCPEmissionScope scope;
-    if (mWidthType == widthType)
-        return;
-    update();
-    mWidthType = widthType;
-    qcpEmit(this, mParentPlot, &QCPFinancial::widthTypeChanged, this->widthType());
-}
-
-/*!
-  Sets whether this chart shall contrast positive from negative trends per data point by using two
-  separate colors to draw the respective bars/candlesticks.
-
-  If \a twoColored is false, the normal plottable's pen and brush are used (\ref setPen, \ref
-  setBrush).
-
-  \see setPenPositive, setPenNegative, setBrushPositive, setBrushNegative
-*/
 void QCPFinancial::setTwoColored(bool twoColored)
 {
     const QCPEmissionScope scope;
@@ -449,9 +438,9 @@ void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& o
 
   \see timeSeriesToOhlc
 */
-void QCPFinancial::addData(double key, double open, double high, double low, double close)
+void QCPFinancial::addData(const QCPFinancialData& data)
 {
-    addRow(QCPFinancialData(key, open, high, low, close));
+    addRow(data);
 }
 
 /*!
@@ -494,19 +483,21 @@ double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
         const Rows rows = currentRows();
-        const QCPDataRange visible = visibleRows(rows);
+        const QCPDataRange near = visibleRows(rows).intersection(rowsReaching(rows, keysAround(pos)));
         qsizetype closest = rows.size();
         // perform select test according to configured style:
         double result = -1;
         switch (mChartStyle)
         {
             case QCPFinancial::csOhlc:
-                result = ohlcSelectTest(pos, rows, visible, closest);
+                result = ohlcSelectTest(pos, rows, near, closest);
                 break;
             case QCPFinancial::csCandlestick:
-                result = candlestickSelectTest(pos, rows, visible, closest);
+                result = candlestickSelectTest(pos, rows, near, closest);
                 break;
         }
+        if (closest == rows.size())
+            return -1;
         if (details)
             details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return result;
@@ -559,13 +550,13 @@ QVector<QCPFinancialData> QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
     QCP_CHECK_OR_RETURN(qcp::sameSize(time, value), "time and value have different sizes",
                         QVector<QCPFinancialData>());
     QVector<QCPFinancialData> data;
-    const int count = time.size();
+    const qsizetype count = time.size();
     if (count == 0)
         return data;
 
-    QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
+    QCPFinancialData currentBinData { .key = 0, .open = value.first(), .high = value.first(), .low = value.first(), .close = value.first() };
     int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
-    for (int i = 0; i < count; ++i)
+    for (qsizetype i = 0; i < count; ++i)
     {
         int index = qFloor((time.at(i) - timeBinOffset) / timeBinSize + 0.5);
         if (currentBinIndex == index) // data point still in current bin, extend high/low:
@@ -692,7 +683,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     // data halves are not equal on screen, so such a body is recorded in pixels, as a pixel width
     // is.
     const bool logKey = !keyAxis->scale().isLinear();
-    const bool dataSpace = mWidthType == wtPlotCoords && !logKey;
+    const bool dataSpace = mWidthKind == WidthKind::PlotCoords && !logKey;
     if (!dataSpace)
         context.noteTransformDependency(); // a pixel width (or a non-linear key axis): this view's geometry
     // A bar straddles its key by half its width, so the window grows by that much in keys. A
@@ -713,7 +704,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     rows.limitIteratorsToDataRange(begin, end, segment);
     if (begin == end)
         return;
-    // A point of the chart, in the space the width type allows.
+    // A point of the chart, in data space when the width is in plot coordinates, else in pixels.
     const auto at = [&](double key, double value) -> QCP::Position
     {
         if (dataSpace)
@@ -813,7 +804,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
 /*! \internal
 
   This function is used to determine the width of the bar at coordinate \a key, according to the
-  specified width (\ref setWidth) and width type (\ref setWidthType). Provide the pixel position of
+  specified width (\ref setWidth). Provide the pixel position of
   \a key in \a keyPixel (because usually this was already calculated via \ref QCPAxis::coordToPixel
   when this function is called).
 
@@ -825,15 +816,15 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
 double QCPFinancial::getPixelWidth(double key, double keyPixel) const
 {
     double result = 0;
-    switch (mWidthType)
+    switch (mWidthKind)
     {
-        case wtAbsolute:
+        case WidthKind::Absolute:
         {
             if (keyAxisRaw())
                 result = mWidth * 0.5 * keyAxisRaw()->pixelOrientation();
             break;
         }
-        case wtAxisRectRatio:
+        case WidthKind::AxisRectRatio:
         {
             if (keyAxisRaw() && axisRectOf(keyAxisRaw()))
             {
@@ -846,7 +837,7 @@ double QCPFinancial::getPixelWidth(double key, double keyPixel) const
             }
             break;
         }
-        case wtPlotCoords:
+        case WidthKind::PlotCoords:
         {
             if (keyAxisRaw())
                 result = keyAxisRaw()->coordToPixel(key + mWidth * 0.5) - keyPixel;
@@ -908,7 +899,7 @@ double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
 
     double posKey, posValue;
     pixelsToCoords(pos, posKey, posValue);
-    const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
+    const double inBoxDist = mParentPlot->selectionTolerance().px * 0.99;
     const auto distSqr = [&](const QCPFinancialData& candle)
     {
         const bool isInBox
@@ -945,9 +936,11 @@ double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
 */
 QCPDataRange QCPFinancial::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw())
-        return {};
-    const QCPRange keys = keyAxisRaw()->range();
+    return keyAxisRaw() ? rowsReaching(rows, keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPFinancial::rowsReaching(const Rows& rows, const QCPRange& keys) const
+{
     return { rows.findBegin(keys.lower - mWidth * 0.5).index(),
              rows.findEnd(keys.upper + mWidth * 0.5).index() };
 }

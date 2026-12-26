@@ -1455,6 +1455,15 @@ QPointF QCPPlottable::coordsToPixels(double key, double value) const
         return QPointF(valueAxis->coordToPixel(value), keyAxis->coordToPixel(key));
 }
 
+QCPRange QCPPlottable::keysAround(const QPointF& pos) const
+{
+    const QCPAxis* axis = keyAxisRaw();
+    const double at = axis->orientation() == Qt::Horizontal ? pos.x() : pos.y();
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
+    const double one = axis->pixelToCoord(at - tolerance), other = axis->pixelToCoord(at + tolerance);
+    return { qMin(one, other), qMax(one, other) };
+}
+
 /*!
   Convenience function for transforming a x/y pixel pair on the QCustomPlot surface to plot
   coordinates, taking the orientations of the axes associated with this plottable into account (e.g.
@@ -1870,8 +1879,9 @@ void QCPPlottable::updateEffectiveBusy()
 
     mEffectiveBusy = newBusy;
     mBusyDebounceTimer.stop();
-    const int delay = mEffectiveBusy ? effectiveBusyShowDelayMs() : effectiveBusyHideDelayMs();
-    mBusyDebounceTimer.start(delay);
+    const std::chrono::milliseconds delay
+        = mEffectiveBusy ? effectiveBusyShowDelay() : effectiveBusyHideDelay();
+    mBusyDebounceTimer.start(int(delay.count()));
     // Last: a slot may delete this plottable.
     qcpEmit(this, mParentPlot, &QCPPlottable::busyChanged, mEffectiveBusy);
 }
@@ -1912,24 +1922,24 @@ void QCPPlottable::resetBusyFadeAlpha()
     mBusyFadeAlpha.reset();
 }
 
-void QCPPlottable::setBusyShowDelayMs(int ms)
+void QCPPlottable::setBusyShowDelay(std::chrono::milliseconds delay)
 {
-    mBusyShowDelayMs = ms;
+    mBusyShowDelay = delay;
 }
 
-void QCPPlottable::resetBusyShowDelayMs()
+void QCPPlottable::resetBusyShowDelay()
 {
-    mBusyShowDelayMs.reset();
+    mBusyShowDelay.reset();
 }
 
-void QCPPlottable::setBusyHideDelayMs(int ms)
+void QCPPlottable::setBusyHideDelay(std::chrono::milliseconds delay)
 {
-    mBusyHideDelayMs = ms;
+    mBusyHideDelay = delay;
 }
 
-void QCPPlottable::resetBusyHideDelayMs()
+void QCPPlottable::resetBusyHideDelay()
 {
-    mBusyHideDelayMs.reset();
+    mBusyHideDelay.reset();
 }
 
 // effective values: per-plottable override, then theme, then hardcoded fallback
@@ -1952,22 +1962,22 @@ qreal QCPPlottable::effectiveBusyFadeAlpha() const
     return 0.3;
 }
 
-int QCPPlottable::effectiveBusyShowDelayMs() const
+std::chrono::milliseconds QCPPlottable::effectiveBusyShowDelay() const
 {
-    if (mBusyShowDelayMs)
-        return *mBusyShowDelayMs;
+    if (mBusyShowDelay)
+        return *mBusyShowDelay;
     if (mParentPlot && mParentPlot->theme())
-        return mParentPlot->theme()->busyShowDelayMs();
-    return 500;
+        return mParentPlot->theme()->busyShowDelay();
+    return std::chrono::milliseconds { 500 };
 }
 
-int QCPPlottable::effectiveBusyHideDelayMs() const
+std::chrono::milliseconds QCPPlottable::effectiveBusyHideDelay() const
 {
-    if (mBusyHideDelayMs)
-        return *mBusyHideDelayMs;
+    if (mBusyHideDelay)
+        return *mBusyHideDelay;
     if (mParentPlot && mParentPlot->theme())
-        return mParentPlot->theme()->busyHideDelayMs();
-    return 500;
+        return mParentPlot->theme()->busyHideDelay();
+    return std::chrono::milliseconds { 500 };
 }
 
 namespace qcp::ops

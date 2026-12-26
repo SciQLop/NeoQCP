@@ -76,7 +76,7 @@ The colour roles:
 - `selection`: everything selected, and the selection rectangle.
 - `legendBackground` and `legendBorder`.
 - `tooltipBackground`, `tooltipBorder`, `tooltipText`, `tooltipCornerRadius` and `crosshairColor`: NeoQCP draws no tooltips or crosshairs itself. These roles let an application that does follow the theme.
-- `busyIndicatorSymbol`, `busyFadeAlpha`, `busyShowDelayMs` and `busyHideDelayMs`: the {doc}`busy indicator <interactions>`.
+- `busyIndicatorSymbol`, `busyFadeAlpha`, `busyShowDelay` and `busyHideDelay`: the {doc}`busy indicator <interactions>`.
 
 ## Theme from a Qt stylesheet
 
@@ -171,7 +171,7 @@ Give it a shape, and optionally a size, a pen colour, a fill or a full pen and b
 
 ![Every built-in scatter shape](images/styling-scatter-gallery.png)
 
-- The size is in pixels. `ssDot` is always a single pixel and ignores it.
+- The size is a `QCP::PixelLength` (`5_px`). `ssDot` is always a single pixel and ignores it.
 - `ssDisc` is filled with the pen colour. The other closed shapes use the brush.
 - `ssPixmap` draws your own `QPixmap`, centred on each point. Pass the pixmap to the constructor.
 - `ssCustom` draws your own `QPainterPath`, scaled by the size. Pass the path, pen, brush and size to the constructor.
@@ -216,7 +216,7 @@ A helper plottable that must stay out of the legend keeps its row out with `setW
 
 - `setFont()` and `setTextColor()` apply to the legend and all its entries.
 - `setBrush()` and `setBorderPen()` style the box. `Qt::NoPen` removes the border.
-- `setIconSize()` sets the size of the little line sample next to each name.
+- `setIconSize(QSize)` sets the size of the little line sample next to each name; `setIconTextPadding()` takes a `QCP::PixelLength`.
 - `setFillOrder(QCPLayoutGrid::foColumnsFirst)` lays the entries out in a row. `setWrap(n)` starts a new row after `n` entries.
 - `insetLayout()->setInsetAlignment()` moves the legend inside the axis rect. Index 0 is the legend in a fresh plot.
 

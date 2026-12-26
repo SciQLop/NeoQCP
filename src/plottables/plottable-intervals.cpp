@@ -91,7 +91,7 @@ QCPLayer* layerAbove(QCustomPlot* plot, QCPLayer* base)
   signals.
 */
 
-/*! \fn void QCPIntervals::selectedRowsChanged(const QVector<int>& selectedRows)
+/*! \fn void QCPIntervals::selectedRowsChanged(const QVector<qsizetype>& selectedRows)
 
   This signal is emitted when \ref selectedRows changes, after the plot delivers its deferred
   signals.
@@ -299,13 +299,13 @@ void appendColumns(qcp::intervals::Columns& into, qcp::intervals::Columns&& adde
 {
     if (added.start.empty())
         return;
-    const int oldRows = static_cast<int>(into.start.size());
-    const int newRows = static_cast<int>(added.start.size());
+    const qsizetype oldRows = std::ssize(into.start);
+    const qsizetype newRows = std::ssize(added.start);
     if (!into.labels.isEmpty() && added.labels.isEmpty())
-        for (int i = 0; i < newRows; ++i)
+        for (qsizetype i = 0; i < newRows; ++i)
             into.labels.append(QString());
     else if (into.labels.isEmpty() && !added.labels.isEmpty())
-        for (int i = 0; i < oldRows; ++i)
+        for (qsizetype i = 0; i < oldRows; ++i)
             into.labels.append(QString());
     if (!added.labels.isEmpty())
         into.labels.append(added.labels);
@@ -324,10 +324,10 @@ void appendColumns(qcp::intervals::Columns& into, qcp::intervals::Columns&& adde
 template <typename Predicate>
 bool eraseWhere(qcp::intervals::Columns& columns, Predicate shouldRemove)
 {
-    const int count = static_cast<int>(columns.start.size());
-    int kept = 0;
+    const qsizetype count = std::ssize(columns.start);
+    qsizetype kept = 0;
     bool removed = false;
-    for (int row = 0; row < count; ++row)
+    for (qsizetype row = 0; row < count; ++row)
     {
         if (shouldRemove(columns.start[row]))
         {
@@ -457,7 +457,7 @@ std::optional<QCPIntervals::KeptGesture> QCPIntervals::saveGestureByIds() const
 {
     if (!mGesture)
         return std::nullopt;
-    const auto idOf = [&](int row, qint64& id)
+    const auto idOf = [&](qsizetype row, qint64& id)
     {
         if (row < 0 || row >= rowCount())
             return false;
@@ -489,15 +489,15 @@ std::optional<QCPIntervals::KeptGesture> QCPIntervals::saveGestureByIds() const
 
 std::optional<QCPIntervals::Gesture> QCPIntervals::restoreGesture(const KeptGesture& kept) const
 {
-    const auto rowOfId = [&](qint64 id) -> int
+    const auto rowOfId = [&](qint64 id) -> qsizetype
     {
         const auto found = std::ranges::find(mColumns.ids, id);
-        return found == mColumns.ids.end() ? -1 : static_cast<int>(found - mColumns.ids.begin());
+        return found == mColumns.ids.end() ? -1 : static_cast<qsizetype>(found - mColumns.ids.begin());
     };
     Gesture gesture = kept.gesture;
     for (std::size_t i = 0; i < gesture.rows.size(); ++i)
     {
-        const int row = rowOfId(kept.draggedIds[i]);
+        const qsizetype row = rowOfId(kept.draggedIds[i]);
         if (row < 0)
             return std::nullopt;
         gesture.rows[i].row = row;
@@ -506,7 +506,7 @@ std::optional<QCPIntervals::Gesture> QCPIntervals::restoreGesture(const KeptGest
     {
         if (gesture.preview[i].row < 0)
             continue;
-        const int row = rowOfId(kept.previewIds[i]);
+        const qsizetype row = rowOfId(kept.previewIds[i]);
         if (row < 0)
             return std::nullopt;
         gesture.preview[i].row = row;
@@ -515,11 +515,11 @@ std::optional<QCPIntervals::Gesture> QCPIntervals::restoreGesture(const KeptGest
     return gesture;
 }
 
-QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
+QVector<qsizetype> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 {
     const QSet<qint64> wanted(ids.begin(), ids.end());
-    QVector<int> rows;
-    for (int row = 0; row < rowCount(); ++row)
+    QVector<qsizetype> rows;
+    for (qsizetype row = 0; row < rowCount(); ++row)
         if (wanted.contains(mColumns.ids[row]))
             rows.append(row);
     return rows;
@@ -561,7 +561,7 @@ void QCPIntervals::updateSubRows()
         return;
     }
     mSubRow.assign(mColumns.start.size(), 0);
-    std::vector<int> rowsPerLane;
+    std::vector<qsizetype> rowsPerLane;
     const auto ranks = qcp::intervals::categoryRanks(mColumns, mCategoryOrder);
     for (const auto& lane : mLanes)
     {
@@ -572,7 +572,7 @@ void QCPIntervals::updateSubRows()
         }
         rowsPerLane.push_back(qcp::intervals::packByCategory(lane, mColumns, ranks, mSubRow));
         std::vector<int> categories(rowsPerLane.back(), -1);
-        for (int row : lane.rows)
+        for (const qsizetype row : lane.rows)
             categories[mSubRow[row]] = mColumns.category[row];
         mRowCategories.push_back(std::move(categories));
     }
@@ -759,7 +759,7 @@ bool QCPIntervals::hasLaneLayout() const
     return false;
 }
 
-QRectF QCPIntervals::logicalBarRect(int row) const
+QRectF QCPIntervals::logicalBarRect(qsizetype row) const
 {
     const auto band = rowBand(mColumns.lane[row], subRowOf(row));
     if (!band)
@@ -770,7 +770,7 @@ QRectF QCPIntervals::logicalBarRect(int row) const
     return QRectF(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1));
 }
 
-QRectF QCPIntervals::barRect(int row) const
+QRectF QCPIntervals::barRect(qsizetype row) const
 {
     return fromLogical(logicalBarRect(row));
 }
@@ -823,9 +823,9 @@ QCPIntervals::Hit QCPIntervals::hitTest(const QPointF& pos) const
     const auto [begin, end] = qcp::intervals::candidateRange(rows, key - grabKeys, key + grabKeys);
     Hit best { -1, lane, HitPart::Empty };
     double bestDistance = 4.0 + 1e-9;
-    for (int i = begin; i < end; ++i)
+    for (qsizetype i = begin; i < end; ++i)
     {
-        const int row = rows.rows[i];
+        const qsizetype row = rows.rows[i];
         const QRectF bar = logicalBarRect(row);
         if (mStack != StackMode::None && (point.y() < bar.top() - 1 || point.y() > bar.bottom() + 1))
             continue; // another sub-row of this lane
@@ -852,7 +852,7 @@ double QCPIntervals::selectTest(const QPointF& pos, bool onlySelectable, QVarian
         *details = QVariant::fromValue(hit.row >= 0 ? QCPDataSelection(QCPDataRange(hit.row, hit.row + 1))
                                                     : QCPDataSelection());
     // Just inside the tolerance: still a press/hover target, but any bar beats it.
-    return hit.part == HitPart::Empty ? mParentPlot->selectionTolerance() * 0.99 : 0;
+    return hit.part == HitPart::Empty ? mParentPlot->selectionTolerance().px * 0.99 : 0;
 }
 
 bool QCPIntervals::siblingHasBarAt(const QPointF& pos) const
@@ -899,34 +899,34 @@ void QCPIntervals::emitSelectionChanged()
 {
     const QCPEmissionScope scope;
     QCPPlottable::emitSelectionChanged();
-    QVector<int> rows = selectedRows();
+    QVector<qsizetype> rows = selectedRows();
     if (rows == mNotifiedRows)
         return;
     mNotifiedRows = std::move(rows);
     qcpEmit(this, mParentPlot, &QCPIntervals::selectedRowsChanged, mNotifiedRows);
 }
 
-QVector<int> QCPIntervals::selectedRows() const
+QVector<qsizetype> QCPIntervals::selectedRows() const
 {
-    QVector<int> rows;
+    QVector<qsizetype> rows;
     for (const QCPDataRange& range : mSelection.dataRanges())
         for (qsizetype row = range.begin(); row < range.end(); ++row)
-            rows.append(static_cast<int>(row));
+            rows.append(row);
     return rows;
 }
 
 QVector<qint64> QCPIntervals::selectedIds() const
 {
     QVector<qint64> ids;
-    for (int row : selectedRows())
+    for (const qsizetype row : selectedRows())
         ids.append(mColumns.ids[row]);
     return ids;
 }
 
-void QCPIntervals::setSelectedRows(const QVector<int>& rows)
+void QCPIntervals::setSelectedRows(const QVector<qsizetype>& rows)
 {
     QCPDataSelection sel;
-    for (int row : rows)
+    for (const qsizetype row : rows)
         if (row >= 0 && row < rowCount())
             sel.addDataRange(QCPDataRange(row, row + 1), false);
     sel.simplify();
@@ -934,9 +934,9 @@ void QCPIntervals::setSelectedRows(const QVector<int>& rows)
     setSelection(sel);
 }
 
-QVector<int> QCPIntervals::rowsInRect(const QRectF& rect) const
+QVector<qsizetype> QCPIntervals::rowsInRect(const QRectF& rect) const
 {
-    QVector<int> rows;
+    QVector<qsizetype> rows;
     if (!laidOut())
         return rows;
     const QRectF logical = QRectF(toLogical(rect.topLeft()), toLogical(rect.bottomRight())).normalized();
@@ -949,8 +949,8 @@ QVector<int> QCPIntervals::rowsInRect(const QRectF& rect) const
         if (!band || band->bottom < logical.top() || band->top > logical.bottom())
             continue;
         const auto [begin, end] = qcp::intervals::candidateRange(mLanes[lane], std::min(a, b), std::max(a, b));
-        for (int i = begin; i < end; ++i)
-            if (const int row = mLanes[lane].rows[i]; logicalBarRect(row).intersects(logical))
+        for (qsizetype i = begin; i < end; ++i)
+            if (const qsizetype row = mLanes[lane].rows[i]; logicalBarRect(row).intersects(logical))
                 rows.append(row);
     }
     std::ranges::sort(rows);
@@ -962,7 +962,7 @@ QCPDataSelection QCPIntervals::selectTestRect(const QRectF& rect, bool onlySelec
     QCPDataSelection sel;
     if (onlySelectable && selectable() == QCP::stNone)
         return sel;
-    for (int row : rowsInRect(rect.normalized()))
+    for (const qsizetype row : rowsInRect(rect.normalized()))
         sel.addDataRange(QCPDataRange(row, row + 1), false);
     sel.simplify();
     return sel;
@@ -1024,7 +1024,7 @@ void QCPIntervals::drawSelection(QCPPainter* painter) const
     const QRectF visible = axisRectOf(keyAxisRaw())->rect();
     painter->setBrush(Qt::NoBrush);
     painter->setPen(mSelectionDecorator ? mSelectionDecorator->pen() : QPen(Qt::black, 2));
-    for (int row : selectedRows())
+    for (const qsizetype row : selectedRows())
         if (const QRectF bar = barRect(row); !bar.isEmpty() && bar.intersects(visible))
             painter->drawRect(bar);
     if (mRubberBand)
@@ -1085,13 +1085,13 @@ std::vector<qcp::intervals::DraggedRow> QCPIntervals::draggedRowsFor(const Hit& 
 {
     if (kind == Gesture::Create)
         return {};
-    auto dragged = [this](int row) {
+    auto dragged = [this](qsizetype row) {
         return qcp::intervals::DraggedRow { row, mColumns.start[row], mColumns.stop[row], mColumns.lane[row] };
     };
     std::vector<qcp::intervals::DraggedRow> rows { dragged(hit.row) };
-    const QVector<int> selection = selectedRows();
+    const QVector<qsizetype> selection = selectedRows();
     if (kind == Gesture::Move && selection.contains(hit.row))
-        for (int row : selection)
+        for (const qsizetype row : selection)
             if (row != hit.row)
                 rows.push_back(dragged(row));
     return rows;
@@ -1103,14 +1103,14 @@ std::vector<double> QCPIntervals::snapCandidatesExcluding(const std::vector<qcp:
     if (!mLayout || !keyAxisRaw())
         return edges;
     const QCPRange range = keyAxisRaw()->range();
-    auto isDragged = [&](int row) { return std::ranges::any_of(rows, [&](const auto& d) { return d.row == row; }); };
+    auto isDragged = [&](qsizetype row) { return std::ranges::any_of(rows, [&](const auto& d) { return d.row == row; }); };
     for (int lane : mLayout->displayLanes())
     {
         if (lane >= static_cast<int>(mLanes.size()))
             continue;
         const auto [begin, end] = qcp::intervals::candidateRange(mLanes[lane], range.lower, range.upper);
-        for (int i = begin; i < end; ++i)
-            if (const int row = mLanes[lane].rows[i]; !isDragged(row))
+        for (qsizetype i = begin; i < end; ++i)
+            if (const qsizetype row = mLanes[lane].rows[i]; !isDragged(row))
                 edges.insert(edges.end(), { mColumns.start[row], mColumns.stop[row] });
     }
     std::ranges::sort(edges);
@@ -1271,7 +1271,7 @@ bool QCPIntervals::nudge(int keySteps, int laneSteps)
         return false;
     const double step = mSnap == SnapMode::Step && mSnapStep > 0 ? mSnapStep : keysPerPixels(1);
     std::vector<qcp::intervals::DraggedRow> rows;
-    for (int row : selectedRows())
+    for (const qsizetype row : selectedRows())
         rows.push_back({ row, mColumns.start[row], mColumns.stop[row], mColumns.lane[row] });
     const auto shift = withoutOverlaps(rows, qcp::intervals::DragKind::Move, { keySteps * step, laneSteps });
     emitEdits(qcp::intervals::applyDrag(rows, qcp::intervals::DragKind::Move, shift.dt, shift.laneSteps,
@@ -1373,7 +1373,7 @@ void QCPIntervals::setCategoryOrder(std::vector<int> order)
     markLayersDirty();
 }
 
-std::optional<int> QCPIntervals::rowCategory(int row) const
+std::optional<int> QCPIntervals::rowCategory(qsizetype row) const
 {
     return mStack == StackMode::Category ? std::optional(mColumns.category[row]) : std::nullopt;
 }
@@ -1397,7 +1397,7 @@ QCPIntervals::obstaclesIn(int lane, const std::vector<qcp::intervals::DraggedRow
     std::vector<qcp::intervals::Span> spans;
     if (lane < 0 || lane >= static_cast<int>(mLanes.size()))
         return spans;
-    for (int row : mLanes[lane].rows)
+    for (const qsizetype row : mLanes[lane].rows)
         if ((!category || mColumns.category[row] == *category)
             && std::ranges::none_of(dragged, [row](const auto& d) { return d.row == row; }))
             spans.push_back({ mColumns.start[row], mColumns.stop[row] });
@@ -1613,9 +1613,9 @@ void QCPIntervals::appendLaneBackdrops(QCPDrawContext& context) const
                            band->bottom - band->top),
                    withAlpha(ink, 0.06));
         // One idle line per row: in a stacked lane each sub-row is its own signal.
-        const int rows = mStack != StackMode::None ? mLayout->laneRows(lanes[position]) : 1;
+        const qsizetype rows = mStack != StackMode::None ? mLayout->laneRows(lanes[position]) : 1;
         const double rowHeight = (band->bottom - band->top) / rows;
-        for (int r = 0; r < rows; ++r)
+        for (qsizetype r = 0; r < rows; ++r)
         {
             const double mid = std::floor(band->top + (r + 0.5) * rowHeight);
             record(QRectF(logicalRect.left(), mid, logicalRect.width(), 1),
@@ -1668,7 +1668,7 @@ QPolygonF QCPIntervals::barShape(const qcp::intervals::PixelBar& bar) const
 }
 
 bool QCPIntervals::sameLabelAsLastBar(const std::vector<qcp::intervals::PixelBar>& bars,
-                                      int row) const
+                                      qsizetype row) const
 {
     if (bars.empty() || bars.back().row == -1 || mColumns.labels.isEmpty())
         return false;
@@ -1682,9 +1682,9 @@ void QCPIntervals::appendLaneBars(std::vector<qcp::intervals::PixelBar>& bars, i
     const auto& rows = mLanes[lane];
     const double inset = mStyle == Style::Wave ? kWaveInset : 1;
     const auto [begin, end] = qcp::intervals::candidateRange(rows, range.lower, range.upper);
-    for (int i = begin; i < end; ++i)
+    for (qsizetype i = begin; i < end; ++i)
     {
-        const int row = rows.rows[i];
+        const qsizetype row = rows.rows[i];
         if (mColumns.stop[row] < range.lower)
             continue;
         const QCPLaneBand rows = mStack != StackMode::None ? *rowBand(lane, subRowOf(row)) : band;

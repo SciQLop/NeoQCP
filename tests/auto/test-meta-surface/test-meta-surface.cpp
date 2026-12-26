@@ -417,7 +417,7 @@ void TestMetaSurface::spikeBindingDrivesTheSetterAndRepaints()
     auto [calledTarget, calledSource] = c.make(*called);
     write(calledSource, c.property, c.other);
     write(calledTarget, c.property, c.other);
-    QCOMPARE(bound->toPixmap(400, 300).toImage(), called->toPixmap(400, 300).toImage());
+    QCOMPARE(bound->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), called->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage());
 }
 
 void TestMetaSurface::spikeSlotDeletingTheObject_data() { addSpikeRowsWithTiming(); }
@@ -1003,11 +1003,12 @@ const QVector<Exception>& exceptions()
 {
     static const QVector<Exception> list {
         { &QCPAxis::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter" },
         { &QCPAxis::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "clamps to [-90, 90]" },
         { &QCPPlottable::staticMetaObject, "selection", Rule::TrimmedBySelectable,
           [](QObject* object)
@@ -1024,24 +1025,28 @@ const QVector<Exception>& exceptions()
           [](QObject*) { return QVariant(QPen(Qt::blue, 3)); }, nullptr,
           "repaints when only a component differs (plottable-line.cpp:84)" },
         { &QCPPolarAxisAngular::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one (angularaxis.cpp)" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter (angularaxis.cpp)" },
         { &QCPPolarAxisRadial::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one (radialaxis.cpp)" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter (radialaxis.cpp)" },
         { &QCPPolarAxisAngular::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "the label painter clamps to [-90, 90]" },
         { &QCPPolarAxisRadial::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "the label painter clamps to [-90, 90]" },
-        { &QCustomPlot::staticMetaObject, "dataSwapDebounceMs", Rule::Clamps,
-          [](QObject*) { return QVariant(250); }, [](QObject*) { return QVariant(-5); },
+        { &QCustomPlot::staticMetaObject, "dataSwapDebounce", Rule::Clamps,
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(250)); },
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(-5)); },
           "a negative window is none (core.cpp)" },
-        { &QCustomPlot::staticMetaObject, "dataSwapMaxWaitMs", Rule::Clamps,
-          [](QObject*) { return QVariant(1500); }, [](QObject*) { return QVariant(-5); },
+        { &QCustomPlot::staticMetaObject, "dataSwapMaxWait", Rule::Clamps,
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(1500)); },
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(-5)); },
           "a negative wait is none (core.cpp)" },
         { &QCustomPlot::staticMetaObject, "currentLayer", Rule::Refuses,
           [](QObject* object)
@@ -1243,32 +1248,32 @@ const QVector<Writer>& writers()
           { "selectedLabelColor" } },
         { "QCPAxis::setTickLength",
           [](QCustomPlot& plot) -> QObject* { return plot.xAxis; },
-          [](QObject* o) { qobject_cast<QCPAxis*>(o)->setTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPAxis*>(o); axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); },
           { "tickLengthIn", "tickLengthOut" },
           { "subTickLengthIn" } },
         { "QCPAxis::setSubTickLength",
           [](QCustomPlot& plot) -> QObject* { return plot.xAxis; },
-          [](QObject* o) { qobject_cast<QCPAxis*>(o)->setSubTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPAxis*>(o); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); },
           { "subTickLengthIn", "subTickLengthOut" },
           { "tickLengthIn" } },
         { "QCPPolarAxisAngular::setTickLength",
           [](QCustomPlot& plot) -> QObject* { return polarAreaOn(plot)->angularAxis().get(); },
-          [](QObject* o) { qobject_cast<QCPPolarAxisAngular*>(o)->setTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPPolarAxisAngular*>(o); axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); },
           { "tickLengthIn", "tickLengthOut" },
           { "subTickLengthIn" } },
         { "QCPPolarAxisAngular::setSubTickLength",
           [](QCustomPlot& plot) -> QObject* { return polarAreaOn(plot)->angularAxis().get(); },
-          [](QObject* o) { qobject_cast<QCPPolarAxisAngular*>(o)->setSubTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPPolarAxisAngular*>(o); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); },
           { "subTickLengthIn", "subTickLengthOut" },
           { "tickLengthIn" } },
         { "QCPPolarAxisRadial::setTickLength",
           [](QCustomPlot& plot) -> QObject* { return polarAreaOn(plot)->radialAxis().get(); },
-          [](QObject* o) { qobject_cast<QCPPolarAxisRadial*>(o)->setTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPPolarAxisRadial*>(o); axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); },
           { "tickLengthIn", "tickLengthOut" },
           { "subTickLengthIn" } },
         { "QCPPolarAxisRadial::setSubTickLength",
           [](QCustomPlot& plot) -> QObject* { return polarAreaOn(plot)->radialAxis().get(); },
-          [](QObject* o) { qobject_cast<QCPPolarAxisRadial*>(o)->setSubTickLength(9, 8); },
+          [](QObject* o) { auto* axis = qobject_cast<QCPPolarAxisRadial*>(o); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); },
           { "subTickLengthIn", "subTickLengthOut" },
           { "tickLengthIn" } },
         { "QCustomPlot::setAntialiasedElements moving both sets",
@@ -1453,7 +1458,7 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemRSpan>>(qobject_cast<QCPItemRSpan*>(o))
-                  .setLeftEdge(-4, 0);
+                  .setLeftEdge(QCP::Data { -4, 0 });
           },
           { "keyRange" },
           { "valueRange" } },
@@ -1462,13 +1467,13 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemRSpan>>(qobject_cast<QCPItemRSpan*>(o))
-                  .setTopEdge(0, 9);
+                  .setTopEdge(QCP::Data { 0, 9 });
           },
           { "valueRange" },
           { "keyRange" } },
         { "QCPItemRSpan's raw right edge",
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPItemRSpan>().get(); },
-          [](QObject* o) { qobject_cast<QCPItemRSpan*>(o)->rightEdge->setCoords(8, 0); },
+          [](QObject* o) { qobject_cast<QCPItemRSpan*>(o)->rightEdge->set(QCP::Data { 8, 0 }); },
           { "keyRange" },
           { "valueRange" } },
         { "QCPItemSpanOps::setUpperEdge",
@@ -1476,13 +1481,13 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemSpan>>(qobject_cast<QCPItemSpan*>(o))
-                  .setUpperEdge(7, 1);
+                  .setUpperEdge(QCP::DataXRatioY { 7, 1 });
           },
           { "range" },
           { "brush" } },
         { "QCPItemSpan's raw lower edge",
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPItemSpan>(Qt::Vertical).get(); },
-          [](QObject* o) { qobject_cast<QCPItemSpan*>(o)->lowerEdge->setCoords(-2, 0); },
+          [](QObject* o) { qobject_cast<QCPItemSpan*>(o)->lowerEdge->set(QCP::DataXRatioY { -2, 0 }); },
           { "range" },
           { "brush" } },
         { "a legend item selected",
@@ -1663,9 +1668,9 @@ const QVector<Writer>& writers()
           },
           { "clipAxisRect" },
           { "clipToAxisRect" } },
-        { "QCPLegend::setIconSize(int, int)",
+        { "QCPLegend::setIconSize(QSize(int, int))",
           [](QCustomPlot& plot) -> QObject* { return plot.legend.get(); },
-          [](QObject* o) { qobject_cast<QCPLegend*>(o)->setIconSize(41, 17); },
+          [](QObject* o) { qobject_cast<QCPLegend*>(o)->setIconSize(QSize(41, 17)); },
           { "iconSize" },
           { "iconTextPadding" } },
         { "QCPColorScale::setType moving rangeDrag",
@@ -1815,8 +1820,8 @@ const QVector<Nested>& nestedWriters()
           {
               QCPAxis* axis = plot.xAxis.get();
               return probeOnce(
-                  axis, &QCPAxis::tickLengthInChanged, [&] { axis->setTickLength(9, 8); },
-                  [&] { return axis->tickLengthOut() == 8; });
+                  axis, &QCPAxis::tickLengthInChanged, [&] { axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); },
+                  [&] { return axis->tickLengthOut().px == 8; });
           } },
         { "QCPPolarAxisAngular::setTickLength",
           [](QCustomPlot& plot)
@@ -1824,7 +1829,7 @@ const QVector<Nested>& nestedWriters()
               QCPPolarAxisAngular* axis = polarAreaOn(plot)->angularAxis().get();
               return probeOnce(
                   axis, &QCPPolarAxisAngular::tickLengthInChanged,
-                  [&] { axis->setTickLength(9, 8); }, [&] { return axis->tickLengthOut() == 8; });
+                  [&] { axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); }, [&] { return axis->tickLengthOut().px == 8; });
           } },
         { "QCPPolarAxisRadial::setSubTickLength",
           [](QCustomPlot& plot)
@@ -1832,7 +1837,7 @@ const QVector<Nested>& nestedWriters()
               QCPPolarAxisRadial* axis = polarAreaOn(plot)->radialAxis().get();
               return probeOnce(
                   axis, &QCPPolarAxisRadial::subTickLengthInChanged, [&]
-                  { axis->setSubTickLength(9, 8); }, [&] { return axis->subTickLengthOut() == 8; });
+                  { axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); }, [&] { return axis->subTickLengthOut().px == 8; });
           } },
         { "QCPColorScale::setType",
           [](QCustomPlot& plot)
@@ -2032,7 +2037,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPAxis* second = plot.axisRect()->addAxis(QCPAxis::atBottom).get();
-              plot.xAxis->setOffset(7);
+              plot.xAxis->setOffset(QCP::PixelLength { 7 });
               return std::pair<QObject*, const char*>(second, "offset");
           },
           [](QCustomPlot& plot) { plot.axisRect()->removeAxis(plot.xAxis); } },
@@ -2054,7 +2059,7 @@ const QVector<Deleting>& deletingWriters()
                                                       "tickLengthIn");
           },
           [](QCustomPlot& plot)
-          { plot.findChild<QCPPolarArea*>()->angularAxis()->setTickLength(9, 8); } },
+          { auto* axis = plot.findChild<QCPPolarArea*>()->angularAxis().get(); axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); } },
         { "QCPPolarAxisRadial::setSubTickLength",
           [](QCustomPlot& plot)
           {
@@ -2062,7 +2067,7 @@ const QVector<Deleting>& deletingWriters()
                                                       "subTickLengthIn");
           },
           [](QCustomPlot& plot)
-          { plot.findChild<QCPPolarArea*>()->radialAxis()->setSubTickLength(9, 8); } },
+          { auto* axis = plot.findChild<QCPPolarArea*>()->radialAxis().get(); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); } },
         { "QCustomPlot::setAntialiasedElements moving both sets",
           [](QCustomPlot& plot)
           {
@@ -2187,7 +2192,7 @@ const QVector<Deleting>& deletingWriters()
                   = area->system(area->angularAxis(), area->radialAxis()).get();
               return std::pair<QObject*, const char*>(system, "changed()");
           },
-          [](QCustomPlot& plot) { plot.findChild<QCPPolarArea*>()->angularAxis()->setAngle(30); } },
+          [](QCustomPlot& plot) { plot.findChild<QCPPolarArea*>()->angularAxis()->setAngle(QCP::Degrees { 30 }); } },
         { "QCPPolarAxisRadial::setAngleReference",
           [](QCustomPlot& plot)
           {
@@ -2225,7 +2230,7 @@ const QVector<Deleting>& deletingWriters()
           {
               plot.replot();
               QCPItemText* text = plot.add<QCPItemText>().get();
-              text->position->setCoords(3, 3);
+              text->position->set(QCP::Data { 3, 3 });
               return std::pair<QObject*, const char*>(plot.add<QCPItemRSpan>().get(), "keyRange");
           },
           [](QCustomPlot& plot)
@@ -2301,12 +2306,12 @@ const QVector<Deleting>& deletingWriters()
               return std::pair<QObject*, const char*>(threeColumnGraphOn(plot),
                                                       "componentVisibilityChanged()");
           },
-          [](QCustomPlot& plot) { plot.graph(0)->setComponentErrorBars(0, 1, 2); }, true },
+          [](QCustomPlot& plot) { plot.graph(0)->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 }); }, true },
         { "QCPGraph::clearComponentErrorBars showing both bounds",
           [](QCustomPlot& plot)
           {
               QCPGraph* graph = threeColumnGraphOn(plot);
-              graph->setComponentErrorBars(0, 1, 2);
+              graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
               return std::pair<QObject*, const char*>(graph, "componentVisibilityChanged()");
           },
           [](QCustomPlot& plot) { plot.graph(0)->clearComponentErrorBars(0); }, true },
@@ -2433,8 +2438,8 @@ const QVector<FormRow>& formRows()
                        { "creationModeEnabled", "creationModifier", "bufferDevicePixelRatio",
                          "antialiasedElements", "notAntialiasedElements", "interactions",
                          "plottingHints", "selectionRectMode", "selectionRect",
-                         "skipReplotsWhenHidden", "itemIndexing", "dataSwapDebounceMs",
-                         "dataSwapMaxWaitMs", "currentLayer" });
+                         "skipReplotsWhenHidden", "itemIndexing", "dataSwapDebounce",
+                         "dataSwapMaxWait", "currentLayer" });
         r += plainRows(&QCPItemRichText::staticMetaObject, { "cornerRadius" });
         r += plainRows(&QCPItemRSpan::staticMetaObject, { "keyRange", "valueRange" });
         r += plainRows(&QCPItemSpan::staticMetaObject, { "range" });
@@ -2659,7 +2664,7 @@ void TestMetaSurface::spanSlotMovingAnEdgeIsHeard()
                      {
                          keyRanges.append(range);
                          if (keyRanges.size() == 1)
-                             rspan->rightEdge->setCoords(50, 0);
+                             rspan->rightEdge->set(QCP::Data { 50, 0 });
                      });
     rspan->setKeyRange(QCPRange(2, 3));
     QCOMPARE(keyRanges.size(), 2);
@@ -2672,7 +2677,7 @@ void TestMetaSurface::spanSlotMovingAnEdgeIsHeard()
                      {
                          ranges.append(range);
                          if (ranges.size() == 1)
-                             span->upperEdge->setCoords(40, 1);
+                             span->upperEdge->set(QCP::DataXRatioY { 40, 1 });
                      });
     span->setRange(QCPRange(2, 3));
     QCOMPARE(ranges.size(), 2);
@@ -2733,12 +2738,12 @@ void TestMetaSurface::polarNumberFormatIsWhatIsDrawn()
     // The angular axis ticks every 30 by default: a few ticks, not a million.
     if (auto fixed = axis->ticker().dynamicCast<QCPAxisTickerFixed>())
         fixed->setTickStep(1e7);
-    const QImage before = plot->toPixmap(400, 300).toImage();
+    const QImage before = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QVariant reported = axis->property("numberFormat");
-    QVERIFY(axis->setProperty("numberFormat", QStringLiteral("e")));
+    QVERIFY(axis->setProperty("numberFormat", QVariant::fromValue(QCP::NumberFormat { 'e', false, false })));
     QVERIFY(axis->setProperty("numberFormat", reported));
     QCOMPARE(axis->property("numberFormat"), reported);
-    QCOMPARE(plot->toPixmap(400, 300).toImage(), before);
+    QCOMPARE(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), before);
 }
 
 void TestMetaSurface::revisionNotifiesThroughChanged_data()
@@ -2969,7 +2974,6 @@ const QVector<EnumRow>& publicEnums()
         { &QCPScatterStyle::staticMetaObject, "ScatterShape", false },
         { &QCPColorGradient::staticMetaObject, "NanHandling", false },
         { &QCPLine::staticMetaObject, "LineStyle", false },
-        { &QCPBars::staticMetaObject, "WidthType", false },
         { &QCPFinancial::staticMetaObject, "ChartStyle", false },
     };
     return list;
@@ -3059,8 +3063,8 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPLayer::LayerMode), TYPE_ROW(QCPLayoutElement::UpdatePhase),
         TYPE_ROW(QCPLayoutGrid::FillOrder), TYPE_ROW(QCPLayoutInset::InsetPlacement),
         TYPE_ROW(QCPLegend::SelectablePart), TYPE_ROW(QCPLineEnding::EndingStyle),
-        TYPE_ROW(QCPPainter::PainterMode), TYPE_ROW(QCPBarsGroup::SpacingType),
-        TYPE_ROW(QCPBars::WidthType), TYPE_ROW(QCPFinancial::ChartStyle),
+        TYPE_ROW(QCPPainter::PainterMode),
+        TYPE_ROW(QCPFinancial::ChartStyle),
         TYPE_ROW(QCPPolarGrid::GridType), TYPE_ROW(QCPScatterStyle::ScatterProperty),
         TYPE_ROW(QCPScatterStyle::ScatterShape), TYPE_ROW(QCPSelectionDecoratorBracket::BracketStyle),
         { "QCPCurve::LineStyle", QMetaType::fromType<QCPCurve::LineStyle>(), "QCPLine::LineStyle" },
@@ -3134,12 +3138,12 @@ const QVector<InvokableRow>& invokables()
         { &QCustomPlot::staticMetaObject, "removeItem(int)" },
         { &QCustomPlot::staticMetaObject, "clearItems()" },
         { &QCustomPlot::staticMetaObject,
-          "savePdf(QString,int,int,QCP::ExportPen,QString,QString)" },
+          "savePdf(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
-          "savePng(QString,int,int,double,int,int,QCP::ResolutionUnit)" },
+          "savePng(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
-          "saveJpg(QString,int,int,double,int,int,QCP::ResolutionUnit)" },
-        { &QCustomPlot::staticMetaObject, "saveBmp(QString,int,int,double,int,QCP::ResolutionUnit)" },
+          "saveJpg(QString,QCPExportOptions)" },
+        { &QCustomPlot::staticMetaObject, "saveBmp(QString,QCPExportOptions)" },
         { &QCPLayout::staticMetaObject, "simplify()" },
         { &QCPLayout::staticMetaObject, "removeAt(int)" },
         { &QCPLayout::staticMetaObject, "clear()" },

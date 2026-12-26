@@ -11,10 +11,11 @@ import weakref
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtTest import QTest
 
+from NeoQCP import QCPExportOptions
 import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 from pictures import pixels
@@ -59,7 +60,7 @@ def test_grid_visibility_setters_change_the_picture(qapp):
 
     def picture():
         plot.replot()
-        return pixels(plot.toPixmap(300, 200).toImage())
+        return pixels(plot.toPixmap(QCPExportOptions(size=QSize(300, 200))).toImage())
 
     off_line = (int(rect.xAxis().coordToPixel(0.25)), int(rect.yAxis().coordToPixel(0.75)))
     grid.setVisible(True)
@@ -826,7 +827,7 @@ def test_an_installed_bracket_is_read_back_as_the_same_object(qapp):
     bracket.setBracketWidth(11)
     line.setSelectionDecorator(bracket)
     assert line.selectionDecorator() is bracket
-    assert bracket.bracketWidth() == 11
+    assert bracket.bracketWidth().px == 11.0
     assert bracket.bracketStyle() == NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus
 
 

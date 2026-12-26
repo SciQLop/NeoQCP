@@ -43,7 +43,7 @@ public:
     {
         QCPItem::parentPlotInitialized(plot);
         mFrame->setAxes(plot->xAxis, plot->yAxis);
-        mFrame->setCoords(1.0, 1.0);
+        mFrame->set(QCP::Data { 1.0, 1.0 });
     }
 
     void draw(QCPDrawContext& context) const override

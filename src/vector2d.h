@@ -144,8 +144,9 @@ inline const QCPVector2D operator-(const QCPVector2D& vec)
 */
 inline QDebug operator<<(QDebug d, const QCPVector2D& vec)
 {
+    const QDebugStateSaver saver(d);
     d.nospace() << "QCPVector2D(" << vec.x() << ", " << vec.y() << ")";
-    return d.space();
+    return d;
 }
 
 #endif // QCPVECTOR2D_H

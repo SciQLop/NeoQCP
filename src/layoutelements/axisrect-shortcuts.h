@@ -104,7 +104,8 @@ inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
 {
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setComponentLineStyle(0, options.line ? QCPGraph::lsLine : QCPGraph::lsNone);
-    graph->setComponentErrorBars(0, 1, 2, options.capWidth, options.pen);
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = options.pen,
+                                   .capWidth = options.capWidth });
     if (!options.name.isEmpty())
         graph->setName(options.name);
 }
@@ -149,7 +150,7 @@ inline void styleText(QCPItemText* item, const QCPTextStyle& style)
     item->setBrush(style.brush);
     item->setPositionAlignment(style.alignment);
     item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
-    item->setRotation(style.rotationDegrees);
+    item->setRotation(QCP::Degrees { style.rotation });
     item->setPadding(style.padding.toMargins());
     item->setMathText(style.mathText);
 }
@@ -203,9 +204,12 @@ BoxesOfSamples boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
             = qcp::stats::boxStats(qcp::toDoubles(samples));
         if (!stats)
             continue;
-        made.boxes.append(QCPStatisticalBoxData(key, stats->minimum, stats->lowerQuartile,
-                                                stats->median, stats->upperQuartile,
-                                                stats->maximum));
+        made.boxes.append(QCPStatisticalBoxData { .key = key,
+                                               .minimum = stats->minimum,
+                                               .lowerQuartile = stats->lowerQuartile,
+                                               .median = stats->median,
+                                               .upperQuartile = stats->upperQuartile,
+                                               .maximum = stats->maximum });
         for (const double outlier : stats->outliers)
         {
             made.outlierKeys.append(key);
@@ -683,7 +687,7 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
 struct QCPTracerOptions
 {
     QCPItemTracer::TracerStyle style = QCPItemTracer::tsCrosshair;
-    double size = 6;
+    QCP::PixelLength size = QCP::PixelLength { 6 };
     QPen pen = { };
     QBrush brush = { };
 };

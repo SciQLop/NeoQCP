@@ -33,16 +33,16 @@ DOC_SNIPPET(concepts_anatomy, 720, 480)
                                              QFont("sans", 12, QFont::Bold)));
 
     auto note = customPlot->add<QCPItemText>();
-    note->position->setCoords(3.9, 1.0);
+    note->position->set(QCP::Data { 3.9, 1.0 });
     note->setText("items: QCPItemText, QCPItemLine");
     auto arrow = customPlot->add<QCPItemLine>();
     arrow->start->setParentAnchor(note->bottom);
-    arrow->end->setCoords(1.45, 0.79);
+    arrow->end->set(QCP::Data { 1.45, 0.79 });
     arrow->setHead(QCPLineEnding::esSpikeArrow);
 
     auto rectLabel = customPlot->add<QCPItemText>();
     rectLabel->position->setType(QCPItemPosition::ptAxisRectRatio);
-    rectLabel->position->setCoords(0.98, 0.96);
+    rectLabel->position->set(QCP::AxisRatio { 0.98, 0.96 });
     rectLabel->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     rectLabel->setText("axis rect: QCPAxisRect");
     // [/concepts_anatomy]
@@ -86,8 +86,8 @@ DOC_SNIPPET(concepts_layers, 600, 360)
     customPlot->addLayer("bands", customPlot->layer("main"), QCustomPlot::limBelow);
     auto band = customPlot->add<QCPItemRect>();
     band->setLayer("bands");
-    band->topLeft->setCoords(6, 10);
-    band->bottomRight->setCoords(8, -10);
+    band->topLeft->set(QCP::Data { 6, 10 });
+    band->bottomRight->set(QCP::Data { 8, -10 });
     band->setPen(Qt::NoPen);
     band->setBrush(QColor(255, 187, 120));
     // [/concepts_layers]
@@ -106,13 +106,12 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     const double key = ax->xAxis()->pixelToCoord(px); // back to 6
 
     auto marker = customPlot->add<QCPItemTracer>();
-    marker->position->setCoords(6, 2.5);
+    marker->position->set(QCP::Data { 6, 2.5 });
     marker->setStyle(QCPItemTracer::tsCircle);
-    marker->setSize(10);
+    marker->setSize(QCP::PixelLength { 10 });
     marker->setPen(QPen(QColor(214, 39, 40), 2));
     auto label = customPlot->add<QCPItemText>();
-    label->position->setParentAnchor(marker->position);
-    label->position->setCoords(0, -12);
+    label->position->set(marker->position + QCP::PixelOffset { 0, -12 });
     label->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
     label->setText(QString("data (%1, 2.5) is pixel (%2, %3)").arg(key).arg(px).arg(py));
 

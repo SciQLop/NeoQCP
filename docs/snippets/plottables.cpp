@@ -115,7 +115,7 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
     auto points = customPlot->add<QCPGraph>()
         .setData(x, y)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 7));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 7 }));
     auto errors = customPlot->add<QCPErrorBars>();
     errors->removeFromLegend();
     errors->setDataPlottable(points);
@@ -131,9 +131,9 @@ DOC_SNIPPET(plottables_statistical_box, 600, 360)
     // [plottables_statistical_box]
     auto boxes = customPlot->add<QCPStatisticalBox>().setBrush(QColor(31, 119, 180, 70));
     //             key  min  Q1   median  Q3   max  outliers
-    boxes->addData(1, 1.1, 1.9, 2.25, 2.7, 3.4);
-    boxes->addData(2, 0.8, 1.5, 1.9, 2.3, 3.0, { 4.1, 4.4 });
-    boxes->addData(3, 1.6, 2.5, 3.1, 3.6, 4.6, { 0.6 });
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1.1, .lowerQuartile = 1.9, .median = 2.25, .upperQuartile = 2.7, .maximum = 3.4 });
+    boxes->addData(QCPStatisticalBoxData { .key = 2, .minimum = 0.8, .lowerQuartile = 1.5, .median = 1.9, .upperQuartile = 2.3, .maximum = 3.0 }, { 4.1, 4.4 });
+    boxes->addData(QCPStatisticalBoxData { .key = 3, .minimum = 1.6, .lowerQuartile = 2.5, .median = 3.1, .upperQuartile = 3.6, .maximum = 4.6 }, { 0.6 });
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->setTicks({ 1, 2, 3 }, { "sensor A", "sensor B", "sensor C" });
     auto ax = customPlot->axisRect();

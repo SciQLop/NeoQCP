@@ -11,7 +11,7 @@ namespace
 QImage render(QCustomPlot& plot)
 {
     plot.replot();
-    return plot.toPixmap(420, 320).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(420, 320) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 int countColorNear(const QImage& image, const QColor& color, const QPointF& at, int half = 8)
@@ -339,7 +339,7 @@ void TestAxisTag::aTagOnAnInsetFollowsTheInset()
     plot.resize(420, 320);
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
-    auto inset = plot.axisRect()->addInset(QRectF(0.55, 0.55, 0.35, 0.35));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio { 0.55, 0.55 }, QCP::AxisRatio { 0.9, 0.9 });
     QVERIFY(inset);
     inset->xAxis().setRange(0, 10);
     inset->yAxis().setRange(0, 10);

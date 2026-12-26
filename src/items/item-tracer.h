@@ -27,6 +27,7 @@
 #define QCP_ITEM_TRACER_H
 
 #include "../handle-fwd.h"
+#include "../coords.h"
 #include "../global.h"
 #include "../items/item.h"
 #include "../plottables/plottable.h"
@@ -44,7 +45,7 @@ class QCP_LIB_DECL QCPItemTracer : public QCPItem
     Q_PROPERTY(QBrush brush READ brush WRITE setBrush NOTIFY brushChanged)
     Q_PROPERTY(
         QBrush selectedBrush READ selectedBrush WRITE setSelectedBrush NOTIFY selectedBrushChanged)
-    Q_PROPERTY(double size READ size WRITE setSize NOTIFY sizeChanged)
+    Q_PROPERTY(QCP::PixelLength size READ size WRITE setSize NOTIFY sizeChanged)
     Q_PROPERTY(TracerStyle style READ style WRITE setStyle NOTIFY styleChanged)
     Q_PROPERTY(QCPPlottable* target READ target WRITE setTargetRaw NOTIFY targetChanged)
     Q_PROPERTY(double key READ key WRITE setKey NOTIFY keyChanged)
@@ -89,7 +90,7 @@ public:
 
     [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    [[nodiscard]] double size() const { return mSize; }
+    [[nodiscard]] QCP::PixelLength size() const { return QCP::PixelLength { mSize }; }
 
     [[nodiscard]] TracerStyle style() const { return mStyle; }
 
@@ -108,7 +109,7 @@ public:
     void setSelectedPen(const QPen& pen);
     void setBrush(const QBrush& brush);
     void setSelectedBrush(const QBrush& brush);
-    void setSize(double size);
+    void setSize(QCP::PixelLength size);
     void setStyle(TracerStyle style);
     //! Follows component \a component of \a target; an empty handle frees the tracer. A target
     //! that is not a QCPGraph, QCPCurve or QCPPolarGraph, a component outside its columns, or a
@@ -139,7 +140,7 @@ signals:
     void selectedPenChanged(const QPen& selectedPen);
     void brushChanged(const QBrush& brush);
     void selectedBrushChanged(const QBrush& selectedBrush);
-    void sizeChanged(double size);
+    void sizeChanged(QCP::PixelLength size);
     void styleChanged(QCPItemTracer::TracerStyle style);
     void targetChanged(const QCPHandle<QCPPlottable>& target);
     void keyChanged(double key);
@@ -199,9 +200,9 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setPosition(double key, double value)
+    Ret setPosition(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.position.setCoords(key, value); });
+        return this->apply([&](T& i) { i.position.set(position); });
     }
 
     Ret setSelectedPen(const QPen& pen)
@@ -235,7 +236,7 @@ public:
         return this->apply([&](T& o) { o.setComponent(component); });
     }
 
-    Ret setSize(double size)
+    Ret setSize(const QCP::PixelLength& size)
     {
         return this->apply([&](T& o) { o.setSize(size); });
     }

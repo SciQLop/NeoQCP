@@ -1,6 +1,7 @@
 #include "test-colormap-data.h"
 
 #include <functional>
+#include <type_traits>
 
 namespace
 {
@@ -19,7 +20,7 @@ struct CountMisuses
 //! 3 x 2 cells holding 1 to 6, with an alpha of 100.
 QCPColorMapData sixCells()
 {
-    QCPColorMapData cells(3, 2, QCPRange(0, 2), QCPRange(0, 1), { 1, 2, 3, 4, 5, 6 });
+    QCPColorMapData cells(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 1) }, { 1, 2, 3, 4, 5, 6 });
     cells.fillAlpha(100);
     return cells;
 }
@@ -31,12 +32,25 @@ bool isSixCells(const QCPColorMapData& cells)
         return false;
     for (int value = 0; value < 2; ++value)
         for (int key = 0; key < 3; ++key)
-            if (cells.cell(key, value) != value * 3 + key + 1 || cells.alpha(key, value) != 100)
+            if (cells.cell(QCP::CellIndex { key, value }) != value * 3 + key + 1 || cells.alpha(QCP::CellIndex { key, value }) != 100)
                 return false;
     return true;
 }
 
 using Edit = void (*)(QCPColorMapData&);
+
+template <typename Rect>
+concept TakesAxisPair = requires(Rect& rect, QCPHandle<QCPAxis> axis)
+{
+    rect.setRangeDragAxes(axis, axis);
+    rect.setRangeZoomAxes(axis, axis);
+};
+
+template <typename Rect>
+concept TakesTwoZoomFactors = requires(Rect& rect)
+{
+    rect.setRangeZoomFactor(1.0, 2.0);
+};
 }
 Q_DECLARE_METATYPE(Edit)
 
@@ -48,7 +62,7 @@ void TestColorMapData::aCopySharesItsCells()
     QCOMPARE(copy.rawData(), original.rawData());
     QCOMPARE(copy.rawAlpha(), original.rawAlpha());
 
-    QCPColorMapData assigned(1, 1, QCPRange(), QCPRange());
+    QCPColorMapData assigned(QCP::GridSize { 1, 1 }, QCP::Extent { QCPRange(), QCPRange() });
     assigned = original;
     QVERIFY(isSixCells(assigned));
     QCOMPARE(assigned.rawData(), original.rawData());
@@ -57,14 +71,14 @@ void TestColorMapData::aCopySharesItsCells()
 void TestColorMapData::anEditOfACopyLeavesTheOriginal_data()
 {
     QTest::addColumn<Edit>("edit");
-    QTest::newRow("setCell") << Edit([](QCPColorMapData& cells) { cells.setCell(1, 1, 50); });
-    QTest::newRow("setData") << Edit([](QCPColorMapData& cells) { cells.setData(1, 1, 50); });
+    QTest::newRow("setCell") << Edit([](QCPColorMapData& cells) { cells.setCell(QCP::CellIndex { 1, 1 }, 50); });
+    QTest::newRow("setData") << Edit([](QCPColorMapData& cells) { cells.setData(QCP::Data { 1, 1 }, 50); });
     QTest::newRow("fill") << Edit([](QCPColorMapData& cells) { cells.fill(50); });
     QTest::newRow("clear") << Edit([](QCPColorMapData& cells) { cells.clear(); });
-    QTest::newRow("setSize") << Edit([](QCPColorMapData& cells) { cells.setSize(4, 4); });
+    QTest::newRow("setSize") << Edit([](QCPColorMapData& cells) { cells.setSize(QCP::GridSize { 4, 4 }); });
     QTest::newRow("setRange")
-        << Edit([](QCPColorMapData& cells) { cells.setRange(QCPRange(5, 6), QCPRange(7, 8)); });
-    QTest::newRow("setAlpha") << Edit([](QCPColorMapData& cells) { cells.setAlpha(1, 1, 7); });
+        << Edit([](QCPColorMapData& cells) { cells.setRange(QCP::Extent { QCPRange(5, 6), QCPRange(7, 8) }); });
+    QTest::newRow("setAlpha") << Edit([](QCPColorMapData& cells) { cells.setAlpha(QCP::CellIndex { 1, 1 }, 7); });
     QTest::newRow("fillAlpha") << Edit([](QCPColorMapData& cells) { cells.fillAlpha(7); });
     QTest::newRow("clearAlpha") << Edit([](QCPColorMapData& cells) { cells.clearAlpha(); });
 }
@@ -83,20 +97,20 @@ void TestColorMapData::anEditOfTheOriginalLeavesTheCopy()
 {
     QCPColorMapData original = sixCells();
     const QCPColorMapData copy = original;
-    original.setCell(0, 0, -9);
-    original.setAlpha(0, 0, 3);
+    original.setCell(QCP::CellIndex { 0, 0 }, -9);
+    original.setAlpha(QCP::CellIndex { 0, 0 }, 3);
     QVERIFY(isSixCells(copy));
-    QCOMPARE(original.cell(0, 0), -9.0);
-    QCOMPARE(original.alpha(0, 0), static_cast<unsigned char>(3));
+    QCOMPARE(original.cell(QCP::CellIndex { 0, 0 }), -9.0);
+    QCOMPARE(original.alpha(QCP::CellIndex { 0, 0 }), static_cast<unsigned char>(3));
 }
 
 void TestColorMapData::readingDoesNotCopyTheCells()
 {
     QCPColorMapData original = sixCells();
     const QCPColorMapData copy = original;
-    QCOMPARE(original.cell(2, 1), 6.0);
-    QCOMPARE(original.data(2, 1), 6.0);
-    QCOMPARE(original.alpha(2, 1), static_cast<unsigned char>(100));
+    QCOMPARE(original.cell(QCP::CellIndex { 2, 1 }), 6.0);
+    QCOMPARE(original.data(QCP::Data { 2, 1 }), 6.0);
+    QCOMPARE(original.alpha(QCP::CellIndex { 2, 1 }), static_cast<unsigned char>(100));
     original.recalculateDataBounds();
     QCOMPARE(original.rawData(), copy.rawData());
     QCOMPARE(original.rawAlpha(), copy.rawAlpha());
@@ -111,9 +125,9 @@ void TestColorMapData::aCopyRepaintsNoMap()
     QVERIFY(!plot.isRepaintQueued());
 
     QCPColorMapData copy = *map->data().get();
-    copy.setCell(0, 0, 50);
+    copy.setCell(QCP::CellIndex { 0, 0 }, 50);
     QVERIFY(!plot.isRepaintQueued());
-    QCOMPARE(map->data()->cell(0, 0), 1.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 0, 0 }), 1.0);
 }
 
 void TestColorMapData::assigningToTheCellsOfAMapRepaintsIt()
@@ -126,7 +140,7 @@ void TestColorMapData::assigningToTheCellsOfAMapRepaintsIt()
     *map->data().get() = sixCells();
     QVERIFY(plot.isRepaintQueued());
     plot.replot(QCustomPlot::rpImmediateRefresh);
-    map->data()->setCell(0, 0, 50);
+    map->data()->setCell(QCP::CellIndex { 0, 0 }, 50);
     QVERIFY(plot.isRepaintQueued()); // the assigned cells still belong to the map
 }
 
@@ -135,10 +149,10 @@ void TestColorMapData::cellsGivenToTheConstructorAreTheGrid()
     const CountMisuses misuses;
     QVector<double> numbers { 1, 2, 3, 4, std::nan(""), 6 };
     const double* const moved = numbers.constData();
-    const QCPColorMapData cells(3, 2, QCPRange(0, 2), QCPRange(0, 1), std::move(numbers));
+    const QCPColorMapData cells(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 1) }, std::move(numbers));
     QCOMPARE(cells.rawData(), moved);
-    QCOMPARE(cells.cell(2, 0), 3.0);
-    QCOMPARE(cells.cell(0, 1), 4.0);
+    QCOMPARE(cells.cell(QCP::CellIndex { 2, 0 }), 3.0);
+    QCOMPARE(cells.cell(QCP::CellIndex { 0, 1 }), 4.0);
     QCOMPARE(cells.dataBounds(), QCPRange(1, 6));
     QVERIFY(!cells.rawAlpha());
     QCOMPARE(gMisuses, 0);
@@ -147,18 +161,18 @@ void TestColorMapData::cellsGivenToTheConstructorAreTheGrid()
 void TestColorMapData::aWrongNumberOfCellsIsAMisuse()
 {
     const CountMisuses misuses;
-    const QCPColorMapData cells(3, 2, QCPRange(0, 2), QCPRange(0, 1), { 1, 2, 3 });
+    const QCPColorMapData cells(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 1) }, { 1, 2, 3 });
     QCOMPARE(gMisuses, 1);
     QVERIFY(cells.isEmpty());
     QCOMPARE(cells.keySize(), 0);
-    QCOMPARE(cells.cell(0, 0), 0.0);
+    QCOMPARE(cells.cell(QCP::CellIndex { 0, 0 }), 0.0);
 }
 
 void TestColorMapData::aNegativeSizeIsEmpty()
 {
     const CountMisuses misuses;
-    QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1));
-    cells.setSize(-3, -4);
+    QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+    cells.setSize(QCP::GridSize { -3, -4 });
     QCOMPARE(gMisuses, 1);
     QVERIFY(cells.isEmpty());
     QCOMPARE(cells.keySize(), 0);
@@ -171,16 +185,24 @@ void TestColorMapData::theHandleHasEveryCallOfTheCells()
     map->setData(sixCells());
     QCPColorMapDataOps cells = map->data();
     cells.fillAlpha(9);
-    QCOMPARE(cells.alpha(2, 1), static_cast<unsigned char>(9));
+    QCOMPARE(cells.alpha(QCP::CellIndex { 2, 1 }), static_cast<unsigned char>(9));
     cells.clearAlpha();
-    QCOMPARE(cells.alpha(2, 1), static_cast<unsigned char>(255));
+    QCOMPARE(cells.alpha(QCP::CellIndex { 2, 1 }), static_cast<unsigned char>(255));
 
     int keyIndex = -1, valueIndex = -1;
-    cells.coordToCell(2, 1, &keyIndex, &valueIndex);
+    {
+    const QCP::CellIndex qcpCell = cells.coordToCell(QCP::Data { 2, 1 });
+    keyIndex = qcpCell.key;
+    valueIndex = qcpCell.value;
+}
     QCOMPARE(keyIndex, 2);
     QCOMPARE(valueIndex, 1);
     double key = -1, value = -1;
-    cells.cellToCoord(1, 1, &key, &value);
+    {
+    const QCP::Data qcpCoord = cells.cellToCoord(QCP::CellIndex { 1, 1 });
+    key = qcpCoord.x;
+    value = qcpCoord.y;
+}
     QCOMPARE(key, 1.0);
     QCOMPARE(value, 1.0);
 }
@@ -207,9 +229,74 @@ void TestColorMapData::theCellsAreNotTheBufferOfTheCaller()
         numbers = QVector<double>(QArrayDataPointer<double>::fromRawData(z, 2));
         alphas = QVector<unsigned char>(QArrayDataPointer<unsigned char>::fromRawData(alpha, 2));
     }
-    const QCPColorMapData cells(2, 1, QCPRange(0, 1), QCPRange(0, 1), numbers, alphas);
+    const QCPColorMapData cells(QCP::GridSize { 2, 1 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }, numbers, alphas);
     z[1] = -1;
     alpha[1] = 0;
-    QCOMPARE(cells.cell(1, 0), 2.0);
-    QCOMPARE(int(cells.alpha(1, 0)), 20);
+    QCOMPARE(cells.cell(QCP::CellIndex { 1, 0 }), 2.0);
+    QCOMPARE(int(cells.alpha(QCP::CellIndex { 1, 0 })), 20);
+}
+
+void TestColorMapData::typedCellsAndBins()
+{
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::setSize), QCPColorMapData&, int, int>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::setRange), QCPColorMapData&, QCPRange,
+                                      QCPRange>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::setCell), QCPColorMapData&, int, int,
+                                      double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::setAlpha), QCPColorMapData&, int, int,
+                                      unsigned char>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::setData), QCPColorMapData&, double,
+                                      double, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::cell), const QCPColorMapData&, int,
+                                      int>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::alpha), const QCPColorMapData&, int,
+                                      int>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::data), const QCPColorMapData&,
+                                      double, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::coordToCell),
+                                      const QCPColorMapData&, double, double, int*, int*>);
+    static_assert(!std::is_invocable_v<decltype(&QCPColorMapData::cellToCoord),
+                                      const QCPColorMapData&, int, int, double*, double*>);
+    static_assert(std::is_invocable_v<decltype(&QCPColorMapData::setCell), QCPColorMapData&,
+                                      QCP::CellIndex, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPHistogram2D::setBins), QCPHistogram2D&, int, int>);
+    static_assert(std::is_invocable_v<decltype(&QCPHistogram2D::setBins), QCPHistogram2D&,
+                                      QCP::GridSize>);
+    static_assert(!TakesAxisPair<QCPAxisRect>);
+    static_assert(!TakesTwoZoomFactors<QCPAxisRect>);
+    static_assert(requires(QCPAxisRect& rect) { rect.setRangeZoomFactor(Qt::Horizontal, 2.0); });
+
+    QCPColorMapData cells(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 1) });
+    cells.setRange(QCP::Extent { QCPRange(0, 4), QCPRange(0, 3) });
+    QCOMPARE(cells.keyRange(), QCPRange(0, 4));
+    QCOMPARE(cells.valueRange(), QCPRange(0, 3));
+    cells.setSize(QCP::GridSize { 2, 2 });
+    cells.setCell(QCP::CellIndex { 1, 0 }, 7.5);
+    QCOMPARE(cells.cell(QCP::CellIndex { 1, 0 }), 7.5);
+    cells.setAlpha(QCP::CellIndex { 1, 0 }, 9);
+    QCOMPARE(cells.alpha(QCP::CellIndex { 1, 0 }), static_cast<unsigned char>(9));
+    cells.setData(QCP::Data { 2.0, 1.5 }, 4.25);
+    QCOMPARE(cells.data(QCP::Data { 2.0, 1.5 }), 4.25);
+    const QCP::CellIndex index = cells.coordToCell(QCP::Data { 2.0, 1.5 });
+    QCOMPARE(index.key, 1);
+    QCOMPARE(index.value, 0);
+    const QCP::Data cellCoord = cells.cellToCoord(QCP::CellIndex { 1, 1 });
+    QCOMPARE(cellCoord.x, 4.0);
+    QCOMPARE(cellCoord.y, 3.0);
+
+    QCustomPlot plot;
+    QCPColorMapDataOps handle = plot.add<QCPColorMap>()->data();
+    handle.setSize(QCP::GridSize { 2, 2 });
+    handle.setRange(QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+    handle.setCell(QCP::CellIndex { 1, 0 }, 2.0);
+    QCOMPARE(handle.cell(QCP::CellIndex { 1, 0 }), 2.0);
+    const QCP::Data coord = handle.cellToCoord(QCP::CellIndex { 1, 1 });
+    QCOMPARE(coord.x, 1.0);
+    QCOMPARE(coord.y, 1.0);
+    QCOMPARE(handle.coordToCell(QCP::Data { 1.0, 1.0 }), (QCP::CellIndex { 1, 1 }));
+
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    histogram->setBins(QCP::GridSize { 4, 2 });
+    QCOMPARE(histogram->keyBins(), 4);
+    QCOMPARE(histogram->valueBins(), 2);
 }

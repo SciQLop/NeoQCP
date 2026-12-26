@@ -25,6 +25,84 @@ concept Addable = requires(A a, B b) { a + b; };
 template <typename A, typename B>
 concept Subtractable = requires(A a, B b) { a - b; };
 
+template <typename T, typename Arg>
+concept SetTickLengthInTakes = requires(T& object, Arg arg) { object.setTickLengthIn(arg); };
+
+template <typename T>
+concept HasTickLengthPair = requires(T& object) { object.setTickLength(1, 2); };
+
+template <typename T, typename Arg>
+concept SetTickLabelPaddingTakes = requires(T& object, Arg arg) { object.setTickLabelPadding(arg); };
+
+template <typename T, typename Arg>
+concept IconTextPaddingTakes = requires(T& object, Arg arg) { object.setIconTextPadding(arg); };
+
+template <typename T, typename Arg>
+concept RowSpacingTakes = requires(T& object, Arg arg) { object.setRowSpacing(arg); };
+
+template <typename T, typename Arg>
+concept BarWidthTakes = requires(T& object, Arg arg) { object.setBarWidth(arg); };
+
+template <typename T, typename Arg>
+concept SetSizeTakes = requires(T& object, Arg arg) { object.setSize(arg); };
+
+template <typename T, typename Arg>
+concept SetWidthTakes = requires(T& object, Arg arg) { object.setWidth(arg); };
+
+template <typename T, typename Arg>
+concept SetLengthTakes = requires(T& object, Arg arg) { object.setLength(arg); };
+
+template <typename T, typename Arg>
+concept WhiskerWidthTakes = requires(T& object, Arg arg) { object.setWhiskerWidth(arg); };
+
+template <typename T, typename... Args>
+concept SetMinimumSizeTakes = requires(T& object, Args... args) { object.setMinimumSize(args...); };
+
+template <typename T, typename... Args>
+concept SetIconSizeTakes = requires(T& object, Args... args) { object.setIconSize(args...); };
+
+template <typename T, typename... Args>
+concept ComponentErrorBarsTakes = requires(T& object, Args... args) { object.setComponentErrorBars(args...); };
+
+template <typename T, typename A>
+concept SetTickLabelRotationTakes = requires(T& axis, A angle) { axis.setTickLabelRotation(angle); };
+
+template <typename T, typename A>
+concept SetRotationTakes = requires(T& item, A angle) { item.setRotation(angle); };
+
+template <typename T, typename A>
+concept SetAngleTakes = requires(T& axis, A angle) { axis.setAngle(angle); };
+
+template <typename T, typename A>
+concept WidthTypeTakes = requires(T& chart, A width) { chart.setWidthType(width); };
+
+template <typename T, typename A>
+concept SpacingTypeTakes = requires(T& group, A spacing) { group.setSpacingType(spacing); };
+
+template <typename T, typename A>
+concept CurveAnglesTake = requires(A angle) { T::curve(angle, angle); };
+
+template <typename T, typename... A>
+concept ToPixmapTakes = requires(T& plot, A... args) { plot.toPixmap(args...); };
+
+template <typename T, typename... A>
+concept SavePngTakes = requires(T& plot, A... args) { plot.savePng(QString(), args...); };
+
+template <typename T, typename... A>
+concept SetComponentFillTakes = requires(T& graph, A... args) { graph.setComponentFill(args...); };
+
+template <typename T, typename... A>
+concept AddDataTakes = requires(T& plottable, A... args) { plottable.addData(args...); };
+
+template <typename T, typename A>
+concept SetNumberFormatTakes = requires(T& axis, A format) { axis.setNumberFormat(format); };
+
+template <typename T, typename A>
+concept SetDataSwapDebounceTakes = requires(T& plot, A delay) { plot.setDataSwapDebounce(delay); };
+
+template <typename T, typename A>
+concept SetBusyShowDelayTakes = requires(T& plottable, A delay) { plottable.setBusyShowDelay(delay); };
+
 // A laid-out plot: coordToPixel reads the axis rect, which only exists after one layout pass.
 std::unique_ptr<QCustomPlot> layoutPlot()
 {
@@ -83,7 +161,7 @@ std::unique_ptr<QCustomPlot> canvasPlot()
 QCPDrawFrame frameOf(const QCustomPlot& plot)
 {
     return QCPDrawFrame { QCPTransform(plot.xAxis, plot.yAxis), QCPRatioTransform(plot.axisRect()),
-                          QRectF(plot.axisRect()->rect()) };
+                          QRectF(plot.axisRect()->rect()), QRectF(plot.viewport()) };
 }
 
 QImage replayed(const QCPDrawList& list, const QCPDrawFrame& frame)
@@ -541,7 +619,7 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
     // b->end follows a->start, so pointing a->start at b->end would close a cycle.
     b->end->setParentAnchor(a->start);
     a->start->setType(QCPItemPosition::ptPlotCoords);
-    a->start->setCoords(3.0, 4.0);
+    a->start->set(QCP::Data { 3.0, 4.0 });
 
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
@@ -570,7 +648,7 @@ void TestCoords::ratioTransformMatchesPixels()
     auto item = plot->add<QCPItemText>();
     item->position->setAxisRect(plot->axisRect());
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(0.5, 0.5);
+    item->position->set(QCP::AxisRatio { 0.5, 0.5 });
     QCOMPARE(item->position->pixelPosition(), QPointF(centre.x, centre.y));
 }
 
@@ -582,7 +660,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     auto item = plot->add<QCPItemText>();
     item->position->setAxisRect(plot->axisRect());
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(0.5, 0.25);
+    item->position->set(QCP::AxisRatio { 0.5, 0.25 });
     item->setText("unsized");
 
     plot->resize(10, 10);
@@ -592,7 +670,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
     const QPointF corner = item->position->pixelPosition();
-    QVERIFY(!plot->toPixmap(0, 0).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(0, 0) }).isNull());
     const double distance = item->selectTest(corner, false);
     qcp::setMisuseHandler(previous);
     // The misuse report is latched once per process, so this test is the only one in the class's
@@ -603,12 +681,12 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
 
     auto line = plot->add<QCPItemLine>();
     line->start->setType(QCPItemPosition::ptAbsolute);
-    line->start->setCoords(1, 1);
+    line->start->set(QCP::Pixels { 1, 1 });
     line->end->setType(QCPItemPosition::ptAbsolute);
-    line->end->setCoords(9, 9);
+    line->end->set(QCP::Pixels { 9, 9 });
     line->setPen(QPen(Qt::red, 2));
     line->setClipToAxisRect(false);
-    const QImage shot = plot->toPixmap(10, 10).toImage();
+    const QImage shot = plot->toPixmap(QCPExportOptions { .size = QSize(10, 10) }).toImage();
     int red = 0;
     for (int y = 0; y < shot.height(); ++y)
         for (int x = 0; x < shot.width(); ++x)
@@ -665,10 +743,10 @@ void TestCoords::anchorOffsetIsPixelsWhateverTheOldType()
     plot.resize(400, 300);
     plot.replot();
     auto anchorItem = plot.add<QCPItemLine>();
-    anchorItem->start->setCoords(2, 3);
+    anchorItem->start->set(QCP::Data { 2, 3 });
     auto item = plot.add<QCPItemLine>();
     item->start->setType(QCPItemPosition::ptAxisRectRatio);
-    item->start->setCoords(0.5, 0.5);
+    item->start->set(QCP::AxisRatio { 0.5, 0.5 });
 
     item->start->set(anchorItem->start + QCP::PixelOffset { 5, 6 });
     const QPointF expected = anchorItem->start->pixelPosition() + QPointF(5, 6);
@@ -785,7 +863,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
     QCOMPARE(position->pixelPosition(), expectedPixel());
 
     // The plain setters speak for the data point alone: the next position is a plain Data.
-    position->setCoords(10, 10);
+    position->set(QCP::Data { 10, 10 });
     QVERIFY(std::holds_alternative<QCP::Data>(position->asPosition()));
 
     // setType drops the offset: it was written in the space the type leaves.
@@ -796,7 +874,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
 
     // A pixel write names the pixel the offset was part of, so it drops the offset too.
     position->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 7, -9 });
-    position->setPixelPosition(position->pixelPosition());
+    position->setPixelPosition(QCP::Pixels { position->pixelPosition() });
     QVERIFY2(std::holds_alternative<QCP::Data>(position->asPosition()),
              "a pixel write drops the offset: it named the pixel, not the data point");
 
@@ -826,7 +904,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
 
         const QCPDrawFrame frame { QCPTransform(keyAxis, valueAxis),
                                    QCPRatioTransform(plot->axisRect()),
-                                   QRectF(plot->axisRect()->rect()) };
+                                   QRectF(plot->axisRect()->rect()), QRectF(plot->viewport()) };
         const QCP::PixelOffset offset { 5, -7 };
         for (const double sample : { 1.0, 10.0, 100.0, 1000.0 })
         {
@@ -861,7 +939,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
         QVERIFY2(nearlyEqual(item->start->pixelPosition().y(), expected.y()), "polar value");
 
         const QCPDrawFrame frame { system->transform(), QCPRatioTransform { },
-                                   QRectF(area->rect()) };
+                                   QRectF(area->rect()), QRectF(plot->viewport()) };
         const QPointF resolved = qcpResolvePosition(frame, at);
         QVERIFY(nearlyEqual(resolved.x(), expected.x()));
         QVERIFY(nearlyEqual(resolved.y(), expected.y()));
@@ -898,7 +976,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
     item->bottomRight->setAxes(plot->xAxis, plot->yAxis);
     item->topLeft->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 5, 5 });
     item->bottomRight->set(QCP::Data { 80, 100 } + QCP::PixelOffset { 5, 5 });
-    const auto painted = [&plot] { return plot->toPixmap(kCanvasWidth, kCanvasHeight).toImage(); };
+    const auto painted = [&plot] { return plot->toPixmap(QCPExportOptions { .size = QSize(kCanvasWidth, kCanvasHeight) }).toImage(); };
     plot->replot();
     const QImage nudged = painted();
 
@@ -908,7 +986,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
 
     // A setter that clears the offset while finding the coordinates unchanged repaints too.
     const QImage withOffset = painted();
-    item->topLeft->setCoords(40, 60);
+    item->topLeft->set(QCP::Data { 40, 60 });
     plot->replot();
     QVERIFY2(painted() != withOffset, "clearing the offset must repaint the item");
 
@@ -916,7 +994,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
     item->topLeft->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 30, 30 });
     plot->replot();
     const QImage beforeThePixelWrite = painted();
-    item->topLeft->setPixelPosition(pixelsOf(QCPTransform(plot->xAxis, plot->yAxis), 40, 60));
+    item->topLeft->setPixelPosition(QCP::Pixels { pixelsOf(QCPTransform(plot->xAxis, plot->yAxis), 40, 60) });
     plot->replot();
     QVERIFY2(painted() != beforeThePixelWrite, "a pixel write that drops the offset must repaint");
 }
@@ -993,6 +1071,51 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     QCOMPARE(item->start->pixelPosition(), offRect + QPointF(7, 9));
 }
 
+void TestCoords::positionHandlesTakeTypedPositions()
+{
+    using LineHandle = QCPItemLineOps<QCPItemLine>;
+    static_assert(!std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, QPointF>);
+    static_assert(std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, QCP::Position>);
+    static_assert(std::is_invocable_v<decltype(&LineHandle::setEnd), LineHandle&, QCP::Data>);
+
+    using BracketHandle = QCPItemBracketOps<QCPItemBracket>;
+    using CurveHandle = QCPItemCurveOps<QCPItemCurve>;
+    using EllipseHandle = QCPItemEllipseOps<QCPItemEllipse>;
+    using PixmapHandle = QCPItemPixmapOps<QCPItemPixmap>;
+    using RectHandle = QCPItemRectOps<QCPItemRect>;
+    using RSpanHandle = QCPItemRSpanOps<QCPItemRSpan>;
+    using SpanHandle = QCPItemSpanOps<QCPItemSpan>;
+    using StraightLineHandle = QCPItemStraightLineOps<QCPItemStraightLine>;
+    using TextHandle = QCPItemTextOps<QCPItemText>;
+    using TracerHandle = QCPItemTracerOps<QCPItemTracer>;
+    static_assert(!std::is_invocable_v<decltype(&BracketHandle::setLeft), BracketHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&CurveHandle::setStartDir), CurveHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&EllipseHandle::setTopLeft), EllipseHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&PixmapHandle::setBottomRight), PixmapHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&RectHandle::setTopLeft), RectHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&RSpanHandle::setLeftEdge), RSpanHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&SpanHandle::setLowerEdge), SpanHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&StraightLineHandle::setPoint1), StraightLineHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&TextHandle::setPosition), TextHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&TracerHandle::setPosition), TracerHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::zoomAt), QCPAxisRect&, QPointF, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::panByPixels), QCPAxisRect&, QPointF>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::addInset), QCPAxisRect&, QRectF>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::zoomAt), QCPAxisRect&, QCP::Pixels, double>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::panByPixels), QCPAxisRect&, QCP::PixelOffset>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::addInset), QCPAxisRect&, QCP::AxisRatio,
+                                      QCP::AxisRatio>);
+
+    auto plot = layoutPlot();
+    auto line = plot->add<QCPItemLine>();
+    line.setStart(QCP::Data { 1, 2 }).setEnd(QCP::Pixels { 50, 60 });
+    QCOMPARE(line->start->coords(), QPointF(1, 2));
+    QCOMPARE(line->start->type(), QCPItemPosition::ptPlotCoords);
+    QCOMPARE(line->end->coords(), QPointF(50, 60));
+    QCOMPARE(line->end->type(), QCPItemPosition::ptAbsolute);
+}
+
 void TestCoords::aPlotWithNoSizeDrawsNoData()
 {
     // A plot laid out smaller than its margins cannot place data. Every drawable that needs an axis
@@ -1004,7 +1127,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     auto dots = ax->line(std::vector<double> { 0.25, 0.75 }, std::vector<double> { 0.75, 0.25 });
     dots->setLineStyle(QCPGraph::lsNone);
     dots->setPen(QPen(Qt::red));
-    dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     ax->add<QCPBars>(std::vector<double> { 0.2, 0.6 }, std::vector<double> { 0.3, 0.7 })->setWidth(0.2);
     auto low = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.2, 0.2 });
     auto high = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.8, 0.8 });
@@ -1021,7 +1144,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     gPreviousHandler = qInstallMessageHandler(countMessage);
     gMessages = 0;
     plot->replot();
-    QVERIFY(!plot->toPixmap(200, 30).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(200, 30) }).isNull());
     qInstallMessageHandler(gPreviousHandler);
     gPreviousHandler = nullptr;
     QVERIFY2(gMessages == 0, "a plot with no size draws nothing, and says nothing, rather than drawing NaN");
@@ -1033,7 +1156,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     const QRect rect = plot->axisRect()->rect();
     QVERIFY(!rect.isEmpty());
     const QPointF dot(rect.left() + rect.width() * 0.25, rect.bottom() - rect.height() * 0.75);
-    const QImage shot = plot->toPixmap(400, 300).toImage();
+    const QImage shot = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     int red = 0;
     for (int y = qMax(0, int(dot.y()) - 6); y < qMin(shot.height(), int(dot.y()) + 7); ++y)
         for (int x = qMax(0, int(dot.x()) - 6); x < qMin(shot.width(), int(dot.x()) + 7); ++x)
@@ -1154,5 +1277,94 @@ void TestCoords::valueTypesEnforceUnits()
     static_assert(!Addable<double, QCP::PixelLength>);
     static_assert(!Addable<QCP::PixelLength, QCP::Degrees>);
     static_assert(Subtractable<QCP::PixelLength, QCP::PixelLength>);
+    static_assert(!HasTickLengthPair<QCPAxis>);
+    static_assert(!SetTickLengthInTakes<QCPAxis, double>);
+    static_assert(SetTickLengthInTakes<QCPAxis, QCP::PixelLength>);
+    static_assert(!SetTickLabelPaddingTakes<QCPAxis, int>);
+    static_assert(!SetMinimumSizeTakes<QCPLayoutElement, int, int>);
+    static_assert(!SetIconSizeTakes<QCPLegend, int, int>);
+    static_assert(!IconTextPaddingTakes<QCPLegend, int>);
+    static_assert(!RowSpacingTakes<QCPLayoutGrid, int>);
+    static_assert(!BarWidthTakes<QCPColorScale, int>);
+    static_assert(!SetSizeTakes<QCPScatterStyle, double>);
+    static_assert(!SetSizeTakes<QCPItemTracer, double>);
+    static_assert(!SetWidthTakes<QCPLineEnding, double>);
+    static_assert(!SetLengthTakes<QCPItemBracket, double>);
+    static_assert(!WhiskerWidthTakes<QCPErrorBars, double>);
+    static_assert(!ComponentErrorBarsTakes<QCPGraph, int, int, int, double>);
+    static_assert(ComponentErrorBarsTakes<QCPGraph, QCPGraph::ErrorBars>);
+    static_assert(!SetTickLabelRotationTakes<QCPAxis, double>);
+    static_assert(SetTickLabelRotationTakes<QCPAxis, QCP::Degrees>);
+    static_assert(!SetRotationTakes<QCPItemText, double>);
+    static_assert(SetRotationTakes<QCPItemText, QCP::Degrees>);
+    static_assert(!SetAngleTakes<QCPPolarAxisAngular, double>);
+    static_assert(SetAngleTakes<QCPPolarAxisAngular, QCP::Degrees>);
+    static_assert(requires(QCPBars& bars, double width) { bars.setWidth(width); });
+    static_assert(requires(QCPBars& bars, QCP::PixelLength width) { bars.setWidth(width); });
+    static_assert(requires(QCPBars& bars, QCP::RatioLength width) { bars.setWidth(width); });
+    static_assert(!WidthTypeTakes<QCPBars, double>);
+    static_assert(!WidthTypeTakes<QCPFinancial, double>);
+    static_assert(!SpacingTypeTakes<QCPBarsGroup, double>);
+    static_assert(requires(QCPBarsGroup& group, QCP::PixelLength spacing) { group.setSpacing(spacing); });
+    static_assert(!CurveAnglesTake<QCPConnector, double>);
+    static_assert(CurveAnglesTake<QCPConnector, QCP::Degrees>);
+    static_assert(std::is_aggregate_v<QCPExportOptions>);
+    static_assert(std::is_aggregate_v<QCPFinancialData>);
+    static_assert(std::is_aggregate_v<QCPStatisticalBoxData>);
+    static_assert(!ToPixmapTakes<QCustomPlot, int, int>);
+    static_assert(ToPixmapTakes<QCustomPlot, QCPExportOptions>);
+    static_assert(!SavePngTakes<QCustomPlot, int, int>);
+    static_assert(SavePngTakes<QCustomPlot, QCPExportOptions>);
+    static_assert(!SetComponentFillTakes<QCPGraph, int, double, QBrush>);
+    static_assert(SetComponentFillTakes<QCPGraph, QCPGraph::Fill>);
+    static_assert(!AddDataTakes<QCPFinancial, double, double, double, double, double>);
+    static_assert(AddDataTakes<QCPFinancial, QCPFinancialData>);
+    static_assert(!AddDataTakes<QCPStatisticalBox, double, double, double, double, double, double>);
+    static_assert(AddDataTakes<QCPStatisticalBox, QCPStatisticalBoxData>);
+    static_assert(AddDataTakes<QCPStatisticalBox, QCPStatisticalBoxData, QVector<double>>);
+    static_assert(!SetNumberFormatTakes<QCPAxis, QString>);
+    static_assert(SetNumberFormatTakes<QCPAxis, QCP::NumberFormat>);
+    static_assert(!SetDataSwapDebounceTakes<QCustomPlot, int>);
+    static_assert(SetDataSwapDebounceTakes<QCustomPlot, std::chrono::milliseconds>);
+    static_assert(!SetBusyShowDelayTakes<QCPPlottable, int>);
+    static_assert(SetBusyShowDelayTakes<QCPPlottable, std::chrono::milliseconds>);
     QVERIFY(true);
+}
+
+void TestCoords::viewportRatioAndRatioOffsetResolve()
+{
+    static_assert(!std::is_convertible_v<double, QCP::ViewportRatio>);
+    static_assert(!std::is_convertible_v<QCP::AxisRatio, QCP::RatioOffset>);
+    static_assert(requires(QCP::AxisRatio ratio, QCP::PixelOffset offset) { ratio + offset; });
+    static_assert(requires(QCP::RatioOffset offset, QCP::PixelOffset extra) { offset + extra; });
+
+    const QCP::ViewportRatio viewport { 0.25, 0.75 };
+    QCOMPARE(viewport, (QCP::ViewportRatio { 0.25, 0.75 }));
+    QVERIFY((viewport != QCP::ViewportRatio { 0.25, 0.5 }));
+
+    const QCP::RatioOffset ratio = QCP::AxisRatio { 0.5, 0.25 } + QCP::PixelOffset { 10, -4 };
+    QCOMPARE(ratio.at, (QCP::AxisRatio { 0.5, 0.25 }));
+    QCOMPARE(ratio.offset, (QCP::PixelOffset { 10, -4 }));
+    QCOMPARE((ratio + QCP::PixelOffset { 1, 2 }),
+             (QCP::RatioOffset { QCP::AxisRatio { 0.5, 0.25 }, QCP::PixelOffset { 11, -2 } }));
+
+    QString text;
+    QDebug(&text) << viewport;
+    QCOMPARE(text, QStringLiteral("ViewportRatio(0.25, 0.75)"));
+    text.clear();
+    QDebug(&text) << ratio;
+    QCOMPARE(text, QStringLiteral("RatioOffset(AxisRatio(0.5, 0.25), PixelOffset(10, -4))"));
+
+    auto plot = canvasPlot();
+    const QCPDrawFrame frame { QCPTransform(plot->xAxis, plot->yAxis),
+                               QCPRatioTransform(plot->axisRect()),
+                               QRectF(plot->axisRect()->rect()), QRectF(10, 20, 200, 100) };
+    const QPointF resolvedViewport = qcpResolvePosition(frame, viewport, true);
+    QVERIFY(nearlyEqual(resolvedViewport.x(), 10 + 0.25 * 200));
+    QVERIFY(nearlyEqual(resolvedViewport.y(), 20 + 0.75 * 100));
+
+    const QPointF resolvedRatio = qcpResolvePosition(frame, ratio, true);
+    const QCP::Pixels corner = frame.ratio.map(ratio.at);
+    QVERIFY(nearlyEqual(resolvedRatio.x(), corner.x + 10));
+    QVERIFY(nearlyEqual(resolvedRatio.y(), corner.y - 4));
 }

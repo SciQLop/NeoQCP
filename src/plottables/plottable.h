@@ -374,16 +374,16 @@ public:
     void resetBusyIndicatorSymbol();
     void setBusyFadeAlpha(qreal alpha);
     void resetBusyFadeAlpha();
-    void setBusyShowDelayMs(int ms);
-    void resetBusyShowDelayMs();
-    void setBusyHideDelayMs(int ms);
-    void resetBusyHideDelayMs();
+    void setBusyShowDelay(std::chrono::milliseconds delay);
+    void resetBusyShowDelay();
+    void setBusyHideDelay(std::chrono::milliseconds delay);
+    void resetBusyHideDelay();
 
     // effective values (per-plottable override or theme fallback)
     [[nodiscard]] QString effectiveBusyIndicatorSymbol() const;
     [[nodiscard]] qreal effectiveBusyFadeAlpha() const;
-    [[nodiscard]] int effectiveBusyShowDelayMs() const;
-    [[nodiscard]] int effectiveBusyHideDelayMs() const;
+    [[nodiscard]] std::chrono::milliseconds effectiveBusyShowDelay() const;
+    [[nodiscard]] std::chrono::milliseconds effectiveBusyHideDelay() const;
 
 signals:
     void penChanged(const QPen& pen);
@@ -404,6 +404,9 @@ signals:
     void dataCommitted();
 
 protected:
+    //! The keys within the selection tolerance of \a pos: a click further than that from a row misses it.
+    //! Asks for a key axis.
+    [[nodiscard]] QCPRange keysAround(const QPointF& pos) const;
     //! Sends dataCommitted() through the plot's emission scope.
     void emitDataCommitted();
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.
@@ -596,8 +599,8 @@ private:
 
     std::optional<QString> mBusyIndicatorSymbol;
     std::optional<qreal> mBusyFadeAlpha;
-    std::optional<int> mBusyShowDelayMs;
-    std::optional<int> mBusyHideDelayMs;
+    std::optional<std::chrono::milliseconds> mBusyShowDelay;
+    std::optional<std::chrono::milliseconds> mBusyHideDelay;
 
     void onDebounceTimeout();
     void runFeedCall(const std::function<void(QCPPlottable&)>& call);

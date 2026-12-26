@@ -10,15 +10,18 @@ DOC_SNIPPET(colormaps_cells, 600, 360)
 {
     // [colormaps_cells]
     auto map = customPlot->add<QCPColorMap>();
-    map->data()->setSize(200, 150);                             // 200 x 150 cells
-    map->data()->setRange(QCPRange(-4, 4), QCPRange(-3, 3));    // centres of the corner cells
+    map->data()->setSize(QCP::GridSize { 200, 150 });                             // 200 x 150 cells
+    map->data()->setRange(QCP::Extent { QCPRange(-4, 4), QCPRange(-3, 3) });    // centres of the corner cells
     for (int xIndex = 0; xIndex < 200; ++xIndex)
         for (int yIndex = 0; yIndex < 150; ++yIndex)
         {
             double x, y;
-            map->data()->cellToCoord(xIndex, yIndex, &x, &y);
-            map->data()->setCell(xIndex, yIndex,
-                                 std::sin(2 * x) * std::cos(2 * y) * std::exp(-(x * x + y * y) / 8));
+            {
+    const QCP::Data qcpCoord = map->data()->cellToCoord(QCP::CellIndex { xIndex, yIndex });
+    x = qcpCoord.x;
+    y = qcpCoord.y;
+}
+            map->data()->setCell(QCP::CellIndex { xIndex, yIndex }, std::sin(2 * x) * std::cos(2 * y) * std::exp(-(x * x + y * y) / 8));
         }
 
     customPlot->axisRect()->colorScale()->setLabel("amplitude");   // the bar sits in the rect's margin
@@ -81,7 +84,7 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     auto scale = ax->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat("eb");   // 10^n labels
+    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });   // 10^n labels
     scaleAxis->setNumberPrecision(0);
 
     auto map = customPlot->add<QCPColorMap>();
@@ -151,7 +154,7 @@ DOC_SNIPPET(colormaps_histogram2d, 600, 360)
     }
 
     auto histogram = customPlot->add<QCPHistogram2D>();
-    histogram->setBins(120, 80);
+    histogram->setBins(QCP::GridSize { 120, 80 });
     histogram->setGradient(QCPColorGradient::gpInferno);
     histogram->setData(std::move(x), std::move(y));
     // Counts exist only once the background binning is done.
@@ -178,7 +181,7 @@ DOC_SNIPPET(colormaps_histogram2d_contours, 600, 360)
     }
 
     auto histogram = customPlot->add<QCPHistogram2D>();
-    histogram->setBins(60, 60);
+    histogram->setBins(QCP::GridSize { 60, 60 });
     histogram->setColumnNormalized(true);   // each column sums to one
     histogram->setGradient(QCPColorGradient::gpViridis);
     histogram->setContourLevels({ 0.02, 0.05 });   // in column fractions, like the colours
@@ -203,12 +206,12 @@ DOC_SNIPPET(colormaps_gradients, 600, 560)
     for (int i = 0; i < presets.keyCount(); ++i)
     {
         auto stripe = customPlot->add<QCPColorMap>();
-        stripe->data()->setSize(256, 2);
-        stripe->data()->setRange(QCPRange(0, 1), QCPRange(i - 0.2, i + 0.2));
+        stripe->data()->setSize(QCP::GridSize { 256, 2 });
+        stripe->data()->setRange(QCP::Extent { QCPRange(0, 1), QCPRange(i - 0.2, i + 0.2) });
         for (int k = 0; k < 256; ++k)
         {
-            stripe->data()->setCell(k, 0, k);
-            stripe->data()->setCell(k, 1, k);
+            stripe->data()->setCell(QCP::CellIndex { k, 0 }, k);
+            stripe->data()->setCell(QCP::CellIndex { k, 1 }, k);
         }
         stripe->setColorScale(nullptr);   // leave the rect's shared scale: one gradient per stripe
         stripe->setGradient(QCPColorGradient::GradientPreset(presets.value(i)));
@@ -220,7 +223,7 @@ DOC_SNIPPET(colormaps_gradients, 600, 560)
     yAxis.setTicker(names)
         .setRange(-0.6, presets.keyCount() - 0.4)
         .setRangeReversed(true);   // first preset on top
-    yAxis->setTickLength(0, 0);
+    yAxis->setTickLengthIn(QCP::PixelLength { 0 }); yAxis->setTickLengthOut(QCP::PixelLength { 0 });
     yAxis.setSubTicks(false);
     yAxis->grid()->setVisible(false);
     auto xAxis = ax->xAxis();
@@ -238,11 +241,11 @@ DOC_SNIPPET(colormaps_interpolation, 600, 300)
     for (int r = 0; r < rects.size(); ++r)
     {
         auto map = rects[r]->add<QCPColorMap>();
-        map->data()->setSize(8, 8);
-        map->data()->setRange(QCPRange(0, 7), QCPRange(0, 7));
+        map->data()->setSize(QCP::GridSize { 8, 8 });
+        map->data()->setRange(QCP::Extent { QCPRange(0, 7), QCPRange(0, 7) });
         for (int x = 0; x < 8; ++x)
             for (int y = 0; y < 8; ++y)
-                map->data()->setCell(x, y, std::sin(0.8 * x) + std::cos(0.6 * y));
+                map->data()->setCell(QCP::CellIndex { x, y }, std::sin(0.8 * x) + std::cos(0.6 * y));
         map->setGradient(QCPColorGradient::gpViridis);
         map->setInterpolate(r == 1);
         map->rescaleDataRange();
@@ -256,16 +259,19 @@ DOC_SNIPPET(colormaps_nan, 600, 360)
 {
     // [colormaps_nan]
     auto map = customPlot->add<QCPColorMap>();
-    map->data()->setSize(120, 90);
-    map->data()->setRange(QCPRange(0, 12), QCPRange(0, 9));
+    map->data()->setSize(QCP::GridSize { 120, 90 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 12), QCPRange(0, 9) });
     for (int xIndex = 0; xIndex < 120; ++xIndex)
         for (int yIndex = 0; yIndex < 90; ++yIndex)
         {
             double x, y;
-            map->data()->cellToCoord(xIndex, yIndex, &x, &y);
+            {
+    const QCP::Data qcpCoord = map->data()->cellToCoord(QCP::CellIndex { xIndex, yIndex });
+    x = qcpCoord.x;
+    y = qcpCoord.y;
+}
             const bool missing = std::hypot(x - 7, y - 4.5) < 2;   // a hole in the data
-            map->data()->setCell(xIndex, yIndex,
-                                 missing ? std::nan("") : std::sin(x / 2) * std::cos(y / 3));
+            map->data()->setCell(QCP::CellIndex { xIndex, yIndex }, missing ? std::nan("") : std::sin(x / 2) * std::cos(y / 3));
         }
 
     QCPColorGradient gradient(QCPColorGradient::gpCoolwarm);

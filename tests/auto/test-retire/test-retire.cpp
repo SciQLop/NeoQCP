@@ -51,7 +51,7 @@ private:
 
 QImage rendered(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 QColor pixelAt(const QImage& image, const QCPAxis& keyAxis, const QCPAxis& valueAxis, double key,
@@ -743,7 +743,7 @@ void TestRetire::aCascadeOfARetiredOwnerIsNotReportedWithoutAnOuterScope()
     QCustomPlot plot;
     const QCPHandle<QCPAxisRect> area = plot.axisRect();
     QVERIFY(area);
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
     QVERIFY(inset);
     QVERIFY(inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
                                  std::vector<double> { 0.0, 1.0 }));
@@ -851,7 +851,7 @@ void TestRetire::aCascadeOfARetiredOwnerIsNotReported()
     QCustomPlot plot;
     QCustomPlot other;
     QCPAxisRect* const area = plot.axisRect().get();
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
     QVERIFY(inset);
     inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
 
@@ -1325,7 +1325,7 @@ void TestRetire::aZoomIndicatorForgetsARemovedInsetAtOnce()
     QCPAxisRect* const area = plot.axisRect().get();
     area->xAxis()->setRange(-3, 4);
     area->yAxis()->setRange(-4, 3);
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5});
     inset->xAxis()->setRange(-1.5, -0.9);
     inset->yAxis()->setRange(-2.5, -1.9);
     const QCPHandle<QCPItemZoomIndicator> indicator
@@ -1478,8 +1478,8 @@ void TestRetire::aLayoutClearFromASlotFreesAfterTheOperation()
 {
     auto ownedPlot = std::make_unique<QCustomPlot>();
     QCPAxisRect* const area = ownedPlot->axisRect().get();
-    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
-    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> first = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
+    const QCPHandle<QCPAxisRect> second = area->addInset(QCP::AxisRatio{0.55, 0.02}, QCP::AxisRatio{0.9500000000000001, 0.42000000000000004});
     QVERIFY(first && second);
     const int insetsBefore = area->insetLayout()->elementCount();
 
@@ -1573,8 +1573,8 @@ void TestRetire::anAlignmentGroupMemberRemovedFromASlotIsSafe()
     QCustomPlot plot;
     plot.resize(500, 500);
     QCPAxisRect* const area = plot.axisRect().get();
-    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
-    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> first = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
+    const QCPHandle<QCPAxisRect> second = area->addInset(QCP::AxisRatio{0.55, 0.02}, QCP::AxisRatio{0.9500000000000001, 0.42000000000000004});
     QVERIFY(first && second);
     const QPointer<QCPAlignmentGroup> group
         = QCPAlignmentGroup::create({ first.as<QCPLayoutElement>(), second.as<QCPLayoutElement>() },
@@ -1838,7 +1838,7 @@ void TestRetire::anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce()
   QVERIFY(removed);
   QCPAxis *const next = rect->axis(QCPAxis::atBottom, 1).get();
   QVERIFY(next);
-  removed->setOffset(7); // the axis after it takes the offset over, which is the signal the slot hears
+  removed->setOffset(QCP::PixelLength { 7 }); // the axis after it takes the offset over, which is the signal the slot hears
 
   int destroyed = 0;
   QObject::connect(removed.object(), &QObject::destroyed, [&destroyed] { ++destroyed; });
@@ -2142,7 +2142,7 @@ void TestRetire::aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport(
     const QCPHandle<QCPGraph> other = plot.addGraph();
     other->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.2, 0.8 });
     remover->victim = other;
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(!image.isNull());
     QVERIFY2(other.state() == qcp::HandleState::GoingAway, "the export fit removed no graph");
     QVERIFY2(test_misuse::calls.empty(), "the export fit reported a removal from a range query");

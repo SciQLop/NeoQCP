@@ -125,8 +125,8 @@ QCPItemPixmap::QCPItemPixmap()
         , mAspectRatioMode(Qt::KeepAspectRatio)
         , mTransformationMode(Qt::SmoothTransformation)
 {
-    raw(topLeft)->setCoords(0, 1);
-    raw(bottomRight)->setCoords(1, 0);
+    raw(topLeft)->set(QCP::Data { 0, 1 });
+    raw(bottomRight)->set(QCP::Data { 1, 0 });
 
     setPen(Qt::NoPen);
     setSelectedPen(QPen(Qt::blue));

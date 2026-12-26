@@ -1,5 +1,6 @@
 """The whole QCPDrawContext, driven through a minimal Python item."""
 
+from NeoQCP import QCPExportOptions
 import contextlib
 import sys
 
@@ -54,7 +55,7 @@ def _pixel(rect, x, y):
 
 
 def _image(plot):
-    return plot.toPixmap(500, 400).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(500, 400))).toImage()
 
 
 def _background(image, rect):
@@ -78,7 +79,7 @@ class DrawItem(QCPItem):
     def __init__(self, draw):
         super().__init__()
         self._anchor = self.createPosition("anchor")
-        self._anchor.setCoords(5.0, 5.0)
+        self._anchor.set(QCP.Data(5.0, 5.0))
         self._draw = draw
         self.calls = 0
 
@@ -286,6 +287,7 @@ def test_path_image_and_queried_members(qapp, tmp_path):
         record["clip"] = context.clip()
         record["theme"] = context.theme()
         record["key_window"] = context.keyWindow()
+        record["value_window"] = context.valueWindow()
         record["exporting"] = context.exporting()
         context.setDataIndex(3)
         context.setPart(2)
@@ -305,6 +307,7 @@ def test_path_image_and_queried_members(qapp, tmp_path):
     assert isinstance(record["clip"], QRectF)
     assert record["theme"] is not None
     assert isinstance(record["key_window"], QCPKeyWindow)
+    assert record["value_window"].lower == pytest.approx(plot.yAxis.range().lower - plot.yAxis.range().size())
     assert isinstance(record["exporting"], bool)
     assert image.pixelColor(110, 105).rgb() == RED.rgb()
     assert _has_ink(image, rect, 6.3, 6.3, radius=1)
@@ -427,7 +430,7 @@ def test_theme_of_a_themeless_extent_draw_is_a_fresh_default(qapp):
         def __init__(self):
             super().__init__()
             self._anchor = self.createPosition("anchor")
-            self._anchor.setCoords(1.0, 2.0)
+            self._anchor.set(QCP.Data(1.0, 2.0))
 
         def draw(self, context):
             theme = context.theme()

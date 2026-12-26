@@ -45,11 +45,11 @@ QCPVector2D headDirection(double degrees)
 }
 
 //! The text's frame: anchored on the position, turned with the text, y still down the screen.
-QTransform textFrame(const QPointF& anchor, double rotationDegrees)
+QTransform textFrame(const QPointF& anchor, double rotation)
 {
     QTransform frame;
     frame.translate(anchor.x(), anchor.y());
-    frame.rotate(rotationDegrees);
+    frame.rotate(rotation);
     return frame;
 }
 
@@ -311,12 +311,12 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
     const QSize glyphs = hasText ? glyphSize(style) : QSize();
     const QRectF box = hasText ? QRectF(qcpTextLayout(style, glyphs).box) : QRectF();
     const QPointF anchor = raw(position)->pixelPosition();
-    const QTransform frame = textFrame(anchor, style.rotationDegrees);
+    const QTransform frame = textFrame(anchor, style.rotation.degrees);
     const QPointF start = hasText ? frame.map(box.center()) : anchor;
     const QPen pen = mainPen(foreground);
 
     recordConnector(context, frame, mConnector.path(start, raw(target)->pixelPosition()), box,
-                    style.rotationDegrees, pen);
+                    style.rotation.degrees, pen);
 
     if (hasText)
         context.text(at, mText, style, glyphs);
@@ -325,12 +325,12 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
 /*! \internal
 
   Records the part of \a path that runs from the edge of \a box to the target, then the head at its
-  tip. \a frame is the text's own frame, \a rotationDegrees its turn: the box is axis aligned there,
+  tip. \a frame is the text's own frame, \a rotation its turn: the box is axis aligned there,
   and the path is cut in that frame.
 */
 void QCPItemAnnotation::recordConnector(QCPDrawContext& context, const QTransform& frame,
                                         const QPainterPath& path, const QRectF& box,
-                                        double rotationDegrees, const QPen& pen) const
+                                        double rotation, const QPen& pen) const
 {
     const qcp::TrimmedConnector trimmed
         = qcp::trimConnector(frame.inverted().map(path), box, mShrink.px);
@@ -342,7 +342,7 @@ void QCPItemAnnotation::recordConnector(QCPDrawContext& context, const QTransfor
 
     const QPointF tip = pixels.back();
     const QPainterPath head
-        = mHead.path(headDirection(trimmed.endAngleDegrees - rotationDegrees), pen.widthF());
+        = mHead.path(headDirection(trimmed.endAngleDegrees - rotation), pen.widthF());
     if (!head.isEmpty())
         context.path(QCP::Pixels { tip.x(), tip.y() }, head, mHead.penFor(pen),
                      mHead.brushFor(pen));

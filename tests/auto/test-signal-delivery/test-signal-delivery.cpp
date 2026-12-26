@@ -236,7 +236,7 @@ void TestSignalDelivery::afterLayoutSeesExportViewport()
     QList<QSize> seen;
     connect(plot.get(), &QCustomPlot::afterLayout, plot.get(),
             [&] { seen.append(plot->viewport().size()); });
-    const QPixmap pixmap = plot->toPixmap(800, 600);
+    const QPixmap pixmap = plot->toPixmap(QCPExportOptions { .size = QSize(800, 600) });
     QVERIFY(!pixmap.isNull());
     QVERIFY(seen.contains(QSize(800, 600)));
     QCOMPARE(seen.last(), screen);
@@ -282,7 +282,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     const QPointer<QCustomPlot> alive(plot);
     connect(plot, &QCustomPlot::afterLayout, plot, [plot] { delete plot; });
     if (format == QLatin1String("toPixmap"))
-        QVERIFY(!plot->toPixmap(400, 300).isNull());
+        QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     else if (format == QLatin1String("toPainter"))
     {
         QPixmap target(400, 300);
@@ -292,7 +292,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     else
     {
         QTemporaryDir dir;
-        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")), 400, 300));
+        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
     }
     QVERIFY(!alive);
 }
@@ -1095,16 +1095,16 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
     auto* plot = new QCustomPlot;
     plot->resize(400, 300);
     plot->addGraph()->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
-    plot->xAxis->setOffset(9);
+    plot->xAxis->setOffset(QCP::PixelLength { 9 });
     // A second axis on the same side is the one that inherits the offset of the first.
     auto* second = plot->axisRect()->addAxis(QCPAxis::atBottom).get();
-    second->setOffset(2);
+    second->setOffset(QCP::PixelLength { 2 });
 
     const QPointer<QCustomPlot> alive(plot);
     int offsets = 0;
-    int inherited = -1;
+    QCP::PixelLength inherited;
     connect(second, &QCPAxis::offsetChanged, plot,
-            [&offsets, &inherited, plot](int offset)
+            [&offsets, &inherited, plot](QCP::PixelLength offset)
             {
                 ++offsets;
                 inherited = offset;
@@ -1114,7 +1114,7 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
 
     QVERIFY(!alive);
     QCOMPARE(offsets, 1);
-    QCOMPARE(inherited, 9);
+    QCOMPARE(inherited.px, 9.0);
 }
 
 namespace

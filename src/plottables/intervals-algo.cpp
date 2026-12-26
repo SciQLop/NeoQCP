@@ -33,14 +33,14 @@ std::optional<std::string> invalidColumns(const Columns& c)
 std::vector<LaneRows> groupByLane(const Columns& c, int laneCount)
 {
     std::vector<LaneRows> lanes(std::max(0, laneCount));
-    for (int row = 0; row < static_cast<int>(c.start.size()); ++row)
+    for (qsizetype row = 0; row < qsizetype(c.start.size()); ++row)
         if (c.lane[row] >= 0 && c.lane[row] < laneCount)
             lanes[c.lane[row]].rows.push_back(row);
     for (auto& lane : lanes)
     {
-        std::ranges::sort(lane.rows, {}, [&](int row) { return c.start[row]; });
+        std::ranges::sort(lane.rows, {}, [&](qsizetype row) { return c.start[row]; });
         lane.starts.reserve(lane.rows.size());
-        for (int row : lane.rows)
+        for (const qsizetype row : lane.rows)
         {
             lane.starts.push_back(c.start[row]);
             lane.maxDuration = std::max(lane.maxDuration, c.stop[row] - c.start[row]);
@@ -52,7 +52,7 @@ std::vector<LaneRows> groupByLane(const Columns& c, int laneCount)
 int packSubRows(const LaneRows& lane, const Columns& c, std::vector<int>& subRow)
 {
     std::vector<double> rowEnds; // where each sub-row is busy until
-    for (int row : lane.rows)
+    for (const qsizetype row : lane.rows)
     {
         auto free = std::ranges::find_if(rowEnds, [&](double end) { return end <= c.start[row]; });
         if (free == rowEnds.end())
@@ -86,24 +86,24 @@ int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int
                    std::vector<int>& subRow)
 {
     std::vector<int> categories;
-    for (int row : lane.rows)
+    for (const qsizetype row : lane.rows)
         if (std::ranges::find(categories, c.category[row]) == categories.end())
             categories.push_back(c.category[row]);
     std::ranges::sort(categories, {}, [&](int category) { return rank[category]; });
-    for (int row : lane.rows)
+    for (const qsizetype row : lane.rows)
         subRow[row] = static_cast<int>(std::ranges::find(categories, c.category[row]) - categories.begin());
     return static_cast<int>(categories.size());
 }
 
-std::pair<int, int> candidateRange(const LaneRows& lane, double lower, double upper)
+std::pair<qsizetype, qsizetype> candidateRange(const LaneRows& lane, double lower, double upper)
 {
     const auto first = std::ranges::lower_bound(lane.starts, lower - lane.maxDuration);
     const auto last = std::ranges::upper_bound(lane.starts, upper);
-    return { static_cast<int>(first - lane.starts.begin()),
-             static_cast<int>(last - lane.starts.begin()) };
+    return { static_cast<qsizetype>(first - lane.starts.begin()),
+             static_cast<qsizetype>(last - lane.starts.begin()) };
 }
 
-PixelBar toPixelBar(double xa, double xb, double y0, double y1, int category, int row)
+PixelBar toPixelBar(double xa, double xb, double y0, double y1, int category, qsizetype row)
 {
     const bool instant = xa == xb;
     auto minmax_vals = std::minmax(xa, xb);

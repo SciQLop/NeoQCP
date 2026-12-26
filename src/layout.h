@@ -28,6 +28,7 @@
 
 #include <QHash>
 #include <array>
+#include "coords.h"
 #include <memory>
 #include <optional>
 
@@ -128,9 +129,7 @@ public:
     void setMinimumMargins(const QMargins& margins);
     void setAutoMargins(QCP::MarginSides sides);
     void setMinimumSize(const QSize& size);
-    void setMinimumSize(int width, int height);
     void setMaximumSize(const QSize& size);
-    void setMaximumSize(int width, int height);
     void setSizeConstraintRect(SizeConstraintRect constraintRect);
 
     // introduced virtual methods:
@@ -352,8 +351,8 @@ class QCP_LIB_DECL QCPLayoutGrid : public QCPLayout
     Q_PROPERTY(QList<double> rowStretchFactors READ rowStretchFactors WRITE setRowStretchFactors
                    NOTIFY rowStretchFactorsChanged)
     Q_PROPERTY(
-        int columnSpacing READ columnSpacing WRITE setColumnSpacing NOTIFY columnSpacingChanged)
-    Q_PROPERTY(int rowSpacing READ rowSpacing WRITE setRowSpacing NOTIFY rowSpacingChanged)
+        QCP::PixelLength columnSpacing READ columnSpacing WRITE setColumnSpacing NOTIFY columnSpacingChanged)
+    Q_PROPERTY(QCP::PixelLength rowSpacing READ rowSpacing WRITE setRowSpacing NOTIFY rowSpacingChanged)
     Q_PROPERTY(FillOrder fillOrder READ fillOrder WRITE setFillOrder NOTIFY fillOrderChanged)
     Q_PROPERTY(int wrap READ wrap WRITE setWrap NOTIFY wrapChanged)
     /// \endcond
@@ -389,9 +388,9 @@ public:
 
     [[nodiscard]] QList<double> rowStretchFactors() const { return mRowStretchFactors; }
 
-    [[nodiscard]] int columnSpacing() const { return mColumnSpacing; }
+    [[nodiscard]] QCP::PixelLength columnSpacing() const { return QCP::PixelLength { double(mColumnSpacing) }; }
 
-    [[nodiscard]] int rowSpacing() const { return mRowSpacing; }
+    [[nodiscard]] QCP::PixelLength rowSpacing() const { return QCP::PixelLength { double(mRowSpacing) }; }
 
     [[nodiscard]] int wrap() const { return mWrap; }
 
@@ -405,8 +404,8 @@ public:
     void setColumnStretchFactors(const QList<double>& factors);
     void setRowStretchFactor(int row, double factor);
     void setRowStretchFactors(const QList<double>& factors);
-    void setColumnSpacing(int pixels);
-    void setRowSpacing(int pixels);
+    void setColumnSpacing(QCP::PixelLength pixels);
+    void setRowSpacing(QCP::PixelLength pixels);
     void setWrap(int count);
     void setFillOrder(FillOrder order, bool rearrange = true);
     void setRowHeight(int row, std::optional<QCP::PixelLength> height);
@@ -452,8 +451,8 @@ public:
 signals:
     void columnStretchFactorsChanged(const QList<double>& columnStretchFactors);
     void rowStretchFactorsChanged(const QList<double>& rowStretchFactors);
-    void columnSpacingChanged(int columnSpacing);
-    void rowSpacingChanged(int rowSpacing);
+    void columnSpacingChanged(QCP::PixelLength columnSpacing);
+    void rowSpacingChanged(QCP::PixelLength rowSpacing);
     void fillOrderChanged(QCPLayoutGrid::FillOrder fillOrder);
     void wrapChanged(int wrap);
 

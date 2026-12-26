@@ -129,7 +129,7 @@ QCP::Pixels midpoint(const QPointF& first, const QPointF& second)
   signals.
 */
 
-/*! \fn void QCPItemText::rotationChanged(double rotation)
+/*! \fn void QCPItemText::rotationChanged(QCP::Degrees rotation)
 
   This signal is emitted when \ref rotation changes, after the plot delivers its deferred
   signals.
@@ -179,7 +179,7 @@ QCPItemText::QCPItemText()
         , mTextAlignment(Qt::AlignTop | Qt::AlignHCenter)
         , mRotation(0)
 {
-    raw(position)->setCoords(0, 0);
+    raw(position)->set(QCP::Data { 0, 0 });
 
     setPen(Qt::NoPen);
     setSelectedPen(Qt::NoPen);
@@ -397,13 +397,13 @@ void QCPItemText::setTextAlignment(Qt::Alignment alignment)
   Sets the angle in degrees by which the text (and the text rectangle, if visible) will be rotated
   around \a position.
 */
-void QCPItemText::setRotation(double degrees)
+void QCPItemText::setRotation(QCP::Degrees degrees)
 {
     const QCPEmissionScope scope;
-    if (degrees == mRotation)
+    if (degrees.degrees == mRotation)
         return;
     update();
-    mRotation = degrees;
+    mRotation = degrees.degrees;
     qcpEmit(this, mParentPlot, &QCPItemText::rotationChanged, rotation());
 }
 
@@ -458,7 +458,7 @@ QCPTextStyle QCPItemText::textStyle() const
     style.brush = mSelected ? mSelectedBrush : mBrush;
     style.alignment = mPositionAlignment;
     style.textFlags = int(Qt::TextDontClip | mTextAlignment);
-    style.rotationDegrees = mRotation;
+    style.rotation = QCP::Degrees { mRotation };
     style.padding = QMarginsF(mPadding);
     // The item has always been measured and drawn through the label renderer; mathText(false) is
     // the plain-font path, one pixel narrower and shorter.

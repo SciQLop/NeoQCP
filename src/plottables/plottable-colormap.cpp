@@ -121,7 +121,7 @@ namespace
 //! The range is for a grid that is only given a size: its cells show somewhere.
 QCPColorMapData noCells()
 {
-    return QCPColorMapData(0, 0, QCPRange(0, 5), QCPRange(0, 5));
+    return QCPColorMapData(QCP::GridSize { 0, 0 }, QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
 }
 
 std::shared_ptr<QCPDataSource2D> sourceOf(const QCPColorMapData& cells)
@@ -610,7 +610,7 @@ std::optional<double> QCPColorMap::hitTest(QCP::Pixels at, QVariant* details) co
         return std::nullopt;
     if (details)
         details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
-    return (mParentPlot ? mParentPlot->selectionTolerance() : 5.0) * 0.99;
+    return (mParentPlot ? mParentPlot->selectionTolerance().px : 5.0) * 0.99;
 }
 
 std::optional<qcp::algo2d::CellIndex> QCPColorMap::cellAt(const QPointF& pos) const

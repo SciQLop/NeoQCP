@@ -1,6 +1,8 @@
 """Python items: a QCPItem subclass records through QCPDrawContext, receives
 QCPMouseEvent handlers, and joins a plot with QCustomPlot.add."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import contextlib
 import gc
 import sys
@@ -49,7 +51,7 @@ def _pixel(rect, key, value):
 
 
 def _image(plot):
-    return plot.toPixmap(640, 480).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(640, 480))).toImage()
 
 
 def _is_red(image, point):
@@ -61,7 +63,7 @@ class BarItem(NeoQCP.QCPItem):
     def __init__(self, x=5.0, width=0.4, color=QColor(214, 39, 40)):
         super().__init__()
         self.x_pos = self.createPosition("x")
-        self.x_pos.setCoords(x, 0.0)
+        self.x_pos.set(QCP.Data(x, 0.0))
         self.width = width
         self.color = color
         self.draws = []
@@ -221,7 +223,7 @@ def test_a_python_item_draws_and_update_redraws(qapp):
     image = _image(plot)
     assert _is_red(image, point)
 
-    item.x_pos.setCoords(8.0, 0.0)
+    item.x_pos.set(QCP.Data(8.0, 0.0))
     item.update()
     plot.replot()
     image = _image(plot)

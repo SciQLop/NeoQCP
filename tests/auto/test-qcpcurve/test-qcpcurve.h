@@ -20,6 +20,8 @@ private slots:
   void curveFillIsAPolygon();
   void selectedSegmentUsesTheSelectedPen();
   void clickOnASegmentSelectsTheCurve();
+  void aClickFindsTheNearestRowOfALongCurve();
+  void aClickFollowsAnEditOfTheRows();
   void nanBreaksTheCurveLine();
   void nanSplitsTheCurveFill();
   void noSetterIsIgnored_data();

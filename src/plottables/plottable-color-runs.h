@@ -18,8 +18,8 @@ namespace qcp
 //! Points [first, last] drawn in one colour: segments first->first+1 ... last-1->last.
 struct ColorSpan
 {
-    int first;
-    int last;
+    qsizetype first;
+    qsizetype last;
     QRgb colour;
 };
 
@@ -31,7 +31,7 @@ std::vector<ColorSpan> colorSpans(std::span<const QPointF> points, ColourAt colo
 {
     std::vector<ColorSpan> spans;
     auto finite = [](const QPointF& p) { return std::isfinite(p.x()) && std::isfinite(p.y()); };
-    for (int k = 0; k + 1 < int(points.size()); ++k)
+    for (qsizetype k = 0; k + 1 < qsizetype(points.size()); ++k)
     {
         if (!finite(points[k]) || !finite(points[k + 1]))
             continue;
@@ -51,7 +51,7 @@ std::vector<ColorSpan> colorSpans(std::span<const QPointF> points, ColourAt colo
 inline std::vector<ColorSpan> colorSpans(std::span<const QPointF> points,
                                          std::span<const QRgb> colours)
 {
-    return colorSpans(points, [colours](int k) { return std::optional<QRgb>(colours[k]); });
+    return colorSpans(points, [colours](qsizetype k) { return std::optional<QRgb>(colours[k]); });
 }
 
 } // namespace qcp

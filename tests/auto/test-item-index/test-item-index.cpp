@@ -59,20 +59,20 @@ void placeRandomly(QCPItem* item, std::mt19937& rng, QCPAxis* keyAxis, QCPAxis* 
             case 0: // data coordinates, possibly on the secondary axes
                 position->setType(QCPItemPosition::ptPlotCoords);
                 position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
-                position->setCoords(key(), value());
+                position->set(QCP::Data { key(), value() });
                 break;
             case 1: // a ratio of the axis rect: indexable on no axis
                 position->setType(QCPItemPosition::ptAxisRectRatio);
-                position->setCoords(ratio(), ratio());
+                position->set(QCP::AxisRatio { ratio(), ratio() });
                 break;
             case 2: // absolute pixels: indexable on no axis
                 position->setType(QCPItemPosition::ptAbsolute);
-                position->setCoords(pixels(), pixels());
+                position->set(QCP::Pixels { pixels(), pixels() });
                 break;
             default: // data coordinates on the plot's default axes
                 position->setType(QCPItemPosition::ptPlotCoords);
                 position->setAxes(item->parentPlot()->xAxis, item->parentPlot()->yAxis);
-                position->setCoords(key(), value());
+                position->set(QCP::Data { key(), value() });
                 break;
         }
     }
@@ -197,13 +197,13 @@ void TestItemIndex::randomItemsMatchUnindexed()
                     break;
                 case 2:
                     if (auto* bracket = qobject_cast<QCPItemBracket*>(item))
-                        bracket->setLength(
-                            std::uniform_real_distribution<double>(10.0, 400.0)(rng));
+                        bracket->setLength(QCP::PixelLength {
+                            std::uniform_real_distribution<double>(10.0, 400.0)(rng) });
                     if (auto* line = qobject_cast<QCPItemLine*>(item))
                     {
                         line->setHead(
-                            QCPLineEnding(QCPLineEnding::esSpikeArrow, 20.0, 10.0));
-                        line->setTail(QCPLineEnding(QCPLineEnding::esDisc, 30.0, 10.0));
+                            QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 20.0 },QCP::PixelLength { 10.0 }));
+                        line->setTail(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 30.0 },QCP::PixelLength { 10.0 }));
                     }
                     break;
                 case 3:
@@ -269,8 +269,8 @@ void TestItemIndex::dragOneItemKeepsTheTree()
     {
         auto line = plot.add<QCPItemLine>();
         const double x = 0.1 * i;
-        line->start->setCoords(x, x);
-        line->end->setCoords(x + 0.5, x + 0.5);
+        line->start->set(QCP::Data { x, x });
+        line->end->set(QCP::Data { x + 0.5, x + 0.5 });
     }
     plot.replot();
     QCoreApplication::processEvents();
@@ -287,8 +287,8 @@ void TestItemIndex::dragOneItemKeepsTheTree()
         // Every move goes through the side list: a rebuild here would defeat the point.
         auto* line = qobject_cast<QCPItemLine*>(dragged);
         QVERIFY(line);
-        line->start->setCoords(step * 2.0, 10);
-        line->end->setCoords(step * 2.0 + 1, 20);
+        line->start->set(QCP::Data { step * 2.0, 10 });
+        line->end->set(QCP::Data { step * 2.0 + 1, 20 });
         plot.replot(QCustomPlot::rpImmediateRefresh);
     }
     QCOMPARE(layer->mItemIndexBuilds, builds);
@@ -302,12 +302,12 @@ void TestItemIndex::clickTestsOnlyItemsNearTheClick()
     plot.yAxis->setRange(0, 10);
     auto nearItem = plot.add<CountingLine>();
     nearItem->setPen(QPen(Qt::black, 4));
-    nearItem->start->setCoords(2.0, 5.0);
-    nearItem->end->setCoords(2.4, 5.0);
+    nearItem->start->set(QCP::Data { 2.0, 5.0 });
+    nearItem->end->set(QCP::Data { 2.4, 5.0 });
     auto farItem = plot.add<CountingLine>();
     farItem->setPen(QPen(Qt::black, 4));
-    farItem->start->setCoords(8.0, 5.0);
-    farItem->end->setCoords(8.4, 5.0);
+    farItem->start->set(QCP::Data { 8.0, 5.0 });
+    farItem->end->set(QCP::Data { 8.4, 5.0 });
     plot.replot();
     QCoreApplication::processEvents();
 
@@ -331,13 +331,13 @@ void TestItemIndex::scaleTypeChangeRebuildsTheIndex()
     // built for the linear axis must not answer after the switch.
     auto bracket = plot.add<QCPItemBracket>();
     bracket->setPen(QPen(Qt::darkGreen, 3));
-    bracket->setLength(300);
-    bracket->left->setCoords(-1, 20);
-    bracket->right->setCoords(-1, 80);
+    bracket->setLength(QCP::PixelLength { 300 });
+    bracket->left->set(QCP::Data { -1, 20 });
+    bracket->right->set(QCP::Data { -1, 80 });
     auto inside = plot.add<QCPItemLine>();
     inside->setPen(QPen(Qt::black, 3));
-    inside->start->setCoords(10, 10);
-    inside->end->setCoords(90, 90);
+    inside->start->set(QCP::Data { 10, 10 });
+    inside->end->set(QCP::Data { 90, 90 });
 
     plot.replot();
     QCoreApplication::processEvents();
@@ -364,13 +364,13 @@ void TestItemIndex::scaleTypeChangeRebuildsTheIndex()
     fresh.yAxis->setRange(0, 100);
     auto freshBracket = fresh.add<QCPItemBracket>();
     freshBracket->setPen(QPen(Qt::darkGreen, 3));
-    freshBracket->setLength(300);
-    freshBracket->left->setCoords(-1, 20);
-    freshBracket->right->setCoords(-1, 80);
+    freshBracket->setLength(QCP::PixelLength { 300 });
+    freshBracket->left->set(QCP::Data { -1, 20 });
+    freshBracket->right->set(QCP::Data { -1, 80 });
     auto freshInside = fresh.add<QCPItemLine>();
     freshInside->setPen(QPen(Qt::black, 3));
-    freshInside->start->setCoords(10, 10);
-    freshInside->end->setCoords(90, 90);
+    freshInside->start->set(QCP::Data { 10, 10 });
+    freshInside->end->set(QCP::Data { 90, 90 });
     fresh.replot();
     QCoreApplication::processEvents();
 
@@ -390,8 +390,8 @@ void TestItemIndex::emptyClickVisitsOnlySelectedItems()
     for (int i = 0; i < 50; ++i)
     {
         auto line = plot.add<DeselectCountingLine>();
-        line->start->setCoords(i, 10);
-        line->end->setCoords(i + 0.5, 20);
+        line->start->set(QCP::Data { double(i), 10 });
+        line->end->set(QCP::Data { double(i) + 0.5, 20 });
         line->setSelected(i % 10 == 0);
         lines.push_back(line);
     }
@@ -434,15 +434,15 @@ void TestItemIndex::itemsOfTwoSystemsOfOneRectAreIndexedApart()
 
     auto onFirst = plot.add<CountingLine>();
     onFirst->setPen(QPen(Qt::black, 4));
-    onFirst->start->setCoords(2.0, 5.0);
-    onFirst->end->setCoords(2.4, 5.0);
+    onFirst->start->set(QCP::Data { 2.0, 5.0 });
+    onFirst->end->set(QCP::Data { 2.4, 5.0 });
 
     auto onSecond = plot.add<CountingLine>();
     onSecond->setPen(QPen(Qt::black, 4));
     onSecond->start->setSystem(QCPHandle<QCPCoordinateSystem>(second));
     onSecond->end->setSystem(QCPHandle<QCPCoordinateSystem>(second));
-    onSecond->start->setCoords(2.0, 5.0);
-    onSecond->end->setCoords(2.4, 5.0);
+    onSecond->start->set(QCP::Data { 2.0, 5.0 });
+    onSecond->end->set(QCP::Data { 2.4, 5.0 });
 
     plot.replot();
     QCoreApplication::processEvents();
@@ -499,8 +499,8 @@ void TestItemIndex::anItemOnAPolarSystemIsAlwaysACandidate()
     line->setPen(QPen(Qt::black, 4));
     line->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     line->end->setSystem(QCPHandle<QCPCoordinateSystem>(system));
-    line->start->setCoords(60.0, 0.5);
-    line->end->setCoords(120.0, 0.5);
+    line->start->set(QCP::Data { 60.0, 0.5 });
+    line->end->set(QCP::Data { 120.0, 0.5 });
     plot.replot();
     QCoreApplication::processEvents();
 
@@ -532,8 +532,8 @@ void TestItemIndex::aDeletedAxisDropsItsGroup()
     line->setPen(QPen(Qt::black, 4));
     line->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     line->end->setSystem(QCPHandle<QCPCoordinateSystem>(system));
-    line->start->setCoords(2.0, 5.0);
-    line->end->setCoords(2.4, 5.0);
+    line->start->set(QCP::Data { 2.0, 5.0 });
+    line->end->set(QCP::Data { 2.4, 5.0 });
     plot.replot();
     QCoreApplication::processEvents();
     QCPLayer* layer = line->layer();
@@ -589,8 +589,8 @@ void TestItemIndex::aRetargetedItemFollowsItsNewArea()
     plot.xAxis->setRange(0, 100);
     plot.yAxis->setRange(0, 100);
     auto line = plot.add<CountingLine>();
-    line->start->setCoords(10, 10);
-    line->end->setCoords(20, 20);
+    line->start->set(QCP::Data { 10, 10 });
+    line->end->set(QCP::Data { 20, 20 });
     plot.replot(); // the layer learns the cartesian frames
 
     auto* area = new QCPPolarArea(&plot);
@@ -616,8 +616,8 @@ void TestItemIndex::aDataExtentDoesNotBuildATransform()
     CountingSystem system(plot.axisRect(), plot.xAxis, plot.yAxis);
     item->start->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
     item->end->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
-    item->start->setCoords(1, 2);
-    item->end->setCoords(3, 4);
+    item->start->set(QCP::Data { 1, 2 });
+    item->end->set(QCP::Data { 3, 4 });
 
     system.mCalls = 0;
     const auto extent = static_cast<const QCPItem*>(item)->indexExtent();
@@ -637,8 +637,8 @@ void TestItemIndex::anItemWithAPixelOffsetEndIsNotCulled()
     auto line = plot.add<QCPItemLine>();
     line->setPen(QPen(Qt::black, 4));
     const double offScreenKey = 12.0;
-    line->start->setCoords(offScreenKey, 5.0);
-    line->end->setCoords(offScreenKey, 5.0);
+    line->start->set(QCP::Data { offScreenKey, 5.0 });
+    line->end->set(QCP::Data { offScreenKey, 5.0 });
     // The axes map a coordinate to a pixel only once the layout has placed their rect.
     plot.replot(QCustomPlot::rpImmediateRefresh);
     const double offset = plot.xAxis->coordToPixel(2.0) - plot.xAxis->coordToPixel(offScreenKey);
@@ -647,7 +647,7 @@ void TestItemIndex::anItemWithAPixelOffsetEndIsNotCulled()
     QCoreApplication::processEvents();
 
     const QPointF drawnAt(plot.xAxis->coordToPixel(5.0), plot.yAxis->coordToPixel(5.0));
-    const QColor pixel = plot.toPixmap(400, 300).toImage().pixelColor(drawnAt.toPoint());
+    const QColor pixel = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(drawnAt.toPoint());
     QVERIFY2(pixel.lightness() < 120,
              qPrintable(QStringLiteral("the line is not drawn where its offset end is: %1,%2,%3")
                             .arg(pixel.red())

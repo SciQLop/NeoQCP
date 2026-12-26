@@ -640,7 +640,7 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
         mParentItem->update();
     mPositionTypeX = type;
     mPositionTypeY = type;
-    setPixelPosition(pixel);
+    writePixelPosition(pixel);
 }
 
 /*!
@@ -684,7 +684,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
         mPositionTypeX = type;
 
         if (retainPixelPosition)
-            setPixelPosition(pixel);
+            writePixelPosition(pixel);
     }
 }
 
@@ -729,7 +729,7 @@ void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
         mPositionTypeY = type;
 
         if (retainPixelPosition)
-            setPixelPosition(pixel);
+            writePixelPosition(pixel);
     }
 }
 
@@ -877,9 +877,9 @@ void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, boo
         mParentItem->noteAnchoredPosition(anchored ? 1 : -1);
     // restore pixel position under new parent:
     if (keepPixelPosition)
-        setPixelPosition(pixelP);
+        writePixelPosition(pixelP);
     else
-        setCoords(0, coords().y());
+        writeCoords(0, coords().y());
 }
 
 /*!
@@ -931,9 +931,9 @@ void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, boo
         mParentItem->noteAnchoredPosition(anchored ? 1 : -1);
     // restore pixel position under new parent:
     if (keepPixelPosition)
-        setPixelPosition(pixelP);
+        writePixelPosition(pixelP);
     else
-        setCoords(coords().x(), 0);
+        writeCoords(coords().x(), 0);
 }
 
 /*!
@@ -979,7 +979,7 @@ void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
         mParentItem->update();
 }
 
-void QCPItemPosition::setCoords(double key, double value)
+void QCPItemPosition::writeCoords(double key, double value)
 {
     const QCPEmissionScope scope;
     setPixelOffset(QCP::PixelOffset { }); // the coordinates speak for the data point alone
@@ -994,20 +994,15 @@ void QCPItemPosition::setCoords(double key, double value)
         mParentItem->positionMoved(this, before); // last: a span signals its range from there
 }
 
+void QCPItemPosition::setCoords(double key, double value)
+{
+    writeCoords(key, value);
+}
+
 void QCPItemPosition::assignCoords(double key, double value)
 {
     mKey = key;
     mValue = value;
-}
-
-/*! \overload
-
-  Sets the coordinates as a QPointF \a pos where pos.x has the meaning of \a key and pos.y the
-  meaning of \a value of the \ref setCoords(double key, double value) method.
-*/
-void QCPItemPosition::setCoords(const QPointF& pos)
-{
-    setCoords(pos.x(), pos.y()); // the (double, double) overload decides whether anything changed
 }
 
 // simplify: both ask goingAwayWithArea per call, which builds the area handle and walks one
@@ -1069,6 +1064,7 @@ QPointF QCPItemPosition::resolvePixel() const
             = mSystem ? mSystem->transform() : QCPTransform(keyAxis, valueAxis);
         frame.ratio = mArea ? mArea->ratioTransform() : QCPRatioTransform();
         frame.clip = mArea ? QRectF(mArea->rect()) : QRectF();
+        frame.viewport = mParentPlot ? QRectF(mParentPlot->viewport()) : QRectF();
         // A pixel read never reports: a type transition asks before the position has landed.
         return qcpResolvePosition(frame, asPosition(), false);
     }
@@ -1212,16 +1208,20 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 }
 
 /*!
-  Sets the apparent pixel position. This works no matter what type (\ref setType) this
-  QCPItemPosition is or what parent-child situation it is in, as coordinates are transformed
-  appropriately, to make the position finally appear at the specified pixel values.
+  Moves the position to \a pixelPosition, keeping its space and its type: coordinates are transformed
+  appropriately to make the position finally appear at those pixel values. This works no matter
+  what type (\ref setType) the position is or what parent-child situation it is in.
 
-  Only if the type is \ref ptAbsolute and no parent anchor is set, this function's effect is
-  identical to that of \ref setCoords.
+  For a typed write that chooses the space, use \ref set with \ref QCP::Pixels.
 
-  \see pixelPosition, setCoords
+  \see pixelPosition, set
 */
-void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
+void QCPItemPosition::setPixelPosition(const QCP::Pixels& pixelPosition)
+{
+    writePixelPosition(QPointF(pixelPosition.x, pixelPosition.y));
+}
+
+void QCPItemPosition::writePixelPosition(const QPointF& pixelPosition)
 {
     const QCPEmissionScope scope;
     // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the
@@ -1244,7 +1244,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
                                   mParentAnchorY->pixelPosition().y());
         const QCP::Data data = mSystem->transform().inverse(pixelPosition);
         const QCP::Data anchorData = mSystem->transform().inverse(anchorPixel);
-        setCoords(data.x - anchorData.x, data.y - anchorData.y);
+        writeCoords(data.x - anchorData.x, data.y - anchorData.y);
         return;
     }
     // One predicate decides: a position without the 2.x projections for its slots inverts as a
@@ -1255,19 +1255,19 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
         if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords && mSystem)
         {
             const QCP::Data data = mSystem->transform().inverse(pixelPosition);
-            setCoords(data.x, data.y);
+            writeCoords(data.x, data.y);
             return;
         }
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio && mArea)
         {
             const QCP::AxisRatio ratio = mArea->ratioTransform().inverse(pixelPosition);
-            setCoords(ratio.x, ratio.y);
+            writeCoords(ratio.x, ratio.y);
             return;
         }
         if (mPositionTypeX == ptAxisRectAbsolute && mPositionTypeY == ptAxisRectAbsolute && mArea)
         {
             const QRect rect = mArea->rect();
-            setCoords(pixelPosition.x() - rect.left(), pixelPosition.y() - rect.top());
+            writeCoords(pixelPosition.x() - rect.left(), pixelPosition.y() - rect.top());
             return;
         }
         qcp::reportMisuse(Q_FUNC_INFO,
@@ -1291,7 +1291,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
                           "an item position cannot be placed: it needs its axes or its area");
         return; // the coordinates stay as they were
     }
-    setCoords(y.coords.x(), y.coords.y());
+    writeCoords(y.coords.x(), y.coords.y());
 }
 
 /*! \internal
@@ -1308,19 +1308,25 @@ void QCPItemPosition::set(const QCP::Position& position)
     {
         detachFromParent();
         setType(ptPlotCoords);
-        setCoords(data->x, data->y);
+        writeCoords(data->x, data->y);
     }
     else if (const auto* pixels = std::get_if<QCP::Pixels>(&position))
     {
         detachFromParent();
         setType(ptAbsolute);
-        setCoords(pixels->x, pixels->y);
+        writeCoords(pixels->x, pixels->y);
     }
     else if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
     {
         detachFromParent();
         setType(ptAxisRectRatio);
-        setCoords(ratio->x, ratio->y);
+        writeCoords(ratio->x, ratio->y);
+    }
+    else if (const auto* viewport = std::get_if<QCP::ViewportRatio>(&position))
+    {
+        detachFromParent();
+        setType(ptViewportRatio);
+        writeCoords(viewport->x, viewport->y);
     }
     else if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
     {
@@ -1328,7 +1334,7 @@ void QCPItemPosition::set(const QCP::Position& position)
         {
             setType(ptAbsolute);
             detachFromParent();
-            setCoords(anchored->offset.dx, anchored->offset.dy);
+            writeCoords(anchored->offset.dx, anchored->offset.dy);
             return;
         }
         // Attach first: a refused anchor (a cycle, this position, one whose item is gone) must
@@ -1342,7 +1348,7 @@ void QCPItemPosition::set(const QCP::Position& position)
             return;
         }
         setType(ptAbsolute);
-        setCoords(anchored->offset.dx, anchored->offset.dy);
+        writeCoords(anchored->offset.dx, anchored->offset.dy);
     }
     else if (const auto* offset = std::get_if<QCP::DataOffset>(&position))
     {
@@ -1350,7 +1356,16 @@ void QCPItemPosition::set(const QCP::Position& position)
         // position follows the data on a pan and keeps the offset (the callout target).
         detachFromParent();
         setType(ptPlotCoords);
-        setCoords(offset->at.x, offset->at.y);
+        writeCoords(offset->at.x, offset->at.y);
+        setPixelOffset(offset->offset);
+    }
+    else if (const auto* offset = std::get_if<QCP::RatioOffset>(&position))
+    {
+        // The slots hold an axis-rect corner: the pixel offset rides beside them in mPixelOffset, so
+        // the position follows the area and keeps the offset.
+        detachFromParent();
+        setType(ptAxisRectRatio);
+        writeCoords(offset->at.x, offset->at.y);
         setPixelOffset(offset->offset);
     }
     else if (const auto* mixed = std::get_if<QCP::DataXRatioY>(&position))
@@ -1358,25 +1373,25 @@ void QCPItemPosition::set(const QCP::Position& position)
         detachFromParent();
         setTypeX(ptPlotCoords);
         setTypeY(ptAxisRectRatio);
-        setCoords(mixed->x, mixed->y);
+        writeCoords(mixed->x, mixed->y);
     }
     else if (const auto* mixed = std::get_if<QCP::RatioXDataY>(&position))
     {
         detachFromParent();
         setTypeX(ptAxisRectRatio);
         setTypeY(ptPlotCoords);
-        setCoords(mixed->x, mixed->y);
+        writeCoords(mixed->x, mixed->y);
     }
 }
 
 /*! \internal
 
   Reads the position back in the space it was written in. The variant models data, pixels, an
-  axis-rect fraction, an anchor offset, a data point with a pixel offset on it, and the two
-  half-data, half-ratio spaces; every other 2.x combination (ptViewportRatio, ptAxisRectAbsolute, an
-  anchor on one axis only, an anchored data or ratio type) comes back as the pixels the position has
-  now, and \a snapshot says so: those pixels are this frame's, and nothing in a recording that holds
-  them moves them.
+  axis-rect fraction, a viewport fraction, an anchor offset, a data point with a pixel offset on it,
+  an axis-rect corner with a pixel offset on it, and the two half-data, half-ratio spaces; every
+  other 2.x combination (ptAxisRectAbsolute, an anchor on one axis only, an anchored data or ratio
+  type) comes back as the pixels the position has now, and \a snapshot says so: those pixels are
+  this frame's, and nothing in a recording that holds them moves them.
 */
 QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
 {
@@ -1400,7 +1415,13 @@ QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
             return QCP::Data { mKey, mValue };
         }
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio)
+        {
+            if (mPixelOffset.dx != 0 || mPixelOffset.dy != 0)
+                return QCP::RatioOffset { QCP::AxisRatio { mKey, mValue }, mPixelOffset };
             return QCP::AxisRatio { mKey, mValue };
+        }
+        if (mPositionTypeX == ptViewportRatio && mPositionTypeY == ptViewportRatio)
+            return QCP::ViewportRatio { mKey, mValue };
         if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
             return QCP::DataXRatioY { mKey, mValue };
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords)
@@ -2237,7 +2258,7 @@ double QCPItem::rectDistance(const QRectF& rect, const QPointF& pos, bool filled
 
     // filled rect, allow click inside to count as hit. An item outside a plot has no selection
     // tolerance to grow the shape by.
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
     if (filledRect && result > tolerance * 0.99)
     {
         if (rect.contains(pos))
@@ -2414,8 +2435,7 @@ QCPItemPositionOps QCPItem::createPosition(const QString& name)
     QCPItemPosition* newPosition = new QCPItemPosition(this, name);
     mPositions.append(newPosition);
     mAnchors.append(newPosition); // every position is also an anchor
-    newPosition->setType(QCPItemPosition::ptPlotCoords);
-    newPosition->setCoords(0, 0);
+    newPosition->set(QCP::Data { 0, 0 });
     return QCPItemPositionOps(this, newPosition);
 }
 

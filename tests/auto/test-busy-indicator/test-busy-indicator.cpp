@@ -1,4 +1,5 @@
 #include "test-busy-indicator.h"
+#include <chrono>
 #include <qcustomplot.h>
 #include <painting/plottable-rhi-layer.h>
 #include <painting/scatter-rhi-layer.h>
@@ -54,7 +55,7 @@ void TestBusyIndicator::setBusyEmitsBusyChanged()
 void TestBusyIndicator::debounceShowDelay()
 {
     auto* g = mPlot->add<QCPGraph>().get();
-    g->setBusyShowDelayMs(100);
+    g->setBusyShowDelay(std::chrono::milliseconds { 100 });
     QSignalSpy spy(g, &QCPPlottable::visuallyBusyChanged);
 
     g->setBusy(true);
@@ -67,8 +68,8 @@ void TestBusyIndicator::debounceShowDelay()
 void TestBusyIndicator::debounceHideDelay()
 {
     auto* g = mPlot->add<QCPGraph>().get();
-    g->setBusyShowDelayMs(10);
-    g->setBusyHideDelayMs(100);
+    g->setBusyShowDelay(std::chrono::milliseconds { 10 });
+    g->setBusyHideDelay(std::chrono::milliseconds { 100 });
 
     g->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(g->visuallyBusy(), 2000);
@@ -84,7 +85,7 @@ void TestBusyIndicator::debounceHideDelay()
 void TestBusyIndicator::fastToggleNoVisualChange()
 {
     auto* g = mPlot->add<QCPGraph>().get();
-    g->setBusyShowDelayMs(100);
+    g->setBusyShowDelay(std::chrono::milliseconds { 100 });
     QSignalSpy spy(g, &QCPPlottable::visuallyBusyChanged);
 
     g->setBusy(true);
@@ -116,7 +117,7 @@ void TestBusyIndicator::resetFallsBackToTheme()
 void TestBusyIndicator::pipelineBusyContributesToEffective()
 {
     auto* g = mPlot->add<QCPGraph>().get();
-    g->setBusyShowDelayMs(10);
+    g->setBusyShowDelay(std::chrono::milliseconds { 10 });
 
     const int N = 10'000'000;
     std::vector<double> keys(N), values(N);
@@ -134,17 +135,17 @@ void TestBusyIndicator::busyPlottableDrawsFaded()
 {
     auto* g = mPlot->add<QCPGraph>().get();
     g->setData(std::vector<double>{1.0, 2.0, 3.0}, std::vector<double>{1.0, 2.0, 3.0});
-    g->setBusyShowDelayMs(0);
-    g->setBusyHideDelayMs(0);
+    g->setBusyShowDelay(std::chrono::milliseconds { 0 });
+    g->setBusyHideDelay(std::chrono::milliseconds { 0 });
     g->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(g->visuallyBusy(), 2000);
 
-    QPixmap busyPixmap = mPlot->toPixmap(200, 200);
+    QPixmap busyPixmap = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) });
 
     g->setBusy(false);
     QTRY_VERIFY_WITH_TIMEOUT(!g->visuallyBusy(), 2000);
 
-    QPixmap normalPixmap = mPlot->toPixmap(200, 200);
+    QPixmap normalPixmap = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) });
 
     QVERIFY(busyPixmap.toImage() != normalPixmap.toImage());
 }
@@ -155,7 +156,7 @@ void TestBusyIndicator::notBusyPlottableDrawsFullOpacity()
     g->setData(std::vector<double>{1.0, 2.0, 3.0}, std::vector<double>{1.0, 2.0, 3.0});
     QCOMPARE(g->visuallyBusy(), false);
 
-    QPixmap pix = mPlot->toPixmap(200, 200);
+    QPixmap pix = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) });
     QVERIFY(!pix.isNull());
 }
 
@@ -168,14 +169,14 @@ void TestBusyIndicator::legendShowsPrefixWhenBusy()
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
     mPlot->replot();
 
-    QPixmap normalPix = mPlot->toPixmap(400, 300);
+    QPixmap normalPix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
 
-    g->setBusyShowDelayMs(0);
+    g->setBusyShowDelay(std::chrono::milliseconds { 0 });
     g->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(g->visuallyBusy(), 2000);
     mPlot->replot();
 
-    QPixmap busyPix = mPlot->toPixmap(400, 300);
+    QPixmap busyPix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
 
     QVERIFY(normalPix.toImage() != busyPix.toImage());
 }
@@ -192,7 +193,7 @@ void TestBusyIndicator::legendSizeHintAccountsForPrefix()
 
     QSize normalSize = legendItem->minimumOuterSizeHint();
 
-    g->setBusyShowDelayMs(0);
+    g->setBusyShowDelay(std::chrono::milliseconds { 0 });
     g->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(g->visuallyBusy(), 2000);
 
@@ -211,14 +212,14 @@ void TestBusyIndicator::groupLegendShowsBusyPrefix()
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mPlot->replot();
 
-    QPixmap normalPix = mPlot->toPixmap(400, 300);
+    QPixmap normalPix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
 
-    mg->setBusyShowDelayMs(0);
+    mg->setBusyShowDelay(std::chrono::milliseconds { 0 });
     mg->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(mg->visuallyBusy(), 2000);
     mPlot->replot();
 
-    QPixmap busyPix = mPlot->toPixmap(400, 300);
+    QPixmap busyPix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(normalPix.toImage() != busyPix.toImage());
 }
 
@@ -229,8 +230,8 @@ void TestBusyIndicator::fullLifecycleExternalBusy()
     g->setName("Magnetic Field Bx");
     g->addToLegend();
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
-    g->setBusyShowDelayMs(50);
-    g->setBusyHideDelayMs(50);
+    g->setBusyShowDelay(std::chrono::milliseconds { 50 });
+    g->setBusyHideDelay(std::chrono::milliseconds { 50 });
 
     QSignalSpy busySpy(g, &QCPPlottable::busyChanged);
     QSignalSpy visualSpy(g, &QCPPlottable::visuallyBusyChanged);
@@ -296,8 +297,8 @@ void TestBusyIndicator::visualBusyToggleForcesLayerRepaint()
             && !mainLayer->canSkipRepaintForTranslation();
     });
 
-    graph->setBusyShowDelayMs(0);
-    graph->setBusyHideDelayMs(0);
+    graph->setBusyShowDelay(std::chrono::milliseconds { 0 });
+    graph->setBusyHideDelay(std::chrono::milliseconds { 0 });
     graph->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(graph->visuallyBusy(), 2000);
     QVERIFY(invalidatedAtToggle);
@@ -335,8 +336,8 @@ void TestBusyIndicator::visualBusyToggleRepaintsTheLegend()
     connect(graph, &QCPPlottable::visuallyBusyChanged, this,
             [&](bool) { legendDirtyAtToggle = legendBuffer->contentDirty(); });
 
-    graph->setBusyShowDelayMs(0);
-    graph->setBusyHideDelayMs(0);
+    graph->setBusyShowDelay(std::chrono::milliseconds { 0 });
+    graph->setBusyHideDelay(std::chrono::milliseconds { 0 });
     graph->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(graph->visuallyBusy(), 2000);
     QVERIFY2(legendDirtyAtToggle, "the busy symbol appears only on the next legend repaint");
@@ -363,9 +364,9 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
         values[i] = std::sin(i * 0.01);
     }
     graph->setData(std::move(keys), std::move(values));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
-    graph->setBusyShowDelayMs(0);
-    graph->setBusyHideDelayMs(0);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 4 }));
+    graph->setBusyShowDelay(std::chrono::milliseconds { 0 });
+    graph->setBusyHideDelay(std::chrono::milliseconds { 0 });
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -442,7 +443,7 @@ void TestBusyIndicator::pipelineBusySlotRemovingThePlottableIsSafe()
 void TestBusyIndicator::visuallyBusySlotRemovingThePlottableIsSafe()
 {
     auto* g = mPlot->add<QCPGraph>().get();
-    g->setBusyShowDelayMs(0);
+    g->setBusyShowDelay(std::chrono::milliseconds { 0 });
     connect(g, &QCPPlottable::visuallyBusyChanged, mPlot,
             [this, g] { mPlot->removePlottable(QCPHandle<QCPPlottable>(g));; }, Qt::SingleShotConnection);
     g->setBusy(true);

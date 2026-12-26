@@ -551,6 +551,7 @@ struct QCP_LIB_DECL QCPDrawList
         transformDependent = other.transformDependent;
         everyFrame = other.everyFrame;
         keyWindow = other.keyWindow;
+        valueWindow = other.valueWindow;
         rasterCommands = other.rasterCommands;
         painterOverGpu = other.painterOverGpu;
         hasPainterOnly = other.hasPainterOnly;
@@ -584,6 +585,8 @@ struct QCP_LIB_DECL QCPDrawList
     //! QCPDrawContext::keyWindow): the recording is reused while the view stays inside that window
     //! at the same scale, and translated rather than remade for a pan inside it.
     std::optional<QCPKeyWindow> keyWindow;
+    //! The same for the value axis, when the recording asked for one (see QCPDrawContext::valueWindow).
+    std::optional<QCPKeyWindow> valueWindow;
     //! How many commands the replay has to rasterise (see needsRaster): a raster image is a
     //! scarce resource, and counting here keeps the query off every frame's replay.
     int rasterCommands = 0;
@@ -1027,7 +1030,7 @@ struct CommandExtent
             else if constexpr (std::is_same_v<T, MarkersCmd>)
             {
                 extent.box = qcpDataBox(*cmd.points, frame.transform);
-                extent.pad = cmd.style->size() + 1.0;
+                extent.pad = cmd.style->size().px + 1.0;
                 extent.cullable = true;
             }
             else if constexpr (std::is_same_v<T, TextCmd>)
@@ -1035,7 +1038,7 @@ struct CommandExtent
                 QTransform rotation;
                 const QPointF at = qcpResolvePosition(frame, cmd.at);
                 rotation.translate(at.x(), at.y());
-                rotation.rotate(cmd.style->rotationDegrees);
+                rotation.rotate(cmd.style->rotation.degrees);
                 extent.box = rotation.mapRect(QRectF(qcpTextLayout(*cmd.style, cmd.glyphSize).box));
                 extent.pad = 0.0;
                 extent.cullable = true;

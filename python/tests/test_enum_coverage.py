@@ -13,8 +13,6 @@ ENUMS = [
     ("QCPLayer", "LayerMode", ["lmLogical", "lmBuffered"]),
     ("QCPColorGradient", "ColorInterpolation", ["ciRGB", "ciHSV"]),
     ("QCPColorGradient", "NanHandling", ["nhNone", "nhLowestColor", "nhHighestColor", "nhTransparent", "nhNanColor"]),
-    ("QCPBars", "WidthType", ["wtAbsolute", "wtAxisRectRatio", "wtPlotCoords"]),
-    ("QCPFinancial", "WidthType", ["wtAbsolute", "wtAxisRectRatio", "wtPlotCoords"]),
     ("QCPAxisTicker", "TickStepStrategy", ["tssReadability", "tssMeetTickCount"]),
     ("QCPAxisTickerDateTime", "DateStrategy", ["dsNone", "dsUniformTimeInDay", "dsUniformDayInMonth"]),
     ("QCPAxisTickerFixed", "ScaleStrategy", ["ssNone", "ssMultiples", "ssPowers"]),
@@ -24,8 +22,11 @@ ENUMS = [
     ("QCPPolarAxisRadial", "AngleReference", ["arAbsolute", "arAngularAxis"]),
     ("QCPPolarAxisRadial", "LabelMode", ["lmUpright", "lmRotated"]),
     ("QCPPolarGraph", "LineStyle", ["lsNone", "lsLine"]),
-    ("QCPItemSpan", "HitPart", ["None", "Fill", "LowerEdge", "UpperEdge"]),
-    ("QCPItemRSpan", "HitPart", ["None", "Fill", "Left", "Right", "Top", "Bottom"]),
+    ("QCPIntervals", "HitPart", ["None_", "Empty", "Body", "LeftEdge", "RightEdge"]),
+    ("QCPIntervals", "SnapMode", ["None_", "Edges", "Step", "Times"]),
+    ("QCPIntervals", "StackMode", ["None_", "Time", "Category"]),
+    ("QCPItemSpan", "HitPart", ["None_", "Fill", "LowerEdge", "UpperEdge"]),
+    ("QCPItemRSpan", "HitPart", ["None_", "Fill", "Left", "Right", "Top", "Bottom"]),
     ("QCPItemBracket", "BracketStyle", ["bsSquare", "bsRound", "bsCurly", "bsCalligraphic"]),
     ("QCPHistogram", "Style", ["Bars", "Step"]),
     ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
@@ -53,8 +54,6 @@ METHODS = [
     ("QCPLayer", "mode"), ("QCPLayer", "setMode"),
     ("QCPColorGradient", "colorInterpolation"), ("QCPColorGradient", "setColorInterpolation"),
     ("QCPColorGradient", "nanHandling"), ("QCPColorGradient", "setNanHandling"),
-    ("QCPBars", "widthType"), ("QCPBars", "setWidthType"),
-    ("QCPFinancial", "widthType"), ("QCPFinancial", "setWidthType"),
     ("QCPAxisTicker", "tickStepStrategy"), ("QCPAxisTicker", "setTickStepStrategy"),
     ("QCPAxisTickerFixed", "scaleStrategy"), ("QCPAxisTickerFixed", "setScaleStrategy"),
     ("QCPAxisTickerPi", "fractionStyle"), ("QCPAxisTickerPi", "setFractionStyle"),
@@ -90,13 +89,16 @@ def test_color_gradient_roundtrip():
     assert g.nanHandling() == NeoQCP.QCPColorGradient.NanHandling.nhNanColor
 
 
-def test_width_type_roundtrips():
+def test_width_and_spacing_are_lengths():
     bars = NeoQCP.QCPBars()
-    bars.setWidthType(NeoQCP.QCPBars.WidthType.wtPlotCoords)
-    assert bars.widthType() == NeoQCP.QCPBars.WidthType.wtPlotCoords
+    bars.setWidth(NeoQCP.QCP.PixelLength(8))
+    assert bars.width() == NeoQCP.QCP.PixelLength(8)
     fin = NeoQCP.QCPFinancial()
-    fin.setWidthType(NeoQCP.QCPFinancial.WidthType.wtAxisRectRatio)
-    assert fin.widthType() == NeoQCP.QCPFinancial.WidthType.wtAxisRectRatio
+    fin.setWidth(NeoQCP.QCP.RatioLength(0.25))
+    assert fin.width() == NeoQCP.QCP.RatioLength(0.25)
+    group = NeoQCP.QCPBarsGroup(None)
+    group.setSpacing(0.5)
+    assert group.spacing() == 0.5
 
 
 def test_ticker_roundtrips():
@@ -145,7 +147,7 @@ def test_scatter_properties_flags_copy_named_parts():
     src.setSize(7.0)
     dst = NeoQCP.QCPScatterStyle()
     dst.setFromOther(src, size)
-    assert dst.size() == 7.0
+    assert dst.size().px == 7.0
 
 
 def test_refresh_priority_and_layer_insert_mode(qapp):

@@ -27,6 +27,7 @@
 #define QCP_SELECTIONDECORATOR_BRACKET_H
 
 #include "plottables/plottable.h"
+#include "coords.h"
 
 #include <QPolygonF>
 
@@ -68,9 +69,9 @@ public:
 
     [[nodiscard]] QBrush bracketBrush() const { return mBracketBrush; }
 
-    [[nodiscard]] int bracketWidth() const { return mBracketWidth; }
+    [[nodiscard]] QCP::PixelLength bracketWidth() const { return QCP::PixelLength { double(mBracketWidth) }; }
 
-    [[nodiscard]] int bracketHeight() const { return mBracketHeight; }
+    [[nodiscard]] QCP::PixelLength bracketHeight() const { return QCP::PixelLength { double(mBracketHeight) }; }
 
     [[nodiscard]] BracketStyle bracketStyle() const { return mBracketStyle; }
 
@@ -81,8 +82,8 @@ public:
     // setters:
     void setBracketPen(const QPen& pen);
     void setBracketBrush(const QBrush& brush);
-    void setBracketWidth(int width);
-    void setBracketHeight(int height);
+    void setBracketWidth(QCP::PixelLength width);
+    void setBracketHeight(QCP::PixelLength height);
     void setBracketStyle(BracketStyle style);
     void setTangentToData(bool enabled);
     void setTangentAverage(int pointCount);
@@ -104,8 +105,8 @@ protected:
     // property members:
     QPen mBracketPen;
     QBrush mBracketBrush;
-    int mBracketWidth;
-    int mBracketHeight;
+    double mBracketWidth;
+    double mBracketHeight;
     BracketStyle mBracketStyle;
     bool mTangentToData;
     int mTangentAverage;

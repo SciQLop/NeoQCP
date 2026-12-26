@@ -51,7 +51,7 @@ The line style says how the points are joined. The scatter style draws a marker 
 ## Draw markers only
 
 Set the line style to `lsNone` and give a scatter style.
-`QCPScatterStyle` takes a shape, an optional pen colour and fill colour, and a size in pixels.
+`QCPScatterStyle` takes a shape, an optional pen colour and fill colour, and a `QCP::PixelLength` size.
 
 ```{literalinclude} snippets/graphs.cpp
 :start-after: // [graphs_scatter]
@@ -65,6 +65,8 @@ Set the line style to `lsNone` and give a scatter style.
 The shapes include `ssDot`, `ssCross`, `ssPlus`, `ssCircle`, `ssDisc`, `ssSquare`, `ssDiamond`, `ssStar`, `ssTriangle` and `ssTriangleInverted`.
 `ssPixmap` and `ssCustom` draw your own pixmap or `QPainterPath`.
 `setScatterSkip(n)` leaves out `n` markers after each one drawn, which helps on dense data.
+
+A graph can hold millions of points. Where many share a pixel, one marker stands for them, the last one: the picture is the same.
 
 ## Fill under a graph
 
@@ -361,7 +363,7 @@ Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 
 ### Fill under a component
 
-`setComponentFill(column, value)` fills the area between a component and a constant value.
+`setComponentFill({ .owner = column, .target = value })` fills the area between a component and a constant value.
 The brush is optional. Without one, the fill takes the component's pen colour, mostly see-through.
 
 ```{literalinclude} snippets/graphs.cpp
@@ -430,7 +432,7 @@ other's keys, so the band is cropped to what both have and stays on the GPU ribb
 
 ### Error bars
 
-`setComponentErrorBars(value, lower, upper)` draws an error bar at each point of the `value` column.
+`setComponentErrorBars({ .value, .lower, .upper })` draws an error bar at each point of the `value` column. The optional `.pen` and `.capWidth` (`QCP::PixelLength`) name the pen and cap width.
 The bar goes from the `lower` column to the `upper` column.
 These two columns hold the bounds themselves, not the size of the error.
 

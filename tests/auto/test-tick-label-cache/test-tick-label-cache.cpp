@@ -273,7 +273,7 @@ void TestTickLabelCache::rotatedLabelsMatch()
     for (double angle : {45.0, -90.0, 90.0, 30.0, -60.0})
     {
         const Step rotate = [angle](LivePlot* p)
-        { forEachAxis(p, [angle](QCPAxis* a) { a->setTickLabelRotation(angle); }); };
+        { forEachAxis(p, [angle](QCPAxis* a) { a->setTickLabelRotation(QCP::Degrees { angle }); }); };
         checkNoStaleLabel(nothing, rotate, QString("rotation %1").arg(angle));
         LivePlot plot;
         showAllAxes(&plot);
@@ -328,11 +328,11 @@ void TestTickLabelCache::logAxisBeautifulPowersMatch()
     {
         p->yAxis->setScale(QCPScale::log());
         p->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-        p->yAxis->setNumberFormat("eb");
+        p->yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
         p->yAxis->setNumberPrecision(0);
         p->yAxis->setRange(1e-3, 1e8);
     };
-    const Step crossSign = [](LivePlot* p) { p->yAxis->setNumberFormat("ebc"); };
+    const Step crossSign = [](LivePlot* p) { p->yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, true }); };
     checkNoStaleLabel(logAxis, crossSign, "eb -> ebc");
     LivePlot plot;
     showAllAxes(&plot);
@@ -348,7 +348,7 @@ void TestTickLabelCache::linearToLogSwitchRefreshesPowers()
         auto fixed = QSharedPointer<QCPAxisTickerFixed>::create();
         fixed->setTickStep(1000);
         p->yAxis->setTicker(fixed);
-        p->yAxis->setNumberFormat("eb");
+        p->yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
         p->yAxis->setNumberPrecision(0);
         p->yAxis->setRange(500, 3500);
     };
@@ -425,7 +425,7 @@ void TestTickLabelCache::pdfExportKeepsVectorText()
         plot.live(cache);
         const QString path = dir.filePath(cache ? "cached.pdf" : "direct.pdf");
         QFile file(path);
-        if (!plot.savePdf(path, 400, 300) || !file.open(QIODevice::ReadOnly))
+        if (!plot.savePdf(path,QCPExportOptions { .size = QSize(400, 300) }) || !file.open(QIODevice::ReadOnly))
             return QByteArray();
         return file.readAll();
     };

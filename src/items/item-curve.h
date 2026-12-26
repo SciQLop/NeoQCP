@@ -103,24 +103,24 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setStart(double key, double value)
+    Ret setStart(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.start.setCoords(key, value); });
+        return this->apply([&](T& i) { i.start.set(position); });
     }
 
-    Ret setStartDir(double key, double value)
+    Ret setStartDir(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.startDir.setCoords(key, value); });
+        return this->apply([&](T& i) { i.startDir.set(position); });
     }
 
-    Ret setEndDir(double key, double value)
+    Ret setEndDir(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.endDir.setCoords(key, value); });
+        return this->apply([&](T& i) { i.endDir.set(position); });
     }
 
-    Ret setEnd(double key, double value)
+    Ret setEnd(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.end.setCoords(key, value); });
+        return this->apply([&](T& i) { i.end.set(position); });
     }
 
     Ret setSelectedPen(const QPen& pen)

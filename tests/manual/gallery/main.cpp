@@ -48,7 +48,7 @@ static QWidget* wrapPlot(QCustomPlot* plot)
             if (path.isEmpty()) return;
             if (!path.endsWith(QLatin1String(suffix), Qt::CaseInsensitive))
                 path += QLatin1String(suffix);
-            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path, 0, 0, 2.0);
+            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path,QCPExportOptions { .size = QSize(0, 0), .scale = 2.0 });
             if (!ok) qDebug() << "Export failed:" << path;
         });
         btnRow->addWidget(btn);
@@ -107,7 +107,7 @@ static QWidget* createSpansTab()
     auto label = plot->add<QCPItemText>();
     label->setPositionAlignment(Qt::AlignTop | Qt::AlignLeft);
     label->position->setType(QCPItemPosition::ptAxisRectRatio);
-    label->position->setCoords(0.02, 0.02);
+    label->position->set(QCP::AxisRatio { 0.02, 0.02 });
     label->setText("Drag edges/fill. Select + Delete to remove.\nShift+click to draw a span.");
     label->setSelectable(QCP::stNone);
 
@@ -501,7 +501,7 @@ static QWidget* createColoredMultiGraphTab()
     }
     mg->setData(std::move(keys), std::vector<std::vector<double>>{std::move(a), std::move(b)});
     mg->setComponentPens({QPen(Qt::black, 2), QPen(Qt::black, 2)});
-    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     mg->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mg->setDataRange(QCPRange(-1, 1));
     mg->setColorValues(std::move(scalar));
@@ -573,14 +573,14 @@ static QWidget* createItemsTab()
 
     // text item
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(2, 9);
+    text->position->set(QCP::Data { 2, 9 });
     text->setText("Plain Text");
     text->setFont(QFont("Sans", 12, QFont::Bold));
     text->setColor(Qt::darkBlue);
 
     // rich text item
     auto rich = plot->add<QCPItemRichText>();
-    rich->position->setCoords(6, 9);
+    rich->position->set(QCP::Data { 6, 9 });
     rich->setHtml("<b>Rich</b> <i style='color:red'>HTML</i> Text");
     rich->setFont(QFont("Sans", 12));
 
@@ -588,51 +588,51 @@ static QWidget* createItemsTab()
     // span is typeset. No separate item type, and the "Plain Text" above proves
     // text without a span is still drawn verbatim.
     auto latex = plot->add<QCPItemText>();
-    latex->position->setCoords(4.5, 7.9);
+    latex->position->set(QCP::Data { 4.5, 7.9 });
     latex->setText("LaTeX $\\sqrt{\\frac{\\pi}{2}}\\cdot e^{-x^2}$");
     latex->setFont(QFont("Sans", 12));
     latex->setColor(QColor(120, 0, 120));
 
     // line item
     auto line = plot->add<QCPItemLine>();
-    line->start->setCoords(1, 7);
-    line->end->setCoords(4, 5);
+    line->start->set(QCP::Data { 1, 7 });
+    line->end->set(QCP::Data { 4, 5 });
     line->setPen(QPen(Qt::red, 2));
     line->setHead(QCPLineEnding::esSpikeArrow);
 
     // straight line (infinite)
     auto sline = plot->add<QCPItemStraightLine>();
-    sline->point1->setCoords(0, 2);
-    sline->point2->setCoords(10, 5);
+    sline->point1->set(QCP::Data { 0, 2 });
+    sline->point2->set(QCP::Data { 10, 5 });
     sline->setPen(QPen(Qt::gray, 1, Qt::DashLine));
 
     // rect item
     auto rect = plot->add<QCPItemRect>();
-    rect->topLeft->setCoords(5, 7);
-    rect->bottomRight->setCoords(8, 5);
+    rect->topLeft->set(QCP::Data { 5, 7 });
+    rect->bottomRight->set(QCP::Data { 8, 5 });
     rect->setPen(QPen(Qt::darkGreen, 2));
     rect->setBrush(QBrush(QColor(0, 200, 0, 40)));
 
     // ellipse item
     auto ellipse = plot->add<QCPItemEllipse>();
-    ellipse->topLeft->setCoords(1, 4);
-    ellipse->bottomRight->setCoords(4, 2);
+    ellipse->topLeft->set(QCP::Data { 1, 4 });
+    ellipse->bottomRight->set(QCP::Data { 4, 2 });
     ellipse->setPen(QPen(Qt::darkMagenta, 2));
     ellipse->setBrush(QBrush(QColor(200, 0, 200, 40)));
 
     // bracket item
     auto bracket = plot->add<QCPItemBracket>();
-    bracket->left->setCoords(6, 3);
-    bracket->right->setCoords(9, 3);
+    bracket->left->set(QCP::Data { 6, 3 });
+    bracket->right->set(QCP::Data { 9, 3 });
     bracket->setPen(QPen(Qt::darkCyan, 2));
-    bracket->setLength(15);
+    bracket->setLength(QCP::PixelLength { 15 });
 
     // curve item (Bezier)
     auto curveItem = plot->add<QCPItemCurve>();
-    curveItem->start->setCoords(6, 2);
-    curveItem->startDir->setCoords(7, 4);
-    curveItem->endDir->setCoords(8, 0);
-    curveItem->end->setCoords(9, 2);
+    curveItem->start->set(QCP::Data { 6, 2 });
+    curveItem->startDir->set(QCP::Data { 7, 4 });
+    curveItem->endDir->set(QCP::Data { 8, 0 });
+    curveItem->end->set(QCP::Data { 9, 2 });
     curveItem->setPen(QPen(QColor(200, 100, 0), 2));
     curveItem->setTail(QCPLineEnding::esBar);
     curveItem->setHead(QCPLineEnding::esSpikeArrow);
@@ -653,11 +653,11 @@ static QWidget* createItemsTab()
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 2));
     tracer->setBrush(Qt::red);
-    tracer->setSize(8);
+    tracer->setSize(QCP::PixelLength { 8 });
 
     // annotating a curve is where a typeset item actually earns its keep
     auto tracerLabel = plot->add<QCPItemText>();
-    tracerLabel->position->setCoords(3.2, 2.6);
+    tracerLabel->position->set(QCP::Data { 3.2, 2.6 });
     tracerLabel->setText("$y = 1 + \\sin(2x)$");
     tracerLabel->setFont(QFont("Sans", 11));
     tracerLabel->setColor(Qt::darkRed);
@@ -744,7 +744,7 @@ static QWidget* createScatterTab()
         }
         g->setData(x, y);
         g->setPen(QPen(colors[s], 1));
-        g->setScatterStyle(QCPScatterStyle(shapes[s], colors[s], colors[s], 8));
+        g->setScatterStyle(QCPScatterStyle(shapes[s], colors[s], colors[s],QCP::PixelLength { 8 }));
         g->setLineStyle(QCPGraph::lsLine);
         g->setName(shapeNames[s]);
     }
@@ -846,12 +846,12 @@ static QWidget* createStatBoxTab()
         auto* box = plot->add<QCPStatisticalBox>().get();
         double center = 50 + i * 10 + std::sin(i) * 5;
         double spread = 8 + i * 2;
-        box->addData(i + 1,
-                     center - spread * 1.8,  // min
-                     center - spread * 0.5,  // Q1
-                     center,                  // median
-                     center + spread * 0.6,  // Q3
-                     center + spread * 2.0,  // max
+        box->addData(QCPStatisticalBoxData { .key = double(i + 1),
+                                          .minimum = center - spread * 1.8,
+                                          .lowerQuartile = center - spread * 0.5,
+                                          .median = center,
+                                          .upperQuartile = center + spread * 0.6,
+                                          .maximum = center + spread * 2.0 },
                      QVector<double>{center - spread * 2.5, center + spread * 2.8}); // outliers
         box->setPen(QPen(colors[i]));
         box->setBrush(QColor(colors[i].red(), colors[i].green(), colors[i].blue(), 60));
@@ -1065,7 +1065,7 @@ static QWidget* createHistogram2DTab()
 
     auto* hist = plot->add<QCPHistogram2D>().get();
     hist->setData(std::move(keys), std::move(vals));
-    hist->setBins(80, 80);
+    hist->setBins(QCP::GridSize { 80, 80 });
     hist->setColumnNormalized(true);
 
     auto* scale = new QCPColorScale(plot);
@@ -1107,7 +1107,7 @@ static QWidget* createHistogram2DLogTab()
 
     auto* hist = plot->add<QCPHistogram2D>().get();
     hist->setData(std::move(keys), std::move(vals));
-    hist->setBins(60, 60);
+    hist->setBins(QCP::GridSize { 60, 60 });
     hist->setColumnNormalized(true);
 
     plot->yAxis->setScale(QCPScale::log());
@@ -1440,7 +1440,7 @@ static QWidget* createBusyIndicatorTab()
         if (!theme) return;
         theme->setBusyIndicatorSymbol(symbolCombo->currentText());
         theme->setBusyFadeAlpha(alphaSpin->value());
-        theme->setBusyShowDelayMs(static_cast<int>(showDelaySpin->value()));
+        theme->setBusyShowDelay(std::chrono::milliseconds { static_cast<int>(showDelaySpin->value()) });
     };
 
     QObject::connect(symbolCombo, &QComboBox::currentTextChanged, [=](const QString&) { applyConfig(); });
@@ -1493,7 +1493,7 @@ static QWidget* createLatexTab()
     plot->yAxis->setLabel("$\\frac{\\partial B_x}{\\partial t}$ [nT$\\cdot$s$^{-1}$]");
 
     auto note = plot->add<QCPItemText>();
-    note->position->setCoords(3.0, 0.55);
+    note->position->set(QCP::Data { 3.0, 0.55 });
     note->setText("break at $f_0 = 3$ Hz");
     note->setFont(QFont("sans", 11));
     note->setPen(QPen(Qt::gray));

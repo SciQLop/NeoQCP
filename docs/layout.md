@@ -205,7 +205,7 @@ An inset is a second axis rect drawn inside a first one, as matplotlib's `inset_
 :dedent:
 ```
 
-The rect passed to `addInset` is a fraction of the parent's data rect, (0, 0) top left.
+The two `QCP::AxisRatio` corners passed to `addInset` are fractions of the parent's data rect, from its top left to its bottom right.
 The inset's own data rect lands there; its tick labels fall outside it, inside the parent.
 It has its own four axes and an opaque background in the plot's background colour.
 Its grid is painted with it, on its own background layer, not by the plot's GPU grid layer: that one draws a rect's grid far below the inset.

@@ -103,17 +103,15 @@ bool QCPDataLocator::locateHistogram2D(const QPointF& pixelPos)
     double key, value;
     hist->pixelsToCoords(pixelPos, key, value);
 
-    int keyIndex, valueIndex;
-    mapData->coordToCell(key, value, &keyIndex, &valueIndex);
-
-    if (keyIndex < 0 || keyIndex >= mapData->keySize()
-        || valueIndex < 0 || valueIndex >= mapData->valueSize())
+    const QCP::CellIndex cellIndex = mapData->coordToCell(QCP::Data { key, value });
+    if (cellIndex.key < 0 || cellIndex.key >= mapData->keySize()
+        || cellIndex.value < 0 || cellIndex.value >= mapData->valueSize())
         return false;
 
     mKey = key;
     mValue = value;
-    mData = mapData->cell(keyIndex, valueIndex);
-    mDataIndex = keyIndex * mapData->valueSize() + valueIndex;
+    mData = mapData->cell(cellIndex);
+    mDataIndex = cellIndex.key * mapData->valueSize() + cellIndex.value;
     mHitPlottable = mPlottable;
     mValid = true;
     return true;
@@ -230,19 +228,16 @@ bool QCPDataLocator::locateHistogram2DAtKey(double key, double value)
     if (key < kr.lower || key > kr.upper || value < vr.lower || value > vr.upper)
         return false;
 
-    int keyIndex, valueIndex;
-    mapData->coordToCell(key, value, &keyIndex, &valueIndex);
-
-    if (keyIndex < 0 || keyIndex >= mapData->keySize()
-        || valueIndex < 0 || valueIndex >= mapData->valueSize())
+    const QCP::CellIndex cellIndex = mapData->coordToCell(QCP::Data { key, value });
+    if (cellIndex.key < 0 || cellIndex.key >= mapData->keySize()
+        || cellIndex.value < 0 || cellIndex.value >= mapData->valueSize())
         return false;
 
-    double cellKey, cellValue;
-    mapData->cellToCoord(keyIndex, valueIndex, &cellKey, &cellValue);
-    mKey = cellKey;
-    mValue = cellValue;
-    mData = mapData->cell(keyIndex, valueIndex);
-    mDataIndex = keyIndex * mapData->valueSize() + valueIndex;
+    const QCP::Data cellCoord = mapData->cellToCoord(cellIndex);
+    mKey = cellCoord.x;
+    mValue = cellCoord.y;
+    mData = mapData->cell(cellIndex);
+    mDataIndex = cellIndex.key * mapData->valueSize() + cellIndex.value;
     mHitPlottable = mPlottable;
     mValid = true;
     return true;

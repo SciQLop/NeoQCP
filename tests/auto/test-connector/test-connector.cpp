@@ -79,24 +79,24 @@ void TestConnector::connectorPathsMatchMatplotlib_data()
                               << ExpectedPath { }.moveTo(kStart).quadTo({ 65, 155 }, kEnd);
     QTest::newRow("arc(-0.3)") << QCPConnector::arc(-0.3)
                                << ExpectedPath { }.moveTo(kStart).quadTo({ 185, 245 }, kEnd);
-    QTest::newRow("curve(90, 0)") << QCPConnector::curve(90, 0)
+    QTest::newRow("curve(90, 0)") << QCPConnector::curve(QCP::Degrees { 90 },QCP::Degrees { 0 })
                                   << ExpectedPath { }.moveTo(kStart).quadTo({ 200, 300 }, kEnd);
     QTest::newRow("elbow(-90, 180)")
-        << QCPConnector::elbow(-90, 180)
+        << QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 })
         << ExpectedPath { }.moveTo(kStart).lineTo({ 200, 300 }).lineTo(kEnd);
-    QTest::newRow("elbow(-90, 180, 5px)") << QCPConnector::elbow(-90, 180, 5_px)
+    QTest::newRow("elbow(-90, 180, 5px)") << QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px)
                                           << ExpectedPath { }
                                                  .moveTo(kStart)
                                                  .lineTo({ 200, 295 })
                                                  .quadTo({ 200, 300 }, { 195, 300 })
                                                  .lineTo(kEnd);
-    QTest::newRow("elbow(-90, 180, -5px)") << QCPConnector::elbow(-90, 180, -5_px)
+    QTest::newRow("elbow(-90, 180, -5px)") << QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, -5_px)
                                            << ExpectedPath { }
                                                   .moveTo(kStart)
                                                   .lineTo({ 200, 305 })
                                                   .quadTo({ 200, 300 }, { 205, 300 })
                                                   .lineTo(kEnd);
-    QTest::newRow("arms(-90, 30px, 0, 30px)") << QCPConnector::arms(-90, 30_px, 0, 30_px)
+    QTest::newRow("arms(-90, 30px, 0, 30px)") << QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px)
                                               << ExpectedPath { }
                                                      .moveTo(kStart)
                                                      .lineTo({ 200, 130 })
@@ -104,7 +104,7 @@ void TestConnector::connectorPathsMatchMatplotlib_data()
                                                      .lineTo({ 80, 300 })
                                                      .quadTo({ 80, 300 }, { 80, 300 })
                                                      .lineTo(kEnd);
-    QTest::newRow("arms(-90, 30px, 0, 30px, 5px)") << QCPConnector::arms(-90, 30_px, 0, 30_px, 5_px)
+    QTest::newRow("arms(-90, 30px, 0, 30px, 5px)") << QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px, 5_px)
                                                    << ExpectedPath { }
                                                           .moveTo(kStart)
                                                           .lineTo({ 200, 125 })
@@ -112,14 +112,14 @@ void TestConnector::connectorPathsMatchMatplotlib_data()
                                                           .lineTo({ 82.88, 295.9 })
                                                           .quadTo({ 80, 300 }, { 75, 300 })
                                                           .lineTo(kEnd);
-    QTest::newRow("arms(-90, 0px, 0, 40px)") << QCPConnector::arms(-90, 0_px, 0, 40_px)
+    QTest::newRow("arms(-90, 0px, 0, 40px)") << QCPConnector::arms(QCP::Degrees { -90 }, 0_px,QCP::Degrees { 0 }, 40_px)
                                              << ExpectedPath { }
                                                     .moveTo(kStart)
                                                     .lineTo({ 90, 300 })
                                                     .quadTo({ 90, 300 }, { 90, 300 })
                                                     .lineTo(kEnd);
     QTest::newRow("arms(-90, -30px, 0, 30px, 5px)")
-        << QCPConnector::arms(-90, -30_px, 0, 30_px, 5_px)
+        << QCPConnector::arms(QCP::Degrees { -90 }, -30_px,QCP::Degrees { 0 }, 30_px, 5_px)
         << ExpectedPath { }
                .moveTo(kStart)
                .lineTo({ 200, 65 })
@@ -136,7 +136,7 @@ void TestConnector::connectorPathsMatchMatplotlib_data()
         << QCPConnector::bracket(0.3)
         << ExpectedPath { }.moveTo(kStart).lineTo({ 140, 55 }).lineTo({ -10, 255 }).lineTo(kEnd);
     QTest::newRow("bracket(-0.2, 180)")
-        << QCPConnector::bracket(-0.2, 180)
+        << QCPConnector::bracket(-0.2,QCP::Degrees { 180 })
         << ExpectedPath { }.moveTo(kStart).lineTo({ 200, 150 }).lineTo({ 50, 150 }).lineTo(kEnd);
 }
 
@@ -179,8 +179,8 @@ void TestConnector::parallelDirectionsGiveAStraightPath()
     };
 
     for (const auto& [startAngle, endAngle] : anglePairs)
-        for (const QCPConnector& connector : { QCPConnector::curve(startAngle, endAngle),
-                                               QCPConnector::elbow(startAngle, endAngle) })
+        for (const QCPConnector& connector : { QCPConnector::curve(QCP::Degrees { startAngle },QCP::Degrees { endAngle }),
+                                               QCPConnector::elbow(QCP::Degrees { startAngle },QCP::Degrees { endAngle }) })
         {
             const QPainterPath path = connector.path(start, end);
             QVERIFY2(path.elementCount() == 2,
@@ -201,13 +201,13 @@ void TestConnector::aZeroLengthConnectorIsEmpty()
     const std::array<QCPConnector, 9> connectors {
         QCPConnector { },
         QCPConnector::arc(0.3),
-        QCPConnector::curve(90, 0),
-        QCPConnector::curve(0, 180),
-        QCPConnector::elbow(-90, 180),
-        QCPConnector::elbow(-90, 180, 5_px),
-        QCPConnector::arms(-90, 30_px, 0, 30_px, 5_px),
+        QCPConnector::curve(QCP::Degrees { 90 },QCP::Degrees { 0 }),
+        QCPConnector::curve(QCP::Degrees { 0 },QCP::Degrees { 180 }),
+        QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }),
+        QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px),
+        QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px, 5_px),
         QCPConnector::bracket(0.3),
-        QCPConnector::bracket(0.3, 45),
+        QCPConnector::bracket(0.3,QCP::Degrees { 45 }),
     };
 
     for (const QCPConnector& connector : connectors)
@@ -223,11 +223,11 @@ void TestConnector::aNonFiniteConnectorIsEmpty()
     QVERIFY(QCPConnector::arc(0.3).path(QPointF { notANumber, 100 }, end).isEmpty());
     QVERIFY(QCPConnector::arc(0.3).path(start, QPointF { 50, notANumber }).isEmpty());
     QVERIFY(QCPConnector::arc(notANumber).path(start, end).isEmpty());
-    QVERIFY(QCPConnector::curve(notANumber, 0).path(start, end).isEmpty());
-    QVERIFY(QCPConnector::elbow(-90, notANumber).path(start, end).isEmpty());
-    QVERIFY(QCPConnector::arms(notANumber, 30_px, 0, 30_px, 5_px).path(start, end).isEmpty());
+    QVERIFY(QCPConnector::curve(QCP::Degrees { notANumber },QCP::Degrees { 0 }).path(start, end).isEmpty());
+    QVERIFY(QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { notANumber }).path(start, end).isEmpty());
+    QVERIFY(QCPConnector::arms(QCP::Degrees { notANumber }, 30_px,QCP::Degrees { 0 }, 30_px, 5_px).path(start, end).isEmpty());
     QVERIFY(QCPConnector::bracket(notANumber).path(start, end).isEmpty());
-    QVERIFY(QCPConnector::bracket(0.3, notANumber).path(start, end).isEmpty());
+    QVERIFY(QCPConnector::bracket(0.3,QCP::Degrees { notANumber }).path(start, end).isEmpty());
 }
 
 void TestConnector::connectorsCompareEqual()
@@ -235,5 +235,5 @@ void TestConnector::connectorsCompareEqual()
     QVERIFY(QCPConnector::arc(0.3) == QCPConnector::arc(0.3));
     QVERIFY(QCPConnector::arc(0.3) != QCPConnector::arc(-0.3));
     QVERIFY(QCPConnector { } == QCPConnector::arc(0));
-    QVERIFY(QCPConnector::bracket(0.3) != QCPConnector::bracket(0.3, 0));
+    QVERIFY(QCPConnector::bracket(0.3) != QCPConnector::bracket(0.3,QCP::Degrees { 0 }));
 }

@@ -183,7 +183,7 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     QCOMPARE(mPlot->legend->itemCount(), 0);
 
     renderOnce({ 400, 400 });
-    const QPixmap exported = mPlot->toPixmap(200, 150);
+    const QPixmap exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
     QVERIFY(!exported.isNull());
     QVERIFY(!exported.toImage().isNull());
 

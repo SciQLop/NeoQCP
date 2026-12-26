@@ -20,6 +20,7 @@
 #include "spatial-index.h"
 
 #include <QDebug>
+#include <chrono>
 #include <QPointF>
 #include <QRectF>
 #include <compare>
@@ -53,6 +54,8 @@ struct Data
 {
     double x = 0;
     double y = 0;
+
+    [[nodiscard]] constexpr bool operator==(const Data&) const = default;
 };
 
 //! A point in widget pixels, the space painter calls and item positions of type ptAbsolute use.
@@ -66,11 +69,14 @@ struct Pixels
     explicit Pixels(QPointF point) : x(point.x()), y(point.y()) {}
 };
 
-//! A point as a fraction of the axis rect: 0,0 is its top left, 1,1 its bottom right.
+//! A point as a fraction of its area: 0,0 is the top left of the axis rect, or of the rect around a
+//! polar area, and 1,1 the bottom right.
 struct AxisRatio
 {
     double x = 0;
     double y = 0;
+
+    [[nodiscard]] constexpr bool operator==(const AxisRatio&) const = default;
 };
 
 //! A displacement in pixels, the only thing that relates two points of the same space.
@@ -78,6 +84,8 @@ struct PixelOffset
 {
     double dx = 0;
     double dy = 0;
+
+    [[nodiscard]] constexpr bool operator==(const PixelOffset&) const = default;
 };
 
 //! A length in pixels, for the shape and pen arguments that are distances rather than points. The
@@ -202,6 +210,8 @@ QDebug operator<<(QDebug debug, const Length& value);
 QDebug operator<<(QDebug debug, const CellIndex& value);
 QDebug operator<<(QDebug debug, const GridSize& value);
 QDebug operator<<(QDebug debug, const Extent& value);
+QDebug operator<<(QDebug debug, const AxisRatio& value);
+QDebug operator<<(QDebug debug, const PixelOffset& value);
 QDebug operator<<(QDebug debug, const NumberFormat& value);
 
 //! The handle an AnchorOffset holds on its anchor.
@@ -226,11 +236,36 @@ struct DataOffset
     PixelOffset offset;
 };
 
+//! A fraction of the whole widget: the item position type ptViewportRatio. (0, 0) is the widget's
+//! top-left corner, (1, 1) its bottom-right.
+struct ViewportRatio
+{
+    double x = 0;
+    double y = 0;
+
+    [[nodiscard]] constexpr bool operator==(const ViewportRatio&) const = default;
+};
+
+//! An axis-rect fraction with an offset in pixels riding on it: the corner of the area plus a pixel
+//! displacement. A recording of it moves with the area and keeps its offset.
+struct RatioOffset
+{
+    AxisRatio at;
+    PixelOffset offset;
+
+    [[nodiscard]] constexpr bool operator==(const RatioOffset&) const = default;
+};
+
+QDebug operator<<(QDebug debug, const ViewportRatio& value);
+QDebug operator<<(QDebug debug, const RatioOffset& value);
+
 //! Data along the key axis, an axis-rect fraction along the value axis: a vertical span.
 struct DataXRatioY
 {
     double x = 0; // plot coordinate, mapped by the key axis
     double y = 0; // axis-rect ratio
+
+    [[nodiscard]] constexpr bool operator==(const DataXRatioY&) const = default;
 };
 
 //! An axis-rect fraction along the key axis, data along the value axis: a horizontal span.
@@ -238,11 +273,13 @@ struct RatioXDataY
 {
     double x = 0; // axis-rect ratio
     double y = 0; // plot coordinate, mapped by the value axis
+
+    [[nodiscard]] constexpr bool operator==(const RatioXDataY&) const = default;
 };
 
 //! A position in any of the modelled spaces.
-using Position
-    = std::variant<Data, Pixels, AxisRatio, AnchorOffset, DataOffset, DataXRatioY, RatioXDataY>;
+using Position = std::variant<Data, Pixels, AxisRatio, ViewportRatio, AnchorOffset, DataOffset,
+                              RatioOffset, DataXRatioY, RatioXDataY>;
 
 //! Moves a pixel point.
 [[nodiscard]] inline Pixels operator+(Pixels pixels, PixelOffset offset)
@@ -266,6 +303,18 @@ using Position
 [[nodiscard]] inline DataOffset operator+(DataOffset at, PixelOffset offset)
 {
     return DataOffset { at.at, PixelOffset { at.offset.dx + offset.dx, at.offset.dy + offset.dy } };
+}
+
+//! An axis-rect fraction with a pixel offset on it: a corner of the area nudged in pixels.
+[[nodiscard]] inline RatioOffset operator+(AxisRatio ratio, PixelOffset offset)
+{
+    return RatioOffset { ratio, offset };
+}
+
+//! Nudges the offset of \a at; the ratio corner stays where it is.
+[[nodiscard]] inline RatioOffset operator+(RatioOffset at, PixelOffset offset)
+{
+    return RatioOffset { at.at, PixelOffset { at.offset.dx + offset.dx, at.offset.dy + offset.dy } };
 }
 
 /*!
@@ -307,6 +356,9 @@ Q_DECLARE_METATYPE(QCP::CellIndex)
 Q_DECLARE_METATYPE(QCP::GridSize)
 Q_DECLARE_METATYPE(QCP::Extent)
 Q_DECLARE_METATYPE(QCP::NumberFormat)
+Q_DECLARE_METATYPE(QCP::ViewportRatio)
+Q_DECLARE_METATYPE(QCP::RatioOffset)
+Q_DECLARE_METATYPE(std::chrono::milliseconds)
 
 // The custom mapping is written in the position types above: it comes after them, not before.
 #include "coords-custom.h"

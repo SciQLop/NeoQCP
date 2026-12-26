@@ -21,14 +21,14 @@ BLUE = QColor(0, 0, 200)
 def test_add_line_returns_a_line_item_with_settable_ends(qapp):
     line = QCustomPlot().addLine()
     assert isinstance(line, QCPItemLine)
-    line.start.setCoords(QPointF(1.0, 2.0))
+    line.start.set(QCP.Data(1.0, 2.0))
     assert line.start.coords() == QPointF(1.0, 2.0)
 
 
 def test_add_rect_returns_a_rect_item_with_settable_corner(qapp):
     rect = QCustomPlot().addRect()
     assert isinstance(rect, QCPItemRect)
-    rect.topLeft.setCoords(QPointF(0.0, 1.0))
+    rect.topLeft.set(QCP.Data(0.0, 1.0))
     assert rect.topLeft.coords() == QPointF(0.0, 1.0)
 
 
@@ -50,7 +50,7 @@ def test_add_bracket_takes_a_length(qapp):
     bracket = QCustomPlot().addBracket()
     assert isinstance(bracket, QCPItemBracket)
     bracket.setLength(33.0)
-    assert bracket.length() == 33.0
+    assert bracket.length().px == 33.0
 
 
 def test_add_rich_text_holds_its_text(qapp):
@@ -84,7 +84,7 @@ def test_add_zoom_indicator_takes_a_pen(qapp):
 
 def zoom_indicator_of_an_inset(plot):
     rect = plot.axisRect()
-    return rect, rect.zoomIndicator(rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), pen=QPen(RED))
+    return rect, rect.zoomIndicator(rect.addInset(QCP.AxisRatio(0.5, 0.03), QCP.AxisRatio(0.97, 0.5)), pen=QPen(RED))
 
 
 def test_zoom_indicator_returns_the_item_the_plot_owns(qapp):
@@ -198,7 +198,7 @@ def test_item_position_takes_an_axis_rect_and_a_placement(qapp):
     line = plot.addLine()
     line.start.setAxisRect(plot.axisRect())
     line.start.setType(QCPItemPosition.PositionType.ptAxisRectAbsolute)
-    line.start.setCoords(QPointF(3.0, 4.0))
+    line.start.set(QCP.Data(3.0, 4.0))
     assert line.start.coords() == QPointF(3.0, 4.0)
 
 

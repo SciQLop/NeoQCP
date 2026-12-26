@@ -50,14 +50,16 @@ QCPItemSpan::QCPItemSpan(Qt::Orientation orientation)
 {
     mPositionsSignal = true; // its range reads the edges
     const QScopedValueRollback quiet(mEdgesQuiet, true);
-    const bool vertical = mOrientation == Qt::Vertical;
-    for (QCPItemPosition* edge : { raw(lowerEdge), raw(upperEdge) })
+    if (mOrientation == Qt::Vertical)
     {
-        edge->setTypeX(vertical ? QCPItemPosition::ptPlotCoords : QCPItemPosition::ptAxisRectRatio);
-        edge->setTypeY(vertical ? QCPItemPosition::ptAxisRectRatio : QCPItemPosition::ptPlotCoords);
+        raw(lowerEdge)->set(QCP::DataXRatioY { 0, 0 });
+        raw(upperEdge)->set(QCP::DataXRatioY { 1, 1 });
     }
-    raw(lowerEdge)->setCoords(0, 0);
-    raw(upperEdge)->setCoords(1, 1);
+    else
+    {
+        raw(lowerEdge)->set(QCP::RatioXDataY { 0, 0 });
+        raw(upperEdge)->set(QCP::RatioXDataY { 1, 1 });
+    }
 
     setBrush(QBrush(QColor(0, 0, 255, 50)));
     setSelectedBrush(QBrush(QColor(0, 0, 255, 80)));
@@ -89,8 +91,8 @@ void QCPItemSpan::setRange(const QCPRange& range)
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
         const bool vertical = mOrientation == Qt::Vertical;
-        raw(lowerEdge)->setCoords(vertical ? range.lower : 0, vertical ? 0 : range.lower);
-        raw(upperEdge)->setCoords(vertical ? range.upper : 1, vertical ? 1 : range.upper);
+        raw(lowerEdge)->writeCoords(vertical ? range.lower : 0, vertical ? 0 : range.lower);
+        raw(upperEdge)->writeCoords(vertical ? range.upper : 1, vertical ? 1 : range.upper);
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemSpan::rangeChanged, range);
@@ -144,7 +146,7 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
 
     const double lowerPx = rangePixel(raw(lowerEdge));
     const double upperPx = rangePixel(raw(upperEdge));
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
 
     const double distLower = qAbs(along - lowerPx);
     if (distLower <= tolerance && insideTheBand)

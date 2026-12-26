@@ -88,14 +88,14 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setPoint1(double key, double value)
+    Ret setPoint1(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.point1.setCoords(key, value); });
+        return this->apply([&](T& i) { i.point1.set(position); });
     }
 
-    Ret setPoint2(double key, double value)
+    Ret setPoint2(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.point2.setCoords(key, value); });
+        return this->apply([&](T& i) { i.point2.set(position); });
     }
 
     Ret setSelectedPen(const QPen& pen)

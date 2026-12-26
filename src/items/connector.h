@@ -45,25 +45,27 @@ public:
       line of \a endAngle through the end. The corner where those two lines cross is its control
       point, so the curve runs from the one to the other and may well leave the start the other way
       round: the angles name lines, not directions. */
-    static QCPConnector curve(double startAngle, double endAngle);
+    static QCPConnector curve(QCP::Degrees startAngle, QCP::Degrees endAngle);
 
     /*! The two straight lines of matplotlib's `angle`: one runs along a line of \a startAngle through
       the start, the other along a line of \a endAngle through the end, and they meet in a corner
       rounded with \a radius. */
-    static QCPConnector elbow(double startAngle, double endAngle, QCP::PixelLength radius = { });
+    static QCPConnector elbow(QCP::Degrees startAngle, QCP::Degrees endAngle,
+                              QCP::PixelLength radius = { });
 
     /*! matplotlib's `arc`: a \a startArm long arm leaves the start along \a startAngle, a \a endArm
       long one leaves the end along \a endAngle, and one straight segment joins their two ends, the
       corners at those ends rounded with \a radius. It does not pass through the corner where the
       two lines cross: that is \ref elbow. A zero-length arm is no arm. */
-    static QCPConnector arms(double startAngle, QCP::PixelLength startArm, double endAngle,
-                             QCP::PixelLength endArm, QCP::PixelLength radius = { });
+    static QCPConnector arms(QCP::Degrees startAngle, QCP::PixelLength startArm,
+                             QCP::Degrees endAngle, QCP::PixelLength endArm,
+                             QCP::PixelLength radius = { });
 
     /*! matplotlib's `bar`: a straight bar runs beside the start→end line, pushed sideways from it
       by \a fraction of the start→end distance, negative pushing the other way, and both ends are
       joined to it. \a angle, when given, is the bar's own direction in degrees, absolute rather
       than relative to the start→end line: `bracket(-0.2, 180)` draws a horizontal bar. */
-    static QCPConnector bracket(double fraction, std::optional<double> angle = { });
+    static QCPConnector bracket(double fraction, std::optional<QCP::Degrees> angle = { });
 
     //! A straight line: \ref arc with a bend of zero.
     QCPConnector() = default;

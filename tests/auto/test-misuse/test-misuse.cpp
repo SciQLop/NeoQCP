@@ -451,7 +451,7 @@ void TestMisuse::setComponentFillRefusesAnUnknownColumn()
     QCPGraph* graph = plot.addGraph();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 2 });
 
-    graph->setComponentFill(5, 0.0);
+    graph->setComponentFill({ .owner = 5, .target = 0.0 });
 
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(!graph->componentFill(5));
@@ -463,8 +463,8 @@ void TestMisuse::setComponentErrorBarsRefusesBadColumns()
     QCPGraph* graph = plot.addGraph();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 2 });
 
-    graph->setComponentErrorBars(5, 0, 1);
-    graph->setComponentErrorBars(0, 1, 1);
+    graph->setComponentErrorBars({ .value = 5, .lower = 0, .upper = 1 });
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 1 });
 
     QCOMPARE(test_misuse::calls.size(), size_t(2));
     QVERIFY(!graph->componentErrorBars(5));
@@ -624,7 +624,7 @@ void TestMisuse::anInsetLeavingKeepsQuietWhenTheFallbackLayersAreGone()
 {
     QCustomPlot plot;
     const QCPAxisRectOps<QCPAxisRect> inset
-        = plot.axisRect()->addInset(QRectF(0.6, 0.1, 0.35, 0.35));
+        = plot.axisRect()->addInset(QCP::AxisRatio{0.6, 0.1}, QCP::AxisRatio{0.95, 0.44999999999999996});
     QVERIFY(inset);
     // What draws in the inset goes on its own data layer. A graph the main rect keeps, and an item
     // placed in plot coordinates, may sit on it too: leaving the inset gives them back to "main"

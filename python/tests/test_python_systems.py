@@ -1,6 +1,8 @@
 """Python coordinate systems and axis rects: a Python shear system and rect draw a graph
 through a custom mapping, report failing overrides, and free with their plot."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import contextlib
 import gc
 import sys
@@ -40,7 +42,7 @@ def _shown_plot():
 
 
 def _image(plot):
-    return plot.toPixmap(640, 480).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(640, 480))).toImage()
 
 
 def _has_red_near(image, x, y, radius=4):

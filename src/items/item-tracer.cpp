@@ -92,7 +92,7 @@
   signals.
 */
 
-/*! \fn void QCPItemTracer::sizeChanged(double size)
+/*! \fn void QCPItemTracer::sizeChanged(QCP::PixelLength size)
 
   This signal is emitted when \ref size changes, after the plot delivers its deferred
   signals.
@@ -216,13 +216,13 @@ void QCPItemTracer::setSelectedBrush(const QBrush& brush)
   Sets the size of the tracer in pixels, if the style supports setting a size (e.g. \ref tsSquare
   does, \ref tsCrosshair does not).
 */
-void QCPItemTracer::setSize(double size)
+void QCPItemTracer::setSize(QCP::PixelLength size)
 {
     const QCPEmissionScope scope;
-    if (size == mSize)
+    if (size.px == mSize)
         return;
     update();
-    mSize = size;
+    mSize = size.px;
     qcpEmit(this, mParentPlot, &QCPItemTracer::sizeChanged, this->size());
 }
 
@@ -438,7 +438,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
         }
         // The marker is one scatter symbol of the tracer's size, as the old painter drew it.
         const auto points = std::make_shared<const std::vector<QPointF>>(1, QPointF(point.x, point.y));
-        context.markers(points, QCPScatterStyle(markerShapeOf(mStyle), pen, mainBrush(), mSize));
+        context.markers(points, QCPScatterStyle(markerShapeOf(mStyle), pen, mainBrush(), QCP::PixelLength { mSize }));
         return;
     }
 

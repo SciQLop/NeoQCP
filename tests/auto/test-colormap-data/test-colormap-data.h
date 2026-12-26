@@ -19,4 +19,5 @@ private slots:
     void aWrongNumberOfCellsIsAMisuse();
     void aNegativeSizeIsEmpty();
     void theHandleHasEveryCallOfTheCells();
+    void typedCellsAndBins();
 };

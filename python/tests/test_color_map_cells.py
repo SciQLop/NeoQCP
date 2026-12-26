@@ -1,6 +1,8 @@
 """The cells of a colour map: add<QCPColorMap>() is addColorMap(), and its cells are set through data()
 (QCPColorMapData), exactly as docs/colormaps.md shows it for C++."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import math
 
 import numpy as np
@@ -8,7 +10,7 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent
 
-from NeoQCP import QCPColorGradient, QCPColorMap, QCPColorMapData, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot, MisuseWarning
+from NeoQCP import QCP, QCPColorGradient, QCPColorMap, QCPColorMapData, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot, MisuseWarning
 
 
 def run_deferred_deletes():
@@ -18,12 +20,12 @@ def run_deferred_deletes():
 def the_documented_example(plot):
     """docs/snippets/colormaps.cpp, [colormaps_cells], line for line."""
     map = plot.addColorMap()
-    map.data().setSize(200, 150)
-    map.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
+    map.data().setSize((200, 150))
+    map.data().setRange((QCPRange(-4, 4), QCPRange(-3, 3)))
     for x_index in range(200):
         for y_index in range(150):
-            x, y = map.data().cellToCoord(x_index, y_index)
-            map.data().setCell(x_index, y_index, math.sin(2 * x) * math.cos(2 * y) * math.exp(-(x * x + y * y) / 8))
+            x, y = map.data().cellToCoord(QCP.CellIndex(x_index, y_index))
+            map.data().setCell(QCP.CellIndex(x_index, y_index), math.sin(2 * x) * math.cos(2 * y) * math.exp(-(x * x + y * y) / 8))
     plot.axisRect().colorScale().setLabel("amplitude")
     map.setGradient(QCPColorGradient.gpViridis)
     map.rescaleDataRange()
@@ -38,42 +40,42 @@ def test_the_documented_example_runs_and_draws_its_cells(qapp):
     data = map.data()
     assert isinstance(data, QCPColorMapData)
     assert (data.keySize(), data.valueSize()) == (200, 150)
-    assert data.cell(100, 75) == pytest.approx(math.sin(2 * data.cellToCoord(100, 75)[0]) * math.cos(2 * data.cellToCoord(100, 75)[1])
-                                              * math.exp(-sum(c * c for c in data.cellToCoord(100, 75)) / 8))
+    assert data.cell(QCP.CellIndex(100, 75)) == pytest.approx(math.sin(2 * data.cellToCoord(QCP.CellIndex(100, 75))[0]) * math.cos(2 * data.cellToCoord(QCP.CellIndex(100, 75))[1])
+                                              * math.exp(-sum(c * c for c in data.cellToCoord(QCP.CellIndex(100, 75))) / 8))
     assert map.dataRange().lower < 0.0 < map.dataRange().upper
-    image = plot.toPixmap(300, 200).toImage()
+    image = plot.toPixmap(QCPExportOptions(size=QSize(300, 200))).toImage()
     assert len({image.pixelColor(x, 100).rgb() for x in range(40, 260, 3)}) > 10
 
 
 def test_cells_are_placed_where_the_range_puts_them(qapp):
     data = QCustomPlot().addColorMap().data()
-    data.setSize(3, 2)
-    data.setRange(QCPRange(0.0, 10.0), QCPRange(0.0, 1.0))
-    assert data.cellToCoord(0, 0) == (0.0, 0.0)
-    assert data.cellToCoord(1, 0) == (5.0, 0.0)
-    assert data.cellToCoord(2, 1) == (10.0, 1.0)
-    assert data.coordToCell(5.2, 0.1) == (1, 0)
-    data.setCell(1, 1, 7.0)
-    assert data.cell(1, 1) == 7.0
-    assert data.data(5.0, 1.0) == 7.0
+    data.setSize(QCP.GridSize(3, 2))
+    data.setRange(QCP.Extent(QCPRange(0.0, 10.0), QCPRange(0.0, 1.0)))
+    assert data.cellToCoord((0, 0)) == (0.0, 0.0)
+    assert data.cellToCoord((1, 0)) == (5.0, 0.0)
+    assert data.cellToCoord((2, 1)) == (10.0, 1.0)
+    assert data.coordToCell((5.2, 0.1)) == (1, 0)
+    data.setCell(QCP.CellIndex(1, 1), 7.0)
+    assert data.cell(QCP.CellIndex(1, 1)) == 7.0
+    assert data.data(QCP.Data(5.0, 1.0)) == 7.0
     data.recalculateDataBounds()
     assert (data.dataBounds().lower, data.dataBounds().upper) == (0.0, 7.0)
 
 
 def test_the_data_setters_and_alpha_round_trip(qapp):
     data = QCustomPlot().addColorMap().data()
-    data.setSize(2, 2)
+    data.setSize((2, 2))
     data.setKeyRange(QCPRange(1.0, 2.0))
     data.setValueRange(QCPRange(3.0, 4.0))
     assert (data.keyRange().lower, data.valueRange().upper) == (1.0, 4.0)
-    data.setData(1.0, 3.0, 5.0)
-    assert data.cell(0, 0) == 5.0
+    data.setData(QCP.Data(1.0, 3.0), 5.0)
+    assert data.cell((0, 0)) == 5.0
     data.fill(2.0)
-    assert data.cell(1, 1) == 2.0
-    data.setAlpha(0, 0, 10)
-    assert data.alpha(0, 0) == 10
+    assert data.cell(QCP.CellIndex(1, 1)) == 2.0
+    data.setAlpha(QCP.CellIndex(0, 0), 10)
+    assert data.alpha((0, 0)) == 10
     data.clear()
-    assert data.cell(1, 1) == 0.0
+    assert data.cell(QCP.CellIndex(1, 1)) == 0.0
 
 
 def test_interpolate_and_tight_boundary_round_trip(qapp):
@@ -89,14 +91,14 @@ def test_interpolation_changes_what_is_drawn(qapp):
     plot.axisRect().xAxis().setRange(0.0, 2.0)
     plot.axisRect().yAxis().setRange(0.0, 2.0)
     map = plot.addColorMap()
-    map.data().setSize(3, 3)
-    map.data().setRange(QCPRange(0.0, 2.0), QCPRange(0.0, 2.0))
-    map.data().setCell(1, 1, 4.0)
+    map.data().setSize((3, 3))
+    map.data().setRange((0.0, 2.0, 0.0, 2.0))
+    map.data().setCell((1, 1), 4.0)
     map.rescaleDataRange(True)
     map.setColorScale(None)
-    sharp = plot.toPixmap(60, 60).toImage()
+    sharp = plot.toPixmap(QCPExportOptions(size=QSize(60, 60))).toImage()
     map.setInterpolate(True)
-    assert plot.toPixmap(60, 60).toImage() != sharp
+    assert plot.toPixmap(QCPExportOptions(size=QSize(60, 60))).toImage() != sharp
 
 
 def test_the_rect_creator_takes_both_axes_or_neither(qapp):
@@ -119,8 +121,8 @@ def test_arrays_replace_the_cells_and_back(qapp):
     assert map.data() is data and data.isEmpty()
     map.rescaleDataRange()
     assert (map.dataRange().lower, map.dataRange().upper) == (1.0, 4.0)
-    data.setSize(2, 2)
-    data.setCell(1, 1, 9.0)
+    data.setSize((2, 2))
+    data.setCell(QCP.CellIndex(1, 1), 9.0)
     map.rescaleDataRange()
     assert (map.dataRange().lower, map.dataRange().upper) == (0.0, 9.0)
 
@@ -152,12 +154,12 @@ def test_a_single_centre_along_an_axis_is_accepted_with_a_warning(qapp):
 def test_an_edit_shows_in_the_export_that_follows(qapp):
     plot = QCustomPlot()
     map = plot.addColorMap()
-    map.data().setSize(3, 3)
+    map.data().setSize((3, 3))
     map.setDataRange(QCPRange(0.0, 1.0))
     plot.rescaleAxes()
-    before = plot.toPixmap(120, 120).toImage()
-    map.data().setCell(1, 1, 1.0)
-    assert plot.toPixmap(120, 120).toImage() != before
+    before = plot.toPixmap(QCPExportOptions(size=QSize(120, 120))).toImage()
+    map.data().setCell(QCP.CellIndex(1, 1), 1.0)
+    assert plot.toPixmap(QCPExportOptions(size=QSize(120, 120))).toImage() != before
 
 
 def test_the_data_cannot_be_made_in_python(qapp):

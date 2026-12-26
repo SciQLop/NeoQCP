@@ -54,7 +54,7 @@ void TestOwnership::cleanup()
 void TestOwnership::draw()
 {
     mPlot->replot();
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 QCPLegend* TestOwnership::addSecondLegend()
@@ -79,7 +79,7 @@ QCPGraph* TestOwnership::addRedGraph()
 
 bool TestOwnership::drawsRed()
 {
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
         {
@@ -160,7 +160,7 @@ void TestOwnership::deletingAPlottableFromAnotherDrawKeepsTheDeferredPainterSafe
     deleter->setData({ 4.0, 5.0 }, { 1.0, 2.0 });
     mPlot->rescaleAxes();
 
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(mPlot->plottableCount(), 1);
 }
 
@@ -498,10 +498,9 @@ void TestOwnership::layerOrderAfterMoves()
 void TestOwnership::deleteParentAnchorItem()
 {
     auto tracer = mPlot->add<QCPItemTracer>();
-    tracer->position->setCoords(1, 2);
+    tracer->position->set(QCP::Data { 1, 2 });
     auto text = mPlot->add<QCPItemText>();
-    text->position->setParentAnchor(tracer->position);
-    text->position->setCoords(10, 20); // pixels away from the tracer
+    text->position->set(tracer->position + QCP::PixelOffset { 10, 20 }); // pixels away from the tracer
     mPlot->replot();
     const QPointF before = text->position->pixelPosition();
 
@@ -731,7 +730,7 @@ void TestOwnership::deleteTracedGraph()
     auto tracer = mPlot->add<QCPItemTracer>();
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 6));
-    tracer->setSize(20);
+    tracer->setSize(QCP::PixelLength { 20 });
     tracer->follow(QCPHandle<QCPGraph>(graph));
     tracer->setKey(5);
     QVERIFY(drawsRed());
@@ -747,11 +746,11 @@ void TestOwnership::deleteTracedGraph()
 void TestOwnership::deleteColorScaleOfMap()
 {
     auto* map = mPlot->add<QCPColorMap>().get();
-    map->data()->setSize(4, 4);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 4, 4 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     for (int x = 0; x < 4; ++x)
         for (int y = 0; y < 4; ++y)
-            map->data()->setCell(x, y, x + y);
+            map->data()->setCell(QCP::CellIndex { x, y }, x + y);
     auto* scale = new QCPColorScale(mPlot);
     QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
@@ -901,7 +900,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     sendMouse(plot, QEvent::MouseMove, pos.toPoint() + QPoint(30, 20), Qt::LeftButton);
     sendMouse(plot, QEvent::MouseButtonRelease, pos.toPoint() + QPoint(30, 20), Qt::NoButton);
     plot->replot();
-    QVERIFY(!plot->toPixmap(400, 300).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 } // namespace
 
@@ -1543,7 +1542,7 @@ void TestOwnership::aSetterSurvivesASlotThatTakesTheItemOut()
     }
     {
         auto tracer = mPlot->add<QCPItemTracer>();
-        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(12); }));
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(QCP::PixelLength { 12 }); }));
     }
     {
         auto pixmap = mPlot->add<QCPItemPixmap>();

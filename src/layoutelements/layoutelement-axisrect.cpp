@@ -219,7 +219,7 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
                 }
             });
 
-    setMinimumSize(50, 50);
+    setMinimumSize(QSize(50, 50));
     setMinimumMargins(QMargins(15, 15, 15, 15));
     mAxes.insert(QCPAxis::atLeft, QList<QCPAxis*>());
     mAxes.insert(QCPAxis::atRight, QList<QCPAxis*>());
@@ -744,8 +744,8 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
                                 // axes with offset
     {
         bool invert = (type == QCPAxis::atRight) || (type == QCPAxis::atBottom);
-        newAxis->setLowerEnding(QCPLineEnding(QCPLineEnding::esHalfBar, 6, 10, !invert));
-        newAxis->setUpperEnding(QCPLineEnding(QCPLineEnding::esHalfBar, 6, 10, invert));
+        newAxis->setLowerEnding(QCPLineEnding(QCPLineEnding::esHalfBar,QCP::PixelLength { 6 },QCP::PixelLength { 10 }, !invert));
+        newAxis->setUpperEnding(QCPLineEnding(QCPLineEnding::esHalfBar,QCP::PixelLength { 6 },QCP::PixelLength { 10 }, invert));
     }
     mAxes[type].append(newAxis);
 
@@ -1532,10 +1532,10 @@ QCPTextStyle QCPAxisRect::titleStyle() const
 }
 
 /*!
-  Creates a rect drawn inside this one, as matplotlib's \c inset_axes: its data rect sits at \a
-  axisRatio of this rect's data rect, (0, 0) top left and (1, 1) bottom right, and its tick labels
-  fall outside that rect. It has its own four axes, the plot's theme and an opaque background in
-  the plot's background colour.
+  Creates a rect drawn inside this one, as matplotlib's \c inset_axes: its data rect sits from \a
+  topLeft to \a bottomRight of this rect's data rect, and its tick labels fall outside that rect.
+  It has its own four axes, the plot's theme and an opaque background in the plot's background
+  colour.
 
   It draws above everything of this rect, plottables added to this rect later included: it gets
   its own layers right above the plot's "axes" layer, and the plottables and items added to it go
@@ -1543,9 +1543,11 @@ QCPTextStyle QCPAxisRect::titleStyle() const
   plot resizes, is listed by QCustomPlot::axisRects after the grid's cells, is not a cell itself,
   and is deleted with this rect.
 
-  An empty or non-finite \a axisRatio is misuse: nothing is created and the handle is empty.
+  A non-finite corner or a bottom right not below and right of \a topLeft is misuse: nothing is
+  created and the handle is empty.
 */
-QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
+QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(QCP::AxisRatio topLeft,
+                                                   QCP::AxisRatio bottomRight)
 {
     // The inset layout is the first thing this rect's destructor frees: an inset asked for after
     // that has nowhere to go, and the answer is quiet like every other teardown refusal.
@@ -1558,9 +1560,9 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
         return { };
     QCP_CHECK_OR_RETURN(mParentPlot, "an inset needs a rect of a live plot",
                         QCPAxisRectOps<QCPAxisRect> { });
-    const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())
-        && std::isfinite(axisRatio.width()) && std::isfinite(axisRatio.height());
-    QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,
+    const bool finite = std::isfinite(topLeft.x) && std::isfinite(topLeft.y)
+        && std::isfinite(bottomRight.x) && std::isfinite(bottomRight.y);
+    QCP_CHECK_OR_RETURN(finite && bottomRight.x > topLeft.x && bottomRight.y > topLeft.y,
                         "an inset needs a ratio rect of positive, finite size",
                         QCPAxisRectOps<QCPAxisRect> { });
     const QCPEmissionScope scope;
@@ -1574,7 +1576,9 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());
     QCPLayoutInset* layout = mInsetLayout;
-    layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio);
+    layout->addElement(std::unique_ptr<QCPAxisRect>(inset),
+                       QRectF(topLeft.x, topLeft.y, bottomRight.x - topLeft.x,
+                              bottomRight.y - topLeft.y));
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }
@@ -1943,7 +1947,7 @@ double QCPAxisRect::rangeZoomFactor(Qt::Orientation orientation)
 /*!
   Sets which axis orientation may be range dragged by the user with mouse interaction.
   What orientation corresponds to which specific axis can be set with
-  \ref setRangeDragAxes(QCPAxis *horizontal, QCPAxis *vertical). By default every axis of the rect
+  \ref setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes). By default every axis of the rect
   of that orientation moves, unless it opted out with \ref QCPAxis::setRangeDraggable.
 
   To disable range dragging entirely, pass \c nullptr as \a orientations or remove \ref
@@ -1966,8 +1970,7 @@ void QCPAxisRect::setRangeDrag(Qt::Orientations orientations)
 
 /*!
   Sets which axis orientation may be zoomed by the user with the mouse wheel. What orientation
-  corresponds to which specific axis can be set with \ref setRangeZoomAxes(QCPAxis *horizontal,
-  QCPAxis *vertical). By default every axis of the rect of that orientation zooms, unless it opted
+  corresponds to which specific axis can be set with \ref setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes). By default every axis of the rect of that orientation zooms, unless it opted
   out with \ref QCPAxis::setRangeZoomable.
 
   To disable range zooming entirely, pass \c nullptr as \a orientations or remove \ref
@@ -2016,25 +2019,6 @@ bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
     return false;
 }
 
-void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
-                                   const QCPHandle<QCPAxis>& vertical)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    const auto horizontalRead = horizontal.read(nullptr, "the horizontal drag axis handle is dead");
-    if (horizontalRead.refused())
-        return;
-    const qcp::HandleRead<QCPAxis> verticalRead =
-        vertical.read(nullptr, "the vertical drag axis handle is dead");
-    if (verticalRead.refused())
-        return;
-    QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontalRead.live())
-        horz.append(horizontal);
-    if (verticalRead.live())
-        vert.append(vertical);
-    setRangeDragAxes(horz, vert);
-}
-
 /*! \overload
 
   This method allows to set up multiple axes to react to horizontal and vertical dragging. The drag
@@ -2077,32 +2061,13 @@ void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
   the QCustomPlot widget. Pass \c nullptr if no axis shall be zoomed in the respective orientation.
 
   The two axes can be zoomed with different strengths, when different factors are passed to \ref
-  setRangeZoomFactor(double horizontalFactor, double verticalFactor).
+  setRangeZoomFactor(Qt::Orientation orientation, double factor).
 
   Use the overload taking a list of axes, if multiple axes (more than one per orientation) shall
   react to zooming interactions.
 
   \see setRangeDragAxes
 */
-void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
-                                   const QCPHandle<QCPAxis>& vertical)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    const auto horizontalRead = horizontal.read(nullptr, "the horizontal zoom axis handle is dead");
-    if (horizontalRead.refused())
-        return;
-    const qcp::HandleRead<QCPAxis> verticalRead =
-        vertical.read(nullptr, "the vertical zoom axis handle is dead");
-    if (verticalRead.refused())
-        return;
-    QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontalRead.live())
-        horz.append(horizontal);
-    if (verticalRead.live())
-        vert.append(vertical);
-    setRangeZoomAxes(horz, vert);
-}
-
 /*! \overload
 
   This method allows to set up multiple axes to react to horizontal and vertical range zooming. The
@@ -2168,18 +2133,19 @@ void QCPAxisRect::resetRangeZoomAxes()
 
 /*!
   Sets how strong one rotation step of the mouse wheel zooms, when range zoom was activated with
-  \ref setRangeZoom. The two parameters \a horizontalFactor and \a verticalFactor provide a way to
-  let the horizontal axis zoom at different rates than the vertical axis. Which axis is horizontal
+  \ref setRangeZoom. The orientation parameter picks which axis orientation zooms at \a factor. Which axis is horizontal
   and which is vertical, can be set with \ref setRangeZoomAxes.
 
   When the zoom factor is greater than one, scrolling the mouse wheel backwards (towards the user)
   will zoom in (make the currently visible range smaller). For zoom factors smaller than one, the
   same scrolling direction will zoom out.
 */
-void QCPAxisRect::setRangeZoomFactor(double horizontalFactor, double verticalFactor)
+void QCPAxisRect::setRangeZoomFactor(Qt::Orientation orientation, double factor)
 {
-    mRangeZoomFactorHorz = horizontalFactor;
-    mRangeZoomFactorVert = verticalFactor;
+    if (orientation == Qt::Horizontal)
+        mRangeZoomFactorHorz = factor;
+    else
+        mRangeZoomFactorVert = factor;
 }
 
 /*! \overload
@@ -2225,7 +2191,7 @@ void QCPAxisRect::updateAxesOffset(QCPAxis::AxisType type)
             isFirstVisible = !axis->visible();
             continue;
         }
-        int offset = previous->offset();
+        int offset = int(std::lround(previous->offset().px));
         offset += previous->calculateMargin();
         if (!mAxes.value(type).contains(axis))
             continue; // the margin above removed this axis
@@ -2234,10 +2200,10 @@ void QCPAxisRect::updateAxesOffset(QCPAxis::AxisType type)
                              // invisible)
         {
             if (!isFirstVisible)
-                offset += axis->tickLengthIn();
+                offset += int(std::lround(axis->tickLengthIn().px));
             isFirstVisible = false;
         }
-        axis->setOffset(offset);
+        axis->setOffset(QCP::PixelLength { double(offset) });
         previous = axis;
     }
 }
@@ -2259,7 +2225,7 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
         // The list is the live one, taken after the walk: calculateMargin() is a virtual that may
         // have removed the outer axis, so the last entry is the outermost one still there.
         QCPAxis* const outer = axesList.last();
-        margin = outer->offset();
+        margin = int(std::lround(outer->offset().px));
         margin += outer->calculateMargin();
     }
     if (const QCPColorScale* scale = usedColorScale())
@@ -2435,7 +2401,7 @@ QPointF swipePixels(const QWheelEvent* event)
 }
 }
 
-void QCPAxisRect::panByPixels(const QPointF& delta)
+void QCPAxisRect::panByPixels(QCP::PixelOffset delta)
 {
     const QPointer<QCPAxisRect> alive(this);
     QList<QPointer<QCPAxis>> moved;
@@ -2443,20 +2409,20 @@ void QCPAxisRect::panByPixels(const QPointF& delta)
     {
         for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Horizontal)))
             moved.append(axis);
-        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.x()); });
+        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.dx); });
     }
     if (alive && mRangeDrag.testFlag(Qt::Vertical))
     {
         moved.clear();
         for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Vertical)))
             moved.append(axis);
-        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.y()); });
+        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.dy); });
     }
 }
 
-void QCPAxisRect::zoomAt(const QPointF& pos, double factor)
+void QCPAxisRect::zoomAt(QCP::Pixels pos, double factor)
 {
-    zoomAxesAt(pos, factor, factor);
+    zoomAxesAt(QPointF(pos.x, pos.y), factor, factor);
 }
 
 void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double verticalFactor)
@@ -2507,7 +2473,7 @@ void QCPAxisRect::wheelEvent(QWheelEvent* event)
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
             const QPointer<QCPAxisRect> alive(this); // a rangeChanged slot may delete this rect
-            panByPixels(pixels);
+            panByPixels(QCP::PixelOffset { pixels.x(), pixels.y() });
             if (alive)
                 mParentPlot->replot(QCustomPlot::rpQueuedReplot);
         }

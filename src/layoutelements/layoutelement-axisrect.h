@@ -236,7 +236,7 @@ struct QCPScatterOptions
 struct QCPErrorbarOptions
 {
     std::optional<QPen> pen = std::nullopt;
-    double capWidth = 6;
+    QCP::PixelLength capWidth = QCP::PixelLength { 6 };
     bool line = true;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
@@ -303,18 +303,16 @@ public:
     // setters:
     void setRangeDrag(Qt::Orientations orientations);
     void setRangeZoom(Qt::Orientations orientations);
-    void setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
     void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes);
     void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                           const QList<QCPHandle<QCPAxis>>& vertical);
-    void setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
     void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes);
     void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                           const QList<QCPHandle<QCPAxis>>& vertical);
     // Back to dragging/zooming every axis of the rect that allows it.
     void resetRangeDragAxes();
     void resetRangeZoomAxes();
-    void setRangeZoomFactor(double horizontalFactor, double verticalFactor);
+    void setRangeZoomFactor(Qt::Orientation orientation, double factor);
     void setRangeZoomFactor(double factor);
 
     // non-property methods:
@@ -485,9 +483,9 @@ public:
     void zoom(const QRectF& pixelRect);
     void zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>& affectedAxes);
     // The data follows a pointer moved by delta pixels, on the range drag axes and orientations.
-    void panByPixels(const QPointF& delta);
+    void panByPixels(QCP::PixelOffset delta);
     // Scales the range zoom axes by factor (< 1 zooms in) around the pixel pos.
-    void zoomAt(const QPointF& pos, double factor);
+    void zoomAt(QCP::Pixels pos, double factor);
     // The rect framed by four visible axes: the top and right ones follow the bottom and left
     // ones and show no tick labels. \a options takes the ticks or the grid away.
     void setFrame(QCPFrameOptions options = { });
@@ -521,10 +519,10 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPTextElement> titleElement() const;
     //! The style the title draws with; fields left unset are the themed default.
     [[nodiscard]] QCPTextStyle titleStyle() const;
-    //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data
-    //! rect ((0, 0) top left), with its own four axes, drawn above everything of this rect. It
+    //! A new rect drawn inside this one, its data rect placed from \a topLeft to \a bottomRight
+    //! of this rect's data rect, with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
-    QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
+    QCPAxisRectOps<QCPAxisRect> addInset(QCP::AxisRatio topLeft, QCP::AxisRatio bottomRight);
 
     //! Whether addInset() made this rect (it has layers of its own and is not a cell of a grid).
     [[nodiscard]] bool isInset() const { return mIsInset; }
@@ -760,6 +758,11 @@ public:
     Ret setRangeZoom(Qt::Orientations orientations)
     {
         return this->apply([&](T& p) { p.setRangeZoom(orientations); });
+    }
+
+    Ret setRangeZoomFactor(Qt::Orientation orientation, double factor)
+    {
+        return this->apply([&](T& p) { p.setRangeZoomFactor(orientation, factor); });
     }
 
     Ret setRangeZoomFactor(double factor)

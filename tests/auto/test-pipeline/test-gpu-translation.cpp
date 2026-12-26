@@ -130,7 +130,7 @@ void TestPipeline::translatedGeometryClippedToAxisRect()
 
     // toPixmap uses QPainter export path, not RHI. Verifies QPainter clipping.
     // RHI scissor clipping is hardware-enforced and inherently correct.
-    QPixmap pixmap = mPlot->toPixmap(400, 300);
+    QPixmap pixmap = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QImage img = pixmap.toImage();
     QRect axisRect = mPlot->axisRect()->rect();
 

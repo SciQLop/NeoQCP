@@ -1,6 +1,8 @@
 """Python plottables: a QCPPlottable subclass draws through QCPDrawContext and keeps its
 data in QCPGraphPlottable1D, the Python name of QCPPlottable1D<QCPGraphData>."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import contextlib
 import gc
 import sys
@@ -51,7 +53,7 @@ def _pixel(rect, key, value):
 
 
 def _image(plot):
-    return plot.toPixmap(640, 480).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(640, 480))).toImage()
 
 
 def _is_red(image, point):

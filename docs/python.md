@@ -19,9 +19,15 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 ## Names
 
 - Classes, methods and enums keep their C++ names: `QCustomPlot`, `axisRect()`, `QCPColorGradient.gpViridis`.
+- An enum value named `None` is `None_` in Python, since `None` is a keyword: `QCPIntervals.HitPart.None_`,
+  `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`, `QCPItemSpan.HitPart.None_`,
+  `QCPItemRSpan.HitPart.None_`.
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
   `QCPLineOptions` the same way.
+- A plain number goes where C++ takes a value with a unit: `axis.setPadding(5)` is `axis.setPadding(QCP.PixelLength(5))`, and
+  `item.setRotation(45)` is in degrees. Reading gives the value type, and `float(axis.padding())` the number.
+  A delay is a whole number of milliseconds, both ways: `graph.setBusyShowDelay(300)`.
 - Colours and pens go where C++ takes a `QColor` or `QBrush`: a `QColor` is accepted for a brush.
 - PySide's `from __feature__ import snake_case, true_property` is opt-in, as for any PySide6 class. With it,
   `plot.axis_rect().x_axis()` works and `Q_PROPERTY` values read and write as attributes. Without it, the C++ spelling
@@ -183,9 +189,9 @@ A map can also be filled cell by cell, as in C++:
 
 ```python
 cmap = plot.addColorMap()
-cmap.data().setSize(200, 150)
-cmap.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
-cmap.data().setCell(10, 20, 0.5)
+cmap.data().setSize((200, 150))
+cmap.data().setRange((QCPRange(-4, 4), QCPRange(-3, 3)))
+cmap.data().setCell(QCP.CellIndex(10, 20), 0.5)
 ```
 
 ## Your own items and plottables

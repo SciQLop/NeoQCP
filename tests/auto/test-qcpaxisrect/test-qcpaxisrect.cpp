@@ -260,7 +260,7 @@ namespace
 {
 QImage exported(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // The ink box of the dark pixels in rows [top, bottom) of image, over the data rect's columns only
@@ -525,8 +525,8 @@ void TestQCPAxisRect::axesChainTheirSetters()
   QVERIFY(!ar->axis(QCPAxis::atTop)->subTicks());
   QVERIFY(!ar->axis(QCPAxis::atTop)->tickLabels());
 
-  ar->xAxis().setTickLabelRotation(45);
-  QCOMPARE(ar->xAxis()->tickLabelRotation(), 45.0);
+  ar->xAxis().setTickLabelRotation(QCP::Degrees { 45 });
+  QCOMPARE(ar->xAxis()->tickLabelRotation().degrees, 45.0);
 
   ar->xAxis().setUpperEnding(QCPLineEnding::esSpikeArrow);
   QCOMPARE(ar->xAxis()->upperEnding().style(), QCPLineEnding::esSpikeArrow);
@@ -700,7 +700,8 @@ void TestQCPAxisRect::anInsetSitsInTheParentsAxisRatio()
     plot.resize(400, 300);
     QCPAxisRect* parent = plot.axisRect().get();
     const QRectF ratio(0.5, 0.03, 0.47, 0.47);
-    auto inset = parent->addInset(ratio);
+    auto inset = parent->addInset(QCP::AxisRatio { ratio.x(), ratio.y() },
+                                  QCP::AxisRatio { ratio.right(), ratio.bottom() });
     QVERIFY(inset);
     QCOMPARE(inset->axes().size(), 4);
     plot.replot(QCustomPlot::rpImmediateRefresh);
@@ -716,7 +717,8 @@ void TestQCPAxisRect::anInsetFollowsItsParent()
     plot.setAxisRectGrid(1, 2);
     QCPAxisRect* parent = plot.axisRect(0, 0).get();
     const QRectF ratio(0.1, 0.1, 0.5, 0.5);
-    auto inset = parent->addInset(ratio);
+    auto inset = parent->addInset(QCP::AxisRatio { ratio.x(), ratio.y() },
+                                  QCP::AxisRatio { ratio.right(), ratio.bottom() });
     plot.replot(QCustomPlot::rpImmediateRefresh);
     plot.resize(600, 500);
     plot.replot(QCustomPlot::rpImmediateRefresh);
@@ -734,7 +736,7 @@ void TestQCPAxisRect::anInsetDiesWithItsParent()
     QCustomPlot plot;
     plot.resize(400, 300);
     plot.setAxisRectGrid(2, 1);
-    auto inset = plot.axisRect(1, 0)->addInset(QRectF(0.2, 0.2, 0.5, 0.5));
+    auto inset = plot.axisRect(1, 0)->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.7, 0.7});
     auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QVERIFY(graph);
     plot.setAxisRectGrid(1, 1);
@@ -742,7 +744,7 @@ void TestQCPAxisRect::anInsetDiesWithItsParent()
     QVERIFY2(!inset, "the inset goes with its parent");
     QVERIFY2(!graph, "and so does its plottable");
     QCOMPARE(plot.axisRectCount(), 1);
-    QVERIFY(!plot.toPixmap(400, 300).isNull());
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 void TestQCPAxisRect::anInsetTakesTheMouseFirst()
@@ -750,7 +752,7 @@ void TestQCPAxisRect::anInsetTakesTheMouseFirst()
     mPlot->resize(400, 300);
     mPlot->setInteractions(QCP::iRangeDrag);
     QCPAxisRect* parent = mPlot->axisRect().get();
-    auto inset = parent->addInset(QRectF(0.4, 0.1, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.4, 0.1}, QCP::AxisRatio{0.9, 0.6});
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     const QCPRange parentX = parent->xAxis()->range();
     const QCPRange insetX = inset->xAxis()->range();
@@ -768,12 +770,12 @@ void TestQCPAxisRect::anInsetDrawsAboveItsParent()
     QCustomPlot plot;
     plot.resize(400, 300);
     QCPAxisRect* parent = plot.axisRect().get();
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     parent->xAxis()->setRange(0, 1);
     parent->yAxis()->setRange(0, 1);
     parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                  { .pen = QPen(Qt::red, 9) });
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect inside = inset->rect().adjusted(3, 3, -3, -3);
     int red = 0;
     for (int y = inside.top(); y <= inside.bottom(); ++y)
@@ -797,7 +799,7 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
         plot.setAxisRectGrid(2, 1);
         plot.axisRect(0, 0)->setTitle(QStringLiteral("top"));
         plot.axisRect(1, 0)->setTitle(QStringLiteral("bottom"));
-        return plot.axisRect(1, 0)->addInset(QRectF(0.5, 0.1, 0.4, 0.5));
+        return plot.axisRect(1, 0)->addInset(QCP::AxisRatio{0.5, 0.1}, QCP::AxisRatio{0.9, 0.6});
     };
     QCustomPlot shownPlot;
     auto shownInset = build(shownPlot);
@@ -805,14 +807,14 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
     shownPlot.replot(QCustomPlot::rpImmediateRefresh);
     QCustomPlot hiddenPlot;
     auto hiddenInset = build(hiddenPlot);
-    QVERIFY(!hiddenPlot.toPixmap(400, 300).isNull());
+    QVERIFY(!hiddenPlot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(hiddenInset->rect(), shownInset->rect());
     QCOMPARE(hiddenPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 
     QCustomPlot pdfPlot;
     auto pdfInset = build(pdfPlot);
     QTemporaryDir dir;
-    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")), 400, 300));
+    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
     QCOMPARE(pdfInset->rect(), shownInset->rect());
     QCOMPARE(pdfPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 }
@@ -850,7 +852,7 @@ void TestQCPAxisRect::gridTitlesPicture()
         }
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("grid-titles.png"), &why),
@@ -884,7 +886,7 @@ void TestQCPAxisRect::insetZoomPicture()
     parent->xAxis()->setRange(0, 20);
     parent->yAxis()->setRange(-1.6, 1.6);
 
-    auto inset = parent->addInset(QRectF(0.55, 0.06, 0.42, 0.42));
+    auto inset = parent->addInset(QCP::AxisRatio{0.55, 0.06}, QCP::AxisRatio{0.97, 0.48});
     for (auto axis : inset->axes())
     {
         axis->setTickLabelFont(font);
@@ -895,7 +897,7 @@ void TestQCPAxisRect::insetZoomPicture()
     inset->yAxis()->setRange(-1.6, 1.6);
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("inset-zoom-single-rect.png"), &why),
@@ -913,7 +915,7 @@ void TestQCPAxisRect::anInsetGridShowsOnTheGpu()
     QCPAxisRect* parent = plot.axisRect().get();
     parent->xAxis()->setRange(0, 3);
     parent->yAxis()->setRange(0, 3);
-    auto inset = parent->addInset(QRectF(0.3, 0.15, 0.6, 0.6));
+    auto inset = parent->addInset(QCP::AxisRatio{0.3, 0.15}, QCP::AxisRatio{0.8999999999999999, 0.75});
     inset->xAxis()->setRange(0, 3);
     inset->yAxis()->setRange(0, 3);
     inset->xAxis()->grid()->setPen(QPen(Qt::blue));
@@ -961,7 +963,7 @@ void TestQCPAxisRect::aLegendKeepsItsPixelsOverAnInset()
     // The inset's own graph must not add a legend row: its red icon would be red legend pixels.
     plot.setAutoAddPlottableToLegend(false);
 
-    auto inset = parent->addInset(QRectF(0.5, 0.03, 0.47, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.53});
     inset->xAxis()->setRange(0, 1);
     inset->yAxis()->setRange(0, 1);
     inset->setTitle(QStringLiteral("zoom"));
@@ -1024,7 +1026,7 @@ void TestQCPAxisRect::anInsetDrawsAboveItsParentOnTheGpu()
     QCPAxisRect* parent = plot.axisRect().get();
     parent->xAxis()->setRange(0, 1);
     parent->yAxis()->setRange(0, 1);
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                  { .pen = QPen(Qt::red, 9) });
     plot.replot(QCustomPlot::rpImmediateRefresh);
@@ -1045,14 +1047,14 @@ void TestQCPAxisRect::theNewestInsetIsOnTop()
     QCustomPlot plot;
     plot.resize(400, 300);
     QCPAxisRect* parent = plot.axisRect().get();
-    auto older = parent->addInset(QRectF(0.1, 0.1, 0.6, 0.6));
-    auto newer = parent->addInset(QRectF(0.3, 0.3, 0.6, 0.6));
-    auto nested = older->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
+    auto older = parent->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.7, 0.7});
+    auto newer = parent->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.8999999999999999, 0.8999999999999999});
+    auto nested = older->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.35, 0.35});
     older->setBackground(QBrush(Qt::red));
     newer->setBackground(QBrush(Qt::green));
     nested->setBackground(QBrush(Qt::blue));
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     const QRect overlap = older->rect().intersected(newer->rect());
     QVERIFY2(!overlap.isEmpty(), "the two insets overlap");
@@ -1074,13 +1076,13 @@ void TestQCPAxisRect::aSecondNestedInsetIsOnTop()
     // the newer one draws above the older instead of under it.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto container = plot.axisRect()->addInset(QRectF(0.05, 0.05, 0.9, 0.9));
-    auto first = container->addInset(QRectF(0.1, 0.1, 0.6, 0.6));
-    auto second = container->addInset(QRectF(0.35, 0.35, 0.6, 0.6));
+    auto container = plot.axisRect()->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.9500000000000001});
+    auto first = container->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.7, 0.7});
+    auto second = container->addInset(QCP::AxisRatio{0.35, 0.35}, QCP::AxisRatio{0.95, 0.95});
     first->setBackground(QBrush(Qt::red));
     second->setBackground(QBrush(Qt::green));
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     const QRect overlap = first->rect().intersected(second->rect());
     QVERIFY2(!overlap.isEmpty(), "the two nested insets overlap");
@@ -1101,7 +1103,7 @@ void TestQCPAxisRect::aPlottableMovedOntoAnInsetIsDrawn()
     QCPAxisRect* parent = plot.axisRect().get();
     parent->xAxis()->setRange(0, 1);
     parent->yAxis()->setRange(0, 1);
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     inset->xAxis()->setRange(0, 1);
     inset->yAxis()->setRange(0, 1);
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
@@ -1109,13 +1111,13 @@ void TestQCPAxisRect::aPlottableMovedOntoAnInsetIsDrawn()
 
     qcp::ops::setAxisRect(*graph, inset);
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed) > 0,
              "a plottable moved onto an inset is drawn in it");
 
     qcp::ops::setAxisRect(*graph, QCPHandle<QCPAxisRect>(parent));
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
     QCOMPARE(graph->layer(), plot.layer(QStringLiteral("main")).get());
 }
@@ -1128,27 +1130,27 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     QCustomPlot plot;
     plot.resize(400, 300);
     QCPAxisRect* parent = plot.axisRect().get();
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     auto item = plot.add<QCPItemRect>();
     for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
     }
-    item->topLeft->setCoords(0.2, 0.2);
-    item->bottomRight->setCoords(0.8, 0.8);
+    item->topLeft->set(QCP::AxisRatio { 0.2, 0.2 });
+    item->bottomRight->set(QCP::AxisRatio { 0.8, 0.8 });
     item->setBrush(QBrush(Qt::red));
     item->setPen(QPen(Qt::NoPen));
 
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed) > 100,
              "an item placed on an inset is drawn in it");
 
     for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed), 0);
     QCOMPARE(item->layer(), plot.layer(QStringLiteral("annotations")).get());
 }
@@ -1161,8 +1163,8 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderTwoInsets()
     QCustomPlot* plot = new QCustomPlot;
     plot->resize(400, 300);
     const QCPHandle<QCPAxisRect> rect = plot->axisRect();
-    const QCPHandle<QCPAxisRect> first = rect->addInset(QRectF(0.05, 0.05, 0.4, 0.4));
-    const QCPHandle<QCPAxisRect> second = rect->addInset(QRectF(0.55, 0.05, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> first = rect->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.45, 0.45});
+    const QCPHandle<QCPAxisRect> second = rect->addInset(QCP::AxisRatio{0.55, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.45});
     const QCPHandle<QCPGraph> graph
         = second->add<QCPGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QVERIFY(rect && first && second && graph);
@@ -1226,7 +1228,7 @@ void TestQCPAxisRect::aRemovedInsetHandsItsLayerBack()
     QCustomPlot plot;
     plot.resize(400, 300);
     QCPAxisRect* parent = plot.axisRect().get();
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     const QCPHandle<QCPGraph> graph
         = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QCPLayer* insetData = plot.layer(QStringLiteral("inset 1 data")).get();
@@ -1247,7 +1249,7 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderARect()
     // touch the plot afterwards.
     QCustomPlot* plot = new QCustomPlot;
     plot->resize(400, 300);
-    const QCPHandle<QCPAxisRect> inset = plot->axisRect()->addInset(QRectF(0.2, 0.2, 0.5, 0.5));
+    const QCPHandle<QCPAxisRect> inset = plot->axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.7, 0.7});
     const QCPHandle<QCPGraph> graph
         = inset->add<QCPGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QVERIFY(inset && graph);
@@ -1275,7 +1277,7 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
     {
         QCustomPlot plot;
         plot.resize(400, 300);
-        const QCPHandle<QCPAxisRect> inset = plot.axisRect()->addInset(QRectF(0.2, 0.2, 0.5, 0.5));
+        const QCPHandle<QCPAxisRect> inset = plot.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.7, 0.7});
         const QCPHandle<QCPGraph> graph
             = inset->add<QCPGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
         QVERIFY(inset && graph);
@@ -1291,7 +1293,7 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
     {
         QCustomPlot plot;
         plot.resize(400, 300);
-        const QCPHandle<QCPAxisRect> inset = plot.axisRect()->addInset(QRectF(0.2, 0.2, 0.5, 0.5));
+        const QCPHandle<QCPAxisRect> inset = plot.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.7, 0.7});
         const QCPHandle<QCPGraph> graph
             = inset->add<QCPGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
         QVERIFY(inset && graph);
@@ -1323,7 +1325,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     QCPAxisRect* parent = plot.axisRect().get();
     parent->xAxis()->setRange(0, 1);
     parent->yAxis()->setRange(0, 1);
-    auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     inset->xAxis()->setRange(0, 1);
     inset->yAxis()->setRange(0, 1);
     QVERIFY(plot.addLayer(QStringLiteral("mine"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")).get()),
@@ -1336,7 +1338,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
 
     auto item = plot.add<QCPItemRect>();
@@ -1347,8 +1349,8 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
         position->setAxisRect(inset);
         QCOMPARE(item->layer(), mine);
     }
-    item->topLeft->setCoords(0.2, 0.2);
-    item->bottomRight->setCoords(0.8, 0.8);
+    item->topLeft->set(QCP::AxisRatio { 0.2, 0.2 });
+    item->bottomRight->set(QCP::AxisRatio { 0.8, 0.8 });
     item->setBrush(QBrush(Qt::blue));
     item->setPen(QPen(Qt::NoPen));
     for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
@@ -1363,7 +1365,7 @@ void TestQCPAxisRect::aClearedPixmapLetsTheThemeBack()
     // brush. A pixmap really set is a choice, and a later background leaves it alone.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     inset->setBackground(QPixmap());
     QVERIFY2(!inset->backgroundSetByUser(), "clearing the pixmap does not choose a background");
     plot.setBackground(QBrush(QColor(255, 255, 0)));
@@ -1381,12 +1383,12 @@ void TestQCPAxisRect::thePlotBackgroundReachesAnInset()
     // An inset that follows the theme follows a later setBackground() too.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     plot.setBackground(QBrush(QColor(255, 255, 0)));
     QCOMPARE(inset->backgroundBrush().color(), QColor(255, 255, 0));
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QColor inside = image.pixelColor(inset->rect().center());
     QVERIFY2(inside.red() > 200 && inside.green() > 200 && inside.blue() < 80,
              qPrintable(QStringLiteral("the inset follows the plot's background, found %1,%2,%3")
@@ -1401,8 +1403,8 @@ void TestQCPAxisRect::aUserBackgroundSurvivesTheTheme()
     // The theme colours an inset that never chose a background; one that did keeps it.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto plain = plot.axisRect()->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
-    auto chosen = plot.axisRect()->addInset(QRectF(0.5, 0.5, 0.3, 0.3));
+    auto plain = plot.axisRect()->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.35, 0.35});
+    auto chosen = plot.axisRect()->addInset(QCP::AxisRatio{0.5, 0.5}, QCP::AxisRatio{0.8, 0.8});
     chosen->setBackground(QBrush(QColor(0, 200, 0)));
     const auto theme = QCPTheme::dark(&plot);
     plot.setTheme(theme);
@@ -1417,8 +1419,8 @@ void TestQCPAxisRect::anInsetsTitleAndScaleGoOnItsAxesLayer()
     // parent inset's opaque background.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.1, 0.1, 0.5, 0.5));
-    auto nested = inset->addInset(QRectF(0.3, 0.3, 0.6, 0.6));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.6, 0.6});
+    auto nested = inset->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.8999999999999999, 0.8999999999999999});
     nested->axis(QCPAxis::atTop)->setLabelColor(QColor(Qt::magenta));
     nested->setTitle(QStringLiteral("nested"));
     nested->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
@@ -1427,7 +1429,7 @@ void TestQCPAxisRect::anInsetsTitleAndScaleGoOnItsAxesLayer()
 
     QCOMPARE(nested->colorScale()->layer(), nested->xAxis()->layer());
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect band(nested->rect().left(), nested->rect().top() - 22, nested->rect().width(), 22);
     const int title = countColour(image, band.intersected(image.rect()),
                                   [](const QColor& c)
@@ -1441,8 +1443,8 @@ void TestQCPAxisRect::anInsetLayerNamesAreStable()
     // A layer name counts the plot's insets instead of naming where the rect landed in memory.
     QCustomPlot first;
     first.resize(400, 300);
-    auto older = first.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3));
-    QVERIFY(first.axisRect()->addInset(QRectF(0.2, 0.2, 0.3, 0.3)));
+    auto older = first.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4});
+    QVERIFY(first.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.5, 0.5}));
     const QStringList expected { QStringLiteral("inset 1 back"), QStringLiteral("inset 1 data"),
                                  QStringLiteral("inset 1 axes"), QStringLiteral("inset 2 back"),
                                  QStringLiteral("inset 2 data"), QStringLiteral("inset 2 axes") };
@@ -1450,7 +1452,7 @@ void TestQCPAxisRect::anInsetLayerNamesAreStable()
 
     QCustomPlot second;
     second.resize(400, 300);
-    QVERIFY(second.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3)));
+    QVERIFY(second.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4}));
     QCOMPARE(insetLayerNames(second), expected.mid(0, 3));
 
     older.remove();
@@ -1464,13 +1466,15 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
     plot.resize(400, 300);
     const int before = plot.axisRects().size();
     const auto previous = qcp::setMisuseHandler(recordMisuse);
-    const QList<QRectF> bad { QRectF(0, 0, 0, 0.5), QRectF(0, 0, -0.2, 0.5),
-                              QRectF(0, 0, 0.5, -1), QRectF(qQNaN(), 0, 0.5, 0.5),
-                              QRectF(0, 0, 0.5, qInf()) };
-    for (const QRectF& ratio : bad)
+    const QList<std::pair<QCP::AxisRatio, QCP::AxisRatio>> bad {
+        { { 0, 0 }, { 0, 0.5 } },       { { 0, 0 }, { -0.2, 0.5 } },
+        { { 0, 0 }, { 0.5, -1 } },      { { qQNaN(), 0 }, { 0.5, 0.5 } },
+        { { 0, 0 }, { 0.5, qInf() } },
+    };
+    for (const auto& [topLeft, bottomRight] : bad)
     {
         gMisuses = 0;
-        const auto inset = plot.axisRect()->addInset(ratio);
+        const auto inset = plot.axisRect()->addInset(topLeft, bottomRight);
         QVERIFY2(!inset, "a ratio rect of no positive, finite size makes no inset");
         QCOMPARE(gMisuses, 1);
     }
@@ -1480,7 +1484,7 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
     // the report round 13 lost. Only the rect or the plot being destroyed answers quietly.
     QCPAxisRect plotless(nullptr, false);
     gMisuses = 0;
-    QVERIFY2(!plotless.addInset(QRectF(0.1, 0.1, 0.2, 0.2)),
+    QVERIFY2(!plotless.addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.3, 0.3}),
              "an inset needs a rect of a live plot");
     QCOMPARE(gMisuses, 1);
 
@@ -1500,7 +1504,7 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
         if (!live || live->isBeingDestroyed())
             return;
         gMisuses = 0;
-        refused = !live->addInset(QRectF(0.1, 0.1, 0.2, 0.2));
+        refused = !live->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.3, 0.3});
         reported = gMisuses;
     };
     QObject::connect(first->xAxis(), &QObject::destroyed, &collector, askALiveRect);
@@ -1521,7 +1525,7 @@ void TestQCPAxisRect::aBrokenInsetLayerLeavesNothingBehind()
     QVERIFY(plot.addLayer(QStringLiteral("inset 1 data")));
     const auto previous = qcp::setMisuseHandler(recordMisuse);
     gMisuses = 0;
-    const auto inset = plot.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3));
+    const auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4});
     qcp::setMisuseHandler(previous);
     QVERIFY2(!inset, "the inset is not made when its layers cannot be");
     QCOMPARE(gMisuses, 1);
@@ -1556,11 +1560,11 @@ void TestQCPAxisRect::lineWithNoPenDrawsMarkersOnly()
   const QCPHandle<QCPGraph> markers =
       ar->line(std::vector<double> { 0, 1 }, std::vector<int> { 0, 1 },
                { .pen = QPen(Qt::NoPen),
-                 .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 5) });
+                 .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }) });
   QVERIFY(markers);
   QCOMPARE(markers->pen().style(), Qt::NoPen);
   QCOMPARE(markers->scatterStyle().shape(), QCPScatterStyle::ssDisc);
-  QCOMPARE(markers->scatterStyle().size(), 5.0);
+  QCOMPARE(markers->scatterStyle().size().px, 5.0);
   QVERIFY(markers->name().isEmpty());
 }
 
@@ -1573,7 +1577,7 @@ void TestQCPAxisRect::textTakesAPositionAndAStyle()
   style.pen = QPen(Qt::darkBlue);
   style.brush = QBrush(QColor(255, 255, 255, 200));
   style.alignment = Qt::AlignRight | Qt::AlignBottom;
-  style.rotationDegrees = 12.0;
+  style.rotation = QCP::Degrees { 12.0 };
   style.padding = QMarginsF(4, 5, 6, 7);
 
   const QCPHandle<QCPItemText> label =
@@ -1585,7 +1589,7 @@ void TestQCPAxisRect::textTakesAPositionAndAStyle()
   QCOMPARE(label->pen(), style.pen);
   QCOMPARE(label->brush(), style.brush);
   QCOMPARE(label->positionAlignment(), style.alignment);
-  QCOMPARE(label->rotation(), style.rotationDegrees);
+  QCOMPARE(label->rotation(), style.rotation);
   QCOMPARE(label->padding(), QMargins(4, 5, 6, 7));
 
   // The position keeps the space it was given: a ratio of the rect, not the plot's axes.
@@ -1784,22 +1788,22 @@ void TestQCPAxisRect::multiAxisMargins()
   mPlot->replot();
   int leftMarginTwoAxes = ar->margins().left();
   int bottomMarginTwoAxes = ar->margins().bottom();
-  QCOMPARE(leftMarginOneAxis*2+ar->axis(QCPAxis::atLeft, 1)->tickLengthIn(), leftMarginTwoAxes);
-  QCOMPARE(bottomMarginOneAxis*2+ar->axis(QCPAxis::atBottom, 1)->tickLengthIn(), bottomMarginTwoAxes);
+  QCOMPARE(leftMarginOneAxis*2+ar->axis(QCPAxis::atLeft, 1)->tickLengthIn().px, leftMarginTwoAxes);
+  QCOMPARE(bottomMarginOneAxis*2+ar->axis(QCPAxis::atBottom, 1)->tickLengthIn().px, bottomMarginTwoAxes);
   
   // test increasing margin when offset is added to first axis:
-  int secondAxisOffsetBefore = ar->axis(QCPAxis::atLeft, 1)->offset();
-  ar->axis(QCPAxis::atLeft, 0)->setOffset(5);
+  int secondAxisOffsetBefore = int(ar->axis(QCPAxis::atLeft, 1)->offset().px);
+  ar->axis(QCPAxis::atLeft, 0)->setOffset(QCP::PixelLength { 5 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+5, ar->margins().left());
-  QCOMPARE(secondAxisOffsetBefore+5, ar->axis(QCPAxis::atLeft, 1)->offset());
+  QCOMPARE(secondAxisOffsetBefore+5, ar->axis(QCPAxis::atLeft, 1)->offset().px);
   
   // test increasing margin when padding is added to either axis:
-  ar->axis(QCPAxis::atLeft, 0)->setOffset(0);
-  ar->axis(QCPAxis::atLeft, 0)->setPadding(10);
+  ar->axis(QCPAxis::atLeft, 0)->setOffset(QCP::PixelLength { 0 });
+  ar->axis(QCPAxis::atLeft, 0)->setPadding(QCP::PixelLength { 10 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+5, ar->margins().left()); // +5 because padding is 5 by default and thus included in leftMarginTwoAxes already
-  ar->axis(QCPAxis::atLeft, 1)->setPadding(10);
+  ar->axis(QCPAxis::atLeft, 1)->setPadding(QCP::PixelLength { 10 });
   mPlot->replot();
   QCOMPARE(leftMarginTwoAxes+10, ar->margins().left()); // +10 because padding is 5 by default and thus included in leftMarginTwoAxes already
 }
@@ -1918,7 +1922,7 @@ void TestQCPAxisRect::axisRemovalConsequencesToItems()
   
   gMisuses = 0;
   const auto previousHandler = qcp::setMisuseHandler(countMisuse);
-  item->start->setPixelPosition(QPointF(1, 2));
+  item->start->setPixelPosition(QCP::Pixels { 1, 2 });
   qcp::setMisuseHandler(previousHandler);
   QCOMPARE(gMisuses, 1); // one report for the position, not one per slot
   
@@ -2095,7 +2099,7 @@ void TestQCPAxisRect::axisLabelRedrawnForExports()
   mPlot->xAxis->setLabel("time");
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
   const int draws = renderer.draws;
-  QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+  QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
   QVERIFY(renderer.draws > draws);
   mPlot->xAxis->setLabelRenderer(nullptr);
 }
@@ -2170,14 +2174,14 @@ void TestQCPAxisRect::logAxisMarginIsRightOnTheFirstFrame()
   plot.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
   plot.yAxis->setScale(QCPScale::log());
   plot.yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-  plot.yAxis->setNumberFormat("eb");
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   plot.yAxis->setNumberPrecision(0);
   plot.yAxis->setTickLabelFont(QFont("sans", 30)); // makes the "1·" prefix hard to miss
   plot.yAxis->setRange(1e-3, 1e8);
   plot.replot();
   const int firstFrame = plot.axisRect()->left();
-  plot.yAxis->setNumberFormat("ebc"); // measured again, now after a draw
-  plot.yAxis->setNumberFormat("eb");
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, true }); // measured again, now after a draw
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   plot.replot();
   QCOMPARE(firstFrame, plot.axisRect()->left());
 }
@@ -2321,7 +2325,7 @@ void TestQCPAxisRect::explicitListWinsWhole()
   const QPointF centre = rectCentre(mPlot);
 
   mPlot->xAxis->setRangeDraggable(false);
-  ar->setRangeDragAxes(mPlot->xAxis, nullptr);
+  ar->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis });
   const QCPRange xStart = mPlot->xAxis->range();
   const QCPRange yStart = mPlot->yAxis->range();
   const QCPRange y2Start = mPlot->yAxis2->range();
@@ -2343,7 +2347,7 @@ void TestQCPAxisRect::resetRestoresTheDefault()
   const QPointF centre = rectCentre(mPlot);
 
   mPlot->xAxis->setRangeDraggable(false);
-  ar->setRangeDragAxes(mPlot->xAxis, nullptr);
+  ar->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis });
   ar->resetRangeDragAxes();
 
   const QCPRange xStart = mPlot->xAxis->range();
@@ -2383,7 +2387,7 @@ void TestQCPAxisRect::draggingOnlyTheLinkedAxisMovesTheSource()
   mPlot->replot();
   mPlot->xAxis2->linkTo(mPlot->xAxis, [](double v) { return 2.0 * v; },
                         [](double v) { return v / 2.0; });
-  mPlot->axisRect()->setRangeDragAxes(mPlot->xAxis2, nullptr);
+  mPlot->axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis2 });
 
   const QPointF centre = rectCentre(mPlot);
   const QCPRange start = mPlot->xAxis->range();
@@ -2529,7 +2533,7 @@ void TestQCPAxisRect::aDragOnALinkedAxisMovesItsSourceBySourcePixels()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    linkedRect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const double sourceWidth = mPlot->axisRect()->rect().width();
@@ -2566,7 +2570,7 @@ void TestQCPAxisRect::aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeZoomAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    linkedRect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const QRect linkedArea = linkedRect->rect();
@@ -2597,7 +2601,7 @@ void TestQCPAxisRect::aLinkedScaledAxisDragMovesItsSourceLinearly()
     linked->linkTo(mPlot->xAxis, [](double v) { return v; }, [](double v) { return v; });
     mPlot->xAxis->setRange(1, 10);
     linked->setScale(QCPScale::log());
-    mPlot->axisRect()->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    mPlot->axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const QPointF centre = rectCentre(mPlot);
@@ -2865,7 +2869,7 @@ void TestQCPAxisRect::spectrogramSingleRect()
     QVERIFY2(waitUntilIdle(plot), "the colour map did not finish its first picture in 10 s");
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
@@ -2903,7 +2907,7 @@ void TestQCPAxisRect::sharedXTargetPicture()
 
     plot.replot();
     const QImage image
-        = plot.toPixmap(640, 480).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("shared-x-target.png"), &why),
@@ -2946,7 +2950,7 @@ void TestQCPAxisRect::symlogTargetPicture()
 
     plot.replot();
     const QImage image
-        = plot.toPixmap(640, 720).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(640, 720) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("symlog-target.png"), &why),
@@ -2992,7 +2996,7 @@ void TestQCPAxisRect::spectrogramTargetPicture()
              "the colour bar spans the top row only");
 
     const QImage image
-        = plot.toPixmap(720, 560).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(720, 560) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("spectrogram-target.png"), &why),
@@ -3057,7 +3061,7 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     // A rect owns what is drawn in it: an inset takes the graph on its axes and the item bound to it.
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     auto item = plot.add<QCPItemRect>();
     for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
@@ -3304,7 +3308,7 @@ void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
 
     const auto styled = ar->add<QCPGraph>(left, bottom)
                             .setLineStyle(QCPGraph::lsStepLeft)
-                            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 4));
+                            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 4 }));
     QCOMPARE(styled->lineStyle(), QCPGraph::lsStepLeft);
     QCOMPARE(styled->scatterStyle().shape(), QCPScatterStyle::ssCross);
 }
@@ -3314,11 +3318,11 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
     const auto lower = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 1, 1 })
                            .setName(QStringLiteral("lower"))
                            .setAntialiased(false)
-                           .setStackingGap(1);
+                           .setStackingGap(QCP::PixelLength { 1 });
     auto upper = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 2, 2 })
                            .setName(QStringLiteral("upper"))
                            .setAntialiased(false)
-                           .setStackingGap(1);
+                           .setStackingGap(QCP::PixelLength { 1 });
     QVERIFY(lower);
     QVERIFY(upper);
     QVERIFY2(!lower->antialiased(), "a bar chains its antialiasing off");
@@ -3447,7 +3451,7 @@ void TestQCPAxisRect::aJoinedRectKeepsItsTitleAndScaleOffTheCurrentLayer()
 void TestQCPAxisRect::aReturningInsetPutsItsTitleBackOnItsOwnAxesLayer()
 {
   QCustomPlot plot;
-  const auto inset = plot.axisRect()->addInset(QRectF(0.6, 0.1, 0.35, 0.35));
+  const auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.6, 0.1}, QCP::AxisRatio{0.95, 0.44999999999999996});
   QVERIFY(inset);
   inset->setTitle(QStringLiteral("Inset"));
   QVERIFY(inset->titleElement()->layer());

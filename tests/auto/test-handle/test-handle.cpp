@@ -1532,7 +1532,7 @@ void TestHandle::itemPositionsAndAnchorsArePartHandles()
     QCOMPARE(start->keyAxis().get(), plot.xAxis.get());
     QVERIFY(!start.parentAnchor());
 
-    start.setCoords(1.0, 2.0).setCoords(QPointF(3.0, 4.0));
+    start.set(QCP::Data { 1.0, 2.0 }).set(QCP::Data { 3.0, 4.0 });
     QCOMPARE(start.key(), 3.0);
     QCOMPARE(start.value(), 4.0);
     QCOMPARE(line->start->key(), 3.0);
@@ -1573,7 +1573,7 @@ void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
     QCOMPARE(test_misuse::calls[0].what,
              std::string("access through a part handle whose owner was deleted"));
 
-    start.setCoords(1.0, 2.0);
+    start.set(QCP::Data { 1.0, 2.0 });
     QCOMPARE(test_misuse::calls.size(), size_t(2));
     QVERIFY2(test_misuse::calls[1].where.find("setCoords") != std::string::npos,
              test_misuse::calls[1].where.c_str());
@@ -1720,7 +1720,7 @@ void TestHandle::theColourMapDataIsAPartHandle()
 {
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) }));
     static_assert(std::is_same_v<decltype(map->data()), QCPColorMapDataOps>);
     static_assert(
         std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>, QCPColorMapDataOps>);
@@ -1732,17 +1732,17 @@ void TestHandle::theColourMapDataIsAPartHandle()
     QCOMPARE(cells.valueSize(), 3);
     QCOMPARE(cells.keyRange(), QCPRange(0, 1));
     QCOMPARE(cells.valueRange(), QCPRange(0, 2));
-    cells.setCell(0, 0, 1.5);
-    QCOMPARE(cells.cell(0, 0), 1.5);
-    QCOMPARE(cells.data(0.0, 0.0), 1.5);
+    cells.setCell(QCP::CellIndex { 0, 0 }, 1.5);
+    QCOMPARE(cells.cell(QCP::CellIndex { 0, 0 }), 1.5);
+    QCOMPARE(cells.data(QCP::Data { 0.0, 0.0 }), 1.5);
     QVERIFY(cells.dataBounds().contains(1.5));
     QVERIFY(cells->rawData() != nullptr);
     cells.recalculateDataBounds().fill(2.0);
-    QCOMPARE(cells.cell(1, 2), 2.0);
-    cells.setSize(4, 5).setAlpha(0, 0, 10);
+    QCOMPARE(cells.cell(QCP::CellIndex { 1, 2 }), 2.0);
+    cells.setSize(QCP::GridSize { 4, 5 }).setAlpha(QCP::CellIndex { 0, 0 }, 10);
     QCOMPARE(cells->keySize(), 4);
     QCOMPARE(cells->valueSize(), 5);
-    QCOMPARE(cells->alpha(0, 0), static_cast<unsigned char>(10));
+    QCOMPARE(cells->alpha(QCP::CellIndex { 0, 0 }), static_cast<unsigned char>(10));
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1839,7 +1839,7 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     auto graph = plot->add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
     auto map = plot->add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     auto map2 = plot->add<QCPColorMap>();
     map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
                   std::vector<double> { 1, 2, 3, 4 });
@@ -1878,7 +1878,7 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     QCOMPARE(map2Grid.xSize(), 0);
     QCOMPARE(samples.size(), 0);
     QCOMPARE(bins.binCount(), 0);
-    cells.setCell(0, 0, 1.0);
+    cells.setCell(QCP::CellIndex { 0, 0 }, 1.0);
     source.setGapThreshold(0.5);
     QCOMPARE(test_misuse::calls.size(), size_t(8));
     QVERIFY2(test_misuse::calls[3].where.find("xSize") != std::string::npos,
@@ -1951,20 +1951,20 @@ void TestHandle::aColourMapDataHandleFollowsItsReplacement()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     QCPColorMapDataOps cells = map->data();
     const QCPColorMapData* const address = cells.get();
     QVERIFY(cells);
     QCOMPARE(cells.keySize(), 2);
     QCOMPARE(cells.valueSize(), 2);
 
-    QCPColorMapData replacement(3, 4, QCPRange(0, 2), QCPRange(0, 3));
-    replacement.setCell(2, 3, 7.0);
+    QCPColorMapData replacement(QCP::GridSize { 3, 4 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 3) });
+    replacement.setCell(QCP::CellIndex { 2, 3 }, 7.0);
     map->setData(replacement);
 
     QCOMPARE(cells.keySize(), 3);
     QCOMPARE(cells.valueSize(), 4);
-    QCOMPARE(cells.cell(2, 3), 7.0);
+    QCOMPARE(cells.cell(QCP::CellIndex { 2, 3 }), 7.0);
     QCOMPARE(cells.get(), address);
 
     // Arrays replace the cells: the handle stays good, on an empty grid.
@@ -1981,18 +1981,18 @@ void TestHandle::aColourMapTakesACopyOfItsCells()
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
 
-    const QCPColorMapData source(2, 3, QCPRange(0, 1), QCPRange(0, 2));
+    const QCPColorMapData source(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) });
     map->setData(source);
     QCOMPARE(map->data()->keySize(), 2);
     QCOMPARE(map->data()->valueSize(), 3);
     QVERIFY(map->data().get() != &source);
     QCOMPARE(map->data()->rawData(), source.rawData()); // shared, until one is edited
-    map->data()->setCell(1, 2, 7.0);
-    QCOMPARE(map->data()->cell(1, 2), 7.0);
-    QCOMPARE(source.cell(1, 2), 0.0);
+    map->data()->setCell(QCP::CellIndex { 1, 2 }, 7.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 1, 2 }), 7.0);
+    QCOMPARE(source.cell(QCP::CellIndex { 1, 2 }), 0.0);
 
     map->setData(*map->data().get()); // onto itself: nothing changes
-    QCOMPARE(map->data()->cell(1, 2), 7.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 1, 2 }), 7.0);
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
@@ -2080,7 +2080,7 @@ void TestHandle::aHandleOfADeletedPartStaysDead()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.5, 0.05, 0.4, 0.4));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.5, 0.05}, QCP::AxisRatio{0.9, 0.45});
     QVERIFY(inset);
     auto indicator = plot.axisRect()->zoomIndicator(inset);
     QVERIFY(indicator);
@@ -2457,7 +2457,7 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     const double firstKey = drawn.keyAt(0);
     QVERIFY(firstKey > 0.0);
 
-    plot->xAxis->setRange(count / 2, count - 1);
+    plot->xAxis->setRange(count * 3 / 4, count - 1); // the bins reach a view width around it
     plot->replot(QCustomPlot::rpImmediateRefresh);
 
     QVERIFY(drawn.get() != firstBins);
@@ -2929,7 +2929,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     plot.legend->item(0)->parentLegend().setVisible(true);
     rect->rangeDragAxis(Qt::Horizontal).setLabel(QStringLiteral("drag"));
     rect->rangeZoomAxis(Qt::Vertical).setLabel(QStringLiteral("zoom"));
-    rect->addInset(QRectF(0, 0, 0.5, 0.5)).setBackground(Qt::red);
+    rect->addInset(QCP::AxisRatio{0, 0}, QCP::AxisRatio{0.5, 0.5}).setBackground(Qt::red);
 
     auto barsGroup = plot.add<QCPBarsGroup>();
     auto bars = plot.add<QCPBars>();
@@ -2951,7 +2951,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     row->group().setName(QStringLiteral("renamed"));
 
     auto area = plot.add<QCPPolarArea>(1, 0);
-    area->radialAxis(0)->angularAxis().setAngle(10.0);
+    area->radialAxis(0)->angularAxis().setAngle(QCP::Degrees { 10.0 });
 
     plot.graph(0).setName(QStringLiteral("first"));
     plot.graph().setName(QStringLiteral("last"));
@@ -2985,7 +2985,7 @@ void TestHandle::aNewAxisPaintsOnTheFirstReplot()
     const int marginAfter = rect->outerRect().right() - rect->rect().right();
     QVERIFY2(marginAfter > marginBefore, "the new axis took no margin on its first replot");
 
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect band(rect->rect().right() + 1, rect->rect().top(), marginAfter - 2,
                      rect->rect().height());
     QVERIFY2(inkIn(image, band) > 20, "the new axis drew nothing on its first replot");
@@ -3206,15 +3206,15 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     }
     QVERIFY(!deadAxis);
 
-    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
     QCOMPARE(gMisuses, 0);
-    rect->setRangeDragAxes(deadAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { deadAxis, plot.yAxis });
     QCOMPARE(gMisuses, 1);
     QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
              (QList<QCPAxis*> { plot.xAxis.get() }));
 
-    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
-    rect->setRangeZoomAxes(QCPHandle<QCPAxis>(), deadAxis);
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(), deadAxis });
     QCOMPARE(gMisuses, 2);
     QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
              (QList<QCPAxis*> { plot.yAxis.get() }));
@@ -3290,7 +3290,7 @@ void TestHandle::theAxisLinkTakesHandles()
     plot.xAxis->setScaleRatio(deadAxis);
     QCOMPARE(gMisuses, 4);
     QCOMPARE(plot.xAxis->range(), before);
-    QVERIFY(!plot.toPixmap(400, 300).isNull()); // lays the axes out: without it the rects still have no size
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull()); // lays the axes out: without it the rects still have no size
     const double ownPixels = plot.xAxis->axisRect()->width();
     const double otherPixels = plot.yAxis->axisRect()->height();
     QVERIFY(ownPixels > 0.0);
@@ -3343,8 +3343,8 @@ void TestHandle::aRangeAxisListWithADeadEntryChangesNothing()
     QVERIFY(!deadAxis);
 
     QCPAxisRect* rect = plot.axisRect();
-    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
-    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
     QCOMPARE(gMisuses, 0);
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });
@@ -3529,7 +3529,7 @@ void TestHandle::anAxisRatioNeedsALiveAxis()
     plot.resize(200, 200);
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
-    QVERIFY(!plot.toPixmap(400, 300).isNull());
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const QCPRange before = plot.yAxis->range();
 
     plot.yAxis->setScaleRatio(nullptr);
@@ -4735,7 +4735,7 @@ void TestHandle::aClearedMemberReadsUnset()
     QVERIFY2(colourMap->colorScale().isUnset(), "a cleared colour scale is unset, not dead");
     QCOMPARE(gMisuses, 0);
 
-    const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QRectF(0.55, 0.55, 0.35, 0.35));
+    const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QCP::AxisRatio{0.55, 0.55}, QCP::AxisRatio{0.9, 0.9});
     const QCPHandle<QCPItemZoomIndicator> indicator = plot.axisRect()->zoomIndicator(frame);
     QVERIFY(indicator);
     plot.axisRect()->insetLayout()->remove(frame);
@@ -4788,11 +4788,11 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
     QVERIFY(row);
     QCOMPARE(row->parentPlot().get(), &plot);
     QVERIFY(row->layer());
-    const QImage drawn = plot.toPixmap(400, 300).toImage();
+    const QImage drawn = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(row->selectTest(row->outerRect().center(), false) >= 0,
              "the row is hit after the round trip");
     row->setVisible(false);
-    const QImage hidden = plot.toPixmap(400, 300).toImage();
+    const QImage hidden = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(drawn != hidden, "the row paints after the round trip");
 
     QCustomPlot host;
@@ -4809,7 +4809,7 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
     QVERIFY(host.plotLayout()->addElement(1, 0, std::move(holder)));
     QCOMPARE(nested->parentPlot().get(), &host);
     QVERIFY(nested->layer());
-    QVERIFY(!host.toPixmap(400, 300).isNull());
+    QVERIFY(!host.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY2(nested->selectTest(nested->outerRect().center(), false) >= 0,
              "a row of a legend that joined the plot with its grid is hit");
 }

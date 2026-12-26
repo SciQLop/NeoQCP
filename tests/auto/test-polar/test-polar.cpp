@@ -44,7 +44,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 
 QColor pixelAt(QCustomPlot& plot, QPoint pos)
 {
-    return QColor(plot.toPixmap(400, 300).toImage().pixel(pos));
+    return QColor(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixel(pos));
 }
 
 // The selectable part the axis reports under pos, or spNone where it reports nothing.
@@ -127,7 +127,7 @@ double chordRimKey(double angleA, double fractionA, double angleB, double fracti
 
 QImage imageOf(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage();
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 }
 
 bool isInk(const QColor& color)
@@ -205,11 +205,11 @@ void TestPolar::theAreasAxesHandOutFluentHandles()
     QCustomPlot plot;
     auto* area = polarArea(plot);
     area->angularAxis().setRange(10, 200).setVisible(false);
-    area->radialAxis().setRange(1, 5).setAngle(30);
+    area->radialAxis().setRange(1, 5).setAngle(QCP::Degrees { 30 });
     QCOMPARE(area->angularAxis()->range(), QCPRange(10, 200));
     QVERIFY(!area->angularAxis()->visible());
     QCOMPARE(area->radialAxis()->range(), QCPRange(1, 5));
-    QCOMPARE(area->radialAxis()->angle(), 30.0);
+    QCOMPARE(area->radialAxis()->angle().degrees, 30.0);
     area->grid().setAngularPen(QPen(Qt::red)).setVisible(false);
     QCOMPARE(area->grid()->angularPen().color(), QColor(Qt::red));
     QVERIFY(!area->grid()->visible());
@@ -897,7 +897,7 @@ void TestPolar::aMarkerTakesTheGraphPen()
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 45 }, QVector<double> { 0.5 });
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
     area->radialAxis()->setVisible(false);
@@ -918,7 +918,7 @@ void TestPolar::aMarkerOutsideTheRangeIsNotDrawn()
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
     graph->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssDisc, QPen(Qt::blue), QBrush(Qt::blue), 10));
+        QCPScatterStyle(QCPScatterStyle::ssDisc, QPen(Qt::blue), QBrush(Qt::blue),QCP::PixelLength { 10 }));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
     area->radialAxis()->setVisible(false);
@@ -940,11 +940,11 @@ void TestPolar::aSelectedMarkerTakesTheDecoratorStyle()
                                           QVector<double> { 0.6, 0.6, 0.6, 0.6 });
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     graph->setPen(QPen(Qt::blue, 3));
     auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
-    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }));
     graph->setSelectionDecorator(std::move(decorator));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
@@ -976,10 +976,10 @@ void TestPolar::aLineSegmentTakesTheSelectedStyleOnlyWhenBothEndsAreSelected()
     auto graph = area->add<QCPPolarGraph>(angle, radius);
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
-    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     graph->setSelectionDecorator(std::move(decorator));
     graph->setSelection(QCPDataSelection(QCPDataRange(7, 8)));
     area->grid()->setVisible(false);
@@ -1221,7 +1221,7 @@ void TestPolar::aScatterOnlyGraphRecordsNoLine()
                                           QVector<double> { 0.5, 0.6, 0.7 });
     QVERIFY(graph);
     graph->setLineStyle(QCPPolarGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }));
     graph->setBrush(QBrush(Qt::red)); // a fill without a line has nothing to fill
     settle(plot);
 
@@ -1447,13 +1447,13 @@ void TestPolar::polarAxisPartsAreClickable()
     // The angular axis is the circle: the point straight right of the centre is on its backbone.
     const QPointF onCircle = area->center() + QPointF(area->radius(), 0);
     QCOMPARE(partAt(angular, onCircle), QCPAxisBase::spAxis);
-    QCOMPARE(angular->selectTest(onCircle, false), plot.selectionTolerance() * 0.99);
+    QCOMPARE(angular->selectTest(onCircle, false), plot.selectionTolerance().px * 0.99);
 
     const QPointF angularLabel = findPart(angular, area->rect(), QCPAxisBase::spTickLabels);
     QVERIFY2(angularLabel.x() >= 0, "no angular tick label is hittable");
 
     // The radial axis is a spoke from the centre, at its angle measured against the angular axis.
-    const double spokeRad = (radial->angle() + angular->angle()) / 180.0 * M_PI;
+    const double spokeRad = (radial->angle().degrees + angular->angle().degrees) / 180.0 * M_PI;
     const QPointF onSpoke = radial->coordToPixel(angular->angleRadToCoord(spokeRad), 0.5);
     QCOMPARE(partAt(radial, onSpoke), QCPAxisBase::spAxis);
 
@@ -1610,9 +1610,9 @@ std::vector<QPoint> labelInk(QCustomPlot& plot, Axis* axis)
 {
     plot.setBackground(QBrush(Qt::white));
     axis->setTickLabelColor(Qt::white);
-    const QImage blank = plot.toPixmap(400, 300).toImage();
+    const QImage blank = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     axis->setTickLabelColor(Qt::black);
-    const QImage drawn = plot.toPixmap(400, 300).toImage();
+    const QImage drawn = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     std::vector<QPoint> ink;
     for (int y = 0; y < drawn.height(); ++y)
         for (int x = 0; x < drawn.width(); ++x)
@@ -1668,7 +1668,7 @@ void TestPolar::rotatedRadialTickLabelInkIsHittable()
     auto* area = polarArea(plot);
     QCPPolarAxisRadial* radial = area->radialAxis();
     radial->setRange(0, 1000);
-    radial->setTickLabelRotation(45);
+    radial->setTickLabelRotation(QCP::Degrees { 45 });
     area->angularAxis()->setTickLabels(false);
     settle(plot);
     const std::vector<QPoint> ink = labelInk(plot, radial);
@@ -1683,7 +1683,7 @@ void TestPolar::aRotatedRadialTickLabelCornerIsNotHit()
     auto* area = polarArea(plot);
     QCPPolarAxisRadial* radial = area->radialAxis();
     radial->setRange(0, 1000);
-    radial->setTickLabelRotation(45);
+    radial->setTickLabelRotation(QCP::Degrees { 45 });
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->addTick(500, QStringLiteral("MMMMMMMM"));
     radial->setTicker(ticker);

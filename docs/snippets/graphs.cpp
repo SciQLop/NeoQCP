@@ -37,7 +37,7 @@ DOC_SNIPPET(graphs_line_styles, 600, 400)
         ax->line(x, shifted,
                  { .pen = QPen(colors[s], 1.5),
                    .name = styles[s].second,
-                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
+                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 5 }) })
             .setLineStyle(styles[s].first);
     }
     ax->xAxis().setRange(-0.5, 20);
@@ -66,7 +66,7 @@ DOC_SNIPPET(graphs_scatter, 600, 360)
     ax->line(x, measured,
              { .name = "measurement",
                .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(31, 119, 180),
-                                               QColor(31, 119, 180, 60), 7) })
+                                               QColor(31, 119, 180, 60),QCP::PixelLength { 7 }) })
         .setLineStyle(QCPGraph::lsNone);
     ax->line(modelX, model, { .pen = QPen(QColor(214, 39, 40), 2), .name = "model" });
     customPlot->legend->setVisible(true);
@@ -124,10 +124,10 @@ DOC_CODE(fill_between_lines)
     auto ax = customPlot->axisRect();
     auto first = ax->line(keys, std::vector<double> { 0.8, 0.8, 0.2, 0.2 },
                           { .pen = QPen(QColor(31, 119, 180), 1.5, Qt::DashLine),
-                            .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6) });
+                            .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) });
     auto second = ax->line(keys, std::vector<double> { 0.0, 0.0, 1.0, 1.0 },
                            { .pen = QPen(QColor(255, 127, 14), 1.5, Qt::DashLine),
-                             .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6) });
+                             .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) });
     ax->fillBetween(first, second,
                     { .brush = QColor(44, 160, 44, 76), // first line above second
                       .belowBrush = QColor(214, 39, 40, 76) });
@@ -236,7 +236,7 @@ DOC_SNIPPET(graphs_scatter_color, 600, 360)
     customPlot->add<QCPGraph>()
         .setData(t, v)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }))
         .setColorValues(std::move(color))
         .setGradient(QCPColorGradient::gpViridis);
     // [/graphs_scatter_color]
@@ -284,8 +284,8 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
         .setName("count rate")
         .setComponentNames({ "protons", "electrons" })
         .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(255, 127, 14), 1.5) });
-    graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
-    graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
+    graph->setComponentFill({ .owner = 0, .target = 0.0 });   // down to 0, in the pen colour, see-through
+    graph->setComponentFill({ .owner = 1, .target = 0.0, .brush = QBrush(QColor(255, 127, 14, 40)) });
     auto ax = customPlot->axisRect();
     customPlot->rescaleAxes(); // the clamp below is a range read, before the first replot
     ax->yAxis()->setRangeLower(0);
@@ -343,8 +343,8 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
         .setData(std::move(x), std::move(columns))
         .setComponentNames({ "measured", "lower", "upper" })
         .setComponentLineStyle(0, QCPGraph::lsNone);
-    measured->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
-    measured->setComponentErrorBars(0, 1, 2);   // also takes "lower" and "upper" out of the legend
+    measured->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
+    measured->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });   // also takes "lower" and "upper" out of the legend
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);
     auto ax = customPlot->axisRect();

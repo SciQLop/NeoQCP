@@ -38,7 +38,7 @@ QImage render(const std::function<void(QCustomPlot&)>& setup,
     }
     setup(plot);
     plot.replot();
-    return plot.toPixmap(size.width(), size.height())
+    return plot.toPixmap(QCPExportOptions { .size = QSize(size.width(), size.height()) })
         .toImage()
         .convertToFormat(QImage::Format_ARGB32);
 }
@@ -82,7 +82,7 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             auto* graph = key->axisRect()->add<QCPGraph>(key, value).get();
             graph->setLineStyle(QCPGraph::lsNone);
             graph->setPen(QPen(Qt::blue, 0));
-            graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             graph->setData(sampleKeys(),
                            logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                                     : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
@@ -90,7 +90,7 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
             bars->setErrorType(type);
             bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });
-            bars->setWhiskerWidth(6);
+            bars->setWhiskerWidth(QCP::PixelLength { 6 });
             bars->setPen(QPen(QColor(200, 30, 30)));
             if (selected)
             {
@@ -164,9 +164,9 @@ QImage statisticalBoxScene(bool verticalKey, bool selected, bool legend, bool lo
             key->setRange(0, 4);
             value->setRange(logValue ? 0.1 : 0, 10);
             auto* box = key->axisRect()->add<QCPStatisticalBox>(key, value).get();
-            box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
-            box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
-            box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
+            box->addData(QCPStatisticalBoxData { .key = 0.8, .minimum = 1.0, .lowerQuartile = 2.5, .median = 4.0, .upperQuartile = 6.0, .maximum = 8.5 });
+            box->addData(QCPStatisticalBoxData { .key = 1.8, .minimum = 0.5, .lowerQuartile = 3.0, .median = 5.2, .upperQuartile = 7.0, .maximum = 9.5 });
+            box->addData(QCPStatisticalBoxData { .key = 2.8, .minimum = 2.0, .lowerQuartile = 3.5, .median = 5.5, .upperQuartile = 7.5, .maximum = 9.0 });
             box->setWidth(0.5);
             box->setWhiskerWidth(0.3);
             if (selected)
@@ -214,7 +214,7 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
             intervals->setCategoryNames(QStringList { QStringLiteral("A") });
             intervals->setCategoryColors(QVector<QColor> { QColor(70, 130, 200) });
             if (selected)
-                intervals->setSelectedRows(QVector<int> { 1, 2 });
+                intervals->setSelectedRows(QVector<qsizetype> { 1, 2 });
             if (legend)
             {
                 plot.legend->setVisible(true);
@@ -266,8 +266,8 @@ QImage itemScene(const char* kind)
             if (name == QLatin1String("line-arrows"))
             {
                 auto line = plot.add<QCPItemLine>();
-                line->start->setCoords(0.5, 0.2);
-                line->end->setCoords(5.5, 0.8);
+                line->start->set(QCP::Data { 0.5, 0.2 });
+                line->end->set(QCP::Data { 5.5, 0.8 });
                 line->setHead(QCPLineEnding::esSpikeArrow);
                 line->setTail(QCPLineEnding::esDisc);
                 line->setPen(QPen(QColor(30, 80, 160), 2));
@@ -275,40 +275,40 @@ QImage itemScene(const char* kind)
             else if (name == QLatin1String("straightline"))
             {
                 auto line = plot.add<QCPItemStraightLine>();
-                line->point1->setCoords(1.0, 0.1);
-                line->point2->setCoords(4.0, 0.9);
+                line->point1->set(QCP::Data { 1.0, 0.1 });
+                line->point2->set(QCP::Data { 4.0, 0.9 });
                 line->setPen(QPen(QColor(160, 40, 120), 2));
             }
             else if (name == QLatin1String("curve"))
             {
                 auto curve = plot.add<QCPItemCurve>();
-                curve->start->setCoords(0.5, 0.2);
-                curve->startDir->setCoords(2.0, 0.9);
-                curve->endDir->setCoords(4.0, 0.1);
-                curve->end->setCoords(5.5, 0.8);
+                curve->start->set(QCP::Data { 0.5, 0.2 });
+                curve->startDir->set(QCP::Data { 2.0, 0.9 });
+                curve->endDir->set(QCP::Data { 4.0, 0.1 });
+                curve->end->set(QCP::Data { 5.5, 0.8 });
                 curve->setPen(QPen(QColor(20, 140, 90), 2));
             }
             else if (name == QLatin1String("bracket"))
             {
                 auto bracket = plot.add<QCPItemBracket>();
-                bracket->left->setCoords(1.0, 0.75);
-                bracket->right->setCoords(5.0, 0.25);
-                bracket->setLength(30);
+                bracket->left->set(QCP::Data { 1.0, 0.75 });
+                bracket->right->set(QCP::Data { 5.0, 0.25 });
+                bracket->setLength(QCP::PixelLength { 30 });
                 bracket->setPen(QPen(Qt::black, 2));
             }
             else if (name == QLatin1String("rect"))
             {
                 auto rect = plot.add<QCPItemRect>();
-                rect->topLeft->setCoords(1.0, 0.8);
-                rect->bottomRight->setCoords(4.5, 0.2);
+                rect->topLeft->set(QCP::Data { 1.0, 0.8 });
+                rect->bottomRight->set(QCP::Data { 4.5, 0.2 });
                 rect->setPen(QPen(QColor(200, 120, 20), 2));
                 rect->setBrush(QColor(200, 120, 20, 60));
             }
             else if (name == QLatin1String("ellipse"))
             {
                 auto ellipse = plot.add<QCPItemEllipse>();
-                ellipse->topLeft->setCoords(1.5, 0.85);
-                ellipse->bottomRight->setCoords(4.5, 0.15);
+                ellipse->topLeft->set(QCP::Data { 1.5, 0.85 });
+                ellipse->bottomRight->set(QCP::Data { 4.5, 0.15 });
                 ellipse->setPen(QPen(QColor(120, 60, 180), 2));
                 ellipse->setBrush(QColor(120, 60, 180, 60));
             }
@@ -316,8 +316,8 @@ QImage itemScene(const char* kind)
             {
                 auto pixmap = plot.add<QCPItemPixmap>();
                 pixmap->setPixmap(testPixmap());
-                pixmap->topLeft->setCoords(1.0, 0.8);
-                pixmap->bottomRight->setCoords(4.5, 0.2);
+                pixmap->topLeft->set(QCP::Data { 1.0, 0.8 });
+                pixmap->bottomRight->set(QCP::Data { 4.5, 0.2 });
                 pixmap->setScaled(name.endsWith(QLatin1String("scaled")), Qt::KeepAspectRatio,
                                   Qt::SmoothTransformation);
             }
@@ -336,7 +336,7 @@ QImage itemScene(const char* kind)
                 tracer->follow(QCPHandle<QCPGraph>(graph));
                 tracer->setKey(3.2);
                 tracer->setStyle(QCPItemTracer::tsCircle);
-                tracer->setSize(9);
+                tracer->setSize(QCP::PixelLength { 9 });
                 tracer->setPen(QPen(Qt::red, 2));
             }
         });
@@ -367,10 +367,10 @@ QImage spanScene(const char* kind)
             else if (name == QLatin1String("r"))
             {
                 auto span = plot.add<QCPItemRSpan>();
-                span->leftEdge->setCoords(1.5, 0);
-                span->rightEdge->setCoords(4.5, 1);
-                span->topEdge->setCoords(0, 0.8);
-                span->bottomEdge->setCoords(6, 0.3);
+                span->leftEdge->set(QCP::Data { 1.5, 0 });
+                span->rightEdge->set(QCP::Data { 4.5, 1 });
+                span->topEdge->set(QCP::Data { 0, 0.8 });
+                span->bottomEdge->set(QCP::Data { 6, 0.3 });
                 span->setBrush(QColor(30, 150, 90, 50));
                 span->setBorderPen(QPen(QColor(30, 150, 90), 2));
             }
@@ -430,7 +430,7 @@ QImage polarScene(const char* kind)
                 QCPPolarArea* area = polarArea(plot);
                 QCPPolarAxisAngular* angular = area->angularAxis();
                 QCPPolarAxisRadial* radial = area->radialAxis();
-                angular->setAngle(0);
+                angular->setAngle(QCP::Degrees { 0 });
                 angular->setRangeReversed(true);
                 angular->setRange(0, 2 * std::numbers::pi);
                 auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
@@ -522,7 +522,7 @@ QImage polarScene(const char* kind)
                 QCPPolarArea* area = polarArea(plot);
                 QCPPolarAxisAngular* angular = area->angularAxis();
                 QCPPolarAxisRadial* radial = area->radialAxis();
-                angular->setAngle(30);
+                angular->setAngle(QCP::Degrees { 30 });
                 angular->setRangeReversed(true);
                 angular->setRange(0, 360);
                 radial->setRange(0, 2);
@@ -623,14 +623,14 @@ QImage userSystemMultiGraphScene()
             graph->setComponentLineStyle(0, QCPGraph::lsStepLeft);
             graph->setComponentLineStyle(1, QCPGraph::lsLine);
             graph->setComponentLineStyle(4, QCPGraph::lsNone);
-            graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             graph->setComponentVisible(2, false);
             graph->setComponentVisible(3, false);
-            graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
+            graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(40, 110, 200, 70) });
             QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
                                 .secondComponent = 0 }));
-            graph->setComponentErrorBars(1, 2, 3, 6.0);
+            graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidth = QCP::PixelLength { 6.0 } });
             graph->setColorValues(std::vector<double> { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 });
             graph->setName(QStringLiteral("multi"));
         });
@@ -679,7 +679,7 @@ QImage userSystemSkewScene()
 
             auto* dots = key->axisRect()->add<QCPGraph>(key, value).get();
             dots->setLineStyle(QCPGraph::lsNone);
-            dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+            dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             dots->setData(QVector<double> { 2, 4, 6, 8 }, QVector<double> { 8, 9, 6, 8 });
             dots->setPen(QPen(QColor(120, 60, 160), 2));
             dots->setName(QStringLiteral("dots"));
@@ -799,7 +799,7 @@ QImage lollipopScene()
                        qRound(plot.yAxis->coordToPixel(fifth.value)));
     QTest::mouseClick(&plot, Qt::LeftButton, Qt::NoModifier, click);
     plot.replot();
-    return plot.toPixmap(640, 400).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(640, 400) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 } // namespace
@@ -817,13 +817,13 @@ QImage polarItemsScene()
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptPlotCoords);
-                position->setCoords(angle, radius);
+                position->set(QCP::Data { angle, radius });
             };
             const auto ratio = [&](const QCPItemPositionOps position, double x, double y)
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptAxisRectRatio);
-                position->setCoords(x, y);
+                position->set(QCP::AxisRatio { x, y });
             };
             const auto clip = [&](QCPItem* item)
             {
@@ -998,7 +998,7 @@ QImage calloutScene()
     drag(plot, peak->boxCentrePixels().toPoint(), QPoint(40, 20));
     drag(plot, peak->cornerPixels().toPoint(), QPoint(30, 10));
     plot.replot();
-    return plot.toPixmap(720, 460).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(720, 460) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // Copied from examples/user-code/peak-fit/main.cpp: the fit and the peak bands, dragged like the
@@ -1181,7 +1181,7 @@ QImage peakFitScene()
                           - spectrum->xAxis()->coordToPixel(52.0));
     drag(plot, from, QPoint(by, 0));
     plot.replot();
-    return plot.toPixmap(800, 560).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 560) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 namespace
@@ -1253,7 +1253,7 @@ QImage brickBreakerScene()
     ax->add<Ball>(1.0)->setCentre(QPointF(50, 6));
 
     plot.replot();
-    return plot.toPixmap(800, 520).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 520) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // The Asteroids target's own rules and items, copied from the example.
@@ -1516,7 +1516,7 @@ QImage asteroidsScene(bool over)
     hud->setScore(game.score);
     hud->setGameOver(game.over);
     plot.replot();
-    return plot.toPixmap(800, 600).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 600) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 } // namespace
 
@@ -1821,11 +1821,11 @@ void TestReferenceM4e::fillBetweenTarget()
                   const auto upperLine = rect->line(
                       keys, upper,
                       { .pen = QPen(first, 1.5, Qt::DashLine),
-                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, first, 7) });
+                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, first,QCP::PixelLength { 7 }) });
                   const auto lowerLine = rect->line(
                       keys, lower,
                       { .pen = QPen(second, 1.5, Qt::DashLine),
-                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, second, 7) });
+                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, second,QCP::PixelLength { 7 }) });
                   QVERIFY(rect->fillBetween(upperLine, lowerLine,
                                     { .brush = QColor(44, 160, 44, 76),
                                       .belowBrush = QColor(214, 39, 40, 76) }));
@@ -1856,7 +1856,7 @@ void TestReferenceM4e::insetZoomTarget()
                   ax->colorMap(x, y, z, look);
                   ax->xAxis()->setRange(-3, 4);
                   ax->yAxis()->setRange(-4, 3);
-                  const QCPHandle<QCPAxisRect> inset = ax->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+                  const QCPHandle<QCPAxisRect> inset = ax->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5});
                   inset->colorMap(x, y, z, look);
                   inset->xAxis()->setRange(-1.5, -0.9);
                   inset->yAxis()->setRange(-2.5, -1.9);
@@ -1883,7 +1883,7 @@ void TestReferenceM4e::annotationsTarget()
                       ax->line(std::array { point.x, label.x }, std::array { point.y, label.y },
                                { .pen = Qt::NoPen,
                                  .scatterStyle
-                                 = QCPScatterStyle(QCPScatterStyle::ssDisc, blue, 5) });
+                                 = QCPScatterStyle(QCPScatterStyle::ssDisc, blue,QCP::PixelLength { 5 }) });
                       ax->xAxis()->setRange(0, 1);
                       ax->yAxis()->setRange(0, 1.25);
                       for (const auto& axis : ax->axes())
@@ -1899,29 +1899,29 @@ void TestReferenceM4e::annotationsTarget()
                       QCPConnector connector;
                       QString name;
                   } demos[] = {
-                      { 0, 0, QCPConnector::curve(90, 0), QStringLiteral("curve(90, 0)") },
-                      { 1, 0, QCPConnector::curve(0, 90), QStringLiteral("curve(0, 90)") },
+                      { 0, 0, QCPConnector::curve(QCP::Degrees { 90 },QCP::Degrees { 0 }), QStringLiteral("curve(90, 0)") },
+                      { 1, 0, QCPConnector::curve(QCP::Degrees { 0 },QCP::Degrees { 90 }), QStringLiteral("curve(0, 90)") },
                       { 0, 1, QCPConnector::arc(0), QStringLiteral("arc(0)") },
                       { 1, 1, QCPConnector::arc(0.3), QStringLiteral("arc(0.3)") },
                       { 2, 1, QCPConnector::arc(-0.3), QStringLiteral("arc(-0.3)") },
-                      { 0, 2, QCPConnector::elbow(-90, 180), QStringLiteral("elbow(-90, 180)") },
-                      { 1, 2, QCPConnector::elbow(-90, 180, 5_px),
+                      { 0, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }), QStringLiteral("elbow(-90, 180)") },
+                      { 1, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px),
                         QStringLiteral("elbow(-90, 180,\n5 px)") },
-                      { 2, 2, QCPConnector::elbow(-90, 10, 5_px),
+                      { 2, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 10 }, 5_px),
                         QStringLiteral("elbow(-90, 10,\n5 px)") },
                       { 0, 3,
-                        QCPConnector::arms(-90, 30_px, 0, 30_px),
+                        QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px),
                         QStringLiteral("arms(-90, 30 px,\n0, 30 px)") },
                       { 1, 3,
-                        QCPConnector::arms(-90, 30_px, 0, 30_px, 5_px),
+                        QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px, 5_px),
                         QStringLiteral("arms(-90, 30 px,\n0, 30 px, 5 px)") },
                       { 2, 3,
-                        QCPConnector::arms(-90, 0_px, 0,
+                        QCPConnector::arms(QCP::Degrees { -90 }, 0_px,QCP::Degrees { 0 },
                                            40_px),
                         QStringLiteral("arms(-90, 0 px,\n0, 40 px)") },
                       { 0, 4, QCPConnector::bracket(0.3), QStringLiteral("bracket(0.3)") },
                       { 1, 4, QCPConnector::bracket(-0.3), QStringLiteral("bracket(-0.3)") },
-                      { 2, 4, QCPConnector::bracket(-0.2, 180), QStringLiteral("bracket(-0.2, 180)") },
+                      { 2, 4, QCPConnector::bracket(-0.2,QCP::Degrees { 180 }), QStringLiteral("bracket(-0.2, 180)") },
                   };
                   for (const auto& demo : demos)
                   {
@@ -1940,7 +1940,7 @@ void TestReferenceM4e::annotationsTarget()
                   showPanel(spare);
                   QVERIFY(spare->annotation(
                       point, label, QStringLiteral("text and\narrow"),
-                      { .connector = QCPConnector::elbow(-90, 180, 5_px),
+                      { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px),
                         .pen = QPen(grey),
                         .head = QCPLineEnding::esLineArrow,
                         .shrink = 5_px,

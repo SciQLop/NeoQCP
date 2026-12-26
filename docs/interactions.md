@@ -69,7 +69,7 @@ With more axes, list them for each orientation:
 
 ![Two y axes that pan and zoom together](images/interactions-drag-axes.png)
 
-`setRangeDragAxes()` and `setRangeZoomAxes()` also accept two single axes, or one list with axes of both orientations.
+`setRangeDragAxes()` and `setRangeZoomAxes()` take one list with axes of both orientations, or two lists when an axis must react to the other orientation.
 {doc}`axes` explains how to link axes so that they always share a range.
 
 ## Select plottables, axes and legends
@@ -88,7 +88,7 @@ With `iMultiSelect`, holding the multi-select modifier keeps the old selection. 
 ![A selected graph and a selected x axis](images/interactions-select.png)
 
 - A click is a press and release that moved less than 3 pixels. A longer move is a drag.
-- `setSelectionTolerance()` is how far, in pixels, a click may land from a line and still hit it. The default is 8.
+- `setSelectionTolerance()` takes a `QCP::PixelLength`: how far a click may land from a line and still hit it. The default is `8_px`.
 - An axis has parts: `spAxis` (line and ticks), `spTickLabels` and `spAxisLabel`. `QCPAxis::setSelectableParts()` limits which ones a click can select. A legend has `spLegendBox` and `spItems` in the same way.
 - Selected objects use their `selected...` pens, fonts and colours, for example `QCPAxis::setSelectedBasePen()` or `QCPLegend::setSelectedTextColor()`. A {doc}`theme <styling>` sets them to its selection colour.
 
@@ -302,7 +302,7 @@ The look comes from the {doc}`theme <styling>`, and each plottable can override 
 
 - `setBusyFadeAlpha()`: the opacity while busy, 0.3 by default.
 - `setBusyIndicatorSymbol()`: the legend prefix. An empty string shows none.
-- `setBusyShowDelayMs()` and `setBusyHideDelayMs()`: the two delays.
+- `setBusyShowDelay()` and `setBusyHideDelay()`: the two delays, as `std::chrono::milliseconds`.
 
 The `reset...()` methods drop a plottable's override and fall back to the theme again.
 

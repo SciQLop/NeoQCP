@@ -71,7 +71,7 @@ def test_tracer_takes_its_size_as_a_keyword(rect):
     graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
     tracer = rect.tracer(graph, 1.0, size=9)
     assert isinstance(tracer, QCPItemTracer)
-    assert tracer.size() == 9
+    assert tracer.size().px == 9.0
 
 
 def test_tracer_takes_its_style_as_a_keyword(rect):

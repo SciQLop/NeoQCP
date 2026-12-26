@@ -291,7 +291,7 @@ void TestAnnotation::theHeadPointsAlongThePath()
     preparePlot(plot);
     const QCPHandle<QCPItemAnnotation> item = plot.axisRect()->annotation(
         QCP::Data { 0.2, 0.2 }, QCP::Data { 0.8, 0.7 }, QStringLiteral("label"),
-        { .connector = QCPConnector::elbow(-90, 45),
+        { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 45 }),
           .head = QCPLineEnding(QCPLineEnding::esSpikeArrow) });
     QVERIFY(item);
     plot.replot();
@@ -669,7 +669,7 @@ void TestAnnotation::rotatedTextKeepsTheConnectorInScreenSpace()
     preparePlot(plot);
     const QCPHandle<QCPItemAnnotation> item = plot.axisRect()->annotation(
         QCP::Data { 0.3, 0.2 }, QCP::Data { 0.8, 0.7 }, QStringLiteral("label"),
-        { .connector = QCPConnector::elbow(-90, 180), .textStyle = { .rotationDegrees = 30 } });
+        { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }), .textStyle = { .rotation = QCP::Degrees { 30 } } });
     QVERIFY(item);
     plot.replot();
 
@@ -732,9 +732,9 @@ void TestAnnotation::theShortcutAppliesEveryOption()
 {
     QCustomPlot plot;
     preparePlot(plot);
-    const QCPConnector connector = QCPConnector::elbow(-90, 180, 5_px);
+    const QCPConnector connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px);
     const QPen pen(Qt::darkGreen, 2);
-    const QCPLineEnding head(QCPLineEnding::esLineArrow, 6, 8);
+    const QCPLineEnding head(QCPLineEnding::esLineArrow, QCP::PixelLength { 6 }, QCP::PixelLength { 8 });
     const QCPTextStyle style { .pen = QPen(Qt::darkRed),
                                .brush = Qt::white,
                                .padding = QMarginsF(4, 2, 4, 2) };

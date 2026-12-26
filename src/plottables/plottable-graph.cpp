@@ -12,10 +12,12 @@
 #include "../painting/painter.h"
 #include "../painting/plottable-rhi-layer.h"
 #include "../painting/rhi-utils.h"
+#include "../datasource/marker-rows.h"
 #include "../painting/scatter-rhi-layer.h"
 #include "../painting/viewport-offset.h"
 #include "../selectiondecorator-bracket.h"
 #include "../vector2d.h"
+#include "nearest-row.h"
 #include "plottable-draw-utils.h"
 #include "plottable-l1-cache.h"
 #include "plottable-linestyle.h"
@@ -1068,7 +1070,7 @@ QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::drawnDataSource() cons
 {
     return QCPDataSourceOps<QCPGraph, const QCPDataSource>(
         const_cast<QCPGraph*>(this),
-        [](const QCPGraph& graph) -> const QCPDataSource* { return graph.drawnSource(false).get(); });
+        [](const QCPGraph& graph) -> const QCPDataSource* { return graph.drawnSource(false, 0.0).get(); });
 }
 
 QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::editedDataSource() const
@@ -1079,28 +1081,28 @@ QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::editedDataSource() con
         });
 }
 
-std::shared_ptr<const QCPDataSource> QCPGraph::drawnSource(bool exporting) const
+std::shared_ptr<const QCPDataSource> QCPGraph::drawnSource(bool exporting, double beside) const
 {
     if (drawsInDataSpace())
         return mDataSource;
-    const DrawnRows rows = drawnRows(exporting);
+    const DrawnRows rows = drawnRows(exporting, beside);
     return rows.source ? rows.source : mDataSource;
 }
 
 // Bins without a summary hold the rows from before an insert or a removal elsewhere than at the
 // front: the screen keeps them until the job lands. With neither, the frame a screen would record
 // does not exist yet.
-QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
+QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting, double beside) const
 {
     if (exporting)
         return drawsBins() ? exportedRows() : DrawnRows { mDataSource };
     if (drawsBins())
-        fitBinsToTheView();
+        fitBinsToTheView(beside);
     mRawRowsOnScreen = !drawsBins() || (mL1Cache && !mL2Result);
     if (!drawsBins())
         return { mDataSource };
     if (mL2Result)
-        return { mL2Result, mL2HasOrigin, mL2HasRowsInView };
+        return { mL2Result, mL2HasOrigin };
     return { mL1Cache ? mDataSource : nullptr };
 }
 
@@ -1114,7 +1116,7 @@ QCPGraph::DrawnRows QCPGraph::exportedRows() const
     if (mExport.view != view)
     {
         const auto summary = summaryForExport();
-        mExport.bins = summary ? binsOf(*summary, view) : DrawnRows();
+        mExport.bins = summary ? binsOf(*summary, view, 0.0) : DrawnRows();
         mExport.view = view;
     }
     return mExport.bins.source ? mExport.bins : DrawnRows { mDataSource };
@@ -1328,29 +1330,29 @@ ViewportParams QCPGraph::viewToBin() const
     return view;
 }
 
-bool QCPGraph::binsFitTheView() const
+bool QCPGraph::binsFitTheView(double beside) const
 {
-    return mBinnedView == viewToBin();
+    return mBinnedView == viewToBin() && beside <= mBinnedBeside;
 }
 
 QCPGraph::DrawnRows QCPGraph::binsOf(const qcp::algo::RowSummary& summary,
-                                     const ViewportParams& view) const
+                                     const ViewportParams& view, double beside) const
 {
-    const auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource);
+    const auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource, beside);
     if (!bins)
         return {};
     bins->setGapThreshold(mGapThreshold);
-    return { bins, summary.hasRowNumbers, bins->hasRowsInView() };
+    return { bins, summary.hasRowNumbers };
 }
 
-void QCPGraph::fitBinsToTheView() const
+void QCPGraph::fitBinsToTheView(double beside) const
 {
-    if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
+    if (!mL1Cache || !keyAxisRaw() || binsFitTheView(beside))
         return;
     mBinnedView = viewToBin();
-    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView);
+    mBinnedBeside = beside;
+    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView, beside);
     mL2HasOrigin = bins.source && bins.numbered;
-    mL2HasRowsInView = bins.source && bins.someInView;
     mL2Result = bins.source;
 }
 
@@ -1502,11 +1504,11 @@ void QCPGraph::setFill(Fill fill)
     decorationsChanged();
 }
 
-void QCPGraph::setComponentFill(int owner, double value, const QBrush& brush)
+void QCPGraph::setComponentFill(const Fill& fill)
 {
-    QCP_CHECK_OR_RETURN(isValidColumn(owner),
+    QCP_CHECK_OR_RETURN(isValidColumn(fill.owner),
                         "the fill column is not a column of this graph");
-    setFill({owner, value, brush});
+    setFill(fill);
 }
 
 void QCPGraph::setComponentFillBrush(int owner, const QBrush& brush)
@@ -1560,20 +1562,19 @@ QBrush QCPGraph::fillRunBrush(const Fill& fill, bool selected) const
     return QBrush(QColor(base.red(), base.green(), base.blue(), unselected.color().alpha()));
 }
 
-void QCPGraph::setComponentErrorBars(int value, int lower, int upper, double capWidthPx,
-                                     std::optional<QPen> pen)
+void QCPGraph::setComponentErrorBars(const ErrorBars& bars)
 {
-    QCP_CHECK_OR_RETURN(isValidColumn(value) && isValidColumn(lower) && isValidColumn(upper),
+    QCP_CHECK_OR_RETURN(isValidColumn(bars.value) && isValidColumn(bars.lower) && isValidColumn(bars.upper),
                         "an error bar column is not a column of this graph");
-    QCP_CHECK_OR_RETURN(lower != upper && value != lower && value != upper,
+    QCP_CHECK_OR_RETURN(bars.lower != bars.upper && bars.value != bars.lower && bars.value != bars.upper,
                         "an error bar needs three different columns");
     // Hiding a bound signals componentVisibilityChanged: deliver it once this graph is done, so a
     // slot may delete it.
     const QCPEmissionScope scope;
-    clearComponentErrorBars(value);
-    mErrorBars.append({ value, lower, upper, std::move(pen), capWidthPx });
-    hideErrorBound(lower);
-    hideErrorBound(upper);
+    clearComponentErrorBars(bars.value);
+    mErrorBars.append(bars);
+    hideErrorBound(bars.lower);
+    hideErrorBound(bars.upper);
     decorationsChanged();
 }
 
@@ -1733,7 +1734,7 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
     else if (componentFill(index))
         setComponentFillBrush(index, brush);
     else
-        setComponentFill(index, 0.0, brush);
+        setComponentFill(Fill { .owner = index, .target = 0.0, .brush = brush });
 }
 
 // A staged source is what the values will colour once the swap lands.
@@ -2338,55 +2339,38 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
     return qSqrt(best.distSqr);
 }
 
-// The nearest data point of any visible component, in pixels: the point itself, or the segment
-// that runs past it. Sets \a details to its component, row, key and value on a hit.
+// The nearest row of any visible component, in pixels, or the line that runs past it. Sets \a details to
+// its component, row, key and value on a hit. Many rows can share a pixel of the key axis, so the row
+// with the nearest key can be far from the click: every row around the click counts.
 std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* details) const
 {
     if (drawsInDataSpace())
         return nearestMappedPoint(pos, details);
-    // Keys are sorted — binary search for the nearest key, then check
-    // each component at that index.  O(log N + C) instead of O(C × M).
-    const QCPDataSource* ds = mDataSource.get();
-    const qsizetype n = ds->size();
-
-    double posKey, dummy;
-    pixelsToCoords(pos, posKey, dummy);
-
-    // findEnd gives the first index > posKey; the nearest key is either
-    // that index or the one before it.
-    const qsizetype idx = ds->findEnd(posKey, /*expandedRange=*/false);
-    const qsizetype lo = qMax(qsizetype{ 0 }, idx - 1);
-    const qsizetype hi = qMin(idx, n - 1);
+    const QCPDataSource& source = *mDataSource;
+    const auto [lower, upper] = keysAround(pos);
+    const qcp::algo::IndexRange rows { source.findBegin(lower), source.findEnd(upper) };
+    const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
+    double key, value;
+    pixelsToCoords(pos, key, value);
+    const qcp::NearestRowSearch search(pos, source, rows, source.findBegin(key, false),
+                                       summaryIsComplete() ? mL1Cache.get() : nullptr, keyIsVertical,
+                                       [this](double k, double v) { return coordsToPixels(k, v); });
 
     NearestHit best;
-    const int nComponents = qMin(mComponents.size(), ds->columnCount());
-    for (qsizetype i = lo; i <= hi; ++i) {
-        double k = ds->keyAt(i);
-        for (int c = 0; c < nComponents; ++c) {
-            if (!mComponents[c].visible) continue;
-            const double v = ds->valueAt(c, i);
-            updateNearest(best, QCPVector2D(coordsToPixels(k, v) - pos).lengthSquared(), i, c);
-        }
-    }
-
-    // Also check distance to line segments between lo and hi for each component
-    if (lo < hi) {
-        for (int c = 0; c < nComponents; ++c) {
-            if (!mComponents[c].visible || mComponents[c].lineStyle == lsNone) continue;
-            QPointF pLo = coordsToPixels(ds->keyAt(lo), ds->valueAt(c, lo));
-            QPointF pHi = coordsToPixels(ds->keyAt(hi), ds->valueAt(c, hi));
-            double lineDistSqr = QCPVector2D(pos).distanceSquaredToLine(pLo, pHi);
-            if (lineDistSqr < best.distSqr) {
-                const bool nearerLo = QCPVector2D(pLo - pos).lengthSquared()
-                                      <= QCPVector2D(pHi - pos).lengthSquared();
-                updateNearest(best, lineDistSqr, nearerLo ? lo : hi, c);
-            }
-        }
+    const double baseline = dataSpaceBaseline();
+    const int nComponents = qMin(mComponents.size(), source.columnCount());
+    for (int c = 0; c < nComponents; ++c)
+    {
+        if (!mComponents[c].visible)
+            continue;
+        const qcp::NearestRow found = search.in({ c, mComponents[c].lineStyle, baseline });
+        if (found.row >= 0)
+            updateNearest(best, found.distanceSqr(), found.row, c);
     }
 
     if (best.index < 0)
         return std::nullopt;
-    setHitDetails(details, best, *ds);
+    setHitDetails(details, best, source);
     return qSqrt(best.distSqr);
 }
 
@@ -2585,22 +2569,15 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (keyAxisRaw()->range().size() <= 0)
         return;
 
-    // The bins are made here for this frame, and the revision does not move, since the recording
-    // being made right now is made from them.
-    const DrawnRows rows = drawnRows(context.exporting());
-    const auto& ds = rows.source;
-    if (!ds)
-        return;
-
-    // The bins cover the view, not the key window: a view without rows says nothing about the window
-    // around it, so its recording is remade on the next frame (it costs nothing).
-    if (ds->empty() || !rows.someInView)
-        context.noteTransformDependency();
-    if (ds->empty())
-        return;
-
+    context.spareZooms();
     // An empty window is unbounded, not the range [0, 0]: the whole source is drawn.
     const QCPKeyWindow window = context.keyWindow();
+    // The bins are made here for this frame, and the revision does not move, since the recording
+    // being made right now is made from them.
+    const DrawnRows rows = drawnRows(context.exporting(), context.keyReach());
+    const auto& ds = rows.source;
+    if (!ds || ds->empty())
+        return;
     const bool unbounded = !(window.keys.size() > 0.0);
 
     const qsizetype begin = unbounded ? 0 : ds->findBegin(window.keys.lower);
@@ -2804,13 +2781,12 @@ std::vector<char> QCPGraph::selectedVertices(int column, const QCPDataSource& ds
 namespace
 {
 //! The rows of \a data that the selected vertices of \a line stand at, ascending. The vertices of bins have no
-//! \a rows: theirs is the first row that is not before them. Only one vertex in \a step counts.
+//! \a rows: theirs is the first row that is not before them.
 std::vector<qsizetype> rowsOfSelected(const std::vector<QPointF>& line, const std::vector<char>& selected,
-                                      const std::vector<qsizetype>* rows, const QCPDataSource& data,
-                                      std::size_t step = 1)
+                                      const std::vector<qsizetype>* rows, const QCPDataSource& data)
 {
     std::vector<qsizetype> found;
-    for (std::size_t i = 0; i < line.size(); i += step)
+    for (std::size_t i = 0; i < line.size(); ++i)
         if (selected[i] && std::isfinite(line[i].x()) && std::isfinite(line[i].y()))
             found.push_back(rows ? (*rows)[i] : data.findBegin(line[i].x(), /*expandedRange=*/false));
     return found;
@@ -2896,6 +2872,24 @@ double QCPGraph::thinnedPixelsPerScale(const QCPDrawContext& context, const QCPD
     return recorded > 0.0 ? recorded : qcpKeyPixelsPerScaleUnit(keyAxisRaw());
 }
 
+qcp::algo::IndexRange QCPGraph::rowsInWindow(const QCPDrawContext& context) const
+{
+    const QCPRange keys = context.keyWindow().keys;
+    if (!(keys.size() > 0.0))
+        return { 0, mDataSource->size() };
+    return { mDataSource->findBegin(keys.lower), mDataSource->findEnd(keys.upper) };
+}
+
+bool QCPGraph::hasMarkerIn(int column, qcp::algo::IndexRange rows) const
+{
+    const QCPDataSource& data = *mDataSource;
+    for (qsizetype row = qcp::algo::firstMarkedRow(data, rows.begin, mScatterSkip); row < rows.end;
+         row += qsizetype(mScatterSkip) + 1)
+        if (std::isfinite(data.keyAt(row)) && std::isfinite(data.valueAt(column, row)))
+            return true;
+    return false;
+}
+
 std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const QCPDrawContext& context, int column, const QCPDataSource& ds, const std::vector<QPointF>& line,
     const std::vector<qsizetype>& rows, const std::vector<char>& selected) const
@@ -2908,29 +2902,22 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const auto pixelsBetween = [&](qsizetype first, qsizetype last)
     { return qAbs(keyScale.toScale(data.keyAt(last)) - keyScale.toScale(data.keyAt(first))) * pixelsPerScale; };
 
-    const QCPRange keys = context.keyWindow().keys;
-    const qcp::algo::IndexRange shown = keys.size() > 0.0
-        ? qcp::algo::IndexRange { data.findBegin(keys.lower), data.findEnd(keys.upper) }
-        : qcp::algo::IndexRange { 0, data.size() };
+    const qcp::algo::IndexRange shown = rowsInWindow(context);
     const std::vector<qsizetype>* rowsOfLine = isBinned ? nullptr : &rows;
     const std::vector<qsizetype> vertices = rowsOfSelected(line, selected, rowsOfLine, data);
     const bool isSeenAlone
         = comp.lineStyle == lsImpulse || (!comp.scatterStyle.isNone() && mScatterSkip == 0);
     const std::ptrdiff_t enough = isSeenAlone ? 1 : 2;
-    // Without a line, a vertex whose marker is skipped is not seen.
-    const bool someAreHidden = comp.lineStyle == lsNone && mScatterSkip > 0;
-    const std::vector<qsizetype> markers = someAreHidden
-        ? rowsOfSelected(line, selected, rowsOfLine, data, std::size_t(mScatterSkip) + 1)
-        : std::vector<qsizetype>();
-    const auto isSeen = [&](qcp::algo::IndexRange piece, std::ptrdiff_t count)
-    {
-        if (!someAreHidden)
-            return count >= enough;
-        const auto marker = std::lower_bound(markers.begin(), markers.end(), piece.begin);
-        return marker != markers.end() && *marker < piece.end;
-    };
 
     std::vector<qcp::algo::IndexRange> lone;
+    // Without a line, a row whose marker is skipped is not seen.
+    if (comp.lineStyle == lsNone)
+    {
+        for (const qcp::algo::IndexRange& piece : piecesIn(comp.selection, shown, {}))
+            if (!hasMarkerIn(column, piece))
+                lone.push_back(piece);
+        return lone;
+    }
     auto vertex = vertices.begin();
     for (const qcp::algo::IndexRange& cut : piecesIn(comp.selection, shown, rowsAfterBreaks(line, rowsOfLine, data)))
     {
@@ -2940,7 +2927,7 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
         vertex = std::lower_bound(vertex, vertices.end(), piece.begin);
         const auto end = std::lower_bound(vertex, vertices.end(), piece.end);
         // A bin has the values of its rows, selected or not: fewer than two pixels of them are not trusted.
-        const bool isDrawn = isSeen(piece, end - vertex)
+        const bool isDrawn = end - vertex >= enough
             && (!isBinned
                 || (pixelsBetween(piece.begin, piece.end - 1) >= 2.0 && pixelsBetween(piece.begin, *vertex) <= 2.0
                     && pixelsBetween(*(end - 1), piece.end - 1) <= 2.0));
@@ -2968,18 +2955,22 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
             dataIdx.append(row);
     }
     const bool hasMarkers = !comp.scatterStyle.isNone();
+    if (comp.lineStyle == lsNone && mScatterSkip == 0)
+    {
+        if (hasMarkers)
+            recordMarkers(context, column, coloured); // a selected row always has one
+        return;
+    }
 
     // Without the rows a selection cannot be placed: the whole line takes it, as a whole selection
     // does.
     if (comp.selection.isEmpty() || !aligned || mSelectable == QCP::stWhole)
     {
         const bool selected = !comp.selection.isEmpty();
-        // A plain line without markers is the recorded line: it is handed over, not copied.
-        std::vector<QPointF> markerLine = hasMarkers ? line : std::vector<QPointF>();
         recordLine(context, comp.lineStyle, std::move(line), dataIdx,
                    selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
         if (hasMarkers)
-            recordMarkers(context, comp, markerLine, rows, indexed, {}, selected);
+            recordMarkers(context, column, coloured);
         return;
     }
 
@@ -2997,7 +2988,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
                    run.selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
     }
     if (hasMarkers)
-        recordMarkers(context, comp, line, rows, indexed, selected, false);
+        recordMarkers(context, column, coloured);
     recordLoneRows(context, column, lone, coloured, impulseBaseline, thinnedPixelsPerScale(context, ds));
 }
 
@@ -3082,6 +3073,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
         return;
     const QCPLineComponent& comp = component(column);
     const bool hasMarkers = !comp.scatterStyle.isNone();
+    const bool allHaveMarkers = hasMarkers && mScatterSkip == 0;
     const std::vector<PixelRows> pixels
         = pixelsOf(lone, *mDataSource, column, pixelsPerScale, shownKeyScale());
 
@@ -3100,7 +3092,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
         append(strokes, first);
         if (!pixels[i].isOneRow())
             append(strokes, last);
-        if (!hasMarkers && comp.lineStyle != lsImpulse && !standsAlone(pixels, i))
+        if (allHaveMarkers || (!hasMarkers && comp.lineStyle != lsImpulse && !standsAlone(pixels, i)))
             continue;
         append(dots, first);
         if (!pixels[i].isOneRow())
@@ -3123,7 +3115,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
                                [this](qsizetype row) { return pointColour(mColor, row); });
     }
     const QCPScatterStyle dot(QCPScatterStyle::ssDisc, QPen(pen.color(), pen.widthF()), QBrush(pen.color()),
-                              pen.widthF() + 4.0); // stands out of the line
+                              QCP::PixelLength { pen.widthF() + 4.0 }); // stands out of the line
     context.markers(std::make_shared<const std::vector<QPointF>>(std::move(dots.points)), colours,
                     hasMarkers ? selectedMarkerStyle(comp) : dot);
 }
@@ -3177,33 +3169,70 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
     context.polyline(sharedPoints(vertices), colours, pen);
 }
 
-// Markers sit at the data positions, not at the corners a step or an impulse adds.
-void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
-                                  const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
-                                  bool indexed, const std::vector<char>& selected,
-                                  bool allSelected) const
+namespace
 {
-    struct Markers
+//! What \a all holds beside \a taken, which is ascending.
+std::vector<qcp::algo::IndexRange> rowsBeside(const std::vector<qcp::algo::IndexRange>& taken,
+                                              qcp::algo::IndexRange all)
+{
+    std::vector<qcp::algo::IndexRange> rest;
+    for (const qcp::algo::IndexRange& range : taken)
     {
-        std::shared_ptr<std::vector<QPointF>> points = std::make_shared<std::vector<QPointF>>();
-        std::shared_ptr<std::vector<QRgb>> colours = std::make_shared<std::vector<QRgb>>();
-    };
-    Markers normal, chosen;
-    const std::size_t skip = std::size_t(mScatterSkip) + 1;
-    for (std::size_t i = 0; i < line.size(); i += skip)
-    {
-        if (!qIsFinite(line[i].x()) || !qIsFinite(line[i].y()))
-            continue;
-        Markers& markers = (selected.empty() ? allSelected : selected[i] != 0) ? chosen : normal;
-        markers.points->push_back(line[i]);
-        if (indexed)
-            markers.colours->push_back(pointColour(mColor, rows[i]));
+        if (all.begin < range.begin)
+            rest.push_back({ all.begin, range.begin });
+        all.begin = range.end;
     }
-    if (!normal.points->empty())
-        context.markers(normal.points, indexed ? normal.colours : nullptr,
-                        markerStyle(comp.scatterStyle, comp.pen));
-    if (!chosen.points->empty())
-        context.markers(chosen.points, indexed ? chosen.colours : nullptr, selectedMarkerStyle(comp));
+    if (all.begin < all.end)
+        rest.push_back(all);
+    return rest;
+}
+}
+
+// Markers sit at the rows, not at the vertices of the line: many rows have none.
+void QCPGraph::recordMarkers(QCPDrawContext& context, int column, bool coloured) const
+{
+    if (column >= mDataSource->columnCount())
+        return; // the bins on screen are those of the source before
+    const QCPLineComponent& comp = component(column);
+    const qcp::algo::IndexRange shown = rowsInWindow(context);
+    const bool allSelected = mSelectable == QCP::stWhole && !comp.selection.isEmpty();
+    const std::vector<qcp::algo::IndexRange> selected = allSelected
+        ? std::vector { shown }
+        : piecesIn(comp.selection, shown, {});
+    const auto cells = markerCells(context, shown);
+    const auto mark = [&](const std::vector<qcp::algo::IndexRange>& rows, const QCPScatterStyle& style)
+    {
+        auto points = std::make_shared<std::vector<QPointF>>();
+        auto colours = coloured ? std::make_shared<std::vector<QRgb>>() : nullptr;
+        for (const qsizetype row : qcp::algo::rowsToMark(*mDataSource, column, rows, mScatterSkip, cells))
+        {
+            const QPointF point(mDataSource->keyAt(row), mDataSource->valueAt(column, row));
+            if (!qIsFinite(point.x()) || !qIsFinite(point.y()))
+                continue;
+            points->push_back(point);
+            if (coloured)
+                colours->push_back(pointColour(mColor, row));
+        }
+        if (!points->empty())
+            context.markers(points, colours, style);
+    };
+    mark(rowsBeside(selected, shown), markerStyle(comp.scatterStyle, comp.pen));
+    mark(selected, selectedMarkerStyle(comp));
+}
+
+std::optional<qcp::algo::MarkerCells> QCPGraph::markerCells(const QCPDrawContext& context,
+                                                            qcp::algo::IndexRange rows) const
+{
+    if (drawsInDataSpace() || !mAdaptiveSampling
+        || (rows.end - rows.begin) / (qsizetype(mScatterSkip) + 1) <= qcp::algo::kMostMarkersAsTheyAre)
+        return std::nullopt;
+    const QCPAxis& valueAxis = *valueAxisRaw();
+    const qcp::algo::MarkerCells cells { keyAxisRaw()->scale(), qcpKeyPixelsPerScaleUnit(keyAxisRaw()), context.keyWindow().keys,
+                                         valueAxis.scale(), qcpKeyPixelsPerScaleUnit(&valueAxis),
+                                         context.valueWindow() };
+    const bool hasPixels = cells.pixelsPerKey > 0.0 && cells.pixelsPerValue > 0.0 && cells.values.size() > 0.0
+        && std::isfinite(cells.values.size());
+    return hasPixels ? std::optional(cells) : std::nullopt;
 }
 
 bool QCPGraph::decoratorIsTheUsers() const
@@ -3520,7 +3549,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
         // log axis stop at the axis edge.
-        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx)))
+        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidth.px)))
         {
             const auto bandBrush = [](QColor color)
             {
@@ -3573,7 +3602,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                 return;
             context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
                               std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                              /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
+                              /*alongKeys=*/false, spec.capWidth.px, /*symbolGap=*/0.0, pen);
         };
         if (comp.selection.isEmpty())
         {
@@ -3725,7 +3754,7 @@ void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPLineComponent& comp
     if (!comp.scatterStyle.isNone())
     {
         QCPScatterStyle icon = comp.scatterStyle;
-        icon.setSize(qMin(icon.size(), line.length() * 0.5));
+        icon.setSize(qMin(icon.size(), QCP::PixelLength { line.length() * 0.5 }));
         icon.applyTo(painter, pen);
         icon.drawShape(painter, line.center().x(), line.center().y());
     }

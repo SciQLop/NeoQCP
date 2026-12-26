@@ -355,6 +355,6 @@ def test_line_on_an_axis_of_another_plot_is_misuse_and_adds_nothing(qapp):
 def test_rejected_inset_is_misuse_and_gives_none(qapp):
     plot = NeoQCP.QCustomPlot()
     rect = plot.axisRect()
-    assert _catch(lambda: rect.addInset(QRectF(0.5, 0.5, 0.0, 0.3))) is not None
-    assert rect.addInset(QRectF(0.5, 0.5, 0.0, 0.3)) is None
+    assert _catch(lambda: rect.addInset(NeoQCP.QCP.AxisRatio(0.5, 0.5), NeoQCP.QCP.AxisRatio(0.5, 0.8))) is not None
+    assert rect.addInset(NeoQCP.QCP.AxisRatio(0.5, 0.5), NeoQCP.QCP.AxisRatio(0.5, 0.8)) is None
 

@@ -1,4 +1,5 @@
 #include "test-repaint.h"
+#include <chrono>
 #include "../wait-for-rhi.h"
 #include "axis/labelrenderer.h"
 #include "datasource/soa-datasource.h"
@@ -204,11 +205,11 @@ double blueColumn(const QImage& image);
 QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
 {
     if (how == QLatin1String("toPixmap"))
-        return plot.toPixmap(400, 300).toImage();
+        return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     if (how == QLatin1String("savePng"))
     {
         const QString file = dir + QStringLiteral("/plot.png");
-        return plot.savePng(file, 400, 300) ? QImage(file) : QImage();
+        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     }
     if (how == QLatin1String("toPainter"))
     {
@@ -219,7 +220,7 @@ QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
         painter.end();
         return pixmap.toImage();
     }
-    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"), 400, 300);
+    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"),QCPExportOptions { .size = QSize(400, 300) });
     return { }; // the caller checks the file
 }
 
@@ -473,7 +474,7 @@ void TestRepaint::exportSettlesFirst()
     QVERIFY(dir.isValid());
     auto plot = settledPlot();
     auto* pending = plot->add<PendingStub>().get();
-    plot->setDataSwapDebounceMs(10000);
+    plot->setDataSwapDebounce(std::chrono::milliseconds { 10000 });
     plot->requestDataSwap();
     const QColor newColor(0, 0, 255);
     plot->graph(0)->setPen(QPen(newColor, 4));
@@ -504,13 +505,13 @@ void TestRepaint::exportShowsReadyStagedData()
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.replot();
-    plot.setDataSwapDebounceMs(10000);
+    plot.setDataSwapDebounce(std::chrono::milliseconds { 10000 });
     using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     mg->setDataSource(std::make_shared<Source>(std::vector<double> { 0, 10 },
                                                std::vector<std::vector<double>> { { 8, 8 } }));
     QVERIFY(mg->hasPendingData());
 
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     QVERIFY(!mg->hasPendingData());
     QVERIFY(plot.isRepaintQueued());
@@ -599,7 +600,7 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setTicks", [](QCustomPlot& plot) { plot.xAxis->setTicks(false); } },
         { "axis.setTickLabels", [](QCustomPlot& plot) { plot.xAxis->setTickLabels(false); } },
         { "axis.setTickLabelPadding", [](QCustomPlot& plot)
-          { plot.xAxis->setTickLabelPadding(plot.xAxis->tickLabelPadding() + 3); } },
+          { plot.xAxis->setTickLabelPadding(QCP::PixelLength { plot.xAxis->tickLabelPadding().px + 3 }); } },
         { "axis.setTickLabelFont",
           [](QCustomPlot& plot)
           {
@@ -610,21 +611,21 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setTickLabelColor",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelColor(Qt::blue); } },
         { "axis.setTickLabelRotation",
-          [](QCustomPlot& plot) { plot.xAxis->setTickLabelRotation(35); } },
+          [](QCustomPlot& plot) { plot.xAxis->setTickLabelRotation(QCP::Degrees { 35 }); } },
         { "axis.setTickLabelSide",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelSide(QCPAxis::lsInside); } },
         { "axis.setNumberFormat",
-          [](QCustomPlot& plot) { plot.xAxis->setNumberFormat(QStringLiteral("e")); } },
+          [](QCustomPlot& plot) { plot.xAxis->setNumberFormat(QCP::NumberFormat { 'e', false, false }); } },
         { "axis.setNumberPrecision", [](QCustomPlot& plot)
           { plot.xAxis->setNumberPrecision(plot.xAxis->numberPrecision() + 2); } },
-        { "axis.setTickLength", [](QCustomPlot& plot) { plot.xAxis->setTickLength(9); } },
-        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(7); } },
-        { "axis.setTickLengthOut", [](QCustomPlot& plot) { plot.xAxis->setTickLengthOut(5); } },
+        { "axis.setTickLength", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 9 }); plot.xAxis->setTickLengthOut(QCP::PixelLength { 0 }); } },
+        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 7 }); } },
+        { "axis.setTickLengthOut", [](QCustomPlot& plot) { plot.xAxis->setTickLengthOut(QCP::PixelLength { 5 }); } },
         { "axis.setSubTicks", [](QCustomPlot& plot) { plot.xAxis->setSubTicks(false); } },
-        { "axis.setSubTickLength", [](QCustomPlot& plot) { plot.xAxis->setSubTickLength(6); } },
-        { "axis.setSubTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(5); } },
+        { "axis.setSubTickLength", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(QCP::PixelLength { 6 }); plot.xAxis->setSubTickLengthOut(QCP::PixelLength { 0 }); } },
+        { "axis.setSubTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthIn(QCP::PixelLength { 5 }); } },
         { "axis.setSubTickLengthOut",
-          [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthOut(4); } },
+          [](QCustomPlot& plot) { plot.xAxis->setSubTickLengthOut(QCP::PixelLength { 4 }); } },
         { "axis.setBasePen", [](QCustomPlot& plot) { plot.xAxis->setBasePen(QPen(Qt::red, 2)); } },
         { "axis.setTickPen", [](QCustomPlot& plot) { plot.xAxis->setTickPen(QPen(Qt::red, 2)); } },
         { "axis.setSubTickPen",
@@ -639,11 +640,11 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setLabelColor", [](QCustomPlot& plot) { plot.xAxis->setLabelColor(Qt::blue); } },
         { "axis.setLabel", [](QCustomPlot& plot) { plot.xAxis->setLabel(QStringLiteral("X")); } },
         { "axis.setLabelPadding",
-          [](QCustomPlot& plot) { plot.xAxis->setLabelPadding(plot.xAxis->labelPadding() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setLabelPadding(QCP::PixelLength { plot.xAxis->labelPadding().px + 3 }); } },
         { "axis.setPadding",
-          [](QCustomPlot& plot) { plot.xAxis->setPadding(plot.xAxis->padding() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setPadding(QCP::PixelLength { plot.xAxis->padding().px + 3 }); } },
         { "axis.setOffset",
-          [](QCustomPlot& plot) { plot.xAxis->setOffset(plot.xAxis->offset() + 3); } },
+          [](QCustomPlot& plot) { plot.xAxis->setOffset(QCP::PixelLength { plot.xAxis->offset().px + 3 }); } },
         { "axis.setSelectedTickLabelFont",
           [](QCustomPlot& plot)
           {
@@ -693,10 +694,10 @@ const QVector<AxisAppearanceCase>& equalValueCases()
 {
     static const QVector<AxisAppearanceCase> cases {
         { "axis.setLabel", [](QCustomPlot& plot) { plot.xAxis->setLabel(QStringLiteral("x")); } },
-        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(7); } },
+        { "axis.setTickLengthIn", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 7 }); } },
         { "axis.setTickLabelColor",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelColor(Qt::blue); } },
-        { "axis.setPadding", [](QCustomPlot& plot) { plot.xAxis->setPadding(6); } },
+        { "axis.setPadding", [](QCustomPlot& plot) { plot.xAxis->setPadding(QCP::PixelLength { 6 }); } },
         { "grid.setPen", [](QCustomPlot& plot) { plot.xAxis->grid()->setPen(QPen(Qt::red, 2)); } },
         { "axisRect.setBackgroundScaled",
           [](QCustomPlot& plot) { plot.axisRect(0)->setBackgroundScaled(false); } },
@@ -766,20 +767,20 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           [](QCPPlottable* p)
           {
               static_cast<QCPCurve*>(p)->setScatterStyle(
-                  QCPScatterStyle(QCPScatterStyle::ssCircle, 6));
+                  QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 6 }));
           } },
         { "bars.setWidth",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
           [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setWidth(0.5); } },
-        { "bars.setWidthType", [](Plot plot) -> QCPPlottable*
+        { "bars.setWidthPixels", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPBars>().get(); }, [](QCPPlottable* p)
-          { static_cast<QCPBars*>(p)->setWidthType(QCPBars::wtAbsolute); } },
+          { static_cast<QCPBars*>(p)->setWidth(QCP::PixelLength { 5 }); } },
         { "bars.setBaseValue",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
           [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setBaseValue(0.5); } },
         { "bars.setStackingGap",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setStackingGap(2); } },
+          [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setStackingGap(QCP::PixelLength { 2 }); } },
         { "financial.setWidth", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPFinancial>().get(); },
           [](QCPPlottable* p) { static_cast<QCPFinancial*>(p)->setWidth(0.3); } },
@@ -800,7 +801,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           { static_cast<QCPStatisticalBox*>(p)->setMedianPen(QPen(Qt::darkGreen, 3)); } },
         { "errorbars.setWhiskerWidth", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPErrorBars>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPErrorBars*>(p)->setWhiskerWidth(10); } },
+          [](QCPPlottable* p) { static_cast<QCPErrorBars*>(p)->setWhiskerWidth(QCP::PixelLength { 10 }); } },
         { "errorbars.setErrorType", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPErrorBars>().get(); }, [](QCPPlottable* p)
           { static_cast<QCPErrorBars*>(p)->setErrorType(QCPErrorBars::etKeyError); } },
@@ -941,7 +942,7 @@ void TestRepaint::axisMarginChangeDuringPanRepaints()
     const QRect before = plot.axisRect()->rect();
 
     fill->stall = QPointF(5, 0); // a pan in progress
-    plot.xAxis->setTickLengthOut(60); // outside ticks take margin: the rect moves
+    plot.xAxis->setTickLengthOut(QCP::PixelLength { 60 }); // outside ticks take margin: the rect moves
     waitUntilSettled(plot);
     const QRect after = plot.axisRect()->rect();
     QVERIFY2(after != before, "the margin change must move the axis rect");
@@ -1033,7 +1034,7 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     QCPAxisRect* rect = plot->axisRect();
     const QCPHandle<QCPAxis> inner = rect->addAxis(QCPAxis::atRight);
     const QCPHandle<QCPAxis> outer = rect->addAxis(QCPAxis::atRight);
-    inner->setOffset(30);
+    inner->setOffset(QCP::PixelLength { 30 });
     waitUntilSettled(*plot);
 
     rect->removeAxis(inner); // outer inherits the offset, and the changed margins repaint
@@ -1089,7 +1090,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemText*>(o)->setColor(Qt::green); } },
@@ -1097,16 +1098,16 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
-          [](QObject* o) { static_cast<QCPItemText*>(o)->setRotation(15); } },
+          [](QObject* o) { static_cast<QCPItemText*>(o)->setRotation(QCP::Degrees { 15 }); } },
         { "line.setPen",
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemLine>();
-              item->start->setCoords(0, 0);
-              item->end->setCoords(1, 1);
+              item->start->set(QCP::Data { 0, 0 });
+              item->end->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemLine*>(o)->setPen(QPen(Qt::darkGreen, 3)); } },
@@ -1114,8 +1115,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemEllipse>();
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemEllipse*>(o)->setBrush(QBrush(Qt::cyan)); } },
@@ -1123,8 +1124,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemRect>();
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemRect*>(o)->setPen(QPen(Qt::magenta, 3)); } },
@@ -1139,7 +1140,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QObject* o)
           { static_cast<QCPLegend*>(o)->setFont(QFont(QStringLiteral("Helvetica"), 17)); } },
         { "legend.setIconSize", [](QCustomPlot& plot) -> QObject* { return plot.legend; },
-          [](QObject* o) { static_cast<QCPLegend*>(o)->setIconSize(37, 37); } },
+          [](QObject* o) { static_cast<QCPLegend*>(o)->setIconSize(QSize(37, 37)); } },
         { "groupLegend.setExpanded",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1192,19 +1193,19 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemLine>();
-              item->start->setCoords(0, 0);
-              item->end->setCoords(1, 1);
+              item->start->set(QCP::Data { 0, 0 });
+              item->end->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o)
           {
-              static_cast<QCPItemLine*>(o)->setHead(QCPLineEnding(QCPLineEnding::esDisc, 12, 12));
+              static_cast<QCPItemLine*>(o)->setHead(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 12 },QCP::PixelLength { 12 }));
           } },
         { "richText.setHtml",
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemRichText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o)
@@ -1217,7 +1218,7 @@ const QVector<RemainingCase>& remainingCases()
                         "the plot cannot take a polar area");
               return area->angularAxis();
           },
-          [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(45); } },
+          [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(QCP::Degrees { 45 }); } },
         { "polarAxis.setNumberFormat",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1227,7 +1228,7 @@ const QVector<RemainingCase>& remainingCases()
               return area->angularAxis();
           },
           [](QObject* o)
-          { static_cast<QCPPolarAxisAngular*>(o)->setNumberFormat(QStringLiteral("f")); } },
+          { static_cast<QCPPolarAxisAngular*>(o)->setNumberFormat(QCP::NumberFormat { 'f', false, false }); } },
         { "polarArea.setBackground",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1246,8 +1247,8 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto item = plot.add<QCPItemPixmap>();
               item->setPixmap(QPixmap(4, 4));
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemPixmap*>(o)->setScaled(true); } },
@@ -1259,7 +1260,7 @@ const QVector<RemainingCase>& remainingCases()
               item->setKey(5);
               return item;
           },
-          [](QObject* o) { static_cast<QCPItemTracer*>(o)->setSize(12); } },
+          [](QObject* o) { static_cast<QCPItemTracer*>(o)->setSize(QCP::PixelLength { 12 }); } },
         { "tracer.setStyle",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1297,7 +1298,7 @@ const QVector<RemainingCase>& remainingCases()
                         "the plot cannot take the colour scale");
               return scale;
           },
-          [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(30); } },
+          [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(QCP::PixelLength { 30 }); } },
         { "colorScale.setLabel",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1484,8 +1485,8 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
         auto line = plot.add<QCPItemLine>();
         line->setLayer(QStringLiteral("items"));
         line->setPen(QPen(kBlue, 3));
-        line->start->setCoords(5, 0);
-        line->end->setCoords(5, 10);
+        line->start->set(QCP::Data { 5, 0 });
+        line->end->set(QCP::Data { 5, 10 });
         plot.xAxis->setRange(0, 10);
         plot.yAxis->setRange(0, 10);
         plot.replot();
@@ -1540,7 +1541,7 @@ void TestRepaint::aPolarAxisChangeDirtiesItsPlottablesLayers()
     waitUntilSettled(plot);
     QVERIFY(!layer->dirtiedAfterDraw());
 
-    area->angularAxis()->setAngle(30);
+    area->angularAxis()->setAngle(QCP::Degrees { 30 });
 
     QVERIFY2(layer->dirtiedAfterDraw(),
              "a rotation left the layer of the area's plottables at its old pixels");
@@ -1569,7 +1570,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     waitUntilSettled(plot);
     QVERIFY2(!graphLayer->dirtiedAfterDraw(), "a settled graph layer must not be dirty");
 
-    area->angularAxis()->setAngle(30);
+    area->angularAxis()->setAngle(QCP::Degrees { 30 });
     QVERIFY2(graphLayer->dirtiedAfterDraw(), "the rotation did not mark the graph layer");
 
     waitUntilSettled(plot);
@@ -1622,7 +1623,7 @@ void TestRepaint::exportSettlesPendingTheme()
     plot->setTheme(QCPHandle<QCPTheme>(&dark));
     // Mutating the theme only queues a 0 ms timer; the export must not show the old colours.
     dark.setBackground(Qt::darkMagenta);
-    const QImage image = plot->toPixmap(200, 150).toImage();
+    const QImage image = plot->toPixmap(QCPExportOptions { .size = QSize(200, 150) }).toImage();
     const QColor corner = image.pixelColor(1, 1);
     QVERIFY2(qAbs(corner.hue() - QColor(Qt::darkMagenta).hue()) < 20, qPrintable(corner.name()));
 }
@@ -1652,10 +1653,10 @@ void TestRepaint::anEqualScatterStyleDoesNotRepaint()
 {
     auto plot = settledPlot();
     auto graph = plot->graph(0);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     waitUntilSettled(*plot);
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     QVERIFY2(!plot->isRepaintQueued(), "an equal scatter style repainted");
 }
 
@@ -1663,10 +1664,10 @@ void TestRepaint::anEqualComponentScatterStyleDoesNotRepaint()
 {
     auto plot = settledPlot();
     auto graph = plot->graph(0);
-    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     waitUntilSettled(*plot);
 
-    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     QVERIFY2(!plot->isRepaintQueued(), "an equal component scatter style repainted");
 }
 
@@ -1758,7 +1759,7 @@ void TestRepaint::layerReplotStartsAFrameForEveryFrameRecordings()
     label->setPositionAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     // Anchored on one screen axis only: the other one stays in plot coordinates, and that
     // combination records the anchor's pixels, so the label's drawing is rebuilt every frame.
-    label->position->setCoords(5, 0);
+    label->position->set(QCP::Data { 5, 0 });
     label->position->setTypeY(QCPItemPosition::ptAbsolute);
     label->position->setParentAnchorY(tracer->position);
     plot->replot();
@@ -1859,10 +1860,10 @@ struct ColorMapDataCase
 const QVector<ColorMapDataCase>& colorMapDataCases()
 {
     static const QVector<ColorMapDataCase> cases {
-        { "setCell", [](QCPColorMapData& data) { data.setCell(5, 4, 1.0); } },
-        { "setSize", [](QCPColorMapData& data) { data.setSize(12, 9); } },
+        { "setCell", [](QCPColorMapData& data) { data.setCell(QCP::CellIndex { 5, 4 }, 1.0); } },
+        { "setSize", [](QCPColorMapData& data) { data.setSize(QCP::GridSize { 12, 9 }); } },
         { "setRange",
-          [](QCPColorMapData& data) { data.setRange(QCPRange(1, 3), QCPRange(2, 4)); } },
+          [](QCPColorMapData& data) { data.setRange(QCP::Extent { QCPRange(1, 3), QCPRange(2, 4) }); } },
         { "fill", [](QCPColorMapData& data) { data.fill(0.5); } },
     };
     return cases;
@@ -1881,8 +1882,8 @@ void TestRepaint::colorMapDataSettersRepaint()
     QFETCH(QString, setter);
     auto plot = settledPlot();
     auto map = plot->add<QCPColorMap>();
-    map->data()->setSize(10, 8);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 10, 8 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     map->setDataRange(QCPRange(0, 1));
     waitUntilDrawn(*plot, *map);
     QVERIFY(!plot->isRepaintQueued());
@@ -1899,16 +1900,16 @@ void TestRepaint::colorMapDataPixelFollowsSetCell()
 {
     auto plot = settledPlot();
     auto map = plot->add<QCPColorMap>();
-    map->data()->setSize(10, 8);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 10, 8 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     map->setDataRange(QCPRange(0, 1));
     for (int key = 0; key < 10; ++key)
         for (int value = 0; value < 8; ++value)
-            map->data()->setCell(key, value, 0.0);
+            map->data()->setCell(QCP::CellIndex { key, value }, 0.0);
     waitUntilDrawn(*plot, *map);
     const QImage before = screenOf(plot.get());
 
-    map->data()->setCell(5, 4, 1.0);
+    map->data()->setCell(QCP::CellIndex { 5, 4 }, 1.0);
     waitUntilDrawn(*plot, *map);
     QVERIFY(before != screenOf(plot.get()));
 }
@@ -1944,8 +1945,8 @@ void TestRepaint::itemOnOwnLayerFollowsRangeChange()
     auto line = plot.add<QCPItemLine>();
     line->setLayer("items");
     line->setPen(QPen(kBlue, 3));
-    line->start->setCoords(5, 0);
-    line->end->setCoords(5, 10);
+    line->start->set(QCP::Data { 5, 0 });
+    line->end->set(QCP::Data { 5, 10 });
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.replot();
@@ -1981,8 +1982,8 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     auto parent = plot.add<QCPItemLine>();
     parent->start->setAxes(plot.xAxis2, plot.yAxis2);
     parent->end->setAxes(plot.xAxis2, plot.yAxis2);
-    parent->start->setCoords(120, 2);
-    parent->end->setCoords(120, 8);
+    parent->start->set(QCP::Data { 120, 2 });
+    parent->end->set(QCP::Data { 120, 8 });
     auto child = plot.add<QCPItemText>();
     child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
@@ -2019,8 +2020,8 @@ AnchoredPair makeAnchoredPair(QCustomPlot& plot)
     plot.xAxis2->setRange(100, 200);
     plot.yAxis2->setRange(0, 10);
     auto parent = plot.add<QCPItemLine>();
-    parent->start->setCoords(2, 2);
-    parent->end->setCoords(2, 8);
+    parent->start->set(QCP::Data { 2, 2 });
+    parent->end->set(QCP::Data { 2, 8 });
     auto child = plot.add<QCPItemText>();
     child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
@@ -2038,7 +2039,7 @@ void TestRepaint::movedParentRepaintsAnchoredChild()
     waitUntilSettled(plot);
     QVERIFY2(!pair.labels->dirtiedAfterDraw(), "a settled labels layer must not be dirty");
 
-    pair.parent->end->setCoords(5, 8); // the follower moves with it
+    pair.parent->end->set(QCP::Data { 5, 8 }); // the follower moves with it
     QVERIFY2(pair.labels->dirtiedAfterDraw(), "the layer of the anchored follower was not marked");
 }
 
@@ -2074,14 +2075,14 @@ void TestRepaint::rangeChangeMarksOnlyLayersUsingTheAxis()
         axis->setRange(0, 10);
     auto onFirst = plot.add<QCPItemLine>();
     onFirst->setLayer(QStringLiteral("a"));
-    onFirst->start->setCoords(1, 1);
-    onFirst->end->setCoords(2, 2);
+    onFirst->start->set(QCP::Data { 1, 1 });
+    onFirst->end->set(QCP::Data { 2, 2 });
     auto onSecond = plot.add<QCPItemLine>();
     onSecond->setLayer(QStringLiteral("b"));
     onSecond->start->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->end->setAxes(plot.xAxis2, plot.yAxis2);
-    onSecond->start->setCoords(1, 1);
-    onSecond->end->setCoords(2, 2);
+    onSecond->start->set(QCP::Data { 1, 1 });
+    onSecond->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2104,8 +2105,8 @@ void TestRepaint::setAxesMovesTheLayerToTheNewAxis()
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
     line->setLayer(QStringLiteral("b"));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(2, 2);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2132,8 +2133,8 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
     auto line = plot.add<QCPItemLine>();
     line->start->setAxes(plot.xAxis2, plot.yAxis2);
     line->end->setAxes(plot.xAxis2, plot.yAxis2);
-    line->start->setCoords(1, 1);
-    line->end->setCoords(2, 2);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2228,46 +2229,46 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
     {
         auto item = plot->add<QCPItemLine>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
-        item->setTail(QCPLineEnding(QCPLineEnding::esDisc, 12));
-        item->start->setCoords(2, 2);
-        item->end->setCoords(8, 7);
+        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 14 },QCP::PixelLength { 9 }));
+        item->setTail(QCPLineEnding(QCPLineEnding::esDisc,QCP::PixelLength { 12 }));
+        item->start->set(QCP::Data { 2, 2 });
+        item->end->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("rect"))
     {
         auto item = plot->add<QCPItemRect>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->topLeft->setCoords(2, 2);
-        item->bottomRight->setCoords(8, 7);
+        item->topLeft->set(QCP::Data { 2, 2 });
+        item->bottomRight->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("ellipse"))
     {
         auto item = plot->add<QCPItemEllipse>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->topLeft->setCoords(2, 2);
-        item->bottomRight->setCoords(8, 7);
+        item->topLeft->set(QCP::Data { 2, 2 });
+        item->bottomRight->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("curve"))
     {
         auto item = plot->add<QCPItemCurve>();
         item->setPen(QPen(Qt::darkRed, 5));
-        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
-        item->start->setCoords(2, 2);
-        item->startDir->setCoords(7, 9);
-        item->endDir->setCoords(3, 9);
-        item->end->setCoords(8, 3);
+        item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow,QCP::PixelLength { 14 },QCP::PixelLength { 9 }));
+        item->start->set(QCP::Data { 2, 2 });
+        item->startDir->set(QCP::Data { 7, 9 });
+        item->endDir->set(QCP::Data { 3, 9 });
+        item->end->set(QCP::Data { 8, 3 });
         return item.get();
     }
     if (kind == QLatin1String("bracket"))
     {
         auto item = plot->add<QCPItemBracket>();
         item->setPen(QPen(Qt::darkRed, 5));
-        item->setLength(90);
-        item->left->setCoords(2, 5);
-        item->right->setCoords(8, 5);
+        item->setLength(QCP::PixelLength { 90 });
+        item->left->set(QCP::Data { 2, 5 });
+        item->right->set(QCP::Data { 8, 5 });
         return item.get();
     }
     return nullptr;
@@ -2362,8 +2363,8 @@ void TestRepaint::itemScrolledIntoViewIsDrawn()
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
     line->setPen(QPen(Qt::darkGreen, 5));
-    line->start->setCoords(100, 2);
-    line->end->setCoords(100, 8);
+    line->start->set(QCP::Data { 100, 2 });
+    line->end->set(QCP::Data { 100, 8 });
     waitUntilSettled(*plot);
     QCOMPARE(pixelsOfColor(screenOf(plot.get()), Qt::darkGreen), 0);
     plot->xAxis->setRange(95, 105);
@@ -2376,11 +2377,11 @@ void TestRepaint::culledItemIsNotHitTested()
 {
     auto plot = settledPlot();
     auto near = plot->add<CountingLine>();
-    near->start->setCoords(4, 4);
-    near->end->setCoords(6, 6);
+    near->start->set(QCP::Data { 4, 4 });
+    near->end->set(QCP::Data { 6, 6 });
     auto far = plot->add<CountingLine>();
-    far->start->setCoords(1000, 4);
-    far->end->setCoords(1000, 6);
+    far->start->set(QCP::Data { 1000, 4 });
+    far->end->set(QCP::Data { 1000, 6 });
     waitUntilSettled(*plot);
 
     const QPointF pos(plot->xAxis->coordToPixel(5), plot->yAxis->coordToPixel(5));
@@ -2401,8 +2402,8 @@ void TestRepaint::takenItemUsesNoBoundsOfItsOldPlot()
         to->xAxis->setRange(0, 100);
         waitUntilSettled(*to);
         auto line = from->add<QCPItemLine>();
-        line->start->setCoords(5, 4);
-        line->end->setCoords(5, 6);
+        line->start->set(QCP::Data { 5, 4 });
+        line->end->set(QCP::Data { 5, 6 });
         for (int i = 0; i < 30; ++i) // the old stamp ends above the new plot's generation
             from->layer(QStringLiteral("main"))->markDirty();
         waitUntilSettled(*from); // cached bounds: the middle of the old plot
@@ -2411,8 +2412,8 @@ void TestRepaint::takenItemUsesNoBoundsOfItsOldPlot()
         for (int i = 0; i < offset; ++i)
             to->layer(QStringLiteral("main"))->markDirty();
         auto* moved = to->add(std::move(taken)).get();
-        moved->start->setCoords(5, 4);
-        moved->end->setCoords(5, 6);
+        moved->start->set(QCP::Data { 5, 4 });
+        moved->end->set(QCP::Data { 5, 6 });
         const QPointF pos(to->xAxis->coordToPixel(5), to->yAxis->coordToPixel(5));
         QVERIFY2(
             to->layerableListAt(pos, true).contains(moved),
@@ -2424,21 +2425,21 @@ void TestRepaint::staleBoundsFallBack()
 {
     auto plot = settledPlot();
     auto far = plot->add<CountingLine>();
-    far->start->setCoords(1000, 4);
-    far->end->setCoords(1000, 6);
+    far->start->set(QCP::Data { 1000, 4 });
+    far->end->set(QCP::Data { 1000, 6 });
     waitUntilSettled(*plot); // its cached bounds now say "far outside"
 
     const QPointF pos(plot->xAxis->coordToPixel(5), plot->yAxis->coordToPixel(5));
-    far->start->setCoords(4, 4); // moved under the cursor, no replot in between
-    far->end->setCoords(6, 6);
+    far->start->set(QCP::Data { 4, 4 }); // moved under the cursor, no replot in between
+    far->end->set(QCP::Data { 6, 6 });
     QVERIFY2(plot->layerableListAt(pos, true).contains(far),
              "a moved item was culled by bounds from before the move");
 
     // Same through a range change: the item enters the view without a replot.
     auto plot2 = settledPlot();
     auto line = plot2->add<CountingLine>();
-    line->start->setCoords(100, 4);
-    line->end->setCoords(100, 6);
+    line->start->set(QCP::Data { 100, 4 });
+    line->end->set(QCP::Data { 100, 6 });
     waitUntilSettled(*plot2);
     plot2->xAxis->setRange(95, 105);
     QVERIFY2(plot2->layerableListAt(pos, true).contains(line),
@@ -2450,13 +2451,13 @@ void TestRepaint::exportUsesTheIndex()
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
     line->setPen(QPen(Qt::darkRed, 5));
-    line->start->setCoords(3, 5);
-    line->end->setCoords(7, 5);
+    line->start->set(QCP::Data { 3, 5 });
+    line->end->set(QCP::Data { 7, 5 });
     waitUntilSettled(*plot);
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")), 800, 600, 2.0));
+    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")),QCPExportOptions { .size = QSize(800, 600), .scale = 2.0 }));
 
     // The export leaves its own layout in place until the next screen frame (pre-existing), so the
     // screen redraws once before the user can click: the export must not have poisoned the cache.
@@ -2474,11 +2475,11 @@ void TestRepaint::positionFollowingItsOwnItemDoesNotRecurse()
 {
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
-    line->start->setCoords(1, 2);
-    line->end->setCoords(3, 4);
+    line->start->set(QCP::Data { 1, 2 });
+    line->end->set(QCP::Data { 3, 4 });
     // A position may follow another position of its own item: the marking walk has to terminate.
     line->end->setParentAnchor(line->start);
-    line->start->setCoords(5, 6);
+    line->start->set(QCP::Data { 5, 6 });
     plot->replot();
     waitUntilSettled(*plot);
     QCOMPARE(line->end->pixelPosition(), line->start->pixelPosition());
@@ -2489,10 +2490,10 @@ void TestRepaint::crossItemAnchorCycleIsRefused()
     auto plot = settledPlot();
     auto first = plot->add<QCPItemRect>();
     auto second = plot->add<QCPItemRect>();
-    first->topLeft->setCoords(1, 2);
-    first->bottomRight->setCoords(3, 4);
-    second->topLeft->setCoords(5, 6);
-    second->bottomRight->setCoords(7, 8);
+    first->topLeft->set(QCP::Data { 1, 2 });
+    first->bottomRight->set(QCP::Data { 3, 4 });
+    second->topLeft->set(QCP::Data { 5, 6 });
+    second->bottomRight->set(QCP::Data { 7, 8 });
     first->topLeft->setParentAnchor(second->bottom);
     // second's bottom anchor is computed from second's positions, first's bottom from first's: each
     // following the other is a cycle, and pixelPosition() would recurse until the stack runs out.
@@ -2551,7 +2552,7 @@ void TestRepaint::layoutDescribesTheScreenAfterAnExport()
     const QRect screenRect = plot.axisRect()->rect();
     const double screenX = plot.xAxis->coordToPixel(5);
 
-    const QPixmap image = plot.toPixmap(800, 600);
+    const QPixmap image = plot.toPixmap(QCPExportOptions { .size = QSize(800, 600) });
     QCOMPARE(image.size(), QSize(800, 600));
     QCOMPARE(plot.axisRect()->rect(), screenRect);
     QCOMPARE(plot.xAxis->coordToPixel(5), screenX);
@@ -2659,7 +2660,7 @@ void TestRepaint::textAboveGraphLine()
     plot->yAxis->setRange(0, 1);
     const QColor background(40, 160, 90);
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(0.5, 0.5);
+    text->position->set(QCP::Data { 0.5, 0.5 });
     text->setText(QString());
     text->setPositionAlignment(Qt::AlignCenter);
     text->setBrush(background);
@@ -2699,7 +2700,7 @@ void TestRepaint::barsStackWithTextAbove()
     bars->setBrush(barColor);
     const QColor background(240, 200, 60);
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(1.0, 1.0);
+    text->position->set(QCP::Data { 1.0, 1.0 });
     text->setText(QString());
     text->setPositionAlignment(Qt::AlignCenter);
     text->setBrush(background);
@@ -2740,16 +2741,16 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
     const QString words = QStringLiteral("Rotated");
     const Qt::Alignment textAlignment = Qt::AlignTop | Qt::AlignHCenter;
     auto item = plot->add<QCPItemText>();
-    item->position->setCoords(0.4, 0.5);
+    item->position->set(QCP::Data { 0.4, 0.5 });
     item->setText(words);
     item->setPositionAlignment(Qt::AlignCenter);
     item->setTextAlignment(textAlignment);
     item->setPen(QPen(border, 3));
     item->setBrush(background);
     item->setPadding(padding);
-    item->setRotation(30);
+    item->setRotation(QCP::Degrees { 30 });
     plot->replot();
-    const QImage painted = plot->toPixmap(300, 200).toImage();
+    const QImage painted = plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     const QPointF position = item->position->pixelPosition();
     const QFont font = item->font();
@@ -2777,7 +2778,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
                                    Qt::black, words, int(Qt::TextDontClip | textAlignment));
     };
     plot->replot();
-    const QImage expected = plot->toPixmap(300, 200).toImage();
+    const QImage expected = plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     const auto near = [](const QColor& a, const QColor& b)
     {
@@ -2807,8 +2808,8 @@ void TestRepaint::dashedLineStacksLikeSolid()
             return -1;
         auto rect = plot->add<QCPItemRect>();
         rect->setLayer(QStringLiteral("main")); // under the graph, same layer
-        rect->topLeft->setCoords(0.2, 0.7);
-        rect->bottomRight->setCoords(0.8, 0.3);
+        rect->topLeft->set(QCP::Data { 0.2, 0.7 });
+        rect->bottomRight->set(QCP::Data { 0.8, 0.3 });
         rect->setPen(Qt::NoPen);
         rect->setBrush(QColor(210, 40, 40));
         QCPGraph* graph = plot->addGraph();
@@ -2894,7 +2895,7 @@ void TestRepaint::dashPhaseSurvivesPan()
     const QVector<int> screenColumns = inkedColumns(plot, screenOf(plot));
     QVERIFY2(screenColumns.size() > 20, "the pan drew no dashed line at all");
     const int screenRuns = runs(screenColumns);
-    const int exportRuns = runs(inkedColumns(plot, plot->toPixmap(400, 300).toImage()));
+    const int exportRuns = runs(inkedColumns(plot, plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage()));
     QVERIFY(screenRuns > 3);
     QVERIFY2(qAbs(screenRuns - exportRuns) <= 1,
              qPrintable(QStringLiteral("after the pan: screen %1 dashes, export %2")
@@ -2931,7 +2932,7 @@ void TestRepaint::dashedLineMatchesExportDashes()
         return count;
     };
     const int screenRuns = runs(inkedColumns(plot, screenOf(plot)));
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const int exportRuns = runs(inkedColumns(plot, exported));
     QVERIFY(screenRuns > 3);
     // The GPU pattern and the QPainter one start at the same place; allow one dash of slack.
@@ -3268,7 +3269,7 @@ void TestRepaint::aLineCrossingZeroIsContinuous()
     marker->setData(QVector<double> { 2.0 }, QVector<double> { 1.2 });
     marker->setLineStyle(QCPGraph::lsNone);
     marker->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(200, 0, 0), QColor(200, 0, 0), 11));
+        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(200, 0, 0), QColor(200, 0, 0),QCP::PixelLength { 11 }));
 
     plot->replot();
     waitUntilSettled(*plot);
@@ -3310,9 +3311,9 @@ void TestRepaint::aLineCrossingZeroIsContinuous()
 
     check(screenOf(plot), QStringLiteral("the screen"));
     // The painter export, the path a PDF export takes, at two raster sizes.
-    check(plot->toPixmap(400, 300, plot->bufferDevicePixelRatio()).toImage(),
+    check(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = plot->bufferDevicePixelRatio() }).toImage(),
           QStringLiteral("the export"));
-    check(plot->toPixmap(400, 300, 3).toImage(), QStringLiteral("the print-sized raster"));
+    check(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 3 }).toImage(), QStringLiteral("the print-sized raster"));
 }
 
 // A wheel zoom on a log axis changes the log-space slope: the recorded geometry must be built
@@ -3362,8 +3363,8 @@ void TestRepaint::aLogZoomIsNotReplayedAsAPan()
         else
         {
             QCPItemLine* item = plot->add<QCPItemLine>();
-            item->start->setCoords(2.0, 3.0);
-            item->end->setCoords(300.0, 400.0);
+            item->start->set(QCP::Data { 2.0, 3.0 });
+            item->end->set(QCP::Data { 300.0, 400.0 });
             item->setPen(QPen(Qt::black, 3));
         }
         plot->replot();
@@ -3614,7 +3615,7 @@ public:
     OverlappingBars() : QCPItem()
     {
         // An item with no position reports no extent, and the index then never asks it to draw.
-        createPosition(QStringLiteral("anchor"))->setCoords(45, 100);
+        createPosition(QStringLiteral("anchor"))->set(QCP::Data { 45, 100 });
     }
 
 
@@ -3656,7 +3657,7 @@ void TestRepaint::overlappingMergedBarsKeepPaintersOrder()
     QVERIFY(layer->dashedDrawEntries().isEmpty());
 
     const QImage screen = screenOf(plot);
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto near = [](const QColor& a, const QColor& b)
     {
         return qAbs(a.red() - b.red()) <= 40 && qAbs(a.green() - b.green()) <= 40
@@ -3789,7 +3790,7 @@ void TestRepaint::gradientFillMatchesExport()
     auto* hook = new DrawHook(plot, QStringLiteral("overlay"));
     hook->onPaint = [&](QCPPainter* painter)
     { qcpReplayWithPainter(context.drawList(), *painter, context.frame()); };
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     delete hook;
 
     const double dpr = plot->bufferDevicePixelRatio();
@@ -4253,7 +4254,7 @@ public:
             , m_smooth(smooth)
     {
         // An item with no position reports no extent, and the index then never asks it to draw.
-        createPosition(QStringLiteral("anchor"))->setCoords(45, 100);
+        createPosition(QStringLiteral("anchor"))->set(QCP::Data { 45, 100 });
     }
 
 
@@ -4364,7 +4365,7 @@ void TestRepaint::imageFollowsReversedAxes()
     QVERIFY(pureRed(pixelAt(plot, screen, 250, 150)));
     QVERIFY(pureBlue(pixelAt(plot, screen, 50, 150)));
 
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(pureRed(pixelAt(plot, exported, 250, 150)));
     QVERIFY(pureBlue(pixelAt(plot, exported, 50, 150)));
 }
@@ -4493,7 +4494,7 @@ void TestRepaint::vectorExportKeepsSharpCells()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.path() + QStringLiteral("/plot.pdf");
-    QVERIFY(plot->savePdf(path, 400, 300));
+    QVERIFY(plot->savePdf(path,QCPExportOptions { .size = QSize(400, 300) }));
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(embeddedImageWidths(file.readAll()), QVector<int> { 6 });
@@ -4552,11 +4553,11 @@ void TestRepaint::busyFadeCoversTheGpuCommandsInAnExport()
     const auto exportImage = [&](const QString& name)
     {
         const QString file = dir.filePath(name);
-        return plot.savePng(file, 400, 300) ? QImage(file) : QImage();
+        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     };
     const QImage solid = exportImage(QStringLiteral("solid.png"));
 
-    bars->setBusyShowDelayMs(0);
+    bars->setBusyShowDelay(std::chrono::milliseconds { 0 });
     bars->setBusy(true);
     QTest::qWait(5); // the busy state settles through the plottable's debounce timer
     plot.replot();
@@ -5095,7 +5096,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     prepareCallOrderPlot(*plot);
     QCPGraph* graph = plot->addGraph();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160), 20));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160),QCP::PixelLength { 20 }));
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
@@ -5121,7 +5122,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     prepareCallOrderPlot(*plot);
     QCPGraph* graph = plot->addGraph();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160), 20));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(20, 40, 160),QCP::PixelLength { 20 }));
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;
@@ -5131,7 +5132,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());
     QVERIFY2(onScreen.blue() > 120 && onScreen.red() < 100,
              "the marker is not over the text on the screen");
-    const QColor exported = plot->toPixmap(400, 300).toImage().pixelColor(centre.toPoint());
+    const QColor exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(centre.toPoint());
     QVERIFY2(exported.blue() > 120 && exported.red() < 100,
              qPrintable(QStringLiteral("the export puts the text over the marker: %1,%2,%3")
                             .arg(exported.red())
@@ -5162,7 +5163,7 @@ void TestRepaint::anExportKeepsAPlainLayerableOfAShownPlot()
     QCPPlottableRhiLayer* layer = qcp::gpuLayer(plot, rect->layer(), false);
     QVERIFY(layer);
     const int slices = layer->sliceImageCount();
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor inExport = exported.pixelColor(centre.toPoint());
     QVERIFY2(inExport.green() > 120 && inExport.red() < 100,
              qPrintable(QStringLiteral("the export lost the plain layerable: %1,%2,%3")
@@ -5232,7 +5233,7 @@ void TestRepaint::aSliceFadesOnlyItsOwnChild()
     prepareCallOrderPlot(*plot);
     auto busy = plot->add<CallOrderPlottable>();
     busy->parts = CallOrderParts::RectThenText;
-    busy->setBusyShowDelayMs(0);
+    busy->setBusyShowDelay(std::chrono::milliseconds { 0 });
     busy->setBusy(true);
     QTest::qWait(5); // the busy state settles through the plottable's debounce timer
     const QPointF spot(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.05));

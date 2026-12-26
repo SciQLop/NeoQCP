@@ -32,6 +32,8 @@
 #include "../global.h"
 #include "plottable-line.h"
 #include "plottable1d.h"
+#include "row-boxes.h"
+#include <optional>
 
 class QCPPainter;
 class QCPAxis;
@@ -186,6 +188,10 @@ protected:
                        const QCPScatterStyle& style, bool coloured) const;
     //! \a closest is set to the nearest data point.
     [[nodiscard]] double pointDistance(const QPointF& pixelPoint, qsizetype& closest) const;
+    [[nodiscard]] qcp::NearestRow nearestRow(const QPointF& click) const;
+    [[nodiscard]] qcp::NearestRow nearestMappedRow(const QPointF& click) const;
+    //! The boxes of the rows as they are, made again after a change.
+    [[nodiscard]] const qcp::RowBoxes& rowBoxes() const;
     //! The graph's rule: data of another size clears the colour values and leaves the rect's scale.
     void rowsChanged() override;
 
@@ -193,6 +199,13 @@ protected:
     friend class QCPLegend;
 
 private:
+    struct BoxesOfRows
+    {
+        quint64 revision; //!< of the rows they were made of
+        qcp::RowBoxes boxes;
+    };
+    mutable std::optional<BoxesOfRows> mRowBoxes;
+
     [[nodiscard]] bool showsColorScale() const override;
     [[nodiscard]] double nextT() const;
 };

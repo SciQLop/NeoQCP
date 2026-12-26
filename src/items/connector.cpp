@@ -238,32 +238,36 @@ QCPConnector QCPConnector::arc(double bend)
     return connector;
 }
 
-QCPConnector QCPConnector::curve(double startAngle, double endAngle)
+QCPConnector QCPConnector::curve(QCP::Degrees startAngle, QCP::Degrees endAngle)
 {
     QCPConnector connector;
-    connector.mShape = Curve { startAngle, endAngle };
+    connector.mShape = Curve { startAngle.degrees, endAngle.degrees };
     return connector;
 }
 
-QCPConnector QCPConnector::elbow(double startAngle, double endAngle, QCP::PixelLength radius)
+QCPConnector QCPConnector::elbow(QCP::Degrees startAngle, QCP::Degrees endAngle,
+                                 QCP::PixelLength radius)
 {
     QCPConnector connector;
-    connector.mShape = Elbow { startAngle, endAngle, radius.px };
+    connector.mShape = Elbow { startAngle.degrees, endAngle.degrees, radius.px };
     return connector;
 }
 
-QCPConnector QCPConnector::arms(double startAngle, QCP::PixelLength startArm, double endAngle,
-                                QCP::PixelLength endArm, QCP::PixelLength radius)
+QCPConnector QCPConnector::arms(QCP::Degrees startAngle, QCP::PixelLength startArm,
+                                QCP::Degrees endAngle, QCP::PixelLength endArm,
+                                QCP::PixelLength radius)
 {
     QCPConnector connector;
-    connector.mShape = Arms { startAngle, startArm.px, endAngle, endArm.px, radius.px };
+    connector.mShape
+        = Arms { startAngle.degrees, startArm.px, endAngle.degrees, endArm.px, radius.px };
     return connector;
 }
 
-QCPConnector QCPConnector::bracket(double fraction, std::optional<double> angle)
+QCPConnector QCPConnector::bracket(double fraction, std::optional<QCP::Degrees> angle)
 {
     QCPConnector connector;
-    connector.mShape = Bracket { fraction, angle };
+    connector.mShape
+        = Bracket { fraction, angle ? std::optional<double>(angle->degrees) : std::nullopt };
     return connector;
 }
 

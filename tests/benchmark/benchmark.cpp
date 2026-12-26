@@ -115,6 +115,7 @@ private slots:
     void QCPGpu_GraphPan1M();
     void QCPGpu_GraphRender1M();
     void QCPGpu_GraphZoom1M();
+    void QCPGpu_CloudZoom1M();
     void QCPGpu_GraphColored100kPan();
     void QCPGpu_CurvePan100k();
     void QCPGpu_Bars10k();
@@ -145,6 +146,7 @@ private slots:
     void QCPBars_Click100k();
     void QCPCurve_Pan100k();
     void QCPCurve_Click100k();
+    void QCPGraph_Click1M();
     void QCPErrorBars_Click100k();
     void QCPItemText_Zoom1k();
 
@@ -209,22 +211,20 @@ void Benchmark::QCPColorMap_Standard()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 200;
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 5), QCPRange(0, 5));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
     std::srand(0);
     for (int x = 0; x < map->data()->keySize(); ++x)
     {
         for (int y = 0; y < map->data()->valueSize(); ++y)
         {
-            map->data()->setCell(x, y, std::rand() / double(RAND_MAX));
+            map->data()->setCell(QCP::CellIndex { x, y }, std::rand() / double(RAND_MAX));
         }
     }
 
     const int nanCount = 50;
     for (int i = 0; i < nanCount * nanCount; ++i)
-        map->data()->setCell(i % nanCount + n / 2 - nanCount / 2,
-                             i / nanCount + n / 2 - nanCount / 2,
-                             qQNaN()); // insert NaNs in reproducible pseudorandom locations
+        map->data()->setCell(QCP::CellIndex { i % nanCount + n / 2 - nanCount / 2, i / nanCount + n / 2 - nanCount / 2 }, qQNaN()); // insert NaNs in reproducible pseudorandom locations
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
     map->setGradient(gradient);
@@ -242,22 +242,20 @@ void Benchmark::QCPColorMap_ColorizeMap()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 200;
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 5), QCPRange(0, 5));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
     std::srand(0);
     for (int x = 0; x < map->data()->keySize(); ++x)
     {
         for (int y = 0; y < map->data()->valueSize(); ++y)
         {
-            map->data()->setCell(x, y, std::rand() / double(RAND_MAX));
+            map->data()->setCell(QCP::CellIndex { x, y }, std::rand() / double(RAND_MAX));
         }
     }
 
     const int nanCount = 50;
     for (int i = 0; i < nanCount * nanCount; ++i)
-        map->data()->setCell(i % nanCount + n / 2 - nanCount / 2,
-                             i / nanCount + n / 2 - nanCount / 2,
-                             qQNaN()); // insert NaNs in reproducible pseudorandom locations
+        map->data()->setCell(QCP::CellIndex { i % nanCount + n / 2 - nanCount / 2, i / nanCount + n / 2 - nanCount / 2 }, qQNaN()); // insert NaNs in reproducible pseudorandom locations
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
     map->setGradient(gradient);
@@ -267,7 +265,7 @@ void Benchmark::QCPColorMap_ColorizeMap()
 
     QBENCHMARK
     {
-        map->data()->setCell(0, 0, 0); // to invalidate the currently cached map image
+        map->data()->setCell(QCP::CellIndex { 0, 0 }, 0); // to invalidate the currently cached map image
         mPlot->replot();
     }
 }
@@ -283,11 +281,11 @@ void Benchmark::QCPColorScale_Rescale8()
     {
         auto* map = mPlot->add<QCPColorMap>().get();
         map->setColorScale(QCPHandle<QCPColorScale>(scale));
-        map->data()->setSize(n, n);
-        map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+        map->data()->setSize(QCP::GridSize { n, n });
+        map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
         for (int x = 0; x < n; ++x)
             for (int y = 0; y < n; ++y)
-                map->data()->setCell(x, y, double((x * 31 + y * 17 + m) % 1000));
+                map->data()->setCell(QCP::CellIndex { x, y }, double((x * 31 + y * 17 + m) % 1000));
     }
     QBENCHMARK
     {
@@ -419,7 +417,7 @@ void Benchmark::QCPColorMapData_ConstructLarge()
     // second fill(0)) from any resample work.
     QBENCHMARK
     {
-        delete new QCPColorMapData(2000, 2000, QCPRange(0, 1), QCPRange(0, 1));
+        delete new QCPColorMapData(QCP::GridSize { 2000, 2000 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
     }
 }
 
@@ -428,13 +426,13 @@ void Benchmark::QCPColorMap_SetCell1M()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 1000;
-    map->data()->setSize(n, n);
+    map->data()->setSize(QCP::GridSize { n, n });
     mPlot->replot();
     QBENCHMARK
     {
         for (int x = 0; x < n; ++x)
             for (int y = 0; y < n; ++y)
-                map->data()->setCell(x, y, x + y);
+                map->data()->setCell(QCP::CellIndex { x, y }, x + y);
     }
 }
 
@@ -561,8 +559,8 @@ void addLineItems(QCustomPlot* plot, int count, double xMax)
     {
         auto item = plot->add<QCPItemLine>();
         const double x = xMax * i / count;
-        item->start->setCoords(x, 0);
-        item->end->setCoords(x + 0.01, 1);
+        item->start->set(QCP::Data { x, 0 });
+        item->end->set(QCP::Data { x + 0.01, 1 });
     }
 }
 
@@ -586,7 +584,7 @@ void Benchmark::QCPAxis_SetTickLength10kItems()
     QBENCHMARK
     {
         for (int i = 0; i < 100; ++i)
-            mPlot->xAxis->setTickLengthIn(step++ % 2 ? 8 : 10);
+            mPlot->xAxis->setTickLengthIn(QCP::PixelLength { double(step++ % 2 ? 8 : 10) });
     }
 }
 
@@ -997,8 +995,8 @@ void Benchmark::QCPItems_DragOne10k()
     QBENCHMARK
     {
         x += 0.01;
-        dragged->start->setCoords(x, 0.2);
-        dragged->end->setCoords(x + 0.01, 0.8);
+        dragged->start->set(QCP::Data { x, 0.2 });
+        dragged->end->set(QCP::Data { x + 0.01, 0.8 });
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
     const int itemsBefore = mPlot->itemCount();
@@ -1732,7 +1730,7 @@ void Benchmark::QCPGraph_Standard()
                                   std::vector<double>(y1.begin(), y1.end()),
                                   std::vector<double>(y2.begin(), y2.end()),
                                   std::vector<double>(y3.begin(), y3.end())});
-    mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100)));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(QColor(100, 0, 0, 100)) });
     mPlot->rescaleAxes();
     mPlot->xAxis->scaleRange(0.7, mPlot->xAxis->range().center());
 
@@ -1943,7 +1941,7 @@ void Benchmark::QCPGraph_ScatterDisc1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -1964,7 +1962,7 @@ void Benchmark::QCPGraph_ScatterSquare1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -1985,7 +1983,7 @@ void Benchmark::QCPGraph_ScatterWithLine1M()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsLine);
-    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 4 }));
     const int n = 1000000;
     std::vector<double> keys(n), values(n);
     for (int i = 0; i < n; ++i)
@@ -2112,6 +2110,33 @@ void Benchmark::QCPGpu_GraphZoom1M()
     }
 }
 
+void Benchmark::QCPGpu_CloudZoom1M()
+{
+    QWidget host;
+    QCustomPlot* plot = nullptr;
+    if (!makeGpuPlot(host, plot))
+        QSKIP("no QRhi on this platform (qoffscreen)");
+    auto* graph = plot->add<QCPGraph>().get();
+    std::mt19937 random(1);
+    std::normal_distribution<double> value(0, 1);
+    std::vector<double> values(1'000'000);
+    std::ranges::generate(values, [&] { return value(random); });
+    std::vector<double> keys(values.size());
+    std::iota(keys.begin(), keys.end(), 0.0);
+    graph->setData(std::move(keys), std::move(values));
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
+    plot->rescaleAxes();
+    QVERIFY2(settleMultiGraph(plot, graph), "the first resample did not land");
+    double factor = 0.999;
+    QBENCHMARK
+    {
+        plot->xAxis->scaleRange(factor);
+        factor = 1 / factor;
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPGpu_GraphColored100kPan()
 {
     QWidget host;
@@ -2228,7 +2253,7 @@ void Benchmark::QCPGpu_Text1k()
     {
         auto text = plot->add<QCPItemText>();
         text->setText(QString::number(i));
-        text->position->setCoords(100.0 * i / 1000, 0.5);
+        text->position->set(QCP::Data { 100.0 * i / 1000, 0.5 });
     }
     plot->xAxis->setRange(50, 51);
     plot->yAxis->setRange(0, 1);
@@ -2261,7 +2286,7 @@ void Benchmark::QCPGpu_MixedLayer()
         graph->setData(keys, values);
         auto text = plot->add<QCPItemText>();
         text->setText(QStringLiteral("g%1").arg(i));
-        text->position->setCoords(0.01 * i, 0.9);
+        text->position->set(QCP::Data { 0.01 * i, 0.9 });
     }
     plot->xAxis->setRange(0, 1);
     plot->yAxis->setRange(-1.1, 1.1);
@@ -2331,11 +2356,11 @@ void Benchmark::QCPGpu_ColorMapPan()
         QSKIP("no QRhi on this platform (qoffscreen)");
     const int n = 1000;
     auto* map = plot->add<QCPColorMap>().get();
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     for (int x = 0; x < n; ++x)
         for (int y = 0; y < n; ++y)
-            map->data()->setCell(x, y, double((x * 31 + y * 17) % 1000));
+            map->data()->setCell(QCP::CellIndex { x, y }, double((x * 31 + y * 17) % 1000));
     map->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
     map->rescaleDataRange();
     plot->xAxis->setRange(0, 2);
@@ -2405,7 +2430,7 @@ void Benchmark::QCPGpu_Histogram2DPan()
     if (!makeGpuPlot(host, plot))
         QSKIP("no QRhi on this platform (qoffscreen)");
     auto* hist = plot->add<QCPHistogram2D>().get();
-    hist->setBins(200, 200);
+    hist->setBins(QCP::GridSize { 200, 200 });
     std::vector<double> keys, values;
     fillScatter2D(1000000, keys, values);
     hist->setData(std::move(keys), std::move(values));
@@ -2543,6 +2568,15 @@ void Benchmark::QCPCurve_Click100k()
     clickBeside(*mPlot, *curve);
 }
 
+void Benchmark::QCPGraph_Click1M()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(manyKeys(1'000'000), manyValues(1'000'000));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());
+    clickBeside(*mPlot, *graph);
+}
+
 void Benchmark::QCPErrorBars_Click100k()
 {
     auto* bars = mPlot->add<QCPBars>().get();
@@ -2573,7 +2607,7 @@ void Benchmark::QCPItemText_Zoom1k()
     {
         auto text = mPlot->add<QCPItemText>();
         text->setText(QString::number(i));
-        text->position->setCoords(100.0 * i / 1000, 0.5);
+        text->position->set(QCP::Data { 100.0 * i / 1000, 0.5 });
     }
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
@@ -2811,7 +2845,7 @@ void Benchmark::QCPDrawContext_ReplayMarkers100k()
     mPlot->yAxis->setRange(-1, 1);
     mPlot->replot();
     QCPDrawContext context(mPlot->xAxis, mPlot->yAxis, mPlot->axisRect(), nullptr);
-    QCPScatterStyle style(QCPScatterStyle::ssDot, QPen(Qt::black), QBrush(Qt::black), 1.0);
+    QCPScatterStyle style(QCPScatterStyle::ssDot, QPen(Qt::black), QBrush(Qt::black),QCP::PixelLength { 1.0 });
     context.markers(sharedPoints(100000), style);
     const QCPDrawFrame frame = context.frame();
     const QCPDrawList& list = context.drawList();
@@ -2833,7 +2867,7 @@ public:
     BenchDrawnBar(double key, double width) : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor")); // the axes the replay maps through
-        mAnchor->setCoords(key, 0);
+        mAnchor->set(QCP::Data { key, 0 });
         mA = QCP::Data { key, 0.0 };
         mB = QCP::Data { key + width, 1.0 };
     }
@@ -2863,7 +2897,7 @@ public:
     BenchDrawnBarSet(int count, double xMax) : QCPItem()
     {
         const auto anchor = createPosition(QStringLiteral("anchor"));
-        anchor->setCoords(xMax / 2, 0);
+        anchor->set(QCP::Data { xMax / 2, 0 });
         mBars.reserve(std::size_t(count));
         for (int i = 0; i < count; ++i)
         {
@@ -2960,7 +2994,7 @@ void Benchmark::QCPErrorBars_Pan10k()
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setData(errors);
     bars->setErrorType(QCPErrorBars::etValueError);
-    bars->setWhiskerWidth(4);
+    bars->setWhiskerWidth(QCP::PixelLength { 4 });
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
     mPlot->replot();
@@ -3131,50 +3165,50 @@ void Benchmark::QCPItems_MixedKinds_Pan1k()
         const double x = 50.0 + i * 0.009;
         const double y = 0.5 + 0.3 * qSin(i * 0.2);
         auto line = mPlot->add<QCPItemLine>();
-        line->start->setCoords(x, y - 0.05);
-        line->end->setCoords(x + 0.006, y + 0.05);
+        line->start->set(QCP::Data { x, y - 0.05 });
+        line->end->set(QCP::Data { x + 0.006, y + 0.05 });
         auto straight = mPlot->add<QCPItemStraightLine>();
-        straight->point1->setCoords(x, y - 0.04);
-        straight->point2->setCoords(x + 0.006, y + 0.04);
+        straight->point1->set(QCP::Data { x, y - 0.04 });
+        straight->point2->set(QCP::Data { x + 0.006, y + 0.04 });
         auto curve = mPlot->add<QCPItemCurve>();
-        curve->start->setCoords(x, y - 0.04);
-        curve->startDir->setCoords(x + 0.002, y - 0.01);
-        curve->endDir->setCoords(x + 0.004, y + 0.01);
-        curve->end->setCoords(x + 0.006, y + 0.04);
+        curve->start->set(QCP::Data { x, y - 0.04 });
+        curve->startDir->set(QCP::Data { x + 0.002, y - 0.01 });
+        curve->endDir->set(QCP::Data { x + 0.004, y + 0.01 });
+        curve->end->set(QCP::Data { x + 0.006, y + 0.04 });
         auto bracket = mPlot->add<QCPItemBracket>();
-        bracket->left->setCoords(x, y);
-        bracket->right->setCoords(x + 0.006, y);
-        bracket->setLength(6);
+        bracket->left->set(QCP::Data { x, y });
+        bracket->right->set(QCP::Data { x + 0.006, y });
+        bracket->setLength(QCP::PixelLength { 6 });
         auto rect = mPlot->add<QCPItemRect>();
-        rect->topLeft->setCoords(x, y + 0.02);
-        rect->bottomRight->setCoords(x + 0.006, y - 0.02);
+        rect->topLeft->set(QCP::Data { x, y + 0.02 });
+        rect->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         auto ellipse = mPlot->add<QCPItemEllipse>();
-        ellipse->topLeft->setCoords(x, y + 0.02);
-        ellipse->bottomRight->setCoords(x + 0.006, y - 0.02);
+        ellipse->topLeft->set(QCP::Data { x, y + 0.02 });
+        ellipse->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         auto image = mPlot->add<QCPItemPixmap>();
-        image->topLeft->setCoords(x, y + 0.02);
-        image->bottomRight->setCoords(x + 0.006, y - 0.02);
+        image->topLeft->set(QCP::Data { x, y + 0.02 });
+        image->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         image->setPixmap(pixmap);
         auto tracer = mPlot->add<QCPItemTracer>();
         tracer->follow(QCPHandle<QCPGraph>(graph));
         tracer->setKey(x);
         tracer->setStyle(QCPItemTracer::tsCircle);
         auto rspan = mPlot->add<QCPItemRSpan>();
-        rspan->leftEdge->setCoords(x, y);
-        rspan->rightEdge->setCoords(x + 0.004, y);
-        rspan->topEdge->setCoords(x, y + 0.03);
-        rspan->bottomEdge->setCoords(x, y - 0.03);
+        rspan->leftEdge->set(QCP::Data { x, y });
+        rspan->rightEdge->set(QCP::Data { x + 0.004, y });
+        rspan->topEdge->set(QCP::Data { x, y + 0.03 });
+        rspan->bottomEdge->set(QCP::Data { x, y - 0.03 });
         if (i % 2 == 0)
         {
             auto hspan = mPlot->add<QCPItemSpan>(Qt::Horizontal);
-            hspan->lowerEdge->setCoords(x, y - 0.02);
-            hspan->upperEdge->setCoords(x, y + 0.02);
+            hspan->lowerEdge->set(QCP::RatioXDataY { x, y - 0.02 });
+            hspan->upperEdge->set(QCP::RatioXDataY { x, y + 0.02 });
         }
         else
         {
             auto vspan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-            vspan->lowerEdge->setCoords(x, y);
-            vspan->upperEdge->setCoords(x + 0.004, y);
+            vspan->lowerEdge->set(QCP::DataXRatioY { x, y });
+            vspan->upperEdge->set(QCP::DataXRatioY { x + 0.004, y });
         }
     }
     mPlot->xAxis->setRange(50, 51);
@@ -3208,7 +3242,7 @@ void Benchmark::QCPItems_Tracers_Pan1k()
         tracer->follow(QCPHandle<QCPGraph>(graph));
         tracer->setKey(50.0 + 0.9 * i / 1000.0);
         tracer->setStyle(QCPItemTracer::tsCircle);
-        tracer->setSize(6);
+        tracer->setSize(QCP::PixelLength { 6 });
     }
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
@@ -3232,14 +3266,14 @@ void Benchmark::QCPSpans_Pan100()
         if (i % 2 == 0)
         {
             auto hspan = mPlot->add<QCPItemSpan>(Qt::Horizontal);
-            hspan->lowerEdge->setCoords(x, y - 0.05);
-            hspan->upperEdge->setCoords(x, y + 0.05);
+            hspan->lowerEdge->set(QCP::RatioXDataY { x, y - 0.05 });
+            hspan->upperEdge->set(QCP::RatioXDataY { x, y + 0.05 });
         }
         else
         {
             auto vspan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-            vspan->lowerEdge->setCoords(x, y);
-            vspan->upperEdge->setCoords(x + 0.005, y);
+            vspan->lowerEdge->set(QCP::DataXRatioY { x, y });
+            vspan->upperEdge->set(QCP::DataXRatioY { x + 0.005, y });
         }
     }
     mPlot->xAxis->setRange(50, 51);
@@ -3325,7 +3359,7 @@ void Benchmark::QCPPolar_Export10k()
     mPlot->replot();
     QBENCHMARK
     {
-        Q_UNUSED(mPlot->toPixmap(400, 300));
+        Q_UNUSED(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }));
     }
 }
 

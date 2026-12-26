@@ -285,8 +285,8 @@ void TestQCPLayout::layoutGridLayout()
   }
   
   // disable spacing for testing of layout functions:
-  mainLayout->setRowSpacing(0);
-  mainLayout->setColumnSpacing(0);
+  mainLayout->setRowSpacing(QCP::PixelLength { 0 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 0 });
   mPlot->replot();
   foreach (QCPAxisRect *r, rlist)
   {
@@ -308,7 +308,7 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->element(2, 2)->outerRect().height(), qRound(500/6.0*3));
   
   // test maximum size:
-  mainLayout->element(0, 0)->setMaximumSize(100, QWIDGETSIZE_MAX);
+  mainLayout->element(0, 0)->setMaximumSize(QSize(100, QWIDGETSIZE_MAX));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 1)->outerRect().width(), qRound(380/3.0*2)); // 380 = 500-100-20 (total-element0width-element0margin)
@@ -322,7 +322,7 @@ void TestQCPLayout::layoutGridLayout()
   
   // test minimum size:
   mainLayout->element(0, 0)->setSizeConstraintRect(QCPLayoutElement::scrInnerRect);
-  mainLayout->element(0, 0)->setMinimumSize(100, 200);
+  mainLayout->element(0, 0)->setMinimumSize(QSize(100, 200));
   mPlot->replot();
   QCOMPARE(mainLayout->element(0, 0)->rect().width(), 100);
   QCOMPARE(mainLayout->element(0, 0)->rect().height(), 200);
@@ -341,8 +341,8 @@ void TestQCPLayout::layoutGridLayout()
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 + 10+50+10 + 10+50+10, 10+200+10 + 10+50+10 + 10+50+10));
   
   // add spacing:
-  mainLayout->setRowSpacing(10);
-  mainLayout->setColumnSpacing(15);
+  mainLayout->setRowSpacing(QCP::PixelLength { 10 });
+  mainLayout->setColumnSpacing(QCP::PixelLength { 15 });
   // test minimum size hint on parent layout with spacing:
   QCOMPARE(mainLayout->minimumOuterSizeHint(), QSize(10+100+10 +15+ 10+50+10 +15+ 10+50+10, 10+200+10 +10+ 10+50+10 +10+ 10+50+10));
 }
@@ -352,8 +352,8 @@ void TestQCPLayout::aGridCellCoversItsWholeSpan()
   using namespace QCP::Literals;
   QCPLayoutGrid* layout = mPlot->plotLayout();
   layout->clear();
-  layout->setColumnSpacing(4);
-  layout->setRowSpacing(3);
+  layout->setColumnSpacing(QCP::PixelLength { 4 });
+  layout->setRowSpacing(QCP::PixelLength { 3 });
   mPlot->setGeometry(50, 50, 400, 300);
 
   auto wide = mPlot->add<QCPAxisRect>(
@@ -650,8 +650,8 @@ void TestQCPLayout::aGridFixedSizesWinOverElements()
   using namespace QCP::Literals;
   QCPLayoutGrid* layout = mPlot->plotLayout();
   layout->clear();
-  layout->setRowSpacing(0);
-  layout->setColumnSpacing(0);
+  layout->setRowSpacing(0_px);
+  layout->setColumnSpacing(0_px);
   mPlot->setGeometry(50, 50, 300, 200);
   for (int row = 0; row < 2; ++row)
     for (int column = 0; column < 2; ++column)
@@ -664,7 +664,7 @@ void TestQCPLayout::aGridFixedSizesWinOverElements()
       rect->setMargins(QMargins());
     }
   auto corner = layout->element(0, 0).as<QCPAxisRect>();
-  corner->setMinimumSize(120, 100);
+  corner->setMinimumSize(QSize(120, 100));
 
   QVERIFY(!layout->columnWidth(0).has_value());
   QVERIFY(!layout->rowHeight(0).has_value());
@@ -779,12 +779,12 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
   QCOMPARE(ar0->alignmentGroup(QCP::msLeft), leftGroup);
   QCOMPARE(ar2->alignmentGroup(QCP::msLeft), leftGroup);
   
-  ar0->axis(QCPAxis::atLeft)->setPadding(10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(5);
+  ar0->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 10 });
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 5 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 10);
   QCOMPARE(ar2->margins().left(), 10);
-  ar2->axis(QCPAxis::atLeft)->setPadding(11);
+  ar2->axis(QCPAxis::atLeft)->setPadding(QCP::PixelLength { 11 });
   mPlot->replot();
   QCOMPARE(ar0->margins().left(), 11);
   QCOMPARE(ar2->margins().left(), 11);
@@ -1029,7 +1029,7 @@ void TestQCPLayout::aTakenAxisDoesNotClick()
 void TestQCPLayout::aTakenInsetComesBackWithItsOwnLayers()
 {
   QCPAxisRect* rect = mPlot->axisRect().get();
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   QVERIFY(inset);
   QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")), "the inset made no layers");
   QVERIFY(inset->layer()->index() > rect->layer()->index());
@@ -1058,12 +1058,12 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
 {
   auto* other = new QCustomPlot;
   other->resize(300, 200);
-  other->setSelectionTolerance(3);
+  other->setSelectionTolerance(QCP::PixelLength { 3 });
   auto* rect = new QCPAxisRect(other, true);
   QVERIFY(other->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
 
   mPlot->resize(400, 300);
-  mPlot->setSelectionTolerance(20);
+  mPlot->setSelectionTolerance(QCP::PixelLength { 20 });
   std::unique_ptr<QCPLayoutElement> taken = other->plotLayout()->takeAt(1);
   QVERIFY(taken);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::move(taken)));
@@ -1093,8 +1093,8 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
 void TestQCPLayout::aTakenInsetKeepsItsInnerInsetAbove()
 {
   QCPAxisRect* rect = mPlot->axisRect().get();
-  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
-  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+  QCPAxisRect* outer = rect->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.9500000000000001}).get();
+  QCPAxisRect* inner = outer->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.7, 0.7}).get();
   QVERIFY2(inner->layer()->index() > outer->layer()->index(),
            "the inner inset started under the inset that holds it");
 
@@ -1119,8 +1119,8 @@ void TestQCPLayout::aTakenRectKeepsItsInsetStackInAnotherPlot()
   auto* other = new QCustomPlot;
   auto* rect = new QCPAxisRect(mPlot, true);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
-  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+  QCPAxisRect* outer = rect->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.9500000000000001}).get();
+  QCPAxisRect* inner = outer->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.7, 0.7}).get();
 
   std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
   QVERIFY(taken);
@@ -1209,7 +1209,7 @@ void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
 {
   auto* rect = new QCPAxisRect(mPlot, true);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")),
            "the inset started without its own layers");
 
@@ -1238,7 +1238,7 @@ void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
 void TestQCPLayout::anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers()
 {
   auto* rect = mPlot->axisRect().get();
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   const QString ownName = inset->layer()->name();
   QVERIFY(ownName.startsWith(QStringLiteral("inset ")));
 
@@ -1725,7 +1725,7 @@ void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
     auto* rect = new QCPAxisRect(plot, true);
     refused = rect;
     QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-    QVERIFY(rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)));
+    QVERIFY(rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}));
     source = plot->plotLayout();
   }
   else if (element == QStringLiteral("legend"))

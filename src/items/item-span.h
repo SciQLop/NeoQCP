@@ -83,14 +83,14 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    Ret setLowerEdge(double key, double value)
+    Ret setLowerEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.lowerEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.lowerEdge.set(position); });
     }
 
-    Ret setUpperEdge(double key, double value)
+    Ret setUpperEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.upperEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.upperEdge.set(position); });
     }
 
     Ret setRange(const QCPRange& range)

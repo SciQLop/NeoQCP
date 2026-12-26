@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "angularaxis.h"
+#include <cmath>
 #include "polar-area.h"
 #include "polargrid.h"
 #include "radialaxis.h"
@@ -47,7 +48,7 @@
   \warning In this QCustomPlot version, polar plots are a tech preview. Expect documentation and
   functionality to be incomplete, as well as changing public interfaces in the future.
 */
-/*! \fn void QCPPolarAxisAngular::angleChanged(double angle)
+/*! \fn void QCPPolarAxisAngular::angleChanged(QCP::Degrees angle)
 
   This signal is emitted when \ref angle changes, after the plot delivers its deferred
   signals.
@@ -65,7 +66,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLabelPaddingChanged(int tickLabelPadding)
+/*! \fn void QCPPolarAxisAngular::tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding)
 
   This signal is emitted when \ref tickLabelPadding changes, after the plot delivers its deferred
   signals.
@@ -83,7 +84,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLabelRotationChanged(double tickLabelRotation)
+/*! \fn void QCPPolarAxisAngular::tickLabelRotationChanged(QCP::Degrees tickLabelRotation)
 
   This signal is emitted when \ref tickLabelRotation changes, after the plot delivers its deferred
   signals.
@@ -95,7 +96,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::numberFormatChanged(const QString& numberFormat)
+/*! \fn void QCPPolarAxisAngular::numberFormatChanged(const QCP::NumberFormat& numberFormat)
 
   This signal is emitted when \ref numberFormat changes, after the plot delivers its deferred
   signals.
@@ -107,13 +108,13 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLengthInChanged(int tickLengthIn)
+/*! \fn void QCPPolarAxisAngular::tickLengthInChanged(QCP::PixelLength tickLengthIn)
 
   This signal is emitted when \ref tickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::tickLengthOutChanged(int tickLengthOut)
+/*! \fn void QCPPolarAxisAngular::tickLengthOutChanged(QCP::PixelLength tickLengthOut)
 
   This signal is emitted when \ref tickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -125,13 +126,13 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::subTickLengthInChanged(int subTickLengthIn)
+/*! \fn void QCPPolarAxisAngular::subTickLengthInChanged(QCP::PixelLength subTickLengthIn)
 
   This signal is emitted when \ref subTickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::subTickLengthOutChanged(int subTickLengthOut)
+/*! \fn void QCPPolarAxisAngular::subTickLengthOutChanged(QCP::PixelLength subTickLengthOut)
 
   This signal is emitted when \ref subTickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -173,7 +174,7 @@
   signals.
 */
 
-/*! \fn void QCPPolarAxisAngular::labelPaddingChanged(int labelPadding)
+/*! \fn void QCPPolarAxisAngular::labelPaddingChanged(QCP::PixelLength labelPadding)
 
   This signal is emitted when \ref labelPadding changes, after the plot delivers its deferred
   signals.
@@ -287,8 +288,8 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
     setAntialiased(true);
 
 
-    setTickLabelPadding(5);
-    setTickLabelRotation(0);
+    setTickLabelPadding(QCP::PixelLength { 5 });
+    setTickLabelRotation(QCP::Degrees { 0 });
     setTickLabelMode(lmUpright);
     mLabelPainter.setAnchorReferenceType(QCPLabelPainterPrivate::artNormal);
     mLabelPainter.setAbbreviateDecimalPowers(false);
@@ -333,17 +334,10 @@ QCPPolarAxisAngular::LabelMode QCPPolarAxisAngular::tickLabelMode() const
 }
 
 /* No documentation as it is a property getter */
-QString QCPPolarAxisAngular::numberFormat() const
+QCP::NumberFormat QCPPolarAxisAngular::numberFormat() const
 {
-    QString result;
-    result.append(mNumberFormatChar);
-    if (mNumberBeautifulPowers)
-    {
-        result.append(QLatin1Char('b'));
-        if (mNumberMultiplyCross)
-            result.append(QLatin1Char('c'));
-    }
-    return result;
+    return QCP::NumberFormat { mNumberFormatChar.toLatin1(), mNumberBeautifulPowers,
+                               mNumberMultiplyCross };
 }
 
 /*!
@@ -398,7 +392,7 @@ QCPPolarAxisAngular::SelectablePart QCPPolarAxisAngular::getPartAt(const QPointF
     for (const QPolygonF& box : mTickLabelBoxes)
         if (box.containsPoint(pos, Qt::OddEvenFill))
             return spTickLabels;
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 5.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 5.0;
     if (qAbs(QLineF(polarArea()->center(), pos).length() - polarArea()->radius()) <= tolerance)
         return spAxis;
     return spNone;
@@ -494,14 +488,14 @@ void QCPPolarAxisAngular::draw(QCPPainter* painter)
     }
 }
 
-void QCPPolarAxisAngular::setAngle(double degrees)
+void QCPPolarAxisAngular::setAngle(QCP::Degrees degrees)
 {
-    if (degrees == mAngle)
+    if (degrees.degrees == mAngle)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
     const QCPEmissionScope scope;
     markAppearanceDirty();
-    mAngle = degrees;
+    mAngle = degrees.degrees;
     mAngleRad = mAngle / 180.0 * M_PI;
     // The rotation is part of every polar frame: no range moved, so the area is told here.
     if (polarArea())
@@ -548,12 +542,13 @@ void QCPPolarAxisAngular::setTickLabels(bool show)
   Sets the distance between the axis base line (including any outward ticks) and the tick labels.
   \see setLabelPadding, setPadding
 */
-void QCPPolarAxisAngular::setTickLabelPadding(int padding)
+void QCPPolarAxisAngular::setTickLabelPadding(QCP::PixelLength padding)
 {
-    if (mLabelPainter.padding() == padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mLabelPainter.padding() == pixels)
         return;
     update();
-    mLabelPainter.setPadding(padding);
+    mLabelPainter.setPadding(pixels);
     qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLabelPaddingChanged, tickLabelPadding());
 }
 
@@ -595,12 +590,12 @@ void QCPPolarAxisAngular::setTickLabelColor(const QColor& color)
   other angles, the label is drawn with an offset such that it seems to point toward or away from
   the tick mark.
 */
-void QCPPolarAxisAngular::setTickLabelRotation(double degrees)
+void QCPPolarAxisAngular::setTickLabelRotation(QCP::Degrees degrees)
 {
-    if (mLabelPainter.rotation() == qBound(-90.0, degrees, 90.0))
+    if (mLabelPainter.rotation() == qBound(-90.0, degrees.degrees, 90.0))
         return;
     update();
-    mLabelPainter.setRotation(degrees);
+    mLabelPainter.setRotation(degrees.degrees);
     qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLabelRotationChanged, tickLabelRotation());
 }
 
@@ -616,97 +611,29 @@ void QCPPolarAxisAngular::setTickLabelMode(LabelMode mode)
 }
 
 /*!
-  Sets the number format for the numbers in tick labels. This \a formatCode is an extended version
-  of the format code used e.g. by QString::number() and QLocale::toString(). For reference about
-  that, see the "Argument Formats" section in the detailed description of the QString class.
+  Sets the number format for the numbers in tick labels. In \a format, \c format.format is one of
+  'e', 'E', 'f', 'g' or 'G', as for QString::number() and QLocale::toString(): 'e'/'E' scientific,
+  'f' fixed, 'g'/'G' scientific or fixed, whichever is shorter. For 'e', 'E' and 'f',
+  \ref setNumberPrecision is the number of digits after the decimal point; for 'g' and 'G' it is
+  the maximum number of significant digits, with trailing zeroes omitted.
 
-  \a formatCode is a string of one, two or three characters. The first character is identical to
-  the normal format code used by Qt. In short, this means: 'e'/'E' scientific format, 'f' fixed
-  format, 'g'/'G' scientific or fixed, whichever is shorter.
-
-  The second and third characters are optional and specific to QCustomPlot:\n If the first char was
-  'e' or 'g', numbers are/might be displayed in the scientific format, e.g. "5.5e9", which might be
-  visually unappealing in a plot. So when the second char of \a formatCode is set to 'b' (for
-  "beautiful"), those exponential numbers are formatted in a more natural way, i.e. "5.5
-  [multiplication sign] 10 [superscript] 9". By default, the multiplication sign is a centered dot.
-  If instead a cross should be shown (as is usual in the USA), the third char of \a formatCode can
-  be set to 'c'. The inserted multiplication signs are the UTF-8 characters 215 (0xD7) for the
-  cross and 183 (0xB7) for the dot.
-
-  Examples for \a formatCode:
-  \li \c g normal format code behaviour. If number is small, fixed format is used, if number is
-  large, normal scientific format is used
-  \li \c gb If number is small, fixed format is used, if number is large, scientific format is used
-  with beautifully typeset decimal powers and a dot as multiplication sign
-  \li \c ebc All numbers are in scientific format with beautifully typeset decimal power and a cross
-  as multiplication sign
-  \li \c fb illegal format code, since fixed format doesn't support (or need) beautifully typeset
-  decimal powers. Format code will be reduced to 'f'.
-  \li \c hello illegal format code, since first char is not 'e', 'E', 'f', 'g' or 'G'. Current
-  format code will not be changed.
+  If the format is 'e' or 'g' and \a format.beautiful is true, an exponential number such as
+  "5.5e9" is formatted in a more natural way, i.e. "5.5 [multiplication sign] 10 [superscript] 9".
+  With \a format.multiplyCross true the multiplication sign is a cross (as is usual in the USA),
+  otherwise a centered dot. The inserted signs are the UTF-8 characters 215 (0xD7) for the cross
+  and 183 (0xB7) for the dot.
 */
-void QCPPolarAxisAngular::setNumberFormat(const QString& formatCode)
+void QCPPolarAxisAngular::setNumberFormat(QCP::NumberFormat format)
 {
-    const QChar previousChar = mNumberFormatChar;
-    const bool previousBeautiful = mNumberBeautifulPowers;
-    const bool previousCross = mNumberMultiplyCross;
-    if (formatCode.isEmpty())
-    {
-        qDebug() << Q_FUNC_INFO << "Passed formatCode is empty";
+    QCP_CHECK_OR_RETURN(QStringLiteral("eEfgG").contains(QLatin1Char(format.format)),
+                        "number format must use e, E, f, g or G");
+    if (mNumberFormatChar == QLatin1Char(format.format)
+        && mNumberBeautifulPowers == format.beautiful
+        && mNumberMultiplyCross == format.multiplyCross)
         return;
-    }
-    // mCachedMarginValid = false;
-
-    // interpret first char as number format char:
-    QString allowedFormatChars(QLatin1String("eEfgG"));
-    if (allowedFormatChars.contains(formatCode.at(0)))
-    {
-        mNumberFormatChar = QLatin1Char(formatCode.at(0).toLatin1());
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Invalid number format code (first char not in 'eEfgG'):" << formatCode;
-        return;
-    }
-
-    if (formatCode.length() < 2)
-    {
-        mNumberBeautifulPowers = false;
-        mNumberMultiplyCross = false;
-    }
-    else
-    {
-        // interpret second char as indicator for beautiful decimal powers:
-        if (formatCode.at(1) == QLatin1Char('b')
-            && (mNumberFormatChar == QLatin1Char('e') || mNumberFormatChar == QLatin1Char('g')))
-            mNumberBeautifulPowers = true;
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "Invalid number format code (second char not 'b' or first char neither 'e' "
-                        "nor 'g'):"
-                     << formatCode;
-
-        if (formatCode.length() < 3)
-        {
-            mNumberMultiplyCross = false;
-        }
-        else
-        {
-            // interpret third char as indicator for dot or cross multiplication symbol:
-            if (formatCode.at(2) == QLatin1Char('c'))
-                mNumberMultiplyCross = true;
-            else if (formatCode.at(2) == QLatin1Char('d'))
-                mNumberMultiplyCross = false;
-            else
-                qDebug() << Q_FUNC_INFO
-                         << "Invalid number format code (third char neither 'c' nor 'd'):"
-                         << formatCode;
-        }
-    }
-    if (mNumberFormatChar == previousChar && mNumberBeautifulPowers == previousBeautiful
-        && mNumberMultiplyCross == previousCross)
-        return;
+    mNumberFormatChar = QLatin1Char(format.format);
+    mNumberBeautifulPowers = format.beautiful;
+    mNumberMultiplyCross = format.multiplyCross;
     update();
     mLabelPainter.setSubstituteExponent(mNumberBeautifulPowers);
     mLabelPainter.setMultiplicationSymbol(mNumberMultiplyCross ? QCPLabelPainterPrivate::SymbolCross
@@ -729,33 +656,18 @@ void QCPPolarAxisAngular::setNumberPrecision(int precision)
 }
 
 /*!
-  Sets the length of the ticks in pixels. \a inside is the length the ticks will reach inside the
-  plot and \a outside is the length they will reach outside the plot. If \a outside is greater than
-  zero, the tick labels and axis label will increase their distance to the axis accordingly, so
-  they won't collide with the ticks.
-
-  \see setSubTickLength, setTickLengthIn, setTickLengthOut
-*/
-void QCPPolarAxisAngular::setTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope;
-    setTickLengthIn(inside);
-    setTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward ticks in pixels. \a inside is the length the ticks will reach
   inside the plot.
 
   \see setTickLengthOut, setTickLength, setSubTickLength
 */
-void QCPPolarAxisAngular::setTickLengthIn(int inside)
+void QCPPolarAxisAngular::setTickLengthIn(QCP::PixelLength inside)
 {
-    if (mTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mTickLengthIn != pixels)
     {
         update();
-        mTickLengthIn = inside;
+        mTickLengthIn = pixels;
         qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLengthInChanged, tickLengthIn());
     }
 }
@@ -767,13 +679,14 @@ void QCPPolarAxisAngular::setTickLengthIn(int inside)
 
   \see setTickLengthIn, setTickLength, setSubTickLength
 */
-void QCPPolarAxisAngular::setTickLengthOut(int outside)
+void QCPPolarAxisAngular::setTickLengthOut(QCP::PixelLength outside)
 {
-    if (mTickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mTickLengthOut != pixels)
     {
         update();
-        mTickLengthOut = outside;
-        // mCachedMarginValid = false; // only outside tick length can change margin
+        mTickLengthOut = pixels;
+        // mCachedMarginValid = false; // only pixels tick length can change margin
         qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLengthOutChanged, tickLengthOut());
     }
 }
@@ -797,33 +710,18 @@ void QCPPolarAxisAngular::setSubTicks(bool show)
 }
 
 /*!
-  Sets the length of the subticks in pixels. \a inside is the length the subticks will reach inside
-  the plot and \a outside is the length they will reach outside the plot. If \a outside is greater
-  than zero, the tick labels and axis label will increase their distance to the axis accordingly,
-  so they won't collide with the ticks.
-
-  \see setTickLength, setSubTickLengthIn, setSubTickLengthOut
-*/
-void QCPPolarAxisAngular::setSubTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope;
-    setSubTickLengthIn(inside);
-    setSubTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward subticks in pixels. \a inside is the length the subticks will reach
   inside the plot.
 
   \see setSubTickLengthOut, setSubTickLength, setTickLength
 */
-void QCPPolarAxisAngular::setSubTickLengthIn(int inside)
+void QCPPolarAxisAngular::setSubTickLengthIn(QCP::PixelLength inside)
 {
-    if (mSubTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mSubTickLengthIn != pixels)
     {
         update();
-        mSubTickLengthIn = inside;
+        mSubTickLengthIn = pixels;
         qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::subTickLengthInChanged, subTickLengthIn());
     }
 }
@@ -835,12 +733,13 @@ void QCPPolarAxisAngular::setSubTickLengthIn(int inside)
 
   \see setSubTickLengthIn, setSubTickLength, setTickLength
 */
-void QCPPolarAxisAngular::setSubTickLengthOut(int outside)
+void QCPPolarAxisAngular::setSubTickLengthOut(QCP::PixelLength outside)
 {
-    if (mSubTickLengthOut == outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mSubTickLengthOut == pixels)
         return;
     update();
-    mSubTickLengthOut = outside;
+    mSubTickLengthOut = pixels;
     qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::subTickLengthOutChanged, subTickLengthOut());
 }
 
@@ -861,7 +760,7 @@ void QCPPolarAxisAngular::setBasePen(const QPen& pen)
 /*!
   Sets the pen, tick marks will be drawn with.
 
-  \see setTickLength, setBasePen
+  \see setTickLengthIn, setTickLengthOut, setBasePen
 */
 void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 {
@@ -875,7 +774,7 @@ void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 /*!
   Sets the pen, subtick marks will be drawn with.
 
-  \see setSubTickCount, setSubTickLength, setBasePen
+  \see setSubTickCount, setSubTickLengthIn, setSubTickLengthOut, setBasePen
 */
 void QCPPolarAxisAngular::setSubTickPen(const QPen& pen)
 {
@@ -937,12 +836,13 @@ void QCPPolarAxisAngular::setLabel(const QString& str)
 
   \see setTickLabelPadding, setPadding
 */
-void QCPPolarAxisAngular::setLabelPadding(int padding)
+void QCPPolarAxisAngular::setLabelPadding(QCP::PixelLength padding)
 {
-    if (mLabelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mLabelPadding != pixels)
     {
         update();
-        mLabelPadding = padding;
+        mLabelPadding = pixels;
         // mCachedMarginValid = false;
         qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::labelPaddingChanged, labelPadding());
     }

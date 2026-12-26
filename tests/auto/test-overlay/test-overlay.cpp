@@ -226,7 +226,7 @@ void TestOverlay::overlayExcludedFromExport()
     QApplication::processEvents();
     QApplication::processEvents();
 
-    QPixmap px = mPlot->toPixmap(400, 300);
+    QPixmap px = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QImage img = px.toImage();
     QColor centerColor = img.pixelColor(200, 150);
     QColor errorColor = QColor(178, 34, 34);

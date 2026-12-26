@@ -59,9 +59,9 @@ QCPLineEnding::QCPLineEnding() : mStyle(esNone), mWidth(8), mLength(10), mInvert
 /*!
   Creates a QCPLineEnding instance with the specified values.
 */
-QCPLineEnding::QCPLineEnding(QCPLineEnding::EndingStyle style, double width, double length,
-                             bool inverted)
-        : mStyle(style), mWidth(width), mLength(length), mInverted(inverted)
+QCPLineEnding::QCPLineEnding(QCPLineEnding::EndingStyle style, QCP::PixelLength width,
+                             QCP::PixelLength length, bool inverted)
+        : mStyle(style), mWidth(width.px), mLength(length.px), mInverted(inverted)
 {
 }
 
@@ -79,9 +79,9 @@ void QCPLineEnding::setStyle(QCPLineEnding::EndingStyle style)
 
   \see setLength
 */
-void QCPLineEnding::setWidth(double width)
+void QCPLineEnding::setWidth(QCP::PixelLength width)
 {
-    mWidth = width;
+    mWidth = width.px;
 }
 
 /*!
@@ -90,9 +90,9 @@ void QCPLineEnding::setWidth(double width)
 
   \see setWidth
 */
-void QCPLineEnding::setLength(double length)
+void QCPLineEnding::setLength(QCP::PixelLength length)
 {
-    mLength = length;
+    mLength = length.px;
 }
 
 /*!

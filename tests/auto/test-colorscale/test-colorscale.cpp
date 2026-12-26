@@ -10,11 +10,11 @@ QCPColorMap* mapWithRange(QCPAxis* keyAxis, QCPAxis* valueAxis, double zMin, dou
                     ->add<QCPColorMap>(QCPHandle<QCPAxis>(keyAxis),
                                         QCPHandle<QCPAxis>(valueAxis))
                     .get();
-    map->data()->setSize(2, 2);
-    map->data()->setCell(0, 0, zMin);
-    map->data()->setCell(1, 0, zMin);
-    map->data()->setCell(0, 1, zMax);
-    map->data()->setCell(1, 1, zMax);
+    map->data()->setSize(QCP::GridSize { 2, 2 });
+    map->data()->setCell(QCP::CellIndex { 0, 0 }, zMin);
+    map->data()->setCell(QCP::CellIndex { 1, 0 }, zMin);
+    map->data()->setCell(QCP::CellIndex { 0, 1 }, zMax);
+    map->data()->setCell(QCP::CellIndex { 1, 1 }, zMax);
     map->data()->recalculateDataBounds();
     return map;
 }
@@ -262,7 +262,7 @@ void TestColorScale::theColourBarFollowsTheDataScale()
     QVERIFY2(scale->dataScale().isSymlog(), "the bar did not take the data scale");
     QCOMPARE(scale->axis()->scale(), QCPScale::symlog(1));
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     auto lookup = [&](double z) {
         return QColor::fromRgba(scale->gradient().color(z, dataRange, scale->dataScale()));
     };
@@ -325,7 +325,7 @@ void TestColorScale::setTypeCarriesTheDataScale()
     QCOMPARE(scale->axis()->scale(), QCPScale::symlog(1));
     mPlot->replot();
 
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     auto lookup = [&](double z) {
         return QColor::fromRgba(scale->gradient().color(z, scale->dataRange(), scale->dataScale()));
     };
@@ -349,10 +349,10 @@ void TestColorScale::aConstantMapRescalesWithTheLinearRule()
 
     for (const double constant : { 0.0, -5.0, 5.0 })
     {
-        map->data()->setCell(0, 0, constant);
-        map->data()->setCell(1, 0, constant);
-        map->data()->setCell(0, 1, constant);
-        map->data()->setCell(1, 1, constant);
+        map->data()->setCell(QCP::CellIndex { 0, 0 }, constant);
+        map->data()->setCell(QCP::CellIndex { 1, 0 }, constant);
+        map->data()->setCell(QCP::CellIndex { 0, 1 }, constant);
+        map->data()->setCell(QCP::CellIndex { 1, 1 }, constant);
         map->data()->recalculateDataBounds();
 
         const QCPRange before = scale->dataRange();

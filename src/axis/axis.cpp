@@ -475,7 +475,7 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::tickLabelPaddingChanged(int tickLabelPadding)
+/*! \fn void QCPAxis::tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding)
 
   This signal is emitted when \ref tickLabelPadding changes, after the plot delivers its deferred
   signals.
@@ -493,7 +493,7 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::tickLabelRotationChanged(double tickLabelRotation)
+/*! \fn void QCPAxis::tickLabelRotationChanged(QCP::Degrees tickLabelRotation)
 
   This signal is emitted when \ref tickLabelRotation changes, after the plot delivers its deferred
   signals.
@@ -505,7 +505,7 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::numberFormatChanged(const QString& numberFormat)
+/*! \fn void QCPAxis::numberFormatChanged(const QCP::NumberFormat& numberFormat)
 
   This signal is emitted when \ref numberFormat changes, after the plot delivers its deferred
   signals.
@@ -517,13 +517,13 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::tickLengthInChanged(int tickLengthIn)
+/*! \fn void QCPAxis::tickLengthInChanged(QCP::PixelLength tickLengthIn)
 
   This signal is emitted when \ref tickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPAxis::tickLengthOutChanged(int tickLengthOut)
+/*! \fn void QCPAxis::tickLengthOutChanged(QCP::PixelLength tickLengthOut)
 
   This signal is emitted when \ref tickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -535,13 +535,13 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::subTickLengthInChanged(int subTickLengthIn)
+/*! \fn void QCPAxis::subTickLengthInChanged(QCP::PixelLength subTickLengthIn)
 
   This signal is emitted when \ref subTickLengthIn changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPAxis::subTickLengthOutChanged(int subTickLengthOut)
+/*! \fn void QCPAxis::subTickLengthOutChanged(QCP::PixelLength subTickLengthOut)
 
   This signal is emitted when \ref subTickLengthOut changes, after the plot delivers its deferred
   signals.
@@ -577,19 +577,19 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   signals.
 */
 
-/*! \fn void QCPAxis::labelPaddingChanged(int labelPadding)
+/*! \fn void QCPAxis::labelPaddingChanged(QCP::PixelLength labelPadding)
 
   This signal is emitted when \ref labelPadding changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPAxis::paddingChanged(int padding)
+/*! \fn void QCPAxis::paddingChanged(QCP::PixelLength padding)
 
   This signal is emitted when \ref padding changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPAxis::offsetChanged(int offset)
+/*! \fn void QCPAxis::offsetChanged(QCP::PixelLength offset)
 
   This signal is emitted when \ref offset changes, after the plot delivers its deferred
   signals.
@@ -727,23 +727,23 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 
     if (type == atTop)
     {
-        setTickLabelPadding(3);
-        setLabelPadding(6);
+        setTickLabelPadding(QCP::PixelLength { 3 });
+        setLabelPadding(QCP::PixelLength { 6 });
     }
     else if (type == atRight)
     {
-        setTickLabelPadding(7);
-        setLabelPadding(12);
+        setTickLabelPadding(QCP::PixelLength { 7 });
+        setLabelPadding(QCP::PixelLength { 12 });
     }
     else if (type == atBottom)
     {
-        setTickLabelPadding(3);
-        setLabelPadding(3);
+        setTickLabelPadding(QCP::PixelLength { 3 });
+        setLabelPadding(QCP::PixelLength { 3 });
     }
     else if (type == atLeft)
     {
-        setTickLabelPadding(5);
-        setLabelPadding(10);
+        setTickLabelPadding(QCP::PixelLength { 5 });
+        setLabelPadding(QCP::PixelLength { 10 });
     }
 }
 
@@ -798,15 +798,15 @@ qcp::HandleFor<QCPGrid> QCPAxis::gridIfExists() const
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLabelPadding() const
+QCP::PixelLength QCPAxis::tickLabelPadding() const
 {
-    return mAxisPainter->tickLabelPadding;
+    return QCP::PixelLength { double(mAxisPainter->tickLabelPadding) };
 }
 
 /* No documentation as it is a property getter */
-double QCPAxis::tickLabelRotation() const
+QCP::Degrees QCPAxis::tickLabelRotation() const
 {
-    return mAxisPainter->tickLabelRotation;
+    return QCP::Degrees { mAxisPainter->tickLabelRotation };
 }
 
 /* No documentation as it is a property getter */
@@ -816,53 +816,46 @@ QCPAxis::LabelSide QCPAxis::tickLabelSide() const
 }
 
 /* No documentation as it is a property getter */
-QString QCPAxis::numberFormat() const
+QCP::NumberFormat QCPAxis::numberFormat() const
 {
-    QString result;
-    result.append(mNumberFormatChar);
-    if (mNumberBeautifulPowers)
-    {
-        result.append(QLatin1Char('b'));
-        if (mAxisPainter->numberMultiplyCross)
-            result.append(QLatin1Char('c'));
-    }
-    return result;
+    return QCP::NumberFormat { mNumberFormatChar.toLatin1(), mNumberBeautifulPowers,
+                               mAxisPainter->numberMultiplyCross };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLengthIn() const
+QCP::PixelLength QCPAxis::tickLengthIn() const
 {
-    return mAxisPainter->tickLengthIn;
+    return QCP::PixelLength { double(mAxisPainter->tickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::tickLengthOut() const
+QCP::PixelLength QCPAxis::tickLengthOut() const
 {
-    return mAxisPainter->tickLengthOut;
+    return QCP::PixelLength { double(mAxisPainter->tickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::subTickLengthIn() const
+QCP::PixelLength QCPAxis::subTickLengthIn() const
 {
-    return mAxisPainter->subTickLengthIn;
+    return QCP::PixelLength { double(mAxisPainter->subTickLengthIn) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::subTickLengthOut() const
+QCP::PixelLength QCPAxis::subTickLengthOut() const
 {
-    return mAxisPainter->subTickLengthOut;
+    return QCP::PixelLength { double(mAxisPainter->subTickLengthOut) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::labelPadding() const
+QCP::PixelLength QCPAxis::labelPadding() const
 {
-    return mAxisPainter->labelPadding;
+    return QCP::PixelLength { double(mAxisPainter->labelPadding) };
 }
 
 /* No documentation as it is a property getter */
-int QCPAxis::offset() const
+QCP::PixelLength QCPAxis::offset() const
 {
-    return mAxisPainter->offset;
+    return QCP::PixelLength { double(mAxisPainter->offset) };
 }
 
 /*!
@@ -1004,7 +997,8 @@ double QCPAxis::linkedPixelToCoord(double value) const
   Sets whether tick marks are displayed.
 
   Setting \a show to false hides the tick labels too, as in QCustomPlot. To keep the labels
-  without the marks, use \ref setTickLength(0, 0) (and \ref setSubTickLength(0, 0)) instead.
+  without the marks, use \ref setTickLengthIn and \ref setTickLengthOut with 0_px (and \ref
+  setSubTickLengthIn with \ref setSubTickLengthOut) instead.
   To hide only the labels, see \ref setTickLabels.
 
   \see setSubTicks
@@ -1040,11 +1034,12 @@ void QCPAxis::setTickLabels(bool show)
   Sets the distance between the axis base line (including any outward ticks) and the tick labels.
   \see setLabelPadding, setPadding
 */
-void QCPAxis::setTickLabelPadding(int padding)
+void QCPAxis::setTickLabelPadding(QCP::PixelLength padding)
 {
-    if (mAxisPainter->tickLabelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mAxisPainter->tickLabelPadding != pixels)
     {
-        mAxisPainter->tickLabelPadding = padding;
+        mAxisPainter->tickLabelPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLabelPaddingChanged, tickLabelPadding());
@@ -1091,9 +1086,9 @@ void QCPAxis::setTickLabelColor(const QColor& color)
   other angles, the label is drawn with an offset such that it seems to point toward or away from
   the tick mark.
 */
-void QCPAxis::setTickLabelRotation(double degrees)
+void QCPAxis::setTickLabelRotation(QCP::Degrees degrees)
 {
-    const double clamped = qBound(-90.0, degrees, 90.0);
+    const double clamped = qBound(-90.0, degrees.degrees, 90.0);
     if (!qFuzzyIsNull(clamped - mAxisPainter->tickLabelRotation))
     {
         mAxisPainter->tickLabelRotation = clamped;
@@ -1121,96 +1116,30 @@ void QCPAxis::setTickLabelSide(LabelSide side)
 }
 
 /*!
-  Sets the number format for the numbers in tick labels. This \a formatCode is an extended version
-  of the format code used e.g. by QString::number() and QLocale::toString(). For reference about
-  that, see the "Argument Formats" section in the detailed description of the QString class.
+  Sets the number format for the numbers in tick labels. In \a format, \c format.format is one of
+  'e', 'E', 'f', 'g' or 'G', as for QString::number() and QLocale::toString(): 'e'/'E' scientific,
+  'f' fixed, 'g'/'G' scientific or fixed, whichever is shorter. For 'e', 'E' and 'f',
+  \ref setNumberPrecision is the number of digits after the decimal point; for 'g' and 'G' it is
+  the maximum number of significant digits, with trailing zeroes omitted.
 
-  \a formatCode is a string of one, two or three characters.
-
-  <b>The first character</b> is identical to
-  the normal format code used by Qt. In short, this means: 'e'/'E' scientific format, 'f' fixed
-  format, 'g'/'G' scientific or fixed, whichever is shorter. For the 'e', 'E', and 'f' formats,
-  the precision set by \ref setNumberPrecision represents the number of digits after the decimal
-  point. For the 'g' and 'G' formats, the precision represents the maximum number of significant
-  digits, trailing zeroes are omitted.
-
-  <b>The second and third characters</b> are optional and specific to QCustomPlot:\n
-  If the first char was 'e' or 'g', numbers are/might be displayed in the scientific format, e.g.
-  "5.5e9", which is ugly in a plot. So when the second char of \a formatCode is set to 'b' (for
-  "beautiful"), those exponential numbers are formatted in a more natural way, i.e. "5.5
-  [multiplication sign] 10 [superscript] 9". By default, the multiplication sign is a centered dot.
-  If instead a cross should be shown (as is usual in the USA), the third char of \a formatCode can
-  be set to 'c'. The inserted multiplication signs are the UTF-8 characters 215 (0xD7) for the
-  cross and 183 (0xB7) for the dot.
-
-  Examples for \a formatCode:
-  \li \c g normal format code behaviour. If number is small, fixed format is used, if number is
-  large, normal scientific format is used
-  \li \c gb If number is small, fixed format is used, if number is large, scientific format is used
-  with beautifully typeset decimal powers and a dot as multiplication sign
-  \li \c ebc All numbers are in scientific format with beautifully typeset decimal power and a cross
-  as multiplication sign
-  \li \c fb illegal format code, since fixed format doesn't support (or need) beautifully typeset
-  decimal powers. Format code will be reduced to 'f'.
-  \li \c hello illegal format code, since first char is not 'e', 'E', 'f', 'g' or 'G'. Current
-  format code will not be changed.
+  If the format is 'e' or 'g' and \a format.beautiful is true, an exponential number such as
+  "5.5e9" is formatted in a more natural way, i.e. "5.5 [multiplication sign] 10 [superscript] 9".
+  With \a format.multiplyCross true the multiplication sign is a cross (as is usual in the USA),
+  otherwise a centered dot. The inserted signs are the UTF-8 characters 215 (0xD7) for the cross
+  and 183 (0xB7) for the dot.
 */
-void QCPAxis::setNumberFormat(const QString& formatCode)
+void QCPAxis::setNumberFormat(QCP::NumberFormat format)
 {
-    if (formatCode.isEmpty())
-    {
-        qDebug() << Q_FUNC_INFO << "Passed formatCode is empty";
-        return;
-    }
-
-    // interpret first char as number format char:
-    QString allowedFormatChars(QLatin1String("eEfgG"));
-    if (!allowedFormatChars.contains(formatCode.at(0)))
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Invalid number format code (first char not in 'eEfgG'):" << formatCode;
-        return;
-    }
-    const char formatChar = formatCode.at(0).toLatin1();
-    bool beautifulPowers = false;
-    bool multiplyCross = false;
-    if (formatCode.length() > 1)
-    {
-        // interpret second char as indicator for beautiful decimal powers:
-        if (formatCode.at(1) == QLatin1Char('b') && (formatChar == 'e' || formatChar == 'g'))
-        {
-            beautifulPowers = true;
-        }
-        else
-        {
-            qDebug() << Q_FUNC_INFO
-                     << "Invalid number format code (second char not 'b' or first char neither "
-                        "'e' nor 'g'):"
-                     << formatCode;
-            return;
-        }
-        // interpret third char as indicator for dot or cross multiplication symbol:
-        if (formatCode.length() > 2)
-        {
-            if (formatCode.at(2) == QLatin1Char('c'))
-                multiplyCross = true;
-            else if (formatCode.at(2) != QLatin1Char('d'))
-            {
-                qDebug() << Q_FUNC_INFO
-                         << "Invalid number format code (third char neither 'c' nor 'd'):"
-                         << formatCode;
-                return;
-            }
-        }
-    }
-
-    if (mNumberFormatChar == formatChar && mNumberBeautifulPowers == beautifulPowers
-        && mAxisPainter->numberMultiplyCross == multiplyCross)
+    QCP_CHECK_OR_RETURN(QStringLiteral("eEfgG").contains(QLatin1Char(format.format)),
+                        "number format must use e, E, f, g or G");
+    const QLatin1Char formatChar(format.format);
+    if (mNumberFormatChar == formatChar && mNumberBeautifulPowers == format.beautiful
+        && mAxisPainter->numberMultiplyCross == format.multiplyCross)
         return;
     mCachedMarginValid = false;
-    mNumberFormatChar = QLatin1Char(formatChar);
-    mNumberBeautifulPowers = beautifulPowers;
-    mAxisPainter->numberMultiplyCross = multiplyCross;
+    mNumberFormatChar = formatChar;
+    mNumberBeautifulPowers = format.beautiful;
+    mAxisPainter->numberMultiplyCross = format.multiplyCross;
     markAppearanceDirty();
     qcpEmit(this, mParentPlot, &QCPAxis::numberFormatChanged, numberFormat());
 }
@@ -1232,32 +1161,17 @@ void QCPAxis::setNumberPrecision(int precision)
 }
 
 /*!
-  Sets the length of the ticks in pixels. \a inside is the length the ticks will reach inside the
-  plot and \a outside is the length they will reach outside the plot. If \a outside is greater than
-  zero, the tick labels and axis label will increase their distance to the axis accordingly, so
-  they won't collide with the ticks.
-
-  \see setSubTickLength, setTickLengthIn, setTickLengthOut
-*/
-void QCPAxis::setTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope;
-    setTickLengthIn(inside);
-    setTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward ticks in pixels. \a inside is the length the ticks will reach
   inside the plot.
 
   \see setTickLengthOut, setTickLength, setSubTickLength
 */
-void QCPAxis::setTickLengthIn(int inside)
+void QCPAxis::setTickLengthIn(QCP::PixelLength inside)
 {
-    if (mAxisPainter->tickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mAxisPainter->tickLengthIn != pixels)
     {
-        mAxisPainter->tickLengthIn = inside;
+        mAxisPainter->tickLengthIn = pixels;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLengthInChanged, tickLengthIn());
     }
@@ -1270,11 +1184,12 @@ void QCPAxis::setTickLengthIn(int inside)
 
   \see setTickLengthIn, setTickLength, setSubTickLength
 */
-void QCPAxis::setTickLengthOut(int outside)
+void QCPAxis::setTickLengthOut(QCP::PixelLength outside)
 {
-    if (mAxisPainter->tickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mAxisPainter->tickLengthOut != pixels)
     {
-        mAxisPainter->tickLengthOut = outside;
+        mAxisPainter->tickLengthOut = pixels;
         mCachedMarginValid = false; // only outside tick length can change margin
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::tickLengthOutChanged, tickLengthOut());
@@ -1300,32 +1215,17 @@ void QCPAxis::setSubTicks(bool show)
 }
 
 /*!
-  Sets the length of the subticks in pixels. \a inside is the length the subticks will reach inside
-  the plot and \a outside is the length they will reach outside the plot. If \a outside is greater
-  than zero, the tick labels and axis label will increase their distance to the axis accordingly,
-  so they won't collide with the ticks.
-
-  \see setTickLength, setSubTickLengthIn, setSubTickLengthOut
-*/
-void QCPAxis::setSubTickLength(int inside, int outside)
-{
-    // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope;
-    setSubTickLengthIn(inside);
-    setSubTickLengthOut(outside);
-}
-
-/*!
   Sets the length of the inward subticks in pixels. \a inside is the length the subticks will reach
   inside the plot.
 
   \see setSubTickLengthOut, setSubTickLength, setTickLength
 */
-void QCPAxis::setSubTickLengthIn(int inside)
+void QCPAxis::setSubTickLengthIn(QCP::PixelLength inside)
 {
-    if (mAxisPainter->subTickLengthIn != inside)
+    const int pixels = int(std::lround(inside.px));
+    if (mAxisPainter->subTickLengthIn != pixels)
     {
-        mAxisPainter->subTickLengthIn = inside;
+        mAxisPainter->subTickLengthIn = pixels;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthInChanged, subTickLengthIn());
     }
@@ -1338,11 +1238,12 @@ void QCPAxis::setSubTickLengthIn(int inside)
 
   \see setSubTickLengthIn, setSubTickLength, setTickLength
 */
-void QCPAxis::setSubTickLengthOut(int outside)
+void QCPAxis::setSubTickLengthOut(QCP::PixelLength outside)
 {
-    if (mAxisPainter->subTickLengthOut != outside)
+    const int pixels = int(std::lround(outside.px));
+    if (mAxisPainter->subTickLengthOut != pixels)
     {
-        mAxisPainter->subTickLengthOut = outside;
+        mAxisPainter->subTickLengthOut = pixels;
         mCachedMarginValid = false; // only outside tick length can change margin
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthOutChanged, subTickLengthOut());
@@ -1366,7 +1267,7 @@ void QCPAxis::setBasePen(const QPen& pen)
 /*!
   Sets the pen, tick marks will be drawn with.
 
-  \see setTickLength, setBasePen
+  \see setTickLengthIn, setTickLengthOut, setBasePen
 */
 void QCPAxis::setTickPen(const QPen& pen)
 {
@@ -1380,7 +1281,7 @@ void QCPAxis::setTickPen(const QPen& pen)
 /*!
   Sets the pen, subtick marks will be drawn with.
 
-  \see setSubTickCount, setSubTickLength, setBasePen
+  \see setSubTickCount, setSubTickLengthIn, setSubTickLengthOut, setBasePen
 */
 void QCPAxis::setSubTickPen(const QPen& pen)
 {
@@ -1493,11 +1394,12 @@ void QCPAxis::setLabelRenderer(QCPLabelRenderer* renderer)
 
   \see setTickLabelPadding, setPadding
 */
-void QCPAxis::setLabelPadding(int padding)
+void QCPAxis::setLabelPadding(QCP::PixelLength padding)
 {
-    if (mAxisPainter->labelPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mAxisPainter->labelPadding != pixels)
     {
-        mAxisPainter->labelPadding = padding;
+        mAxisPainter->labelPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::labelPaddingChanged, labelPadding());
@@ -1514,14 +1416,15 @@ void QCPAxis::setLabelPadding(int padding)
 
   \see setLabelPadding, setTickLabelPadding
 */
-void QCPAxis::setPadding(int padding)
+void QCPAxis::setPadding(QCP::PixelLength padding)
 {
-    if (mPadding != padding)
+    const int pixels = int(std::lround(padding.px));
+    if (mPadding != pixels)
     {
-        mPadding = padding;
+        mPadding = pixels;
         mCachedMarginValid = false;
         markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::paddingChanged, mPadding);
+        qcpEmit(this, mParentPlot, &QCPAxis::paddingChanged, QCP::PixelLength { double(mPadding) });
     }
 }
 
@@ -1533,14 +1436,15 @@ void QCPAxis::setPadding(int padding)
   offset of the other, outer axes is controlled automatically, to place them at appropriate
   positions.
 */
-void QCPAxis::setOffset(int offset)
+void QCPAxis::setOffset(QCP::PixelLength offset)
 {
-    if (offset == mAxisPainter->offset)
+    const int pixels = int(std::lround(offset.px));
+    if (pixels == mAxisPainter->offset)
         return;
     const QCPEmissionScope scope;
-    mAxisPainter->offset = offset;
+    mAxisPainter->offset = pixels;
     markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, mAxisPainter->offset);
+    qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, QCP::PixelLength { double(mAxisPainter->offset) });
 }
 
 /*!
@@ -2740,7 +2644,7 @@ void QCPAxisPainterPrivate::updateSelectionBoxes(const QPoint& origin,
 {
     int selectionTolerance = 0;
     if (mParentPlot)
-        selectionTolerance = mParentPlot->selectionTolerance();
+        selectionTolerance = mParentPlot->selectionTolerance().px;
     else
         qDebug() << Q_FUNC_INFO << "mParentPlot is null";
     int selAxisOutSize = qMax(qMax(tickLengthOut, subTickLengthOut), selectionTolerance);

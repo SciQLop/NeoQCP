@@ -117,7 +117,7 @@ void QCPHistogram2D::installTransform()
             // Empty, not nullptr: to runSynchronously() that is a run without a result, and an
             // export would go on with the cells of the old settings.
             if (!raw)
-                return std::make_shared<QCPColorMapData>(0, 0, QCPRange(), QCPRange());
+                return std::make_shared<QCPColorMapData>(QCP::GridSize { 0, 0 }, QCP::Extent { QCPRange(), QCPRange() });
             return std::shared_ptr<QCPColorMapData>(raw);
         });
 }
@@ -179,14 +179,14 @@ bool QCPHistogram2D::cachedFiniteBounds(QCPRange& keyOut, QCPRange& valueOut,
     return entry.found;
 }
 
-void QCPHistogram2D::setBins(int keyBins, int valueBins)
+void QCPHistogram2D::setBins(QCP::GridSize bins)
 {
-    QCP_CHECK_OR_RETURN(keyBins > 0 && valueBins > 0, "a histogram needs at least one bin", );
-    if (keyBins == mKeyBins && valueBins == mValueBins)
+    QCP_CHECK_OR_RETURN(bins.key > 0 && bins.value > 0, "a histogram needs at least one bin", );
+    if (bins.key == mKeyBins && bins.value == mValueBins)
         return;
     update();
-    mKeyBins = keyBins;
-    mValueBins = valueBins;
+    mKeyBins = bins.key;
+    mValueBins = bins.value;
     installTransform();
     mPipeline.onDataChanged();
 }
@@ -259,7 +259,7 @@ const QCPColorMapData* QCPHistogram2D::shown() const
         // bogus -Wstringop-overflow on QVector's fill otherwise.
         const int keySz = qMax(0, bins->keySize());
         const int valSz = bins->valueSize();
-        auto cells = std::make_shared<QCPColorMapData>(keySz, valSz, bins->keyRange(), bins->valueRange());
+        auto cells = std::make_shared<QCPColorMapData>(QCP::GridSize { keySz, valSz }, QCP::Extent { bins->keyRange(), bins->valueRange() });
         // Density needs the cell area, also for log-spaced bins: the 1-D and 2-D
         // histograms read the same rule.
         const auto keyWidths = qcp::algo::binWidths(bins->keyRange(), keySz, mBinnedKeyScale);
@@ -267,23 +267,23 @@ const QCPColorMapData* QCPHistogram2D::shown() const
         double total = 0;
         for (int ki = 0; ki < keySz; ++ki)
             for (int vi = 0; vi < valSz; ++vi)
-                total += bins->cell(ki, vi);
+                total += bins->cell(QCP::CellIndex { ki, vi });
         double lo = std::numeric_limits<double>::max();
         double hi = std::numeric_limits<double>::lowest();
         for (int ki = 0; ki < keySz; ++ki)
         {
             double sum = 0;
             for (int vi = 0; vi < valSz; ++vi)
-                sum += bins->cell(ki, vi);
+                sum += bins->cell(QCP::CellIndex { ki, vi });
             const bool columnShown = mColumnNormalized ? sum > 0 : true;
             for (int vi = 0; vi < valSz; ++vi)
             {
-                const double count = bins->cell(ki, vi);
+                const double count = bins->cell(QCP::CellIndex { ki, vi });
                 const double area = keyWidths[std::size_t(ki)] * valueWidths[std::size_t(vi)];
                 const double shownCell = mColumnNormalized
                     ? (sum > 0 ? count / sum : 0.0)
                     : qcp::algo::normalized(count, total, area, mNormalization);
-                cells->setCell(ki, vi, shownCell);
+                cells->setCell(QCP::CellIndex { ki, vi }, shownCell);
                 // An empty column shows as 0 but does not stretch the colour range.
                 if (columnShown)
                 {

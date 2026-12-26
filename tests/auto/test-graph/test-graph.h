@@ -180,6 +180,10 @@ private slots:
     // Selection
     void selectTestFindsClosestComponent();
     void selectTestReturnsComponentInDetails();
+    void aClickFindsTheNearestRowOfADenseLine_data();
+    void aClickFindsTheNearestRowOfADenseLine();
+    void aClickHitsTheLineAsItsStyleDrawsIt_data();
+    void aClickHitsTheLineAsItsStyleDrawsIt();
     void selectTestRectDoesNotMutateState();
     void selectTestRectPerComponent();
     void aSourceLargerThanIntMaxSelectsAndHitsRows();
@@ -324,6 +328,11 @@ private slots:
 
     // Recorded lines and markers
     void panningABigGraphDoesNotRecord();
+    void aPanMovesTheLinesItHas_data();
+    void aPanMovesTheLinesItHas();
+    void aPanOfAFewSecondsIsNoZoom();
+    void aZoomPreparesOnlyTheView();
+    void aZoomKeepsTheErrorBarsBesideTheView();
     void panPastTheWindowRecordsFreshLines();
     void theSettleAfterAPanRecordsAgain();
     void logKeyAxisLinesMatchTheData();
@@ -413,6 +422,16 @@ private slots:
     void componentSetterOutOfRangeReportsOnce();
     void longComponentListsStopAtTheLastComponent();
     void setComponentPenToItsThemedPenSticks();
+
+    // markers of many rows
+    void aCloudHasAMarkerWhereverItHasRows_data();
+    void aCloudHasAMarkerWhereverItHasRows();
+    void aCloudKeepsItsMarkersInAPanAndNotInAZoom();
+    void aCloudIsDrawnOnTheWidestLogAxes();
+    void aCloudOnNegativeLogAxesHasItsMarkers();
+    void eachPixelOfTheSelectedRowsHasASelectedMarker();
+    void theMarkersLeftOutStayTheSameInAPan();
+    void fewRowsHaveAMarkerEach();
 
 private:
     static std::shared_ptr<std::vector<qsizetype>> rowsOfLandedJobs(QCPGraph* graph);

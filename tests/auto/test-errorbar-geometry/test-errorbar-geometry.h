@@ -19,6 +19,8 @@ private slots:
     void viewedErrorsCannotBeEdited();
     void errorsAheadOfTheirPointsDoNotWidenTheFit();
     void aLongFirstBarIsHitWhenItsPointIsOutOfView();
+    void aLongBarAmongShortOnesIsHitFarFromItsPoint();
+    void theErrorBarsOfGroupedBarsAreHitWhereTheyAre();
     void aReplotWithoutADataAccessDoesNotReRecord();
     void swappingThePlottablesAxesReRecords();
     void aSameCountSetDataReRecords();

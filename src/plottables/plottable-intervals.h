@@ -49,7 +49,7 @@ class QCP_LIB_DECL QCPIntervals : public QCPPlottable, public QCPPlottableInterf
     Q_PROPERTY(
         bool forbidOverlap READ forbidOverlap WRITE setForbidOverlap NOTIFY forbidOverlapChanged)
     Q_PROPERTY(Style style READ style WRITE setStyle NOTIFY styleChanged)
-    Q_PROPERTY(QVector<int> selectedRows READ selectedRows WRITE setSelectedRows NOTIFY
+    Q_PROPERTY(QVector<qsizetype> selectedRows READ selectedRows WRITE setSelectedRows NOTIFY
                    selectedRowsChanged)
     Q_PROPERTY(bool editable READ editable WRITE setEditable NOTIFY editableChanged)
     Q_PROPERTY(EditModes editModes READ editModes WRITE setEditModes NOTIFY editModesChanged)
@@ -82,7 +82,7 @@ public:
     //! not connected when the plottable is already removed.
     [[nodiscard]] QCPIntervalsFeed feed();
     [[nodiscard]] const qcp::intervals::Columns& columns() const { return mColumns; }
-    [[nodiscard]] int rowCount() const { return static_cast<int>(mColumns.start.size()); }
+    [[nodiscard]] qsizetype rowCount() const { return mColumns.start.size(); }
     [[nodiscard]] QCPHandle<QCPLaneLayout> laneLayout() const
     {
         return QCPHandle<QCPLaneLayout>(mLayout);
@@ -154,10 +154,10 @@ public:
 
     using QCPPlottable::hitTest; // the base's recording hit test stays reachable
     [[nodiscard]] Hit hitTest(const QPointF& pos) const;
-    [[nodiscard]] QVector<int> selectedRows() const;
+    [[nodiscard]] QVector<qsizetype> selectedRows() const;
     [[nodiscard]] QVector<qint64> selectedIds() const;
-    void setSelectedRows(const QVector<int>& rows);
-    [[nodiscard]] QVector<int> rowsWithIds(const QVector<qint64>& ids) const;
+    void setSelectedRows(const QVector<qsizetype>& rows);
+    [[nodiscard]] QVector<qsizetype> rowsWithIds(const QVector<qint64>& ids) const;
     [[nodiscard]] std::optional<QPointF> pixelOf(double key, int lane) const;
 
     void setEditable(bool editable);
@@ -215,7 +215,7 @@ signals:
     void stackModeChanged(QCPIntervals::StackMode stackMode);
     void forbidOverlapChanged(bool forbidOverlap);
     void styleChanged(QCPIntervals::Style style);
-    void selectedRowsChanged(const QVector<int>& selectedRows);
+    void selectedRowsChanged(const QVector<qsizetype>& selectedRows);
     void editableChanged(bool editable);
     void editModesChanged(QCPIntervals::EditModes editModes);
 
@@ -247,7 +247,7 @@ protected:
     void followLaneLayout();
     void regroupIfLanesWereAdded();
     void updateSubRows();
-    [[nodiscard]] int subRowOf(int row) const { return mSubRow.empty() ? 0 : mSubRow[row]; }
+    [[nodiscard]] int subRowOf(qsizetype row) const { return mSubRow.empty() ? 0 : mSubRow[row]; }
     //! The vertical band of sub-row \a subRow of \a lane (the whole lane when not stacking).
     [[nodiscard]] std::optional<QCPLaneBand> rowBand(int lane, int subRow) const;
     //! The bars to draw now, merged per pixel and in the current lane bands: the geometry both the
@@ -258,7 +258,7 @@ protected:
     void appendLaneBars(std::vector<qcp::intervals::PixelBar>& bars, int lane,
                         const QCPLaneBand& band) const;
     [[nodiscard]] bool sameLabelAsLastBar(const std::vector<qcp::intervals::PixelBar>& bars,
-                                          int row) const;
+                                          qsizetype row) const;
     void recordBar(QCPDrawContext& context, const qcp::intervals::PixelBar& bar) const;
     void appendLaneBackdrops(QCPDrawContext& context) const;
     [[nodiscard]] QPolygonF barShape(const qcp::intervals::PixelBar& bar) const;
@@ -276,9 +276,9 @@ protected:
     void mouseMoveEvent(QMouseEvent* event, const QPointF& startPos) override;
     void mouseReleaseEvent(QMouseEvent* event, const QPointF& startPos) override;
 
-    [[nodiscard]] QRectF barRect(int row) const;
+    [[nodiscard]] QRectF barRect(qsizetype row) const;
     [[nodiscard]] bool siblingHasBarAt(const QPointF& pos) const;
-    [[nodiscard]] QVector<int> rowsInRect(const QRectF& rect) const;
+    [[nodiscard]] QVector<qsizetype> rowsInRect(const QRectF& rect) const;
     void drawSelection(QCPPainter* painter) const;
 
     struct Gesture
@@ -328,7 +328,7 @@ protected:
     [[nodiscard]] std::vector<qcp::intervals::Span>
     obstaclesIn(int lane, const std::vector<qcp::intervals::DraggedRow>& dragged,
                 std::optional<int> category) const;
-    [[nodiscard]] std::optional<int> rowCategory(int row) const;
+    [[nodiscard]] std::optional<int> rowCategory(qsizetype row) const;
     void appendRowNames(const QRect& axisRect);
 
     bool mEditable = false;
@@ -355,7 +355,7 @@ protected:
     struct LabelRect
     {
         QRectF rect;
-        int row;
+        qsizetype row;
         QString text;
     };
     std::vector<LabelRect> mLabelRects;
@@ -368,7 +368,7 @@ protected:
     Style mStyle = Style::Bars;
     StackMode mStack = StackMode::None;
     bool mForbid = false;
-    QVector<int> mNotifiedRows; // selectedRows() as last signalled
+    QVector<qsizetype> mNotifiedRows; // selectedRows() as last signalled
     std::vector<int> mCategoryOrder;
     std::vector<int> mSubRow; // per row, when stacking
     std::vector<std::vector<int>> mRowCategories; // per lane, the category of each sub-row (StackMode::Category)
@@ -398,7 +398,7 @@ private:
     [[nodiscard]] double acrossCoordinate(const QPointF& screen) const;
     [[nodiscard]] QRect laneLayoutRect(const QRect& axisRect) const;
     [[nodiscard]] QRectF logicalAxisRect(const QRect& axisRect) const;
-    [[nodiscard]] QRectF logicalBarRect(int row) const;
+    [[nodiscard]] QRectF logicalBarRect(qsizetype row) const;
     void replaceColumns(qcp::intervals::Columns columns, bool keepGesture);
     [[nodiscard]] std::optional<KeptGesture> saveGestureByIds() const;
     [[nodiscard]] std::optional<Gesture> restoreGesture(const KeptGesture& kept) const;

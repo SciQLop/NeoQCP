@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "layout.h"
+#include <cmath>
 
 #include <memory>
 #include <numeric>
@@ -304,11 +305,6 @@ void QCPLayoutElement::setMinimumSize(const QSize& size)
   Whether this constraint applies to the inner or the outer rect can be specified with \ref
   setSizeConstraintRect (see \ref rect and \ref outerRect).
 */
-void QCPLayoutElement::setMinimumSize(int width, int height)
-{
-    setMinimumSize(QSize(width, height)); // the QSize overload marks only when the size changes
-}
-
 /*!
   Sets the maximum size of this layout element. A parent layout tries to respect the \a size here
   by changing row/column sizes in the layout accordingly.
@@ -335,11 +331,6 @@ void QCPLayoutElement::setMaximumSize(const QSize& size)
   Whether this constraint applies to the inner or the outer rect can be specified with \ref
   setSizeConstraintRect (see \ref rect and \ref outerRect).
 */
-void QCPLayoutElement::setMaximumSize(int width, int height)
-{
-    setMaximumSize(QSize(width, height)); // the QSize overload marks only when the size changes
-}
-
 void QCPLayoutElement::markLayoutAppearanceDirty()
 {
     update();
@@ -543,7 +534,7 @@ double QCPLayoutElement::selectTest(const QPointF& pos, bool onlySelectable,
     if (QRectF(mOuterRect).contains(pos))
     {
         if (mParentPlot)
-            return mParentPlot->selectionTolerance() * 0.99;
+            return mParentPlot->selectionTolerance().px * 0.99;
         else
         {
             qDebug() << Q_FUNC_INFO << "parent plot not defined";
@@ -1524,13 +1515,13 @@ QSize QCPLayout::getFinalMaximumOuterSize(const QCPLayoutElement* el)
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::columnSpacingChanged(int columnSpacing)
+/*! \fn void QCPLayoutGrid::columnSpacingChanged(QCP::PixelLength columnSpacing)
 
   This signal is emitted when \ref columnSpacing changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPLayoutGrid::rowSpacingChanged(int rowSpacing)
+/*! \fn void QCPLayoutGrid::rowSpacingChanged(QCP::PixelLength rowSpacing)
 
   This signal is emitted when \ref rowSpacing changes, after the plot delivers its deferred
   signals.
@@ -2054,12 +2045,13 @@ void QCPLayoutGrid::setRowStretchFactors(const QList<double>& factors)
 
   \see setRowSpacing
 */
-void QCPLayoutGrid::setColumnSpacing(int pixels)
+void QCPLayoutGrid::setColumnSpacing(QCP::PixelLength pixels)
 {
-    if (pixels == mColumnSpacing)
+    const int rounded = int(std::lround(pixels.px));
+    if (rounded == mColumnSpacing)
         return;
     markLayoutAppearanceDirty();
-    mColumnSpacing = pixels;
+    mColumnSpacing = rounded;
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnSpacingChanged, columnSpacing());
 }
 
@@ -2068,12 +2060,13 @@ void QCPLayoutGrid::setColumnSpacing(int pixels)
 
   \see setColumnSpacing
 */
-void QCPLayoutGrid::setRowSpacing(int pixels)
+void QCPLayoutGrid::setRowSpacing(QCP::PixelLength pixels)
 {
-    if (pixels == mRowSpacing)
+    const int rounded = int(std::lround(pixels.px));
+    if (rounded == mRowSpacing)
         return;
     markLayoutAppearanceDirty();
-    mRowSpacing = pixels;
+    mRowSpacing = rounded;
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::rowSpacingChanged, rowSpacing());
 }
 
@@ -3138,7 +3131,7 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
         if (!plot)
             return -1;
         if (childDistance >= 0)
-            return plot->selectionTolerance() * 0.99;
+            return plot->selectionTolerance().px * 0.99;
     }
     return -1;
 }

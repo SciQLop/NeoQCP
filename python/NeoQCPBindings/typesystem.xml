@@ -30,6 +30,10 @@
     <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
     <inject-code class="native" position="beginning" file="glue.h"/>
     <inject-code class="native" position="beginning" file="glue-misuse.h"/>
+    <inject-code class="target" position="end">
+        if (!installFloatSlots())
+            return -1;
+    </inject-code>
     <!-- Every misuse report while the module is loaded is a warning of the class __init__.py passes in
          (NeoQCP.MisuseWarning). Without it a debug build would abort on misuse. -->
     <add-function signature="installMisuseHandler(PyObject@warningClass@)">
@@ -226,6 +230,7 @@
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
     <rejection class="QCPGraph" field-name="mBinnedView"/>
+    <rejection class="QCPGraph" field-name="mBinnedBeside"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
     <rejection class="QCPGraph" field-name="mGapThreshold"/>
     <rejection class="QCPGraph" field-name="mHasNoSummary"/>
@@ -507,8 +512,8 @@
     <rejection class="QCustomPlot" field-name="mCreationModeEnabled"/>
     <rejection class="QCustomPlot" field-name="mCreationModifier"/>
     <rejection class="QCustomPlot" field-name="mCurrentLayer"/>
-    <rejection class="QCustomPlot" field-name="mDataSwapDebounceMs"/>
-    <rejection class="QCustomPlot" field-name="mDataSwapMaxWaitMs"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapDebounce"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapMaxWait"/>
     <rejection class="QCustomPlot" field-name="mDataSwapRequested"/>
     <rejection class="QCustomPlot" field-name="mDataSwapTimer"/>
     <rejection class="QCustomPlot" field-name="mDeliveringReplotSignal"/>
@@ -611,14 +616,14 @@
     <rejection class="QCPBarsGroup" field-name="mParentPlot"/>
     <rejection class="QCPBarsGroup" field-name="mRevision"/>
     <rejection class="QCPBarsGroup" field-name="mSpacing"/>
-    <rejection class="QCPBarsGroup" field-name="mSpacingType"/>
+    <rejection class="QCPBarsGroup" field-name="mSpacingKind"/>
     <rejection class="QCPErrorBars" field-name="mErrorType"/>
     <rejection class="QCPErrorBars" field-name="mSymbolGap"/>
     <rejection class="QCPErrorBars" field-name="mWhiskerWidth"/>
     <rejection class="QCPBars" field-name="mBaseValue"/>
     <rejection class="QCPBars" field-name="mStackingGap"/>
     <rejection class="QCPBars" field-name="mWidth"/>
-    <rejection class="QCPBars" field-name="mWidthType"/>
+    <rejection class="QCPBars" field-name="mWidthKind"/>
     <rejection class="QCPFinancial" field-name="mBrushNegative"/>
     <rejection class="QCPFinancial" field-name="mBrushPositive"/>
     <rejection class="QCPFinancial" field-name="mChartStyle"/>
@@ -626,7 +631,7 @@
     <rejection class="QCPFinancial" field-name="mPenPositive"/>
     <rejection class="QCPFinancial" field-name="mTwoColored"/>
     <rejection class="QCPFinancial" field-name="mWidth"/>
-    <rejection class="QCPFinancial" field-name="mWidthType"/>
+    <rejection class="QCPFinancial" field-name="mWidthKind"/>
     <rejection class="QCPGraph" field-name="mLineStyle"/>
     <rejection class="QCPLine" field-name="mLineStyle"/>
     <rejection class="QCPItemEllipse" field-name="mBrush"/>
@@ -932,18 +937,18 @@
         <enum-type name="EndingStyle" python-type="IntEnum"/>
     </value-type>
 
-    <!-- QCPConnector: the shape of an annotation's line. The factories are static. Those that take lengths take
-         plain pixel numbers: a PixelLength is an aggregate that Python cannot build. -->
+    <!-- QCPConnector: the shape of an annotation's line. The factories are static. Python passes plain numbers for
+         angles and pixel lengths; the glue wraps them as QCP::Degrees and QCP::PixelLength. -->
     <value-type name="QCPConnector">
-        <modify-function signature="elbow(double,double,QCP::PixelLength)" remove="all"/>
-        <modify-function signature="arms(double,QCP::PixelLength,double,QCP::PixelLength,QCP::PixelLength)" remove="all"/>
-        <modify-function signature="bracket(double,std::optional&lt;double&gt;)" remove="all"/>
+        <modify-function signature="elbow(QCP::Degrees,QCP::Degrees,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="arms(QCP::Degrees,QCP::PixelLength,QCP::Degrees,QCP::PixelLength,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="bracket(double,std::optional&lt;QCP::Degrees&gt;)" remove="all"/>
         <add-function signature="elbow(double@startAngle@, double@endAngle@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::elbow(%1, %2, QCP::PixelLength{%3});
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::elbow(QCP::Degrees{%1}, QCP::Degrees{%2}, QCP::PixelLength{%3});
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="arms(double@startAngle@, double@startArm@, double@endAngle@, double@endArm@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::arms(%1, QCP::PixelLength{%2}, %3, QCP::PixelLength{%4}, QCP::PixelLength{%5});
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::arms(QCP::Degrees{%1}, QCP::PixelLength{%2}, QCP::Degrees{%3}, QCP::PixelLength{%4}, QCP::PixelLength{%5});
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="bracket(double@fraction@)" static="yes" return-type="QCPConnector">
@@ -951,7 +956,7 @@
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="bracket(double@fraction@, double@angle@)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1, %2);
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1, std::optional&lt;QCP::Degrees&gt;(QCP::Degrees{%2}));
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
     </value-type>
@@ -1038,6 +1043,31 @@
         </add-function>
     </value-type>
 
+    <!-- QCPExportOptions: the arguments of toPixmap() and save*(). Its fields are the export settings, and its
+         constructor takes them as keywords with the C++ defaults. -->
+    <value-type name="QCPExportOptions" default-constructor="QCPExportOptions()">
+        <modify-function signature="QCPExportOptions(const QCPExportOptions&amp;)" remove="all"/>
+        <add-function signature="QCPExportOptions()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions;</inject-code>
+        </add-function>
+        <add-function signature="QCPExportOptions(QSize@size@ = QSize(), double@scale@ = 1.0, int@quality@ = -1, int@resolution@ = 96, QCP::ResolutionUnit@resolutionUnit@ = QCP::ruDotsPerInch, QCP::ExportPen@exportPen@ = QCP::epAllowCosmetic, QString@pdfCreator@ = QString(), QString@pdfTitle@ = QString())">
+            <inject-code class="target" position="beginning">
+                cptr = new ::QCPExportOptions;
+                cptr->size = %1;
+                cptr->scale = %2;
+                cptr->quality = %3;
+                cptr->resolution = %4;
+                cptr->resolutionUnit = %5;
+                cptr->exportPen = %6;
+                cptr->pdfCreator = %7;
+                cptr->pdfTitle = %8;
+            </inject-code>
+        </add-function>
+        <add-function signature="QCPExportOptions(QCPExportOptions@other@)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions(%1);</inject-code>
+        </add-function>
+    </value-type>
+
     <!-- QCPTextStyle: the style of a text or an annotation's text. Its keywords are the fields a caller sets; the
          rest keep the struct's defaults (no border, no background). -->
     <value-type name="QCPTextStyle" default-constructor="QCPTextStyle()">
@@ -1051,8 +1081,8 @@
             <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
         </add-function>
         <!-- The font and the math flag come before the newer keywords, so the positional pen, brush and padding
-             keep their order. color, alignment, textFlags and rotationDegrees are last. -->
-        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotationDegrees@ = 0.0)">
+             keep their order. color, alignment, textFlags and rotation are last. -->
+        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotation@ = 0.0)">
             <modify-argument index="2"><replace-default-expression with="QBrush()"/></modify-argument>
             <inject-code class="target" position="beginning">
                 std::optional&lt;QPen&gt; pen;
@@ -1067,7 +1097,7 @@
                 cptr->color = %6;
                 cptr->alignment = %7;
                 cptr->textFlags = %8;
-                cptr->rotationDegrees = %9;
+                cptr->rotation = QCP::Degrees{%9};
             </inject-code>
         </add-function>
         <!-- Typed, not PyObject: the pen constructor takes an object as its first argument, and an object overload
@@ -2373,24 +2403,29 @@
     <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
-        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;)" remove="all"/>
-        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;)" remove="all"/>
+        <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
         <modify-function signature="rawData()const" remove="all"/>
         <modify-function signature="rawAlpha()const" remove="all"/>
-        <modify-function signature="coordToCell(double,double,int*,int*)const" remove="all"/>
-        <modify-function signature="cellToCoord(int,int,double*,double*)const" remove="all"/>
-        <add-function signature="coordToCell(double@key@, double@value@)const" return-type="PyObject*">
+        <modify-function signature="coordToCell(QCP::Data)const" remove="all"/>
+        <modify-function signature="cellToCoord(QCP::CellIndex)const" remove="all"/>
+        <add-function signature="coordToCell(PyObject@at@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                int keyIndex = 0, valueIndex = 0;
-                %CPPSELF->coordToCell(%1, %2, &amp;keyIndex, &amp;valueIndex);
-                %PYARG_0 = Py_BuildValue("(ii)", keyIndex, valueIndex);
+                QCP::Data at;
+                if (!readData(%1, at))
+                    return nullptr;
+                const QCP::CellIndex cell = %CPPSELF->coordToCell(at);
+                %PYARG_0 = Py_BuildValue("(ii)", cell.key, cell.value);
             </inject-code>
         </add-function>
-        <add-function signature="cellToCoord(int@keyIndex@, int@valueIndex@)const" return-type="PyObject*">
+        <add-function signature="cellToCoord(PyObject@cell@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                double key = 0.0, value = 0.0;
-                %CPPSELF->cellToCoord(%1, %2, &amp;key, &amp;value);
-                %PYARG_0 = Py_BuildValue("(dd)", key, value);
+                QCP::CellIndex cell;
+                if (!readCellIndex(%1, cell))
+                    return nullptr;
+                const QCP::Data at = %CPPSELF->cellToCoord(cell);
+                %PYARG_0 = Py_BuildValue("(dd)", at.x, at.y);
             </inject-code>
         </add-function>
     </object-type>
@@ -3047,9 +3082,9 @@
         <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect:
              the generic return heuristic makes the inset a Python child of this rect, and an owner link back to
              this rect would then close a cycle that gc tears down with a crash. -->
-        <add-function signature="addInset(QRectF@axisRatio@)" return-type="QCPAxisRect*">
+        <add-function signature="addInset(QCP::AxisRatio@topLeft@, QCP::AxisRatio@bottomRight@)" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
-                QCPAxisRect* result = %CPPSELF->addInset(%1).get();
+                QCPAxisRect* result = %CPPSELF->addInset(%1, %2).get();
                 %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
@@ -3192,7 +3227,7 @@
                 QCPErrorbarOptions options;
                 if (!penArgument(%7, options.pen))
                     return nullptr;
-                options.capWidth = %5;
+                options.capWidth = QCP::PixelLength{%5};
                 options.line = %6;
                 options.name = %8;
                 options.keyAxis = axisHandle(%9);
@@ -3258,7 +3293,7 @@
                     return nullptr;
                 QCPHistogram2D* hist = %CPPSELF->add&lt;QCPHistogram2D&gt;().get();
                 if (hist) {
-                    hist->setBins(%3, %4);
+                    hist->setBins(QCP::GridSize { %3, %4 });
                     hist->setData(*keys, *values);
                 }
                 %PYARG_0 = createdPartToPython(hist, self);
@@ -3305,7 +3340,7 @@
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
-                options.size = %4;
+                options.size = QCP::PixelLength{%4};
                 std::optional&lt;QPen&gt; pen;
                 if (!penArgument(%5, pen))
                     return nullptr;
@@ -3411,7 +3446,6 @@
                 giveToItsParent&lt;QCPBarsGroup&gt;(%PYSELF);
             </inject-code>
         </modify-function>
-        <enum-type name="SpacingType" python-type="IntEnum"/>
     </object-type>
     <!-- Error bars on a plottable (attachTo). The errors are numpy arrays read in place (glue-buffers.h), or
          copied once; the templated and QVector setData overloads are not bound. -->
@@ -3491,7 +3525,6 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
-        <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
              QCPPlottable members are named here. -->
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
@@ -3851,7 +3884,6 @@
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
-        <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
         <modify-function signature="^setData\(.*$" remove="all"/>
         <modify-function signature="^addData\(.*$" remove="all"/>
@@ -4367,7 +4399,7 @@
                     %PYARG_0 = Py_None, Py_INCREF(Py_None);
             </inject-code>
         </add-function>
-        <modify-function signature="setLaneRows(const QObject*,std::vector&lt;int&gt;)" remove="all"/>
+        <modify-function signature="setLaneRows(const QObject*,std::vector&lt;qsizetype&gt;)" remove="all"/>
         <modify-function signature="removeLaneRows(const QObject*)" remove="all"/>
         <modify-function signature="displayLanes()const" remove="all"/>
         <modify-function signature="lanePixelHeight(const QRect&amp;)const" remove="all"/>
@@ -5132,8 +5164,8 @@
                     return -1;
                 cptr = new ::QCP::PixelLength(value);</inject-code>
             </add-function>
-            <add-function signature="__float__" return-type="double">
-                <inject-code class="target" position="beginning">return %CPPSELF.px;</inject-code>
+            <add-function signature="__float__" return-type="PyObject">
+                <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.px);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
                 <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.PixelLength(%g)", %CPPSELF.px);
@@ -5161,8 +5193,8 @@
                     return -1;
                 cptr = new ::QCP::Degrees(value);</inject-code>
             </add-function>
-            <add-function signature="__float__" return-type="double">
-                <inject-code class="target" position="beginning">return %CPPSELF.degrees;</inject-code>
+            <add-function signature="__float__" return-type="PyObject">
+                <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.degrees);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
                 <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.Degrees(%g)", %CPPSELF.degrees);
@@ -5194,6 +5226,11 @@
         <value-type name="CellIndex" default-constructor="QCP::CellIndex()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonCellIndexTuple(%in)">%out = QCP::CellIndex(cellIndexFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="CellIndex(const QCP::CellIndex&amp;)" remove="all"/>
             <add-function signature="CellIndex()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::CellIndex{};</inject-code>
@@ -5211,6 +5248,11 @@
         <value-type name="GridSize" default-constructor="QCP::GridSize()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonGridSizeTuple(%in)">%out = QCP::GridSize(gridSizeFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="GridSize(const QCP::GridSize&amp;)" remove="all"/>
             <add-function signature="GridSize()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::GridSize{};</inject-code>
@@ -5228,6 +5270,11 @@
         <value-type name="Extent" default-constructor="QCP::Extent()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonExtentTuple(%in)">%out = QCP::Extent(extentFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="Extent(const QCP::Extent&amp;)" remove="all"/>
             <add-function signature="Extent()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Extent{};</inject-code>
@@ -5249,7 +5296,7 @@
             <add-function signature="NumberFormat()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::NumberFormat{};</inject-code>
             </add-function>
-            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@, bool@multiplyCross@)">
+            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@ = true, bool@multiplyCross@ = false)">
                 <inject-code class="target" position="beginning">char formatValue = 'g';
                 if (!numberFormatFromPython(%1, formatValue))
                     return -1;
@@ -5306,6 +5353,27 @@
                 cptr = new ::QCP::AxisRatio(value);</inject-code>
             </add-function>
         </value-type>
+        <value-type name="ViewportRatio" default-constructor="QCP::ViewportRatio()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="ViewportRatio(const QCP::ViewportRatio&amp;)" remove="all"/>
+            <add-function signature="ViewportRatio()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::ViewportRatio{};</inject-code>
+            </add-function>
+            <add-function signature="ViewportRatio(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::ViewportRatio{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="ViewportRatio(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::ViewportRatio value;
+                if (!copyValueFromPython("QCP::ViewportRatio", %1, value))
+                    return -1;
+                cptr = new ::QCP::ViewportRatio(value);</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.ViewportRatio(%g, %g)", %CPPSELF.x, %CPPSELF.y);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
+            </add-function>
+        </value-type>
         <value-type name="Pixels" default-constructor="QCP::Pixels()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
@@ -5338,6 +5406,27 @@
                 if (!copyValueFromPython("QCP::PixelOffset", %1, value))
                     return -1;
                 cptr = new ::QCP::PixelOffset(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="RatioOffset" default-constructor="QCP::RatioOffset()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="RatioOffset(const QCP::RatioOffset&amp;)" remove="all"/>
+            <add-function signature="RatioOffset()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioOffset{};</inject-code>
+            </add-function>
+            <add-function signature="RatioOffset(QCP::AxisRatio@at@, QCP::PixelOffset@offset@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioOffset{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="RatioOffset(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::RatioOffset value;
+                if (!copyValueFromPython("QCP::RatioOffset", %1, value))
+                    return -1;
+                cptr = new ::QCP::RatioOffset(value);</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.RatioOffset(QCP.AxisRatio(%g, %g), QCP.PixelOffset(%g, %g))", %CPPSELF.at.x, %CPPSELF.at.y, %CPPSELF.offset.dx, %CPPSELF.offset.dy);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
             </add-function>
         </value-type>
         <value-type name="DataXRatioY" default-constructor="QCP::DataXRatioY()">

@@ -1,13 +1,15 @@
 """inset-zoom: an inset zoomed on a sub-range, with its indicator (Python twin of main.cpp)."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import sys
 
 import numpy as np
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QApplication
 
-from NeoQCP import QCPColorGradient, QCustomPlot
+from NeoQCP import QCP, QCPColorGradient, QCustomPlot
 
 
 def bivariate_normal(x, y, sx, sy, mx, my):
@@ -34,7 +36,7 @@ def make() -> QCustomPlot:
     ax.xAxis().setRange(-3, 4)
     ax.yAxis().setRange(-4, 3)
 
-    inset = ax.addInset(QRectF(0.5, 0.03, 0.47, 0.47))
+    inset = ax.addInset(QCP.AxisRatio(0.5, 0.03), QCP.AxisRatio(0.97, 0.5))
     inset.colorMap(x, y, z, **look)
     inset.xAxis().setRange(-1.5, -0.9)
     inset.yAxis().setRange(-2.5, -1.9)
@@ -55,6 +57,6 @@ if __name__ == "__main__":
             sys.exit(2)
         plot.replot()
         png = sys.argv[index + 1]
-        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
+        sys.exit(0 if plot.savePng(png,QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
     plot.show()
     app.exec()

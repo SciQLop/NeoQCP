@@ -231,8 +231,8 @@ void TestDataSource2D::resampleUniformGrid()
     QCOMPARE(result->keySize(), 5);
     QCOMPARE(result->valueSize(), 3);
 
-    QVERIFY(std::abs(result->cell(0, 0) - 0.0) < 1.0);
-    QVERIFY(std::abs(result->cell(4, 2) - 14.0) < 2.0);
+    QVERIFY(std::abs(result->cell(QCP::CellIndex { 0, 0 }) - 0.0) < 1.0);
+    QVERIFY(std::abs(result->cell(QCP::CellIndex { 4, 2 }) - 14.0) < 2.0);
 
     delete result;
 }
@@ -265,7 +265,7 @@ void TestDataSource2D::resampleGapDetection()
     QVERIFY(result != nullptr);
 
     int midKey = result->keySize() / 2;
-    QVERIFY(std::isnan(result->cell(midKey, 0)));
+    QVERIFY(std::isnan(result->cell(QCP::CellIndex { midKey, 0 })));
 
     delete result;
 }
@@ -303,7 +303,7 @@ void TestDataSource2D::resampleGapDetectionViewportIndependent()
     auto countNanCols = [](QCPColorMapData* d) {
         int n = 0;
         for (int i = 0; i < d->keySize(); ++i)
-            if (std::isnan(d->cell(i, 0)))
+            if (std::isnan(d->cell(QCP::CellIndex { i, 0 })))
                 ++n;
         return n;
     };
@@ -320,9 +320,9 @@ void TestDataSource2D::resampleGapDetectionViewportIndependent()
     };
     int gapBin1 = binForX(r1, 12.0);  // middle of first gap
     int gapBin2 = binForX(r2, 12.0);
-    QVERIFY2(std::isnan(r1->cell(gapBin1, 0)),
+    QVERIFY2(std::isnan(r1->cell(QCP::CellIndex { gapBin1, 0 })),
         qPrintable(QString("Gap at x=12 not NaN with xBegin=0 (bin %1)").arg(gapBin1)));
-    QVERIFY2(std::isnan(r2->cell(gapBin2, 0)),
+    QVERIFY2(std::isnan(r2->cell(QCP::CellIndex { gapBin2, 0 })),
         qPrintable(QString("Gap at x=12 not NaN with xBegin=1 (bin %1)").arg(gapBin2)));
 
     delete r1;
@@ -345,21 +345,21 @@ void TestDataSource2D::resampleGapBoundaryDataPreserved()
     QVERIFY(r);
 
     // Bin for x=0 (first point of first segment) must have data
-    QVERIFY2(!std::isnan(r->cell(0, 0)),
+    QVERIFY2(!std::isnan(r->cell(QCP::CellIndex { 0, 0 })),
         "First point of segment 1 (x=0) was dropped");
 
     // Bin for x=10 (first point of second segment) must have data
     int bin10 = static_cast<int>(10.0 / 12.0 * r->keySize());
     bin10 = std::clamp(bin10, 0, r->keySize() - 1);
-    QVERIFY2(!std::isnan(r->cell(bin10, 0)),
+    QVERIFY2(!std::isnan(r->cell(QCP::CellIndex { bin10, 0 })),
         qPrintable(QString("First point of segment 2 (x=10) was dropped (bin %1)").arg(bin10)));
 
     // Gap region (x=3..9) must be NaN
     int gapBin = static_cast<int>(6.0 / 12.0 * r->keySize());
     gapBin = std::clamp(gapBin, 0, r->keySize() - 1);
-    QVERIFY2(std::isnan(r->cell(gapBin, 0)),
+    QVERIFY2(std::isnan(r->cell(QCP::CellIndex { gapBin, 0 })),
         qPrintable(QString("Gap region at x=6 not NaN (bin %1, value %2)")
-            .arg(gapBin).arg(r->cell(gapBin, 0))));
+            .arg(gapBin).arg(r->cell(QCP::CellIndex { gapBin, 0 }))));
 
     delete r;
 }
@@ -397,8 +397,8 @@ void TestDataSource2D::resampleParallelMatchesSerial()
     {
         for (int j = 0; j < serial->valueSize(); ++j)
         {
-            double s = serial->cell(i, j);
-            double p = parallel->cell(i, j);
+            double s = serial->cell(QCP::CellIndex { i, j });
+            double p = parallel->cell(QCP::CellIndex { i, j });
             if (std::isnan(s))
                 QVERIFY2(std::isnan(p), qPrintable(QString("NaN mismatch at (%1,%2)").arg(i).arg(j)));
             else
@@ -449,8 +449,8 @@ void TestDataSource2D::resampleParallelMatchesSerialVariableY()
     {
         for (int j = 0; j < serial->valueSize(); ++j)
         {
-            double s = serial->cell(i, j);
-            double p = parallel->cell(i, j);
+            double s = serial->cell(QCP::CellIndex { i, j });
+            double p = parallel->cell(QCP::CellIndex { i, j });
             if (std::isnan(s))
                 QVERIFY2(std::isnan(p), qPrintable(QString("NaN mismatch at (%1,%2)").arg(i).arg(j)));
             else
@@ -497,8 +497,8 @@ void TestDataSource2D::parallelResampleMatchesSerial()
         for (int i = 0; i < serial->keySize(); ++i)
             for (int j = 0; j < serial->valueSize(); ++j)
             {
-                const double expected = serial->cell(i, j);
-                const double actual = parallel->cell(i, j);
+                const double expected = serial->cell(QCP::CellIndex { i, j });
+                const double actual = parallel->cell(QCP::CellIndex { i, j });
                 const bool same = (std::isnan(expected) && std::isnan(actual))
                     || actual == expected;
                 mismatches += same ? 0 : 1;
@@ -535,7 +535,7 @@ void TestDataSource2D::resampleReusedCacheScratchBuffersDontLeakBetweenJobs()
     QVERIFY(r2);
     for (int i = 0; i < 5; ++i)
         for (int j = 0; j < 2; ++j)
-            QCOMPARE(r2->cell(i, j), 7.0);
+            QCOMPARE(r2->cell(QCP::CellIndex { i, j }), 7.0);
     delete r2;
 }
 
@@ -574,7 +574,7 @@ void TestDataSource2D::resampleEmptyBins()
     int nanCount = 0;
     for (int i = 0; i < result->keySize(); ++i)
         for (int j = 0; j < result->valueSize(); ++j)
-            if (std::isnan(result->cell(i, j)))
+            if (std::isnan(result->cell(QCP::CellIndex { i, j })))
                 ++nanCount;
     QCOMPARE(nanCount, 0);
 
@@ -607,14 +607,14 @@ void TestDataSource2D::resampleGapDetectedWhenZoomedIn()
 
     // The gap region (roughly bins 5-95, the middle ~90% of the viewport) must be NaN.
     int midBin = r->keySize() / 2;
-    QVERIFY2(std::isnan(r->cell(midBin, 0)),
+    QVERIFY2(std::isnan(r->cell(QCP::CellIndex { midBin, 0 })),
         qPrintable(QString("Gap not detected when zoomed in: bin %1 has value %2 instead of NaN")
-            .arg(midBin).arg(r->cell(midBin, 0))));
+            .arg(midBin).arg(r->cell(QCP::CellIndex { midBin, 0 }))));
 
     // Data bins near the edges should have values (from x=4 and x=10)
-    QVERIFY2(!std::isnan(r->cell(0, 0)),
+    QVERIFY2(!std::isnan(r->cell(QCP::CellIndex { 0, 0 })),
         "Left edge (x=4 region) should have data");
-    QVERIFY2(!std::isnan(r->cell(r->keySize() - 1, 0)),
+    QVERIFY2(!std::isnan(r->cell(QCP::CellIndex { r->keySize() - 1, 0 })),
         "Right edge (x=10 region) should have data");
 
     delete r;
@@ -644,7 +644,7 @@ void TestDataSource2D::resampleGapDetectedWithTwoVisibleColumns()
     // Most bins should be NaN since the viewport is inside the gap.
     int nanCount = 0;
     for (int i = 0; i < r->keySize(); ++i)
-        if (std::isnan(r->cell(i, 0)))
+        if (std::isnan(r->cell(QCP::CellIndex { i, 0 })))
             ++nanCount;
 
     // At least 90% of bins should be NaN (gap region)
@@ -676,7 +676,7 @@ void TestDataSource2D::resampleLogYNoBinGaps()
     int nanCount = 0;
     for (int i = 0; i < r->keySize(); ++i)
         for (int j = 0; j < r->valueSize(); ++j)
-            if (std::isnan(r->cell(i, j)))
+            if (std::isnan(r->cell(QCP::CellIndex { i, j })))
                 ++nanCount;
 
     QVERIFY2(nanCount == 0,
@@ -689,13 +689,13 @@ void TestDataSource2D::resampleLogYNoBinGaps()
 void TestDataSource2D::dataBoundsSkipsNaN()
 {
     // Bug #4: recalculateDataBounds didn't skip NaN, leading to wrong Z range.
-    QCPColorMapData data(3, 2, QCPRange(0, 2), QCPRange(0, 1));
-    data.setCell(0, 0, 5.0);
-    data.setCell(1, 0, std::nan(""));
-    data.setCell(2, 0, 10.0);
-    data.setCell(0, 1, std::nan(""));
-    data.setCell(1, 1, 2.0);
-    data.setCell(2, 1, std::nan(""));
+    QCPColorMapData data(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 1) });
+    data.setCell(QCP::CellIndex { 0, 0 }, 5.0);
+    data.setCell(QCP::CellIndex { 1, 0 }, std::nan(""));
+    data.setCell(QCP::CellIndex { 2, 0 }, 10.0);
+    data.setCell(QCP::CellIndex { 0, 1 }, std::nan(""));
+    data.setCell(QCP::CellIndex { 1, 1 }, 2.0);
+    data.setCell(QCP::CellIndex { 2, 1 }, std::nan(""));
 
     data.recalculateDataBounds();
 
@@ -751,7 +751,7 @@ void TestDataSource2D::resampleZoomedOutNotBlack()
     int filled = 0;
     for (int i = 0; i < result->keySize(); ++i)
         for (int j = 0; j < result->valueSize(); ++j)
-            if (!std::isnan(result->cell(i, j)))
+            if (!std::isnan(result->cell(QCP::CellIndex { i, j })))
                 ++filled;
     int total = result->keySize() * result->valueSize();
     QVERIFY2(filled > total * 50 / 100,
@@ -836,7 +836,7 @@ void TestDataSource2D::resampleVariableYPerColumn()
     int topBin = -1;
     for (int j = r->valueSize() - 1; j >= 0; --j)
     {
-        if (!std::isnan(r->cell(2, j)))
+        if (!std::isnan(r->cell(QCP::CellIndex { 2, j })))
         {
             topBin = j;
             break;
@@ -878,9 +878,9 @@ void TestDataSource2D::resampleLogZAveragesInLogSpace()
     std::unique_ptr<QCPColorMapData> lin(resampleFourColumnsIntoTwo({1, 1e4, 1, 1e4}, false));
     std::unique_ptr<QCPColorMapData> log(resampleFourColumnsIntoTwo({1, 1e4, 1, 1e4}, true));
     QVERIFY(lin && log);
-    QCOMPARE(lin->cell(0, 0), 5000.5);
-    QVERIFY2(std::abs(log->cell(0, 0) - 100.0) < 1e-9, qPrintable(QString::number(log->cell(0, 0))));
-    QVERIFY(std::abs(log->cell(1, 1) - 100.0) < 1e-9);
+    QCOMPARE(lin->cell(QCP::CellIndex { 0, 0 }), 5000.5);
+    QVERIFY2(std::abs(log->cell(QCP::CellIndex { 0, 0 }) - 100.0) < 1e-9, qPrintable(QString::number(log->cell(QCP::CellIndex { 0, 0 }))));
+    QVERIFY(std::abs(log->cell(QCP::CellIndex { 1, 1 }) - 100.0) < 1e-9);
 }
 
 void TestDataSource2D::resampleLogZIgnoresNonPositive()
@@ -889,8 +889,8 @@ void TestDataSource2D::resampleLogZIgnoresNonPositive()
     // bin holding only them keeps its value so it still draws (lowest colour).
     std::unique_ptr<QCPColorMapData> r(resampleFourColumnsIntoTwo({0, 0, 0, 100}, true));
     QVERIFY(r);
-    QCOMPARE(r->cell(0, 0), 0.0);
-    QVERIFY2(std::abs(r->cell(1, 0) - 100.0) < 1e-9, qPrintable(QString::number(r->cell(1, 0))));
+    QCOMPARE(r->cell(QCP::CellIndex { 0, 0 }), 0.0);
+    QVERIFY2(std::abs(r->cell(QCP::CellIndex { 1, 0 }) - 100.0) < 1e-9, qPrintable(QString::number(r->cell(QCP::CellIndex { 1, 0 }))));
 }
 
 void TestDataSource2D::colormapLogZResamplesInLogSpace()
@@ -917,8 +917,8 @@ void TestDataSource2D::colormapLogZResamplesInLogSpace()
         double m = std::numeric_limits<double>::quiet_NaN();
         for (int i = 0; r && i < r->keySize(); ++i)
             for (int j = 0; j < r->valueSize(); ++j)
-                if (!std::isnan(r->cell(i, j)) && !(r->cell(i, j) <= m))
-                    m = r->cell(i, j);
+                if (!std::isnan(r->cell(QCP::CellIndex { i, j })) && !(r->cell(QCP::CellIndex { i, j }) <= m))
+                    m = r->cell(QCP::CellIndex { i, j });
         return m;
     };
     QTRY_VERIFY2_WITH_TIMEOUT(maxCell() < 1000.0, qPrintable(QString::number(maxCell())), 3000);
@@ -1194,7 +1194,7 @@ void TestDataSource2D::colormapExportToPixmap()
     cm->rescaleAxes();
 
     // Export immediately — no event loop pumping, so async pipeline has no result
-    QPixmap pix = mPlot->toPixmap(400, 300);
+    QPixmap pix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pix.isNull());
 
     // Verify the colormap actually rendered: the center of the plot area should
@@ -1287,7 +1287,7 @@ void TestDataSource2D::resampleFloatMatchesDouble()
         for (int i = 0; i < want->keySize(); ++i)
             for (int j = 0; j < want->valueSize(); ++j)
             {
-                const double w = want->cell(i, j), g = got->cell(i, j);
+                const double w = want->cell(QCP::CellIndex { i, j }), g = got->cell(QCP::CellIndex { i, j });
                 if (std::isnan(w))
                     QVERIFY(std::isnan(g));
                 else
@@ -1331,7 +1331,7 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
         int firstAbove = -1;
         for (int row = 0; row < r->valueSize(); ++row)
         {
-            const double cell = r->cell(0, row);
+            const double cell = r->cell(QCP::CellIndex { 0, row });
             if (!std::isnan(cell) && cell >= boundaryValue)
             {
                 firstAbove = row;
@@ -1371,8 +1371,8 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
             }
         const double want = sum / count;
         // A source row on the border itself is in both rows.
-        QVERIFY2(std::abs(cells->cell(0, j) - want) <= 0.01 * want,
-                 qPrintable(QString("row %1 is %2, not %3").arg(j).arg(cells->cell(0, j)).arg(want)));
+        QVERIFY2(std::abs(cells->cell(QCP::CellIndex { 0, j }) - want) <= 0.01 * want,
+                 qPrintable(QString("row %1 is %2, not %3").arg(j).arg(cells->cell(QCP::CellIndex { 0, j })).arg(want)));
     }
 }
 
@@ -1412,7 +1412,7 @@ void TestDataSource2D::colormapKeyAxisFollowsTheScale()
                 = (mid - scale.toScale(axisRange.lower)) / axisSpan * r->keySize();
             int firstAbove = -1;
             for (int col = 0; col < r->keySize(); ++col)
-                if (!std::isnan(r->cell(col, 0)) && r->cell(col, 0) >= boundaryValue)
+                if (!std::isnan(r->cell(QCP::CellIndex { col, 0 })) && r->cell(QCP::CellIndex { col, 0 }) >= boundaryValue)
                 {
                     firstAbove = col;
                     break;
@@ -1452,7 +1452,7 @@ void TestDataSource2D::resampleLogAxisEndsAreFullWidth()
     QVERIFY(rows);
     int firstRow = -1;
     for (int row = 0; row < rows->valueSize(); ++row)
-        if (!std::isnan(rows->cell(0, row)))
+        if (!std::isnan(rows->cell(QCP::CellIndex { 0, row })))
         {
             firstRow = row;
             break;
@@ -1478,7 +1478,7 @@ void TestDataSource2D::resampleLogAxisEndsAreFullWidth()
     QVERIFY(columns);
     int firstColumn = -1, lastColumn = -1;
     for (int col = 0; col < columns->keySize(); ++col)
-        if (!std::isnan(columns->cell(col, 0)))
+        if (!std::isnan(columns->cell(QCP::CellIndex { col, 0 })))
         {
             if (firstColumn < 0)
                 firstColumn = col;
@@ -1511,7 +1511,7 @@ void TestDataSource2D::resampleLogAxisEndsAreFullWidth()
     { return std::pow(10.0, std::log10(1.0) + (column + 0.5) * gapSpan / gapGrid->keySize()); };
     int lastBeforeGap = -1;
     for (int col = 0; col < gapGrid->keySize(); ++col)
-        if (!std::isnan(gapGrid->cell(col, 0)) && keyAtGapColumn(col) < 500.0)
+        if (!std::isnan(gapGrid->cell(QCP::CellIndex { col, 0 })) && keyAtGapColumn(col) < 500.0)
             lastBeforeGap = col;
     QVERIFY(lastBeforeGap >= 0);
     QVERIFY2(keyAtGapColumn(lastBeforeGap) > 15.0,
@@ -1531,7 +1531,7 @@ void TestDataSource2D::resampleLogAxisEndsAreFullWidth()
     QVERIFY(descGrid);
     int firstData = -1, lastData = -1;
     for (int row = 0; row < descGrid->valueSize(); ++row)
-        if (!std::isnan(descGrid->cell(0, row)))
+        if (!std::isnan(descGrid->cell(QCP::CellIndex { 0, row })))
         {
             if (firstData < 0)
                 firstData = row;
@@ -1572,7 +1572,7 @@ void TestDataSource2D::resampleSymlogColumnBesideZeroIsFullWidth()
     // leaves a ring of empty cells beside the zero key.
     int empty = 0;
     for (int col = 0; col < grid->keySize(); ++col)
-        if (std::isnan(grid->cell(col, 0)))
+        if (std::isnan(grid->cell(QCP::CellIndex { col, 0 })))
             ++empty;
     QVERIFY2(empty == 0, qPrintable(QString("%1 of %2 columns hold nothing").arg(empty)
                                         .arg(grid->keySize())));
@@ -1611,9 +1611,9 @@ void TestDataSource2D::unevenCellsMeetHalfway()
             const double key = col * 0.1, value = row * 0.1;
             const bool isOnABorder = std::ranges::any_of(std::vector { 0.5, 1.5, 2.7 }, [&](double b) { return std::abs(key - b) < 0.06; })
                 || std::ranges::any_of(std::vector { 0.5, 2.0, 6.0 }, [&](double b) { return std::abs(value - b) < 0.06; });
-            QVERIFY2(!std::isnan(grid->cell(col, row)), qPrintable(QString("nothing at %1, %2").arg(key).arg(value)));
+            QVERIFY2(!std::isnan(grid->cell(QCP::CellIndex { col, row })), qPrintable(QString("nothing at %1, %2").arg(key).arg(value)));
             if (!isOnABorder)
-                QCOMPARE(grid->cell(col, row), double(10 * nearest(x, key) + nearest(y, value)));
+                QCOMPARE(grid->cell(QCP::CellIndex { col, row }), double(10 * nearest(x, key) + nearest(y, value)));
         }
 }
 
@@ -1634,10 +1634,10 @@ void TestDataSource2D::resampleLogKeyAxisSpacesANegativeRangeGeometrically()
         QCPRange(0, 1), 4, 2, { .xScale = logScale, .gapThreshold = 0.0, .forceSerial = true }));
     QVERIFY(grid);
     // Four log-spaced bins land on the four source columns, whose edges are geometric midpoints.
-    QCOMPARE(grid->cell(0, 0), -1000.0);
-    QCOMPARE(grid->cell(1, 0), -100.0);
-    QCOMPARE(grid->cell(2, 0), -10.0);
-    QCOMPARE(grid->cell(3, 0), -1.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 0, 0 }), -1000.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 1, 0 }), -100.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 2, 0 }), -10.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 3, 0 }), -1.0);
 }
 
 // A sample at or below zero on a positive log key axis has no bin: it must be dropped, not folded
@@ -1656,12 +1656,12 @@ void TestDataSource2D::resampleSkipsANonPositiveColumnOnALogKeyAxis()
     std::unique_ptr<QCPColorMapData> grid(qcp::algo2d::resample(src, 0, 4, QCPRange(1, 100), QCPRange(0, 1),
         4, 2, { .xScale = logScale, .gapThreshold = 0.0, .forceSerial = true }));
     QVERIFY(grid);
-    QCOMPARE(grid->cell(0, 0), 1.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 0, 0 }), 1.0);
     for (int col = 0; col < grid->keySize(); ++col)
-        QVERIFY2(std::isnan(grid->cell(col, 0)) || grid->cell(col, 0) > 0.0,
+        QVERIFY2(std::isnan(grid->cell(QCP::CellIndex { col, 0 })) || grid->cell(QCP::CellIndex { col, 0 }) > 0.0,
                  qPrintable(QString("column %1 holds %2, the dropped key -5 leaked into it")
                                 .arg(col)
-                                .arg(grid->cell(col, 0))));
+                                .arg(grid->cell(QCP::CellIndex { col, 0 }))));
 }
 
 // The row side follows the same rule: a log value axis over a non-positive range bins linearly.
@@ -1681,11 +1681,11 @@ void TestDataSource2D::resampleLogValueAxisFallsBackOnANonPositiveRange()
     QVERIFY(grid);
     // Linear half-spacings reach the row below from the key 1 row; a geometric span of a single
     // positive value collapses onto itself and stops two rows higher.
-    QCOMPARE(grid->cell(0, 0), -1000.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 0, 0 }), -1000.0);
     QVERIFY2(
-        qAbs(grid->cell(0, 1) - (-499.5)) < 1e-9,
+        qAbs(grid->cell(QCP::CellIndex { 0, 1 }) - (-499.5)) < 1e-9,
         qPrintable(
-            QString("the second row holds %1, not the mean of -1000 and 1").arg(grid->cell(0, 1))));
+            QString("the second row holds %1, not the mean of -1000 and 1").arg(grid->cell(QCP::CellIndex { 0, 1 }))));
 }
 
 namespace
@@ -1693,12 +1693,12 @@ namespace
 //! Cells with a hole and an infinity, where the ranges put them.
 QCPColorMapData waves(int columns, int rows, const QCPRange& keys, const QCPRange& values)
 {
-    QCPColorMapData cells(columns, rows, keys, values);
+    QCPColorMapData cells(QCP::GridSize { columns, rows }, QCP::Extent { keys, values });
     for (int i = 0; i < columns; ++i)
         for (int j = 0; j < rows; ++j)
-            cells.setCell(i, j, 2 + std::sin(0.7 * i) + std::cos(0.9 * j));
-    cells.setCell(columns / 2, rows / 2, std::nan(""));
-    cells.setCell(columns / 3, rows / 3, std::numeric_limits<double>::infinity());
+            cells.setCell(QCP::CellIndex { i, j }, 2 + std::sin(0.7 * i) + std::cos(0.9 * j));
+    cells.setCell(QCP::CellIndex { columns / 2, rows / 2 }, std::nan(""));
+    cells.setCell(QCP::CellIndex { columns / 3, rows / 3 }, std::numeric_limits<double>::infinity());
     cells.recalculateDataBounds();
     return cells;
 }
@@ -1710,15 +1710,21 @@ auto arraysOf(const QCPColorMapData& cells)
     double coordinate = 0;
     for (int j = 0; j < cells.valueSize(); ++j)
     {
-        cells.cellToCoord(0, j, nullptr, &coordinate);
+        {
+    const QCP::Data qcpCoord = cells.cellToCoord(QCP::CellIndex { 0, j });
+    coordinate = qcpCoord.y;
+}
         y.push_back(coordinate);
     }
     for (int i = 0; i < cells.keySize(); ++i)
     {
-        cells.cellToCoord(i, 0, &coordinate, nullptr);
+        {
+    const QCP::Data qcpCoord = cells.cellToCoord(QCP::CellIndex { i, 0 });
+    coordinate = qcpCoord.x;
+}
         x.push_back(coordinate);
         for (int j = 0; j < cells.valueSize(); ++j)
-            z.push_back(cells.cell(i, j));
+            z.push_back(cells.cell(QCP::CellIndex { i, j }));
     }
     return QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>>(
         std::move(x), std::move(y), std::move(z));
@@ -1804,16 +1810,16 @@ void TestDataSource2D::aGridResamplesLikeArrays()
     QCOMPARE(fromGrid->dataBounds(), fromArrays->dataBounds());
     for (int i = 0; i < 160; ++i)
         for (int j = 0; j < 120; ++j)
-            QVERIFY(sameNumber(fromGrid->cell(i, j), fromArrays->cell(i, j)));
+            QVERIFY(sameNumber(fromGrid->cell(QCP::CellIndex { i, j }), fromArrays->cell(QCP::CellIndex { i, j })));
 }
 
 void TestDataSource2D::anEditLeavesAGridSourceAlone()
 {
-    QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1), { 1, 2, 3, 4 });
+    QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }, { 1, 2, 3, 4 });
     const QCPGridSource2D grid(cells);
-    cells.setCell(0, 0, 50);
-    cells.setRange(QCPRange(7, 8), QCPRange(7, 8));
-    cells.setSize(9, 9);
+    cells.setCell(QCP::CellIndex { 0, 0 }, 50);
+    cells.setRange(QCP::Extent { QCPRange(7, 8), QCPRange(7, 8) });
+    cells.setSize(QCP::GridSize { 9, 9 });
     QCOMPARE(grid.xSize(), 2);
     QCOMPARE(grid.xAt(0), 0.0);
     QCOMPARE(grid.zAt(0, 0), 1.0);
@@ -1837,7 +1843,7 @@ void TestDataSource2D::oneColumnFillsItsRange_data() { addScales(); }
 void TestDataSource2D::oneColumnFillsItsRange()
 {
     QFETCH(QCPScale, scale);
-    const QCPGridSource2D grid(QCPColorMapData(1, 2, QCPRange(10, 20), QCPRange(1, 2), { 5, 7 }));
+    const QCPGridSource2D grid(QCPColorMapData(QCP::GridSize { 1, 2 }, QCP::Extent { QCPRange(10, 20), QCPRange(1, 2) }, { 5, 7 }));
     // An output wider than the column: what lies beyond its range stays empty.
     const std::unique_ptr<QCPColorMapData> out(
         qcp::algo2d::resample(grid, 0, 1, QCPRange(5, 25), QCPRange(1, 2), 201, 2, { .xScale = scale }));
@@ -1848,11 +1854,11 @@ void TestDataSource2D::oneColumnFillsItsRange()
         const double at = scale.fromScale(
             std::lerp(scale.toScale(5.0), scale.toScale(25.0), i / 200.0));
         if (at < 9.8 || at > 20.2)
-            QVERIFY2(std::isnan(out->cell(i, 0)), qPrintable(QString::number(at)));
+            QVERIFY2(std::isnan(out->cell(QCP::CellIndex { i, 0 })), qPrintable(QString::number(at)));
         else if (at > 10.2 && at < 19.8)
         {
-            QCOMPARE(out->cell(i, 0), 5.0);
-            QCOMPARE(out->cell(i, 1), 7.0);
+            QCOMPARE(out->cell(QCP::CellIndex { i, 0 }), 5.0);
+            QCOMPARE(out->cell(QCP::CellIndex { i, 1 }), 7.0);
             ++inside;
         }
     }
@@ -1864,14 +1870,14 @@ void TestDataSource2D::oneRowFillsItsRange_data() { addScales(); }
 void TestDataSource2D::oneRowFillsItsRange()
 {
     QFETCH(QCPScale, scale);
-    const QCPGridSource2D grid(QCPColorMapData(2, 1, QCPRange(1, 2), QCPRange(10, 20), { 5, 7 }));
+    const QCPGridSource2D grid(QCPColorMapData(QCP::GridSize { 2, 1 }, QCP::Extent { QCPRange(1, 2), QCPRange(10, 20) }, { 5, 7 }));
     const std::unique_ptr<QCPColorMapData> out(
         qcp::algo2d::resample(grid, 0, 2, QCPRange(1, 2), QCPRange(10, 20), 2, 50, { .yScale = scale }));
     QVERIFY(out);
     for (int j = 0; j < 50; ++j)
     {
-        QCOMPARE(out->cell(0, j), 5.0);
-        QCOMPARE(out->cell(1, j), 7.0);
+        QCOMPARE(out->cell(QCP::CellIndex { 0, j }), 5.0);
+        QCOMPARE(out->cell(QCP::CellIndex { 1, j }), 7.0);
     }
 }
 
@@ -1900,8 +1906,8 @@ void TestDataSource2D::arrayGridsTakeCellEdges()
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
         *source, 0, source->xSize(), QCPRange(0, 10), QCPRange(0, 20), 11, 2));
     QVERIFY(out);
-    QVERIFY(out->cell(0, 0) == 1.0 || out->cell(0, 0) == 2.0);
-    QVERIFY(out->cell(10, 0) == 3.0 || out->cell(10, 0) == 4.0);
+    QVERIFY(out->cell(QCP::CellIndex { 0, 0 }) == 1.0 || out->cell(QCP::CellIndex { 0, 0 }) == 2.0);
+    QVERIFY(out->cell(QCP::CellIndex { 10, 0 }) == 3.0 || out->cell(QCP::CellIndex { 10, 0 }) == 4.0);
 
     double vx[] = { 0, 10 };
     double vy[] = { 0, 1 };
@@ -1977,7 +1983,7 @@ void TestDataSource2D::rowsOutsideTheViewStayOut()
         QCPRange(1.6, 2.4), 2, 9));
     QVERIFY(out);
     for (int j = 0; j < 9; ++j)
-        QCOMPARE(out->cell(0, j), 5.0);
+        QCOMPARE(out->cell(QCP::CellIndex { 0, j }), 5.0);
 }
 
 void TestDataSource2D::aMissingChannelLeavesItsNeighbourInPlace()
@@ -1988,10 +1994,10 @@ void TestDataSource2D::aMissingChannelLeavesItsNeighbourInPlace()
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(source, 0, 2, QCPRange(0, 1),
         QCPRange(0, 30), 2, 31));
     QVERIFY(out);
-    QCOMPARE(out->cell(0, 0), 1.0);
-    QVERIFY(std::isnan(out->cell(1, 0)));
-    QCOMPARE(out->cell(1, 7), 2.0); // half a row below its centre at 10
-    QCOMPARE(out->cell(1, 13), 2.0);
+    QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QVERIFY(std::isnan(out->cell(QCP::CellIndex { 1, 0 })));
+    QCOMPARE(out->cell(QCP::CellIndex { 1, 7 }), 2.0); // half a row below its centre at 10
+    QCOMPARE(out->cell(QCP::CellIndex { 1, 13 }), 2.0);
 }
 
 void TestDataSource2D::aGapBesideTheViewIsStillAGap()
@@ -2004,7 +2010,7 @@ void TestDataSource2D::aGapBesideTheViewIsStillAGap()
             QCPRange(0, 1), 9, 2));
     QVERIFY(out);
     for (int i = 0; i < 9; ++i)
-        QVERIFY2(std::isnan(out->cell(i, 0)), qPrintable(QString::number(i)));
+        QVERIFY2(std::isnan(out->cell(QCP::CellIndex { i, 0 })), qPrintable(QString::number(i)));
 }
 
 void TestDataSource2D::columnsEvenOnTheAxisOrInTheDataHaveNoGap_data()
@@ -2031,7 +2037,7 @@ void TestDataSource2D::columnsEvenOnTheAxisOrInTheDataHaveNoGap()
     QVERIFY(out);
     bool foundHole = false;
     for (int i = 0; i < 200; ++i)
-        foundHole = foundHole || std::isnan(out->cell(i, 0));
+        foundHole = foundHole || std::isnan(out->cell(QCP::CellIndex { i, 0 }));
     QCOMPARE(foundHole, hasGap);
 }
 
@@ -2091,8 +2097,8 @@ void TestDataSource2D::aPlaneIsSmoothedToItself()
         {
             const double expected
                 = plane(centreOf(i, 37, 1, 10, scale), centreOf(j, 23, 1, 9, scale));
-            QVERIFY2(std::abs(out->cell(i, j) - expected) < 1e-9 * std::abs(expected),
-                     qPrintable(QStringLiteral("%1,%2: %3 for %4").arg(i).arg(j).arg(out->cell(i, j)).arg(expected)));
+            QVERIFY2(std::abs(out->cell(QCP::CellIndex { i, j }) - expected) < 1e-9 * std::abs(expected),
+                     qPrintable(QStringLiteral("%1,%2: %3 for %4").arg(i).arg(j).arg(out->cell(QCP::CellIndex { i, j })).arg(expected)));
         }
 }
 
@@ -2114,9 +2120,9 @@ void TestDataSource2D::smoothingStopsAtGapsAndHoles()
     for (int i = 0; i < 111; ++i)
         for (int j = 0; j < 41; ++j)
         {
-            QCOMPARE(std::isnan(smooth->cell(i, j)), std::isnan(sharp->cell(i, j)));
-            holes += std::isnan(sharp->cell(i, j));
-            changed += smooth->cell(i, j) != sharp->cell(i, j) && !std::isnan(sharp->cell(i, j));
+            QCOMPARE(std::isnan(smooth->cell(QCP::CellIndex { i, j })), std::isnan(sharp->cell(QCP::CellIndex { i, j })));
+            holes += std::isnan(sharp->cell(QCP::CellIndex { i, j }));
+            changed += smooth->cell(QCP::CellIndex { i, j }) != sharp->cell(QCP::CellIndex { i, j }) && !std::isnan(sharp->cell(QCP::CellIndex { i, j }));
         }
     QVERIFY(holes > 50 * 41);
     QVERIFY(changed > 1000);
@@ -2128,12 +2134,12 @@ void TestDataSource2D::smoothingHoldsTheOuterValues()
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
         source, 0, 2, QCPRange(-5, 15), QCPRange(-5, 15), 41, 41, { .interpolate = true }));
     QVERIFY(out);
-    QCOMPARE(out->cell(0, 0), 1.0);
-    QCOMPARE(out->cell(0, 40), 2.0);
-    QCOMPARE(out->cell(40, 0), 3.0);
-    QCOMPARE(out->cell(40, 40), 4.0);
-    QCOMPARE(out->cell(20, 0), 2.0); // halfway along the lower edge
-    QCOMPARE(out->cell(20, 20), 2.5);
+    QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(out->cell(QCP::CellIndex { 0, 40 }), 2.0);
+    QCOMPARE(out->cell(QCP::CellIndex { 40, 0 }), 3.0);
+    QCOMPARE(out->cell(QCP::CellIndex { 40, 40 }), 4.0);
+    QCOMPARE(out->cell(QCP::CellIndex { 20, 0 }), 2.0); // halfway along the lower edge
+    QCOMPARE(out->cell(QCP::CellIndex { 20, 20 }), 2.5);
 }
 
 void TestDataSource2D::smoothingAveragesDenseCells()
@@ -2150,9 +2156,9 @@ void TestDataSource2D::smoothingAveragesDenseCells()
     QVERIFY(out);
     for (int i = 1; i < 24; ++i)
     {
-        QVERIFY(std::abs(out->cell(i, 0) - 5) < 0.3);
-        QVERIFY(std::abs(out->cell(i, 1) - 10) < 0.6); // between the two rows
-        QVERIFY(std::abs(out->cell(i, 2) - 15) < 0.9);
+        QVERIFY(std::abs(out->cell(QCP::CellIndex { i, 0 }) - 5) < 0.3);
+        QVERIFY(std::abs(out->cell(QCP::CellIndex { i, 1 }) - 10) < 0.6); // between the two rows
+        QVERIFY(std::abs(out->cell(QCP::CellIndex { i, 2 }) - 15) < 0.9);
     }
 }
 
@@ -2163,9 +2169,9 @@ void TestDataSource2D::smoothingFollowsDriftingRows()
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
         source, 0, 2, QCPRange(0, 10), QCPRange(0, 4), 3, 41, { .interpolate = true }));
     QVERIFY(out);
-    QVERIFY(std::abs(out->cell(0, 10) - 100) < 1e-9);
-    QVERIFY(std::abs(out->cell(1, 20) - 100) < 1e-9);
-    QVERIFY(std::abs(out->cell(2, 30) - 100) < 1e-9);
+    QVERIFY(std::abs(out->cell(QCP::CellIndex { 0, 10 }) - 100) < 1e-9);
+    QVERIFY(std::abs(out->cell(QCP::CellIndex { 1, 20 }) - 100) < 1e-9);
+    QVERIFY(std::abs(out->cell(QCP::CellIndex { 2, 30 }) - 100) < 1e-9);
 }
 
 void TestDataSource2D::smoothingIsTheSameOnManyThreads()
@@ -2180,35 +2186,33 @@ void TestDataSource2D::smoothingIsTheSameOnManyThreads()
     const auto one = resampled(true), many = resampled(false);
     for (int i = 0; i < 160; ++i)
         for (int j = 0; j < 120; ++j)
-            QVERIFY(sameNumber(one->cell(i, j), many->cell(i, j)));
+            QVERIFY(sameNumber(one->cell(QCP::CellIndex { i, j }), many->cell(QCP::CellIndex { i, j })));
 }
 
 void TestDataSource2D::alphaIsAveragedAndWeighsTheCells()
 {
     // Four columns for two output cells: visible beside invisible, then two half visible ones.
-    const QCPColorMapData cells(4, 2, QCPRange(0, 3), QCPRange(0, 1), { 1, 3, 2, 6, 1, 3, 2, 6 },
-                                { 255, 0, 100, 50, 255, 0, 100, 50 });
+    const QCPColorMapData cells(QCP::GridSize { 4, 2 }, QCP::Extent { QCPRange(0, 3), QCPRange(0, 1) }, { 1, 3, 2, 6, 1, 3, 2, 6 }, { 255, 0, 100, 50, 255, 0, 100, 50 });
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
         QCPGridSource2D(cells), 0, 4, QCPRange(0.5, 2.5), QCPRange(0, 1), 2, 2));
     QVERIFY(out);
-    QCOMPARE(out->cell(0, 0), 1.0);
-    QVERIFY(out->alpha(0, 0) == 127 || out->alpha(0, 0) == 128);
-    QCOMPARE(out->cell(1, 0), (2.0 * 100 + 6.0 * 50) / 150);
-    QCOMPARE(int(out->alpha(1, 0)), 75);
+    QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QVERIFY(out->alpha(QCP::CellIndex { 0, 0 }) == 127 || out->alpha(QCP::CellIndex { 0, 0 }) == 128);
+    QCOMPARE(out->cell(QCP::CellIndex { 1, 0 }), (2.0 * 100 + 6.0 * 50) / 150);
+    QCOMPARE(int(out->alpha(QCP::CellIndex { 1, 0 })), 75);
 }
 
 void TestDataSource2D::smoothingBlendsAlpha()
 {
-    const QCPColorMapData cells(2, 2, QCPRange(0, 10), QCPRange(0, 1), { 4, 8, 4, 8 },
-                                { 200, 0, 200, 0 });
+    const QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 10), QCPRange(0, 1) }, { 4, 8, 4, 8 }, { 200, 0, 200, 0 });
     const std::unique_ptr<QCPColorMapData> out(
         qcp::algo2d::resample(QCPGridSource2D(cells), 0, 2, QCPRange(0, 10), QCPRange(0, 1), 11, 2,
                               { .interpolate = true }));
     QVERIFY(out);
-    QCOMPARE(int(out->alpha(0, 0)), 200);
-    QCOMPARE(int(out->alpha(5, 0)), 100);
-    QCOMPARE(int(out->alpha(10, 0)), 0);
-    QCOMPARE(out->cell(5, 0), 4.0); // the invisible cell lends no colour
+    QCOMPARE(int(out->alpha(QCP::CellIndex { 0, 0 })), 200);
+    QCOMPARE(int(out->alpha(QCP::CellIndex { 5, 0 })), 100);
+    QCOMPARE(int(out->alpha(QCP::CellIndex { 10, 0 })), 0);
+    QCOMPARE(out->cell(QCP::CellIndex { 5, 0 }), 4.0); // the invisible cell lends no colour
 }
 
 void TestDataSource2D::noAlphaNoAlphaPlane()
@@ -2232,7 +2236,7 @@ void TestDataSource2D::aGridOnItsOwnCentresIsCopied()
         int changed = 0;
         for (int i = 0; i < size; ++i)
             for (int j = 0; j < size; ++j)
-                changed += !sameNumber(out->cell(i, j), cells.cell(i, j));
+                changed += !sameNumber(out->cell(QCP::CellIndex { i, j }), cells.cell(QCP::CellIndex { i, j }));
         QCOMPARE(changed, 0);
     }
 }

@@ -79,7 +79,7 @@ public:
 
 int pixelsOfColor(QCustomPlot& plot, const QColor& color)
 {
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     int count = 0;
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
@@ -395,13 +395,13 @@ void TestBuilder::addEveryPlottable_data()
         [](QCustomPlot& p)
         {
             auto h = p.add<QCPHistogram2D>(std::vector<double>{1, 2, 3}, std::vector<double>{4, 5, 6})
-                         .setBins(10, 20);
+                         .setBins(QCP::GridSize { 10, 20 });
             return h->keyBins() == 10 && h->valueBins() == 20 && h->dataSource();
         });
     row("colormap",
         [](QCustomPlot& p)
         {
-            const QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+            const QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
             auto m = p.add<QCPColorMap>().setData(cells).setInterpolate(true);
             return m->data() && m->data()->keySize() == 2 && m->interpolate();
         });
@@ -428,8 +428,8 @@ void TestBuilder::addEveryPlottable_data()
     row("errorbar",
         [](QCustomPlot& p)
         {
-            auto e = p.add<QCPErrorBars>().setWhiskerWidth(5);
-            return e->whiskerWidth() == 5;
+            auto e = p.add<QCPErrorBars>().setWhiskerWidth(QCP::PixelLength { 5 });
+            return e->whiskerWidth().px == 5;
         });
     row("statisticalbox",
         [](QCustomPlot& p)
@@ -489,8 +489,8 @@ void TestBuilder::addEveryItem_data()
         [](QCustomPlot& p)
         {
             auto line = p.add<QCPItemLine>()
-                            .setStart(1, 2)
-                            .setEnd(3, 4)
+                            .setStart(QCP::Data { 1, 2 })
+                            .setEnd(QCP::Data { 3, 4 })
                             .setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow))
                             .setPen(QPen(Qt::green))
                             .setClipToAxisRect(false)
@@ -505,77 +505,77 @@ void TestBuilder::addEveryItem_data()
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemCurve>()
-                         .setStart(1, 2);
+                         .setStart(QCP::Data { 1, 2 });
             return i->start->coords() == QPointF(1, 2);
         });
     row("itembracket",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemBracket>()
-                         .setLeft(1, 2);
+                         .setLeft(QCP::Data { 1, 2 });
             return i->left->coords() == QPointF(1, 2);
         });
     row("itemellipse",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemEllipse>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itempixmap",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemPixmap>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itemrect",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemRect>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itemtext",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemText>()
-                         .setPosition(1, 2);
+                         .setPosition(QCP::Data { 1, 2 });
             return i->position->coords() == QPointF(1, 2);
         });
     row("itemtracer",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemTracer>()
-                         .setPosition(1, 2);
+                         .setPosition(QCP::Data { 1, 2 });
             return i->position->coords() == QPointF(1, 2);
         });
     row("itemstraightline",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemStraightLine>()
-                         .setPoint1(1, 2);
+                         .setPoint1(QCP::Data { 1, 2 });
             return i->point1->coords() == QPointF(1, 2);
         });
     row("itemvspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemSpan>(Qt::Vertical)
-                         .setLowerEdge(1, 2);
+                         .setLowerEdge(QCP::DataXRatioY { 1, 2 });
             return i->lowerEdge->coords() == QPointF(1, 2);
         });
     row("itemhspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemSpan>(Qt::Horizontal)
-                         .setLowerEdge(1, 2);
+                         .setLowerEdge(QCP::RatioXDataY { 1, 2 });
             return i->lowerEdge->coords() == QPointF(1, 2);
         });
     row("itemrspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemRSpan>()
-                         .setLeftEdge(1, 2);
+                         .setLeftEdge(QCP::Data { 1, 2 });
             return i->leftEdge->coords() == QPointF(1, 2);
         });
 }
@@ -629,13 +629,13 @@ void TestBuilder::addLayoutParts()
     QCustomPlot plot;
     auto title = plot.add<QCPTextElement>(1, 0, "Title").setText("Heading").setVisible(true);
     auto rect = plot.add<QCPAxisRect>(2, 0).setRangeZoomFactor(1.5);
-    auto scale = plot.add<QCPColorScale>(2, 1).setLabel("B").setBarWidth(12);
+    auto scale = plot.add<QCPColorScale>(2, 1).setLabel("B").setBarWidth(QCP::PixelLength { 12 });
     QCOMPARE(plot.plotLayout()->element(1, 0), title.get());
     QCOMPARE(plot.plotLayout()->element(2, 0), rect.get());
     QCOMPARE(plot.plotLayout()->element(2, 1), scale.get());
     QCOMPARE(title->text(), QString("Heading"));
     QCOMPARE(scale->label(), QString("B"));
-    QCOMPARE(scale->barWidth(), 12);
+    QCOMPARE(scale->barWidth().px, 12.0);
     QCOMPARE(rect->parentPlot(), &plot);
     QCOMPARE(gMisuses, 0);
     settle(plot);
@@ -733,7 +733,7 @@ void TestBuilder::takeAndReAddItem()
 {
     QCustomPlot a;
     QCustomPlot b;
-    auto line = a.add<QCPItemLine>().setStart(1, 1).setEnd(2, 2);
+    auto line = a.add<QCPItemLine>().setStart(QCP::Data { 1, 1 }).setEnd(QCP::Data { 2, 2 });
     auto taken = a.take(line);
     QVERIFY(taken);
     QCOMPARE(a.itemCount(), 0);
@@ -944,8 +944,8 @@ void TestBuilder::takeCutsAnchorsBothWays()
     QCustomPlot plot;
     settle(plot);
     auto rect = plot.add<QCPItemRect>();
-    rect->topLeft->setCoords(1, 1);
-    rect->bottomRight->setCoords(2, 2);
+    rect->topLeft->set(QCP::Data { 1, 1 });
+    rect->bottomRight->set(QCP::Data { 2, 2 });
     auto follower = plot.add<QCPItemLine>();
     follower->start->setParentAnchor(rect->topLeft);
     const QPointF before = follower->start->pixelPosition();
@@ -970,9 +970,9 @@ void TestBuilder::takeCutsOutboundAnchorLinks()
         settle(*p);
     }
     auto base = a.add<QCPItemRect>();
-    base->topLeft->setCoords(1, 1);
-    base->bottomRight->setCoords(2, 2);
-    auto line = a.add<QCPItemLine>().setStart(0, 0).setEnd(0, 0);
+    base->topLeft->set(QCP::Data { 1, 1 });
+    base->bottomRight->set(QCP::Data { 2, 2 });
+    auto line = a.add<QCPItemLine>().setStart(QCP::Data { 0, 0 }).setEnd(QCP::Data { 0, 0 });
     line->end->setParentAnchor(base->bottomRight);
     const QPointF pixel = line->end->pixelPosition();
 
@@ -1052,7 +1052,7 @@ void roundTripThroughADeadPlot(Feed feed)
 {
     QCustomPlot b;
     settle(b);
-    const QImage empty = b.toPixmap(400, 300).toImage();
+    const QImage empty = b.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto* a = new QCustomPlot;
     auto handle = a->add<T>();
@@ -1071,7 +1071,7 @@ void roundTripThroughADeadPlot(Feed feed)
     QTRY_VERIFY_WITH_TIMEOUT(!moved->busy(), 5000);
     b.rescaleAxes();
     settle(b);
-    QVERIFY(b.toPixmap(400, 300).toImage() != empty);
+    QVERIFY(b.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != empty);
 }
 } // namespace
 
@@ -1098,7 +1098,7 @@ void TestBuilder::errorBarsTakeTheirPlottableByHandle()
 {
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>(kKeys, kValues);
-    auto bars = plot.add<QCPErrorBars>().setDataPlottable(graph).setWhiskerWidth(5);
+    auto bars = plot.add<QCPErrorBars>().setDataPlottable(graph).setWhiskerWidth(QCP::PixelLength { 5 });
     QCOMPARE(bars->dataPlottable(), graph.get());
     QCOMPARE(gMisuses, 0);
 
@@ -1126,7 +1126,7 @@ void TestBuilder::richTextHandleKeepsTheTextSetters()
 {
     QCustomPlot plot;
     auto text = plot.add<QCPItemRichText>();
-    auto chained = text.setPosition(1, 2).setColor(Qt::red).setHtml("<b>bold</b>").setVisible(false);
+    auto chained = text.setPosition(QCP::Data { 1, 2 }).setColor(Qt::red).setHtml("<b>bold</b>").setVisible(false);
     static_assert(std::is_same_v<decltype(chained), QCPItemRichTextOps<QCPItemRichText>>);
     QCOMPARE(text->position->coords(), QPointF(1, 2));
     QCOMPARE(text->color(), QColor(Qt::red));
@@ -1141,14 +1141,14 @@ void TestBuilder::multiGraphScatterColoursChangeTheDrawing()
     plot.xAxis->setRange(0, 4);
     plot.yAxis->setRange(0, 7);
     auto g = plot.add<QCPGraph>(kKeys, kValues).setLineStyle(QCPGraph::lsNone);
-    g->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 9));
+    g->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 }));
     QTRY_VERIFY_WITH_TIMEOUT(!g->busy(), 5000);
     settle(plot);
-    const QImage plain = plot.toPixmap(400, 300).toImage();
+    const QImage plain = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     g.setGradient(QCPColorGradient(QCPColorGradient::gpHot))
         .setColorValues(std::vector<double>{0, 5, 10});
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != plain);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != plain);
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1162,7 +1162,7 @@ void TestBuilder::addPolar()
     area->angularAxis()->setRange(0, 360);
     area->radialAxis(0)->setRange(0, 10);
     settle(plot);
-    const QImage withoutGraph = plot.toPixmap(400, 300).toImage();
+    const QImage withoutGraph = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues).setName("p");
     QVERIFY(graph);
@@ -1170,7 +1170,7 @@ void TestBuilder::addPolar()
     QCOMPARE(graph->dataCount(), 3);
     QCOMPARE(plot.legend->itemCount(), 1);
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != withoutGraph);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != withoutGraph);
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1210,13 +1210,13 @@ void TestBuilder::takePolarGraph()
     area->angularAxis()->setRange(0, 360);
     area->radialAxis(0)->setRange(0, 10);
     settle(plot);
-    const QImage withoutGraph = plot.toPixmap(400, 300).toImage();
+    const QImage withoutGraph = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);
     QVERIFY(graph);
     QCOMPARE(plot.legend->itemCount(), 1);
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != withoutGraph);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != withoutGraph);
 
     auto taken = plot.take(graph);
     QVERIFY(taken);
@@ -1225,7 +1225,7 @@ void TestBuilder::takePolarGraph()
     QCOMPARE(taken->keyAxis(), nullptr);
     // Nothing of the graph is left on the axis: the plot draws what it drew before it.
     settle(plot);
-    QCOMPARE(plot.toPixmap(400, 300).toImage(), withoutGraph);
+    QCOMPARE(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), withoutGraph);
     QCOMPARE(gMisuses, 0);
 
     // A polar graph is owned by a polar area, so the plot cannot take one back: the refused add

@@ -474,9 +474,10 @@ std::vector<StripPoint> binnedForAxis(QCPDrawContext& context, const QCPAxis& ke
 {
     if (!binsWhenDense(keyAxis, rows.size()))
         return rows;
-    // The bin is a pixel decision: a replay at another zoom has to remake it, so the recording
-    // depends on the transform.
-    context.noteTransformDependency();
+    // The bin is a pixel decision: a zoom has to remake it, and so has a pan out of the window the rows
+    // were read for. A frame without a window does not say when that is.
+    if (!(context.keyWindow().keys.size() > 0.0))
+        context.noteTransformDependency();
     // simplify: a fill recorded unbinned (before the first layout, or on a bigger rect) is not
     // remade when the rect only shrinks. That costs a few more rows per draw, never a wrong
     // picture. Upgrade: mix the rect's pixel length into the revision whenever the rows could bin.

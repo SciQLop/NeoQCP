@@ -97,8 +97,8 @@ QCPItemLine::QCPItemLine()
         , start(createPosition(QLatin1String("start")))
         , end(createPosition(QLatin1String("end")))
 {
-    raw(start)->setCoords(0, 0);
-    raw(end)->setCoords(1, 1);
+    raw(start)->set(QCP::Data { 0, 0 });
+    raw(end)->set(QCP::Data { 1, 1 });
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));

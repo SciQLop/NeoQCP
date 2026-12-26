@@ -169,7 +169,7 @@ void TestPipeline::bufferedMainLayerRendersSameAsLogical()
 
     QCOMPARE(mPlot->layer("main")->mode(), QCPLayer::lmBuffered);
 
-    QPixmap pixmap = mPlot->toPixmap(400, 300);
+    QPixmap pixmap = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pixmap.isNull());
 }
 
@@ -402,7 +402,6 @@ void TestPipeline::pannedReuseKeepsBarsUnderTheirKeys()
     mPlot->yAxis->grid()->setVisible(false);
 
     auto* bars = mPlot->add<QCPBars>().get();
-    bars->setWidthType(QCPBars::wtPlotCoords);
     bars->setWidth(6.0);
     bars->setPen(Qt::NoPen);
     bars->setBrush(QColor(0, 0, 255));

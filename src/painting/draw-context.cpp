@@ -5,6 +5,7 @@
 
 #include "../axis/axis.h"
 #include "../coordinate-system.h"
+#include "../core.h"
 #include "../datasource/graph-resampler.h"
 #include "../items/item.h"
 #include "../layoutelements/layoutelement-axisrect.h"
@@ -429,6 +430,11 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
     }
     if (const auto* absolute = std::get_if<QCP::Pixels>(&position))
         return QPointF(absolute->x, absolute->y);
+    if (const auto* viewport = std::get_if<QCP::ViewportRatio>(&position))
+    {
+        return QPointF(frame.viewport.left() + viewport->x * frame.viewport.width(),
+                       frame.viewport.top() + viewport->y * frame.viewport.height());
+    }
     if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
     {
         if (report && !frame.ratio.mapsSomewhere())
@@ -448,6 +454,13 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
         // pixels: a pan moves the point, the offset stays what it was.
         return qcpResolvePosition(frame, offset->at, report)
             + QPointF(offset->offset.dx, offset->offset.dy);
+    }
+    if (const auto* offset = std::get_if<QCP::RatioOffset>(&position))
+    {
+        if (report && !frame.ratio.mapsSomewhere())
+            reportRatioWithoutRect();
+        const QCP::Pixels pixels = frame.ratio.map(offset->at);
+        return QPointF(pixels.x + offset->offset.dx, pixels.y + offset->offset.dy);
     }
     // A mixed position is a key and a value, like QCP::Data, one of them a fraction of the axis
     // rect. A vertical key axis runs along screen y, so each number takes the screen axis of its
@@ -476,7 +489,7 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
                            frame.transform.map(QCP::Data { 0.0, mixed->y }));
     // Every alternative has its branch above. The assert fails the build, not a paint, when a new
     // one is added and not handled here.
-    static_assert(std::variant_size_v<QCP::Position> == 7,
+    static_assert(std::variant_size_v<QCP::Position> == 9,
                   "a new QCP::Position alternative needs its branch above");
     return QPointF();
 }
@@ -484,12 +497,15 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
 QCPDrawFrame qcpMakeFrame(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
                           const QCPAxisRect* axisRect, const QRectF& clip)
 {
-    return QCPDrawFrame { QCPTransform(keyAxis, valueAxis), QCPRatioTransform(axisRect), clip };
+    const QCustomPlot* plot = axisRect ? axisRect->parentPlot().get() : nullptr;
+    return QCPDrawFrame { QCPTransform(keyAxis, valueAxis), QCPRatioTransform(axisRect), clip,
+                          plot ? QRectF(plot->viewport()) : clip };
 }
 
 QCPDrawFrame qcpMakeFittedFrame(const QCPDataBox& box, const QRectF& rect)
 {
-    return QCPDrawFrame { QCPTransform::fitted(box, rect), QCPRatioTransform::fitted(rect), rect };
+    return QCPDrawFrame { QCPTransform::fitted(box, rect), QCPRatioTransform::fitted(rect), rect,
+                          rect };
 }
 
 double qcpKeyPixelsPerScaleUnit(const QCPAxis* keyAxis)
@@ -534,6 +550,11 @@ QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
         , mTheme(theme)
         , mExporting(exporting)
 {
+    const QCPLayerable* layerable = keyAxis ? static_cast<const QCPLayerable*>(keyAxis)
+        : valueAxis ? static_cast<const QCPLayerable*>(valueAxis)
+        : area ? static_cast<const QCPLayerable*>(area) : nullptr;
+    if (const QCustomPlot* plot = layerable ? layerable->parentPlot().get() : nullptr)
+        mViewport = QRectF(plot->viewport());
 }
 
 QCPDrawContext::~QCPDrawContext() = default;
@@ -550,7 +571,7 @@ void QCPDrawContext::setPart(int part)
 
 QCPDrawFrame QCPDrawContext::frame() const
 {
-    return { mTransform, mRatio, mClip };
+    return { mTransform, mRatio, mClip, mViewport };
 }
 
 void QCPDrawContext::noteTransformDependency() const
@@ -581,6 +602,21 @@ const QCPTheme& QCPDrawContext::theme() const
     return mTheme ? *mTheme : fallback;
 }
 
+namespace
+{
+QCPKeyWindow windowOf(const QCPAxis& axis, double beside)
+{
+    const QCPScale& scale = axis.scale();
+    return { qcp::algo::lineCacheKeyRange(axis.range(), scale, beside), qcpKeyPixelsPerUnit(&axis), scale,
+             qcpKeyPixelsPerScaleUnit(&axis) };
+}
+}
+
+double QCPDrawContext::reach(bool zooms) const
+{
+    return zooms && mSparesZooms ? qcp::algo::kZoomReach : qcp::algo::kPanReach;
+}
+
 QCPKeyWindow QCPDrawContext::keyWindow() const
 {
     // A system names the window its frame is drawn for: only it knows what its keys mean. A
@@ -595,12 +631,17 @@ QCPKeyWindow QCPDrawContext::keyWindow() const
     }
     if (!mKeyAxis)
         return { };
-    const QCPScale& scale = mKeyAxis->scale();
-    const QCPKeyWindow window { qcp::algo::lineCacheKeyRange(mKeyAxis->range(), scale),
-                                qcpKeyPixelsPerUnit(mKeyAxis), scale,
-                                qcpKeyPixelsPerScaleUnit(mKeyAxis) };
+    const QCPKeyWindow window = windowOf(*mKeyAxis, keyReach());
     mList->keyWindow = window;
     return window;
+}
+
+QCPRange QCPDrawContext::valueWindow() const
+{
+    if (!mValueAxis || (mSystem && mSystem->kind() != QCPTransform::Kind::Cartesian))
+        return { };
+    mList->valueWindow = windowOf(*mValueAxis, reach(mValuesZoom));
+    return mList->valueWindow->keys;
 }
 
 QCPDrawList QCPDrawContext::takeDrawList()

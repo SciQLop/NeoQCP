@@ -86,9 +86,9 @@ void QCPTheme::setTooltipText(const QColor& color)
     if (mTooltipText != color) { mTooltipText = color; emit changed(); }
 }
 
-void QCPTheme::setTooltipCornerRadius(qreal radius)
+void QCPTheme::setTooltipCornerRadius(QCP::PixelLength radius)
 {
-    if (!qFuzzyCompare(1.0 + mTooltipCornerRadius, 1.0 + radius)) { mTooltipCornerRadius = radius; emit changed(); }
+    if (!qFuzzyCompare(1.0 + mTooltipCornerRadius, 1.0 + radius.px)) { mTooltipCornerRadius = radius.px; emit changed(); }
 }
 
 void QCPTheme::setCrosshairColor(const QColor& color)
@@ -106,14 +106,14 @@ void QCPTheme::setBusyFadeAlpha(qreal alpha)
     if (!qFuzzyCompare(1.0 + mBusyFadeAlpha, 1.0 + alpha)) { mBusyFadeAlpha = alpha; emit changed(); }
 }
 
-void QCPTheme::setBusyShowDelayMs(int ms)
+void QCPTheme::setBusyShowDelay(std::chrono::milliseconds delay)
 {
-    if (mBusyShowDelayMs != ms) { mBusyShowDelayMs = ms; emit changed(); }
+    if (mBusyShowDelay != delay) { mBusyShowDelay = delay; emit changed(); }
 }
 
-void QCPTheme::setBusyHideDelayMs(int ms)
+void QCPTheme::setBusyHideDelay(std::chrono::milliseconds delay)
 {
-    if (mBusyHideDelayMs != ms) { mBusyHideDelayMs = ms; emit changed(); }
+    if (mBusyHideDelay != delay) { mBusyHideDelay = delay; emit changed(); }
 }
 
 void QCPTheme::setColorCycle(const QList<QColor>& colors)

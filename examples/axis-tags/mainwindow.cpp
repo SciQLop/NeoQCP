@@ -46,8 +46,8 @@ MainWindow::MainWindow(QWidget *parent) :
   // left axis only mirrors inner right axis
   ax->yAxis().linkTo(innerRight);
   auto outerRight = ax->addAxis(QCPAxis::atRight);
-  innerRight->setPadding(30); // add some padding to have space for tags
-  outerRight->setPadding(30); // add some padding to have space for tags
+  innerRight->setPadding(QCP::PixelLength { 30 }); // add some padding to have space for tags
+  outerRight->setPadding(QCP::PixelLength { 30 }); // add some padding to have space for tags
 
   // create graphs:
   mGraph1 = ax->add<QCPGraph>(ax->xAxis(), innerRight);

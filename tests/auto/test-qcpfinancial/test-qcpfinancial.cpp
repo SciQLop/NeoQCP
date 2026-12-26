@@ -100,15 +100,15 @@ void TestQCPFinancial::dataManipulation()
   QCOMPARE(mFinancial->dataCount(), 0);
   
   // add single data points:
-  mFinancial->addData(5, 19, 28, 18, 20);
+  mFinancial->addData(QCPFinancialData { .key = 5, .open = 19, .high = 28, .low = 18, .close = 20 });
   QCOMPARE(mFinancial->dataCount(), 1);
-  mFinancial->addData(4, 21, 30, 20, 22);
+  mFinancial->addData(QCPFinancialData { .key = 4, .open = 21, .high = 30, .low = 20, .close = 22 });
   QCOMPARE(mFinancial->dataCount(), 2);
   QCOMPARE(mFinancial->at(0).open, 21.0);
   QCOMPARE(mFinancial->at(1).open, 19.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->addData(3, 19, 28, 18, 20);
+  mFinancial->addData(QCPFinancialData { .key = 3, .open = 19, .high = 28, .low = 18, .close = 20 });
   QCOMPARE(mFinancial->dataCount(), 5);
   QCOMPARE(mFinancial->at(0).open, 15.0);
   QCOMPARE(mFinancial->at(1).open, 11.0);
@@ -155,7 +155,7 @@ void TestQCPFinancial::dataSharing()
   
   // decouple data again:
   mFinancial->setDataSource(nullptr);
-  mFinancial->addData(1, 1, 6, 0, 3);
+  mFinancial->addData(QCPFinancialData { .key = 1, .open = 1, .high = 6, .low = 0, .close = 3 });
   QCOMPARE(mFinancial->dataCount(), 1);
   QCOMPARE(financial2->dataCount(), 5);
 }
@@ -188,7 +188,7 @@ struct Scene
 
 QImage imageOf(QCustomPlot& plot)
 {
-  return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+  return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! The scene the reference suite renders: the same data, width and axes, through a plottable that
@@ -312,8 +312,8 @@ void TestQCPFinancial::everyStyleSetterReRecords()
            "setChartStyle did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setWidth(0.3); }),
            "setWidth did not remake the recording");
-  QVERIFY2(reRecords([&] { financial->setWidthType(QCPFinancial::wtAbsolute); }),
-           "setWidthType did not remake the recording");
+  QVERIFY2(reRecords([&] { financial->setWidth(QCP::PixelLength { 0.3 }); }),
+           "a width in pixels did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setTwoColored(false); }),
            "setTwoColored did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setBrushPositive(QBrush(Qt::red)); }),
@@ -340,7 +340,6 @@ void TestQCPFinancial::aLogKeyAxisCentresTheBodyInPixels()
   plot.yAxis->setRange(0, 10);
   auto* chart = plot.add<RecordingFinancial>().get();
   chart->setChartStyle(QCPFinancial::csCandlestick);
-  chart->setWidthType(QCPFinancial::wtPlotCoords);
   chart->setWidth(10.0);
   chart->setTwoColored(false);
   chart->setPen(Qt::NoPen);
@@ -377,7 +376,7 @@ void TestQCPFinancial::theLegendIconIsRecorded()
   financial->setChartStyle(QCPFinancial::csCandlestick);
   financial->setTwoColored(true);
   plot.legend->setVisible(true);
-  [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
+  [[maybe_unused]] const QPixmap painted = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
   const QCPDrawList& icon = financial->iconList();
   QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
   // The icon names positions in the icon rect: no data box, or the replay would fit it.
@@ -403,7 +402,7 @@ void TestQCPFinancial::theLegendIconIsRecorded()
   {
     financial->setChartStyle(style);
     financial->setTwoColored(false);
-    [[maybe_unused]] const QPixmap again = plot.toPixmap(300, 200);
+    [[maybe_unused]] const QPixmap again = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
     for (const qcp::QCPDrawCommand& command : financial->iconList().commands)
       QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
                "a single-colour icon is painted through a callback");
