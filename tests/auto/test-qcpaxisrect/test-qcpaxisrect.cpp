@@ -814,7 +814,7 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
     QCustomPlot pdfPlot;
     auto pdfInset = build(pdfPlot);
     QTemporaryDir dir;
-    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
+    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")), QCPExportOptions { .size = QSize(400, 300) }));
     QCOMPARE(pdfInset->rect(), shownInset->rect());
     QCOMPARE(pdfPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 }

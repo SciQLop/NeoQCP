@@ -239,12 +239,12 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
     customPlot->graph()->setPen(QPen(Qt::blue, penWidth));
   }
   customPlot->rescaleAxes();
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epAllowCosmetic });
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"),QCPExportOptions { .size = QSize(500, 400) });
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"),QCPExportOptions { .size = QSize(500, 400) });
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"), QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epAllowCosmetic });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"), QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"), QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"), QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"), QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"), QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test floating-point precision of vectorized (pdf) export:
@@ -263,10 +263,10 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->xAxis->setRange(0, 1.1);
   customPlot->yAxis->setRange(0, 101);
   //customPlot->setAntialiasedElements(QCP::aeAll);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 0.2 });
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"),QCPExportOptions { .size = QSize(500, 400) });
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 5 });
-  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"), QCPExportOptions { .size = QSize(500, 400), .scale = 0.2 });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"), QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"), QCPExportOptions { .size = QSize(500, 400), .scale = 5 });
+  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"), QCPExportOptions { .size = QSize(500, 400) });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test transparent/colored background:
@@ -281,11 +281,11 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->graph()->setData(x, y);
   customPlot->rescaleAxes();
   customPlot->setBackground(Qt::transparent);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"),QCPExportOptions { .size = QSize(500, 400) });
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"), QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"), QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   customPlot->setBackground(QColor(100, 100, 155));
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"),QCPExportOptions { .size = QSize(500, 400) });
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"), QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"), QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   QTimer::singleShot(100, qApp, SLOT(quit()));
@@ -322,8 +322,8 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   customPlot->yAxis->setRange(1, 10000);
   customPlot->setAntialiasedElement(QCP::aeAxes, true);
   customPlot->setAntialiasedElement(QCP::aeGrid, true);
-  qDebug() << customPlot->savePdf("./out.pdf",QCPExportOptions { .size = QSize(400, 300) });
-  qDebug() << customPlot->savePng("./out.png",QCPExportOptions { .size = QSize(400, 300), .scale = 3.0 });
+  qDebug() << customPlot->savePdf("./out.pdf", QCPExportOptions { .size = QSize(400, 300) });
+  qDebug() << customPlot->savePng("./out.png", QCPExportOptions { .size = QSize(400, 300), .scale = 3.0 });
 }
 
 void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)

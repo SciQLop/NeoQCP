@@ -1275,8 +1275,8 @@
         <add-function signature="QCPStatisticalBoxData()">
             <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData;</inject-code>
         </add-function>
-        <add-function signature="QCPStatisticalBoxData(double@key@ = 0.0, double@minimum@ = 0.0, double@lowerQuartile@ = 0.0, double@median@ = 0.0, double@upperQuartile@ = 0.0, double@maximum@ = 0.0, QList&lt;double&gt;@outliers@ = QList&lt;double&gt;())">
-            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData { %1, %2, %3, %4, %5, %6, %7 };</inject-code>
+        <add-function signature="QCPStatisticalBoxData(double@key@ = 0.0, double@minimum@ = 0.0, double@lowerQuartile@ = 0.0, double@median@ = 0.0, double@upperQuartile@ = 0.0, double@maximum@ = 0.0)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData { %1, %2, %3, %4, %5, %6 };</inject-code>
         </add-function>
     </value-type>
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
@@ -5117,17 +5117,11 @@
             <add-function signature="NumberFormat()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::NumberFormat{};</inject-code>
             </add-function>
-            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@ = true, bool@multiplyCross@ = false)">
+            <add-function signature="NumberFormat(PyObject@format@ = None, bool@beautiful@ = true, bool@multiplyCross@ = false)">
                 <inject-code class="target" position="beginning">char formatValue = 'g';
                 if (!numberFormatFromPython(%1, formatValue))
                     return -1;
                 cptr = new ::QCP::NumberFormat{formatValue, %2, %3};</inject-code>
-            </add-function>
-            <add-function signature="NumberFormat(PyObject@other@)">
-                <inject-code class="target" position="beginning">QCP::NumberFormat value;
-                if (!copyValueFromPython("QCP::NumberFormat", %1, value))
-                    return -1;
-                cptr = new ::QCP::NumberFormat(value);</inject-code>
             </add-function>
         </value-type>
         <primitive-type name="Length" target-lang-api-name="PyObject">

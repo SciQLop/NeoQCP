@@ -20,10 +20,12 @@ inline double pythonRealNumber(PyObject* object)
     return PyFloat_AsDouble(object);
 }
 
+// An object of the bound class itself. The converter's own check also says yes to what converts implicitly
+// (a tuple for a QCP::CellIndex), and those conversions call the readers below: asking it here would recurse.
 inline bool isPythonValueType(const char* typeName, PyObject* object)
 {
     SbkConverter* converter = Shiboken::Conversions::getConverter(typeName);
-    return converter && Shiboken::Conversions::isPythonToCppConvertible(converter, object);
+    return converter && PyObject_TypeCheck(object, Shiboken::Conversions::getPythonTypeObject(converter));
 }
 
 template <typename Value>

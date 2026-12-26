@@ -248,7 +248,7 @@ def render(plot, tmp_path):
     plot.resize(300, 200)
     plot.replot()
     png = tmp_path / "grid.png"
-    assert plot.savePng(str(png),QCPExportOptions(size=QSize(300, 200)))
+    assert plot.savePng(str(png), QCPExportOptions(size=QSize(300, 200)))
     return png.read_bytes()
 
 
@@ -347,7 +347,7 @@ def render_image(plot, tmp_path):
     plot.resize(300, 200)
     plot.replot()
     png = tmp_path / "axes.png"
-    assert plot.savePng(str(png),QCPExportOptions(size=QSize(300, 200)))
+    assert plot.savePng(str(png), QCPExportOptions(size=QSize(300, 200)))
     return QImage(str(png))
 
 

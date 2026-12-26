@@ -2410,7 +2410,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("out.png"));
-    QVERIFY(f.plot->savePng(path,QCPExportOptions { .size = QSize(300, 200) }));
+    QVERIFY(f.plot->savePng(path, QCPExportOptions { .size = QSize(300, 200) }));
     const QImage png = QImage(path).convertToFormat(QImage::Format_ARGB32);
     QVERIFY(!png.isNull());
     const int inPng = inkIn(png, glyphBox);

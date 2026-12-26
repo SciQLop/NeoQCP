@@ -425,7 +425,7 @@ void TestTickLabelCache::pdfExportKeepsVectorText()
         plot.live(cache);
         const QString path = dir.filePath(cache ? "cached.pdf" : "direct.pdf");
         QFile file(path);
-        if (!plot.savePdf(path,QCPExportOptions { .size = QSize(400, 300) }) || !file.open(QIODevice::ReadOnly))
+        if (!plot.savePdf(path, QCPExportOptions { .size = QSize(400, 300) }) || !file.open(QIODevice::ReadOnly))
             return QByteArray();
         return file.readAll();
     };
