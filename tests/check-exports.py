@@ -5,6 +5,9 @@ Usage: check-exports.py <source root>
 
 Lists each class of a header that has a part in a .cpp file, or a Q_OBJECT, and no QCP_LIB_DECL. The headers of
 INTERNAL are not for users: nothing in them is exported.
+
+Lists also each friend declaration without the QCP_LIB_DECL its function has: MSVC refuses the exported
+declaration when it comes after the friend one. A qualified friend (qcp::detail::f) was declared before.
 """
 import pathlib
 import re
@@ -31,6 +34,8 @@ INTERNAL = {
     'spatial-index.h': None,
 }
 CLASS = re.compile(r'^(template\s*<[^;{]*>\s*)?(?:class|struct)\s+(QCP_LIB_DECL\s+)?(\w+)(?:\s+final)?\s*(?::[^;{]*)?\{', re.M)
+EXPORTED_FUNCTION = re.compile(r'^(?:\[\[nodiscard\]\]\s*)?QCP_LIB_DECL\s+[\w:<>*& ]+?\b(\w+)\(', re.M)
+FRIEND = re.compile(r'\bfriend\s+(?!QCP_LIB_DECL)[\w:<>]+[*&]?\s+(\w+)\(')
 COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.S)
 
 
@@ -60,8 +65,18 @@ def unexported(src):
                 yield f'src/{header}: {name}'
 
 
+def mismatched_friends(src):
+    headers = {path: COMMENT.sub('', path.read_text()) for path in sorted(src.rglob('*.h'))}
+    exported = {name for text in headers.values() for name in EXPORTED_FUNCTION.findall(text)}
+    for path, text in headers.items():
+        for name in FRIEND.findall(text):
+            if name in exported:
+                yield f'src/{path.relative_to(src).as_posix()}: friend {name}()'
+
+
 if __name__ == '__main__':
-    missing = list(unexported(pathlib.Path(sys.argv[1]) / 'src'))
+    src = pathlib.Path(sys.argv[1]) / 'src'
+    missing = [*unexported(src), *mismatched_friends(src)]
     print('\n'.join(missing))
-    print(f'{len(missing)} class(es) users can reach without QCP_LIB_DECL')
+    print(f'{len(missing)} declaration(s) without the QCP_LIB_DECL they need')
     sys.exit(bool(missing))

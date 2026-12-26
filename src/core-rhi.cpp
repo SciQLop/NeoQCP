@@ -385,12 +385,12 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
         }
 
         // Draw GPU grid lines on the "grid" layer
-        if (layer == this->layer(QLatin1String("grid"))
+        if (layer->name() == QLatin1String("grid")
             && mGridRhiLayer && mGridRhiLayer->hasContent())
             mGridRhiLayer->renderGridLines(cb, outputSize);
 
         // Draw GPU tick marks on the "axes" layer
-        if (layer == this->layer(QLatin1String("axes"))
+        if (layer->name() == QLatin1String("axes")
             && mGridRhiLayer && mGridRhiLayer->hasContent())
             mGridRhiLayer->renderTickMarks(cb, outputSize);
     }
