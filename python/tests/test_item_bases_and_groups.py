@@ -427,6 +427,55 @@ def test_intervals_add_data_appends_rows_and_keeps_selection(qapp):
     assert rows.selectedIds() == [101]
 
 
+def test_intervals_duplicate_ids_are_invalid(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], ids=[100, 101])
+    with pytest.raises(ValueError, match="ids"):
+        rows.setData([10.0, 20.0], [40.0, 50.0], ids=[100, 100])
+    assert rows.dataCount() == 2
+    with pytest.raises(ValueError, match="ids"):
+        rows.addData([70.0], [95.0], ids=[100])
+    assert rows.dataCount() == 2
+    with pytest.raises(ValueError, match="ids"):
+        rows.addData([70.0, 80.0], [95.0, 99.0], ids=[102, 102])
+    assert rows.dataCount() == 2
+
+
+def test_vertical_lane_names_hug_the_top_edge(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.setLaneHeight(24)
+    layout.laneIndex("long lane name")
+    layout.laneIndex("s")
+    plot.setBackground(Qt.white)
+    plot.xAxis().grid().setVisible(False)
+    plot.yAxis().grid().setVisible(False)
+    plot.xAxis().setTicks(False)
+    plot.yAxis().setTicks(False)
+    rows = plot.axisRect().intervals([], [], laneLayout=layout)
+    rows.setKeyAxis(plot.axisRect().yAxis())
+    rows.setValueAxis(plot.axisRect().xAxis())
+    plot.axisRect().yAxis().setRange(0.0, 100.0)
+    plot.axisRect().xAxis().setRange(0.0, 100.0)
+    plot.resize(400, 300)
+    plot.replot()
+    image = plot.toPixmap(400, 300).toImage().convertToFormat(Qt.Format_ARGB32)
+    rect = plot.axisRect().rect()
+    dpr = image.devicePixelRatio()
+
+    def top_dark(left, right):
+        for y in range(rect.top() + 4, rect.top() + rect.height() // 3):
+            for x in range(left + 6, right - 4):
+                color = image.pixelColor(round(x * dpr), round(y * dpr))
+                if color.red() < 128 and color.green() < 128 and color.blue() < 128:
+                    return y
+        return -1
+
+    long_top = top_dark(rect.left(), rect.left() + 24)
+    short_top = top_dark(rect.left() + 24, rect.left() + 48)
+    assert long_top >= 0 and short_top >= 0
+    assert abs(long_top - short_top) <= 3
+
+
 def test_intervals_add_data_rejects_invalid_columns(qapp):
     rows = QCustomPlot().axisRect().intervals([10.0], [40.0])
     with pytest.raises(ValueError, match="stop must not be before start"):
@@ -447,10 +496,10 @@ def test_intervals_remove_data_uses_the_row_start(qapp):
     assert rows.selectedIds() == [101]
     rows.addData([20.0], [30.0], lane=[0], ids=[102])
     rows.removeDataAfter(60.0)
-    assert rows.dataCount() == 1
-    rows.addData([20.0], [30.0], lane=[0], ids=[102])
+    assert rows.dataCount() == 2
+    rows.addData([30.0], [35.0], lane=[0], ids=[103])
     rows.removeData(60.0, 60.0)
-    assert rows.dataCount() == 1
+    assert rows.dataCount() == 2
 
 
 def test_intervals_remove_data_with_nan_reports_misuse(qapp):

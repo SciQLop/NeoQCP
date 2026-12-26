@@ -1304,6 +1304,72 @@ void TestIntervals::addDataRejectsInvalidColumns()
     QCOMPARE(iv->rowCount(), 2);
 }
 
+void TestIntervals::duplicateIdsAreInvalid()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    auto duplicate = columns({ 10, 20 }, { 40, 50 }, { 0, 1 });
+    duplicate.ids = { 100, 100 };
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, iv->setData(std::move(duplicate)));
+    QCOMPARE(iv->rowCount(), 2);
+    QCOMPARE(iv->columns().ids.front(), qint64 { 100 });
+    QCOMPARE(iv->columns().ids.back(), qint64 { 101 });
+
+    auto existing = columns({ 70 }, { 95 }, { 0 });
+    existing.ids = { 100 };
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, iv->addData(std::move(existing)));
+    QCOMPARE(iv->rowCount(), 2);
+
+    auto repeated = columns({ 70, 80 }, { 95, 99 }, { 0, 1 });
+    repeated.ids = { 102, 102 };
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, iv->addData(std::move(repeated)));
+    QCOMPARE(iv->rowCount(), 2);
+}
+
+void TestIntervals::verticalLaneNamesHugTheTopEdge()
+{
+    QCPLaneLayout layout;
+    layout.setLaneHeight(24);
+    layout.laneIndex(QStringLiteral("long lane name"));
+    layout.laneIndex(QStringLiteral("s"));
+    mPlot->setBackground(Qt::white);
+    mPlot->yAxis->grid()->setVisible(false);
+    mPlot->xAxis->grid()->setVisible(false);
+    mPlot->yAxis->setTicks(false);
+    mPlot->xAxis->setTicks(false);
+    auto* iv = mPlot->axisRect()
+                   ->add<QCPIntervals>(mPlot->yAxis, mPlot->xAxis,
+                                       QCPHandle<QCPLaneLayout>(&layout))
+                   .get();
+    QVERIFY(iv);
+    mPlot->yAxis->setRange(0, 100);
+    mPlot->xAxis->setRange(0, 100);
+    mPlot->replot();
+    const QImage image
+        = mPlot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const double dpr = image.devicePixelRatio();
+    const QRect rect = mPlot->axisRect()->rect();
+    const auto topmostDark = [&](int left, int right)
+    {
+        for (int y = rect.top() + 4; y < rect.top() + rect.height() / 3; ++y)
+            for (int x = left + 6; x < right - 4; ++x)
+            {
+                const QColor color = image.pixelColor(qRound(x * dpr), qRound(y * dpr));
+                if (color.red() < 128 && color.green() < 128 && color.blue() < 128)
+                    return y;
+            }
+        return -1;
+    };
+    const int longTop = topmostDark(rect.left(), rect.left() + 24);
+    const int shortTop = topmostDark(rect.left() + 24, rect.left() + 48);
+    QVERIFY2(longTop >= 0, "the long lane name drew no ink in its lane band");
+    QVERIFY2(shortTop >= 0, "the short lane name drew no ink in its lane band");
+    QVERIFY2(qAbs(longTop - shortTop) <= 3,
+             qPrintable(QStringLiteral("lane names hug different ends: %1 and %2")
+                            .arg(longTop)
+                            .arg(shortTop)));
+}
+
 void TestIntervals::removeDataUsesTheRowStart()
 {
     QCPLaneLayout layout;
@@ -1318,10 +1384,10 @@ void TestIntervals::removeDataUsesTheRowStart()
     iv->addData(std::move(another));
     iv->removeDataAfter(60);
     QCOMPARE(iv->columns().start.front(), 60.0);
-    QCOMPARE(iv->rowCount(), 1);
+    QCOMPARE(iv->rowCount(), 2);
     iv->addData(columns({ 20 }, { 30 }, { 0 }));
     iv->removeData(60, 60); // both bounds included, start 60 goes
-    QCOMPARE(iv->rowCount(), 1);
+    QCOMPARE(iv->rowCount(), 2);
     QCOMPARE(iv->columns().start.front(), 20.0);
 }
 

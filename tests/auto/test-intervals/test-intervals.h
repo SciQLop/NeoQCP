@@ -129,6 +129,8 @@ private slots:
 
     void addDataAppendsRowsAndKeepsSelection();
     void addDataRejectsInvalidColumns();
+    void duplicateIdsAreInvalid();
+    void verticalLaneNamesHugTheTopEdge();
     void removeDataUsesTheRowStart();
     void removeDataWithNaNReportsMisuse();
     void clearDataEmptiesTheTimeline();

@@ -304,13 +304,13 @@ With a vertical key axis the timeline turns with it: bars run up along the key a
 - `start` and `stop`, in key units. `stop` must not be before `start`, and neither can be NaN.
 - `lane`, a lane index from the layout.
 - `category`, an integer that picks the colour.
-- `ids`, your own identifiers. Selection and edits report them.
+- `ids`, your own unique identifiers. Selection and edits report them; a repeated id is invalid.
 - `labels`, optional: empty, or one string per interval. A label is drawn inside its bar when it fits.
 
 All the columns must have the same length. If the data breaks a rule, `setData()` throws `std::invalid_argument`.
 Create the lanes before you call `setData()`: an interval on a lane the layout does not know is not drawn until that lane is added.
 
-`addData()` appends rows with the same columns and rules, and throws `std::invalid_argument` without changing anything when the new rows break a rule. A row belongs to a key range by its start: `removeDataBefore(key)` drops rows whose start is below `key`, `removeDataAfter(key)` those above it, and `removeData(from, to)` those whose start lies in `[from, to]` (both bounds included). `clearData()` drops every row. Selection and a running drag follow the rows by their id through every data call; when a removal takes a row a drag moves, the drag ends without emitting `intervalsEdited`. The feed has the same calls.
+`addData()` appends rows with the same columns and rules, and throws `std::invalid_argument` without changing anything when the new rows break a rule, including an id already in the timeline or repeated in the batch. A row belongs to a key range by its start: `removeDataBefore(key)` drops rows whose start is below `key`, `removeDataAfter(key)` those above it, and `removeData(from, to)` those whose start lies in `[from, to]` (both bounds included). `clearData()` drops every row. Selection and a running drag follow the rows by their id through every data call; when a removal takes a row a drag moves, the drag ends without emitting `intervalsEdited`. The feed has the same calls.
 
 ### Colours, stacking and style
 

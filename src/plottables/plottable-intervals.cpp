@@ -336,6 +336,7 @@ void QCPIntervals::addData(qcp::intervals::Columns columns)
         return;
     qcp::intervals::Columns combined = mColumns;
     appendColumns(combined, std::move(columns));
+    throwIfInvalid(combined);
     replaceColumns(std::move(combined), true);
 }
 
@@ -381,102 +382,80 @@ void QCPIntervals::replaceColumns(qcp::intervals::Columns columns, bool keepGest
     const QCPLaneLayout::Batch lanesChangedLast(mLayout);
     const QCPEmissionScope scope; // its slots run before the lanes report, once, what they changed too
     const QVector<qint64> selected = selectedIds();
-    struct KeptGesture
-    {
-        Gesture gesture;
-        std::vector<qint64> draggedIds;
-        std::vector<qint64> previewIds;
-    };
-    std::optional<KeptGesture> kept;
-    bool gestureLost = false;
-    if (keepGesture && mGesture)
-    {
-        const int count = rowCount();
-        auto idOf = [&](int row, qint64& id) {
-            if (row < 0 || row >= count)
-                return false;
-            id = mColumns.ids[row];
-            return true;
-        };
-        KeptGesture pending { *mGesture, {}, {} };
-        for (const qcp::intervals::DraggedRow& row : pending.gesture.rows)
-        {
-            qint64 id = 0;
-            if (!idOf(row.row, id))
-            {
-                gestureLost = true;
-                break;
-            }
-            pending.draggedIds.push_back(id);
-        }
-        if (!gestureLost)
-            for (const qcp::intervals::Edit& edit : pending.gesture.preview)
-            {
-                if (edit.row < 0)
-                {
-                    pending.previewIds.push_back(-1);
-                    continue;
-                }
-                qint64 id = 0;
-                if (!idOf(edit.row, id))
-                {
-                    gestureLost = true;
-                    break;
-                }
-                pending.previewIds.push_back(id);
-            }
-        if (!gestureLost)
-            kept = std::move(pending);
-    }
+    const std::optional<KeptGesture> kept = keepGesture ? saveGestureByIds() : std::nullopt;
     update();
     mRubberBand.reset();
-    if (!keepGesture)
-        mGesture.reset();
-    else if (gestureLost || (mGesture && !kept))
-        mGesture.reset();
+    mGesture.reset();
     mColumns = std::move(columns);
     mLanes = qcp::intervals::groupByLane(mColumns, mLayout ? mLayout->laneNames().size() : 0);
     updateSubRows();
     markLayersDirty();
     setSelectedRows(rowsWithIds(selected));
     if (kept)
-    {
-        auto rowOfId = [&](qint64 id) -> int {
-            const auto found = std::ranges::find(mColumns.ids, id);
-            return found == mColumns.ids.end() ? -1 : static_cast<int>(found - mColumns.ids.begin());
-        };
-        bool alive = true;
-        for (std::size_t i = 0; i < kept->gesture.rows.size(); ++i)
-        {
-            const int row = rowOfId(kept->draggedIds[i]);
-            if (row < 0)
-            {
-                alive = false;
-                break;
-            }
-            kept->gesture.rows[i].row = row;
-        }
-        for (std::size_t i = 0; alive && i < kept->gesture.preview.size(); ++i)
-        {
-            if (kept->gesture.preview[i].row < 0)
-                continue;
-            const int row = rowOfId(kept->previewIds[i]);
-            if (row < 0)
-            {
-                alive = false;
-                break;
-            }
-            kept->gesture.preview[i].row = row;
-        }
-        if (alive)
-        {
-            kept->gesture.snapCandidates = snapCandidatesExcluding(kept->gesture.rows);
-            mGesture = std::move(kept->gesture);
-        }
-        else
-            mGesture.reset();
-    }
+        mGesture = restoreGesture(*kept);
     emitDataCommitted();
+}
+
+std::optional<QCPIntervals::KeptGesture> QCPIntervals::saveGestureByIds() const
+{
+    if (!mGesture)
+        return std::nullopt;
+    const auto idOf = [&](int row, qint64& id)
+    {
+        if (row < 0 || row >= rowCount())
+            return false;
+        id = mColumns.ids[row];
+        return true;
+    };
+    KeptGesture pending { *mGesture, {}, {} };
+    for (const qcp::intervals::DraggedRow& row : pending.gesture.rows)
+    {
+        qint64 id = 0;
+        if (!idOf(row.row, id))
+            return std::nullopt;
+        pending.draggedIds.push_back(id);
+    }
+    for (const qcp::intervals::Edit& edit : pending.gesture.preview)
+    {
+        if (edit.row < 0)
+        {
+            pending.previewIds.push_back(-1);
+            continue;
+        }
+        qint64 id = 0;
+        if (!idOf(edit.row, id))
+            return std::nullopt;
+        pending.previewIds.push_back(id);
+    }
+    return pending;
+}
+
+std::optional<QCPIntervals::Gesture> QCPIntervals::restoreGesture(const KeptGesture& kept) const
+{
+    const auto rowOfId = [&](qint64 id) -> int
+    {
+        const auto found = std::ranges::find(mColumns.ids, id);
+        return found == mColumns.ids.end() ? -1 : static_cast<int>(found - mColumns.ids.begin());
+    };
+    Gesture gesture = kept.gesture;
+    for (std::size_t i = 0; i < gesture.rows.size(); ++i)
+    {
+        const int row = rowOfId(kept.draggedIds[i]);
+        if (row < 0)
+            return std::nullopt;
+        gesture.rows[i].row = row;
+    }
+    for (std::size_t i = 0; i < gesture.preview.size(); ++i)
+    {
+        if (gesture.preview[i].row < 0)
+            continue;
+        const int row = rowOfId(kept.previewIds[i]);
+        if (row < 0)
+            return std::nullopt;
+        gesture.preview[i].row = row;
+    }
+    gesture.snapCandidates = snapCandidatesExcluding(gesture.rows);
+    return gesture;
 }
 
 QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
@@ -1788,10 +1767,10 @@ void QCPIntervals::drawLaneNames(QCPPainter* painter) const
             painter->translate(box.center());
             painter->rotate(-90);
             const QRectF local(-box.height() / 2, -box.width() / 2, box.height(), box.width());
-            const QRectF text = painter->boundingRect(local, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+            const QRectF text = painter->boundingRect(local, Qt::AlignVCenter | Qt::AlignRight, names[lane]);
             painter->fillRect(text.adjusted(-3, 0, 3, 0),
                               withAlpha(mParentPlot->backgroundBrush().color(), 0.85));
-            painter->drawText(local, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+            painter->drawText(local, Qt::AlignVCenter | Qt::AlignRight, names[lane]);
             painter->restore();
         }
 }

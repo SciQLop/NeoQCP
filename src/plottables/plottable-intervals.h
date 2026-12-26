@@ -147,19 +147,6 @@ public:
     //! Each sub-row's name and box when stacking by category, for drawing and tests.
     [[nodiscard]] const std::vector<std::pair<QRectF, QString>>& rowNames() const { return mRowNames; }
 
-    //! Whether the key axis is vertical: bars run along y and lanes stand side by side along x.
-    [[nodiscard]] bool verticalKey() const;
-    //! Screen pixels to the item's along-key / across-lanes frame (swapped on a vertical key axis).
-    [[nodiscard]] QPointF toLogical(const QPointF& screen) const;
-    [[nodiscard]] QPointF fromLogical(const QPointF& logical) const;
-    [[nodiscard]] QRectF fromLogical(const QRectF& logical) const;
-    //! Screen coordinates of the key axis (along key) and value/lane axis (across lanes).
-    [[nodiscard]] double alongCoordinate(const QPointF& screen) const;
-    [[nodiscard]] double acrossCoordinate(const QPointF& screen) const;
-    [[nodiscard]] QRect laneLayoutRect(const QRect& axisRect) const;
-    [[nodiscard]] QRectF logicalAxisRect(const QRect& axisRect) const;
-    [[nodiscard]] QRectF logicalBarRect(int row) const;
-
     void setStyle(Style style);
     [[nodiscard]] Style style() const { return mStyle; }
 
@@ -169,7 +156,6 @@ public:
     [[nodiscard]] QVector<qint64> selectedIds() const;
     void setSelectedRows(const QVector<int>& rows);
     [[nodiscard]] QVector<int> rowsWithIds(const QVector<qint64>& ids) const;
-    void replaceColumns(qcp::intervals::Columns columns, bool keepGesture);
     [[nodiscard]] std::optional<QPointF> pixelOf(double key, int lane) const;
 
     void setEditable(bool editable);
@@ -394,6 +380,26 @@ protected:
     //! The plot's layerable for this plottable's labels: it dies with the plot, so a move makes a
     //! fresh one.
     QPointer<LabelLayer> mLabelLayer;
+
+private:
+    struct KeptGesture
+    {
+        Gesture gesture;
+        std::vector<qint64> draggedIds;
+        std::vector<qint64> previewIds;
+    };
+    [[nodiscard]] bool verticalKey() const;
+    [[nodiscard]] QPointF toLogical(const QPointF& screen) const;
+    [[nodiscard]] QPointF fromLogical(const QPointF& logical) const;
+    [[nodiscard]] QRectF fromLogical(const QRectF& logical) const;
+    [[nodiscard]] double alongCoordinate(const QPointF& screen) const;
+    [[nodiscard]] double acrossCoordinate(const QPointF& screen) const;
+    [[nodiscard]] QRect laneLayoutRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalAxisRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalBarRect(int row) const;
+    void replaceColumns(qcp::intervals::Columns columns, bool keepGesture);
+    [[nodiscard]] std::optional<KeptGesture> saveGestureByIds() const;
+    [[nodiscard]] std::optional<Gesture> restoreGesture(const KeptGesture& kept) const;
 
     friend class TestIntervals;
 };
