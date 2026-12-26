@@ -30,6 +30,7 @@ private slots:
     void aStaticPixmapIsConvertedOnce();
     void aTracerRecords();
     void aTracerFollowsItsGraph();
+    void anUnclippedTracerCrosshairSpansTheWidget();
     void aPannedTracerIsNotReRecorded();
     void aTracerFollowsSetGraphKey();
     void aTracerFollowsInterpolation();

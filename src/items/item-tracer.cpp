@@ -412,7 +412,24 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
         const QPen pen = mainPen();
         if (mStyle == tsCrosshair)
         {
-            // The crosshair spans the axis rect, which is the clip rect of an item.
+            if (!clipToAxisRect())
+            {
+                // An unclipped crosshair spans the widget, not the axis rect.
+                context.recordEveryFrame();
+                const QCP::Pixels centre = context.transform().map(QCP::Data { point.x, point.y });
+                const QRect clip = clipRect();
+                const auto at = [](double x, double y) { return QCP::Pixels { x, y }; };
+                if (centre.y > clip.top() && centre.y < clip.bottom())
+                    context.polyline(std::array<QCP::Position, 2> { at(clip.left(), centre.y),
+                                                                   at(clip.right(), centre.y) },
+                                     pen);
+                if (centre.x > clip.left() && centre.x < clip.right())
+                    context.polyline(std::array<QCP::Position, 2> { at(centre.x, clip.top()),
+                                                                   at(centre.x, clip.bottom()) },
+                                     pen);
+                return;
+            }
+            // The clipped crosshair spans its axis rect, which is also its clip rect.
             context.polyline(std::array<QCP::Position, 2> { QCP::RatioXDataY { 0.0, point.y },
                                                             QCP::RatioXDataY { 1.0, point.y } },
                              pen);

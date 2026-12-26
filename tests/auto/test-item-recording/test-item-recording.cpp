@@ -780,6 +780,31 @@ void TestItemRecording::aTracerRecords()
     check(image, "item-tracer.png");
 }
 
+void TestItemRecording::anUnclippedTracerCrosshairSpansTheWidget()
+{
+    QCustomPlot plot;
+    preparePlot(plot);
+    plot.axisRect()->setAutoMargins(QCP::msNone);
+    plot.axisRect()->setMargins(QMargins(60, 30, 30, 50));
+    auto* graph = plot.add<QCPGraph>().get();
+    graph->setData(QVector<double> { 1, 2, 3, 4, 5 }, QVector<double> { 0.5, 0.5, 0.5, 0.5, 0.5 });
+    auto tracer = plot.add<QCPItemTracer>();
+    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->setGraphKey(3.0);
+    tracer->setStyle(QCPItemTracer::tsCrosshair);
+    tracer->setPen(QPen(Qt::red, 2));
+    tracer->setClipToAxisRect(false);
+    plot.replot();
+
+    const QRect rect = plot.axisRect()->rect();
+    const QPointF centre(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.5));
+    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QVERIFY2(redPixelsNear(image, QPointF(rect.left() - 10, centre.y()), 2) > 0,
+             "the horizontal crosshair stops at the axis rect");
+    QVERIFY2(redPixelsNear(image, QPointF(centre.x(), rect.top() - 10), 2) > 0,
+             "the vertical crosshair stops at the axis rect");
+}
+
 void TestItemRecording::aTracerFollowsItsGraph()
 {
     // The marker is where the graph's data says: new data moves it, without a call on the tracer.
