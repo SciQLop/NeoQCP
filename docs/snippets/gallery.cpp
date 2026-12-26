@@ -455,6 +455,32 @@ DOC_SNIPPET(gallery_polar_bars, 640, 480)
     // [/gallery_polar_bars]
 }
 
+DOC_SNIPPET(gallery_polar_heatmap, 640, 480)
+{
+    // [gallery_polar_heatmap]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1);
+
+    std::vector<double> angles, radii, values;
+    for (int a = 0; a < 360; a += 6)
+        angles.push_back(a);
+    for (int r = 0; r <= 24; ++r)
+        radii.push_back(r / 24.0);
+    for (double angle : angles)
+    {
+        const double theta = angle * std::numbers::pi / 180.0;
+        for (double radius : radii)
+            values.push_back(std::exp(-((radius - 0.65) / 0.18) * ((radius - 0.65) / 0.18))
+                             * (0.5 + 0.5 * std::cos(3.0 * theta)));
+    }
+    area->colorMap(angles, radii, values, { .gradient = QCPColorGradient::gpViridis });
+    area->colorScale().setLabel("intensity");
+    area->radialAxis()->setLabel("radius");
+    // [/gallery_polar_heatmap]
+}
+
 DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 {
     // [gallery_antenna_pattern]

@@ -29,11 +29,14 @@
 #include "polargrid.h"
 #include "radialaxis.h"
 #include <QPainterPath>
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "../coordinate-system-polar.h"
 #include "../core.h"
 #include "../items/item.h"
+#include "../layoutelements/layoutelement-colorscale.h"
 #include "../misuse.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
@@ -85,6 +88,14 @@ QCPPolarArea::~QCPPolarArea()
     restoreGestureAntialiasing();
     // Elements leave the inset layout by emitting, so it goes while the plot still delivers.
     destroyInsetLayout();
+
+    if (mColorScale)
+    {
+        QCPColorScale* scale = mColorScale.data();
+        scale->mOwnerRect = nullptr;
+        delete scale;
+        mColorScale = nullptr;
+    }
 
     delete mGrid; // delete grid here instead of via parent ~QObject for better defined deletion
                   // order
@@ -165,6 +176,98 @@ QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> QCPPolarArea::radialAxes() cons
 QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 {
     return QCPPolarGridOps<QCPPolarGrid>(mGrid);
+}
+
+QCPColorScaleOps<QCPColorScale> QCPPolarArea::colorScale()
+{
+    if (!mParentPlot || isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
+        return { };
+    if (!mColorScale)
+    {
+        mColorScale = new QCPColorScale(mParentPlot);
+        mColorScale->mOwnerRect = this;
+        mColorScale->setParentLayerable(this);
+        mColorScale->setMinimumMargins(QMargins());
+        QCPLayer* layer = mParentPlot->layer(QLatin1String("axes")).get();
+        if (!layer)
+            layer = layerRaw();
+        if (layer)
+            mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
+        if (mParentPlot->mTheme)
+            mParentPlot->applyThemeToAxis(mColorScale->axis());
+        colorScaleUsersChanged();
+    }
+    return qcp::makeHandle<QCPColorScaleOps<QCPColorScale>>(mColorScale.data());
+}
+
+void QCPPolarArea::setColorScaleGap(QCP::PixelLength gap)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(gap.px) && gap.px >= 0.0,
+                        "a colour scale gap is zero or more");
+    if (gap.px == mColorScaleGap.px)
+        return;
+    mColorScaleGap = gap;
+    markLayoutAppearanceDirty();
+    qcpEmit(this, mParentPlot, &QCPPolarArea::colorScaleGapChanged, this->colorScaleGap());
+}
+
+QCPColorScale* QCPPolarArea::usedColorScale() const
+{
+    if (!mColorScale)
+        return nullptr;
+    const auto users = mColorScale->users();
+    const bool shown = std::any_of(users.begin(), users.end(), [](const auto& user)
+                                   { return user && user->showsColorScale(); });
+    return shown ? mColorScale.data() : nullptr;
+}
+
+int QCPPolarArea::colorScaleExtent() const
+{
+    if (!mColorScale)
+        return 0;
+    const bool vertical = QCPAxis::orientation(mColorScale->type()) == Qt::Vertical;
+    const QSize barSize = mColorScale->minimumSize();
+    const QMargins barMargins = mColorScale->margins();
+    return vertical ? barSize.width() + barMargins.left() + barMargins.right()
+                    : barSize.height() + barMargins.top() + barMargins.bottom();
+}
+
+void QCPPolarArea::placeColorScale()
+{
+    const int extent = colorScaleExtent();
+    QRect scaleOuterRect;
+    switch (mColorScale->type())
+    {
+        case QCPAxis::atLeft:
+            scaleOuterRect = QRect(outerRect().left(), rect().top(), extent, rect().height());
+            break;
+        case QCPAxis::atBottom:
+            scaleOuterRect
+                = QRect(rect().left(), outerRect().bottom() - extent + 1, rect().width(), extent);
+            break;
+        case QCPAxis::atTop:
+            scaleOuterRect = QRect(rect().left(), outerRect().top(), rect().width(), extent);
+            break;
+        default:
+            scaleOuterRect
+                = QRect(outerRect().right() - extent + 1, rect().top(), extent, rect().height());
+            break;
+    }
+    mColorScale->setOuterRect(scaleOuterRect);
+}
+
+void QCPPolarArea::colorScaleUsersChanged()
+{
+    markLayoutAppearanceDirty();
+}
+
+int QCPPolarArea::calculateAutoMargin(QCP::MarginSide side)
+{
+    int margin = QCPLayoutElement::calculateAutoMargin(side);
+    if (const QCPColorScale* scale = usedColorScale())
+        if (QCPAxis::marginSideToAxisType(side) == scale->type())
+            margin += colorScaleExtent() + qRound(colorScaleGap().px);
+    return margin;
 }
 
 /*!
@@ -417,6 +520,11 @@ void QCPPolarArea::leaveThePlot()
 {
     // A drag that ends because the area leaves gives the plot its antialiasing back.
     restoreGestureAntialiasing();
+    if (mColorScale)
+    {
+        mColorScale->leaveThePlot();
+        mColorScale->setParent(this);
+    }
     for (QCPLayerable* part : ownedLayerables())
         if (part)
         {
@@ -444,11 +552,30 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
             if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
                 part->setLayer(current);
     }
+    if (mColorScale)
+    {
+        if (!mColorScale->parentPlot())
+            mColorScale->initializeParentPlot(parentPlot);
+        if (!mColorScale->layer())
+        {
+            QCPLayer* layer = parentPlot->layer(QLatin1String("axes")).get();
+            if (!layer)
+                layer = layerRaw();
+            if (layer)
+                mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
+        }
+    }
 }
 
 /* inherits documentation from base class */
 void QCPPolarArea::updateLayout(UpdatePhase phase)
 {
+    QCPColorScale* scale = usedColorScale();
+    if (mColorScale)
+        mColorScale->setVisible(scale != nullptr);
+    if (scale && phase == upMargins)
+        scale->updateLayout(phase);
+
     QCPArea::updateLayout(phase);
 
     switch (phase)
@@ -473,6 +600,14 @@ void QCPPolarArea::updateLayout(UpdatePhase phase)
         }
         default:
             break;
+    }
+
+    if (scale)
+    {
+        if (phase == upLayout)
+            placeColorScale();
+        if (phase != upMargins)
+            scale->updateLayout(phase);
     }
 }
 

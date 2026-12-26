@@ -153,8 +153,8 @@ protected:
     QPointer<QCPColorScaleAxisRectPrivate> mAxisRect;
     QCPHandle<QCPAxis> mColorAxis;
     QList<QCPColorMapped*> mUsers;
-    // The rect that owns and places this scale, null for a scale the user put in a layout.
-    QPointer<QCPAxisRect> mOwnerRect;
+    // The area that owns and places this scale, null for a scale the user put in a layout.
+    QPointer<QCPLayoutElement> mOwnerRect;
 
     // reimplemented virtual methods:
     virtual void initializeOwnedParts(QCustomPlot* parentPlot) override;
@@ -174,6 +174,7 @@ private:
     void usersChanged();
 
     friend class QCPAxisRect;
+    friend class QCPPolarArea;
     friend class QCPColorScaleAxisRectPrivate;
     friend class QCPColorMapped;
 };

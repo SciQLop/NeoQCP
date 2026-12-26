@@ -417,6 +417,28 @@ angular width.
 
 Reference: <a href="api/classQCPPolarBars.html">QCPPolarBars</a>.
 
+## Polar colour maps: QCPPolarColorMap
+
+`QCPPolarColorMap` colours a polar disc from a grid of angles and radii, one colour per cell, with
+the polar area's colour bar beside it.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_polar_colormap]
+:end-before: // [/plottables_polar_colormap]
+:language: cpp
+:dedent:
+```
+
+![A colour-mapped disc with a colour bar on the right](images/plottables-polar-colormap.png)
+
+- `area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis })` takes one value per angle and radius cell; `z` is flattened angle by angle or passed as a 2-D array.
+- Each pixel of the disc's box looks up its cell through the inverse polar transform; NaN cells and pixels outside the disc are transparent.
+- Angles wrap: a cell centred on the seam is whole, and a grid covering the full turn has no gap between its last and first angle.
+- The polar area owns the colour scale in its right margin, exactly as an axis rect does: maps join it on arrival, `rescaleDataRange()` fits every user, and `setColorScale(nullptr)` hides it when unused.
+- Screen images are built on the pipeline off the GUI thread; exports build their own at the export's resolution.
+
+Reference: <a href="api/classQCPPolarColorMap.html">QCPPolarColorMap</a>.
+
 ## Violins: QCPViolin
 
 `QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.

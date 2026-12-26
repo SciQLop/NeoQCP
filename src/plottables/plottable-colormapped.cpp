@@ -3,6 +3,7 @@
 #include <core.h>
 #include <layoutelements/layoutelement-colorscale.h>
 #include <misuse.h>
+#include <polar/polar-area.h>
 
 QCPColorMapped::QCPColorMapped(bool transparentNan, QCP::Capabilities required)
         : QCPPlottable(required)
@@ -185,8 +186,8 @@ void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
     QCPPlottable::doSetSystemRaw(system);
     if (!follows || !system || mSystem != system)
         return;
-    // The scale belonged to the rect it left: an area that is not an axis rect has none to give.
-    if (qobject_cast<QCPAxisRect*>(system->area()))
+    // The scale belonged to the area it left: an area with a colour scale gives its own.
+    if (qobject_cast<QCPAxisRect*>(system->area()) || qobject_cast<QCPPolarArea*>(system->area()))
         followKeyAxisRectScale();
     else
         attachColorScale(nullptr);
@@ -210,12 +211,19 @@ void QCPColorMapped::followKeyAxisRectScale()
     // still has that rect's colour scale to join. An area that is not an axis rect has none, and
     // the caller's values then need an explicit scale.
     QCPAxisRect* rect = keyAxisRaw() ? axisRectOf(keyAxisRaw()) : nullptr;
+    QCPPolarArea* polar = nullptr;
     if (!rect && mSystem)
+    {
         rect = qobject_cast<QCPAxisRect*>(mSystem->area());
-    if (!rect || rect->parentPlot() != mParentPlot)
+        if (!rect)
+            polar = qobject_cast<QCPPolarArea*>(mSystem->area());
+    }
+    QCPLayoutElement* const host = rect ? static_cast<QCPLayoutElement*>(rect)
+                                        : static_cast<QCPLayoutElement*>(polar);
+    if (!host || host->parentPlot() != mParentPlot)
         return;
-    const bool madeHere = !rect->mColorScale;
-    const auto scale = rect->colorScale();
+    const bool madeHere = rect ? !rect->mColorScale : !polar->mColorScale;
+    const auto scale = rect ? rect->colorScale() : polar->colorScale();
     QCPColorScale* const liveScale = scale.read(nullptr, nullptr).live();
     if (!liveScale)
         return;

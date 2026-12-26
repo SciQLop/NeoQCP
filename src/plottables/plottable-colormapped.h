@@ -132,6 +132,7 @@ private:
     friend class QCustomPlot;
     // Its bar shows while one of its users shows the scale.
     friend class QCPAxisRect;
+    friend class QCPPolarArea;
     //! Whether this plottable maps anything through its scale now: a rect shows its own scale only
     //! while one of its users does. A curve whose values no longer match its data does not.
     [[nodiscard]] virtual bool showsColorScale() const { return true; }

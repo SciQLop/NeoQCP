@@ -339,6 +339,31 @@ DOC_SNIPPET(plottables_polar_bars, 600, 420)
     // [/plottables_polar_bars]
 }
 
+DOC_SNIPPET(plottables_polar_colormap, 600, 420)
+{
+    // [plottables_polar_colormap]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1);
+
+    std::vector<double> angles, radii, values;
+    for (int a = 0; a < 360; a += 10)
+        angles.push_back(a);
+    for (int r = 0; r <= 10; ++r)
+        radii.push_back(0.1 * r);
+    for (double angle : angles)
+    {
+        const double theta = angle * std::numbers::pi / 180.0;
+        for (double radius : radii)
+            values.push_back(radius * std::sin(2.0 * theta - radius * 3.0));
+    }
+    area->colorMap(angles, radii, values, { .gradient = QCPColorGradient::gpViridis });
+    area->colorScale().setLabel("amplitude");
+    area->radialAxis()->setLabel("radius");
+    // [/plottables_polar_colormap]
+}
+
 DOC_SNIPPET(plottables_violins, 600, 360)
 {
     // [plottables_violins]

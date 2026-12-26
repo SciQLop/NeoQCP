@@ -297,6 +297,8 @@ COVERED = {
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
 # rect's): the walk sees the name once, so the plot-level ones are called here.
 SAME_NAME_CREATORS = {
+    "QCPPolarArea.colorMap": (lambda e: polar_area(e).colorMap([0.0, 180.0], [0.5], [1.0, 2.0]), B.QCPPolarColorMap),
+    "QCPPolarArea.colorScale": (lambda e: polar_area(e).colorScale(), B.QCPColorScale),
     "QCPPolarArea.grid": (lambda e: polar_area(e).grid(), B.QCPPolarGrid),
     "QCPPolarGrid.radialAxis": (lambda e: polar_area(e).grid().radialAxis(), B.QCPPolarAxisRadial),
     "QCPIntervalsLegendItem.intervals": (lambda e: intervals_row(e).intervals(), B.QCPIntervals),

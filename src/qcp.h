@@ -107,6 +107,7 @@
 #include "plottables/plottable-stackedareas.h"
 #include "plottables/plottable-statisticalbox.h"
 #include "plottables/plottable-polarbars.h"
+#include "plottables/plottable-polarcolormap.h"
 #include "plottables/plottable-streamlines.h"
 #include "plottables/plottable-vectorfield.h"
 #include "plottables/plottable-violin.h"

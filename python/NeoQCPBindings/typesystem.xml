@@ -4590,6 +4590,32 @@
                 %PYARG_0 = createdPartToPython(bars, self);
             </inject-code>
         </add-function>
+        <!-- Colour maps of the polar area: angle x radius grid and the colour map options as keywords. -->
+        <add-function signature="colorMap(PyObject@angles@, PyObject@radii@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPPolarColorMap*">
+            <inject-code class="target" position="beginning">
+                QCPPolarColorMapOptions options;
+                QCPColorGradient gradient(QCPColorGradient::gpViridis);
+                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                    return nullptr;
+                options.gradient = gradient;
+                options.dataScale = %5;
+                options.colorBar = %6;
+                if (%7)
+                    options.dataRange = *%7;
+                options.name = %8;
+                QCPPolarColorMap* result = polarColorMapInPlace(*%CPPSELF, %1, %2, %3, options);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <modify-function signature="colorScale()" remove="all"/>
+        <add-function signature="colorScale()" return-type="QCPColorScale*">
+            <inject-code class="target" position="beginning">
+                QCPColorScale* result = %CPPSELF->colorScale().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorScale_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">
@@ -4599,6 +4625,20 @@
                     return nullptr;
                 QCPPolarGraph* graph = %CPPSELF->add&lt;QCPPolarGraph&gt;(*keys, *values).get();
                 %PYARG_0 = createdPartToPython(graph, self);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPPolarColorMap" parent-management="yes">
+        <modify-function signature="QCPPolarColorMap()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@z@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setPolarGridInPlace(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
             </inject-code>
         </add-function>
     </object-type>

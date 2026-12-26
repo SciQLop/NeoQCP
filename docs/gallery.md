@@ -427,6 +427,38 @@ Try it online
 ```
 :::
 
+:::{grid-item-card} Polar heatmap
+:img-top: images/gallery-polar-heatmap.png
+:link: gallery-polar-heatmap
+:link-type: ref
+:::
+
+(gallery-polar-heatmap)=
+## Polar heatmap
+
+An annular lobe pattern mapped across a polar disc, with the colour bar placed by the polar area.
+
+- `QCPPolarArea::colorMap()` colours the disc from an angle-by-radius grid ({doc}`plottables`).
+- The polar area owns the colour scale and places it in its right margin.
+
+![A viridis-coloured ring pattern on a polar disc](images/gallery-polar-heatmap.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_polar_heatmap
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_polar_heatmap]
+:end-before: // [/gallery_polar_heatmap]
+:language: cpp
+:dedent:
+```
+:::
+
 (gallery-bubbles)=
 ## Bubbles
 

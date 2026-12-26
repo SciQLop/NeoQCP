@@ -33,7 +33,9 @@
 #include "../layoutelements/area.h"
 #include "../plottables/plottable-bubbles.h"
 #include "../plottables/plottable-polarbars.h"
+#include "../plottables/plottable-polarcolormap.h"
 #include "../data-adapters.h"
+#include "../coords.h"
 #include <QPointer>
 #include <cmath>
 #include <memory>
@@ -44,6 +46,7 @@ class QCPPolarAxisAngular;
 class QCPPolarAxisRadial;
 class QCPPolarGrid;
 class QCPPolarGraph;
+class QCPColorScale;
 
 // The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
 // needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
@@ -58,6 +61,8 @@ class QCP_LIB_DECL QCPPolarArea : public QCPArea
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(double rangeZoomFactor READ rangeZoomFactor WRITE setRangeZoomFactor NOTIFY
                    rangeZoomFactorChanged)
+    Q_PROPERTY(QCP::PixelLength colorScaleGap READ colorScaleGap WRITE setColorScaleGap NOTIFY
+                   colorScaleGapChanged)
     /// \endcond
 
 public:
@@ -149,6 +154,77 @@ public:
         return plot;
     }
 
+    //! A colour map over the grid (\a angles, \a radii, \a z): one z value per angle and radius,
+    //! flattened angle by angle.
+    template <QCPNumberRange A, QCPNumberRange R, QCPNumberRange Z>
+    QCPPolarColorMapOps<QCPPolarColorMap, void> colorMap(const A& angles, const R& radii, const Z& z,
+                                                         const QCPPolarColorMapOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        std::vector<double> keys = qcp::toDoubles(angles);
+        std::vector<double> values = qcp::toDoubles(radii);
+        std::vector<double> numbers = qcp::toDoubles(z);
+        QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
+                            "angles and radii need at least one value each: a colour map is a grid",
+                            { });
+        QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
+                            "z needs one value per grid point: angles.size() * radii.size() values",
+                            { });
+        const qcp::HandleFor<QCPPolarColorMap> map
+            = add<QCPPolarColorMap>(std::move(keys), std::move(values), std::move(numbers));
+        if (!map)
+            return map;
+        if (!options.colorBar)
+            map->setColorScale(nullptr);
+        map->setGradient(options.gradient);
+        map->setDataScale(options.dataScale);
+        map->setName(options.name);
+        if (options.dataRange)
+            map->setDataRange(*options.dataRange);
+        else
+            map->rescaleDataRange(true);
+        return map;
+    }
+
+    //! The columns form: one column of \a z per angle, each with one value per radius.
+    template <QCPNumberRange A, QCPNumberRange R, QCPColumns Z>
+    QCPPolarColorMapOps<QCPPolarColorMap, void> colorMap(const A& angles, const R& radii, const Z& z,
+                                                         const QCPPolarColorMapOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        std::vector<double> keys = qcp::toDoubles(angles);
+        std::vector<double> values = qcp::toDoubles(radii);
+        std::vector<double> flat;
+        std::size_t rows = 0;
+        bool first = true;
+        for (const auto& column : qcp::columns(z))
+        {
+            const std::vector<double> numbers = qcp::toDoubles(column);
+            QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
+                                "the columns of z are ragged: every one needs the same number of "
+                                "values",
+                                { });
+            rows = first ? numbers.size() : rows;
+            first = false;
+            QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
+                                "each column of z needs one value per radius",
+                                { });
+            flat.insert(flat.end(), numbers.begin(), numbers.end());
+        }
+        QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
+                            "the columns of z are one per angle", { });
+        return colorMap(keys, values, flat, options);
+    }
+
+    //! The colour scale this area owns and places in its margin, made on first call. It is visible
+    //! exactly while a plottable colours through it.
+    [[nodiscard]] QCPColorScaleOps<QCPColorScale> colorScale();
+
+    //! The space between the disc and the colour bar this area places, 8 pixels in a new area.
+    [[nodiscard]] QCP::PixelLength colorScaleGap() const { return mColorScaleGap; }
+
+    void setColorScaleGap(QCP::PixelLength gap);
+
     // non-property methods:
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
@@ -187,6 +263,7 @@ public:
 
 signals:
     void rangeZoomFactorChanged(double rangeZoomFactor);
+    void colorScaleGapChanged(QCP::PixelLength gap);
     //! Announces that \a axis has left this area: the contract is QCustomPlot::plottableRemoved's,
     //! with this area as the sender. A polar area announces its own signal rather than reusing
     //! QCPAxisRect::axisRemoved, so that a slot written for a rect's axis keeps its exact type.
@@ -215,6 +292,8 @@ protected:
 
     // The angular axis and one of the radials; any other pair is refused as misuse.
     [[nodiscard]] QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
+    [[nodiscard]] int calculateAutoMargin(QCP::MarginSide side) override;
+    void colorScaleUsersChanged() override;
 
 protected:
     //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.
@@ -231,6 +310,8 @@ protected:
     QCPRange mDragAngularStart;
     QList<QPair<QPointer<QCPPolarAxisRadial>, QCPRange>> mDragRadialStart;
     QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
+    QPointer<QCPColorScale> mColorScale;
+    QCP::PixelLength mColorScaleGap { 8.0 };
 
     // reimplemented virtual methods:
     // events:
@@ -254,8 +335,13 @@ private:
     [[nodiscard]] std::unique_ptr<QCPPolarAxisRadial> takeRadialAxis(QCPPolarAxisRadial* axis);
     //! Gives the plot the antialiasing a drag forced off; called on leaving and from the destructor.
     void restoreGestureAntialiasing();
+    [[nodiscard]] QCPColorScale* usedColorScale() const;
+    [[nodiscard]] int colorScaleExtent() const;
+    void placeColorScale();
 
     friend class QCustomPlot;
+    friend class QCPColorScale;
+    friend class QCPColorMapped;
     friend class QCPPolarAxisAngular;
     friend class QCPPolarAxisRadial;
     friend class QCPPolarGrid;

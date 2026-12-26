@@ -246,4 +246,44 @@ inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y,
     return map.get();
 }
 
+// Gives \a map its polar grid from angles, radii and z (see neoqcpSource2D). Errors set and false returned.
+inline bool setPolarGridInPlace(QCPPolarColorMap& map, PyObject* angles, PyObject* radii, PyObject* z)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(map, false);
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    map.setDataSource(std::move(source));
+    return true;
+}
+
+// The styling a polar colour map takes from QCPPolarColorMapOptions.
+inline void stylePolarColorMap(QCPPolarColorMap& map, const QCPPolarColorMapOptions& options)
+{
+    if (!options.colorBar)
+        map.setColorScale(nullptr);
+    map.setGradient(options.gradient);
+    map.setDataScale(options.dataScale);
+    map.setName(options.name);
+    if (options.dataRange)
+        map.setDataRange(*options.dataRange);
+    else
+        map.rescaleDataRange(true);
+}
+
+inline QCPPolarColorMap* polarColorMapInPlace(QCPPolarArea& area, PyObject* angles, PyObject* radii,
+                                              PyObject* z, const QCPPolarColorMapOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(area, nullptr);
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const auto map = area.add<QCPPolarColorMap>();
+    if (!map)
+        return nullptr;
+    map->setDataSource(std::move(source));
+    stylePolarColorMap(*map, options);
+    return map.get();
+}
+
 #endif

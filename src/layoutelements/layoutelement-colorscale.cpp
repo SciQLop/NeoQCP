@@ -193,7 +193,7 @@ QCPColorScale::QCPColorScale(QCustomPlot* parentPlot)
 QCPColorScale::~QCPColorScale()
 {
     beginTeardown(this);
-    const QPointer<QCPAxisRect> owner = mOwnerRect;
+    const QPointer<QCPLayoutElement> owner = mOwnerRect;
     for (const auto& user : liveUsers(std::exchange(mUsers, {})))
         if (user)
             user->detachColorScale();
@@ -226,7 +226,7 @@ void QCPColorScale::initializeOwnedParts(QCustomPlot* parentPlot)
 */
 void QCPColorScale::leaveThePlot()
 {
-    const QPointer<QCPAxisRect> owner = mOwnerRect;
+    const QPointer<QCPLayoutElement> owner = mOwnerRect;
     for (const auto& user : liveUsers(std::exchange(mUsers, {})))
         if (user)
             user->detachColorScale();

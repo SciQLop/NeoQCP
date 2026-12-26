@@ -31,6 +31,11 @@ at a fifth of a seed cell; lines start on a density spacing grid, stop near anot
 an arrow head in the middle. Computed once in data coordinates, a pan and a zoom reuse them;
 rect->streamlines() makes one in a call.
 
+Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
+source through an inverse polar transform, with transparent NaN cells, wrapping angles, screen
+images built off the GUI thread and exports at their own resolution; polar area colorMap() makes one
+in a call, and the polar area owns the colour scale in its right margin.
+
 Polar bars. QCPPolarBars draws one wedge per row between a radial base and radius across an angular
 width, with arcs recorded as data-space polygons every two degrees, rings for a full turn, and
 clicks and rectangle selections by row; polar area bar() makes one in a call.

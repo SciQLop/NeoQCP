@@ -817,7 +817,7 @@ private:
     QCPLayer* ownDataLayer() const { return mOwnLayers.data.data(); }
 
     // The scale gained or lost a user, or changed the side or width it needs: the margin moves.
-    void colorScaleUsersChanged();
+    void colorScaleUsersChanged() override;
     // The axes raw, for the rect's own layout and range passes (K8): the public lists hand out
     // handles.
     [[nodiscard]] QList<QCPAxis*> axesRaw(QCPAxis::AxisTypes types) const;
