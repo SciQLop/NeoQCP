@@ -47,7 +47,7 @@ namespace qcp::detail
 // The library's own lookups ask it (a position's setAxes, a plottable resolving its axes), so it is
 // not part of the public API. Null, quietly, for a missing axis, one axis twice, two axes of one
 // orientation, or axes of two areas: a caller that must say why uses QCPArea::system() instead.
-QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
+QCP_LIB_DECL QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
 } // namespace qcp::detail
 
 /*!
