@@ -137,6 +137,7 @@ public:
     void setMinimumDiameter(QCP::PixelLength diameter);
     void setMaximumDiameter(QCP::PixelLength diameter);
     void setDiameters(QCP::PixelLength minimum, QCP::PixelLength maximum);
+    void setPen(const QPen& pen) override;
 
     //! The size range the diameters map from: the one setSizeRange() fixed, or the data's sizes.
     [[nodiscard]] QCPRange sizeRange() const;
@@ -151,7 +152,6 @@ public:
                                        QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                          const QCPRange& inKeyRange = QCPRange()) const override;
-    void update() override;
 
 signals:
     void diametersChanged(QCP::PixelLength minimumDiameter, QCP::PixelLength maximumDiameter);

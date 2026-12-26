@@ -395,7 +395,7 @@ from the rect's colour scale.
 - The disc's area is linear in its size between the smallest and largest sizes of the data; `setSizeRange()` fixes the ends and `setDiameters()` sets the smallest and largest diameter.
 - Discs are in pixels, so they stay round on a log axis and on a polar area; `area->bubbles()` works the same.
 - Large discs draw first, so small ones stay visible and clickable.
-- `legend->addSizes(bubbles, { 10, 50, 100 })` adds size rows drawn from the same mapping; they follow `setSizeRange()` and `setDiameters()`.
+- `legend->addSizes(bubbles, { 10, 50, 100 })` adds size rows drawn from the same mapping in any legend that shows the bubbles; they follow `setSizeRange()`, `setDiameters()`, the pen and the rows.
 
 Reference: <a href="api/classQCPBubbles.html">QCPBubbles</a>.
 

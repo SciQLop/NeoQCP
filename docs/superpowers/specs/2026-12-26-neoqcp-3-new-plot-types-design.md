@@ -72,7 +72,8 @@ legend->addSizes(bubbles, { 10, 100, 1000 });
 `QCPBubbles`: rows (key, value, size, colour value). The area of a disc follows its size, from the smallest to the largest given;
 `setSizeRange()` fixes the ends. Drawn as pixel discs, big ones first, so the small ones stay visible and clickable. Works on a
 polar area too: `area->bubbles()`. Size rows in the legend are drawn from the same mapping and follow it. `scatter()` stays for
-markers of one size.
+markers of one size. Size rows in every legend showing the bubbles follow the mapping, the diameters, the pen and
+the rows; a disc whose centre is just outside the view still draws when its radius reaches in.
 
 ### Stacked areas (n5)
 

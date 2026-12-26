@@ -69,7 +69,9 @@ list of samples per key.
 
 Bubbles. QCPBubbles draws pixel discs whose area follows their size between a size range's ends,
 coloured by value through the rect's colour scale; rect->bubbles() and polar area bubbles() make
-one in a call, and QCPLegend::addSizes() adds size rows that follow the mapping.
+one in a call, and QCPLegend::addSizes() adds size rows that follow the mapping, sizes, pen and
+rows in every legend showing them, with discs reaching into the view kept when their centre is
+just outside.
 
 Event ticks. QCPEvents draws one tick per event on offset lines, merging events that share a pixel
 column of a line while keeping selected ticks drawn with the selection decorator during pan and

@@ -273,29 +273,20 @@ void QCPBubbles::rowsChanged()
 void QCPBubbles::cycleColorsChanged()
 {
     update();
+    markLegendRowsDirty();
 }
 
-void QCPBubbles::update()
+void QCPBubbles::setPen(const QPen& pen)
 {
-    QCPPlottable1D<QCPBubblesData, QCPColorMapped>::update();
+    QCPPlottable1D<QCPBubblesData, QCPColorMapped>::setPen(pen);
     markLegendRowsDirty();
 }
 
 void QCPBubbles::markLegendRowsDirty() const
 {
-    if (!mParentPlot || !mParentPlot->legend)
+    if (!mParentPlot)
         return;
-    QCPLegend* legend = mParentPlot->legend.get();
-    bool found = false;
-    for (int i = 0; i < legend->itemCount(); ++i)
-        if (auto* item = qobject_cast<QCPBubbleSizeLegendItem*>(legend->item(i));
-            item && item->bubbles().get() == this)
-        {
-            item->update();
-            found = true;
-        }
-    if (found)
-        legend->update();
+    QCPPlottable::markLegendRows(mParentPlot->plotLayout(), const_cast<QCPBubbles*>(this));
 }
 
 void QCPBubbles::draw(QCPDrawContext& context) const
@@ -315,8 +306,10 @@ void QCPBubbles::draw(QCPDrawContext& context) const
     const QCPKeyWindow window = context.keyWindow();
     if (window.keys.size() > 0.0)
     {
-        begin = rows.findBegin(window.keys.lower, false);
-        end = rows.findEnd(window.keys.upper, false);
+        const double keyPixels = window.pixelsPerKey > 0.0 ? window.pixelsPerKey : 1.0;
+        const double reach = std::max(mMinimumDiameter.px, mMaximumDiameter.px) * 0.5 / keyPixels;
+        begin = rows.findBegin(window.keys.lower - reach, false);
+        end = rows.findEnd(window.keys.upper + reach, false);
     }
     std::vector<Disc> discs;
     discs.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end.index() - begin.index())));

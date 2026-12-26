@@ -25,6 +25,9 @@ private slots:
     void logAxisRangeStaysPositive();
     void legendSizeRowsFollowTheMapping();
     void legendSizeRowsAreReplaced();
+    void anotherLegendRowsFollowTheMapping();
+    void legendRowsFollowAddedRows();
+    void bubbleReachingIntoTheViewFromOutside();
     void feedReplacesRows();
     void setDataReplacesRows();
     void aPanKeepsTheRecording();

@@ -256,6 +256,62 @@ void TestBubbles::legendSizeRowsAreReplaced()
     QCOMPARE(count, 1);
 }
 
+void TestBubbles::anotherLegendRowsFollowTheMapping()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    auto second = std::make_unique<QCPLegend>();
+    QCPLegend* extra = second.get();
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::move(second)));
+    extra->addSizes(QCPHandle<QCPBubbles>(mBubbles), { 1.0, 9.0 });
+    std::vector<QCPBubbleSizeLegendItem*> rows;
+    for (int i = 0; i < extra->itemCount(); ++i)
+        if (auto* item = qobject_cast<QCPBubbleSizeLegendItem*>(extra->item(i));
+            item && item->bubbles().get() == mBubbles)
+            rows.push_back(item);
+    QCOMPARE(rows.size(), std::size_t(2));
+    mBubbles->setSizeRange(0, 100);
+    QCOMPARE(rows[0]->diameter().px, mBubbles->diameterForSize(1.0));
+    mBubbles->setDiameters(QCP::PixelLength { 8.0 }, QCP::PixelLength { 40.0 });
+    QVERIFY(rows[0]->diameter().px >= 8.0);
+}
+
+void TestBubbles::legendRowsFollowAddedRows()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    QCPLegend* legend = mPlot->legend.get();
+    legend->addSizes(QCPHandle<QCPBubbles>(mBubbles), { 1.0, 9.0 });
+    QCPBubbleSizeLegendItem* row = nullptr;
+    for (int i = 0; i < legend->itemCount(); ++i)
+        if (auto* item = qobject_cast<QCPBubbleSizeLegendItem*>(legend->item(i));
+            item && item->bubbles().get() == mBubbles && item->size() == 9.0)
+            row = item;
+    QVERIFY(row);
+    QCOMPARE(row->diameter().px, 40.0);
+    mBubbles->addData(90.0, 1.0, 99.0, 0.0);
+    QCOMPARE(row->diameter().px, mBubbles->diameterForSize(9.0));
+    QVERIFY(row->diameter().px < 40.0);
+}
+
+void TestBubbles::bubbleReachingIntoTheViewFromOutside()
+{
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { 3.1 }, std::vector<double> { 1.0 },
+                             std::vector<double> { 1.0 },
+                             { .diameters = { QCP::PixelLength { 4.0 },
+                                              QCP::PixelLength { 40.0 } } })
+                   .get();
+    QVERIFY(mBubbles);
+    mPlot->replot();
+    int circles = 0;
+    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+        circles += std::holds_alternative<qcp::CircleCmd>(command);
+    QCOMPARE(circles, 1);
+}
+
 void TestBubbles::feedReplacesRows()
 {
     const auto bubbles = bubbleSample(mPlot->axisRect());

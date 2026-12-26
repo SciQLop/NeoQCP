@@ -63,6 +63,14 @@ def test_bubbles_bad_lengths_raise(rect):
         rect.bubbles([0.0, 1.0], [1.0], [1.0, 2.0])
 
 
+def test_bubbles_auto_size_range_follows_added_rows(rect):
+    bubbles = rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 9.0])
+    assert bubbles.diameterForSize(9.0) == 40.0
+    bubbles.addData([2.0], [3.0], [99.0])
+    assert bubbles.sizeRange().upper == 99.0
+    assert bubbles.diameterForSize(9.0) < 40.0
+
+
 def test_legend_add_sizes_makes_size_rows(qapp):
     plot = QCustomPlot()
     bubbles = plot.axisRect().bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 9.0])
