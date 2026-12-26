@@ -24,6 +24,21 @@ missed a line that passes under the pointer when many rows share a pixel. It als
 lines. Clicks beside big curves, bars, error bars, boxes and candles look only at the rows near the pointer, and error
 bars no longer scan every row for each frame.
 
+Known limits lifted. Breaking: the click signals and the tracer calls, see "One graph", "Removed APIs" and "Rows are `qsizetype`" in docs/migrating.md.
+  - Colour maps take the edges of their cells: one more x than columns, one more y than rows. One column or one row
+        of arrays is drawn this way. A y with a value per cell keeps its meaning with two columns or one row.
+        On a log axis with a negative range the cells are spaced as on a positive one.
+  - A tracer follows a graph, a curve or a polar graph: QCPItemTracer::follow(). An unclipped crosshair spans the
+        widget again.
+  - axis->addTag(value, text) puts an arrow-shaped label over the tick labels, which follows its value.
+  - Grid cells span rows and columns, QCPAxisRect at QCPGridCell { .row, .column, .rowSpan, .columnSpan }, and
+        setRowHeight()/setColumnWidth() give a row or a column a fixed size.
+  - Intervals have addData(), removeData() and clearData(), work on a vertical key axis, and number rows without ids.
+  - Click signals carry handles and a QCPDataPoint { row, component }.
+  - A polar area makes its items: area->add<QCPItem...>(), text(), annotation(), arrow().
+  - Only the selected error bars of a graph take the selected pen. A decorator styled back to the default stays yours.
+  - Legend icons of candles and error bars stay in place in a scaled or rotated export, and a step histogram's is a line.
+
 Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and their setters copy the
 shown theme into the plot's own theme first, so a stylesheet or setter on one plot leaves the other plots
 sharing that theme unchanged. Breaking: see "Theme shortcuts copy a shared theme" in docs/migrating.md.
