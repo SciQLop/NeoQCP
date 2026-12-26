@@ -39,7 +39,8 @@ rect->streamlines(x, y, u, v, { .density = 1.5 });   // u, v on the grid x × y
   into one joined line, and stop near another line, at a NaN cell or on returning to a cell they left before (except the current
   or just-left cell). An arrow head in the middle of each is drawn with pixel offsets. Grids with fewer than two rows or columns,
   mismatched sizes or y per column are refused by setDataSource(); descending grids are accepted. The cost depends on the
-  density and not on the grid. Computed at the first draw after a change, in data coordinates: a pan and a zoom reuse it.
+  density and not on the grid. The lines are computed at the first draw after a change, in data coordinates: a pan and a zoom reuse
+  them. A zoom records the arrow heads again, since their direction is one on screen.
 
 ### Polar bars and polar colour maps (n2)
 

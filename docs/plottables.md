@@ -546,7 +546,7 @@ It takes its field as two 2-D sources, the source type of a colour map, one for 
 - The arrow head in the middle is drawn with pixel offsets, so asymmetric axes and zoom keep it unskewed and the same size.
 - Grids with y per column, fewer than two rows or columns, mismatched sizes or a zero span are refused by `setDataSource()` with a misuse message; descending x or y grids are accepted.
 - The cost depends on the density, not on the grid size: the grid is only sampled, never walked.
-- Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse the recording.
+- Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse them. A zoom turns the arrow heads.
 
 Reference: <a href="api/classQCPStreamlines.html">QCPStreamlines</a>.
 

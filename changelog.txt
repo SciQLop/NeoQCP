@@ -42,7 +42,7 @@ integrate both ways from each seed, stop near another line, at a NaN cell or on 
 they left before, and carry an arrow head in the middle drawn with pixel offsets. Grids without
 two rows and columns, with mismatched sizes or with y per column are refused by setDataSource(),
 while descending grids are accepted; computed once in data coordinates, a pan and a zoom reuse
-them, and rect->streamlines() makes one in a call.
+them while the arrow heads turn with a zoom, and rect->streamlines() makes one in a call.
 
 Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
 source through an inverse polar transform, with transparent NaN cells, wrapping angles and per-angle
@@ -81,7 +81,8 @@ a pan; rect->quiver() makes one in a call.
 
 Violins. QCPViolin draws one Gaussian kernel density per key as a mirrored body, with Scott's rule
 (n - 1 variance) or a fixed bandwidth, 128 density points, and optional median and quartile marks;
-each row keeps its own samples so duplicate keys stay separate, samples are binned before the
+the violin reaches from the smallest to the largest sample, outliers included; each row keeps its own
+samples so duplicate keys stay separate, samples are binned before the
 Gaussian convolution, a row without samples draws no distribution, and rect->violin() takes one
 list of samples per key.
 
