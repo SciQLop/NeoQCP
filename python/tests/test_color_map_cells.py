@@ -57,6 +57,8 @@ def test_cells_are_placed_where_the_range_puts_them(qapp):
     assert data.coordToCell((5.2, 0.1)) == (1, 0)
     data.setCell(QCP.CellIndex(1, 1), 7.0)
     assert data.cell(QCP.CellIndex(1, 1)) == 7.0
+    assert data.cell((1, 1)) == 7.0                               # a plain tuple is a cell index
+    assert data.cellToCoord((1, 1)) == data.cellToCoord(QCP.CellIndex(1, 1))
     assert data.data(QCP.Data(5.0, 1.0)) == 7.0
     data.recalculateDataBounds()
     assert (data.dataBounds().lower, data.dataBounds().upper) == (0.0, 7.0)

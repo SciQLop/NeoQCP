@@ -1274,8 +1274,8 @@
         <add-function signature="QCPStatisticalBoxData()">
             <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData;</inject-code>
         </add-function>
-        <add-function signature="QCPStatisticalBoxData(double@key@ = 0.0, double@minimum@ = 0.0, double@lowerQuartile@ = 0.0, double@median@ = 0.0, double@upperQuartile@ = 0.0, double@maximum@ = 0.0, QList&lt;double&gt;@outliers@ = QList&lt;double&gt;())">
-            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData { %1, %2, %3, %4, %5, %6, %7 };</inject-code>
+        <add-function signature="QCPStatisticalBoxData(double@key@ = 0.0, double@minimum@ = 0.0, double@lowerQuartile@ = 0.0, double@median@ = 0.0, double@upperQuartile@ = 0.0, double@maximum@ = 0.0)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData { %1, %2, %3, %4, %5, %6 };</inject-code>
         </add-function>
     </value-type>
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
