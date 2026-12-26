@@ -112,6 +112,11 @@ public:
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
             return;
         }
+        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
+            return;
+        }
         if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)
         {
             qcp::reportMisuse(Q_FUNC_INFO,
@@ -141,6 +146,11 @@ public:
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
             return;
         }
+        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
+            return;
+        }
         if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)
         {
             qcp::reportMisuse(Q_FUNC_INFO,
@@ -165,6 +175,11 @@ public:
         if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
         {
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
+            return;
+        }
+        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
             return;
         }
         if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)

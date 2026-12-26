@@ -367,6 +367,11 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         QCP_CHECK_OR_RETURN(false, qcp::algo2d::kSingleCentreGridMessage,
                             qcp::HandleFor<QCPColorMap> { });
     }
+    if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
+    {
+        QCP_CHECK_OR_RETURN(false, qcp::algo2d::kAmbiguousGridMessage,
+                            qcp::HandleFor<QCPColorMap> { });
+    }
     QCP_CHECK_OR_RETURN(shape.status == qcp::algo2d::GridShapeStatus::Ok,
                         "z needs one value per grid point: x.size() * y.size() values, or one "
                         "per cell when an axis gives cell edges",

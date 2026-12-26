@@ -821,6 +821,8 @@ QCPRange QCPPlottable::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
 void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
 {
     applyDefaultAntialiasingHint(painter);
+    if (!legendIconAntialiased())
+        painter->setAntialiasing(false);
     mCore.paintIcon(*this, *painter, rect, view());
 }
 

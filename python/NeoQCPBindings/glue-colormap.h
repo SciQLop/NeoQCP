@@ -194,6 +194,10 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
             PyErr_SetString(PyExc_ValueError, qcp::algo2d::kSingleCentreGridMessage);
             return nullptr;
         }
+        if (resolved.status == qcp::algo2d::GridShapeStatus::Ambiguous) {
+            PyErr_SetString(PyExc_ValueError, qcp::algo2d::kAmbiguousGridMessage);
+            return nullptr;
+        }
         if (resolved.status != qcp::algo2d::GridShapeStatus::Ok) {
             PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
             return nullptr;

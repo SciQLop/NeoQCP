@@ -26,7 +26,7 @@ The data layout is:
 - `x` has one value per column, or one value per cell edge (`nx + 1` values, for uneven cells). It must be sorted.
 - `y` has either one value per row, one value per cell edge (`ny + 1` values), or one value per cell for channels that drift from column to column.
 - `z` has `nx * ny` values, column after column: `z[i * ny + j]` is column `i`, row `j`.
-- Shapes that do not fit are rejected with a warning. The map then stays empty. A single centre alone has no cell width: give its two edges instead (`nx + 1` numbers for `nx` cells).
+- Shapes that do not fit are rejected with a warning. The map then stays empty. A single centre alone has no cell width: give its two edges instead (`nx + 1` numbers for `nx` cells). When `x` and `y` have the same length `k` and `z` has `k * (k - 1)` values, either axis could be the cell edges: pass the 2-D array form in Python, or the columns form in C++, to say which, or the map is refused with a message naming both.
 
 There are two ways to hand the arrays over:
 
@@ -102,7 +102,7 @@ This also covers NaN values in z, and pixels no column reaches.
 ![A log-y, log-z spectrogram](images/colormaps-log.png)
 
 - On a logarithmic or symlog **x** or **y** axis, each cell sits at its own coordinate and reaches halfway to its neighbours as the axis shows it. A row or a column centred at or below zero is not drawn on a logarithmic axis with a positive range.
-- For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean.
+- For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean. A negative data range is drawn geometrically too, with its two ends at the first and last colour; a range that crosses zero stays linear.
 - For a symlog **z**, pass `QCPScale::symlog(threshold)`. Each value is colourised where the scale puts it, so a range that straddles zero keeps its two signs apart and the linear band readable. The colour bar takes the same data scale.
 
 Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change the ticker.

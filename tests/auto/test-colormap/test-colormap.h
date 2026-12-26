@@ -88,6 +88,7 @@ private slots:
   void rowsFromTheTopDownAreWholeToo();
   void tightBoundaryIsAProperty();
   void negativeLogAxesSpaceCellsGeometrically();
+  void logColourScaleSpacesANegativeRangeAndKeepsCrossingLinear();
   void aMapThinnerThanAPixelIsStillDrawn();
   void smoothingChangesThePicture();
   void cellAlphaShowsTheBackground();

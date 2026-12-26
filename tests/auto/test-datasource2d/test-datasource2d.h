@@ -89,6 +89,7 @@ private slots:
     void oneColumnOfArraysHasNoWidth();
     void arrayGridsTakeCellEdges();
     void aSingleCentreArrayIsMisuse();
+    void anAmbiguousArrayShapeIsMisuse();
 
     // How far a cell reaches
     void rowsOutsideTheViewStayOut();

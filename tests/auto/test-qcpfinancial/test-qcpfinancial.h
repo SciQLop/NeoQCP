@@ -17,6 +17,7 @@ private slots:
   void everyStyleSetterReRecords();
   void aLogKeyAxisCentresTheBodyInPixels();
   void theLegendIconIsRecorded();
+  void candlestickLegendIconDrawsWithoutAntialiasing();
   
 private:
   QCustomPlot *mPlot;

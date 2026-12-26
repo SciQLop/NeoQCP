@@ -493,6 +493,8 @@ protected:
     //! Replays the icon recording. Final, so that a 2.x override fails to compile instead of being
     //! hidden: a plottable draws its icon through drawLegendIcon(QCPDrawContext&).
     virtual void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const final;
+    //! Whether the legend icon is drawn with antialiasing. A candle icon looks better without.
+    [[nodiscard]] virtual bool legendIconAntialiased() const { return true; }
 
     //! What the core reads from this plottable this frame.
     [[nodiscard]] QCPDrawnView view() const;

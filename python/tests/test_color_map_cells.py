@@ -173,3 +173,16 @@ def test_the_data_goes_with_its_map(qapp):
     assert not shiboken6.isValid(data)
     with pytest.raises(RuntimeError):
         data.keySize()
+
+def test_an_ambiguous_array_shape_names_both_forms(qapp):
+    plot = QCustomPlot()
+    with pytest.raises(ValueError) as error:
+        plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0], colorBar=False)
+    assert "2-D" in str(error.value) and "columns" in str(error.value)
+    with pytest.raises(ValueError) as error:
+        plot.addColorMap().setData([0.0, 1.0], [0.0, 1.0], [1.0, 2.0])
+    assert "2-D" in str(error.value) and "columns" in str(error.value)
+    x_centres = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.array([[1.0], [2.0]]), colorBar=False)
+    x_edges = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.array([[1.0, 2.0]]), colorBar=False)
+    assert x_centres is not None and x_edges is not None
+    assert plot.toPixmap(80, 80) is not None

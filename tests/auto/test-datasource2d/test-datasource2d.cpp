@@ -1928,6 +1928,27 @@ void TestDataSource2D::aSingleCentreArrayIsMisuse()
     QVERIFY(cm->dataSource() == nullptr);
 }
 
+void TestDataSource2D::anAmbiguousArrayShapeIsMisuse()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    const test_misuse::Scoped misuses;
+    cm->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                std::vector<double> { 1, 2 });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    const QString message = QString::fromStdString(test_misuse::calls[0].what);
+    QVERIFY2(message.contains("2-D"), qPrintable(message));
+    QVERIFY2(message.contains("columns"), qPrintable(message));
+    QVERIFY(cm->dataSource() == nullptr);
+    const double x[] = { 0, 1 };
+    const double y[] = { 0, 1 };
+    const double z[] = { 1, 2 };
+    cm->viewData(x, 2, y, 2, z, 2, qcp::unowned);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(QString::fromStdString(test_misuse::calls[1].what).contains("2-D"),
+             test_misuse::calls[1].what.c_str());
+    QVERIFY(cm->dataSource() == nullptr);
+}
+
 void TestDataSource2D::oneColumnOfArraysHasNoWidth()
 {
     const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(

@@ -171,6 +171,8 @@ class RecordingFinancial : public QCPFinancial
 {
 public:
   using QCPFinancial::QCPFinancial;
+  using QCPPlottable::drawLegendIcon;
+  using QCPFinancial::drawLegendIcon;
 
   [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
   [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
@@ -406,4 +408,31 @@ void TestQCPFinancial::theLegendIconIsRecorded()
       QVERIFY2(!std::holds_alternative<qcp::PainterCmd>(command),
                "a single-colour icon is painted through a callback");
   }
+}
+
+void TestQCPFinancial::candlestickLegendIconDrawsWithoutAntialiasing()
+{
+  RecordingFinancial financial;
+  financial.setChartStyle(QCPFinancial::csCandlestick);
+  financial.setTwoColored(true);
+  financial.setPenPositive(QPen(QColor(255, 0, 0)));
+  financial.setBrushPositive(QBrush(QColor(255, 0, 0)));
+  financial.setPenNegative(QPen(QColor(0, 0, 255)));
+  financial.setBrushNegative(QBrush(QColor(0, 0, 255)));
+  QImage image(64, 36, QImage::Format_ARGB32);
+  image.fill(Qt::white);
+  QCPPainter painter(&image);
+  painter.setAntialiasing(true);
+  financial.drawLegendIcon(&painter, QRectF(0, 0, 64, 36));
+  painter.end();
+  const QColor red(255, 0, 0), blue(0, 0, 255), white(255, 255, 255);
+  int blended = 0;
+  for (int y = 0; y < image.height(); ++y)
+    for (int x = 0; x < image.width(); ++x)
+    {
+      const QColor colour = image.pixelColor(x, y);
+      if (colour != red && colour != blue && colour != white)
+        ++blended;
+    }
+  QCOMPARE(blended, 0);
 }

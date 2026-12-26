@@ -2777,6 +2777,42 @@ void TestQCPAxisRect::colorMapTakesCellEdges()
     QVERIFY2(gLastMisuse.contains("edge"), gLastMisuse.constData());
 }
 
+void TestQCPAxisRect::anAmbiguousColorMapNamesBothForms()
+{
+    QCPAxisRect *ar = mPlot->axisRect();
+    gMisuses = 0;
+    const auto previous = qcp::setMisuseHandler(recordMisuse);
+    const QCPHandle<QCPColorMap> ambiguous
+        = ar->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                       std::vector<double> { 1, 2 }, { .colorBar = false });
+    qcp::setMisuseHandler(previous);
+    QVERIFY2(!ambiguous, "two readings fit and one was chosen silently");
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(gLastMisuse.contains("2-D"), gLastMisuse.constData());
+    QVERIFY2(gLastMisuse.contains("columns"), gLastMisuse.constData());
+
+    const QCPHandle<QCPColorMap> xCentres
+        = ar->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                       std::vector<std::vector<double>> { { 1 }, { 2 } },
+                       { .colorBar = false });
+    QVERIFY(xCentres);
+    const QCPDataSource2D* xSource = xCentres->dataSource().get();
+    QVERIFY(xSource);
+    QCOMPARE(xSource->xSize(), 2);
+    QVERIFY(!xSource->hasXEdges());
+    QVERIFY(xSource->hasYEdges());
+
+    const QCPHandle<QCPColorMap> xEdges
+        = ar->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                       std::vector<std::vector<double>> { { 1, 2 } }, { .colorBar = false });
+    QVERIFY(xEdges);
+    const QCPDataSource2D* edgeSource = xEdges->dataSource().get();
+    QVERIFY(edgeSource);
+    QCOMPARE(edgeSource->ySize(), 2);
+    QVERIFY(edgeSource->hasXEdges());
+    QVERIFY(!edgeSource->hasYEdges());
+}
+
 void TestQCPAxisRect::colorMapWithoutColorBar()
 {
     QCPAxisRect *ar = mPlot->axisRect();

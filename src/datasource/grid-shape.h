@@ -18,6 +18,7 @@ enum class GridShapeStatus
     Empty,
     Ok,
     SingleCentre,
+    Ambiguous,
     Mismatch
 };
 
@@ -35,6 +36,9 @@ struct GridShapeResult
         return { GridShapeStatus::Empty, {} };
     if (xCount <= 0 || yCount <= 0 || zCount <= 0)
         return { GridShapeStatus::Mismatch, {} };
+    if (xCount == yCount && xCount >= 2 && zCount % xCount == 0
+        && zCount / xCount == xCount - 1)
+        return { GridShapeStatus::Ambiguous, {} };
     bool singleCentre = false;
     for (const bool xEdges : { false, true })
     {
@@ -61,4 +65,8 @@ struct GridShapeResult
 
 inline constexpr const char* kSingleCentreGridMessage
     = "a single centre has no cell width: give the cell edges instead, n + 1 numbers for n cells";
+inline constexpr const char* kAmbiguousGridMessage
+    = "x and y have the same number of values and z fits either axis giving cell edges: pass z "
+      "as a 2-D array in Python (shape (x.size(), y.size() - 1) or (x.size() - 1, y.size())), "
+      "or as the columns form in C++ (one column per x value, or one fewer when x gives edges)";
 } // namespace qcp::algo2d

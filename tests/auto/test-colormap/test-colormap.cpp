@@ -2349,6 +2349,24 @@ void TestColorMap::negativeLogAxesSpaceCellsGeometrically()
     QVERIFY2(valueColour.red() > 80, qPrintable(valueColour.name()));
 }
 
+void TestColorMap::logColourScaleSpacesANegativeRangeAndKeepsCrossingLinear()
+{
+    QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
+    const QCPScale log = QCPScale::log();
+    const QRgb low = gradient.color(-100.0, QCPRange(-100.0, -1.0), log);
+    const QRgb middle = gradient.color(-10.0, QCPRange(-100.0, -1.0), log);
+    const QRgb high = gradient.color(-1.0, QCPRange(-100.0, -1.0), log);
+    QCOMPARE(low, qRgb(0, 0, 0));
+    QCOMPARE(high, qRgb(255, 255, 255));
+    QVERIFY2(middle != low && middle != high, "negative log values collapse to one colour");
+    QVERIFY2(qAbs(qRed(middle) - 127) <= 2, qPrintable(QString::number(qRed(middle))));
+    const QRgb acrossLog = gradient.color(49.0, QCPRange(-1.0, 99.0), log);
+    const QRgb acrossLinear
+        = gradient.color(49.0, QCPRange(-1.0, 99.0), QCPScale::linear());
+    QCOMPARE(acrossLog, acrossLinear);
+    QVERIFY2(qRed(acrossLog) > 100, "a log range that crosses zero did not stay linear");
+}
+
 void TestColorMap::tightBoundaryIsAProperty()
 {
     NineCells cells(QCPScale::linear());
