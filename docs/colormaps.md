@@ -163,6 +163,8 @@ same bar, so the first map changes with it. Give the second map a colour scale o
 ![Contour lines with their levels written on them](images/colormaps-contours.png)
 
 - `setContourLevels()` takes explicit levels. `setAutoContourLevels(n)` spreads `n` levels over the data range instead.
+- `rect->colorMap(x, y, z, { .contours = { 1, 2 } })` sets levels in the same call; `.contours = n` asks for `n` automatic levels and `.contours = true` for five.
+- `rect->contour(x, y, z, levels)` draws the contours on the grid without the colour map's picture or colour bar.
 - `setContourPen()` sets the colour of the levels without a style. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
 - `setContourStyles({ { .level = 0.2, .pen = thick, .label = "zero" } })` gives a level its own pen and label text; other levels keep the contour pen and the formatted level.
 - `setContourLabelFormat({ .format = 'f', .precision = 1 })` sets how levels are written.

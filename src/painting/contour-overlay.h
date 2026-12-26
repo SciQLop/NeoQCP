@@ -8,7 +8,9 @@
 #include <QVector>
 #include <axis/axis.h>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
+#include <vector>
 #include <painting/contour-extractor.h>
 
 class QCPColorMapData;
@@ -31,6 +33,35 @@ struct QCPContourLabelFormat
     char format = 'g';
     int precision = 4;
     bool operator==(const QCPContourLabelFormat&) const = default;
+};
+
+/*!
+  The contour overlay a colour-map shortcut asks for: true or a count turns on automatic levels
+  (a count of levels), a list of levels sets them explicitly; a pen, per-level styles, a label
+  format and label visibility may be given with the fields.
+*/
+struct QCPContourOptions
+{
+    bool enabled = false;
+    int autoLevels = 0;
+    QVector<double> levels = { };
+    std::optional<QPen> pen = std::nullopt;
+    QVector<QCPContourStyle> styles = { };
+    QCPContourLabelFormat labelFormat = { };
+    bool labels = false;
+
+    QCPContourOptions() = default;
+    QCPContourOptions(bool on) : enabled(on), autoLevels(on ? 5 : 0) { }
+    QCPContourOptions(int count) : enabled(count > 0), autoLevels(count > 0 ? count : 0) { }
+    QCPContourOptions(std::initializer_list<double> list)
+            : enabled(list.size() > 0), levels(list.begin(), list.end())
+    {
+    }
+    QCPContourOptions(const QVector<double>& list) : enabled(!list.isEmpty()), levels(list) { }
+    QCPContourOptions(const std::vector<double>& list)
+            : enabled(!list.empty()), levels(list.begin(), list.end())
+    {
+    }
 };
 
 //! Contour lines and their labels over a colourised grid.

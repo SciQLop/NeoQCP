@@ -358,4 +358,51 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
     return plot.get();
 }
 
+inline bool contoursArgument(PyObject* object, QCPContourOptions& out)
+{
+    if (!isGiven(object))
+        return true;
+    if (PyBool_Check(object)) {
+        out = QCPContourOptions(object == Py_True);
+        return true;
+    }
+    if (PyLong_Check(object)) {
+        const long count = PyLong_AsLong(object);
+        if (count == -1 && PyErr_Occurred())
+            return false;
+        out = QCPContourOptions(static_cast<int>(count));
+        return true;
+    }
+    const auto levels = neoqcpColumn(object, "contours");
+    if (!levels)
+        return false;
+    out = QCPContourOptions(asDoubles(levels->numbers));
+    return true;
+}
+
+inline QCPColorMap* contourInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+                                   PyObject* levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    const auto levelColumn = neoqcpColumn(levels, "levels");
+    if (!levelColumn)
+        return nullptr;
+    const std::vector<double> levelValues = asDoubles(levelColumn->numbers);
+    if (levelValues.empty()) {
+        PyErr_SetString(PyExc_ValueError, "contour needs at least one level");
+        return nullptr;
+    }
+    auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const auto map = rect.add<QCPColorMap>();
+    if (!map)
+        return nullptr;
+    map->setDataSource(std::move(source));
+    map->setContourLevels(QVector<double>(levelValues.begin(), levelValues.end()));
+    map->setImageVisible(false);
+    map->setColorScale(nullptr);
+    return map.get();
+}
+
 #endif

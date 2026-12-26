@@ -18,6 +18,8 @@ private slots:
     void labelFormatChangesTheText();
     void labelsAreNeverUpsideDown();
     void invalidStylesAndFormatAreRefused();
+    void colorMapOptionsCarryContours();
+    void rectContourDrawsLinesWithoutColours();
 
 private:
     QCPColorMap* mapWithData(const QVector<double>& x, const QVector<double>& y,

@@ -191,6 +191,7 @@ COVERED = {
     "createAxisRect": (lambda e: e.plot.createAxisRect(), B.QCPAxisRect),
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap),
+    "contour": (lambda e: e.rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [1.5]), B.QCPColorMap),
     "hexbin": (lambda e: e.rect.hexbin([0.0, 1.0], [0.0, 1.0]), B.QCPHexbin),
     "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),
     "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),

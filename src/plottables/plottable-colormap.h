@@ -145,6 +145,10 @@ public:
     void setInterpolate(bool enabled);
     [[nodiscard]] bool interpolate() const { return mInterpolate; }
 
+    //! Whether the colour picture is drawn: false leaves only the contour overlay on the grid.
+    void setImageVisible(bool visible);
+    [[nodiscard]] bool imageVisible() const { return mImageVisible; }
+
     using QCPColorMapped::colorDataBounds;
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     //! Fits the data range to the values shown, or to all of them with \a recalc. While the picture is
@@ -212,6 +216,7 @@ signals:
     void gapThresholdChanged(double gapThreshold);
     void tightBoundaryChanged(bool tightBoundary);
     void interpolateChanged(bool interpolate);
+    void imageVisibleChanged(bool visible);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
     void contourStylesChanged();
@@ -268,6 +273,7 @@ private:
     double mGapThreshold = 1.5;
     bool mTightBoundary = false;
     bool mInterpolate = false;
+    bool mImageVisible = true;
     QCPColormapPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
@@ -326,6 +332,10 @@ public:
     Ret setInterpolate(bool enabled)
     {
         return this->apply([&](T& p) { p.setInterpolate(enabled); });
+    }
+    Ret setImageVisible(bool visible)
+    {
+        return this->apply([&](T& p) { p.setImageVisible(visible); });
     }
     Ret setContourLevels(const QVector<double>& levels)
     {

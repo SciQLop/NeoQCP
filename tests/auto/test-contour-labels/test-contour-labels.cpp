@@ -270,3 +270,71 @@ void TestContourLabels::invalidStylesAndFormatAreRefused()
     QVERIFY(test_misuse::calls.size() >= 2);
     QVERIFY(map->contourLabelFormat() == before);
 }
+
+void TestContourLabels::colorMapOptionsCarryContours()
+{
+    const QVector<double> x { 0, 1, 2, 3, 4 };
+    const QVector<double> y { 0, 1, 2, 3, 4 };
+    QVector<double> z(x.size() * y.size());
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z[ki * y.size() + vi] = x[ki];
+    const auto map = mPlot->axisRect()->colorMap(
+        x, y, z, { .colorBar = false, .contours = { 1.0, 2.0, 3.0 } });
+    QVERIFY(map);
+    QCOMPARE(map->contourLevels(), (QVector<double> { 1.0, 2.0, 3.0 }));
+    QVERIFY(map->imageVisible());
+    settle(*mPlot, *map.get());
+    int lines = 0;
+    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+        if (std::get_if<qcp::PolylineDataCmd>(&command))
+            ++lines;
+    QCOMPARE(lines, 3);
+
+    const auto automatic = mPlot->axisRect()->colorMap(
+        x, y, z, { .colorBar = false, .contours = 4 });
+    QVERIFY(automatic);
+    settle(*mPlot, *automatic.get());
+    QCOMPARE(automatic->lastContourLevels().size(), 4);
+}
+
+void TestContourLabels::rectContourDrawsLinesWithoutColours()
+{
+    const QVector<double> x { 0, 1, 2, 3, 4 };
+    const QVector<double> y { 0, 1, 2, 3, 4 };
+    QVector<double> z(x.size() * y.size());
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z[ki * y.size() + vi] = x[ki];
+    const auto map = mPlot->axisRect()->contour(x, y, z, { 1.0, 2.0, 3.0 });
+    QVERIFY(map);
+    QVERIFY(!map->imageVisible());
+    QVERIFY(!map->colorScale());
+    QCOMPARE(map->contourLevels(), (QVector<double> { 1.0, 2.0, 3.0 }));
+    map->setContourPen(QPen(Qt::red, 2));
+    map->setContourStyles({ { .level = 2.0, .pen = QPen(Qt::blue, 3), .label = "two" } });
+    map->setContourLabelEnabled(true);
+    settle(*mPlot, *map.get());
+    QVERIFY(!mPlot->toPixmap().isNull());
+    int images = 0, lines = 0, texts = 0;
+    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    {
+        if (std::get_if<qcp::ImageCmd>(&command))
+            ++images;
+        else if (std::get_if<qcp::PolylineDataCmd>(&command))
+            ++lines;
+        else if (const auto* text = std::get_if<qcp::TextCmd>(&command))
+        {
+            ++texts;
+            QCOMPARE(text->text, QStringLiteral("two"));
+        }
+    }
+    QCOMPARE(images, 0);
+    QCOMPARE(lines, 3);
+    QCOMPARE(texts, 1);
+
+    const test_misuse::Scoped misuse;
+    const auto bad = mPlot->axisRect()->contour(x, y, z, std::vector<double> {});
+    QVERIFY(!bad);
+    QVERIFY(!test_misuse::calls.empty());
+}

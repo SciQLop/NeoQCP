@@ -2930,7 +2930,7 @@
         <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
              QCPColorMapOptions as keywords. The gradient is a QCPColorGradient object or a preset (gradientArgument).
              Empty input makes an empty map. The map is returned as a part. -->
-        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap*">
+        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), PyObject@contours@ = nullptr)" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
                 QCPColorMapOptions options;
                 QCPColorGradient gradient(QCPColorGradient::gpViridis);
@@ -2942,10 +2942,21 @@
                 if (%7)
                     options.dataRange = *%7;
                 options.name = %8;
+                if (!contoursArgument(%9, options.contours))
+                    return nullptr;
                 QCPColorMap* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- Contours of a grid without the colour map's picture or colour bar. -->
+        <add-function signature="contour(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@)" return-type="QCPColorMap*">
+            <inject-code class="target" position="beginning">
+                QCPColorMap* result = contourInPlace(*%CPPSELF, %1, %2, %3, %4);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
             </inject-code>
         </add-function>
         <!-- Hexagonal bins of scattered points, coloured by count or by the mean of values. -->

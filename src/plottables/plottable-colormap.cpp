@@ -327,6 +327,16 @@ void QCPColorMap::setInterpolate(bool enabled)
     changeResampling(mInterpolate, enabled, &QCPColorMap::interpolateChanged);
 }
 
+void QCPColorMap::setImageVisible(bool visible)
+{
+    if (mImageVisible == visible)
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mImageVisible = visible;
+    qcpEmit(this, mParentPlot, &QCPColorMap::imageVisibleChanged, mImageVisible);
+}
+
 //! A new setting shows now, not on the next pan. Without a source there is no job to run, and
 //! onDataChanged() would bump the pipeline's generation for nothing, leaving isBusy() stuck true.
 void QCPColorMap::resampleAgain()
@@ -530,24 +540,30 @@ void QCPColorMap::draw(QCPDrawContext& context) const
 void QCPColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
                                QCPColormapRenderer& renderer, QCPContourOverlay& contours) const
 {
-    const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
-    if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
-        renderer.updateMapImage(&grid, keyIsVertical);
-    const QImage& image = renderer.mapImage();
-    if (image.isNull())
-        return;
+    if (mImageVisible)
+    {
+        const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
+        if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
+            renderer.updateMapImage(&grid, keyIsVertical);
+        const QImage& image = renderer.mapImage();
+        if (!image.isNull())
+        {
+            const QCPRange keyRange = grid.keyRange();
+            const QCPRange valRange = grid.valueRange();
 
-    const QCPRange keyRange = grid.keyRange();
-    const QCPRange valRange = grid.valueRange();
-
-    // The grid carries its own data corners, so a pan moves the texture and a zoom stretches it:
-    // the picture on a linear and on a log value axis alike. A vertical key axis puts the key
-    // down the screen, so the transposed picture takes its corners with the key on y.
-    const QCP::Data leftTop = keyIsVertical ? QCP::Data { keyRange.upper, valRange.lower }
-                                            : QCP::Data { keyRange.lower, valRange.upper };
-    const QCP::Data rightBottom = keyIsVertical ? QCP::Data { keyRange.lower, valRange.upper }
-                                                : QCP::Data { keyRange.upper, valRange.lower };
-    context.image(leftTop, rightBottom, image, {}, false);
+            // The grid carries its own data corners, so a pan moves the texture and a zoom stretches
+            // it: the picture on a linear and on a log value axis alike. A vertical key axis puts
+            // the key down the screen, so the transposed picture takes its corners with the key on
+            // y.
+            const QCP::Data leftTop = keyIsVertical
+                ? QCP::Data { keyRange.upper, valRange.lower }
+                : QCP::Data { keyRange.lower, valRange.upper };
+            const QCP::Data rightBottom = keyIsVertical
+                ? QCP::Data { keyRange.lower, valRange.upper }
+                : QCP::Data { keyRange.upper, valRange.lower };
+            context.image(leftTop, rightBottom, image, {}, false);
+        }
+    }
     contours.update(&grid, context, dataScale(), keyAxisRaw(), valueAxisRaw());
 }
 

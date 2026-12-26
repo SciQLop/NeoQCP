@@ -483,6 +483,20 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         map->setDataRange(*options.dataRange);
     else
         map->rescaleDataRange(true);
+    if (options.contours.enabled)
+    {
+        if (!options.contours.levels.isEmpty())
+            map->setContourLevels(options.contours.levels);
+        else
+            map->setAutoContourLevels(qMax(1, options.contours.autoLevels));
+        if (options.contours.pen)
+            map->setContourPen(*options.contours.pen);
+        if (!options.contours.styles.isEmpty())
+            map->setContourStyles(options.contours.styles);
+        map->setContourLabelFormat(options.contours.labelFormat);
+        if (options.contours.labels)
+            map->setContourLabelEnabled(true);
+    }
     return map;
 }
 
@@ -520,6 +534,56 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
                         "the columns of z are one per x value", qcp::HandleFor<QCPColorMap> { });
     return colorMap(keys, values, flat, options);
+}
+
+/*!
+  Contours of the grid (\a x, \a y, \a z) at \a levels, without the colour map's picture or
+  colour bar.
+*/
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z, QCPNumberRange L>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 const L& levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> levelValues = qcp::toDoubles(levels);
+    QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
+    QCPColorMapOptions options;
+    options.colorBar = false;
+    options.contours = levelValues;
+    const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
+    if (map)
+        map->setImageVisible(false);
+    return map;
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z, QCPNumberRange L>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 const L& levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> levelValues = qcp::toDoubles(levels);
+    QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
+    QCPColorMapOptions options;
+    options.colorBar = false;
+    options.contours = levelValues;
+    const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
+    if (map)
+        map->setImageVisible(false);
+    return map;
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 std::initializer_list<double> levels)
+{
+    return contour(x, y, z, std::vector<double>(levels));
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 std::initializer_list<double> levels)
+{
+    return contour(x, y, z, std::vector<double>(levels));
 }
 
 /*!

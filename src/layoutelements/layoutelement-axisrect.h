@@ -33,6 +33,7 @@
 #include "../handle-fwd.h"
 #include "../items/connector.h"
 #include "../lineending.h"
+#include "../painting/contour-overlay.h"
 #include "../painting/draw-context.h"
 #include "../scatterstyle.h"
 #include "area.h"
@@ -213,6 +214,7 @@ struct QCPColorMapOptions
     bool colorBar = true;
     std::optional<QCPRange> dataRange = std::nullopt;
     QString name = { };
+    QCPContourOptions contours = { };
 };
 
 /*!
@@ -545,6 +547,18 @@ public:
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
     QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
                                             const QCPBubbleOptions& options);
+    // Contours of a grid (x, y, z) at \a levels without the colour map's colours or colour bar.
+    // Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z, QCPNumberRange L>
+    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z, const L& levels);
+    template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z, QCPNumberRange L>
+    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z, const L& levels);
+    template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
+    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z,
+                                              std::initializer_list<double> levels);
+    template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
+    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z,
+                                              std::initializer_list<double> levels);
     // Hexagonal bins of scattered (x, y) samples, coloured by count or by the mean of
     // options.values. Defined in axisrect-shortcuts.h; the options struct is in
     // plottable-hexbin.h.

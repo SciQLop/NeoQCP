@@ -344,6 +344,10 @@ DOC_SNIPPET(gallery_contours, 640, 500)
     auto map = customPlot->add<QCPColorMap>().setData(std::move(x), std::move(y), std::move(potential));
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
+    map->setContourStyles({ { .level = 0.0, .pen = QPen(QColor(255, 255, 255, 220), 2),
+                              .label = QStringLiteral("zero") } });
+    map->setContourLabelFormat({ .format = 'f', .precision = 1 });
+    map->setContourLabelEnabled(true);
 
     auto ax = customPlot->axisRect();
     ax->colorScale().setLabel("potential");   // the bar in the rect's margin

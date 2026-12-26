@@ -36,6 +36,9 @@ source through an inverse polar transform, with transparent NaN cells, wrapping 
 images built off the GUI thread and exports at their own resolution; polar area colorMap() makes one
 in a call, and the polar area owns the colour scale in its right margin.
 
+Contour shortcuts. QCPColorMap shortcut options take `.contours` (levels, a count of automatic levels,
+or true), and rect->contour(x, y, z, levels) draws contours without the colour map's colours.
+
 Contour styles and text labels. QCPColorMap and QCPHistogram2D contours take a per-level pen and
 label text through setContourStyles() and a number format through setContourLabelFormat(); labels
 are text commands on the longest straight part of each contour piece, never upside down, and the
