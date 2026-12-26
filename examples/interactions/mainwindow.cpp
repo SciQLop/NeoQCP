@@ -67,7 +67,7 @@ MainWindow::MainWindow(QWidget *parent) :
   });
   
   // connect slot that shows a message in the status bar when a graph is clicked:
-  connect(ui->customPlot, SIGNAL(plottableClick(QCPPlottable*,int,QMouseEvent*)), this, SLOT(graphClicked(QCPPlottable*,int)));
+  connect(ui->customPlot, SIGNAL(plottableClick(QCPPlottable*,qsizetype,QMouseEvent*)), this, SLOT(graphClicked(QCPPlottable*,qsizetype)));
   
   // setup policy and connect slot for context menu popup:
   ui->customPlot->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -256,7 +256,7 @@ void MainWindow::contextMenuRequest(QPoint pos)
 }
 
 
-void MainWindow::graphClicked(QCPPlottable *plottable, int dataIndex)
+void MainWindow::graphClicked(QCPPlottable *plottable, qsizetype dataIndex)
 {
   // since we know we only have QCPGraphs in the plot, we can immediately access interface1D()
   // usually it's better to first check whether interface1D() returns non-zero, and only then use it.

@@ -509,7 +509,7 @@ QCPDataSelection QCPFinancial::selectTestRect(const QRectF& rect, bool onlySelec
 
     const Rows rows = currentRows();
     const QCPDataRange visible = visibleRows(rows);
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
         if (rect.intersects(selectionHitBox(rows[i])))
             result.addDataRange(QCPDataRange(i, i + 1), false);
     result.simplify();
@@ -537,7 +537,7 @@ double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
     {
         const Rows rows = currentRows();
         const QCPDataRange visible = visibleRows(rows);
-        int closest = int(rows.size());
+        qsizetype closest = rows.size();
         // perform select test according to configured style:
         double result = -1;
         switch (mChartStyle)
@@ -902,16 +902,16 @@ double QCPFinancial::getPixelWidth(double key, double keyPixel) const
   representation of the plottable, and \a closest will be the respective row.
 */
 double QCPFinancial::ohlcSelectTest(const QPointF& pos, const Rows& rows,
-                                    const QCPDataRange& visible, int& closest) const
+                                    const QCPDataRange& visible, qsizetype& closest) const
 {
-    closest = int(rows.size());
+    closest = rows.size();
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
     if (!keyAxis || !valueAxis)
         return -1;
 
     double minDistSqr = (std::numeric_limits<double>::max)();
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         const QCPFinancialData candle = rows[i];
         const double backboneDistSqr = QCPVector2D(pos).distanceSquaredToLine(
@@ -935,9 +935,9 @@ double QCPFinancial::ohlcSelectTest(const QPointF& pos, const Rows& rows,
   representation of the plottable, and \a closest will be the respective row.
 */
 double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
-                                           const QCPDataRange& visible, int& closest) const
+                                           const QCPDataRange& visible, qsizetype& closest) const
 {
-    closest = int(rows.size());
+    closest = rows.size();
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
     if (!keyAxis || !valueAxis)
@@ -963,7 +963,7 @@ double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
     };
 
     double minDistSqr = (std::numeric_limits<double>::max)();
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         const double currentDistSqr = distSqr(rows[i]);
         if (currentDistSqr < minDistSqr)
@@ -985,8 +985,8 @@ QCPDataRange QCPFinancial::visibleRows(const Rows& rows) const
     if (!keyAxisRaw())
         return {};
     const QCPRange keys = keyAxisRaw()->range();
-    return { int(rows.findBegin(keys.lower - mWidth * 0.5).index()),
-             int(rows.findEnd(keys.upper + mWidth * 0.5).index()) };
+    return { rows.findBegin(keys.lower - mWidth * 0.5).index(),
+             rows.findEnd(keys.upper + mWidth * 0.5).index() };
 }
 
 /*!  \internal

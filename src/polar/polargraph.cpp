@@ -467,7 +467,7 @@ double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVaria
 
     if (details)
     {
-        int nearest = -1;
+        qsizetype nearest = -1;
         double nearestDistance = 0;
         const Rows rows = currentRows();
         const auto [begin, end] = window(rows);
@@ -484,7 +484,7 @@ double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVaria
                 = std::hypot(pixel.x - pos.x(), pixel.y - pos.y());
             if (nearest < 0 || pointDistance < nearestDistance)
             {
-                nearest = static_cast<int>(it.index());
+                nearest = it.index();
                 nearestDistance = pointDistance;
             }
         }
@@ -564,7 +564,7 @@ QCPDataSelection QCPPolarGraph::selectTestRect(const QRectF& rect, bool onlySele
     const QCPTransform frame = system()->transform();
     const Rows rows = currentRows();
     const auto [begin, end] = window(rows);
-    int segmentBegin = -1;
+    qsizetype segmentBegin = -1;
     for (auto it = begin; it != end; ++it)
     {
         const QCPGraphData data = *it;
@@ -573,15 +573,15 @@ QCPDataSelection QCPPolarGraph::selectTestRect(const QRectF& rect, bool onlySele
         const bool inside = std::isfinite(pixel.x) && std::isfinite(pixel.y) && fraction >= 0.0
             && fraction <= 1.0 && rect.contains(QPointF(pixel.x, pixel.y));
         if (inside && segmentBegin < 0)
-            segmentBegin = static_cast<int>(it.index());
+            segmentBegin = it.index();
         else if (!inside && segmentBegin >= 0)
         {
-            result.addDataRange(QCPDataRange(segmentBegin, static_cast<int>(it.index())), false);
+            result.addDataRange(QCPDataRange(segmentBegin, it.index()), false);
             segmentBegin = -1;
         }
     }
     if (segmentBegin >= 0)
-        result.addDataRange(QCPDataRange(segmentBegin, static_cast<int>(end.index())), false);
+        result.addDataRange(QCPDataRange(segmentBegin, end.index()), false);
     return result;
 }
 
@@ -691,7 +691,7 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
         }
         // Only a decorated selection varies the runs: the selection is not asked at all otherwise,
         // which keeps a plain graph's re-record as cheap as it was.
-        const int index = static_cast<int>(it.index());
+        const qsizetype index = it.index();
         const bool selected
             = hasSelection && mSelection.contains(QCPDataSelection(QCPDataRange(index, index + 1)));
         const bool isBeyond = drawnFraction(frame, data.value) > 1.0;

@@ -10,6 +10,10 @@ Names and enum classes. QCPGraphComponent is QCPLineComponent, the test suites a
 TestMultiColumnSource, and NeoQCP's added enums are enum class with plain value names (QCPIntervals::Style::Wave).
 Breaking: see "Renamed types and enum classes" in docs/migrating.md.
 
+Rows are counted in qsizetype. QCPDataRange, QCPDataSelection, click signals and hit details take
+row indices as qsizetype, so selections and clicks work past INT_MAX rows; the limit left docs/limits.md.
+Breaking: see "Rows are qsizetype" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

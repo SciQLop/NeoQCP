@@ -578,8 +578,8 @@ QVector<int> QCPIntervals::selectedRows() const
 {
     QVector<int> rows;
     for (const QCPDataRange& range : mSelection.dataRanges())
-        for (int row = range.begin(); row < range.end(); ++row)
-            rows.append(row);
+        for (qsizetype row = range.begin(); row < range.end(); ++row)
+            rows.append(static_cast<int>(row));
     return rows;
 }
 

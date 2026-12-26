@@ -1949,8 +1949,6 @@ double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
 {
     if ((onlySelectable && mSelectable == QCP::stNone) || !mDataSource || mDataSource->empty())
         return -1;
-    if (mDataSource->size() > INT_MAX)
-        return -1;
     const bool beyond = mParentPlot
         && mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect);
     if (drawsInDataSpace())
@@ -1974,12 +1972,12 @@ double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
 namespace
 {
 //! The runs of rows in [begin, end) that \a inside keeps. A run ends at the first row it drops.
-template <std::invocable<int> Inside>
-QCPDataSelection collectRuns(int begin, int end, Inside inside)
+template <std::invocable<qsizetype> Inside>
+QCPDataSelection collectRuns(qsizetype begin, qsizetype end, Inside inside)
 {
     QCPDataSelection runs;
-    int segmentBegin = -1;
-    for (int i = begin; i < end; ++i)
+    qsizetype segmentBegin = -1;
+    for (qsizetype i = begin; i < end; ++i)
     {
         const bool kept = inside(i);
         if (segmentBegin == -1)
@@ -2006,10 +2004,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     mLastRectSelections.clear();
     if ((onlySelectable && mSelectable == QCP::stNone) || !mDataSource || mDataSource->empty())
         return unionResult;
-    const auto rows = qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO);
-    if (!rows)
-        return unionResult;
-    const int count = *rows;
+    const qsizetype count = mDataSource->size();
 
     if (drawsInDataSpace())
     {
@@ -2029,7 +2024,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
         keys.reserve(total);
         values.reserve(total);
         for (int c : shown)
-            for (int i = 0; i < count; ++i)
+            for (qsizetype i = 0; i < count; ++i)
             {
                 keys.push_back(mDataSource->keyAt(i));
                 values.push_back(mDataSource->valueAt(c, i));
@@ -2041,7 +2036,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
         {
             const int c = shown[k];
             const std::size_t offset = k * std::size_t(count);
-            const QCPDataSelection colSel = collectRuns(0, count, [&](int i) {
+            const QCPDataSelection colSel = collectRuns(0, count, [&](qsizetype i) {
                 const QPointF& pixel = pixels[offset + std::size_t(i)];
                 return std::isfinite(pixel.x()) && std::isfinite(pixel.y()) && rect.contains(pixel);
             });
@@ -2064,12 +2059,8 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     QCPRange keyRange(key1, key2);
     QCPRange valueRange(value1, value2);
 
-    const qsizetype beginRaw = mDataSource->findBegin(keyRange.lower, false);
-    const qsizetype endRaw = mDataSource->findEnd(keyRange.upper, false);
-    const auto begin = qcp::checkedInt(beginRaw, Q_FUNC_INFO);
-    const auto end = qcp::checkedInt(endRaw, Q_FUNC_INFO);
-    if (!begin || !end)
-        return unionResult;
+    const qsizetype begin = mDataSource->findBegin(keyRange.lower, false);
+    const qsizetype end = mDataSource->findEnd(keyRange.upper, false);
 
     mLastRectSelections.resize(mComponents.size());
     // mComponents may be sized for a wider pending source than the one
@@ -2077,7 +2068,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     const int nc = qMin(mComponents.size(), mDataSource->columnCount());
     for (int c = 0; c < nc; ++c) {
         if (!mComponents[c].visible) continue;
-        const QCPDataSelection colSel = collectRuns(*begin, *end, [&](int i) {
+        const QCPDataSelection colSel = collectRuns(begin, end, [&](qsizetype i) {
             return keyRange.contains(mDataSource->keyAt(i))
                 && valueRange.contains(mDataSource->valueAt(c, i));
         });
@@ -2105,12 +2096,9 @@ QVector<QCPDataSelection> QCPGraph::componentHits(const QVariant& details) const
     }
     const QVariantMap map = details.toMap();
     const int component = map.value(QStringLiteral("componentIndex"), -1).toInt();
-    const auto row
-        = qcp::checkedInt(map.value(QStringLiteral("dataIndex"), -1).toLongLong(), Q_FUNC_INFO);
-    const auto rowEnd = row ? qcp::checkedInt(static_cast<qsizetype>(*row) + 1, Q_FUNC_INFO)
-                            : std::nullopt;
-    if (component >= 0 && component < hits.size() && row && rowEnd && *row >= 0)
-        hits[component] = QCPDataSelection(QCPDataRange(*row, *rowEnd));
+    const qsizetype row = map.value(QStringLiteral("dataIndex"), -1).toLongLong();
+    if (component >= 0 && component < hits.size() && row >= 0)
+        hits[component] = QCPDataSelection(QCPDataRange(row, row + 1));
     else // a part-only hit names no row: it selects the whole plottable, as selectTest said
         hits.fill(qcp::hitSelection(details));
     return hits;
@@ -2219,8 +2207,6 @@ std::optional<double> QCPGraph::hitTest(QCP::Pixels at, QVariant* details) const
 {
     if (!mDataSource || mDataSource->empty())
         return std::nullopt;
-    if (mDataSource->size() > INT_MAX)
-        return std::nullopt;
     if (!drawsInDataSpace() && (!keyAxisRaw() || !valueAxisRaw()))
         return std::nullopt;
     return nearestDataPoint(QPointF(at.x, at.y), details);
@@ -2251,7 +2237,7 @@ void setHitDetails(QVariant* details, const NearestHit& hit, const QCPDataSource
         return;
     QVariantMap map;
     map["componentIndex"] = hit.component;
-    map["dataIndex"] = hit.index;
+    map["dataIndex"] = qlonglong(hit.index);
     map["key"] = source.keyAt(hit.index);
     map["value"] = source.valueAt(hit.component, hit.index);
     details->setValue(map);
@@ -2722,12 +2708,12 @@ namespace
 // The selection is simplified (sorted, disjoint): a binary search finds the one range that can
 // hold a row or a key, so a selection of many ranges costs log(ranges) per vertex.
 template <typename Reaches>
-int firstRangeReaching(const QCPDataSelection& selection, const Reaches& reaches)
+qsizetype firstRangeReaching(const QCPDataSelection& selection, const Reaches& reaches)
 {
-    int lo = 0, hi = selection.dataRangeCount();
+    qsizetype lo = 0, hi = selection.dataRangeCount();
     while (lo < hi)
     {
-        const int mid = lo + (hi - lo) / 2;
+        const qsizetype mid = lo + (hi - lo) / 2;
         if (reaches(selection.dataRange(mid)))
             hi = mid;
         else
@@ -2841,8 +2827,8 @@ std::vector<qcp::algo::IndexRange> piecesIn(const QCPDataSelection& selection, q
 {
     std::vector<qcp::algo::IndexRange> pieces;
     auto cut = cuts.begin();
-    const int first = firstRangeReaching(selection, [&](const QCPDataRange& r) { return r.end() > shown.begin; });
-    for (int i = first; i < selection.dataRangeCount() && selection.dataRange(i).begin() < shown.end; ++i)
+    const qsizetype first = firstRangeReaching(selection, [&](const QCPDataRange& r) { return r.end() > shown.begin; });
+    for (qsizetype i = first; i < selection.dataRangeCount() && selection.dataRange(i).begin() < shown.end; ++i)
     {
         qsizetype begin = std::max<qsizetype>(selection.dataRange(i).begin(), shown.begin);
         const qsizetype end = std::min<qsizetype>(selection.dataRange(i).end(), shown.end);
@@ -3304,7 +3290,7 @@ bool QCPGraph::rowIsSelected(int column, const QCPDataSource& ds, qsizetype row)
         return true;
     if (mDataSource && &ds == mDataSource.get())
     {
-        const int i = firstRangeReaching(selection,
+        const qsizetype i = firstRangeReaching(selection,
                                          [row](const QCPDataRange& r) { return r.end() > row; });
         return i < selection.dataRangeCount() && selection.dataRange(i).begin() <= row;
     }
@@ -3321,9 +3307,9 @@ bool QCPGraph::keyIsSelected(int column, double key) const
     const qsizetype size = mDataSource->size();
     const auto keyAtRow = [&](qsizetype r)
     { return mDataSource->keyAt(std::clamp(r, qsizetype{0}, size - 1)); };
-    const int i = firstRangeReaching(
+    const qsizetype i = firstRangeReaching(
         selection, [&](const QCPDataRange& r) { return r.end() > 0 && keyAtRow(r.end() - 1) >= key; });
-    for (int k = i; k < selection.dataRangeCount(); ++k)
+    for (qsizetype k = i; k < selection.dataRangeCount(); ++k)
     {
         const QCPDataRange range = selection.dataRange(k);
         const qsizetype begin = std::clamp<qsizetype>(range.begin(), 0, size);

@@ -442,7 +442,7 @@ void TestSignalDelivery::nestedEventDeliversWhenItReturns()
     int clicks = 0;
     QPoint clickedAt;
     connect(plot.get(), &QCustomPlot::plottableClick, plot.get(),
-            [&](QCPPlottable*, int, QMouseEvent* event) {
+            [&](QCPPlottable*, qsizetype, QMouseEvent* event) {
                 ++clicks;
                 clickedAt = event->pos();
             });

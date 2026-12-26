@@ -606,9 +606,9 @@ public:
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
     [[nodiscard]] qcp::HandleFor<PlottableType>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
     [[nodiscard]] qcp::HandleFor<QCPPlottable>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
     [[nodiscard]] bool hasPlottable(const QCPHandle<QCPPlottable>& plottable) const;
 
     // Creates a T the plot owns and returns its fluent handle (qcp::HandleFor<T>). What args mean
@@ -774,8 +774,8 @@ signals:
     void multiSelectModifierChanged(Qt::KeyboardModifier multiSelectModifier);
     void themeChanged();
 
-    void plottableClick(QCPPlottable* plottable, int dataIndex, QMouseEvent* event);
-    void plottableDoubleClick(QCPPlottable* plottable, int dataIndex, QMouseEvent* event);
+    void plottableClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
+    void plottableDoubleClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
     void itemClick(QCPItem* item, QMouseEvent* event);
     void itemDoubleClick(QCPItem* item, QMouseEvent* event);
     void axisClick(QCPAxis* axis, QCPAxis::SelectablePart part, QMouseEvent* event);
@@ -1058,7 +1058,7 @@ protected:
     // The signal each kind of clicked object reports, for a single click or for a double click.
     struct ClickSignals
     {
-        void (QCustomPlot::*plottable)(QCPPlottable*, int, QMouseEvent*);
+        void (QCustomPlot::*plottable)(QCPPlottable*, qsizetype, QMouseEvent*);
         void (QCustomPlot::*axis)(QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*);
         void (QCustomPlot::*item)(QCPItem*, QMouseEvent*);
         void (QCustomPlot::*legend)(QCPLegend*, QCPLegendItem*, QMouseEvent*);
@@ -1468,7 +1468,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 */
 template <class PlottableType>
 qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
-                                                       int* dataIndex) const
+                                                       qsizetype* dataIndex) const
 {
     PlottableType* resultPlottable = nullptr;
     QVariant resultDetails;

@@ -203,7 +203,7 @@ const SignalPointerTypes signalPointerTypes;
   the parent widget (once Qt::WA_NoMousePropagation, which QCustomPlot sets, is cleared).
 */
 
-/*! \fn void QCustomPlot::plottableClick(QCPPlottable *plottable, int dataIndex, QMouseEvent
+/*! \fn void QCustomPlot::plottableClick(QCPPlottable *plottable, qsizetype dataIndex, QMouseEvent
   *event)
 
   This signal is emitted when a plottable is clicked.
@@ -215,7 +215,7 @@ const SignalPointerTypes signalPointerTypes;
   \see plottableDoubleClick
 */
 
-/*! \fn void QCustomPlot::plottableDoubleClick(QCPPlottable *plottable, int dataIndex,
+/*! \fn void QCustomPlot::plottableDoubleClick(QCPPlottable *plottable, qsizetype dataIndex,
   QMouseEvent *event)
 
   This signal is emitted when a plottable is double clicked.
@@ -2518,7 +2518,7 @@ QList<QCPPlottableOps<QCPPlottable>> QCustomPlot::selectedPlottables() const
   \see plottableAt<PlottableType>(), itemAt, layoutElementAt
 */
 qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
-                                                         bool onlySelectable, int* dataIndex) const
+                                                         bool onlySelectable, qsizetype* dataIndex) const
 {
     return plottableAt<QCPPlottable>(pos, onlySelectable, dataIndex);
 }
@@ -4893,7 +4893,7 @@ void QCustomPlot::releaseAsClick(QMouseEvent* event)
 
 namespace
 {
-int clickedDataIndex(const QVariant& details) { return qcp::hitDataIndex(details).value_or(0); }
+qsizetype clickedDataIndex(const QVariant& details) { return qcp::hitDataIndex(details).value_or(0); }
 } // namespace
 
 // Each is delivered only while the clicked object lives.
@@ -5567,7 +5567,7 @@ void QCustomPlot::legendRemoved(QCPLegend* legend)
 void QCustomPlot::processRectSelection(QRect rect, QMouseEvent* event)
 {
     using SelectionCandidate = QPair<QPointer<QCPPlottable>, QCPDataSelection>;
-    using SelectionCandidates = QMultiMap<int, SelectionCandidate>; // map key is number of selected data points, so we have selections sorted by size
+    using SelectionCandidates = QMultiMap<qsizetype, SelectionCandidate>; // map key is number of selected data points, so we have selections sorted by size
 
     const QPointer<QCustomPlot> alive(this); // a (de)selection slot may delete the plot
     bool selectionStateChanged = false;

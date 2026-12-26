@@ -238,7 +238,7 @@ protected:
     void detachDataPlottable();
     void getErrorBarLines(qsizetype index, QVector<QLineF>& backbones, QVector<QLineF>& whiskers) const;
     [[nodiscard]] QCPDataRange visibleBars() const;
-    [[nodiscard]] double pointDistance(const QPointF& pixelPoint, int& closestBar) const;
+    [[nodiscard]] double pointDistance(const QPointF& pixelPoint, qsizetype& closestBar) const;
     // helpers:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
                          QList<QCPDataRange>& unselectedSegments) const;

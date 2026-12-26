@@ -178,7 +178,7 @@ public:
     {
         const auto row = [this](qsizetype i) { return std::clamp(i, qsizetype{0}, mSize); };
         const QCPDataRange within
-            = QCPDataRange(int(begin.index()), int(end.index())).bounded(range.bounded(QCPDataRange(0, int(mSize))));
+            = QCPDataRange(begin.index(), end.index()).bounded(range.bounded(QCPDataRange(0, mSize)));
         begin = { this, row(within.begin()) };
         end = { this, row(within.end()) };
     }

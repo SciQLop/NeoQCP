@@ -919,7 +919,7 @@ QCPDataSelection QCPBars::selectTestRect(const QRectF& rect, bool onlySelectable
 
     const Rows rows = currentRows();
     const QCPDataRange visible = visibleRows(rows);
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         const QCPBarsData bar = rows[i];
         if (rect.intersects(getBarRect(bar.key, bar.value)))
@@ -946,7 +946,7 @@ std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
     const QPointF pos(at.x, at.y);
     const Rows rows = currentRows();
     const QCPDataRange visible = visibleRows(rows);
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         const QCPBarsData bar = rows[i];
         if (getBarRect(bar.key, bar.value).contains(pos))
@@ -1111,7 +1111,7 @@ void QCPBars::recordSegments(QCPDrawContext& context, const QList<QCPDataRange>&
     const QBrush brush = selected && mSelectionDecorator ? mSelectionDecorator->brush() : mBrush;
     const Rows rows = currentRows();
     for (const QCPDataRange& segment : segments)
-        for (int i = segment.begin(); i < segment.end(); ++i)
+        for (qsizetype i = segment.begin(); i < segment.end(); ++i)
         {
             const QCPBarsData bar = rows[i];
             recordBar(context, bar.key, bar.value, pen, brush);
@@ -1204,14 +1204,14 @@ QCPDataRange QCPBars::visibleRows(const Rows& rows) const
 
     const QCPAxis* const keyAxis = keyAxisRaw();
     const QCPRange range = keyAxis->range();
-    int begin = int(rows.findBegin(range.lower).index());
-    int end = int(rows.findEnd(range.upper).index());
+    qsizetype begin = rows.findBegin(range.lower).index();
+    qsizetype end = rows.findEnd(range.upper).index();
     // Progress along the key axis: pixels that grow with the key, whichever way the axis runs.
     const int sign = keyAxis->pixelOrientation();
     const bool horizontal = keyAxis->orientation() == Qt::Horizontal;
     // The edge of a bar that faces the visible range: the furthest one below the range, the
     // nearest one above it.
-    const auto nearEdge = [&](int row, bool fromUpperBound)
+    const auto nearEdge = [&](qsizetype row, bool fromUpperBound)
     {
         const QCPBarsData data = rows[row];
         const QRectF bar = getBarRect(data.key, data.value);

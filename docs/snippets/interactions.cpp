@@ -252,7 +252,7 @@ DOC_CODE(interactions_signals)
                      { qDebug() << "x now spans" << range.lower << range.upper; });
 
     QObject::connect(customPlot, &QCustomPlot::plottableClick,
-                     [](QCPPlottable* plottable, int dataIndex, QMouseEvent*)
+                     [](QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent*)
                      { qDebug() << plottable->name() << "clicked at point" << dataIndex; });
 
     QObject::connect(customPlot, &QCustomPlot::selectionChangedByUser,

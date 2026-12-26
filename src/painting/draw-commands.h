@@ -533,7 +533,7 @@ struct QCP_LIB_DECL QCPDrawList
     struct Tag
     {
         int firstCommand = 0;
-        int dataIndex = -1;
+        qsizetype dataIndex = -1;
         int part = -1;
     };
 
@@ -599,7 +599,7 @@ struct QCP_LIB_DECL QCPDrawList
     quint64 id = qcpNextDrawListId(); //!< unique: with a command's index it is a cache key
     //! The tag the next recorded command carries: what \ref QCPDrawContext::setDataIndex and
     //! \ref QCPDrawContext::setPart set, and what recording() turns into a run.
-    int nextDataIndex = -1;
+    qsizetype nextDataIndex = -1;
     int nextPart = -1;
 
     //! The tag the command at \a commandIndex carries, or null when it carries none: the run that

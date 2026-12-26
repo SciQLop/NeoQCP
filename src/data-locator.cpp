@@ -63,7 +63,7 @@ bool QCPDataLocator::locateCurve(const QPointF& pixelPos)
     if (sel.dataRangeCount() == 0)
         return false;
 
-    int index = sel.dataRange(0).begin();
+    const qsizetype index = sel.dataRange(0).begin();
     const QCPCurveData point = curve->at(index);
     mKey = point.key;
     mValue = point.value;
@@ -135,7 +135,7 @@ bool QCPDataLocator::locateGraph(const QPointF& pixelPos)
     // the index refers to resampled (L2) data rather than the source.
     mKey = map["key"].toDouble();
     mValue = map["value"].toDouble();
-    mDataIndex = map["dataIndex"].toInt();
+    mDataIndex = map["dataIndex"].toLongLong();
     mHitPlottable = mPlottable;
     mValid = true;
     return true;

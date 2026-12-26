@@ -4233,33 +4233,84 @@ void TestGraph::selectTestRectPerComponent()
     QVERIFY(mg->componentSelection(1).isEmpty());
 }
 
-void TestGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
+namespace
 {
-    using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
-    std::vector<Iota> columns;
-    columns.emplace_back(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
-    auto source = std::make_shared<QCPSoADataSource<Iota, Iota>>(
-        std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10), std::move(columns),
-        qcp::unowned);
-    QCPGraph graph;
-    graph.setDataSource(source);
-    QCOMPARE(graph.dataCount(), qsizetype{ INT_MAX } + 10);
+//! A source larger than INT_MAX that computes every row on demand, with a constant value.
+class LargeSource final : public QCPDataSource
+{
+public:
+    static constexpr qsizetype kRows = qsizetype{ INT_MAX } + 1000;
+    static constexpr double kValue = 5.0;
 
+    [[nodiscard]] int columnCount() const override { return 1; }
+    [[nodiscard]] qsizetype size() const override { return kRows; }
+    [[nodiscard]] double keyAt(qsizetype i) const override { return double(i); }
+    [[nodiscard]] double valueAt(int, qsizetype) const override { return kValue; }
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain) const override
     {
-        test_misuse::Scoped scoped;
-        const QCPDataSelection all = graph.selectTestRect(QRectF(-10, -10, 20, 20), false);
-        QVERIFY(all.isEmpty());
-        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        found = true;
+        return QCPRange(0.0, double(kRows - 1));
     }
+    [[nodiscard]] QCPRange valueRange(int, bool& found, QCP::SignDomain,
+                                      const QCPRange&) const override
     {
-        test_misuse::Scoped scoped;
-        QVariant details;
-        QCOMPARE(graph.selectTest(QPointF(0, 0), false, &details), -1.0);
-        QCOMPARE(test_misuse::calls.size(), size_t(0));
-        QVERIFY(!details.isValid());
-        QVERIFY(!graph.hitTest(QCP::Pixels{0.0, 0.0}, nullptr).has_value());
-        QCOMPARE(test_misuse::calls.size(), size_t(0));
+        found = true;
+        return QCPRange(kValue, kValue);
     }
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool) const override
+    {
+        return qsizetype(std::clamp(std::ceil(sortKey), 0.0, double(kRows)));
+    }
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool) const override
+    {
+        return qsizetype(std::clamp(std::floor(sortKey) + 1.0, 0.0, double(kRows)));
+    }
+};
+} // namespace
+
+void TestGraph::aSourceLargerThanIntMaxSelectsAndHitsRows()
+{
+    const qsizetype target = qsizetype{ INT_MAX } + 5;
+    auto source = std::make_shared<LargeSource>();
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->pipeline().deferJobs(); // the resampler summary would read every row; selection does not
+    graph->setDataSource(source);
+    QCOMPARE(graph->dataCount(), LargeSource::kRows);
+
+    // The view holds a handful of rows around the target; no path may walk the whole source.
+    mPlot->xAxis->setRange(double(target) - 2, double(target) + 2);
+    mPlot->yAxis->setRange(LargeSource::kValue - 1, LargeSource::kValue + 1);
+    graph->setSelectable(QCP::stDataRange);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const QCPDataRange rows(target - 2, target + 2);
+    const QCPDataSelection selection(rows);
+    QCOMPARE(selection.dataPointCount(), qsizetype(4));
+    QVERIFY(selection.contains(target));
+    graph->setSelection(selection);
+    QCOMPARE(graph->selection().dataRangeCount(), 1);
+    QCOMPARE(graph->selection().dataRange(0), rows);
+
+    const QPointF pixel = graph->coordsToPixels(double(target), LargeSource::kValue);
+    const QRectF band(pixel - QPointF(2, 2), QSizeF(4, 4));
+    const QCPDataSelection bandSelection = graph->selectTestRect(band, false);
+    QVERIFY(!bandSelection.isEmpty());
+    QVERIFY(bandSelection.contains(target));
+
+    QVariant details;
+    QVERIFY(graph->selectTest(pixel, false, &details) >= 0.0);
+    const auto hit = qcp::hitDataIndex(details);
+    QVERIFY(hit.has_value());
+    QCOMPARE(*hit, target);
+    const QVariant stored = details.toMap().value(QStringLiteral("dataIndex"));
+    QCOMPARE(stored.typeId(), int(QMetaType::LongLong));
+    QCOMPARE(stored.toLongLong(), qlonglong(target));
+
+    qsizetype clicked = -1;
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot,
+            [&clicked](QCPPlottable*, qsizetype index, QMouseEvent*) { clicked = index; });
+    QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
+    QCOMPARE(clicked, target);
 }
 
 void TestGraph::selectEventRectSelection()

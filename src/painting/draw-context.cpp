@@ -349,7 +349,7 @@ bool appendShape(QCPDrawList& list, const QPointF& a, const QPointF& b, const QP
     // A batch carries one datum and one part for all its boxes, so a tag change starts a command of
     // its own: without this, a scatter recording its rows would keep only the first row's identity.
     const QCPDrawList::Tag* previousTag = list.tagAt(int(list.commands.size()) - 1);
-    const int previousDataIndex = previousTag ? previousTag->dataIndex : -1;
+    const qsizetype previousDataIndex = previousTag ? previousTag->dataIndex : -1;
     const int previousPart = previousTag ? previousTag->part : -1;
     if (previousDataIndex != list.nextDataIndex || previousPart != list.nextPart)
         return false;
@@ -536,7 +536,7 @@ QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
 
 QCPDrawContext::~QCPDrawContext() = default;
 
-void QCPDrawContext::setDataIndex(int index)
+void QCPDrawContext::setDataIndex(qsizetype index)
 {
     mList->nextDataIndex = index;
 }

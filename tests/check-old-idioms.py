@@ -69,6 +69,9 @@ PATTERNS = (
     r"\bQCPOverlay::(?:Info|Warning|Error|Compact|FitContent|FullWidget|Top|Bottom|Left|Right)\b",
     r"\bQCPPipelineScheduler::(?:Fast|Heavy)\b",
     r"\bQCPItemCreationState::(?:Idle|Drawing)\b",
+    # Row indices are qsizetype: the old int spellings in click slots and signal names.
+    r"\bplottableClick\s*\(\s*QCPPlottable\s*\*\s*,\s*int\b",
+    r"\(\s*QCPPlottable\s*\*\s*,\s*int\s+\w+\s*,\s*QMouseEvent\s*\*",
     # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
     # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
     # The argument of the named call, not a later .get() in a chain: at most one paren level.
@@ -174,6 +177,10 @@ SELF_TEST = (
     ("ov->showMessage(\"x\", QCPOverlay::Info);", True),
     ("scheduler.submit(QCPPipelineScheduler::Priority::Heavy, work);", False),
     ("scheduler.submit(QCPPipelineScheduler::Heavy, work);", True),
+    ("connect(plot, SIGNAL(plottableClick(QCPPlottable*,qsizetype,QMouseEvent*)), plot, slot);", False),
+    ("connect(plot, SIGNAL(plottableClick(QCPPlottable*,int,QMouseEvent*)), plot, slot);", True),
+    ("connect(plot, &QCustomPlot::plottableClick, [](QCPPlottable*, qsizetype row, QMouseEvent*) {});", False),
+    ("connect(plot, &QCustomPlot::plottableClick, [](QCPPlottable*, int row, QMouseEvent*) {});", True),
 )
 
 # How many statements the joiner must find in a text: a parenthesis inside a literal or a comment

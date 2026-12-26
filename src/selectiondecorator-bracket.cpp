@@ -278,7 +278,7 @@ bool QCPSelectionDecoratorBracket::recordDecoration(QCPDrawContext& context,
     // any other baked pixel does.
     context.noteTransformDependency();
     const int openDirection = this->openDirection();
-    const auto recordBracket = [&](int dataIndex, int direction)
+    const auto recordBracket = [&](qsizetype dataIndex, int direction)
     {
         const QPointF at = getPixelCoordinates(mPlottable->doInterface1D(), dataIndex);
         QTransform placement;

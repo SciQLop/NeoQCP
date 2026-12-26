@@ -232,7 +232,7 @@ private:
 
 /* start documentation of pure virtual functions */
 
-/*! \fn virtual int QCPPlottableInterface1D::dataCount() const = 0;
+/*! \fn virtual qsizetype QCPPlottableInterface1D::dataCount() const = 0;
 
   Returns the number of data points of the plottable.
 */
@@ -252,7 +252,7 @@ private:
   normalized. Use <tt>QRect::normalized()</tt> when passing a rect which might not be normalized.
 */
 
-/*! \fn virtual double QCPPlottableInterface1D::dataMainKey(int index) const = 0
+/*! \fn virtual double QCPPlottableInterface1D::dataMainKey(qsizetype index) const = 0
 
   Returns the main key of the data point at the given \a index.
 
@@ -260,7 +260,7 @@ private:
   qcp::RowOfNumbers.
 */
 
-/*! \fn virtual double QCPPlottableInterface1D::dataSortKey(int index) const = 0
+/*! \fn virtual double QCPPlottableInterface1D::dataSortKey(qsizetype index) const = 0
 
   Returns the sort key of the data point at the given \a index.
 
@@ -268,7 +268,7 @@ private:
   qcp::RowOfNumbers.
 */
 
-/*! \fn virtual double QCPPlottableInterface1D::dataMainValue(int index) const = 0
+/*! \fn virtual double QCPPlottableInterface1D::dataMainValue(qsizetype index) const = 0
 
   Returns the main value of the data point at the given \a index.
 
@@ -276,7 +276,7 @@ private:
   qcp::RowOfNumbers.
 */
 
-/*! \fn virtual QCPRange QCPPlottableInterface1D::dataValueRange(int index) const = 0
+/*! \fn virtual QCPRange QCPPlottableInterface1D::dataValueRange(qsizetype index) const = 0
 
   Returns the value range of the data point at the given \a index.
 
@@ -284,7 +284,7 @@ private:
   qcp::RowOfNumbers.
 */
 
-/*! \fn virtual QPointF QCPPlottableInterface1D::dataPixelPosition(int index) const = 0
+/*! \fn virtual QPointF QCPPlottableInterface1D::dataPixelPosition(qsizetype index) const = 0
 
   Returns the pixel position on the widget surface at which the data point at the given \a index
   appears.
@@ -303,7 +303,7 @@ private:
   qcp::RowOfNumbers.
 */
 
-/*! \fn virtual int QCPPlottableInterface1D::findBegin(double sortKey, bool expandedRange) const = 0
+/*! \fn virtual qsizetype QCPPlottableInterface1D::findBegin(double sortKey, bool expandedRange) const = 0
 
   Returns the index of the data point with a (sort-)key that is equal to, just below, or just above
   \a sortKey. If \a expandedRange is true, the data point just below \a sortKey will be considered,
@@ -320,7 +320,7 @@ private:
   \see findEnd
 */
 
-/*! \fn virtual int QCPPlottableInterface1D::findEnd(double sortKey, bool expandedRange) const = 0
+/*! \fn virtual qsizetype QCPPlottableInterface1D::findEnd(double sortKey, bool expandedRange) const = 0
 
   Returns the index one after the data point with a (sort-)key that is equal to, just above, or
   just below \a sortKey. If \a expandedRange is true, the data point just above \a sortKey will be
@@ -709,15 +709,15 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
         // candidates in data space.
         const Rows rows = currentRows();
         const auto begin = rows.begin();
-        const int count = int(rows.size());
+        const qsizetype count = rows.size();
         const std::size_t size = static_cast<std::size_t>(count);
         std::vector<QPointF> data(size);
         std::vector<QPointF> pixels(size);
         for (std::size_t i = 0; i < size; ++i)
-            data[i] = QPointF(begin[int(i)].mainKey(), begin[int(i)].mainValue());
+            data[i] = QPointF(begin[qsizetype(i)].mainKey(), begin[qsizetype(i)].mainValue());
         this->mSystem->transform().map(std::span<const QPointF>(data), std::span<QPointF>(pixels));
-        int segmentBegin = -1;
-        for (int i = 0; i < count; ++i)
+        qsizetype segmentBegin = -1;
+        for (qsizetype i = 0; i < count; ++i)
         {
             const bool inside = rect.contains(pixels[std::size_t(i)]);
             if (segmentBegin == -1 && inside)
@@ -754,12 +754,12 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
     if (begin == end)
         return result;
 
-    int currentSegmentBegin = -1;
+    qsizetype currentSegmentBegin = -1;
     for (auto it = begin; it != end; ++it)
     {
         const DataType row = *it;
         const bool inRect = valueRange.contains(row.mainValue()) && keyRange.contains(row.mainKey());
-        const int idx = int(it.index());
+        const qsizetype idx = it.index();
         if (currentSegmentBegin == -1 && inRect)
             currentSegmentBegin = idx;
         else if (currentSegmentBegin != -1 && !inRect)
@@ -771,7 +771,7 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
     // process potential last segment:
     if (currentSegmentBegin != -1)
         result.addDataRange(
-            QCPDataRange(currentSegmentBegin, int(end.index())), false);
+            QCPDataRange(currentSegmentBegin, end.index()), false);
 
     result.simplify();
     return result;
@@ -811,23 +811,23 @@ void QCPPlottable1D<DataType, Base>::getDataSegments(
 {
     selectedSegments.clear();
     unselectedSegments.clear();
-    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
-    if (!count)
+    const qsizetype count = dataCount();
+    if (count == 0)
         return;
     if (this->mSelectable == QCP::stWhole) // stWhole selection type draws the entire plottable with
                                      // selected style if this->mSelection isn't empty
     {
         if (this->selected())
-            selectedSegments << QCPDataRange(0, *count);
+            selectedSegments << QCPDataRange(0, count);
         else
-            unselectedSegments << QCPDataRange(0, *count);
+            unselectedSegments << QCPDataRange(0, count);
     }
     else
     {
         QCPDataSelection sel(this->selection());
         sel.simplify();
         selectedSegments = sel.dataRanges();
-        unselectedSegments = sel.inverse(QCPDataRange(0, *count)).dataRanges();
+        unselectedSegments = sel.inverse(QCPDataRange(0, count)).dataRanges();
     }
 }
 

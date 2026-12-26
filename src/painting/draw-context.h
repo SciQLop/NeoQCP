@@ -207,7 +207,7 @@ public:
       click lands on one datum instead of the whole object, and a plottable can hand a one-point
       \ref QCPDataSelection to its caller.
     */
-    void setDataIndex(int index);
+    void setDataIndex(qsizetype index);
     /*!
       Names the part every command recorded after this draws: a number the object gives its own
       pieces, -1 (the default) for none. A hit on such a command reports it (see

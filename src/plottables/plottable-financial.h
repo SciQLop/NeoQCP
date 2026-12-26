@@ -238,9 +238,9 @@ protected:
     [[nodiscard]] double getPixelWidth(double key, double keyPixel) const;
     //! Both test the rows \a visible, and set \a closest to the nearest one.
     [[nodiscard]] double ohlcSelectTest(const QPointF& pos, const Rows& rows,
-                                        const QCPDataRange& visible, int& closest) const;
+                                        const QCPDataRange& visible, qsizetype& closest) const;
     [[nodiscard]] double candlestickSelectTest(const QPointF& pos, const Rows& rows,
-                                               const QCPDataRange& visible, int& closest) const;
+                                               const QCPDataRange& visible, qsizetype& closest) const;
     [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
     [[nodiscard]] QRectF selectionHitBox(const QCPFinancialData& candle) const;
 

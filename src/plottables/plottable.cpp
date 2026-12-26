@@ -664,10 +664,8 @@ double QCPPlottable::selectTest(const QPointF& pos, bool onlySelectable,
     const auto wholeSelection = [this]() -> std::optional<QVariant>
     {
         const QCPPlottableInterface1D* iface = const_cast<QCPPlottable*>(this)->doInterface1D();
-        const auto count = qcp::checkedInt(iface ? iface->dataCount() : 1, Q_FUNC_INFO);
-        if (!count)
-            return std::nullopt;
-        return QVariant::fromValue(QCPDataSelection(QCPDataRange(0, *count)));
+        const qsizetype count = iface ? iface->dataCount() : 1;
+        return QVariant::fromValue(QCPDataSelection(QCPDataRange(0, count)));
     };
     if (details->isValid() && !qcp::hitSelection(*details).isEmpty())
         return hit;
@@ -675,10 +673,7 @@ double QCPPlottable::selectTest(const QPointF& pos, bool onlySelectable,
     // click selects the row it landed on rather than everything the plottable holds.
     if (const auto index = qcp::hitDataIndex(*details); index && *index >= 0)
     {
-        const auto end = qcp::checkedInt(static_cast<qsizetype>(*index) + 1, Q_FUNC_INFO);
-        if (!end)
-            return -1;
-        *details = QVariant::fromValue(QCPDataSelection(QCPDataRange(*index, *end)));
+        *details = QVariant::fromValue(QCPDataSelection(QCPDataRange(*index, *index + 1)));
         return hit;
     }
     // A hit that names only a part keeps its map, where the caller reads the part with qcpHitPart,

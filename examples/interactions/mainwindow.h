@@ -27,7 +27,7 @@ private slots:
   void removeSelectedGraph();
   void removeAllGraphs();
   void contextMenuRequest(QPoint pos);
-  void graphClicked(QCPPlottable *plottable, int dataIndex);
+  void graphClicked(QCPPlottable *plottable, qsizetype dataIndex);
   
 private:
   void limitDragToSelectedAxis();

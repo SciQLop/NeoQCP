@@ -44,7 +44,7 @@
 namespace
 {
 //! The colour of the data point \a dataIndex, transparent where it has none (a gap).
-QRgb pointColour(const qcp::ColorScalarMapper& mapper, int dataIndex)
+QRgb pointColour(const qcp::ColorScalarMapper& mapper, qsizetype dataIndex)
 {
     const int bucket = mapper.bucket(dataIndex);
     return bucket == qcp::ColorScalarMapper::kGap ? qRgba(0, 0, 0, 0)
@@ -54,12 +54,12 @@ QRgb pointColour(const qcp::ColorScalarMapper& mapper, int dataIndex)
 //! One colour per vertex of the curve, matching the shared line's convention: a segment takes the
 //! colour of the point it ends on.
 std::shared_ptr<const std::vector<QRgb>> vertexColours(const qcp::ColorScalarMapper& mapper,
-                                                       const QVector<int>& vertexIndices)
+                                                       const QVector<qsizetype>& vertexIndices)
 {
-    const int count = static_cast<int>(vertexIndices.size());
+    const qsizetype count = vertexIndices.size();
     auto colours
         = std::make_shared<std::vector<QRgb>>(static_cast<std::size_t>(count), qRgba(0, 0, 0, 0));
-    for (int k = 0; k < count; ++k)
+    for (qsizetype k = 0; k < count; ++k)
         (*colours)[static_cast<std::size_t>(k)]
             = pointColour(mapper, vertexIndices[std::min(k + 1, count - 1)]);
     return colours;
@@ -357,10 +357,7 @@ double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
         qsizetype closest = dataCount();
         double result = pointDistance(pos, closest);
         if (details)
-        {
-            const int pointIndex = int(closest);
-            details->setValue(QCPDataSelection(QCPDataRange(pointIndex, pointIndex + 1)));
-        }
+            details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return result;
     }
     else
@@ -494,10 +491,10 @@ void QCPCurve::recordLine(QCPDrawContext& context, const QCPDataRange& range, co
     const Rows rows = currentRows();
     std::vector<QPointF> points;
     points.reserve(static_cast<std::size_t>(range.size()));
-    QVector<int> indices;
+    QVector<qsizetype> indices;
     if (coloured)
         indices.reserve(range.size());
-    for (int index = range.begin(); index < range.end(); ++index)
+    for (qsizetype index = range.begin(); index < range.end(); ++index)
     {
         const QCPCurveData point = rows[index];
         points.emplace_back(point.key, point.value);
@@ -517,15 +514,15 @@ void QCPCurve::recordMarkers(QCPDrawContext& context, const QCPDataRange& range,
                              const QCPScatterStyle& style, bool coloured) const
 {
     const int skip = mScatterSkip + 1;
-    int first = range.begin();
-    const int remainder = first % skip;
+    qsizetype first = range.begin();
+    const qsizetype remainder = first % skip;
     if (remainder != 0)
         first += skip - remainder;
 
     const Rows rows = currentRows();
     auto points = std::make_shared<std::vector<QPointF>>();
     auto colours = std::make_shared<std::vector<QRgb>>();
-    for (int index = first; index < range.end(); index += skip)
+    for (qsizetype index = first; index < range.end(); index += skip)
     {
         const QCPCurveData point = rows[index];
         if (!qIsFinite(point.key) || !qIsFinite(point.value))

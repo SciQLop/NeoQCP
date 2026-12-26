@@ -1105,7 +1105,7 @@ std::optional<double> QCPDrawnCore::hitTest(const QCPDrawable& object, QCP::Pixe
         {
             QVariantMap map;
             if (tag->dataIndex >= 0)
-                map.insert(QStringLiteral("dataIndex"), tag->dataIndex);
+                map.insert(QStringLiteral("dataIndex"), qlonglong(tag->dataIndex));
             if (tag->part >= 0)
                 map.insert(QStringLiteral("part"), tag->part);
             *details = map;

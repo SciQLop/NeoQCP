@@ -480,7 +480,7 @@ QCPDataSelection QCPErrorBars::selectTestRect(const QRectF& rect, bool onlySelec
 
     const QCPDataRange visible = visibleBars();
     QVector<QLineF> backbones, whiskers;
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         backbones.clear();
         whiskers.clear();
@@ -544,7 +544,7 @@ double QCPErrorBars::selectTest(const QPointF& pos, bool onlySelectable, QVarian
     if (axisRectOf(keyAxisRaw())->rect().contains(pos.toPoint())
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
-        int closestBar = -1;
+        qsizetype closestBar = -1;
         const double result = pointDistance(pos, closestBar);
         if (details && closestBar >= 0)
             details->setValue(QCPDataSelection(QCPDataRange(closestBar, closestBar + 1)));
@@ -905,19 +905,19 @@ void QCPErrorBars::getErrorBarLines(qsizetype index, QVector<QLineF>& backbones,
 */
 QCPDataRange QCPErrorBars::visibleBars() const
 {
-    const auto count = qcp::checkedInt(barCount(), Q_FUNC_INFO);
-    if (!count || *count == 0 || !keyAxisRaw() || !valueAxisRaw())
+    const qsizetype count = barCount();
+    if (count == 0 || !keyAxisRaw() || !valueAxisRaw())
         return {};
     const QCPPlottableInterface1D* data = mDataPlottable->doInterface1D();
     if (!data->sortKeyIsMainKey())
-        return { 0, *count };
+        return { 0, count };
 
-    int begin = int(qMin(data->findBegin(keyAxisRaw()->range().lower), qsizetype(*count)));
-    int end = int(qMin(data->findEnd(keyAxisRaw()->range().upper), qsizetype(*count)));
-    for (int i = qMin(begin, *count - 1); i >= 0; --i)
+    qsizetype begin = qMin(data->findBegin(keyAxisRaw()->range().lower), count);
+    qsizetype end = qMin(data->findEnd(keyAxisRaw()->range().upper), count);
+    for (qsizetype i = qMin(begin, count - 1); i >= 0; --i)
         if (errorBarVisible(i))
             begin = i;
-    for (int i = end; i < *count; ++i)
+    for (qsizetype i = end; i < count; ++i)
         if (errorBarVisible(i))
             end = i + 1;
     return { begin, end };
@@ -930,7 +930,7 @@ QCPDataRange QCPErrorBars::visibleBars() const
   selectTest. The bar closest to \a pixelPoint is returned in \a closestBar, -1
   without one.
 */
-double QCPErrorBars::pointDistance(const QPointF& pixelPoint, int& closestBar) const
+double QCPErrorBars::pointDistance(const QPointF& pixelPoint, qsizetype& closestBar) const
 {
     closestBar = -1;
     if (!mDataPlottable || mRows.size() == 0)
@@ -945,7 +945,7 @@ double QCPErrorBars::pointDistance(const QPointF& pixelPoint, int& closestBar) c
     // The whiskers count: they are drawn, so a click on one must select the bar.
     double minDistSqr = (std::numeric_limits<double>::max)();
     QVector<QLineF> backbones, whiskers;
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
     {
         backbones.clear();
         whiskers.clear();
@@ -975,23 +975,23 @@ void QCPErrorBars::getDataSegments(QList<QCPDataRange>& selectedSegments,
 {
     selectedSegments.clear();
     unselectedSegments.clear();
-    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
-    if (!count)
+    const qsizetype count = dataCount();
+    if (count == 0)
         return;
     if (mSelectable == QCP::stWhole) // stWhole selection type draws the entire plottable with
                                      // selected style if mSelection isn't empty
     {
         if (selected())
-            selectedSegments << QCPDataRange(0, *count);
+            selectedSegments << QCPDataRange(0, count);
         else
-            unselectedSegments << QCPDataRange(0, *count);
+            unselectedSegments << QCPDataRange(0, count);
     }
     else
     {
         QCPDataSelection sel(selection());
         sel.simplify();
         selectedSegments = sel.dataRanges();
-        unselectedSegments = sel.inverse(QCPDataRange(0, *count)).dataRanges();
+        unselectedSegments = sel.inverse(QCPDataRange(0, count)).dataRanges();
     }
 }
 

@@ -94,7 +94,7 @@ void TestQCustomPlot::interface_plottables()
   QCOMPARE(mPlot->plottableAt<QCPBars>(QPointF(250, 170), false, nullptr), static_cast<QCPBars*>(nullptr));
 
   // test returned datapoint:
-  int index = -1;
+  qsizetype index = -1;
   QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(180, 100), false, &index), static_cast<QCPGraph*>(nullptr));
   QCOMPARE(index, -1);
   QCOMPARE(mPlot->plottableAt<QCPGraph>(QPointF(200, 100), false, &index), g1);
@@ -345,7 +345,7 @@ void TestQCustomPlot::plottableClickReportsTheGraphsDataIndex()
   flatGraph(mPlot);
   int index = -1;
   connect(mPlot, &QCustomPlot::plottableClick, mPlot,
-          [&index](QCPPlottable*, int dataIndex, QMouseEvent*) { index = dataIndex; });
+          [&index](QCPPlottable*, qsizetype dataIndex, QMouseEvent*) { index = dataIndex; });
   clickAt(mPlot, pixelOf(mPlot, 8, 5));
   QCOMPARE(index, 2);
 }
@@ -496,7 +496,7 @@ void TestQCustomPlot::theInputHookWaitsForASlotOnAnInputSignal()
   QKeyEvent first(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &first);
   QVERIFY(gKeyOrder.isEmpty());
-  connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, int, QMouseEvent*) {});
+  connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, qsizetype, QMouseEvent*) {});
   QKeyEvent second(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &second);
   QVERIFY(setInputEventHandler(previous) == recordHook);
@@ -573,7 +573,7 @@ void TestQCustomPlot::aSlotConnectedDuringAnEventGetsTheHookFromThenOn()
   flatGraph(mPlot);
   connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
     gKeyOrder << "connect";
-    connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, int, QMouseEvent*) {});
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, qsizetype, QMouseEvent*) {});
   }, Qt::SingleShotConnection);
   gKeyOrder.clear();
   const auto previous = setInputEventHandler(recordHook);

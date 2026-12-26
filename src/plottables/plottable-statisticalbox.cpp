@@ -490,7 +490,7 @@ QCPDataSelection QCPStatisticalBox::selectTestRect(const QRectF& rect, bool only
 
     const Rows rows = currentRows();
     const QCPDataRange visible = visibleRows(rows);
-    for (int i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
         if (rect.intersects(getQuartileBox(rows[i])))
             result.addDataRange(QCPDataRange(i, i + 1), false);
     result.simplify();
@@ -518,9 +518,9 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
     {
         const Rows rows = currentRows();
         const QCPDataRange visible = visibleRows(rows);
-        int closest = int(rows.size());
+        qsizetype closest = rows.size();
         double minDistSqr = (std::numeric_limits<double>::max)();
-        const auto consider = [&](int row, double distSqr)
+        const auto consider = [&](qsizetype row, double distSqr)
         {
             if (distSqr < minDistSqr)
             {
@@ -529,7 +529,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
             }
         };
         const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
-        for (int i = visible.begin(); i < visible.end(); ++i)
+        for (qsizetype i = visible.begin(); i < visible.end(); ++i)
         {
             const QCPStatisticalBoxData box = rows[i];
             if (getQuartileBox(box).contains(pos))
@@ -735,8 +735,8 @@ QCPDataRange QCPStatisticalBox::visibleRows(const Rows& rows) const
     if (!keyAxisRaw())
         return {};
     const QCPRange keys = keyAxisRaw()->range();
-    return { int(rows.findBegin(keys.lower - mWidth * 0.5).index()),
-             int(rows.findEnd(keys.upper + mWidth * 0.5).index()) };
+    return { rows.findBegin(keys.lower - mWidth * 0.5).index(),
+             rows.findEnd(keys.upper + mWidth * 0.5).index() };
 }
 
 /*!  \internal

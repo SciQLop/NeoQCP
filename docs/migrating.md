@@ -489,6 +489,19 @@ The enums NeoQCP added are `enum class`, so their values carry the enum name and
 | `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
 | `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
 
+## Rows are `qsizetype`
+
+Row indices, counts of points and hit details are `qsizetype`, so selections and clicks work past
+`INT_MAX` rows. The `INT_MAX` limit left `docs/limits.md`.
+
+| Before | Now |
+|---|---|
+| `QCPDataRange` constructors, getters, setters and `adjusted()` take and return `int` | `qsizetype` |
+| `QCPDataSelection::dataPointCount()`, `dataRangeCount()`, `dataRange()`, `contains()` use `int` | `qsizetype` |
+| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `qsizetype dataIndex` |
+| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `qsizetype* dataIndex` |
+| Graph hit details store `dataIndex` as `int` | `qlonglong` (read with `toLongLong()` or `qcp::hitDataIndex()`) |
+
 
 ## Base classes drop "Abstract"
 

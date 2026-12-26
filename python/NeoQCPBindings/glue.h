@@ -273,11 +273,11 @@ inline double selectTestOverrideFromPython(PyObject *callable, const QPointF &po
     return distance;
 }
 
-inline PyObject *hitPartAndIndexToPython(PyObject *part, int index)
+inline PyObject *hitPartAndIndexToPython(PyObject *part, qsizetype index)
 {
     if (!part)
         return nullptr;
-    PyObject *pyIndex = PyLong_FromLong(index);
+    PyObject *pyIndex = PyLong_FromLongLong(index);
     if (!pyIndex) {
         Py_DECREF(part);
         return nullptr;

@@ -753,7 +753,7 @@ namespace qcp
 {
 //! The data index a hit's \a details name: the start of a selection, or the "dataIndex" of the point
 //! map a graph answers with. Nothing for details that name no point.
-inline std::optional<int> hitDataIndex(const QVariant& details)
+inline std::optional<qsizetype> hitDataIndex(const QVariant& details)
 {
     if (details.metaType() == QMetaType::fromType<QCPDataSelection>())
     {
@@ -762,7 +762,7 @@ inline std::optional<int> hitDataIndex(const QVariant& details)
     }
     const QVariantMap point = details.toMap();
     if (const auto it = point.constFind(QStringLiteral("dataIndex")); it != point.constEnd())
-        return it->toInt();
+        return it->toLongLong();
     return std::nullopt;
 }
 

@@ -58,7 +58,7 @@
 
 /* start documentation of inline functions */
 
-/*! \fn int QCPDataRange::size() const
+/*! \fn qsizetype QCPDataRange::size() const
 
   Returns the number of data points described by this data range. This is equal to the end index
   minus the begin index.
@@ -66,12 +66,12 @@
   \see length
 */
 
-/*! \fn int QCPDataRange::length() const
+/*! \fn qsizetype QCPDataRange::length() const
 
   Returns the number of data points described by this data range. Equivalent to \ref size.
 */
 
-/*! \fn void QCPDataRange::setBegin(int begin)
+/*! \fn void QCPDataRange::setBegin(qsizetype begin)
 
   Sets the begin of this data range. The \a begin index points to the first data point that is part
   of the data range.
@@ -81,7 +81,7 @@
   \see setEnd
 */
 
-/*! \fn void QCPDataRange::setEnd(int end)
+/*! \fn void QCPDataRange::setEnd(qsizetype end)
 
   Sets the end of this data range. The \a end index points to the data point just after the last
   data point that is part of the data range.
@@ -110,7 +110,7 @@
   \see size, length
 */
 
-/*! \fn QCPDataRange QCPDataRange::adjusted(int changeBegin, int changeEnd) const
+/*! \fn QCPDataRange QCPDataRange::adjusted(qsizetype changeBegin, qsizetype changeEnd) const
 
   Returns a data range where \a changeBegin and \a changeEnd were added to the begin and end
   indices, respectively.
@@ -128,7 +128,7 @@ QCPDataRange::QCPDataRange() : mBegin(0), mEnd(0) { }
 
   No checks or corrections are made to ensure the resulting range is valid (\ref isValid).
 */
-QCPDataRange::QCPDataRange(int begin, int end) : mBegin(begin), mEnd(end) { }
+QCPDataRange::QCPDataRange(qsizetype begin, qsizetype end) : mBegin(begin), mEnd(end) { }
 
 /*!
   Returns a data range that matches this data range, except that parts exceeding \a other are
@@ -240,7 +240,7 @@ bool QCPDataRange::contains(const QCPDataRange& other) const
 
 /* start documentation of inline functions */
 
-/*! \fn int QCPDataSelection::dataRangeCount() const
+/*! \fn qsizetype QCPDataSelection::dataRangeCount() const
 
   Returns the number of ranges that make up the data selection. The ranges can be accessed by \ref
   dataRange via their index.
@@ -291,7 +291,7 @@ bool QCPDataSelection::operator==(const QCPDataSelection& other) const
 {
     if (mDataRanges.size() != other.mDataRanges.size())
         return false;
-    for (int i = 0; i < mDataRanges.size(); ++i)
+    for (qsizetype i = 0; i < mDataRanges.size(); ++i)
     {
         if (mDataRanges.at(i) != other.mDataRanges.at(i))
             return false;
@@ -337,7 +337,7 @@ QCPDataSelection& QCPDataSelection::operator-=(const QCPDataSelection& other)
     {
         while (hole != end && hole->end() <= range.begin())
             ++hole;
-        int begin = range.begin();
+        qsizetype begin = range.begin();
         // The last hole may reach into the next range: it is kept for it.
         for (auto next = hole; next != end && next->begin() < range.end(); ++next)
         {
@@ -365,9 +365,9 @@ QCPDataSelection& QCPDataSelection::operator-=(const QCPDataRange& other)
   Returns the total number of data points contained in all data ranges that make up this data
   selection.
 */
-int QCPDataSelection::dataPointCount() const
+qsizetype QCPDataSelection::dataPointCount() const
 {
-    int result = 0;
+    qsizetype result = 0;
     for (QCPDataRange dataRange : mDataRanges)
         result += dataRange.length();
     return result;
@@ -381,7 +381,7 @@ int QCPDataSelection::dataPointCount() const
 
   \see dataRangeCount
 */
-QCPDataRange QCPDataSelection::dataRange(int index) const
+QCPDataRange QCPDataSelection::dataRange(qsizetype index) const
 {
     if (index >= 0 && index < mDataRanges.size())
     {
@@ -522,8 +522,8 @@ bool QCPDataSelection::contains(const QCPDataSelection& other) const
     if (other.isEmpty())
         return false;
 
-    int otherIndex = 0;
-    int thisIndex = 0;
+    qsizetype otherIndex = 0;
+    qsizetype thisIndex = 0;
     while (thisIndex < mDataRanges.size() && otherIndex < other.mDataRanges.size())
     {
         if (mDataRanges.at(thisIndex).contains(other.mDataRanges.at(otherIndex)))
@@ -541,7 +541,7 @@ bool QCPDataSelection::contains(const QCPDataSelection& other) const
 
   \see QCPDataRange::contains
 */
-bool QCPDataSelection::contains(int dataIndex) const
+bool QCPDataSelection::contains(qsizetype dataIndex) const
 {
     return std::any_of(mDataRanges.cbegin(), mDataRanges.cend(),
                        [dataIndex](const QCPDataRange& range)
@@ -611,7 +611,7 @@ QCPDataSelection QCPDataSelection::inverse(const QCPDataRange& outerRange) const
     if (mDataRanges.first().begin() != fullRange.begin())
         result.addDataRange(QCPDataRange(fullRange.begin(), mDataRanges.first().begin()), false);
     // intermediate unselected segments:
-    for (int i = 1; i < mDataRanges.size(); ++i)
+    for (qsizetype i = 1; i < mDataRanges.size(); ++i)
         result.addDataRange(QCPDataRange(mDataRanges.at(i - 1).end(), mDataRanges.at(i).begin()),
                             false);
     // last unselected segment:

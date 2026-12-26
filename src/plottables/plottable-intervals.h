@@ -92,7 +92,7 @@ public:
 
     struct Hit
     {
-        int row = -1;
+        qsizetype row = -1;
         int lane = -1;
         HitPart part = HitPart::None;
     };

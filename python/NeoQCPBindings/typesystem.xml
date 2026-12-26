@@ -2472,10 +2472,10 @@
         </modify-function>
         <!-- plottableAt/itemAt return (part or None, data index): the non-template overloads take a local
              data-index out-argument through glue.h's converters. -->
-        <modify-function signature="plottableAt(const QPointF&amp;,bool,int*)const" remove="all"/>
+        <modify-function signature="plottableAt(const QPointF&amp;,bool,qsizetype*)const" remove="all"/>
         <add-function signature="plottableAt(QPointF@pos@, bool@onlySelectable@ = false)" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                int dataIndex = -1;
+                qsizetype dataIndex = -1;
                 const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;dataIndex).get();
                 %PYARG_0 = hitPartAndIndexToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), dataIndex);
             </inject-code>

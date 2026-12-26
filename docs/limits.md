@@ -36,10 +36,6 @@ See {doc}`graphs`.
 - **A column named "Component 0" by hand counts as unnamed.**
   A one-column graph's legend row then shows the graph's name instead.
   Workaround: pick any other name.
-- **Data selection and hit testing stop at `INT_MAX` rows (2^31 - 1).**
-  On a graph over that size, clicks and hover do nothing.
-  An explicit selection is refused with a misuse report and returns an empty selection.
-  A graph still draws.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 
