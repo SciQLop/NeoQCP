@@ -48,11 +48,15 @@ def test_two_lists_name_each_orientation(rect, kind):
 
 
 @pytest.mark.parametrize("kind", SETTERS)
-def test_two_axes_still_work(rect, kind):
+def test_two_single_axes_are_a_type_error(rect, kind):
     setter, getter = (getattr(rect, name) for name in SETTERS[kind])
     a = axes_of(rect)
-    setter(a[NeoQCP.QCPAxis.atTop], a[NeoQCP.QCPAxis.atRight])
-    assert (getter(H), getter(V)) == ([a[NeoQCP.QCPAxis.atTop]], [a[NeoQCP.QCPAxis.atRight]])
+    before = (getter(H), getter(V))
+    with pytest.raises(TypeError):
+        setter(a[NeoQCP.QCPAxis.atTop], a[NeoQCP.QCPAxis.atRight])
+    with pytest.raises(TypeError):
+        setter(None, [a[NeoQCP.QCPAxis.atLeft]])
+    assert (getter(H), getter(V)) == before
 
 
 @pytest.mark.parametrize("kind", SETTERS)
@@ -115,14 +119,14 @@ def test_zoom_by_rect_alone_still_works(rect):
 
 
 @pytest.mark.parametrize("kind", SETTERS)
-def test_mixed_forms_with_none_name_one_orientation(rect, kind):
+def test_an_empty_list_leaves_one_orientation_without_axes(rect, kind):
     setter, getter = (getattr(rect, name) for name in SETTERS[kind])
     x, y = rect.axis(NeoQCP.QCPAxis.atBottom), rect.axis(NeoQCP.QCPAxis.atLeft)
-    setter(None, y)
+    setter([], [y])
     assert (getter(H), getter(V)) == ([], [y])
-    setter(x, None)
+    setter([x], [])
     assert (getter(H), getter(V)) == ([x], [])
-    setter(None, None)
+    setter([], [])
     assert (getter(H), getter(V)) == ([], [])
 
 

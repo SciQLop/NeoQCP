@@ -1349,10 +1349,10 @@ void TestCoords::viewportRatioAndRatioOffsetResolve()
              (QCP::RatioOffset { QCP::AxisRatio { 0.5, 0.25 }, QCP::PixelOffset { 11, -2 } }));
 
     QString text;
-    QDebug(&text) << viewport;
+    QDebug(&text).nospace() << viewport;
     QCOMPARE(text, QStringLiteral("ViewportRatio(0.25, 0.75)"));
     text.clear();
-    QDebug(&text) << ratio;
+    QDebug(&text).nospace() << ratio;
     QCOMPARE(text, QStringLiteral("RatioOffset(AxisRatio(0.5, 0.25), PixelOffset(10, -4))"));
 
     auto plot = canvasPlot();

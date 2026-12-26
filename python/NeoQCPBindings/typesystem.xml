@@ -935,6 +935,10 @@
     <!-- QCPLineEnding: the head of an annotation's line. Its style is the enum. -->
     <value-type name="QCPLineEnding">
         <enum-type name="EndingStyle" python-type="IntEnum"/>
+        <modify-function signature="QCPLineEnding(QCPLineEnding::EndingStyle,QCP::PixelLength,QCP::PixelLength,bool)">
+            <modify-argument index="2"><replace-default-expression with="QCP::PixelLength(8)"/></modify-argument>
+            <modify-argument index="3"><replace-default-expression with="QCP::PixelLength(10)"/></modify-argument>
+        </modify-function>
     </value-type>
 
     <!-- QCPConnector: the shape of an annotation's line. The factories are static. Python passes plain numbers for
@@ -1111,6 +1115,14 @@
     <value-type name="QCPScatterStyle">
         <enum-type name="ScatterShape" python-type="IntEnum"/>
         <enum-type name="ScatterProperty" python-type="IntFlag" flags="ScatterProperties"/>
+        <!-- A number after the shape is the size: without the order an int is taken for a colour. -->
+        <modify-function signature="QCPScatterStyle(QCPScatterStyle::ScatterShape,QCP::PixelLength)" overload-number="0">
+            <modify-argument index="2"><replace-default-expression with="QCP::PixelLength(6)"/></modify-argument>
+        </modify-function>
+        <modify-function signature="QCPScatterStyle(QCPScatterStyle::ScatterShape,const QColor&amp;,QCP::PixelLength)" overload-number="1"/>
+        <modify-function signature="QCPScatterStyle(const QPainterPath&amp;,const QPen&amp;,const QBrush&amp;,QCP::PixelLength)">
+            <modify-argument index="4"><replace-default-expression with="QCP::PixelLength(6)"/></modify-argument>
+        </modify-function>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="applyTo(QCPPainter*,const QPen&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,const QPointF&amp;)const" remove="all"/>
@@ -1298,8 +1310,24 @@
     <!-- The rows of the other one-dimensional plottables. -->
     <value-type name="QCPBarsData" default-constructor="QCPBarsData()"/>
     <value-type name="QCPCurveData" default-constructor="QCPCurveData()"/>
-    <value-type name="QCPFinancialData" default-constructor="QCPFinancialData()"/>
-    <value-type name="QCPStatisticalBoxData" default-constructor="QCPStatisticalBoxData()"/>
+    <value-type name="QCPFinancialData" default-constructor="QCPFinancialData()">
+        <modify-function signature="QCPFinancialData(const QCPFinancialData&amp;)" remove="all"/>
+        <add-function signature="QCPFinancialData()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPFinancialData;</inject-code>
+        </add-function>
+        <add-function signature="QCPFinancialData(double@key@ = 0.0, double@open@ = 0.0, double@high@ = 0.0, double@low@ = 0.0, double@close@ = 0.0)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPFinancialData { %1, %2, %3, %4, %5 };</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPStatisticalBoxData" default-constructor="QCPStatisticalBoxData()">
+        <modify-function signature="QCPStatisticalBoxData(const QCPStatisticalBoxData&amp;)" remove="all"/>
+        <add-function signature="QCPStatisticalBoxData()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData;</inject-code>
+        </add-function>
+        <add-function signature="QCPStatisticalBoxData(double@key@ = 0.0, double@minimum@ = 0.0, double@lowerQuartile@ = 0.0, double@median@ = 0.0, double@upperQuartile@ = 0.0, double@maximum@ = 0.0, QList&lt;double&gt;@outliers@ = QList&lt;double&gt;())">
+            <inject-code class="target" position="beginning">cptr = new ::QCPStatisticalBoxData { %1, %2, %3, %4, %5, %6, %7 };</inject-code>
+        </add-function>
+    </value-type>
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
 
     <!-- The bins a histogram draws (QCPHistogram.histogram()): lists of numbers, copies like the C++ ones. -->
@@ -5292,6 +5320,10 @@
         <value-type name="NumberFormat" default-constructor="QCP::NumberFormat()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <!-- Shiboken writes a char field through a null converter (6.12.0 crashes): the fields are read only. -->
+            <modify-field name="format" write="false"/>
+            <modify-field name="beautiful" write="false"/>
+            <modify-field name="multiplyCross" write="false"/>
             <modify-function signature="NumberFormat(const QCP::NumberFormat&amp;)" remove="all"/>
             <add-function signature="NumberFormat()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::NumberFormat{};</inject-code>

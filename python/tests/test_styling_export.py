@@ -135,6 +135,6 @@ def test_export_options_and_millisecond_durations(plot):
     assert options.exportPen == QCP.ExportPen.epNoCosmetic
     assert options.pdfCreator == "app"
     assert options.pdfTitle == "title"
-    assert plot.dataSwapDebounce() == 200
-    plot.setDataSwapDebounce(7)
-    assert plot.dataSwapDebounce() == 7
+    assert plot.dataSwapDebounce == 200
+    plot.dataSwapDebounce = 7
+    assert plot.dataSwapDebounce == 7

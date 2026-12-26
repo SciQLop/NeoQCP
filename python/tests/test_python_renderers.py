@@ -303,7 +303,7 @@ plot.axisRect().xAxis().setLabel("debug allocator")
 plot.axisRect().xAxis().setLabelRenderer(renderer)
 for _ in range(20):
     plot.replot()
-    plot.toPixmap(QCPExportOptions(size=QSize(240, 160)))
+    plot.toPixmap(NeoQCP.QCPExportOptions(size=QSize(240, 160)))
 assert NoKeepRenderer.calls > 0, "draw was not reached"
 print("draw_calls", NoKeepRenderer.calls)
 """
@@ -352,7 +352,7 @@ gc.collect()
 alive = ref() is not None
 for _ in range(5):
     plot.replot()
-    plot.toPixmap(QCPExportOptions(size=QSize(240, 160)))
+    plot.toPixmap(NeoQCP.QCPExportOptions(size=QSize(240, 160)))
 assert alive, "the renderer was freed while the axis still uses it"
 assert NoKeepRenderer.calls > 0, "draw was not reached"
 print("draw_calls", NoKeepRenderer.calls)
