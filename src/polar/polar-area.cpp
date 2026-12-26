@@ -34,6 +34,8 @@
 #include "../coordinate-system-polar.h"
 #include "../core.h"
 #include "../items/item.h"
+#include "../items/item-tracer.h"
+#include "../layoutelements/axisrect-shortcuts.h"
 #include "../misuse.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
@@ -693,4 +695,43 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
     }
     if (alive && doReplot)
         mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+}
+
+/*!
+  A tracer following \a target at \a key, styled by QCPTracerOptions. The target must be a
+  QCPPolarGraph on this area; a dead, foreign or unfollowable target is misuse, reported once, and
+  gives an empty handle.
+*/
+QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPlottable>& target,
+                                                          double key)
+{
+    return tracer(target, key, QCPTracerOptions { });
+}
+
+QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPlottable>& targetHandle,
+                                                          double key,
+                                                          const QCPTracerOptions& options)
+{
+    QCustomPlot* const plot = parentPlot().get();
+    QCP_CHECK_OR_RETURN(plot, "the polar area is not in a plot", { });
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCPPlottable* const target
+        = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
+    if (!target)
+        return { };
+    QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
+                        "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
+    QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
+                        "the tracer's target must be on this polar area", { });
+    const qcp::HandleFor<QCPItemTracer> item = plot->add<QCPItemTracer>();
+    if (!item)
+        return item;
+    item->follow(targetHandle);
+    item->setKey(key);
+    item->setClipArea(QCPHandle<QCPArea>(this));
+    item->setStyle(options.style);
+    item->setSize(options.size);
+    item->setPen(options.pen);
+    item->setBrush(options.brush);
+    return item;
 }

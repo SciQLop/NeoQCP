@@ -1025,7 +1025,7 @@ CASES = [("plot", "theme", "theme"), ("plot", "theme", None), ("plot", "currentL
          ("x", "labelRenderer", None), ("line", "colorScale", "cscale"), ("cmap", "colorScale", None),
          ("line", "keyAxis", "y"), ("line", "valueAxis", "x"), ("line", "layer", "layer"),
          ("item", "clipAxisRect", "rect2"), ("item", "clipAxisRect", None), ("zoom", "inset", "rect2"),
-         ("tracer", "graph", None)]
+         ("tracer", "target", None)]
 for owner, name, value in CASES:
     z = fresh()
     assert z[owner].setProperty(name, z[value] if value else None) in (True, False)

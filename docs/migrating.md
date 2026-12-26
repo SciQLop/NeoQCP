@@ -171,7 +171,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
 - **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
-- **A tracer can follow a graph component.** `QCPItemTracer::setGraph(graph, component)` and `setComponent(component)` follow one column; the tracer is inert when the graph or the component goes.
+- **A tracer can follow a graph component.** `QCPItemTracer::follow(target, component)` and `setComponent(component)` follow one column; the tracer is inert when the target or the component goes.
 
 {doc}`performance` explains the asynchronous points and what they mean for code that reads results right after `setData()`.
 
@@ -218,7 +218,7 @@ These patterns stop compiling:
 
 `qcpConnect` is gone.
 Take a handle while its object is alive: a handle made from a pointer the plot already deleted reads freed memory (2.x matched such a pointer by address, 3.0 cannot), so never build one in a `destroyed()` slot or from a pointer that may be stale.
-Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
+Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `follow()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
@@ -270,7 +270,8 @@ These patterns need a change:
 | `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoADataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
-| `tracer->setGraph(graph)` and `setLineGraph(graph, component)` | `tracer->setGraph(graph, component)`. `lineGraph()` is `graph()`. |
+| `tracer->setGraph(graph)`, `setGraphKey(key)`, `graph()`, `graphKey()` | `tracer->follow(target, component)`, `setKey(key)`, `target()`, `key()`. `target` may be a `QCPGraph`, a `QCPCurve` or a `QCPPolarGraph`. |
+| `tracer->setLineGraph(graph, component)` | `tracer->follow(graph, component)`. |
 | `graph->setComponentFillBetween(a, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, graph, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `graph->setComponentFillToGraph(a, other, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, other, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `QCPGraph::LineStyle` | The same names: `QCPGraph::lsLine` and the others compile as before. |
@@ -380,7 +381,7 @@ Hold the source by `QPointer` instead, and build a fresh `QBindable` inside the 
 
 A few more things to know:
 
-- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's graph are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
+- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's target are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
 - **Deleting the plot from a `destroyed()` slot is safe.** NeoQCP delivers nothing through its own signals while the plot is being destroyed, and a plottable or an item is unlisted and un-parented before it is deleted, so a slot never sees half a plot and nothing is freed twice. Qt's own `QObject::destroyed` still arrives; a call into the dying plot from such a slot answers quietly and changes nothing, whether it adds or removes: a dying object neither takes nor is taken. The same holds for a part whose destructor has started (`isBeingDestroyed()`), against a live plot or a dying one.
 - **A late connect can miss one change.** NeoQCP queues a change signal only if something listens at that moment. A slot connected after the write, but before delivery, does not get that change. Read the property once when you connect.
 
@@ -793,7 +794,7 @@ given to the constructor (a handle from `add<QCPLaneLayout>()`) is the one it ke
 added to another plot gets that plot's layout (the old one stays behind with its plot).
 
 A taken plottable or item lets go of every other object of the plot it left. Error bars drop their data
-plottable, a fill between two graphs drops both lines, a tracer drops its graph, and a zoom indicator
+plottable, a fill between two graphs drops both lines, a tracer drops its target, and a zoom indicator
 drops its inset. Added to another plot, each draws nothing until you give it objects of that plot.
 The objects that stay behind let go too: error bars whose data plottable is taken drop it, as a tracer
 drops a taken graph. A fill whose line is taken keeps the link and draws nothing while the line is

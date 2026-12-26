@@ -350,6 +350,48 @@ void QCPCurve::rowsChanged()
 
   \seebaseclassmethod \ref QCPPlottable::selectTest
 */
+std::optional<QCP::Data> QCPCurve::followedPoint(double key, int column, bool interpolating) const
+{
+    if (column != 0)
+        return std::nullopt;
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPCurve*>(this)->interface1D().get();
+    if (!data)
+        return std::nullopt;
+    const qsizetype count = data->dataCount();
+    if (count <= 0)
+        return std::nullopt;
+    const auto pointAt = [data](qsizetype index)
+    { return QCP::Data { data->dataMainKey(index), data->dataMainValue(index) }; };
+    if (count == 1)
+        return pointAt(0);
+    const double firstKey = data->dataSortKey(0);
+    const double lastKey = data->dataSortKey(count - 1);
+    if (key <= firstKey)
+        return pointAt(0);
+    if (key >= lastKey)
+        return pointAt(count - 1);
+    qsizetype previous = data->findBegin(key);
+    if (previous < 0)
+        previous = 0;
+    const qsizetype next = previous + 1;
+    if (next >= count)
+        return pointAt(count - 1);
+    const double previousKey = data->dataSortKey(previous);
+    const double nextKey = data->dataSortKey(next);
+    if (interpolating)
+    {
+        const double fraction = qFuzzyCompare(nextKey, previousKey)
+            ? 0.0
+            : (key - previousKey) / (nextKey - previousKey);
+        const QCP::Data a = pointAt(previous), b = pointAt(next);
+        return QCP::Data { a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction };
+    }
+    if (key < (previousKey + nextKey) * 0.5)
+        return pointAt(previous);
+    return pointAt(next);
+}
+
 double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const
 {
     if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())

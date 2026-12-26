@@ -302,6 +302,9 @@ public:
     [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
     // QCPPlottable
+    [[nodiscard]] int followedColumns() const override;
+    [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,
+                                                         bool interpolating) const override;
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange,

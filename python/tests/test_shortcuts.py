@@ -7,9 +7,11 @@ import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QBrush, QColor, QPen
 
+import NeoQCP
+
 from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
                     QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
-                    QCPStatisticalBox, QCustomPlot)
+                    QCPPolarArea, QCPStatisticalBox, QCustomPlot)
 
 
 @pytest.fixture
@@ -76,6 +78,36 @@ def test_tracer_takes_its_style_as_a_keyword(rect):
     graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
     tracer = rect.tracer(graph, 1.0, style=QCPItemTracer.tsCircle)
     assert tracer.style() == QCPItemTracer.tsCircle
+
+
+def test_tracer_follows_a_curve_and_a_graph(rect):
+    curve = rect.curve([0.0, 1.0, 2.0], [0.0, 1.0, 0.0], [0.0, 1.0, 0.0])
+    tracer = rect.tracer(curve, 1.5)
+    assert tracer.target() is curve
+    assert tracer.key() == 1.5
+    tracer.setKey(2.0)
+    assert tracer.key() == 2.0
+    graph = rect.line([0.0, 1.0], [0.0, 1.0])
+    tracer.follow(graph)
+    assert tracer.target() is graph
+
+
+def test_tracer_refuses_a_target_it_cannot_follow(rect):
+    bars = rect.bar([0.0, 1.0], [1.0, 2.0])
+    with pytest.warns(NeoQCP.MisuseWarning, match="QCPGraph"):
+        assert rect.tracer(bars, 1.0) is None
+
+
+def test_polar_area_tracer_follows_its_polar_graph(qapp):
+    plot = QCustomPlot()
+    plot.plotLayout().clear()
+    area = QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    graph = area.polarGraph([0.0, 90.0], [1.0, 2.0])
+    tracer = area.tracer(graph, 45.0)
+    assert isinstance(tracer, QCPItemTracer)
+    assert tracer.target() is graph
+    assert tracer.key() == 45.0
 
 
 def test_rect_takes_its_pen_as_a_keyword(rect):

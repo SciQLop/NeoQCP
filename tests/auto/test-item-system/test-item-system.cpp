@@ -270,7 +270,7 @@ void TestItemSystem::theTracerFollowsItsGraphSystem()
     QVERIFY(graph->system());
 
     auto tracer = mPlot->add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     QCOMPARE(tracer->position->system(), graph->system());
     QCOMPARE(tracer->position->area(), static_cast<QCPArea*>(mPlot->axisRect()));
 }

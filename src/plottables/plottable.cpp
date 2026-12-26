@@ -643,6 +643,11 @@ std::optional<QCPDataBox> QCPPlottable::drawnDataRange() const
 }
 
 //! The pixel distance from \a at to the recording, or none when it missed.
+std::optional<QCP::Data> QCPPlottable::followedPoint(double, int, bool) const
+{
+    return std::nullopt;
+}
+
 std::optional<double> QCPPlottable::hitTest(QCP::Pixels at, QVariant* details) const
 {
     return mCore.hitTest(*this, at, details, view());

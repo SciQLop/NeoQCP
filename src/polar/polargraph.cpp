@@ -452,6 +452,48 @@ QCPPolarGraph::window(const Rows& rows) const
   the core measures the distance to it. Only the details must say which point was hit, as 2.1 did:
   the nearest one of the window.
 */
+std::optional<QCP::Data> QCPPolarGraph::followedPoint(double key, int column,
+                                                       bool interpolating) const
+{
+    if (column != 0)
+        return std::nullopt;
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPPolarGraph*>(this)->interface1D().get();
+    if (!data)
+        return std::nullopt;
+    const qsizetype count = data->dataCount();
+    if (count <= 0)
+        return std::nullopt;
+    const auto pointAt = [data](qsizetype index)
+    { return QCP::Data { data->dataSortKey(index), data->dataMainValue(index) }; };
+    if (count == 1)
+        return pointAt(0);
+    const double firstKey = data->dataSortKey(0);
+    const double lastKey = data->dataSortKey(count - 1);
+    if (key <= firstKey)
+        return pointAt(0);
+    if (key >= lastKey)
+        return pointAt(count - 1);
+    qsizetype previous = data->findBegin(key);
+    if (previous < 0)
+        previous = 0;
+    const qsizetype next = previous + 1;
+    if (next >= count)
+        return pointAt(count - 1);
+    const double previousKey = data->dataSortKey(previous);
+    const double nextKey = data->dataSortKey(next);
+    if (interpolating)
+    {
+        double slope = 0;
+        if (!qFuzzyCompare(nextKey, previousKey))
+            slope = (pointAt(next).y - pointAt(previous).y) / (nextKey - previousKey);
+        return QCP::Data { key, (key - previousKey) * slope + pointAt(previous).y };
+    }
+    if (key < (previousKey + nextKey) * 0.5)
+        return pointAt(previous);
+    return pointAt(next);
+}
+
 double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const
 {
     const double recorded = QCPPlottable::selectTest(pos, onlySelectable, details);

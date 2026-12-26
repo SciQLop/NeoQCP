@@ -162,8 +162,8 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   graph->setData(x, y);
 
   QCPItemTracer *graphTracer = customPlot->add<QCPItemTracer>();
-  graphTracer->setGraph(QCPHandle<QCPGraph>(graph));
-  graphTracer->setGraphKey(2.3);
+  graphTracer->follow(QCPHandle<QCPGraph>(graph));
+  graphTracer->setKey(2.3);
   graphTracer->setStyle(QCPItemTracer::tsNone);
   graphTracer->setInterpolating(true);
   tracerTestTracer = graphTracer;
@@ -1703,7 +1703,7 @@ void MainWindow::selectionRectChooser(QMouseEvent *event)
 
 void MainWindow::tracerTestMouseMove(QMouseEvent *event)
 {
-  tracerTestTracer->setGraphKey(mCustomPlot->xAxis->pixelToCoord(event->pos().x()));
+  tracerTestTracer->setKey(mCustomPlot->xAxis->pixelToCoord(event->pos().x()));
   mCustomPlot->replot();
 }
 

@@ -7,6 +7,7 @@
 #include "polar/polargraph.h"
 #include "polar/polargrid.h"
 #include "polar/radialaxis.h"
+#include "items/item-tracer.h"
 #include <QPointer>
 #include <QSignalSpy>
 #include <cmath>
@@ -1888,4 +1889,21 @@ void TestPolar::aFontSetBeforeTheJoinStaysThroughIt()
     QCOMPARE(area->angularAxis()->tickLabelFont(), plot.font());
     QCOMPARE(area->radialAxis(0)->selectedTickLabelFont(), courier);
     QCOMPARE(area->radialAxis(0)->labelFont(), plot.font());
+}
+
+void TestPolar::aTracerFollowsAPolarGraph()
+{
+    QCustomPlot plot;
+    QCPPolarArea* area = polarArea(plot);
+    const QCPHandle<QCPPolarGraph> graph = area->add<QCPPolarGraph>(
+        QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
+    const QCPHandle<QCPItemTracer> tracer = area->tracer(graph, 45.0);
+    QVERIFY(tracer);
+    QCOMPARE(tracer->target().get(), static_cast<QCPPlottable*>(graph.get()));
+    QCOMPARE(tracer->position->system().get(), graph->system().get());
+    QCOMPARE(tracer->position->area().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(tracer->clipArea().get(), static_cast<QCPArea*>(area));
+    tracer->setInterpolating(true);
+    tracer->updatePosition();
+    QCOMPARE(tracer->position->coords(), QPointF(45.0, 1.5));
 }

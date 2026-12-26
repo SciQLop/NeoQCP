@@ -155,6 +155,9 @@ public:
     void addData(double key, double value);
 
     // reimplemented virtual methods:
+    [[nodiscard]] int followedColumns() const override { return 1; }
+    [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,
+                                                         bool interpolating) const override;
     [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 

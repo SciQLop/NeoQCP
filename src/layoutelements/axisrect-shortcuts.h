@@ -679,30 +679,34 @@ struct QCPTracerOptions
 };
 
 /*!
-  A tracer that follows \a graph at \a key, styled by \a options. The graph must be on this rect: a
-  dead or foreign graph is misuse, reported once, and gives an empty handle.
+  A tracer that follows \a target at \a key, styled by \a options. The target must be a QCPGraph, a
+  QCPCurve or a QCPPolarGraph on this rect: a dead, foreign or unfollowable target is misuse,
+  reported once, and gives an empty handle.
 */
-inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPPlottable>& target,
                                                         double key)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
-    return tracer(graph, key, QCPTracerOptions {});
+    return tracer(target, key, QCPTracerOptions {});
 }
 
-inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPPlottable>& targetHandle,
                                                         double key, const QCPTracerOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
-    QCPGraph* const target
-        = graph.read("a tracer needs a graph", "the graph handle is dead").live();
+    QCPPlottable* const target
+        = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
     if (!target)
         return { };
-    QCP_CHECK_OR_RETURN(fillFrameOf(*target), "the tracer's graph must be on this rect", { });
+    QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
+                        "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
+    QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
+                        "the tracer's target must be on this rect", { });
     const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
     if (!item)
         return item;
-    item->setGraph(graph);
-    item->setGraphKey(key);
+    item->follow(targetHandle);
+    item->setKey(key);
     item->setStyle(options.style);
     item->setSize(options.size);
     item->setPen(options.pen);

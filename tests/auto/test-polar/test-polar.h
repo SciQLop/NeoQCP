@@ -75,4 +75,5 @@ private slots:
     void deletingAPolarChildIsSafe();
     void deletingTheAngularAxisMidDragIsSafe();
     void aPolarGraphReportsMismatchedLengths();
+    void aTracerFollowsAPolarGraph();
 };

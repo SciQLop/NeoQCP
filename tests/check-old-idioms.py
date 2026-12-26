@@ -75,7 +75,7 @@ PATTERNS = (
     # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
     # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
     # The argument of the named call, not a later .get() in a chain: at most one paren level.
-    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removePlottableGroup|removeGraph|removeItem|hasPlottable|hasItem|linkTo|setScaleRatio|setAxisRect|setAxes|addGraph|addLayer|moveLayer|setRangeDragAxes|setRangeZoomAxes|addToLegend|removeFromLegend|addDependent|removeDependent|setPipelineScheduler|setArea|setClipArea|setClipAxisRect|setGraph|setPlottable|locateAtKey|append|insert|remove|contains|setBarsGroup|moveAbove|moveBelow|setColorScale|setDataPlottable|addMember|removeMember|addRadialAxis|removeRadialAxis|setRadialAxis|addItem|removeItem)\(\s*(?:[^;()]|\([^;()]*\)){0,80}\.get\(\)",
+    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removePlottableGroup|removeGraph|removeItem|hasPlottable|hasItem|linkTo|setScaleRatio|setAxisRect|setAxes|addGraph|addLayer|moveLayer|setRangeDragAxes|setRangeZoomAxes|addToLegend|removeFromLegend|addDependent|removeDependent|setPipelineScheduler|setArea|setClipArea|setClipAxisRect|follow|setPlottable|locateAtKey|append|insert|remove|contains|setBarsGroup|moveAbove|moveBelow|setColorScale|setDataPlottable|addMember|removeMember|addRadialAxis|removeRadialAxis|setRadialAxis|addItem|removeItem)\(\s*(?:[^;()]|\([^;()]*\)){0,80}\.get\(\)",
 )
 
 # The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
@@ -131,8 +131,8 @@ SELF_TEST = (
     ("legend->removeItem(row.get());", True),
     ("line.start->setClipArea(area.get());", True),
     ("line.start->setSystem(system.get());", True),
-    ("tracer->setGraph(graph.get());", True),
-    ("tracer->setGraph(graph);", False),
+    ("tracer->follow(graph.get());", True),
+    ("tracer->follow(graph);", False),
     ("polar->addRadialAxis(axis.get());", True),
     ("grid->setRadialAxis(axis.get());", True),
     ("locator.setPlottable(graph.get());", True),

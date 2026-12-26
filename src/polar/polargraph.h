@@ -143,6 +143,9 @@ public:
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
 
+    [[nodiscard]] int followedColumns() const override { return 1; }
+    [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,
+                                                         bool interpolating) const override;
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
     [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;

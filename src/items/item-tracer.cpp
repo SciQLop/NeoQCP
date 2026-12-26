@@ -43,14 +43,14 @@
   \image html QCPItemTracer.png "Tracer example. Blue dotted circles are anchors, solid blue discs
   are positions."
 
-  The tracer can be connected with a component of a QCPGraph via \ref setGraph. Then it will automatically adopt
+  The tracer can be connected with a component of a QCPGraph via \ref follow. Then it will automatically adopt
   the coordinate axes of the graph and update its \a position to be on the graph's data. This means
-  the key stays controllable via \ref setGraphKey, but the value will follow the graph data. If a
+  the key stays controllable via \ref followKey, but the value will follow the graph data. If a
   graph is connected, note that setting the coordinates of the tracer item directly via \a
   position will have no effect because they will be overriden in the next redraw (this is when the
   coordinate update happens).
 
-  If the specified key in \ref setGraphKey is outside the key bounds of the graph, the tracer will
+  If the specified key in \ref followKey is outside the key bounds of the graph, the tracer will
   stay at the corresponding end of the graph.
 
   With \ref setInterpolating you may specify whether the tracer may only stay exactly on data
@@ -104,15 +104,15 @@
   signals.
 */
 
-/*! \fn void QCPItemTracer::graphChanged(QCPGraph* graph)
+/*! \fn void QCPItemTracer::targetChanged(const QCPHandle<QCPPlottable>& target)
 
-  This signal is emitted when \ref graph changes, after the plot delivers its deferred
+  This signal is emitted when \ref target changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCPItemTracer::graphKeyChanged(double graphKey)
+/*! \fn void QCPItemTracer::keyChanged(double key)
 
-  This signal is emitted when \ref graphKey changes, after the plot delivers its deferred
+  This signal is emitted when \ref key changes, after the plot delivers its deferred
   signals.
 */
 
@@ -128,11 +128,6 @@
   signals.
 */
 
-QCPGraphOps<QCPGraph> QCPItemTracer::graph() const
-{
-    return qcp::makeHandle<QCPGraphOps<QCPGraph>>(mGraph);
-}
-
 /*!
   Creates a tracer item and sets default values.
 
@@ -144,7 +139,7 @@ QCPItemTracer::QCPItemTracer()
         , position(createPosition(QLatin1String("position")))
         , mSize(6)
         , mStyle(tsCrosshair)
-        , mGraphKey(0)
+        , mKey(0)
         , mInterpolating(false)
 {
     raw(position)->assignCoords(0, 0);
@@ -248,86 +243,89 @@ void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
 }
 
 /*!
-  Sets the graph, and its component \a component, this tracer sticks to. The tracer \a position
-  will be set to type QCPItemPosition::ptPlotCoords and the system of \a graph. Keys are read
-  through the graph's 1D interface, values from the component.
+  Sets the plottable, and its component \a component, this tracer sticks to. The tracer \a position
+  will be set to type QCPItemPosition::ptPlotCoords and the system of \a target. The key names a
+  row of the target (a curve's t), and the point follows the target's data.
 
-  To free the tracer from any graph, set \a graph to \c nullptr. The tracer \a position can then be
-  placed freely like any other item position. A tracer whose graph gets deleted while still
-  attached to it, or whose graph lost the followed component, is neither drawn nor selectable, and
-  \ref graph returns an empty handle once the graph is gone, until the next call of this function.
+  To free the tracer from any target, pass an empty handle. The tracer \a position can then be
+  placed freely like any other item position. A tracer whose target gets deleted while still
+  attached to it, or whose target lost the followed component, is neither drawn nor selectable,
+  and \ref target returns an empty handle once the target is gone, until the next call of this
+  function.
 
-  A component outside the graph's columns is a misuse and nothing changes. A graph whose destructor
-  has started is refused quietly, and the tracer keeps the graph it follows: a dying graph is not
-  \c nullptr.
+  A target that is not a QCPGraph, QCPCurve or QCPPolarGraph is a misuse, and so is a component
+  outside its columns; nothing changes then. A target whose destructor has started is refused
+  quietly, and the tracer keeps the target it follows: a dying target is not \c nullptr.
 
-  \see setGraphKey, setComponent
+  \see setKey, setComponent
 */
-void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int component)
+void QCPItemTracer::follow(const QCPHandle<QCPPlottable>& targetHandle, int component)
 {
-    // Rule B: a graph on its way out is refused quietly before any misuse report, and nothing is
-    // stored. A dying graph is not "no graph": the tracer keeps the graph it follows until that one
-    // goes. A dying tracer takes no graph either, but a detach, which names none, still runs.
-    const auto read = graphHandle.read(nullptr, "the graph handle is dead");
+    // Rule B: a target on its way out is refused quietly before any misuse report, and nothing is
+    // stored. A dying target is not "no target": the tracer keeps the target it follows until that
+    // one goes. A dying tracer takes no target either, but a detach, which names none, still runs.
+    const auto read = targetHandle.read(nullptr, "the target handle is dead");
     if (read.refused())
         return;
     if (read.live() && qcp::detail::goingAway(this))
         return;
-    QCPGraph* const graph = read.live();
-    if (graph)
-        QCP_CHECK_OR_RETURN(graph->isValidColumn(component),
-                            "the component is outside the graph's columns");
-    if (!graph && !liveTarget() && !mFollowsGraph)
+    QCPPlottable* const target = read.live();
+    if (target)
+    {
+        QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
+                            "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph");
+        QCP_CHECK_OR_RETURN(component >= 0 && component < target->followedColumns(),
+                            "the component is outside the target's columns");
+    }
+    if (!target && !liveTarget() && !mFollowsTarget)
         return;
     // Two signals: a slot of the first may delete the tracer.
     const QCPEmissionScope scope;
-    const QCPGraph* const before = liveTarget();
+    QCPPlottable* const before = liveTarget();
     const int componentBefore = mComponent;
-    if (QCPGraph* const previous = liveTarget())
+    if (QCPPlottable* const previous = liveTarget())
         previous->removeDependent(QCPHandle<QCPLayerable>(this));
     update();
-    if (graph && graph->parentPlot() == mParentPlot)
+    if (target && target->parentPlot() == mParentPlot)
     {
         raw(position)->setType(QCPItemPosition::ptPlotCoords);
-        raw(position)->setSystem(graph->system());
-        mGraph = graph;
-        mGraphBase = graph;
+        raw(position)->setSystem(target->system());
+        mTarget = target;
         mComponent = component;
-        mFollowsGraph = true;
-        // The tracer follows the graph's data wherever its own layer is: a data change must
-        // repaint it even when the graph's layer is the only one the change marks.
-        graph->addDependent(QCPHandle<QCPLayerable>(this));
+        mFollowsTarget = true;
+        // The tracer follows the target's data wherever its own layer is: a data change must
+        // repaint it even when the target's layer is the only one the change marks.
+        target->addDependent(QCPHandle<QCPLayerable>(this));
         updatePosition();
     }
     else
     {
-        if (graph)
-            qDebug() << Q_FUNC_INFO << "graph isn't in same QCustomPlot instance as this item";
-        mGraph = nullptr;
-        mGraphBase = nullptr;
-        mFollowsGraph = false;
+        if (target)
+            qDebug() << Q_FUNC_INFO << "target isn't in same QCustomPlot instance as this item";
+        mTarget = nullptr;
+        mFollowsTarget = false;
     }
     if (liveTarget() != before)
-        qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, liveTarget());
+        qcpEmit(this, mParentPlot, &QCPItemTracer::targetChanged, mTarget);
     if (mComponent != componentBefore)
         qcpEmit(this, mParentPlot, &QCPItemTracer::componentChanged, mComponent);
 }
 
-void QCPItemTracer::setGraphRaw(QCPGraph* graph, int component)
+void QCPItemTracer::setTargetRaw(QCPPlottable* target, int component)
 {
-    setGraph(QCPHandle<QCPGraph>(graph), component);
+    follow(QCPHandle<QCPPlottable>(target), component);
 }
 
 void QCPItemTracer::setComponent(int component)
 {
     const QCPEmissionScope scope;
-    QCPGraph* const graph = liveTarget();
-    if (!graph)
+    QCPPlottable* const target = liveTarget();
+    if (!target)
         return; // no target: nothing to select a column of
     if (component == mComponent)
         return;
-    QCP_CHECK_OR_RETURN(component >= 0 && graph->isValidColumn(component),
-                        "the component is outside the graph's columns");
+    QCP_CHECK_OR_RETURN(component >= 0 && component < target->followedColumns(),
+                        "the component is outside the target's columns");
     update();
     mComponent = component;
     updatePosition();
@@ -341,28 +339,28 @@ void QCPItemTracer::setComponent(int component)
   Depending on \ref setInterpolating, the tracer will be either positioned on the data point
   closest to \a key, or will stay exactly at \a key and interpolate the value linearly.
 
-  \see setGraph, setInterpolating
+  \see follow, setInterpolating
 */
-void QCPItemTracer::setGraphKey(double key)
+void QCPItemTracer::setKey(double key)
 {
     const QCPEmissionScope scope;
-    if (key == mGraphKey)
+    if (key == mKey)
         return;
     update();
-    mGraphKey = key;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::graphKeyChanged, graphKey());
+    mKey = key;
+    qcpEmit(this, mParentPlot, &QCPItemTracer::keyChanged, mKey);
 }
 
 /*!
   Sets whether the value of the graph's data points shall be interpolated, when positioning the
   tracer.
 
-  If \a enabled is set to false and a key is given with \ref setGraphKey, the tracer is placed on
+  If \a enabled is set to false and a key is given with \ref followKey, the tracer is placed on
   the data point of the graph which is closest to the key, but which is not necessarily exactly
   there. If \a enabled is true, the tracer will be positioned exactly at the specified key, and
   the appropriate value will be interpolated from the graph's data points linearly.
 
-  \see setGraph, setGraphKey
+  \see follow, followKey
 */
 void QCPItemTracer::setInterpolating(bool enabled)
 {
@@ -399,7 +397,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
     // The position store deliberately does not mark the item (see QCPItemPosition): the graph's
     // data decides where the marker is, and reading it here must not dirty the tracer.
     const_cast<QCPItemTracer*>(this)->updatePosition();
-    if (mStyle == tsNone || lostGraph())
+    if (mStyle == tsNone || lostTarget())
         return;
 
     bool snapshot = false;
@@ -511,19 +509,19 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
 */
 quint64 QCPItemTracer::dependencyRevision() const
 {
-    const QCPGraph* const followed = liveTarget();
-    const quint64 graph
+    const QCPPlottable* const followed = liveTarget();
+    const quint64 target
         = followed ? qHashMulti(qcpDependencyKey(followed), mComponent) : 0;
-    return qHashMulti(graph, QCPItem::dependencyRevision());
+    return qHashMulti(target, QCPItem::dependencyRevision());
 }
 
 /*!
-  If the tracer is connected with a graph (\ref setGraph), this function updates the tracer's \a
-  position to reside on the graph data, depending on the configured key (\ref setGraphKey).
+  If the tracer is connected with a graph (\ref follow), this function updates the tracer's \a
+  position to reside on the graph data, depending on the configured key (\ref followKey).
 
   It is called automatically on every redraw and normally doesn't need to be called manually. One
   exception is when you want to read the tracer coordinates via \a position and are not sure that
-  the graph's data (or the tracer key with \ref setGraphKey) hasn't changed since the last redraw.
+  the graph's data (or the tracer key with \ref followKey) hasn't changed since the last redraw.
   In that situation, call this function before accessing \a position, to make sure you don't get
   out-of-date coordinates.
 
@@ -531,65 +529,17 @@ quint64 QCPItemTracer::dependencyRevision() const
 */
 void QCPItemTracer::updatePosition()
 {
-    QCPGraph* const graph = liveTarget();
-    if (graph && mParentPlot)
+    QCPPlottable* const target = liveTarget();
+    if (!target || !mParentPlot)
+        return;
+    if (!mParentPlot->plottablesRaw().contains(target))
     {
-        if (!mParentPlot->plottablesRaw().contains(graph))
-        {
-            qDebug() << Q_FUNC_INFO << "graph not contained in QCustomPlot instance (anymore)";
-            return;
-        }
-        QCPPlottableInterface1D* data = graph->interface1D().get();
-        if (!data || mComponent < 0 || mComponent >= graph->componentCount())
-            return;
-        const qsizetype count = data->dataCount();
-        if (count > 1)
-        {
-            const double firstKey = data->dataSortKey(0);
-            const double lastKey = data->dataSortKey(count - 1);
-            if (mGraphKey <= firstKey)
-                raw(position)->assignCoords(firstKey, graph->componentValueAt(mComponent, 0));
-            else if (mGraphKey >= lastKey)
-                raw(position)->assignCoords(lastKey,
-                                       graph->componentValueAt(mComponent, count - 1));
-            else
-            {
-                qsizetype previous = data->findBegin(mGraphKey);
-                if (previous < 0)
-                    previous = 0;
-                const qsizetype next = previous + 1;
-                if (next >= count)
-                    raw(position)->assignCoords(lastKey,
-                                           graph->componentValueAt(mComponent, count - 1));
-                else
-                {
-                    const double previousKey = data->dataSortKey(previous);
-                    const double nextKey = data->dataSortKey(next);
-                    const double previousValue
-                        = graph->componentValueAt(mComponent, previous);
-                    const double nextValue = graph->componentValueAt(mComponent, next);
-                    if (mInterpolating)
-                    {
-                        double slope = 0;
-                        if (!qFuzzyCompare(nextKey, previousKey))
-                            slope = (nextValue - previousValue) / (nextKey - previousKey);
-                        raw(position)->assignCoords(
-                            mGraphKey,
-                            (mGraphKey - previousKey) * slope + previousValue);
-                    }
-                    else if (mGraphKey < (previousKey + nextKey) * 0.5)
-                        raw(position)->assignCoords(previousKey, previousValue);
-                    else
-                        raw(position)->assignCoords(nextKey, nextValue);
-                }
-            }
-        }
-        else if (count == 1)
-            raw(position)->assignCoords(data->dataSortKey(0),
-                                   graph->componentValueAt(mComponent, 0));
-        else
-            qDebug() << Q_FUNC_INFO << "graph has no data";
+        qDebug() << Q_FUNC_INFO << "target not contained in QCustomPlot instance (anymore)";
+        return;
     }
+    if (const std::optional<QCP::Data> point
+        = target->followedPoint(mKey, mComponent, mInterpolating))
+        raw(position)->assignCoords(point->x, point->y);
 }
 
 /*! \internal

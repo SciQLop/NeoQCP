@@ -40,6 +40,8 @@ class QCPPolarAxisAngular;
 class QCPPolarAxisRadial;
 class QCPPolarGrid;
 class QCPPolarGraph;
+class QCPItemTracer;
+struct QCPTracerOptions;
 
 // The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
 // needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
@@ -86,6 +88,12 @@ public:
     [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
+    //! A tracer following \a target at \a key, styled by QCPTracerOptions; the target is a
+    //! QCPPolarGraph on this area.
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key);
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key,
+                                                 const QCPTracerOptions& options);
+
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
     void removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);

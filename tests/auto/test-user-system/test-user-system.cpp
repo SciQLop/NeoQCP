@@ -1614,8 +1614,8 @@ void TestUserSystem::theTracerFollowsASkewGraph()
     graph->setData(QVector<double> { 2, 4, 6 }, QVector<double> { 2, 6, 4 });
 
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(4);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(4);
     tracer->setClipToAxisRect(true);
     tracer->setClipArea(QCPHandle<QCPArea>(rect));
     settle(plot);
@@ -1639,8 +1639,8 @@ void TestUserSystem::theTracerFollowsAMultiGraphOnASkewRect()
                    std::vector<QVector<double>> { QVector<double> { 1, 1, 1 },
                                                   QVector<double> { 2, 6, 4 } });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
-    tracer->setGraphKey(4);
+    tracer->follow(QCPHandle<QCPGraph>(graph), 1);
+    tracer->setKey(4);
     tracer->setClipToAxisRect(true);
     tracer->setClipArea(QCPHandle<QCPArea>(rect));
     settle(plot);

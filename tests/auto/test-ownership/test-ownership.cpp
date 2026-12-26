@@ -732,13 +732,13 @@ void TestOwnership::deleteTracedGraph()
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 6));
     tracer->setSize(20);
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(5);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(5);
     QVERIFY(drawsRed());
 
     delete graph;
 
-    QVERIFY(tracer->graph() == nullptr);
+    QVERIFY(tracer->target() == nullptr);
     QVERIFY(!drawsRed());
     draw();
     QCOMPARE(gMisuses, 0);
@@ -877,7 +877,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     iv->setCategoryNames({ "a", "b" });
     iv->setCategoryColors({ Qt::red, Qt::blue });
     iv->setSelectedRows({ 0, 1 });
-    const QPointF inside = iv->pixelOf(20, 0);
+    const QPointF inside = *iv->pixelOf(20, 0);
     QVERIFY(!iv->legendEntries().empty());
     QVERIFY(!inside.isNull());
     QVERIFY(!iv->dataPixelPosition(0).isNull());
@@ -926,7 +926,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
     orphaned->setData(twoIntervals());
     orphaned->setEditable(true);
     mPlot->replot();
-    const QPoint onBar = orphaned->pixelOf(25, 0).toPoint();
+    const QPoint onBar = orphaned->pixelOf(25, 0)->toPoint();
     sendMouse(mPlot, QEvent::MouseButtonPress, onBar, Qt::LeftButton);
     QVERIFY(orphaned->gestureActive());
     QCOMPARE(gMisuses, 0);
@@ -986,7 +986,7 @@ void TestOwnership::intervalsWithoutAxes()
     bereft->setData(twoIntervals());
     bereft->setEditable(true);
     mPlot->replot();
-    const QPoint onBar = bereft->pixelOf(25, 0).toPoint();
+    const QPoint onBar = bereft->pixelOf(25, 0)->toPoint();
     sendMouse(mPlot, QEvent::MouseButtonPress, onBar, Qt::LeftButton);
     QVERIFY(bereft->gestureActive());
     QCOMPARE(gMisuses, 0);

@@ -86,8 +86,6 @@ See {doc}`colormaps`.
 
 See {doc}`items`.
 
-- **A tracer only follows a graph.**
-  It cannot follow a curve or a polar graph. Workaround: place it yourself with `position->setCoords()`.
 - **Adding an item taken from a plot resets its positions to the default axes**, even on the same plot.
   Set its axes again after `add()`.
 - **A removed item's `destroyed()` runs after `clearItems()` returns.**

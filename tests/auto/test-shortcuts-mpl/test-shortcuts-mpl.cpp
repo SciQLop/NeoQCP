@@ -456,8 +456,8 @@ void TestShortcutsMpl::tracerFollowsItsGraphAtAKey()
                                                            .size = 9, .pen = QPen(Qt::red) });
     QVERIFY(tracer);
     QCOMPARE(tracer->clipAxisRect(), rect);
-    QCOMPARE(tracer->graph(), graph.get());
-    QCOMPARE(tracer->graphKey(), 2.0);
+    QCOMPARE(tracer->target(), graph.get());
+    QCOMPARE(tracer->key(), 2.0);
     QCOMPARE(tracer->style(), QCPItemTracer::tsCircle);
     QCOMPARE(tracer->size(), 9.0);
     QCOMPARE(tracer->pen().color(), QColor(Qt::red));
@@ -490,10 +490,41 @@ void TestShortcutsMpl::tracerWithoutOptionsTakesTheItemDefaults()
                                                  std::vector<double> { 4, 5, 6 });
     const QCPHandle<QCPItemTracer> tracer = rect->tracer(graph, 1.5);
     QVERIFY(tracer);
-    QCOMPARE(tracer->graph(), graph.get());
-    QCOMPARE(tracer->graphKey(), 1.5);
+    QCOMPARE(tracer->target(), graph.get());
+    QCOMPARE(tracer->key(), 1.5);
     QCOMPARE(tracer->style(), QCPItemTracer::tsCrosshair);
     QCOMPARE(tracer->size(), 6.0);
+}
+
+void TestShortcutsMpl::tracerFollowsACurveAtItsT()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPCurve> curve = rect->curve(
+        std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 1, 0 },
+        std::vector<double> { 0, 1, 0 });
+    const QCPHandle<QCPItemTracer> tracer = rect->tracer(
+        curve, 1.5, { .style = QCPItemTracer::tsCircle, .size = 8 });
+    QVERIFY(tracer);
+    QCOMPARE(tracer->target().get(), static_cast<QCPPlottable*>(curve.get()));
+    QCOMPARE(tracer->key(), 1.5);
+    tracer->setInterpolating(true);
+    tracer->updatePosition();
+    QCOMPARE(tracer->position->coords(), QPointF(0.5, 0.5));
+    QCOMPARE(tracer->clipAxisRect(), rect);
+}
+
+void TestShortcutsMpl::tracerRefusesATargetItCannotFollow()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPBars> bars = rect->bar(std::vector<double> { 0, 1 },
+                                              std::vector<double> { 1, 2 });
+    test_misuse::Scoped misuse;
+    QVERIFY(!rect->tracer(QCPHandle<QCPPlottable>(bars), 1.0));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    const QString message = QString::fromStdString(test_misuse::calls[0].what);
+    QVERIFY2(message.contains("QCPGraph"), qPrintable(message));
+    QVERIFY2(message.contains("QCPCurve"), qPrintable(message));
+    QVERIFY2(message.contains("QCPPolarGraph"), qPrintable(message));
 }
 
 void TestShortcutsMpl::aDeadAxisHandleIsRefusedWithOneReport()

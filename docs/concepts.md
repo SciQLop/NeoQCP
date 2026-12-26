@@ -120,7 +120,7 @@ A list keeps plain handles where its element type has no ops class, because ther
 Setters that take several objects take handles too: `setRangeDragAxes()` and `setRangeZoomAxes()` take a `QList<QCPHandle<QCPAxis>>`, or one such list per orientation.
 `qcp::pointers(list)` turns a list of handles back into a `QList<T*>`.
 
-Setters that take one object take a `const QCPHandle<T>&`: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `setAxisRect()`, `addToLegend()`, `setTheme()` and the rest.
+Setters that take one object take a `const QCPHandle<T>&`: `setKeyAxis()`, `setValueAxis()`, `follow()`, `setAxisRect()`, `addToLegend()`, `setTheme()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `graph->setKeyAxis(axisPtr)` does not compile: pass the handle a getter gave you, or write `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle stays implicit.
 
@@ -133,7 +133,7 @@ for (auto axis : customPlot->axisRect()->axes())
 ```
 
 A single-object getter hands out a handle even where the type it names is only forward-declared where the getter is declared: every ops class is declared once, in `handle-fwd.h`, so a header that cannot include the completing one still names the handle.
-`QCPAxis::axisRect()`, `QCustomPlot::graph()`, `QCPItemTracer::graph()`, `QCPBars::barsGroup()`, `QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` all chain.
+`QCPAxis::axisRect()`, `QCustomPlot::graph()`, `QCPItemTracer::target()`, `QCPBars::barsGroup()`, `QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` all chain.
 
 Some getters hand out something else:
 

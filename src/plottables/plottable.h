@@ -187,6 +187,14 @@ public:
     //! statistical box).
     [[nodiscard]] virtual int cycleSlots() const { return 1; }
 
+    //! The columns an item can follow; 0: none. A line plottable answers one or more, its rows
+    //! sorted by a key.
+    [[nodiscard]] virtual int followedColumns() const { return 0; }
+    //! The point at \a key of \a column, between two rows with \a interpolating, else that of the
+    //! nearest row. Empty when the plottable cannot give a point at that key.
+    [[nodiscard]] virtual std::optional<QCP::Data> followedPoint(double key, int column,
+                                                                 bool interpolating) const;
+
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
     //! in any other system.
     [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const { return mSystem; }

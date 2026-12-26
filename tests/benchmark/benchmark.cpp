@@ -3156,8 +3156,8 @@ void Benchmark::QCPItems_MixedKinds_Pan1k()
         image->bottomRight->setCoords(x + 0.006, y - 0.02);
         image->setPixmap(pixmap);
         auto tracer = mPlot->add<QCPItemTracer>();
-        tracer->setGraph(QCPHandle<QCPGraph>(graph));
-        tracer->setGraphKey(x);
+        tracer->follow(QCPHandle<QCPGraph>(graph));
+        tracer->setKey(x);
         tracer->setStyle(QCPItemTracer::tsCircle);
         auto rspan = mPlot->add<QCPItemRSpan>();
         rspan->leftEdge->setCoords(x, y);
@@ -3205,8 +3205,8 @@ void Benchmark::QCPItems_Tracers_Pan1k()
     for (int i = 0; i < 1000; ++i)
     {
         auto tracer = mPlot->add<QCPItemTracer>();
-        tracer->setGraph(QCPHandle<QCPGraph>(graph));
-        tracer->setGraphKey(50.0 + 0.9 * i / 1000.0);
+        tracer->follow(QCPHandle<QCPGraph>(graph));
+        tracer->setKey(50.0 + 0.9 * i / 1000.0);
         tracer->setStyle(QCPItemTracer::tsCircle);
         tracer->setSize(6);
     }

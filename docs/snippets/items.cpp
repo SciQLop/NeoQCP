@@ -104,6 +104,19 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     // [/items_tracer_bracket]
 }
 
+DOC_CODE(items_tracer_curve)
+{
+    // [items_tracer_curve]
+    auto ax = customPlot->axisRect();
+    const QCPHandle<QCPCurve> curve = ax->curve(std::vector<double> { 0, 1, 2 },
+                                                std::vector<double> { 0, 1, 0 },
+                                                std::vector<double> { 0, 1, 0 });
+    auto tracer = ax->tracer(curve, 1.5, { .style = QCPItemTracer::tsCircle, .size = 8 });
+    tracer->setInterpolating(true);
+    tracer->updatePosition();
+    // [/items_tracer_curve]
+}
+
 DOC_SNIPPET(items_shapes, 600, 360)
 {
     // [items_shapes]

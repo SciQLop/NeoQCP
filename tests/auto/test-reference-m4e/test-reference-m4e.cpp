@@ -333,8 +333,8 @@ QImage itemScene(const char* kind)
                 graph->setPen(QPen(Qt::blue, 0));
                 graph->setData(keys, values);
                 auto tracer = plot.add<QCPItemTracer>();
-                tracer->setGraph(QCPHandle<QCPGraph>(graph));
-                tracer->setGraphKey(3.2);
+                tracer->follow(QCPHandle<QCPGraph>(graph));
+                tracer->setKey(3.2);
                 tracer->setStyle(QCPItemTracer::tsCircle);
                 tracer->setSize(9);
                 tracer->setPen(QPen(Qt::red, 2));

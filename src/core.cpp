@@ -1995,12 +1995,12 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
         plottable->mParentPlot = nullptr;
         return true;
     }
-    // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
-    // pointer would stay valid while the graph is no longer in this plot.
+    // A tracer keeps the target it follows as a QPointer: the taken plottable outlives the take, so
+    // the pointer would stay valid while it is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
         if (auto* tracer = qobject_cast<QCPItemTracer*>(item);
-            tracer && tracer->graphRaw() == plottable)
-            tracer->setGraphRaw(nullptr);
+            tracer && tracer->targetRaw() == plottable)
+            tracer->setTargetRaw(nullptr);
     // Error bars read their data plottable's points: they would keep drawing the taken one's.
     for (QCPPlottable* other : std::as_const(mPlottables))
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);

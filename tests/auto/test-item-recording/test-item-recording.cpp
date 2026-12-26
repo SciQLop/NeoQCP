@@ -306,8 +306,8 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 0.2, 0.3, 0.4, 0.5 });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsNone);
     auto text = plot.add<QCPItemText>();
     text->setText(QStringLiteral("label"));
@@ -384,8 +384,8 @@ void TestItemRecording::aFollowerFollowsItsAnchorItem()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 0.2, 0.2, 0.2, 0.2 });
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(2.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(2.0);
     tracer->setStyle(QCPItemTracer::tsNone);
     tracer->setLayer(plot.layer(QStringLiteral("main")));
     auto curve = plot.add<RecordingItem<QCPItemCurve>>();
@@ -420,8 +420,8 @@ void TestItemRecording::aTracerOnAnotherLayerFollowsItsGraph()
     graph->setData(keys, low);
     graph->setPen(QPen(Qt::black, 1));
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -770,8 +770,8 @@ void TestItemRecording::aTracerRecords()
                 values << 0.5 + 0.35 * qSin(i * 0.1);
             }
             graph->setData(keys, values);
-            tracer->setGraph(QCPHandle<QCPGraph>(graph));
-            tracer->setGraphKey(3.2);
+            tracer->follow(QCPHandle<QCPGraph>(graph));
+            tracer->setKey(3.2);
             tracer->setStyle(QCPItemTracer::tsCircle);
             tracer->setSize(9);
             tracer->setPen(QPen(Qt::red, 2));
@@ -789,8 +789,8 @@ void TestItemRecording::anUnclippedTracerCrosshairSpansTheWidget()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4, 5 }, QVector<double> { 0.5, 0.5, 0.5, 0.5, 0.5 });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCrosshair);
     tracer->setPen(QPen(Qt::red, 2));
     tracer->setClipToAxisRect(false);
@@ -813,8 +813,8 @@ void TestItemRecording::aTracerFollowsItsGraph()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 0.2, 0.2, 0.2, 0.2 });
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -841,8 +841,8 @@ void TestItemRecording::aPannedTracerIsNotReRecorded()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4, 5 }, QVector<double> { 0.2, 0.3, 0.4, 0.5, 0.6 });
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     plot.replot();
@@ -861,8 +861,8 @@ void TestItemRecording::aTracerFollowsSetGraphKey()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2, 3, 4, 5 }, QVector<double> { 0.2, 0.3, 0.4, 0.5, 0.6 });
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(2.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -875,7 +875,7 @@ void TestItemRecording::aTracerFollowsSetGraphKey()
     QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, markerAt(2.0, 0.3), 8) > 0, "the marker is not at its key");
 
-    tracer->setGraphKey(4.0);
+    tracer->setKey(4.0);
     plot.replot();
     image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, markerAt(4.0, 0.5), 8) > 0, "the marker did not follow the new key");
@@ -890,8 +890,8 @@ void TestItemRecording::aTracerFollowsInterpolation()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 5 }, QVector<double> { 0.2, 0.6 });
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(2.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -922,9 +922,9 @@ void TestItemRecording::theTracerFollowsAMultiGraphComponent()
                                                     {0.2, 0.3, 0.4, 0.5},
                                                     {0.8, 0.8, 0.8, 0.8}});
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
+    tracer->follow(QCPHandle<QCPGraph>(graph), 1);
     QCOMPARE(tracer->component(), 1);
-    tracer->setGraphKey(2.5);
+    tracer->setKey(2.5);
     tracer->setInterpolating(true);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
@@ -942,7 +942,7 @@ void TestItemRecording::theTracerFollowsAMultiGraphComponent()
     QCOMPARE(tracer->position->coords(), QPointF(2.5, 0.35));
 
     tracer->setInterpolating(false);
-    tracer->setGraphKey(2.6);
+    tracer->setKey(2.6);
     plot.replot();
     QCOMPARE(tracer->position->coords(), QPointF(3.0, 0.4));
 }
@@ -955,13 +955,13 @@ void TestItemRecording::theTracerOutsideTheDataClampsAs2xDid()
     graph->setData(std::vector<double>{1, 2, 3, 4},
                    std::vector<std::vector<double>>{{0.2, 0.3, 0.4, 0.5}});
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     tracer->setInterpolating(true);
 
-    tracer->setGraphKey(-10.0);
+    tracer->setKey(-10.0);
     tracer->updatePosition();
     QCOMPARE(tracer->position->coords(), QPointF(1.0, 0.2));
-    tracer->setGraphKey(10.0);
+    tracer->setKey(10.0);
     tracer->updatePosition();
     QCOMPARE(tracer->position->coords(), QPointF(4.0, 0.5));
 }
@@ -975,9 +975,9 @@ void TestItemRecording::theTracerOnAGapIsInert()
                    std::vector<std::vector<double>>{{0.2, std::numeric_limits<double>::quiet_NaN(),
                                                     0.4, 0.5}});
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     tracer->setInterpolating(true);
-    tracer->setGraphKey(2.0);
+    tracer->setKey(2.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -998,7 +998,7 @@ void TestItemRecording::aTracerWhoseComponentDisappearsIsInert()
     graph->setData(std::vector<double>{1, 2, 3},
                    std::vector<std::vector<double>>{{0.2, 0.3, 0.4}, {0.6, 0.7, 0.8}});
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
+    tracer->follow(QCPHandle<QCPGraph>(graph), 1);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -1035,14 +1035,14 @@ void TestItemRecording::deletingTheTracedMultiGraphLeavesTheTracerInert()
     auto* graph = plot.add<QCPGraph>().get();
     graph->setData(std::vector<double>{1, 2, 3}, std::vector<std::vector<double>>{{0.2, 0.3, 0.4}});
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
     plot.replot();
 
     delete graph;
-    QVERIFY(!tracer->graph());
+    QVERIFY(!tracer->target());
     plot.replot();
     const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(!imageHasRed(image), "the tracer outlived the graph it followed");
@@ -1056,7 +1056,7 @@ void TestItemRecording::takingTheTracedMultiGraphLeavesTheTracerInert()
         std::vector<double>{1, 2, 3}, std::vector<std::vector<double>>{{0.2, 0.3, 0.4}});
     QVERIFY(graph);
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph);
+    tracer->follow(graph);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));
@@ -1064,8 +1064,8 @@ void TestItemRecording::takingTheTracedMultiGraphLeavesTheTracerInert()
 
     auto taken = plot.take(graph);
     QVERIFY(taken);
-    QVERIFY(!tracer->graph());
-    QVERIFY(!tracer->graph());
+    QVERIFY(!tracer->target());
+    QVERIFY(!tracer->target());
     // The tracer is now a free position at its last sample: a replot must not crash or follow the
     // taken graph that left the plot.
     plot.replot();
@@ -1082,11 +1082,11 @@ void TestItemRecording::retargetingToAnotherGraphLeavesTheFirst()
                     std::vector<std::vector<double>>{{0.6, 0.7, 0.8}, {0.1, 0.1, 0.1}});
 
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraphKey(2);
-    tracer->setGraph(QCPHandle<QCPGraph>(first));
+    tracer->setKey(2);
+    tracer->follow(QCPHandle<QCPGraph>(first));
     QCOMPARE(tracer->position->value(), 0.3);
-    tracer->setGraph(QCPHandle<QCPGraph>(second), 1);
-    QCOMPARE(tracer->graph().get(), second);
+    tracer->follow(QCPHandle<QCPGraph>(second), 1);
+    QCOMPARE(tracer->target().get(), second);
     QCOMPARE(tracer->component(), 1);
     QCOMPARE(tracer->position->value(), 0.1);
 
@@ -1104,9 +1104,9 @@ void TestItemRecording::theTracerOpsHandleSetsALineGraph()
         std::vector<double>{1, 2, 3},
         std::vector<std::vector<double>>{{0.1, 0.1, 0.1}, {0.6, 0.7, 0.8}});
     QVERIFY(graph);
-    auto tracer = plot.add<QCPItemTracer>().setGraph(graph, 1).setGraphKey(2.0);
+    auto tracer = plot.add<QCPItemTracer>().follow(graph, 1).setKey(2.0);
     QVERIFY(tracer);
-    QCOMPARE(tracer->graph(), graph.get());
+    QCOMPARE(tracer->target(), graph.get());
     QCOMPARE(tracer->component(), 1);
     tracer->updatePosition();
     QCOMPARE(tracer->position->coords(), QPointF(2.0, 0.7));
@@ -1120,17 +1120,17 @@ void TestItemRecording::theTracerRefusesAnOutOfRangeComponent()
     graph->setData(std::vector<double>{1, 2, 3},
                    std::vector<std::vector<double>>{{0.1, 0.1, 0.1}, {0.2, 0.2, 0.2}});
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
+    tracer->follow(QCPHandle<QCPGraph>(graph), 1);
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
     tracer->setComponent(2);
     tracer->setComponent(-1);
-    tracer->setGraph(QCPHandle<QCPGraph>(graph), 5);
+    tracer->follow(QCPHandle<QCPGraph>(graph), 5);
     qcp::setMisuseHandler(previous);
     QCOMPARE(test_misuse::calls.size(), std::size_t(3));
     QCOMPARE(tracer->component(), 1);
-    QCOMPARE(tracer->graph(), graph);
+    QCOMPARE(tracer->target(), graph);
 }
 
 void TestItemRecording::selectionReRecords()
@@ -1163,8 +1163,8 @@ void TestItemRecording::aSwappedGraphContainerReRecords()
     const QVector<double> second { 0.8, 0.8, 0.8, 0.8 };
     graph->setData(keys, first);
     auto tracer = plot.add<RecordingItem<QCPItemTracer>>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setSize(9);
     tracer->setPen(QPen(Qt::red, 2));

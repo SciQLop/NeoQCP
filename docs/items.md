@@ -86,17 +86,25 @@ space that falls outside the rect hides the whole annotation, as matplotlib's `a
 ![A wave packet with a bracket over it and a circle marker on the curve](images/items-tracer-bracket.png)
 
 <a href="api/classQCPItemTracer.html">QCPItemTracer</a> marks a point.
-Give it a graph with `setGraph()` and a key with `setGraphKey()`, and it sits on the graph's data at that key.
-For a graph with several columns, follow one with `setGraph(graph, component)` and change it later with `setComponent(component)`.
-`graph()` and `component()` read them back.
+Give it a target with `follow()` and a key with `setKey()`, and it sits on the target's data at that key. A `QCPGraph`, a `QCPCurve` (its key is `t`) and a `QCPPolarGraph` can be followed; any other plottable is a misuse whose message names the three.
+For a graph with several columns, follow one with `follow(graph, component)` and change it later with `setComponent(component)`.
+`target()`, `key()` and `component()` read them back.
 
 - With `setInterpolating(true)` it follows the line between data points. Without, it snaps to the nearest point.
 - Outside the graph's keys, it stays at the first or last point.
 - It updates its position when the plot is drawn. To read `position` right after changing the data, call `updatePosition()` first.
 - Styles: `tsNone`, `tsPlus`, `tsCrosshair` (the default, across the whole axis rect), `tsCircle`, `tsSquare`.
 - It follows one component of a `QCPGraph`: component 0 unless you say otherwise. Without a target it stays where `position` says, and `setComponent()` does nothing.
-- When the graph is deleted, or the graph loses the component it followed, the tracer becomes inert: it keeps its last position but records no marker. Taking a target out of the plot clears the tracer's target; a deleted target hides the marker.
-- `setGraph(graph, component)` sets the component on the new target; a later `setComponent()` changes it.
+- A polar target is placed on the polar area of its axes.
+- When the target is deleted, or the target loses the component it followed, the tracer becomes inert: it keeps its last position but records no marker. Taking a target out of the plot clears the tracer's target; a deleted target hides the marker.
+- `follow(target, component)` sets the component on the new target; a later `setComponent()` changes it.
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_tracer_curve]
+:end-before: // [/items_tracer_curve]
+:language: cpp
+:dedent:
+```
 
 A tracer with `tsNone` draws nothing, but its position still moves along the graph.
 Use it as an invisible anchor for a label that follows the data.

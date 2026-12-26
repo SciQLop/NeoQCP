@@ -1255,8 +1255,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemTracer>();
-              item->setGraph(plot.graph(0));
-              item->setGraphKey(5);
+              item->follow(plot.graph(0));
+              item->setKey(5);
               return item;
           },
           [](QObject* o) { static_cast<QCPItemTracer*>(o)->setSize(12); } },
@@ -1264,8 +1264,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemTracer>();
-              item->setGraph(plot.graph(0));
-              item->setGraphKey(5);
+              item->follow(plot.graph(0));
+              item->setKey(5);
               return item;
           },
           [](QObject* o) { static_cast<QCPItemTracer*>(o)->setStyle(QCPItemTracer::tsSquare); } },
@@ -1708,8 +1708,8 @@ void TestRepaint::graphTracerSettles()
     // every replot schedules the next one forever.
     auto plot = settledPlot();
     auto tracer = plot->add<QCPItemTracer>();
-    tracer->setGraph(plot->graph(0));
-    tracer->setGraphKey(5);
+    tracer->follow(plot->graph(0));
+    tracer->setKey(5);
     waitUntilSettled(*plot);
 
     int replots = 0;
@@ -1746,9 +1746,9 @@ void TestRepaint::layerReplotStartsAFrameForEveryFrameRecordings()
     // of the ranges it recorded.
     auto plot = settledPlot();
     auto tracer = plot->add<QCPItemTracer>();
-    tracer->setGraph(plot->graph(0));
+    tracer->follow(plot->graph(0));
     tracer->setInterpolating(true); // the marker follows a key between the graph's two samples
-    tracer->setGraphKey(5.0);
+    tracer->setKey(5.0);
     auto label = plot->add<CountingText>();
     label->setText(QStringLiteral("W"));
     label->setColor(Qt::blue);

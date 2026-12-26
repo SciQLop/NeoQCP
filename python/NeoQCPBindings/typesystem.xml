@@ -95,6 +95,7 @@
                         return nullptr;
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
+                installHandleConverter&lt;QCPPlottable&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
                 installHandleConverter&lt;QCPBarsGroup&gt;();
                 // Signal arguments: a handle arrives as its part (or None), and a signal emitted from Python takes the part.
@@ -428,6 +429,10 @@
     <rejection class="QCPLineEnding" field-name="mWidth"/>
     <rejection class="QCPLine" field-name="mScatterSkip"/>
     <rejection class="QCPPlottable" function-name="dependentLayersRaw"/>
+    <rejection class="QCPPlottable" function-name="followedPoint"/>
+    <rejection class="QCPGraph" function-name="followedPoint"/>
+    <rejection class="QCPCurve" function-name="followedPoint"/>
+    <rejection class="QCPPolarGraph" function-name="followedPoint"/>
     <rejection class="QCPPlottable" function-name="keyAxisRaw"/>
     <rejection class="QCPPlottable" field-name="mAntialiasedFill"/>
     <rejection class="QCPPlottable" field-name="mAntialiasedScatters"/>
@@ -3211,7 +3216,7 @@
             </inject-code>
         </add-function>
         <!-- The tracer sits on graph at key. -->
-        <add-function signature="tracer(QCPGraph*@graph@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
+        <add-function signature="tracer(QCPPlottable*@target@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
@@ -3816,6 +3821,10 @@
     <object-type name="QCPItemTracer" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPItemTracer()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="target()const" remove="all"/>
+        <add-function signature="target()const" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->target().get());</inject-code>
+        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <enum-type name="TracerStyle" python-type="IntEnum"/>
     </object-type>
@@ -3952,6 +3961,23 @@
                     return nullptr;
                 QCPPolarGraph* graph = %CPPSELF->add&lt;QCPPolarGraph&gt;(*keys, *values).get();
                 %PYARG_0 = createdPartToPython(graph, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="tracer(QCPPlottable*@target@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
+            <inject-code class="target" position="beginning">
+                QCPTracerOptions options;
+                options.style = %3;
+                options.size = %4;
+                std::optional&lt;QPen&gt; pen;
+                if (!penArgument(%5, pen))
+                    return nullptr;
+                options.pen = pen.value_or(QPen());
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%6, brush))
+                    return nullptr;
+                options.brush = brush.value_or(QBrush());
+                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
     </object-type>

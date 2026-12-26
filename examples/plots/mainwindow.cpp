@@ -850,8 +850,8 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   // add the phase tracer (red circle) which sticks to the graph data (and gets updated in bracketDataSlot by timer event):
   auto phaseTracer = ax->add<QCPItemTracer>();
   itemDemoPhaseTracer = phaseTracer; // so we can access it later in the bracketDataSlot for animation
-  phaseTracer.setGraph(graph);
-  phaseTracer->setGraphKey((M_PI*1.5-phase)/k);
+  phaseTracer.follow(graph);
+  phaseTracer->setKey((M_PI*1.5-phase)/k);
   phaseTracer->setInterpolating(true);
   phaseTracer->setStyle(QCPItemTracer::tsCircle);
   phaseTracer->setPen(QPen(Qt::red));
@@ -882,8 +882,8 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   
   // add the group velocity tracer (green circle):
   auto groupTracer = ax->add<QCPItemTracer>();
-  groupTracer.setGraph(graph);
-  groupTracer->setGraphKey(5.5);
+  groupTracer.follow(graph);
+  groupTracer->setKey(5.5);
   groupTracer->setInterpolating(true);
   groupTracer->setStyle(QCPItemTracer::tsCircle);
   groupTracer->setPen(QPen(Qt::green));
@@ -1325,7 +1325,7 @@ void MainWindow::bracketDataSlot()
   }
   itemDemoGraph->setData(x, y);
   
-  itemDemoPhaseTracer->setGraphKey((8*M_PI+fmod(M_PI*1.5-phase, 6*M_PI))/k);
+  itemDemoPhaseTracer->setKey((8*M_PI+fmod(M_PI*1.5-phase, 6*M_PI))/k);
   
   ui->customPlot->replot();
   
