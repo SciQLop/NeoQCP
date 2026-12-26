@@ -22,7 +22,7 @@ def test_stack_makes_one_area_per_column(rect):
     assert plot.rowCount() == 3
     assert plot.names() == ["H", "He"]
     assert plot.valueAt(0, 1) == 2.0
-    assert plot.valueAt(1, 2) == 3.0
+    assert plot.valueAt(2, 1) == 3.0
     assert plot.baseline() == NeoQCP.QCPStackedAreas.Baseline.Zero
 
 
