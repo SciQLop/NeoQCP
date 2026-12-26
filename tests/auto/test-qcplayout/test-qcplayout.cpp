@@ -627,7 +627,7 @@ void TestQCPLayout::aTakenAxisDoesNotClick()
 void TestQCPLayout::aTakenInsetComesBackWithItsOwnLayers()
 {
   QCPAxisRect* rect = mPlot->axisRect().get();
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   QVERIFY(inset);
   QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")), "the inset made no layers");
   QVERIFY(inset->layer()->index() > rect->layer()->index());
@@ -691,8 +691,8 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
 void TestQCPLayout::aTakenInsetKeepsItsInnerInsetAbove()
 {
   QCPAxisRect* rect = mPlot->axisRect().get();
-  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
-  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+  QCPAxisRect* outer = rect->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.9500000000000001}).get();
+  QCPAxisRect* inner = outer->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.7, 0.7}).get();
   QVERIFY2(inner->layer()->index() > outer->layer()->index(),
            "the inner inset started under the inset that holds it");
 
@@ -717,8 +717,8 @@ void TestQCPLayout::aTakenRectKeepsItsInsetStackInAnotherPlot()
   auto* other = new QCustomPlot;
   auto* rect = new QCPAxisRect(mPlot, true);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
-  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+  QCPAxisRect* outer = rect->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.9500000000000001, 0.9500000000000001}).get();
+  QCPAxisRect* inner = outer->addInset(QCP::AxisRatio{0.3, 0.3}, QCP::AxisRatio{0.7, 0.7}).get();
 
   std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
   QVERIFY(taken);
@@ -807,7 +807,7 @@ void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
 {
   auto* rect = new QCPAxisRect(mPlot, true);
   QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")),
            "the inset started without its own layers");
 
@@ -836,7 +836,7 @@ void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
 void TestQCPLayout::anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers()
 {
   auto* rect = mPlot->axisRect().get();
-  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QCPAxisRect* inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}).get();
   const QString ownName = inset->layer()->name();
   QVERIFY(ownName.startsWith(QStringLiteral("inset ")));
 
@@ -1323,7 +1323,7 @@ void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
     auto* rect = new QCPAxisRect(plot, true);
     refused = rect;
     QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
-    QVERIFY(rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)));
+    QVERIFY(rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.5, 0.5}));
     source = plot->plotLayout();
   }
   else if (element == QStringLiteral("legend"))

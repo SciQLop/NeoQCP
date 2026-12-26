@@ -91,8 +91,8 @@ QCPItemBracket::QCPItemBracket()
         , mLength(8)
         , mStyle(bsCalligraphic)
 {
-    raw(left)->setCoords(0, 0);
-    raw(right)->setCoords(1, 1);
+    raw(left)->set(QCP::Data { 0, 0 });
+    raw(right)->set(QCP::Data { 1, 1 });
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));

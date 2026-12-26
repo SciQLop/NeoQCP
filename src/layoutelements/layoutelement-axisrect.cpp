@@ -1532,10 +1532,10 @@ QCPTextStyle QCPAxisRect::titleStyle() const
 }
 
 /*!
-  Creates a rect drawn inside this one, as matplotlib's \c inset_axes: its data rect sits at \a
-  axisRatio of this rect's data rect, (0, 0) top left and (1, 1) bottom right, and its tick labels
-  fall outside that rect. It has its own four axes, the plot's theme and an opaque background in
-  the plot's background colour.
+  Creates a rect drawn inside this one, as matplotlib's \c inset_axes: its data rect sits from \a
+  topLeft to \a bottomRight of this rect's data rect, and its tick labels fall outside that rect.
+  It has its own four axes, the plot's theme and an opaque background in the plot's background
+  colour.
 
   It draws above everything of this rect, plottables added to this rect later included: it gets
   its own layers right above the plot's "axes" layer, and the plottables and items added to it go
@@ -1543,9 +1543,11 @@ QCPTextStyle QCPAxisRect::titleStyle() const
   plot resizes, is listed by QCustomPlot::axisRects after the grid's cells, is not a cell itself,
   and is deleted with this rect.
 
-  An empty or non-finite \a axisRatio is misuse: nothing is created and the handle is empty.
+  A non-finite corner or a bottom right not below and right of \a topLeft is misuse: nothing is
+  created and the handle is empty.
 */
-QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
+QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(QCP::AxisRatio topLeft,
+                                                   QCP::AxisRatio bottomRight)
 {
     // The inset layout is the first thing this rect's destructor frees: an inset asked for after
     // that has nowhere to go, and the answer is quiet like every other teardown refusal.
@@ -1558,9 +1560,9 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
         return { };
     QCP_CHECK_OR_RETURN(mParentPlot, "an inset needs a rect of a live plot",
                         QCPAxisRectOps<QCPAxisRect> { });
-    const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())
-        && std::isfinite(axisRatio.width()) && std::isfinite(axisRatio.height());
-    QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,
+    const bool finite = std::isfinite(topLeft.x) && std::isfinite(topLeft.y)
+        && std::isfinite(bottomRight.x) && std::isfinite(bottomRight.y);
+    QCP_CHECK_OR_RETURN(finite && bottomRight.x > topLeft.x && bottomRight.y > topLeft.y,
                         "an inset needs a ratio rect of positive, finite size",
                         QCPAxisRectOps<QCPAxisRect> { });
     const QCPEmissionScope scope;
@@ -1574,7 +1576,9 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());
     QCPLayoutInset* layout = mInsetLayout;
-    layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio);
+    layout->addElement(std::unique_ptr<QCPAxisRect>(inset),
+                       QRectF(topLeft.x, topLeft.y, bottomRight.x - topLeft.x,
+                              bottomRight.y - topLeft.y));
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }
@@ -2435,7 +2439,7 @@ QPointF swipePixels(const QWheelEvent* event)
 }
 }
 
-void QCPAxisRect::panByPixels(const QPointF& delta)
+void QCPAxisRect::panByPixels(QCP::PixelOffset delta)
 {
     const QPointer<QCPAxisRect> alive(this);
     QList<QPointer<QCPAxis>> moved;
@@ -2443,20 +2447,20 @@ void QCPAxisRect::panByPixels(const QPointF& delta)
     {
         for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Horizontal)))
             moved.append(axis);
-        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.x()); });
+        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.dx); });
     }
     if (alive && mRangeDrag.testFlag(Qt::Vertical))
     {
         moved.clear();
         for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Vertical)))
             moved.append(axis);
-        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.y()); });
+        forEachAxis(alive, moved, [&](QCPAxis* axis) { followPointer(axis, delta.dy); });
     }
 }
 
-void QCPAxisRect::zoomAt(const QPointF& pos, double factor)
+void QCPAxisRect::zoomAt(QCP::Pixels pos, double factor)
 {
-    zoomAxesAt(pos, factor, factor);
+    zoomAxesAt(QPointF(pos.x, pos.y), factor, factor);
 }
 
 void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double verticalFactor)
@@ -2507,7 +2511,7 @@ void QCPAxisRect::wheelEvent(QWheelEvent* event)
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
             const QPointer<QCPAxisRect> alive(this); // a rangeChanged slot may delete this rect
-            panByPixels(pixels);
+            panByPixels(QCP::PixelOffset { pixels.x(), pixels.y() });
             if (alive)
                 mParentPlot->replot(QCustomPlot::rpQueuedReplot);
         }

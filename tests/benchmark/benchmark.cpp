@@ -561,8 +561,8 @@ void addLineItems(QCustomPlot* plot, int count, double xMax)
     {
         auto item = plot->add<QCPItemLine>();
         const double x = xMax * i / count;
-        item->start->setCoords(x, 0);
-        item->end->setCoords(x + 0.01, 1);
+        item->start->set(QCP::Data { x, 0 });
+        item->end->set(QCP::Data { x + 0.01, 1 });
     }
 }
 
@@ -997,8 +997,8 @@ void Benchmark::QCPItems_DragOne10k()
     QBENCHMARK
     {
         x += 0.01;
-        dragged->start->setCoords(x, 0.2);
-        dragged->end->setCoords(x + 0.01, 0.8);
+        dragged->start->set(QCP::Data { x, 0.2 });
+        dragged->end->set(QCP::Data { x + 0.01, 0.8 });
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
     const int itemsBefore = mPlot->itemCount();
@@ -2228,7 +2228,7 @@ void Benchmark::QCPGpu_Text1k()
     {
         auto text = plot->add<QCPItemText>();
         text->setText(QString::number(i));
-        text->position->setCoords(100.0 * i / 1000, 0.5);
+        text->position->set(QCP::Data { 100.0 * i / 1000, 0.5 });
     }
     plot->xAxis->setRange(50, 51);
     plot->yAxis->setRange(0, 1);
@@ -2261,7 +2261,7 @@ void Benchmark::QCPGpu_MixedLayer()
         graph->setData(keys, values);
         auto text = plot->add<QCPItemText>();
         text->setText(QStringLiteral("g%1").arg(i));
-        text->position->setCoords(0.01 * i, 0.9);
+        text->position->set(QCP::Data { 0.01 * i, 0.9 });
     }
     plot->xAxis->setRange(0, 1);
     plot->yAxis->setRange(-1.1, 1.1);
@@ -2573,7 +2573,7 @@ void Benchmark::QCPItemText_Zoom1k()
     {
         auto text = mPlot->add<QCPItemText>();
         text->setText(QString::number(i));
-        text->position->setCoords(100.0 * i / 1000, 0.5);
+        text->position->set(QCP::Data { 100.0 * i / 1000, 0.5 });
     }
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
@@ -2833,7 +2833,7 @@ public:
     BenchDrawnBar(double key, double width) : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor")); // the axes the replay maps through
-        mAnchor->setCoords(key, 0);
+        mAnchor->set(QCP::Data { key, 0 });
         mA = QCP::Data { key, 0.0 };
         mB = QCP::Data { key + width, 1.0 };
     }
@@ -2863,7 +2863,7 @@ public:
     BenchDrawnBarSet(int count, double xMax) : QCPItem()
     {
         const auto anchor = createPosition(QStringLiteral("anchor"));
-        anchor->setCoords(xMax / 2, 0);
+        anchor->set(QCP::Data { xMax / 2, 0 });
         mBars.reserve(std::size_t(count));
         for (int i = 0; i < count; ++i)
         {
@@ -3131,50 +3131,50 @@ void Benchmark::QCPItems_MixedKinds_Pan1k()
         const double x = 50.0 + i * 0.009;
         const double y = 0.5 + 0.3 * qSin(i * 0.2);
         auto line = mPlot->add<QCPItemLine>();
-        line->start->setCoords(x, y - 0.05);
-        line->end->setCoords(x + 0.006, y + 0.05);
+        line->start->set(QCP::Data { x, y - 0.05 });
+        line->end->set(QCP::Data { x + 0.006, y + 0.05 });
         auto straight = mPlot->add<QCPItemStraightLine>();
-        straight->point1->setCoords(x, y - 0.04);
-        straight->point2->setCoords(x + 0.006, y + 0.04);
+        straight->point1->set(QCP::Data { x, y - 0.04 });
+        straight->point2->set(QCP::Data { x + 0.006, y + 0.04 });
         auto curve = mPlot->add<QCPItemCurve>();
-        curve->start->setCoords(x, y - 0.04);
-        curve->startDir->setCoords(x + 0.002, y - 0.01);
-        curve->endDir->setCoords(x + 0.004, y + 0.01);
-        curve->end->setCoords(x + 0.006, y + 0.04);
+        curve->start->set(QCP::Data { x, y - 0.04 });
+        curve->startDir->set(QCP::Data { x + 0.002, y - 0.01 });
+        curve->endDir->set(QCP::Data { x + 0.004, y + 0.01 });
+        curve->end->set(QCP::Data { x + 0.006, y + 0.04 });
         auto bracket = mPlot->add<QCPItemBracket>();
-        bracket->left->setCoords(x, y);
-        bracket->right->setCoords(x + 0.006, y);
+        bracket->left->set(QCP::Data { x, y });
+        bracket->right->set(QCP::Data { x + 0.006, y });
         bracket->setLength(6);
         auto rect = mPlot->add<QCPItemRect>();
-        rect->topLeft->setCoords(x, y + 0.02);
-        rect->bottomRight->setCoords(x + 0.006, y - 0.02);
+        rect->topLeft->set(QCP::Data { x, y + 0.02 });
+        rect->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         auto ellipse = mPlot->add<QCPItemEllipse>();
-        ellipse->topLeft->setCoords(x, y + 0.02);
-        ellipse->bottomRight->setCoords(x + 0.006, y - 0.02);
+        ellipse->topLeft->set(QCP::Data { x, y + 0.02 });
+        ellipse->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         auto image = mPlot->add<QCPItemPixmap>();
-        image->topLeft->setCoords(x, y + 0.02);
-        image->bottomRight->setCoords(x + 0.006, y - 0.02);
+        image->topLeft->set(QCP::Data { x, y + 0.02 });
+        image->bottomRight->set(QCP::Data { x + 0.006, y - 0.02 });
         image->setPixmap(pixmap);
         auto tracer = mPlot->add<QCPItemTracer>();
         tracer->setGraph(QCPHandle<QCPGraph>(graph));
         tracer->setGraphKey(x);
         tracer->setStyle(QCPItemTracer::tsCircle);
         auto rspan = mPlot->add<QCPItemRSpan>();
-        rspan->leftEdge->setCoords(x, y);
-        rspan->rightEdge->setCoords(x + 0.004, y);
-        rspan->topEdge->setCoords(x, y + 0.03);
-        rspan->bottomEdge->setCoords(x, y - 0.03);
+        rspan->leftEdge->set(QCP::Data { x, y });
+        rspan->rightEdge->set(QCP::Data { x + 0.004, y });
+        rspan->topEdge->set(QCP::Data { x, y + 0.03 });
+        rspan->bottomEdge->set(QCP::Data { x, y - 0.03 });
         if (i % 2 == 0)
         {
             auto hspan = mPlot->add<QCPItemSpan>(Qt::Horizontal);
-            hspan->lowerEdge->setCoords(x, y - 0.02);
-            hspan->upperEdge->setCoords(x, y + 0.02);
+            hspan->lowerEdge->set(QCP::RatioXDataY { x, y - 0.02 });
+            hspan->upperEdge->set(QCP::RatioXDataY { x, y + 0.02 });
         }
         else
         {
             auto vspan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-            vspan->lowerEdge->setCoords(x, y);
-            vspan->upperEdge->setCoords(x + 0.004, y);
+            vspan->lowerEdge->set(QCP::DataXRatioY { x, y });
+            vspan->upperEdge->set(QCP::DataXRatioY { x + 0.004, y });
         }
     }
     mPlot->xAxis->setRange(50, 51);
@@ -3232,14 +3232,14 @@ void Benchmark::QCPSpans_Pan100()
         if (i % 2 == 0)
         {
             auto hspan = mPlot->add<QCPItemSpan>(Qt::Horizontal);
-            hspan->lowerEdge->setCoords(x, y - 0.05);
-            hspan->upperEdge->setCoords(x, y + 0.05);
+            hspan->lowerEdge->set(QCP::RatioXDataY { x, y - 0.05 });
+            hspan->upperEdge->set(QCP::RatioXDataY { x, y + 0.05 });
         }
         else
         {
             auto vspan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-            vspan->lowerEdge->setCoords(x, y);
-            vspan->upperEdge->setCoords(x + 0.005, y);
+            vspan->lowerEdge->set(QCP::DataXRatioY { x, y });
+            vspan->upperEdge->set(QCP::DataXRatioY { x + 0.005, y });
         }
     }
     mPlot->xAxis->setRange(50, 51);

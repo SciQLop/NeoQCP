@@ -38,7 +38,7 @@ void TestRichText::drawDoesNotCrash()
 {
     auto item = mPlot->add<QCPItemRichText>();
     item->setHtml("<h2>Title</h2><p>Some <b>bold</b> text</p>");
-    item->position->setCoords(5, 5);
+    item->position->set(QCP::Data { 5, 5 });
     mPlot->replot();
     QVERIFY(true);
 }
@@ -47,7 +47,7 @@ void TestRichText::drawPlainFallback()
 {
     auto item = mPlot->add<QCPItemRichText>();
     item->setText("Plain text only");
-    item->position->setCoords(5, 5);
+    item->position->set(QCP::Data { 5, 5 });
     mPlot->replot();
     QVERIFY(true);
 }

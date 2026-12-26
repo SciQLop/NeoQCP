@@ -197,8 +197,8 @@ void TestItemRecording::aLineWithEndingsRecords()
         = renderItem<RecordingItem<QCPItemLine>>(&commands,
                                                  [](QCustomPlot&, RecordingItem<QCPItemLine>* line)
                                                  {
-                                                     line->start->setCoords(0.5, 0.2);
-                                                     line->end->setCoords(5.5, 0.8);
+                                                     line->start->set(QCP::Data { 0.5, 0.2 });
+                                                     line->end->set(QCP::Data { 5.5, 0.8 });
                                                      line->setHead(QCPLineEnding::esSpikeArrow);
                                                      line->setTail(QCPLineEnding::esDisc);
                                                      line->setPen(QPen(QColor(30, 80, 160), 2));
@@ -214,8 +214,8 @@ void TestItemRecording::aStraightLineRecords()
         &commands,
         [](QCustomPlot&, RecordingItem<QCPItemStraightLine>* line)
         {
-            line->point1->setCoords(1.0, 0.1);
-            line->point2->setCoords(4.0, 0.9);
+            line->point1->set(QCP::Data { 1.0, 0.1 });
+            line->point2->set(QCP::Data { 4.0, 0.9 });
             line->setPen(QPen(QColor(160, 40, 120), 2));
         });
     QVERIFY2(commands > 0, "the straight line recorded nothing");
@@ -229,10 +229,10 @@ void TestItemRecording::aCurveRecords()
         &commands,
         [](QCustomPlot&, RecordingItem<QCPItemCurve>* curve)
         {
-            curve->start->setCoords(0.5, 0.2);
-            curve->startDir->setCoords(2.0, 0.9);
-            curve->endDir->setCoords(4.0, 0.1);
-            curve->end->setCoords(5.5, 0.8);
+            curve->start->set(QCP::Data { 0.5, 0.2 });
+            curve->startDir->set(QCP::Data { 2.0, 0.9 });
+            curve->endDir->set(QCP::Data { 4.0, 0.1 });
+            curve->end->set(QCP::Data { 5.5, 0.8 });
             curve->setPen(QPen(QColor(20, 140, 90), 2));
         });
     QVERIFY2(commands > 0, "the curve recorded nothing");
@@ -246,8 +246,8 @@ void TestItemRecording::aBracketRecords()
         &commands,
         [](QCustomPlot&, RecordingItem<QCPItemBracket>* bracket)
         {
-            bracket->left->setCoords(1.0, 0.75);
-            bracket->right->setCoords(5.0, 0.25);
+            bracket->left->set(QCP::Data { 1.0, 0.75 });
+            bracket->right->set(QCP::Data { 5.0, 0.25 });
             bracket->setLength(30);
             bracket->setPen(QPen(Qt::black, 2));
         });
@@ -261,8 +261,8 @@ void TestItemRecording::aPannedPlainLineIsNotReRecorded()
     QCustomPlot plot;
     preparePlot(plot);
     auto line = plot.add<RecordingItem<QCPItemLine>>();
-    line->start->setCoords(1, 0.2);
-    line->end->setCoords(4, 0.8);
+    line->start->set(QCP::Data { 1, 0.2 });
+    line->end->set(QCP::Data { 4, 0.8 });
     plot.replot();
     const int before = line->recordings();
     QCOMPARE(before, 1);
@@ -279,8 +279,8 @@ void TestItemRecording::aPannedArrowIsRightAfterThePan()
     QCustomPlot plot;
     preparePlot(plot);
     auto line = plot.add<RecordingItem<QCPItemLine>>();
-    line->start->setCoords(1, 0.2);
-    line->end->setCoords(4, 0.8);
+    line->start->set(QCP::Data { 1, 0.2 });
+    line->end->set(QCP::Data { 4, 0.8 });
     line->setHead(QCPLineEnding::esFlatArrow);
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
@@ -311,7 +311,7 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     tracer->setStyle(QCPItemTracer::tsNone);
     auto text = plot.add<QCPItemText>();
     text->setText(QStringLiteral("label"));
-    text->position->setCoords(1.0, 0.6);
+    text->position->set(QCP::Data { 1.0, 0.6 });
     auto line = plot.add<RecordingItem<QCPItemLine>>();
     line->start->setParentAnchor(text->bottom);
     line->end->setParentAnchor(tracer->position);
@@ -346,8 +346,8 @@ void TestItemRecording::aRatioArrowFollowsTheAxisRect()
     auto line = plot.add<RecordingItem<QCPItemLine>>();
     line->start->setType(QCPItemPosition::ptAxisRectRatio);
     line->end->setType(QCPItemPosition::ptAxisRectRatio);
-    line->start->setCoords(0.1, 0.85);
-    line->end->setCoords(0.6, 0.15);
+    line->start->set(QCP::AxisRatio { 0.1, 0.85 });
+    line->end->set(QCP::AxisRatio { 0.6, 0.15 });
     line->setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
@@ -389,9 +389,9 @@ void TestItemRecording::aFollowerFollowsItsAnchorItem()
     tracer->setStyle(QCPItemTracer::tsNone);
     tracer->setLayer(plot.layer(QStringLiteral("main")));
     auto curve = plot.add<RecordingItem<QCPItemCurve>>();
-    curve->start->setCoords(1.0, 0.9);
-    curve->startDir->setCoords(2.0, 0.9);
-    curve->endDir->setCoords(2.0, 0.1);
+    curve->start->set(QCP::Data { 1.0, 0.9 });
+    curve->startDir->set(QCP::Data { 2.0, 0.9 });
+    curve->endDir->set(QCP::Data { 2.0, 0.1 });
     curve->end->setParentAnchor(tracer->position);
     // The graph's layer is repainted, so this test is about the dependency and not the scheduling.
     curve->setLayer(plot.layer(QStringLiteral("main")));
@@ -490,9 +490,9 @@ void TestItemRecording::aPixelOnlyItemDrawsWithoutAxes()
     plot.resize(400, 300);
     auto rect = plot.add<RecordingItem<QCPItemRect>>();
     rect->topLeft->setType(QCPItemPosition::ptAbsolute);
-    rect->topLeft->setCoords(40, 40);
+    rect->topLeft->set(QCP::Pixels { 40, 40 });
     rect->bottomRight->setType(QCPItemPosition::ptAbsolute);
-    rect->bottomRight->setCoords(140, 120);
+    rect->bottomRight->set(QCP::Pixels { 140, 120 });
     rect->setPen(QPen(QColor(200, 0, 0), 2));
     rect->setBrush(QBrush(Qt::NoBrush));
     auto pixmap = plot.add<RecordingItem<QCPItemPixmap>>();
@@ -550,9 +550,9 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
         if (axis)
             plot.axisRect()->removeAxis(axis);
     rect->topLeft->setType(QCPItemPosition::ptPlotCoords);
-    rect->topLeft->setCoords(1, 1);
+    rect->topLeft->set(QCP::Data { 1, 1 });
     rect->bottomRight->setType(QCPItemPosition::ptPlotCoords);
-    rect->bottomRight->setCoords(2, 2);
+    rect->bottomRight->set(QCP::Data { 2, 2 });
     rect->setPen(QPen(QColor(200, 0, 0), 2));
     rect->setBrush(QBrush(Qt::NoBrush));
     plot.replot();
@@ -573,8 +573,8 @@ void TestItemRecording::aHugeDataEllipseExports()
         plot.xAxis->setRange(0, 1);
         plot.yAxis->setRange(0, 1);
         auto ellipse = plot.add<QCPItemEllipse>();
-        ellipse->topLeft->setCoords(0, 0);
-        ellipse->bottomRight->setCoords(extent, extent);
+        ellipse->topLeft->set(QCP::Data { 0, 0 });
+        ellipse->bottomRight->set(QCP::Data { extent, extent });
         ellipse->setPen(QPen(Qt::darkBlue, 2));
         ellipse->setBrush(QBrush(QColor(200, 90, 30, 60)));
         plot.replot();
@@ -596,8 +596,8 @@ void TestItemRecording::everyStyleSetterReRecords()
     QCustomPlot plot;
     preparePlot(plot);
     auto line = plot.add<RecordingItem<QCPItemLine>>();
-    line->start->setCoords(1, 0.2);
-    line->end->setCoords(4, 0.8);
+    line->start->set(QCP::Data { 1, 0.2 });
+    line->end->set(QCP::Data { 4, 0.8 });
     plot.replot();
 
     const auto reRecords = [&](const char* what, const std::function<void()>& change)
@@ -624,8 +624,8 @@ void TestItemRecording::aRectRecords()
         &commands,
         [](QCustomPlot&, RecordingItem<QCPItemRect>* rect)
         {
-            rect->topLeft->setCoords(1.0, 0.8);
-            rect->bottomRight->setCoords(4.5, 0.2);
+            rect->topLeft->set(QCP::Data { 1.0, 0.8 });
+            rect->bottomRight->set(QCP::Data { 4.5, 0.2 });
             rect->setPen(QPen(QColor(200, 120, 20), 2));
             rect->setBrush(QColor(200, 120, 20, 60));
         });
@@ -640,8 +640,8 @@ void TestItemRecording::anEllipseRecords()
         &commands,
         [](QCustomPlot&, RecordingItem<QCPItemEllipse>* ellipse)
         {
-            ellipse->topLeft->setCoords(1.5, 0.85);
-            ellipse->bottomRight->setCoords(4.5, 0.15);
+            ellipse->topLeft->set(QCP::Data { 1.5, 0.85 });
+            ellipse->bottomRight->set(QCP::Data { 4.5, 0.15 });
             ellipse->setPen(QPen(QColor(120, 60, 180), 2));
             ellipse->setBrush(QColor(120, 60, 180, 60));
         });
@@ -657,8 +657,8 @@ void TestItemRecording::aPixmapRecords()
         [](QCustomPlot&, RecordingItem<QCPItemPixmap>* pixmap)
         {
             pixmap->setPixmap(testPixmap());
-            pixmap->topLeft->setCoords(1.0, 0.8);
-            pixmap->bottomRight->setCoords(4.5, 0.2);
+            pixmap->topLeft->set(QCP::Data { 1.0, 0.8 });
+            pixmap->bottomRight->set(QCP::Data { 4.5, 0.2 });
             pixmap->setScaled(false, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         });
     QVERIFY2(commands > 0, "the pixmap recorded nothing");
@@ -673,8 +673,8 @@ void TestItemRecording::aScaledPixmapRecords()
         [](QCustomPlot&, RecordingItem<QCPItemPixmap>* pixmap)
         {
             pixmap->setPixmap(testPixmap());
-            pixmap->topLeft->setCoords(1.0, 0.8);
-            pixmap->bottomRight->setCoords(4.5, 0.2);
+            pixmap->topLeft->set(QCP::Data { 1.0, 0.8 });
+            pixmap->bottomRight->set(QCP::Data { 4.5, 0.2 });
             pixmap->setScaled(true, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         });
     QVERIFY2(commands > 0, "the scaled pixmap recorded nothing");
@@ -691,9 +691,9 @@ void TestItemRecording::aRatioPixmapFollowsTheAxisRect()
     pixmap->setPixmap(testPixmap());
     pixmap->setScaled(true);
     pixmap->topLeft->setType(QCPItemPosition::ptAxisRectRatio);
-    pixmap->topLeft->setCoords(0.2, 0.2);
+    pixmap->topLeft->set(QCP::AxisRatio { 0.2, 0.2 });
     pixmap->bottomRight->setType(QCPItemPosition::ptAxisRectRatio);
-    pixmap->bottomRight->setCoords(0.6, 0.6);
+    pixmap->bottomRight->set(QCP::AxisRatio { 0.6, 0.6 });
     plot.replot();
     const int recordings = pixmap->recordings();
     const QRect before = plot.axisRect()->rect();
@@ -727,9 +727,9 @@ void TestItemRecording::aStaticPixmapIsConvertedOnce()
     pixmap->setPixmap(testPixmap());
     pixmap->setScaled(true);
     pixmap->topLeft->setType(QCPItemPosition::ptAxisRectRatio);
-    pixmap->topLeft->setCoords(0.2, 0.2);
+    pixmap->topLeft->set(QCP::AxisRatio { 0.2, 0.2 });
     pixmap->bottomRight->setType(QCPItemPosition::ptAxisRectRatio);
-    pixmap->bottomRight->setCoords(0.6, 0.6);
+    pixmap->bottomRight->set(QCP::AxisRatio { 0.6, 0.6 });
     plot.replot();
     const quint64 conversions = QCPItemPixmap::imageConversionCount();
     const int recordings = pixmap->recordings();
@@ -1114,8 +1114,8 @@ void TestItemRecording::selectionReRecords()
     QCustomPlot plot;
     preparePlot(plot);
     auto rect = plot.add<RecordingItem<QCPItemRect>>();
-    rect->topLeft->setCoords(1.0, 0.8);
-    rect->bottomRight->setCoords(4.5, 0.2);
+    rect->topLeft->set(QCP::Data { 1.0, 0.8 });
+    rect->bottomRight->set(QCP::Data { 4.5, 0.2 });
     rect->setPen(QPen(QColor(200, 120, 20), 2));
     rect->setBrush(QColor(200, 120, 20, 60));
     rect->setSelectedPen(QPen(Qt::blue, 4));
@@ -1235,8 +1235,8 @@ void TestItemRecording::dataRectOfAPositionlessItem()
     {
         position->setType(QCPItemPosition::ptAbsolute);
     }
-    pixel->topLeft->setCoords(20, 20);
-    pixel->bottomRight->setCoords(80, 60);
+    pixel->topLeft->set(QCP::Pixels { 20, 20 });
+    pixel->bottomRight->set(QCP::Pixels { 80, 60 });
     plot.replot();
     QVERIFY(pixel->dataRect().isEmpty());
 }

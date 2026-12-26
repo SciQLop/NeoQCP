@@ -106,8 +106,8 @@ QCPItemRect::QCPItemRect()
             return midpoint(anchorRect().topLeft(), anchorRect().bottomLeft());
         }))
 {
-    raw(topLeft)->setCoords(0, 1);
-    raw(bottomRight)->setCoords(1, 0);
+    raw(topLeft)->set(QCP::Data { 0, 1 });
+    raw(bottomRight)->set(QCP::Data { 1, 0 });
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));

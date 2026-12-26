@@ -101,13 +101,13 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setStart(double key, double value)
+    Ret setStart(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.start.setCoords(key, value); });
+        return this->apply([&](T& i) { i.start.set(position); });
     }
-    Ret setEnd(double key, double value)
+    Ret setEnd(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.end.setCoords(key, value); });
+        return this->apply([&](T& i) { i.end.set(position); });
     }
     Ret setHead(const QCPLineEnding& head)
     {

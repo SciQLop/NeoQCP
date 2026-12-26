@@ -107,7 +107,7 @@ static QWidget* createSpansTab()
     auto label = plot->add<QCPItemText>();
     label->setPositionAlignment(Qt::AlignTop | Qt::AlignLeft);
     label->position->setType(QCPItemPosition::ptAxisRectRatio);
-    label->position->setCoords(0.02, 0.02);
+    label->position->set(QCP::AxisRatio { 0.02, 0.02 });
     label->setText("Drag edges/fill. Select + Delete to remove.\nShift+click to draw a span.");
     label->setSelectable(QCP::stNone);
 
@@ -573,14 +573,14 @@ static QWidget* createItemsTab()
 
     // text item
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(2, 9);
+    text->position->set(QCP::Data { 2, 9 });
     text->setText("Plain Text");
     text->setFont(QFont("Sans", 12, QFont::Bold));
     text->setColor(Qt::darkBlue);
 
     // rich text item
     auto rich = plot->add<QCPItemRichText>();
-    rich->position->setCoords(6, 9);
+    rich->position->set(QCP::Data { 6, 9 });
     rich->setHtml("<b>Rich</b> <i style='color:red'>HTML</i> Text");
     rich->setFont(QFont("Sans", 12));
 
@@ -588,51 +588,51 @@ static QWidget* createItemsTab()
     // span is typeset. No separate item type, and the "Plain Text" above proves
     // text without a span is still drawn verbatim.
     auto latex = plot->add<QCPItemText>();
-    latex->position->setCoords(4.5, 7.9);
+    latex->position->set(QCP::Data { 4.5, 7.9 });
     latex->setText("LaTeX $\\sqrt{\\frac{\\pi}{2}}\\cdot e^{-x^2}$");
     latex->setFont(QFont("Sans", 12));
     latex->setColor(QColor(120, 0, 120));
 
     // line item
     auto line = plot->add<QCPItemLine>();
-    line->start->setCoords(1, 7);
-    line->end->setCoords(4, 5);
+    line->start->set(QCP::Data { 1, 7 });
+    line->end->set(QCP::Data { 4, 5 });
     line->setPen(QPen(Qt::red, 2));
     line->setHead(QCPLineEnding::esSpikeArrow);
 
     // straight line (infinite)
     auto sline = plot->add<QCPItemStraightLine>();
-    sline->point1->setCoords(0, 2);
-    sline->point2->setCoords(10, 5);
+    sline->point1->set(QCP::Data { 0, 2 });
+    sline->point2->set(QCP::Data { 10, 5 });
     sline->setPen(QPen(Qt::gray, 1, Qt::DashLine));
 
     // rect item
     auto rect = plot->add<QCPItemRect>();
-    rect->topLeft->setCoords(5, 7);
-    rect->bottomRight->setCoords(8, 5);
+    rect->topLeft->set(QCP::Data { 5, 7 });
+    rect->bottomRight->set(QCP::Data { 8, 5 });
     rect->setPen(QPen(Qt::darkGreen, 2));
     rect->setBrush(QBrush(QColor(0, 200, 0, 40)));
 
     // ellipse item
     auto ellipse = plot->add<QCPItemEllipse>();
-    ellipse->topLeft->setCoords(1, 4);
-    ellipse->bottomRight->setCoords(4, 2);
+    ellipse->topLeft->set(QCP::Data { 1, 4 });
+    ellipse->bottomRight->set(QCP::Data { 4, 2 });
     ellipse->setPen(QPen(Qt::darkMagenta, 2));
     ellipse->setBrush(QBrush(QColor(200, 0, 200, 40)));
 
     // bracket item
     auto bracket = plot->add<QCPItemBracket>();
-    bracket->left->setCoords(6, 3);
-    bracket->right->setCoords(9, 3);
+    bracket->left->set(QCP::Data { 6, 3 });
+    bracket->right->set(QCP::Data { 9, 3 });
     bracket->setPen(QPen(Qt::darkCyan, 2));
     bracket->setLength(15);
 
     // curve item (Bezier)
     auto curveItem = plot->add<QCPItemCurve>();
-    curveItem->start->setCoords(6, 2);
-    curveItem->startDir->setCoords(7, 4);
-    curveItem->endDir->setCoords(8, 0);
-    curveItem->end->setCoords(9, 2);
+    curveItem->start->set(QCP::Data { 6, 2 });
+    curveItem->startDir->set(QCP::Data { 7, 4 });
+    curveItem->endDir->set(QCP::Data { 8, 0 });
+    curveItem->end->set(QCP::Data { 9, 2 });
     curveItem->setPen(QPen(QColor(200, 100, 0), 2));
     curveItem->setTail(QCPLineEnding::esBar);
     curveItem->setHead(QCPLineEnding::esSpikeArrow);
@@ -657,7 +657,7 @@ static QWidget* createItemsTab()
 
     // annotating a curve is where a typeset item actually earns its keep
     auto tracerLabel = plot->add<QCPItemText>();
-    tracerLabel->position->setCoords(3.2, 2.6);
+    tracerLabel->position->set(QCP::Data { 3.2, 2.6 });
     tracerLabel->setText("$y = 1 + \\sin(2x)$");
     tracerLabel->setFont(QFont("Sans", 11));
     tracerLabel->setColor(Qt::darkRed);
@@ -1493,7 +1493,7 @@ static QWidget* createLatexTab()
     plot->yAxis->setLabel("$\\frac{\\partial B_x}{\\partial t}$ [nT$\\cdot$s$^{-1}$]");
 
     auto note = plot->add<QCPItemText>();
-    note->position->setCoords(3.0, 0.55);
+    note->position->set(QCP::Data { 3.0, 0.55 });
     note->setText("break at $f_0 = 3$ Hz");
     note->setFont(QFont("sans", 11));
     note->setPen(QPen(Qt::gray));

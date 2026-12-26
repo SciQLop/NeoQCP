@@ -103,7 +103,7 @@ void QCPSpanItem::setEdgePixel(QCPItemPosition* edge, Qt::Orientation orientatio
     const QPointF otherCoords = edge->coords();
     QPointF px = edge->pixelPosition();
     (orientation == Qt::Horizontal ? px.rx() : px.ry()) = pixel;
-    edge->setPixelPosition(px);
-    edge->setCoords(orientation == Qt::Horizontal ? QPointF(edge->coords().x(), otherCoords.y())
-                                                  : QPointF(otherCoords.x(), edge->coords().y()));
+    edge->writePixelPosition(px);
+    edge->writeCoords(orientation == Qt::Horizontal ? edge->coords().x() : otherCoords.x(),
+                      orientation == Qt::Horizontal ? otherCoords.y() : edge->coords().y());
 }

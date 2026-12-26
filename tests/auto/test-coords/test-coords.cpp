@@ -541,7 +541,7 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
     // b->end follows a->start, so pointing a->start at b->end would close a cycle.
     b->end->setParentAnchor(a->start);
     a->start->setType(QCPItemPosition::ptPlotCoords);
-    a->start->setCoords(3.0, 4.0);
+    a->start->set(QCP::Data { 3.0, 4.0 });
 
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
@@ -570,7 +570,7 @@ void TestCoords::ratioTransformMatchesPixels()
     auto item = plot->add<QCPItemText>();
     item->position->setAxisRect(plot->axisRect());
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(0.5, 0.5);
+    item->position->set(QCP::AxisRatio { 0.5, 0.5 });
     QCOMPARE(item->position->pixelPosition(), QPointF(centre.x, centre.y));
 }
 
@@ -582,7 +582,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     auto item = plot->add<QCPItemText>();
     item->position->setAxisRect(plot->axisRect());
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(0.5, 0.25);
+    item->position->set(QCP::AxisRatio { 0.5, 0.25 });
     item->setText("unsized");
 
     plot->resize(10, 10);
@@ -603,9 +603,9 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
 
     auto line = plot->add<QCPItemLine>();
     line->start->setType(QCPItemPosition::ptAbsolute);
-    line->start->setCoords(1, 1);
+    line->start->set(QCP::Pixels { 1, 1 });
     line->end->setType(QCPItemPosition::ptAbsolute);
-    line->end->setCoords(9, 9);
+    line->end->set(QCP::Pixels { 9, 9 });
     line->setPen(QPen(Qt::red, 2));
     line->setClipToAxisRect(false);
     const QImage shot = plot->toPixmap(10, 10).toImage();
@@ -665,10 +665,10 @@ void TestCoords::anchorOffsetIsPixelsWhateverTheOldType()
     plot.resize(400, 300);
     plot.replot();
     auto anchorItem = plot.add<QCPItemLine>();
-    anchorItem->start->setCoords(2, 3);
+    anchorItem->start->set(QCP::Data { 2, 3 });
     auto item = plot.add<QCPItemLine>();
     item->start->setType(QCPItemPosition::ptAxisRectRatio);
-    item->start->setCoords(0.5, 0.5);
+    item->start->set(QCP::AxisRatio { 0.5, 0.5 });
 
     item->start->set(anchorItem->start + QCP::PixelOffset { 5, 6 });
     const QPointF expected = anchorItem->start->pixelPosition() + QPointF(5, 6);
@@ -785,7 +785,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
     QCOMPARE(position->pixelPosition(), expectedPixel());
 
     // The plain setters speak for the data point alone: the next position is a plain Data.
-    position->setCoords(10, 10);
+    position->set(QCP::Data { 10, 10 });
     QVERIFY(std::holds_alternative<QCP::Data>(position->asPosition()));
 
     // setType drops the offset: it was written in the space the type leaves.
@@ -908,7 +908,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
 
     // A setter that clears the offset while finding the coordinates unchanged repaints too.
     const QImage withOffset = painted();
-    item->topLeft->setCoords(40, 60);
+    item->topLeft->set(QCP::Data { 40, 60 });
     plot->replot();
     QVERIFY2(painted() != withOffset, "clearing the offset must repaint the item");
 
@@ -991,6 +991,51 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     QVERIFY2(std::isfinite(offRect.x()) && std::isfinite(offRect.y()),
              "a log axis maps a non-positive point off the rect, not to NaN");
     QCOMPARE(item->start->pixelPosition(), offRect + QPointF(7, 9));
+}
+
+void TestCoords::positionHandlesTakeTypedPositions()
+{
+    using LineHandle = QCPItemLineOps<QCPItemLine>;
+    static_assert(!std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, QPointF>);
+    static_assert(std::is_invocable_v<decltype(&LineHandle::setStart), LineHandle&, QCP::Position>);
+    static_assert(std::is_invocable_v<decltype(&LineHandle::setEnd), LineHandle&, QCP::Data>);
+
+    using BracketHandle = QCPItemBracketOps<QCPItemBracket>;
+    using CurveHandle = QCPItemCurveOps<QCPItemCurve>;
+    using EllipseHandle = QCPItemEllipseOps<QCPItemEllipse>;
+    using PixmapHandle = QCPItemPixmapOps<QCPItemPixmap>;
+    using RectHandle = QCPItemRectOps<QCPItemRect>;
+    using RSpanHandle = QCPItemRSpanOps<QCPItemRSpan>;
+    using SpanHandle = QCPItemSpanOps<QCPItemSpan>;
+    using StraightLineHandle = QCPItemStraightLineOps<QCPItemStraightLine>;
+    using TextHandle = QCPItemTextOps<QCPItemText>;
+    using TracerHandle = QCPItemTracerOps<QCPItemTracer>;
+    static_assert(!std::is_invocable_v<decltype(&BracketHandle::setLeft), BracketHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&CurveHandle::setStartDir), CurveHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&EllipseHandle::setTopLeft), EllipseHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&PixmapHandle::setBottomRight), PixmapHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&RectHandle::setTopLeft), RectHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&RSpanHandle::setLeftEdge), RSpanHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&SpanHandle::setLowerEdge), SpanHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&StraightLineHandle::setPoint1), StraightLineHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&TextHandle::setPosition), TextHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&TracerHandle::setPosition), TracerHandle&, double, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::zoomAt), QCPAxisRect&, QPointF, double>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::panByPixels), QCPAxisRect&, QPointF>);
+    static_assert(!std::is_invocable_v<decltype(&QCPAxisRect::addInset), QCPAxisRect&, QRectF>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::zoomAt), QCPAxisRect&, QCP::Pixels, double>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::panByPixels), QCPAxisRect&, QCP::PixelOffset>);
+    static_assert(std::is_invocable_v<decltype(&QCPAxisRect::addInset), QCPAxisRect&, QCP::AxisRatio,
+                                      QCP::AxisRatio>);
+
+    auto plot = layoutPlot();
+    auto line = plot->add<QCPItemLine>();
+    line.setStart(QCP::Data { 1, 2 }).setEnd(QCP::Pixels { 50, 60 });
+    QCOMPARE(line->start->coords(), QPointF(1, 2));
+    QCOMPARE(line->start->type(), QCPItemPosition::ptPlotCoords);
+    QCOMPARE(line->end->coords(), QPointF(50, 60));
+    QCOMPARE(line->end->type(), QCPItemPosition::ptAbsolute);
 }
 
 void TestCoords::aPlotWithNoSizeDrawsNoData()

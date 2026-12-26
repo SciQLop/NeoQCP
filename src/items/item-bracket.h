@@ -122,14 +122,14 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setLeft(double key, double value)
+    Ret setLeft(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.left.setCoords(key, value); });
+        return this->apply([&](T& i) { i.left.set(position); });
     }
 
-    Ret setRight(double key, double value)
+    Ret setRight(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.right.setCoords(key, value); });
+        return this->apply([&](T& i) { i.right.set(position); });
     }
 
     Ret setSelectedPen(const QPen& pen)

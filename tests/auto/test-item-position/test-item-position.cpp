@@ -114,12 +114,11 @@ void TestItemPosition::axisRectAbsoluteRespectsParentAnchor()
 {
     QCPItemText* anchorItem = laidOutTextItem(mPlot);
     anchorItem->position->setType(QCPItemPosition::ptAbsolute);
-    anchorItem->position->setCoords(100, 50);
+    anchorItem->position->set(QCP::Pixels { 100, 50 });
 
     QCPItemText* item = mPlot->add<QCPItemText>();
     item->position->setType(QCPItemPosition::ptAxisRectAbsolute);
-    item->position->setParentAnchor(anchorItem->position);
-    item->position->setCoords(10, 20);
+    item->position->set(anchorItem->position + QCP::PixelOffset { 10, 20 });
 
     // A parent anchor takes precedence over the axis rect origin, mirroring
     // ptAxisRectRatio's behaviour.
@@ -130,7 +129,7 @@ void TestItemPosition::absoluteRemainsWidgetRelative()
 {
     QCPItemText* item = laidOutTextItem(mPlot);
     item->position->setType(QCPItemPosition::ptAbsolute);
-    item->position->setCoords(10, 20);
+    item->position->set(QCP::Pixels { 10, 20 });
 
     // Guards against a fix that makes every static type axis-rect-relative.
     QCOMPARE(item->position->pixelPosition(), QPointF(10, 20));
@@ -142,7 +141,7 @@ void TestItemPosition::textRotatedHitTest()
     QCPItemText* item = laidOutTextItem(mPlot);
     item->setText(QStringLiteral("abcdefgh")); // wide, so a rotation moves the corners far
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(0.5, 0.5);
+    item->position->set(QCP::AxisRatio { 0.5, 0.5 });
     item->setPositionAlignment(Qt::AlignCenter);
     mPlot->replot();
 
@@ -172,13 +171,12 @@ void TestItemPosition::textAnchorParentDeletedKeepsPlace()
     // least of all to pixel zero.
     auto* parent = laidOutTextItem(mPlot);
     parent->position->setType(QCPItemPosition::ptAbsolute);
-    parent->position->setCoords(120, 90);
+    parent->position->set(QCP::Pixels { 120, 90 });
     parent->setText(QStringLiteral("parent"));
 
     auto child = mPlot->add<QCPItemText>();
     child->position->setType(QCPItemPosition::ptAbsolute);
-    child->position->setParentAnchor(parent->bottomRight);
-    child->position->setCoords(5, 7); // an offset from the anchor, in pixels
+    child->position->set(parent->bottomRight + QCP::PixelOffset { 5, 7 });
     mPlot->replot();
     const QPointF before = child->position->pixelPosition();
     QVERIFY2(before.x() > 100 && before.y() > 100, "the child is not where the anchor is");
@@ -201,13 +199,13 @@ void TestItemPosition::oneAxisAnchoredTextFollowsItsAnchor()
     mPlot->yAxis->setRange(0, 10);
     auto anchorItem = mPlot->add<QCPItemText>();
     anchorItem->setText(QStringLiteral("anchor"));
-    anchorItem->position->setCoords(2.0, 5.0); // plot coordinates: a pan moves it
+    anchorItem->position->set(QCP::Data { 2.0, 5.0 }); // plot coordinates: a pan moves it
     anchorItem->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     auto text = mPlot->add<CountingText>();
     text->setText(QStringLiteral("label"));
     text->position->setType(QCPItemPosition::ptAxisRectRatio);
-    text->position->setCoords(0, 0.5);
+    text->position->set(QCP::AxisRatio { 0, 0.5 });
     text->position->setParentAnchorX(anchorItem->bottomRight);
     mPlot->replot();
 
@@ -264,7 +262,7 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
     {
         auto text = mPlot->add<QCPItemText>();
         text->position->setType(QCPItemPosition::ptAbsolute);
-        text->position->setCoords(400, 300);
+        text->position->set(QCP::Pixels { 400, 300 });
         text->setText(QStringLiteral("reference"));
         return text;
     };
@@ -272,7 +270,7 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
     {
         auto child = mPlot->add<QCPItemText>();
         child->position->setType(QCPItemPosition::ptAbsolute);
-        child->position->setCoords(5, 7);
+        child->position->set(QCP::Pixels { 5, 7 });
         return child;
     };
 
@@ -310,9 +308,9 @@ void TestItemPosition::setRefusedAnchorIsReported()
 {
     mPlot->replot();
     auto parent = mPlot->add<QCPItemText>();
-    parent->position->setCoords(100, 100);
+    parent->position->set(QCP::Data { 100, 100 });
     auto child = mPlot->add<QCPItemText>();
-    child->position->setCoords(200, 200);
+    child->position->set(QCP::Data { 200, 200 });
 
     // The child follows the parent: an anchor the plot can resolve.
     child->position->set(parent->position + QCP::PixelOffset { 5, 6 });
@@ -508,7 +506,7 @@ void TestItemPosition::farOffscreenItemsDoNotOverflow()
     QCPItem* item = make(mPlot);
     const auto positions = item->positions();
     for (int i = 0; i < positions.size(); ++i)
-        positions[i]->setCoords(coord + i, coord + 2 * i);
+        positions[i]->set(QCP::Data { coord + i, coord + 2 * i });
 
     QVERIFY(item->selectTest(QPointF(100, 100), false) != 0);
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
@@ -531,10 +529,10 @@ void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()
     QCPItemPosition* position = item->positions().first().get();
     position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
     position->setType(QCPItemPosition::ptPlotCoords);
-    position->setCoords(3.0, 7.0);
+    position->set(QCP::Data { 3.0, 7.0 });
     const QPointF pixel = position->pixelPosition();
 
-    position->setCoords(0.0, 0.0);
+    position->set(QCP::Data { 0.0, 0.0 });
     position->setPixelPosition(pixel);
 
     QVERIFY2(qFuzzyCompare(position->key() + 1.0, 4.0),
@@ -582,14 +580,17 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
     {
         QCPItemText* anchorItem = mPlot->add<QCPItemText>();
         anchorItem->position->setType(QCPItemPosition::ptAbsolute);
-        anchorItem->position->setCoords(100, 50);
+        anchorItem->position->set(QCP::Pixels { 100, 50 });
         item->position->setParentAnchor(anchorItem->position);
     }
     // Typed last: attaching a parent anchor can reset the type.
     item->position->setType(QCPItemPosition::ptPlotCoords);
     if (path == 3)
         item->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
-    item->position->setCoords(qQNaN(), path == 3 ? 0.5 : qQNaN());
+    if (path == 3)
+        item->position->set(QCP::DataXRatioY { qQNaN(), 0.5 });
+    else
+        item->position->set(QCP::Data { qQNaN(), qQNaN() });
 
     const QPointF pixel = item->position->pixelPosition();
     if (path == 3)
@@ -623,8 +624,8 @@ void TestItemPosition::anAnchorResolvedDuringAPaintKeepsTheOuterFrame()
     mPlot->yAxis2->setRange(0, 100);
 
     auto rect = mPlot->add<QCPItemRect>();
-    rect->topLeft->setCoords(1, 1);
-    rect->bottomRight->setCoords(2, 3);
+    rect->topLeft->set(QCP::Data { 1, 1 });
+    rect->bottomRight->set(QCP::Data { 2, 3 });
 
     // The line replays through the second axis pair, and its start names an anchor of the rect,
     // which measures through the first: resolving it must not move the line's own frame.
@@ -632,7 +633,7 @@ void TestItemPosition::anAnchorResolvedDuringAPaintKeepsTheOuterFrame()
     line->start->setAxes(mPlot->xAxis, mPlot->yAxis2);
     line->end->setAxes(mPlot->xAxis, mPlot->yAxis2);
     line->start->setParentAnchor(rect->bottom);
-    line->end->setCoords(2, 4);
+    line->end->set(QCP::Data { 2, 4 });
     mPlot->replot();
 
     const QPointF onTheSecondAxis(mPlot->xAxis->coordToPixel(2), mPlot->yAxis2->coordToPixel(4));
@@ -685,7 +686,7 @@ void TestItemPosition::aPositionlessItemOnASystemAreaMeasuresInItsSystem()
     auto measured = mPlot->add<QCPItemEllipse>();
     measured->topLeft->setSystem(polar->system(polar->angularAxis(), polar->radialAxis()));
     measured->topLeft->setType(QCPItemPosition::ptPlotCoords);
-    measured->topLeft->setCoords(90, 0.5);
+    measured->topLeft->set(QCP::Data { 90, 0.5 });
     mPlot->replot();
 
     QVERIFY(mPlot->axisRect()); // the Cartesian rect is there, for the wrong answer to land in
@@ -732,7 +733,7 @@ void TestItemPosition::memberHandleReadsNoneAfterRemoval()
     runDeferredDeletes();
 
     QVERIFY(!kept);
-    kept.setCoords(1, 2);
+    kept.set(QCP::Data { 1, 2 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
@@ -746,7 +747,7 @@ void TestItemPosition::memberHandleReadsNoneRightAfterRemoval()
 
     QVERIFY(!kept);
     QVERIFY(!keptAnchor);
-    kept.setCoords(1, 2);
+    kept.set(QCP::Data { 1, 2 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
@@ -756,7 +757,7 @@ void TestItemPosition::anchorOffsetKeptPastRemovalIsRefused()
     QCPItemText* label = mPlot->add<QCPItemText>();
     QCPItemText* other = mPlot->add<QCPItemText>();
     other->position->setType(QCPItemPosition::ptAbsolute);
-    other->position->setCoords(40, 50);
+    other->position->set(QCP::Pixels { 40, 50 });
     const QCP::Position stored = label->left + QCP::PixelOffset { 5, 5 };
     const QPointF before = other->position->pixelPosition();
 
@@ -790,7 +791,7 @@ void TestItemPosition::deadPositionAsParentAnchorIsRefused()
     auto deadPosition = parent->position;
     QCPItemText* child = mPlot->add<QCPItemText>();
     child->position->setType(QCPItemPosition::ptAbsolute);
-    child->position->setCoords(200, 200);
+    child->position->set(QCP::Pixels { 200, 200 });
     const QPointF before = child->position->pixelPosition();
 
     mPlot->removeItem(QCPHandle<QCPItem>(parent));

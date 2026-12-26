@@ -127,8 +127,8 @@ DOC_SNIPPET(interactions_selection_mean, 600, 360)
     const double mean = sum / graph->selection().dataPointCount();
 
     auto meanLine = customPlot->add<QCPItemStraightLine>();
-    meanLine->point1->setCoords(0, mean);
-    meanLine->point2->setCoords(1, mean);
+    meanLine->point1->set(QCP::Data { 0, mean });
+    meanLine->point2->set(QCP::Data { 1, mean });
     meanLine->setPen(QPen(QColor(44, 160, 44), 1.5, Qt::DashLine));
     // [/interactions_selection_mean]
 }
@@ -164,8 +164,8 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
             inside.addDataRange(QCPDataRange(i, i + 1));
     cloud->setSelection(inside);
     auto dragged = customPlot->add<QCPItemRect>();
-    dragged->topLeft->setCoords(3, 0.7);
-    dragged->bottomRight->setCoords(6, -0.2);
+    dragged->topLeft->set(QCP::Data { 3, 0.7 });
+    dragged->bottomRight->set(QCP::Data { 6, -0.2 });
     dragged->setPen(customPlot->selectionRect()->pen());
     dragged->setBrush(customPlot->selectionRect()->brush());
     // [/interactions_selection_rect]
@@ -186,12 +186,12 @@ DOC_SNIPPET(interactions_data_locator, 600, 360)
     if (locator.locateAtKey(graph, 3.7))
     {
         auto tracer = customPlot->add<QCPItemTracer>();
-        tracer->position->setCoords(locator.key(), locator.value());
+        tracer->position->set(QCP::Data { locator.key(), locator.value() });
         tracer->setStyle(QCPItemTracer::tsCircle);
         tracer->setSize(9);
         tracer->setPen(QPen(QColor(214, 39, 40), 2));
         auto label = customPlot->add<QCPItemText>();
-        label->position->setCoords(locator.key(), locator.value());
+        label->position->set(QCP::Data { locator.key(), locator.value() });
         label->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
         label->setPadding(QMargins(8, 0, 0, 8));
         label->setText(QString("index %1: t = %2, v = %3")

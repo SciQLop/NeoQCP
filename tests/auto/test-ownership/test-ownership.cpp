@@ -498,10 +498,9 @@ void TestOwnership::layerOrderAfterMoves()
 void TestOwnership::deleteParentAnchorItem()
 {
     auto tracer = mPlot->add<QCPItemTracer>();
-    tracer->position->setCoords(1, 2);
+    tracer->position->set(QCP::Data { 1, 2 });
     auto text = mPlot->add<QCPItemText>();
-    text->position->setParentAnchor(tracer->position);
-    text->position->setCoords(10, 20); // pixels away from the tracer
+    text->position->set(tracer->position + QCP::PixelOffset { 10, 20 }); // pixels away from the tracer
     mPlot->replot();
     const QPointF before = text->position->pixelPosition();
 

@@ -96,7 +96,7 @@ def test_a_position_passed_to_position_moved_gives_its_system(qapp):
     area = plot.axisRect()
     expected = area.system(area.xAxis(), area.yAxis())
     span = plot.add(RSpan())
-    span.leftEdge.setCoords(3.0, 0.0)
+    span.leftEdge.set(QCP.Data(3.0, 0.0))
     assert len(span.systems) == 1
     assert span.systems[0] is expected
 

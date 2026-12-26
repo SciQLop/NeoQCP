@@ -149,7 +149,7 @@ void TestZoomIndicator::init()
     mAx->colorMap(x, y, z, look);
     mAx->xAxis()->setRange(-3, 4);
     mAx->yAxis()->setRange(-4, 3);
-    mInset = mAx->addInset(QRectF(0.5, 0.03, 0.47, 0.47)).get();
+    mInset = mAx->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5}).get();
     mInsetMap = mInset->colorMap(x, y, z, look);
     mInset->xAxis()->setRange(-1.5, -0.9);
     mInset->yAxis()->setRange(-2.5, -1.9);
@@ -412,7 +412,7 @@ void TestZoomIndicator::aRectThatIsNotAnInsetIsRefused()
     QVERIFY2(test_misuse::calls.front().what.find("inset") != std::string::npos,
              test_misuse::calls.front().what.c_str());
 
-    const QCPHandle<QCPAxisRect> elsewhere = cell->addInset(QRectF(0.1, 0.1, 0.3, 0.3));
+    const QCPHandle<QCPAxisRect> elsewhere = cell->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4});
     QVERIFY(elsewhere);
     const auto again = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
@@ -425,7 +425,7 @@ void TestZoomIndicator::aRectThatIsNotAnInsetIsRefused()
     QCustomPlot foreignPlot;
     foreignPlot.resize(300, 200);
     const QCPHandle<QCPAxisRect> foreignParent = foreignPlot.axisRect();
-    const QCPHandle<QCPAxisRect> foreignInset = foreignParent->addInset(QRectF(0.1, 0.1, 0.2, 0.2));
+    const QCPHandle<QCPAxisRect> foreignInset = foreignParent->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.30000000000000004, 0.30000000000000004});
     QVERIFY(foreignInset);
     const auto third = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
@@ -436,7 +436,7 @@ void TestZoomIndicator::aRectThatIsNotAnInsetIsRefused()
 
     // setInset() is the check, so a caller that goes round the one-call helper is refused as well,
     // and the inset the item had stays.
-    const QCPHandle<QCPAxisRect> ownInset = parent->addInset(QRectF(0.5, 0.05, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> ownInset = parent->addInset(QCP::AxisRatio{0.5, 0.05}, QCP::AxisRatio{0.9, 0.45});
     const QCPHandle<QCPItemZoomIndicator> indicator = parent->zoomIndicator(ownInset);
     QVERIFY(indicator);
     const auto fourth = qcp::setMisuseHandler(test_misuse::record);
@@ -511,7 +511,7 @@ void TestZoomIndicator::theIndicatorGoesWithItsRect()
     grid.resize(400, 300);
     grid.setAxisRectGrid(1, 2);
     const QCPHandle<QCPAxisRect> cell = grid.axisRect(0, 0);
-    const QCPHandle<QCPAxisRect> inset = cell->addInset(QRectF(0.2, 0.2, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> inset = cell->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.6000000000000001, 0.6000000000000001});
     const QCPHandle<QCPItemZoomIndicator> indicator = cell->zoomIndicator(inset);
     QVERIFY(cell && inset && indicator);
 
@@ -558,8 +558,8 @@ void TestZoomIndicator::aChangedSlotMayDeleteTheIndicator()
     QCustomPlot other;
     other.resize(400, 300);
     const QCPHandle<QCPAxisRect> parent = other.axisRect();
-    const QCPHandle<QCPAxisRect> first = parent->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
-    const QCPHandle<QCPAxisRect> second = parent->addInset(QRectF(0.55, 0.05, 0.32, 0.3));
+    const QCPHandle<QCPAxisRect> first = parent->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.35, 0.35});
+    const QCPHandle<QCPAxisRect> second = parent->addInset(QCP::AxisRatio{0.55, 0.05}, QCP::AxisRatio{0.8700000000000001, 0.35});
     QVERIFY(first && second);
     const QCPHandle<QCPItemZoomIndicator> indicator = parent->zoomIndicator(first);
     QVERIFY(indicator);
@@ -586,8 +586,8 @@ void TestZoomIndicator::aChangedSlotMayRemoveTheIndicator()
     QCustomPlot other;
     other.resize(400, 300);
     const QCPHandle<QCPAxisRect> parent = other.axisRect();
-    const QCPHandle<QCPAxisRect> first = parent->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
-    const QCPHandle<QCPAxisRect> second = parent->addInset(QRectF(0.55, 0.05, 0.32, 0.3));
+    const QCPHandle<QCPAxisRect> first = parent->addInset(QCP::AxisRatio{0.05, 0.05}, QCP::AxisRatio{0.35, 0.35});
+    const QCPHandle<QCPAxisRect> second = parent->addInset(QCP::AxisRatio{0.55, 0.05}, QCP::AxisRatio{0.8700000000000001, 0.35});
     QVERIFY(first && second);
     const QCPHandle<QCPItemZoomIndicator> indicator = parent->zoomIndicator(first);
     QVERIFY(indicator);

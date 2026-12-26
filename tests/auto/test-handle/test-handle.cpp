@@ -1532,7 +1532,7 @@ void TestHandle::itemPositionsAndAnchorsArePartHandles()
     QCOMPARE(start->keyAxis().get(), plot.xAxis.get());
     QVERIFY(!start.parentAnchor());
 
-    start.setCoords(1.0, 2.0).setCoords(QPointF(3.0, 4.0));
+    start.set(QCP::Data { 1.0, 2.0 }).set(QCP::Data { 3.0, 4.0 });
     QCOMPARE(start.key(), 3.0);
     QCOMPARE(start.value(), 4.0);
     QCOMPARE(line->start->key(), 3.0);
@@ -1573,7 +1573,7 @@ void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
     QCOMPARE(test_misuse::calls[0].what,
              std::string("access through a part handle whose owner was deleted"));
 
-    start.setCoords(1.0, 2.0);
+    start.set(QCP::Data { 1.0, 2.0 });
     QCOMPARE(test_misuse::calls.size(), size_t(2));
     QVERIFY2(test_misuse::calls[1].where.find("setCoords") != std::string::npos,
              test_misuse::calls[1].where.c_str());
@@ -2080,7 +2080,7 @@ void TestHandle::aHandleOfADeletedPartStaysDead()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    auto inset = plot.axisRect()->addInset(QRectF(0.5, 0.05, 0.4, 0.4));
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.5, 0.05}, QCP::AxisRatio{0.9, 0.45});
     QVERIFY(inset);
     auto indicator = plot.axisRect()->zoomIndicator(inset);
     QVERIFY(indicator);
@@ -2929,7 +2929,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     plot.legend->item(0)->parentLegend().setVisible(true);
     rect->rangeDragAxis(Qt::Horizontal).setLabel(QStringLiteral("drag"));
     rect->rangeZoomAxis(Qt::Vertical).setLabel(QStringLiteral("zoom"));
-    rect->addInset(QRectF(0, 0, 0.5, 0.5)).setBackground(Qt::red);
+    rect->addInset(QCP::AxisRatio{0, 0}, QCP::AxisRatio{0.5, 0.5}).setBackground(Qt::red);
 
     auto barsGroup = plot.add<QCPBarsGroup>();
     auto bars = plot.add<QCPBars>();
@@ -4733,7 +4733,7 @@ void TestHandle::aClearedMemberReadsUnset()
     QVERIFY2(colourMap->colorScale().isUnset(), "a cleared colour scale is unset, not dead");
     QCOMPARE(gMisuses, 0);
 
-    const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QRectF(0.55, 0.55, 0.35, 0.35));
+    const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QCP::AxisRatio{0.55, 0.55}, QCP::AxisRatio{0.9, 0.9});
     const QCPHandle<QCPItemZoomIndicator> indicator = plot.axisRect()->zoomIndicator(frame);
     QVERIFY(indicator);
     plot.axisRect()->insetLayout()->remove(frame);

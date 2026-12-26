@@ -34,17 +34,10 @@ QCPItemRSpan::QCPItemRSpan()
 {
     mPositionsSignal = true; // its ranges read the edges
     const QScopedValueRollback quiet(mEdgesQuiet, true);
-    raw(leftEdge)->setType(QCPItemPosition::ptPlotCoords);
-    raw(leftEdge)->setCoords(0, 0);
-
-    raw(rightEdge)->setType(QCPItemPosition::ptPlotCoords);
-    raw(rightEdge)->setCoords(1, 0);
-
-    raw(topEdge)->setType(QCPItemPosition::ptPlotCoords);
-    raw(topEdge)->setCoords(0, 1);
-
-    raw(bottomEdge)->setType(QCPItemPosition::ptPlotCoords);
-    raw(bottomEdge)->setCoords(0, 0);
+    raw(leftEdge)->set(QCP::Data { 0, 0 });
+    raw(rightEdge)->set(QCP::Data { 1, 0 });
+    raw(topEdge)->set(QCP::Data { 0, 1 });
+    raw(bottomEdge)->set(QCP::Data { 0, 0 });
 
     setBrush(QBrush(QColor(0, 0, 255, 50)));
     setSelectedBrush(QBrush(QColor(0, 0, 255, 80)));
@@ -71,8 +64,8 @@ void QCPItemRSpan::setKeyRange(const QCPRange& range)
     {
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
-        raw(leftEdge)->setCoords(range.lower, raw(leftEdge)->coords().y());
-        raw(rightEdge)->setCoords(range.upper, raw(rightEdge)->coords().y());
+        raw(leftEdge)->writeCoords(range.lower, raw(leftEdge)->coords().y());
+        raw(rightEdge)->writeCoords(range.upper, raw(rightEdge)->coords().y());
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemRSpan::keyRangeChanged, range);
@@ -87,8 +80,8 @@ void QCPItemRSpan::setValueRange(const QCPRange& range)
     {
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
-        raw(bottomEdge)->setCoords(raw(bottomEdge)->coords().x(), range.lower);
-        raw(topEdge)->setCoords(raw(topEdge)->coords().x(), range.upper);
+        raw(bottomEdge)->writeCoords(raw(bottomEdge)->coords().x(), range.lower);
+        raw(topEdge)->writeCoords(raw(topEdge)->coords().x(), range.upper);
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemRSpan::valueRangeChanged, range);

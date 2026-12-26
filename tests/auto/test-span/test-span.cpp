@@ -705,10 +705,10 @@ void TestSpan::bothOrientationsMatchTheirReferences()
             plot.xAxis->setRange(0, 6);
             plot.yAxis->setRange(0, 1);
             auto span = plot.add<QCPItemRSpan>();
-            span->leftEdge->setCoords(1.5, 0);
-            span->rightEdge->setCoords(4.5, 1);
-            span->topEdge->setCoords(0, 0.8);
-            span->bottomEdge->setCoords(6, 0.3);
+            span->leftEdge->set(QCP::Data { 1.5, 0 });
+            span->rightEdge->set(QCP::Data { 4.5, 1 });
+            span->topEdge->set(QCP::Data { 0, 0.8 });
+            span->bottomEdge->set(QCP::Data { 6, 0.3 });
             span->setBrush(QBrush(QColor(30, 150, 90, 50)));
             span->setBorderPen(QPen(QColor(30, 150, 90), 2));
         });

@@ -182,9 +182,9 @@ COVERED = {
     "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),
     "selectionDecorator": (lambda e: e.graph.selectionDecorator(), B.QCPSelectionDecorator),
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
-    "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
+    "addInset": (lambda e: e.rect.addInset(B.QCP.AxisRatio(0.5, 0.03), B.QCP.AxisRatio(0.97, 0.5)), B.QCPAxisRect),
     "text": (lambda e: e.rect.text(B.QCP.AxisRatio(0.5, 0.5), "label"), B.QCPItemText),
-    "zoomIndicator": (lambda e: e.rect.zoomIndicator(e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47))), B.QCPItemZoomIndicator),
+    "zoomIndicator": (lambda e: e.rect.zoomIndicator(e.rect.addInset(B.QCP.AxisRatio(0.5, 0.03), B.QCP.AxisRatio(0.97, 0.5))), B.QCPItemZoomIndicator),
     "selectedAxes": (selected_axes, B.QCPAxis),
     "linkSource": (linked_source, B.QCPAxis),
     "annotation": (lambda e: e.rect.annotation(B.QCP.Data(0.0, 0.0), B.QCP.Data(1.0, 1.0), "label"), B.QCPItemAnnotation),
@@ -388,7 +388,7 @@ def test_select_test_returns_the_distance_and_details(qapp):
 def test_dropped_inset_frees_without_crashing_gc(qapp):
     """An inset's wrapper must not point back at its rect: the cycle crashed gc at teardown."""
     env = make_env()
-    inset = env.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47))
+    inset = env.rect.addInset(B.QCP.AxisRatio(0.5, 0.03), B.QCP.AxisRatio(0.97, 0.5))
     inset_ref = weakref.ref(inset)
     del inset
     del env

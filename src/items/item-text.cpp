@@ -179,7 +179,7 @@ QCPItemText::QCPItemText()
         , mTextAlignment(Qt::AlignTop | Qt::AlignHCenter)
         , mRotation(0)
 {
-    raw(position)->setCoords(0, 0);
+    raw(position)->set(QCP::Data { 0, 0 });
 
     setPen(Qt::NoPen);
     setSelectedPen(Qt::NoPen);

@@ -78,7 +78,7 @@ class DrawItem(QCPItem):
     def __init__(self, draw):
         super().__init__()
         self._anchor = self.createPosition("anchor")
-        self._anchor.setCoords(5.0, 5.0)
+        self._anchor.set(QCP.Data(5.0, 5.0))
         self._draw = draw
         self.calls = 0
 
@@ -427,7 +427,7 @@ def test_theme_of_a_themeless_extent_draw_is_a_fresh_default(qapp):
         def __init__(self):
             super().__init__()
             self._anchor = self.createPosition("anchor")
-            self._anchor.setCoords(1.0, 2.0)
+            self._anchor.set(QCP.Data(1.0, 2.0))
 
         def draw(self, context):
             theme = context.theme()

@@ -124,14 +124,14 @@ void TestQCustomPlot::interface_items()
   mPlot->yAxis->setRangeReversed(true);
   
   QCPItemLine *l1 = mPlot->add<QCPItemLine>();
-  l1->start->setCoords(200, 100);
-  l1->end->setCoords(300, 120);
+  l1->start->set(QCP::Data { 200, 100 });
+  l1->end->set(QCP::Data { 300, 120 });
   QCPItemLine *l2 = mPlot->add<QCPItemLine>();
-  l2->start->setCoords(200, 106);
-  l2->end->setCoords(300, 126);
+  l2->start->set(QCP::Data { 200, 106 });
+  l2->end->set(QCP::Data { 300, 126 });
 
   QCPItemTracer *t1 = mPlot->add<QCPItemTracer>();
-  t1->position->setCoords(250, 110);
+  t1->position->set(QCP::Data { 250, 110 });
   t1->setStyle(QCPItemTracer::tsPlus);
   t1->setSize(10);
 
@@ -391,8 +391,8 @@ void TestQCustomPlot::clickSlotDeletingTheItemIsSafe()
 {
   layOut(mPlot, QCP::iSelectItems);
   auto line = mPlot->add<QCPItemLine>();
-  line->start->setCoords(2, 5);
-  line->end->setCoords(8, 5);
+  line->start->set(QCP::Data { 2, 5 });
+  line->end->set(QCP::Data { 8, 5 });
   connect(line, &QCPItem::selectionChanged, mPlot,
           [this, line] { mPlot->removeItem(QCPHandle<QCPItem>(line));; });
   clickAt(mPlot, pixelOf(mPlot, 5, 5));

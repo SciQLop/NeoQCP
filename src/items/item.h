@@ -44,6 +44,8 @@ class QCPPainter;
 class QCustomPlot;
 class QCPItemPosition;
 class QCPItem;
+class QCPItemSpan;
+class QCPSpanItem;
 namespace qcp::detail
 {
 // Declared so the item's destructor can friend it: it stops a remove() that a changed() slot makes
@@ -113,8 +115,8 @@ class QCP_LIB_DECL QCPItemPosition : public QCPItemAnchor
 
 public:
     /*!
-      Defines the ways an item position can be specified. Thus it defines what the numbers passed to
-      \ref setCoords actually mean.
+      Defines the ways an item position can be specified. Thus it defines what the coordinates of a
+      \ref set(QCP::Position) value mean.
 
       \see setType
     */
@@ -212,7 +214,7 @@ public:
     //! form; a null area leaves the position without one.
     void setArea(const QCPHandle<QCPArea>& area);
     void setPixelPosition(const QPointF& pixelPosition);
-    //! Writes the position in a typed space (see coords.h), on top of the 2.x setters.
+    //! Writes the position in a typed space (see coords.h).
     void set(const QCP::Position& position);
     //! Reads the position back; a 2.x combination the variant does not model comes back as pixels.
     //! Named asPosition() because value() already returns the value coordinate. \a snapshot is set
@@ -241,6 +243,8 @@ private:
     Q_DISABLE_COPY(QCPItemPosition)
     friend class QCPItemTracer;
     friend class QCPItemRSpan; // reads its edge's axes on every anchor read
+    friend class QCPItemSpan; // keeps its edges' mixed coordinate types
+    friend class QCPSpanItem; // moves an edge to a pixel, keeping its type
     // The 2.x projections, cached so per-frame paths read them without a qobject_cast. With a
     // cartesian system, the pair is its projection; with no system, the unresolved pair (a one-axis
     // position keeps its axis, 4i R-2); null on any other system. The rect is the area as an axis
@@ -296,6 +300,9 @@ private:
     // Writes the pixels a QCP::DataOffset rides on, and repaints when they move: an offset-only
     // change still changes what the item draws.
     void setPixelOffset(const QCP::PixelOffset& offset);
+
+    void writeCoords(double key, double value);
+    void writePixelPosition(const QPointF& pixelPosition);
 
     // The tracer derives this position from its graph on every draw: storing must not mark, or the
     // draw itself would dirty the layer and the plot would never settle.
@@ -574,8 +581,8 @@ protected:
   The fluent handle of an item: what QCustomPlot::add<T>() and QCPAxisRect::add<T>() return. The item
   is built from the arguments of add<T>(args...), then placed and bound to the area it lands in.
   Subclass contract as in QCPObjectOps; the position setters of a concrete item (setStart/setEnd,
-  ...) take coordinates in the position's current type, which is ptPlotCoords for a new item
-  (QCPItem::createPosition).
+  ...) take a QCP::Position, written with QCP::Data, QCP::Pixels, QCP::AxisRatio or their mixed
+  forms.
 */
 template <typename T, typename Self>
 class QCPItemOps : public QCPLayerableOps<T, qcp::OpsRet<Self, QCPItemOps<T>>>

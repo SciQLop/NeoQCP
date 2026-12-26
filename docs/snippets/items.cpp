@@ -19,25 +19,24 @@ DOC_SNIPPET(items_annotations, 600, 360)
     ax->yAxis().setRange(-0.1, 1.3);
 
     auto label = customPlot->add<QCPItemText>();
-    label->position->setCoords(5.2, 1.1); // plot coordinates
+    label->position->set(QCP::Data { 5.2, 1.1 }); // plot coordinates
     label->setText("main peak");
     label->setPadding(QMargins(6, 3, 6, 3));
     label->setPen(QPen(Qt::gray));
     label->setBrush(Qt::white);
     auto arrow = customPlot->add<QCPItemLine>();
     arrow->start->setParentAnchor(label->left);
-    arrow->end->setCoords(3.1, 1.0);
+    arrow->end->set(QCP::Data { 3.1, 1.0 });
     arrow->setHead(QCPLineEnding::esSpikeArrow);
 
     auto note = customPlot->add<QCPItemText>();
-    note->position->setCoords(8.8, 0.95);
+    note->position->set(QCP::Data { 8.8, 0.95 });
     note->setText("second peak");
     auto curve = customPlot->add<QCPItemCurve>();
     curve->start->setParentAnchor(note->bottom);
-    curve->startDir->setParentAnchor(note->bottom);
-    curve->startDir->setCoords(0, 50); // pixels below the text
-    curve->end->setCoords(7.1, 0.53);
-    curve->endDir->setCoords(7.9, 0.53);
+    curve->startDir->set(note->bottom + QCP::PixelOffset { 0, 50 }); // pixels below the text
+    curve->end->set(QCP::Data { 7.1, 0.53 });
+    curve->endDir->set(QCP::Data { 7.9, 0.53 });
     curve->setHead(QCPLineEnding::esSpikeArrow);
     // [/items_annotations]
 }
@@ -87,18 +86,16 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
                                             .brush = Qt::white })
                       .setInterpolating(true);
     auto value = customPlot->add<QCPItemText>();
-    value->position->setParentAnchor(tracer->position);
-    value->position->setCoords(10, -6); // 10 px right, 6 px up
+    value->position->set(tracer->position + QCP::PixelOffset { 10, -6 }); // 10 px right, 6 px up
     value->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
     value->setText("tracer at x = 12.5");
 
     auto bracket = customPlot->add<QCPItemBracket>();
-    bracket->left->setCoords(5, 1.2);
-    bracket->right->setCoords(15, 1.2);
+    bracket->left->set(QCP::Data { 5, 1.2 });
+    bracket->right->set(QCP::Data { 15, 1.2 });
     bracket->setLength(12);
     auto bracketLabel = customPlot->add<QCPItemText>();
-    bracketLabel->position->setParentAnchor(bracket->center);
-    bracketLabel->position->setCoords(0, -6);
+    bracketLabel->position->set(bracket->center + QCP::PixelOffset { 0, -6 });
     bracketLabel->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
     bracketLabel->setText("wave packet");
     // [/items_tracer_bracket]
@@ -121,13 +118,13 @@ DOC_SNIPPET(items_shapes, 600, 360)
     ax->yAxis().setRange(-1, 11);
 
     auto trend = customPlot->add<QCPItemStraightLine>();
-    trend->point1->setCoords(0, 1);
-    trend->point2->setCoords(10, 6);
+    trend->point1->set(QCP::Data { 0, 1 });
+    trend->point2->set(QCP::Data { 10, 6 });
     trend->setPen(QPen(QColor(214, 39, 40), 1.5));
 
     auto outlier = customPlot->add<QCPItemEllipse>();
-    outlier->topLeft->setCoords(x[45] - 0.4, y[45] + 0.7);
-    outlier->bottomRight->setCoords(x[45] + 0.4, y[45] - 0.7);
+    outlier->topLeft->set(QCP::Data { x[45] - 0.4, y[45] + 0.7 });
+    outlier->bottomRight->set(QCP::Data { x[45] + 0.4, y[45] - 0.7 });
     outlier->setPen(QPen(QColor(255, 127, 14), 2));
 
     ax->rect(QCP::Data { 1, 4 }, QCP::Data { 3, 0 },
@@ -151,7 +148,7 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
 
     auto summary = customPlot->add<QCPItemRichText>();
     summary->position->setType(QCPItemPosition::ptAxisRectRatio);
-    summary->position->setCoords(0.97, 0.94);
+    summary->position->set(QCP::AxisRatio { 0.97, 0.94 });
     summary->setPositionAlignment(Qt::AlignRight | Qt::AlignBottom);
     summary->setHtml("<b>Linear fit</b><br>slope = <span style='color:#d62728'>0.50</span>"
                      "<br>R<sup>2</sup> = 0.97");
@@ -188,13 +185,13 @@ DOC_SNIPPET(items_positions, 600, 380)
     auto eventLabel = customPlot->add<QCPItemText>();
     eventLabel->position->setTypeX(QCPItemPosition::ptPlotCoords);
     eventLabel->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
-    eventLabel->position->setCoords(6.1, 0.03); // x = 6 in data, y = 3 % below the top
+    eventLabel->position->set(QCP::DataXRatioY { 6.1, 0.03 }); // x = 6 in data, y = 3 % below the top
     eventLabel->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     eventLabel->setText("event at t = 6 s");
 
     auto corner = customPlot->add<QCPItemText>();
     corner->position->setType(QCPItemPosition::ptAxisRectRatio);
-    corner->position->setCoords(0.02, 0.97);
+    corner->position->set(QCP::AxisRatio { 0.02, 0.97 });
     corner->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
     corner->setText("axis rect ratio (0.02, 0.97)");
 
@@ -280,7 +277,7 @@ DOC_CODE(items_mouse)
     class Marker : public QCPItem
     {
     public:
-        Marker() : mAt(createPosition(QStringLiteral("at"))) { mAt.setCoords(4, 4); }
+        Marker() : mAt(createPosition(QStringLiteral("at"))) { mAt.set(QCP::Data { 4, 4 }); }
 
         //! Sits wherever the function says: another item's position can hang from it.
         const QCPItemAnchorOps centre
@@ -314,7 +311,8 @@ DOC_CODE(items_mouse)
         {
             const QCP::Data to = event->data();
             const QCP::Data from = event->lastData();
-            mAt.setCoords(mAt.coords() + QPointF(to.x - from.x, to.y - from.y));
+            const QPointF at = mAt.coords() + QPointF(to.x - from.x, to.y - from.y);
+            mAt.set(QCP::Data { at.x(), at.y() });
             update();
         }
 

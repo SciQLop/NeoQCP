@@ -480,13 +480,13 @@ void TestTheme::aRichTextFollowsTheColour()
     auto unset = mPlot->add<QCPItemRichText>();
     unset->setHtml("<b>U</b>");
     unset->setFont(large);
-    unset->position->setCoords(1, 4);
+    unset->position->set(QCP::Data { 1, 4 });
 
     auto red = mPlot->add<QCPItemRichText>();
     red->setHtml("<b>R</b>");
     red->setFont(large);
     red->setColor(Qt::red);
-    red->position->setCoords(1, 1);
+    red->position->set(QCP::Data { 1, 1 });
 
     const QRect topHalf(0, 0, 240, 100), bottomHalf(0, 100, 240, 100);
     const auto dark = QCPTheme::dark(mPlot);

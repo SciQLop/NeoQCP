@@ -9,8 +9,8 @@ void TestSpanRhi::init()
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
     mSpan = mPlot->add<QCPItemSpan>(Qt::Vertical);
-    mSpan->lowerEdge->setCoords(2, 0);
-    mSpan->upperEdge->setCoords(4, 0);
+    mSpan->lowerEdge->set(QCP::DataXRatioY { 2, 0 });
+    mSpan->upperEdge->set(QCP::DataXRatioY { 4, 0 });
     // Shown so that resize() delivers a resizeEvent (hidden widgets defer it),
     // which is what propagates the new viewport into the axis rect layout.
     mPlot->show();

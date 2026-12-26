@@ -148,8 +148,9 @@ It understands the subset of HTML that `QTextDocument` does: bold, colours, sub-
 ## Positions
 
 Every item places itself through one or more <a href="api/classQCPItemPosition.html">QCPItemPosition</a> members: `position` for a text, `start` and `end` for a line, `topLeft` and `bottomRight` for a rect.
-`setCoords(x, y)` sets a position.
-What the numbers mean depends on the position type, set with `setType()`:
+`set(QCP::Position)` sets a position: `QCP::Data { key, value }`, `QCP::Pixels { x, y }`, `QCP::AxisRatio { x, y }`, their mixed forms, or an anchor plus a pixel offset.
+The fluent item setters (`setStart()`, `setPosition()`, ...) take the same `QCP::Position`.
+The position type set with `setType()` still names the space the coordinates mean:
 
 | Type | Meaning of the coordinates |
 |---|---|
@@ -173,7 +174,7 @@ What the numbers mean depends on the position type, set with `setType()`:
 - Behind `setAxes()`, a position is bound to a coordinate system: `setSystem(area->system(key, value))` does the same for any area, a polar area included. `system()` returns it.
 - The ratio and axis-rect types use the first axis rect by default. `setAxisRect()` picks another; `setArea()` does the same for any area. Binding a system also takes its area.
 - A position given one axis only (`setAxes(nullptr, axis)`) keeps that axis and has no system, as in 2.x.
-- `setPixelPosition()` moves a position to a pixel, whatever its type.
+- `ptViewportRatio` and `ptAxisRectAbsolute` are not part of `QCP::Position`: set them with `setType()` and `setCoords()` as before, and `setPixelPosition()` still moves a constructed position to a pixel, whatever its type.
 
 Prefer `ptAxisRectAbsolute` to `ptAbsolute` for pixel offsets inside the data area.
 It follows the axis rect when margins or the widget size change.

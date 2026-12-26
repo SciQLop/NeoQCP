@@ -84,24 +84,24 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setLeftEdge(double key, double value)
+    Ret setLeftEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.leftEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.leftEdge.set(position); });
     }
 
-    Ret setRightEdge(double key, double value)
+    Ret setRightEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.rightEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.rightEdge.set(position); });
     }
 
-    Ret setTopEdge(double key, double value)
+    Ret setTopEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.topEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.topEdge.set(position); });
     }
 
-    Ret setBottomEdge(double key, double value)
+    Ret setBottomEdge(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.bottomEdge.setCoords(key, value); });
+        return this->apply([&](T& i) { i.bottomEdge.set(position); });
     }
 
     Ret setKeyRange(const QCPRange& range)

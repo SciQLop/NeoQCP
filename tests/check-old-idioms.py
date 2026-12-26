@@ -69,6 +69,9 @@ PATTERNS = (
     r"\bQCPOverlay::(?:Info|Warning|Error|Compact|FitContent|FullWidget|Top|Bottom|Left|Right)\b",
     r"\bQCPPipelineScheduler::(?:Fast|Heavy)\b",
     r"\bQCPItemCreationState::(?:Idle|Drawing)\b",
+    # Item positions are set with QCP::Position: the coordinate and pixel write methods are 2.x.
+    r"\bsetCoords\(",
+    r"\bsetPixelPosition\(",
     # Row indices are qsizetype: the old int spellings in click slots and signal names.
     r"\bplottableClick\s*\(\s*QCPPlottable\s*\*\s*,\s*int\b",
     r"\(\s*QCPPlottable\s*\*\s*,\s*int\s+\w+\s*,\s*QMouseEvent\s*\*",
@@ -171,6 +174,9 @@ SELF_TEST = (
     ("int old = QCPIntervals::hpBody;", True),
     ("auto mode = QCPIntervals::Style::Wave;", False),
     ("auto mode = QCPIntervals::stWave;", True),
+    ("position->setCoords(1, 2);", True),
+    ("position->setPixelPosition(p);", True),
+    ("position->set(QCP::Data { 1, 2 });", False),
     ("layout.setPlacement(QCPLaneLayout::Placement::Lanes);", False),
     ("layout.setPlacement(QCPLaneLayout::plLanes);", True),
     ("ov->showMessage(\"x\", QCPOverlay::Level::Info);", False),
@@ -195,6 +201,16 @@ JOIN_TEST = (
 )
 
 EXCEPTIONS = (
+    (
+        "docs/snippets/items.cpp",
+        "logo->topLeft->setCoords(10, 10); // pixels from the axis rect's top-left corner",
+        "ptAxisRectAbsolute has no QCP::Position form; the snippet teaches that position type.",
+    ),
+    (
+        "docs/snippets/items.cpp",
+        "stamp->position->setCoords(0.99, 0.99);",
+        "ptViewportRatio has no QCP::Position form; the snippet teaches that position type.",
+    ),
     (
         "examples/plots/mainwindow.cpp",
         "QCPAxisRect *wideAxisRect = new QCPAxisRect(customPlot);",

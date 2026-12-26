@@ -624,7 +624,7 @@ void TestMisuse::anInsetLeavingKeepsQuietWhenTheFallbackLayersAreGone()
 {
     QCustomPlot plot;
     const QCPAxisRectOps<QCPAxisRect> inset
-        = plot.axisRect()->addInset(QRectF(0.6, 0.1, 0.35, 0.35));
+        = plot.axisRect()->addInset(QCP::AxisRatio{0.6, 0.1}, QCP::AxisRatio{0.95, 0.44999999999999996});
     QVERIFY(inset);
     // What draws in the inset goes on its own data layer. A graph the main rect keeps, and an item
     // placed in plot coordinates, may sit on it too: leaving the inset gives them back to "main"

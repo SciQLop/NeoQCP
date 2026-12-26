@@ -1453,7 +1453,7 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemRSpan>>(qobject_cast<QCPItemRSpan*>(o))
-                  .setLeftEdge(-4, 0);
+                  .setLeftEdge(QCP::Data { -4, 0 });
           },
           { "keyRange" },
           { "valueRange" } },
@@ -1462,13 +1462,13 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemRSpan>>(qobject_cast<QCPItemRSpan*>(o))
-                  .setTopEdge(0, 9);
+                  .setTopEdge(QCP::Data { 0, 9 });
           },
           { "valueRange" },
           { "keyRange" } },
         { "QCPItemRSpan's raw right edge",
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPItemRSpan>().get(); },
-          [](QObject* o) { qobject_cast<QCPItemRSpan*>(o)->rightEdge->setCoords(8, 0); },
+          [](QObject* o) { qobject_cast<QCPItemRSpan*>(o)->rightEdge->set(QCP::Data { 8, 0 }); },
           { "keyRange" },
           { "valueRange" } },
         { "QCPItemSpanOps::setUpperEdge",
@@ -1476,13 +1476,13 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               qcp::makeHandle<qcp::HandleFor<QCPItemSpan>>(qobject_cast<QCPItemSpan*>(o))
-                  .setUpperEdge(7, 1);
+                  .setUpperEdge(QCP::DataXRatioY { 7, 1 });
           },
           { "range" },
           { "brush" } },
         { "QCPItemSpan's raw lower edge",
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPItemSpan>(Qt::Vertical).get(); },
-          [](QObject* o) { qobject_cast<QCPItemSpan*>(o)->lowerEdge->setCoords(-2, 0); },
+          [](QObject* o) { qobject_cast<QCPItemSpan*>(o)->lowerEdge->set(QCP::DataXRatioY { -2, 0 }); },
           { "range" },
           { "brush" } },
         { "a legend item selected",
@@ -2225,7 +2225,7 @@ const QVector<Deleting>& deletingWriters()
           {
               plot.replot();
               QCPItemText* text = plot.add<QCPItemText>().get();
-              text->position->setCoords(3, 3);
+              text->position->set(QCP::Data { 3, 3 });
               return std::pair<QObject*, const char*>(plot.add<QCPItemRSpan>().get(), "keyRange");
           },
           [](QCustomPlot& plot)
@@ -2659,7 +2659,7 @@ void TestMetaSurface::spanSlotMovingAnEdgeIsHeard()
                      {
                          keyRanges.append(range);
                          if (keyRanges.size() == 1)
-                             rspan->rightEdge->setCoords(50, 0);
+                             rspan->rightEdge->set(QCP::Data { 50, 0 });
                      });
     rspan->setKeyRange(QCPRange(2, 3));
     QCOMPARE(keyRanges.size(), 2);
@@ -2672,7 +2672,7 @@ void TestMetaSurface::spanSlotMovingAnEdgeIsHeard()
                      {
                          ranges.append(range);
                          if (ranges.size() == 1)
-                             span->upperEdge->setCoords(40, 1);
+                             span->upperEdge->set(QCP::DataXRatioY { 40, 1 });
                      });
     span->setRange(QCPRange(2, 3));
     QCOMPARE(ranges.size(), 2);

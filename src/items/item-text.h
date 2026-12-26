@@ -192,9 +192,9 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setPosition(double key, double value)
+    Ret setPosition(const QCP::Position& position)
     {
-        return this->apply([&](T& i) { i.position.setCoords(key, value); });
+        return this->apply([&](T& i) { i.position.set(position); });
     }
 
     Ret setColor(const QColor& color)

@@ -2943,9 +2943,9 @@
         <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect:
              the generic return heuristic makes the inset a Python child of this rect, and an owner link back to
              this rect would then close a cycle that gc tears down with a crash. -->
-        <add-function signature="addInset(QRectF@axisRatio@)" return-type="QCPAxisRect*">
+        <add-function signature="addInset(QCP::AxisRatio@topLeft@, QCP::AxisRatio@bottomRight@)" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
-                QCPAxisRect* result = %CPPSELF->addInset(%1).get();
+                QCPAxisRect* result = %CPPSELF->addInset(%1, %2).get();
                 %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>

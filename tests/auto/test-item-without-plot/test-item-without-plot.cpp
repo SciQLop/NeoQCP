@@ -44,7 +44,7 @@ public:
             : mPosition(createPosition(QStringLiteral("position")))
             , mTag(at)
     {
-        mPosition->setCoords(at, at);
+        mPosition->set(QCP::Data { at, at });
     }
 
     void draw(QCPDrawContext&) const override {}
@@ -139,7 +139,7 @@ void TestItemWithoutPlot::aUserItemIsBuiltWithoutAPlot()
     // No plot: the position has no pixels, and asks for none.
     QCOMPARE(item->mPosition->pixelPosition(), QPointF(0, 0));
 
-    item->mPosition->setCoords(4, 5);
+    item->mPosition->set(QCP::Data { 4, 5 });
     item->setClipToAxisRect(true);
     item->setSelected(true);
     QVERIFY(item->selected());
@@ -187,7 +187,7 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
         QVERIFY2(!item->parentPlot(), qPrintable(item->metaObject()->className()));
         for (QCPItemPosition* position : qcp::pointers(item->positions()))
         {
-            position->setCoords(2, 3);
+            position->set(QCP::Data { 2, 3 });
             QCOMPARE(position->pixelPosition(), QPointF(0, 0));
             // A pixel write lands on a viewport the item does not have yet: it is inert, not a
             // crash, whatever the slot type reads beside it.
@@ -196,7 +196,7 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
             position->setType(QCPItemPosition::ptAxisRectAbsolute);
             position->setPixelPosition(QPointF(12, 34));
             position->setType(QCPItemPosition::ptPlotCoords);
-            position->setCoords(2, 3);
+            position->set(QCP::Data { 2, 3 });
         }
         for (QCPItemAnchor* anchor : qcp::pointers(item->anchors()))
             QVERIFY(qIsFinite(anchor->pixelPosition().x()));

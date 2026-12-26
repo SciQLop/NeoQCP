@@ -266,8 +266,8 @@ QImage itemScene(const char* kind)
             if (name == QLatin1String("line-arrows"))
             {
                 auto line = plot.add<QCPItemLine>();
-                line->start->setCoords(0.5, 0.2);
-                line->end->setCoords(5.5, 0.8);
+                line->start->set(QCP::Data { 0.5, 0.2 });
+                line->end->set(QCP::Data { 5.5, 0.8 });
                 line->setHead(QCPLineEnding::esSpikeArrow);
                 line->setTail(QCPLineEnding::esDisc);
                 line->setPen(QPen(QColor(30, 80, 160), 2));
@@ -275,40 +275,40 @@ QImage itemScene(const char* kind)
             else if (name == QLatin1String("straightline"))
             {
                 auto line = plot.add<QCPItemStraightLine>();
-                line->point1->setCoords(1.0, 0.1);
-                line->point2->setCoords(4.0, 0.9);
+                line->point1->set(QCP::Data { 1.0, 0.1 });
+                line->point2->set(QCP::Data { 4.0, 0.9 });
                 line->setPen(QPen(QColor(160, 40, 120), 2));
             }
             else if (name == QLatin1String("curve"))
             {
                 auto curve = plot.add<QCPItemCurve>();
-                curve->start->setCoords(0.5, 0.2);
-                curve->startDir->setCoords(2.0, 0.9);
-                curve->endDir->setCoords(4.0, 0.1);
-                curve->end->setCoords(5.5, 0.8);
+                curve->start->set(QCP::Data { 0.5, 0.2 });
+                curve->startDir->set(QCP::Data { 2.0, 0.9 });
+                curve->endDir->set(QCP::Data { 4.0, 0.1 });
+                curve->end->set(QCP::Data { 5.5, 0.8 });
                 curve->setPen(QPen(QColor(20, 140, 90), 2));
             }
             else if (name == QLatin1String("bracket"))
             {
                 auto bracket = plot.add<QCPItemBracket>();
-                bracket->left->setCoords(1.0, 0.75);
-                bracket->right->setCoords(5.0, 0.25);
+                bracket->left->set(QCP::Data { 1.0, 0.75 });
+                bracket->right->set(QCP::Data { 5.0, 0.25 });
                 bracket->setLength(30);
                 bracket->setPen(QPen(Qt::black, 2));
             }
             else if (name == QLatin1String("rect"))
             {
                 auto rect = plot.add<QCPItemRect>();
-                rect->topLeft->setCoords(1.0, 0.8);
-                rect->bottomRight->setCoords(4.5, 0.2);
+                rect->topLeft->set(QCP::Data { 1.0, 0.8 });
+                rect->bottomRight->set(QCP::Data { 4.5, 0.2 });
                 rect->setPen(QPen(QColor(200, 120, 20), 2));
                 rect->setBrush(QColor(200, 120, 20, 60));
             }
             else if (name == QLatin1String("ellipse"))
             {
                 auto ellipse = plot.add<QCPItemEllipse>();
-                ellipse->topLeft->setCoords(1.5, 0.85);
-                ellipse->bottomRight->setCoords(4.5, 0.15);
+                ellipse->topLeft->set(QCP::Data { 1.5, 0.85 });
+                ellipse->bottomRight->set(QCP::Data { 4.5, 0.15 });
                 ellipse->setPen(QPen(QColor(120, 60, 180), 2));
                 ellipse->setBrush(QColor(120, 60, 180, 60));
             }
@@ -316,8 +316,8 @@ QImage itemScene(const char* kind)
             {
                 auto pixmap = plot.add<QCPItemPixmap>();
                 pixmap->setPixmap(testPixmap());
-                pixmap->topLeft->setCoords(1.0, 0.8);
-                pixmap->bottomRight->setCoords(4.5, 0.2);
+                pixmap->topLeft->set(QCP::Data { 1.0, 0.8 });
+                pixmap->bottomRight->set(QCP::Data { 4.5, 0.2 });
                 pixmap->setScaled(name.endsWith(QLatin1String("scaled")), Qt::KeepAspectRatio,
                                   Qt::SmoothTransformation);
             }
@@ -367,10 +367,10 @@ QImage spanScene(const char* kind)
             else if (name == QLatin1String("r"))
             {
                 auto span = plot.add<QCPItemRSpan>();
-                span->leftEdge->setCoords(1.5, 0);
-                span->rightEdge->setCoords(4.5, 1);
-                span->topEdge->setCoords(0, 0.8);
-                span->bottomEdge->setCoords(6, 0.3);
+                span->leftEdge->set(QCP::Data { 1.5, 0 });
+                span->rightEdge->set(QCP::Data { 4.5, 1 });
+                span->topEdge->set(QCP::Data { 0, 0.8 });
+                span->bottomEdge->set(QCP::Data { 6, 0.3 });
                 span->setBrush(QColor(30, 150, 90, 50));
                 span->setBorderPen(QPen(QColor(30, 150, 90), 2));
             }
@@ -817,13 +817,13 @@ QImage polarItemsScene()
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptPlotCoords);
-                position->setCoords(angle, radius);
+                position->set(QCP::Data { angle, radius });
             };
             const auto ratio = [&](const QCPItemPositionOps position, double x, double y)
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptAxisRectRatio);
-                position->setCoords(x, y);
+                position->set(QCP::AxisRatio { x, y });
             };
             const auto clip = [&](QCPItem* item)
             {
@@ -1856,7 +1856,7 @@ void TestReferenceM4e::insetZoomTarget()
                   ax->colorMap(x, y, z, look);
                   ax->xAxis()->setRange(-3, 4);
                   ax->yAxis()->setRange(-4, 3);
-                  const QCPHandle<QCPAxisRect> inset = ax->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+                  const QCPHandle<QCPAxisRect> inset = ax->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5});
                   inset->colorMap(x, y, z, look);
                   inset->xAxis()->setRange(-1.5, -0.9);
                   inset->yAxis()->setRange(-2.5, -1.9);

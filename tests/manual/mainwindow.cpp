@@ -71,57 +71,57 @@ void MainWindow::setupItemAnchorTest(QCustomPlot *customPlot)
   QCPItemPixmap *pixmapItem = customPlot->add<QCPItemPixmap>();
   pixmapItem->setPixmap(QPixmap("./gnu.png"));
   pixmapItem->setScaled(true);
-  pixmapItem->topLeft->setCoords(-2, 2);
-  pixmapItem->bottomRight->setCoords(-1, 1);
+  pixmapItem->topLeft->set(QCP::Data { -2, 2 });
+  pixmapItem->bottomRight->set(QCP::Data { -1, 1 });
   labelItemAnchors(pixmapItem);
   
   QCPItemPixmap *pixmapItem2 = customPlot->add<QCPItemPixmap>();
   pixmapItem2->setPixmap(QPixmap("./gnu.png"));
   pixmapItem2->setScaled(true);
-  pixmapItem2->topLeft->setCoords(1, 0.5);
-  pixmapItem2->bottomRight->setCoords(0, 2);
+  pixmapItem2->topLeft->set(QCP::Data { 1, 0.5 });
+  pixmapItem2->bottomRight->set(QCP::Data { 0, 2 });
   labelItemAnchors(pixmapItem2);
   
   QCPItemRect *rect = customPlot->add<QCPItemRect>();
-  rect->topLeft->setCoords(-2, 0);
-  rect->bottomRight->setCoords(-1, -0.5);
+  rect->topLeft->set(QCP::Data { -2, 0 });
+  rect->bottomRight->set(QCP::Data { -1, -0.5 });
   labelItemAnchors(rect);
   
   QCPItemRect *rect2 = customPlot->add<QCPItemRect>();
-  rect2->topLeft->setCoords(0, -1);
-  rect2->bottomRight->setCoords(-0.5, 0);
+  rect2->topLeft->set(QCP::Data { 0, -1 });
+  rect2->bottomRight->set(QCP::Data { -0.5, 0 });
   labelItemAnchors(rect2);
   
   QCPItemEllipse *ellipse = customPlot->add<QCPItemEllipse>();
-  ellipse->topLeft->setCoords(0.5, 0);
-  ellipse->bottomRight->setCoords(1, -1);
+  ellipse->topLeft->set(QCP::Data { 0.5, 0 });
+  ellipse->bottomRight->set(QCP::Data { 1, -1 });
   labelItemAnchors(ellipse);
   
   QCPItemEllipse *ellipse2 = customPlot->add<QCPItemEllipse>();
-  ellipse2->topLeft->setCoords(2, -1);
-  ellipse2->bottomRight->setCoords(1.1, 0.2);
+  ellipse2->topLeft->set(QCP::Data { 2, -1 });
+  ellipse2->bottomRight->set(QCP::Data { 1.1, 0.2 });
   labelItemAnchors(ellipse2);
   
   QCPItemLine *line = customPlot->add<QCPItemLine>();
-  line->start->setCoords(-2, -1.5);
-  line->end->setCoords(-1, -1.2);
+  line->start->set(QCP::Data { -2, -1.5 });
+  line->end->set(QCP::Data { -1, -1.2 });
   labelItemAnchors(line);
   
   QCPItemCurve *curve = customPlot->add<QCPItemCurve>();
-  curve->start->setCoords(0, -1.5);
-  curve->startDir->setCoords(1, -1.5);
-  curve->endDir->setCoords(1, -1.2);
-  curve->end->setCoords(2, -1.2);
+  curve->start->set(QCP::Data { 0, -1.5 });
+  curve->startDir->set(QCP::Data { 1, -1.5 });
+  curve->endDir->set(QCP::Data { 1, -1.2 });
+  curve->end->set(QCP::Data { 2, -1.2 });
   labelItemAnchors(curve);
   
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
-  bracket->left->setCoords(-2, -2);
-  bracket->right->setCoords(2, -2);
+  bracket->left->set(QCP::Data { -2, -2 });
+  bracket->right->set(QCP::Data { 2, -2 });
   bracket->setLength(12);
   labelItemAnchors(bracket);
   
   QCPItemText *text = customPlot->add<QCPItemText>();
-  text->position->setCoords(0, -2.6);
+  text->position->set(QCP::Data { 0, -2.6 });
   text->setText("QCustomPlot");
   text->setFont(QFont(font().family(), 26));
   text->setRotation(12);
@@ -133,21 +133,21 @@ void MainWindow::setupItemAnchorTest(QCustomPlot *customPlot)
 void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
 {
   QCPItemTracer *tracer1 = customPlot->add<QCPItemTracer>();
-  tracer1->position->setCoords(1, 3);
+  tracer1->position->set(QCP::Data { 1, 3 });
   tracer1->setStyle(QCPItemTracer::tsCircle);
   tracer1->setSize(20);
 
   QCPItemTracer *tracer2 = customPlot->add<QCPItemTracer>();
-  tracer2->position->setCoords(2, 2.5);
+  tracer2->position->set(QCP::Data { 2, 2.5 });
   tracer2->setStyle(QCPItemTracer::tsCrosshair);
 
   QCPItemTracer *tracer3 = customPlot->add<QCPItemTracer>();
-  tracer3->position->setCoords(3, 2);
+  tracer3->position->set(QCP::Data { 3, 2 });
   tracer3->setStyle(QCPItemTracer::tsPlus);
   tracer3->setSize(20);
 
   QCPItemTracer *tracer4 = customPlot->add<QCPItemTracer>();
-  tracer4->position->setCoords(4, 1.5);
+  tracer4->position->set(QCP::Data { 4, 1.5 });
   tracer4->setStyle(QCPItemTracer::tsSquare);
   tracer4->setSize(20);
 
@@ -174,7 +174,7 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   text->setText("Tracer");
   text->setPositionAlignment(Qt::AlignBottom|Qt::AlignHCenter);
   text->position->setType(QCPItemPosition::ptAxisRectRatio);
-  text->position->setCoords(0.5, 0.05);
+  text->position->set(QCP::AxisRatio { 0.5, 0.05 });
   text->setPen(QPen());
   
   QCPItemText *vtext = customPlot->add<QCPItemText>();
@@ -187,12 +187,9 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
 
   QCPItemCurve *curve = customPlot->add<QCPItemCurve>();
   curve->start->setParentAnchor(text->bottom);
-  curve->startDir->setParentAnchor(curve->start);
-  curve->startDir->setCoords(0, 100);
-  curve->end->setParentAnchor(tracerTestTracer->position);
-  curve->end->setCoords(0, -5);
-  curve->endDir->setParentAnchor(curve->end);
-  curve->endDir->setCoords(0, -100);
+  curve->startDir->set(curve->start + QCP::PixelOffset { 0, 100 });
+  curve->end->set(tracerTestTracer->position + QCP::PixelOffset { 0, -5 });
+  curve->endDir->set(curve->end + QCP::PixelOffset { 0, -100 });
   curve->setHead(QCPLineEnding::esSpikeArrow);
 }
 
@@ -400,51 +397,51 @@ void MainWindow::setupSelectTest(QCustomPlot *customPlot)
   QCPItemPixmap *pixmapItem = customPlot->add<QCPItemPixmap>();
   pixmapItem->setPixmap(QPixmap("./gnu.png"));
   pixmapItem->setScaled(true, Qt::IgnoreAspectRatio);
-  pixmapItem->topLeft->setCoords(-0.2, 1);
-  pixmapItem->bottomRight->setCoords(0.3, 0);
+  pixmapItem->topLeft->set(QCP::Data { -0.2, 1 });
+  pixmapItem->bottomRight->set(QCP::Data { 0.3, 0 });
   QCPItemPixmap *pixmapItem2 = customPlot->add<QCPItemPixmap>();
   pixmapItem2->setPixmap(QPixmap("./gnu.png"));
   pixmapItem2->setScaled(true, Qt::IgnoreAspectRatio);
-  pixmapItem2->topLeft->setCoords(1.2, 0);
-  pixmapItem2->bottomRight->setCoords(0.7, 1);
+  pixmapItem2->topLeft->set(QCP::Data { 1.2, 0 });
+  pixmapItem2->bottomRight->set(QCP::Data { 0.7, 1 });
   
   // QCPItemRect
   QCPItemRect *rect = customPlot->add<QCPItemRect>();
   rect->setBrush(defaultBrush);
-  rect->topLeft->setCoords(0, 1);
-  rect->bottomRight->setCoords(1, 0);
+  rect->topLeft->set(QCP::Data { 0, 1 });
+  rect->bottomRight->set(QCP::Data { 1, 0 });
   
   // QCPItemEllipse
   QCPItemEllipse *ellipse = customPlot->add<QCPItemEllipse>();
   ellipse->setBrush(defaultBrush);
-  ellipse->topLeft->setCoords(-0.15, 1.1);
-  ellipse->bottomRight->setCoords(1.15, 0);
+  ellipse->topLeft->set(QCP::Data { -0.15, 1.1 });
+  ellipse->bottomRight->set(QCP::Data { 1.15, 0 });
   
 
   // QCPItemLine
   QCPItemLine *line = customPlot->add<QCPItemLine>();
-  line->start->setCoords(-0.1, 0.8);
-  line->end->setCoords(1.1, 0.2);
+  line->start->set(QCP::Data { -0.1, 0.8 });
+  line->end->set(QCP::Data { 1.1, 0.2 });
   line->setHead(QCPLineEnding::esSpikeArrow);
   
   // QCPItemStraightLine
   QCPItemStraightLine *straightLine = customPlot->add<QCPItemStraightLine>();
-  straightLine->point1->setCoords(0, 0.4);
-  straightLine->point2->setCoords(1, 0.6);
+  straightLine->point1->set(QCP::Data { 0, 0.4 });
+  straightLine->point2->set(QCP::Data { 1, 0.6 });
 
   // QCPItemCurve
   QCPItemCurve *curve = customPlot->add<QCPItemCurve>();
-  curve->start->setCoords(0, 1);
-  curve->startDir->setCoords(0.5, 1);
-  curve->endDir->setCoords(0.7, 0.2);
-  curve->end->setCoords(1, 0);
+  curve->start->set(QCP::Data { 0, 1 });
+  curve->startDir->set(QCP::Data { 0.5, 1 });
+  curve->endDir->set(QCP::Data { 0.7, 0.2 });
+  curve->end->set(QCP::Data { 1, 0 });
   curve->setHead(QCPLineEnding::esSpikeArrow);
   curve->setTail(QCPLineEnding::esLineArrow);
 
   // QCPItemBracket
   QCPItemBracket *bracket = customPlot->add<QCPItemBracket>();
-  bracket->left->setCoords(-0.2, 0.35);
-  bracket->right->setCoords(1.2, 0.65);
+  bracket->left->set(QCP::Data { -0.2, 0.35 });
+  bracket->right->set(QCP::Data { 1.2, 0.65 });
   bracket->setLength(22);
   
   // QCPFinancial:
@@ -1578,10 +1575,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
     if (circle)
     {
       QCPItemEllipse *circ = item->parentPlot()->add<QCPItemEllipse>();
-      circ->topLeft->setParentAnchor(anchors.at(i));
-      circ->bottomRight->setParentAnchor(anchors.at(i));
-      circ->topLeft->setCoords(-4, -4);
-      circ->bottomRight->setCoords(4, 4);
+      circ->topLeft->set(anchors.at(i) + QCP::PixelOffset { -4, -4 });
+      circ->bottomRight->set(anchors.at(i) + QCP::PixelOffset { 4, 4 });
       QPen p(Qt::blue, 0, Qt::CustomDashLine);
 #if (QT_VERSION >= QT_VERSION_CHECK(4, 8, 0)) // Qt 4.8 changed the meaning of this completely...
       p.setDashPattern(QVector<qreal>()<<2<<1);
@@ -1592,10 +1587,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       if (dynamic_cast<QCPItemPosition*>(anchors.at(i).get()))
       {
         QCPItemEllipse *circ2 = item->parentPlot()->add<QCPItemEllipse>();
-        circ2->topLeft->setParentAnchor(anchors.at(i));
-        circ2->bottomRight->setParentAnchor(anchors.at(i));
-        circ2->topLeft->setCoords(-2.5, -2.5);
-        circ2->bottomRight->setCoords(2.5, 2.5);
+        circ2->topLeft->set(anchors.at(i) + QCP::PixelOffset { -2.5, -2.5 });
+        circ2->bottomRight->set(anchors.at(i) + QCP::PixelOffset { 2.5, 2.5 });
         circ2->setPen(Qt::NoPen);
         circ2->setBrush(Qt::blue);
       }
@@ -1606,11 +1599,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       label->setFont(QFont(font().family(), fontSize));
       label->setColor(Qt::blue);
       label->setText(QString("%2 (%1)").arg(i).arg(anchors.at(i)->name()));
-      label->position->setParentAnchor(anchors.at(i));
-      if (circle)
-        label->position->setCoords(0, fontSize*2*(labelBelow?1:-1));
-      else
-        label->position->setCoords(0, 0);
+      label->position->set(anchors.at(i)
+                           + QCP::PixelOffset { 0, circle ? fontSize * 2 * (labelBelow ? 1 : -1) : 0 });
       label->setTextAlignment(Qt::AlignCenter);
     }
   }
@@ -1847,13 +1837,13 @@ void MainWindow::colorMapMouseMove(QMouseEvent *event)
     {
       QCPItemTracer *t = mCustomPlot->add<QCPItemTracer>();
       t->position->setType(QCPItemPosition::ptPlotCoords);
-      t->position->setCoords(ck, cv);
+      t->position->set(QCP::Data { ck, cv });
       t->position->setAxes(map->keyAxis(), map->valueAxis());
       t->setClipToAxisRect(false);
       t->setStyle(QCPItemTracer::tsCircle);
       t->setPen(QPen(Qt::red));
     } else if (QCPItemTracer *t = qobject_cast<QCPItemTracer*>(mCustomPlot->item(0)))
-      t->position->setCoords(ck, cv);
+      t->position->set(QCP::Data { ck, cv });
     
     mCustomPlot->replot();
   }

@@ -105,7 +105,7 @@ void TestHitRule::nonSelectableLabelTakesPressGraphTakesSelection()
     auto* graph = addDiagonalMultiGraph(mPlot);
     auto text = mPlot->add<CountingText>();
     text->setText(QStringLiteral("label"));
-    text->position->setCoords(5, 5);
+    text->position->set(QCP::Data { 5, 5 });
     text->setSelectable(QCP::stNone);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
@@ -136,10 +136,10 @@ void TestHitRule::topmostWithinToleranceWins()
 {
     auto lower = mPlot->add<QCPItemText>();
     lower->setText(QStringLiteral("hit"));
-    lower->position->setCoords(5, 5);
+    lower->position->set(QCP::Data { 5, 5 });
     auto upper = mPlot->add<QCPItemText>();
     upper->setText(QStringLiteral("hit"));
-    upper->position->setCoords(5, 5);
+    upper->position->set(QCP::Data { 5, 5 });
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     const QPointF pos = pixelOf(5, 5);

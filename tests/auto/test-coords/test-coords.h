@@ -35,6 +35,7 @@ private slots:
     void valueTypeArithmetic();
     void valueTypesPrint();
     void valueTypesEnforceUnits();
+    void positionHandlesTakeTypedPositions();
 };
 
 #endif // TEST_COORDS_H

@@ -640,7 +640,7 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
         mParentItem->update();
     mPositionTypeX = type;
     mPositionTypeY = type;
-    setPixelPosition(pixel);
+    writePixelPosition(pixel);
 }
 
 /*!
@@ -684,7 +684,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
         mPositionTypeX = type;
 
         if (retainPixelPosition)
-            setPixelPosition(pixel);
+            writePixelPosition(pixel);
     }
 }
 
@@ -729,7 +729,7 @@ void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
         mPositionTypeY = type;
 
         if (retainPixelPosition)
-            setPixelPosition(pixel);
+            writePixelPosition(pixel);
     }
 }
 
@@ -877,9 +877,9 @@ void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, boo
         mParentItem->noteAnchoredPosition(anchored ? 1 : -1);
     // restore pixel position under new parent:
     if (keepPixelPosition)
-        setPixelPosition(pixelP);
+        writePixelPosition(pixelP);
     else
-        setCoords(0, coords().y());
+        writeCoords(0, coords().y());
 }
 
 /*!
@@ -931,9 +931,9 @@ void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, boo
         mParentItem->noteAnchoredPosition(anchored ? 1 : -1);
     // restore pixel position under new parent:
     if (keepPixelPosition)
-        setPixelPosition(pixelP);
+        writePixelPosition(pixelP);
     else
-        setCoords(coords().x(), 0);
+        writeCoords(coords().x(), 0);
 }
 
 /*!
@@ -979,7 +979,7 @@ void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
         mParentItem->update();
 }
 
-void QCPItemPosition::setCoords(double key, double value)
+void QCPItemPosition::writeCoords(double key, double value)
 {
     const QCPEmissionScope scope;
     setPixelOffset(QCP::PixelOffset { }); // the coordinates speak for the data point alone
@@ -992,6 +992,11 @@ void QCPItemPosition::setCoords(double key, double value)
     mValue = value;
     if (mParentItem && mParentItem->mPositionsSignal)
         mParentItem->positionMoved(this, before); // last: a span signals its range from there
+}
+
+void QCPItemPosition::setCoords(double key, double value)
+{
+    writeCoords(key, value);
 }
 
 void QCPItemPosition::assignCoords(double key, double value)
@@ -1007,7 +1012,7 @@ void QCPItemPosition::assignCoords(double key, double value)
 */
 void QCPItemPosition::setCoords(const QPointF& pos)
 {
-    setCoords(pos.x(), pos.y()); // the (double, double) overload decides whether anything changed
+    writeCoords(pos.x(), pos.y()); // the (double, double) overload decides whether anything changed
 }
 
 // simplify: both ask goingAwayWithArea per call, which builds the area handle and walks one
@@ -1223,6 +1228,11 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 */
 void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 {
+    writePixelPosition(pixelPosition);
+}
+
+void QCPItemPosition::writePixelPosition(const QPointF& pixelPosition)
+{
     const QCPEmissionScope scope;
     // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the
     // same rule: the write is inert until the item is placed (see pixelPosition()).
@@ -1244,7 +1254,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
                                   mParentAnchorY->pixelPosition().y());
         const QCP::Data data = mSystem->transform().inverse(pixelPosition);
         const QCP::Data anchorData = mSystem->transform().inverse(anchorPixel);
-        setCoords(data.x - anchorData.x, data.y - anchorData.y);
+        writeCoords(data.x - anchorData.x, data.y - anchorData.y);
         return;
     }
     // One predicate decides: a position without the 2.x projections for its slots inverts as a
@@ -1255,19 +1265,19 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
         if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords && mSystem)
         {
             const QCP::Data data = mSystem->transform().inverse(pixelPosition);
-            setCoords(data.x, data.y);
+            writeCoords(data.x, data.y);
             return;
         }
         if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio && mArea)
         {
             const QCP::AxisRatio ratio = mArea->ratioTransform().inverse(pixelPosition);
-            setCoords(ratio.x, ratio.y);
+            writeCoords(ratio.x, ratio.y);
             return;
         }
         if (mPositionTypeX == ptAxisRectAbsolute && mPositionTypeY == ptAxisRectAbsolute && mArea)
         {
             const QRect rect = mArea->rect();
-            setCoords(pixelPosition.x() - rect.left(), pixelPosition.y() - rect.top());
+            writeCoords(pixelPosition.x() - rect.left(), pixelPosition.y() - rect.top());
             return;
         }
         qcp::reportMisuse(Q_FUNC_INFO,
@@ -1291,7 +1301,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
                           "an item position cannot be placed: it needs its axes or its area");
         return; // the coordinates stay as they were
     }
-    setCoords(y.coords.x(), y.coords.y());
+    writeCoords(y.coords.x(), y.coords.y());
 }
 
 /*! \internal
@@ -1308,19 +1318,19 @@ void QCPItemPosition::set(const QCP::Position& position)
     {
         detachFromParent();
         setType(ptPlotCoords);
-        setCoords(data->x, data->y);
+        writeCoords(data->x, data->y);
     }
     else if (const auto* pixels = std::get_if<QCP::Pixels>(&position))
     {
         detachFromParent();
         setType(ptAbsolute);
-        setCoords(pixels->x, pixels->y);
+        writeCoords(pixels->x, pixels->y);
     }
     else if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
     {
         detachFromParent();
         setType(ptAxisRectRatio);
-        setCoords(ratio->x, ratio->y);
+        writeCoords(ratio->x, ratio->y);
     }
     else if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
     {
@@ -1328,7 +1338,7 @@ void QCPItemPosition::set(const QCP::Position& position)
         {
             setType(ptAbsolute);
             detachFromParent();
-            setCoords(anchored->offset.dx, anchored->offset.dy);
+            writeCoords(anchored->offset.dx, anchored->offset.dy);
             return;
         }
         // Attach first: a refused anchor (a cycle, this position, one whose item is gone) must
@@ -1342,7 +1352,7 @@ void QCPItemPosition::set(const QCP::Position& position)
             return;
         }
         setType(ptAbsolute);
-        setCoords(anchored->offset.dx, anchored->offset.dy);
+        writeCoords(anchored->offset.dx, anchored->offset.dy);
     }
     else if (const auto* offset = std::get_if<QCP::DataOffset>(&position))
     {
@@ -1350,7 +1360,7 @@ void QCPItemPosition::set(const QCP::Position& position)
         // position follows the data on a pan and keeps the offset (the callout target).
         detachFromParent();
         setType(ptPlotCoords);
-        setCoords(offset->at.x, offset->at.y);
+        writeCoords(offset->at.x, offset->at.y);
         setPixelOffset(offset->offset);
     }
     else if (const auto* mixed = std::get_if<QCP::DataXRatioY>(&position))
@@ -1358,14 +1368,14 @@ void QCPItemPosition::set(const QCP::Position& position)
         detachFromParent();
         setTypeX(ptPlotCoords);
         setTypeY(ptAxisRectRatio);
-        setCoords(mixed->x, mixed->y);
+        writeCoords(mixed->x, mixed->y);
     }
     else if (const auto* mixed = std::get_if<QCP::RatioXDataY>(&position))
     {
         detachFromParent();
         setTypeX(ptAxisRectRatio);
         setTypeY(ptPlotCoords);
-        setCoords(mixed->x, mixed->y);
+        writeCoords(mixed->x, mixed->y);
     }
 }
 
@@ -2414,8 +2424,7 @@ QCPItemPositionOps QCPItem::createPosition(const QString& name)
     QCPItemPosition* newPosition = new QCPItemPosition(this, name);
     mPositions.append(newPosition);
     mAnchors.append(newPosition); // every position is also an anchor
-    newPosition->setType(QCPItemPosition::ptPlotCoords);
-    newPosition->setCoords(0, 0);
+    newPosition->set(QCP::Data { 0, 0 });
     return QCPItemPositionOps(this, newPosition);
 }
 

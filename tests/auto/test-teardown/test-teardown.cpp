@@ -1912,7 +1912,7 @@ void TestTeardown::anInsetAddedToARectBeingDestroyedIsRefused()
         {
             asked = true;
             const int rectsBefore = int(plot.axisRects().size());
-            const auto inset = rect->addInset(QRectF(0.1, 0.1, 0.5, 0.5));
+            const auto inset = rect->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.6, 0.6});
             refused = !inset && int(plot.axisRects().size()) == rectsBefore;
         },
         Qt::DirectConnection);

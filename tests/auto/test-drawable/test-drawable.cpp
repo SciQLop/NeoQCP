@@ -59,7 +59,7 @@ public:
     TestShape() : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor"));
-        mAnchor->setCoords(3, 3);
+        mAnchor->set(QCP::Data { 3, 3 });
     }
 
     // The old painter virtual is final in the adapter: keep it visible so overriding the new
@@ -561,7 +561,7 @@ public:
     BareShape() : QCPItem()
     {
         mAnchor = createPosition(QStringLiteral("anchor"));
-        mAnchor->setCoords(5, 5);
+        mAnchor->set(QCP::Data { 5, 5 });
     }
 
     void draw(QCPDrawContext& context) const override
@@ -846,7 +846,7 @@ void TestDrawable::itemTextMeasuresOnceForItsQueries()
     auto item = f.plot->add<QCPItemText>();
     item->setText(QStringLiteral("measured once"));
     item->setFont(QFont(QStringLiteral("DejaVu Sans"), 14));
-    item->position->setCoords(5, 5);
+    item->position->set(QCP::Data { 5, 5 });
     f.plot->replot();
 
     // The box the recording measured serves the hit tests and the anchors of the frame.
@@ -1811,8 +1811,8 @@ void TestDrawable::twoRectsOneLayerDrawInTheirOwnFrames()
         auto line = plot.add<QCPItemLine>();
         line->start->setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
         line->end->setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
-        line->start->setCoords(1, 1);
-        line->end->setCoords(9, 9);
+        line->start->set(QCP::Data { 1, 1 });
+        line->end->set(QCP::Data { 9, 9 });
         return line;
     };
     QCPItemLine* a = lineOn(first);
@@ -1985,7 +1985,7 @@ void TestDrawable::setCoordsMovesTheItem()
     QCOMPARE(before->keyLower, 3.0);
     QCOMPARE(before->valueLower, 3.0);
 
-    shape->mAnchor->setCoords(5, 6); // an old-base setter, through QCPItem::update
+    shape->mAnchor->set(QCP::Data { 5, 6 }); // an old-base setter, through QCPItem::update
     f.plot->replot();
     QCOMPARE(shape->drawCalls, 2);
     const std::optional<QCPDataBox> after = shape->drawnDataRange();
@@ -2079,7 +2079,7 @@ void TestDrawable::anchoredShapeFollowsItsParent()
     hideAxes(f.plot.get());
     auto host = f.plot->add<QCPItemLine>();
     host->setPen(QPen(Qt::NoPen)); // the anchor's item must not be part of the ink
-    host->start->setCoords(3, 3);
+    host->start->set(QCP::Data { 3, 3 });
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Anchored; // a quad at the anchor, 20 px across
     shape->externalAnchor = host->start;
@@ -2089,7 +2089,7 @@ void TestDrawable::anchoredShapeFollowsItsParent()
     const int records = shape->recordings();
     const quint64 strokes = QCPLineExtruder::extruderCallCount();
 
-    host->start->setCoords(6, 6);
+    host->start->set(QCP::Data { 6, 6 });
     f.plot->replot(QCustomPlot::rpImmediateRefresh);
     // The recording is kept - the anchor moved, nothing the object knows changed - and its vertices
     // are rebuilt because a recording of positions is neither data-only nor static, so it may not
@@ -2223,7 +2223,7 @@ void TestDrawable::removedAnchorItemDoesNotDangle()
 {
     Fixture f;
     auto host = f.plot->add<QCPItemLine>();
-    host->start->setCoords(3, 3);
+    host->start->set(QCP::Data { 3, 3 });
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Anchored;
     shape->externalAnchor = host->start;
@@ -2375,7 +2375,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     font.setPixelSize(20);
     text->setFont(font);
     text->setPositionAlignment(Qt::AlignCenter);
-    text->position->setCoords(5, 4);
+    text->position->set(QCP::Data { 5, 4 });
 
     const QRect glyphBox(
         QPoint(qRound(f.plot->xAxis->coordToPixel(5)), qRound(f.plot->yAxis->coordToPixel(4)))

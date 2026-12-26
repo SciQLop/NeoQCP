@@ -18,6 +18,10 @@ Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and 
 shown theme into the plot's own theme first, so a stylesheet or setter on one plot leaves the other plots
 sharing that theme unchanged. Breaking: see "Theme shortcuts copy a shared theme" in docs/migrating.md.
 
+Item positions and axis-rect pixels are typed. Fluent item setters take QCP::Position, QCPAxisRect takes
+QCP::Pixels, QCP::PixelOffset and QCP::AxisRatio corners, and the coordinate value types are in
+docs/concepts.md. Breaking: see "Item positions take a QCP::Position" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

@@ -146,8 +146,8 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
@@ -318,8 +318,8 @@ void TestPaintBuffer::skipRepaint_disabledWithItems()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QStringLiteral("main"));; // same layer as the graph
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->xAxis->setRange(0, 6);
     mPlot->yAxis->setRange(0, 6);
@@ -366,8 +366,8 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
     line->setVisible(false);
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -397,8 +397,8 @@ void TestPaintBuffer::setVisible_noOpWhenUnchanged()
 
     auto line = mPlot->add<QCPItemLine>();
     line->setLayer(QCPHandle<QCPLayer>(overlay));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(3, 3);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 3, 3 });
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = overlay->mPaintBuffer.toStrongRef();

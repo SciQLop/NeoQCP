@@ -66,8 +66,8 @@ QCPItemStraightLine::QCPItemStraightLine()
         , point1(createPosition(QLatin1String("point1")))
         , point2(createPosition(QLatin1String("point2")))
 {
-    raw(point1)->setCoords(0, 0);
-    raw(point2)->setCoords(1, 1);
+    raw(point1)->set(QCP::Data { 0, 0 });
+    raw(point2)->set(QCP::Data { 1, 1 });
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));

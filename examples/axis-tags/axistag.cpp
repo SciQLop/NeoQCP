@@ -33,11 +33,9 @@ AxisTag::AxisTag(QCPAxis *parentAxis) :
   // the axis rect
   mDummyTracer = mAxis->parentPlot()->add<QCPItemTracer>();
   mDummyTracer->setVisible(false);
-  mDummyTracer->position->setTypeX(QCPItemPosition::ptAxisRectRatio);
-  mDummyTracer->position->setTypeY(QCPItemPosition::ptPlotCoords);
   mDummyTracer->position->setAxisRect(mAxis->axisRect());
   mDummyTracer->position->setAxes(nullptr, QCPHandle<QCPAxis>(mAxis));
-  mDummyTracer->position->setCoords(1, 0);
+  mDummyTracer->position->set(QCP::RatioXDataY { 1, 0 });
   
   // the arrow end (head) is set to move along with the dummy tracer by setting it as its parent
   // anchor. Its coordinate system (setCoords) is thus pixels, and this is how the needed horizontal
@@ -48,9 +46,8 @@ AxisTag::AxisTag(QCPAxis *parentAxis) :
   mArrow->setLayer("overlay");
   mArrow->setClipToAxisRect(false);
   mArrow->setHead(QCPLineEnding::esSpikeArrow);
-  mArrow->end->setParentAnchor(mDummyTracer->position);
-  mArrow->start->setParentAnchor(mArrow->end);
-  mArrow->start->setCoords(15, 0);
+  mArrow->end->set(mDummyTracer->position + QCP::PixelOffset { 0, 0 });
+  mArrow->start->set(mArrow->end + QCP::PixelOffset { 15, 0 });
   
   // The text label is anchored at the arrow start (tail) and has its "position" aligned at the
   // left, and vertically centered to the text label box.
@@ -95,12 +92,12 @@ void AxisTag::updatePosition(double value)
   // of the axis rect, it is always kept at 1. The vertical coordinate type was set to
   // ptPlotCoordinates of the passed parent axis, so the vertical coordinate is set to the new
   // value.
-  mDummyTracer->position->setCoords(1, value);
+  mDummyTracer->position->set(QCP::RatioXDataY { 1, value });
   
   // We want the arrow head to be at the same horizontal position as the axis backbone, even if
   // the axis has a certain offset from the axis rect border (like the added second y axis). Thus we
   // set the horizontal pixel position of the arrow end (head) to the axis offset (the pixel
   // distance to the axis rect border). This works because the parent anchor of the arrow end is
   // the dummy tracer, which, as described earlier, is tied to the right axis rect border.
-  mArrow->end->setCoords(mAxis->offset(), 0);
+  mArrow->end->set(mDummyTracer->position + QCP::PixelOffset { mAxis->offset(), 0 });
 }

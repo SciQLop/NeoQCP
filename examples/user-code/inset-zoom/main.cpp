@@ -51,7 +51,7 @@ int main(int argc, char** argv)
     ax->xAxis().setRange(-3, 4);
     ax->yAxis().setRange(-4, 3);
 
-    auto inset = ax->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+    auto inset = ax->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5});
     inset->colorMap(x, y, z, look);
     inset->xAxis().setRange(-1.5, -0.9).setTickLabels(false);
     inset->yAxis().setRange(-2.5, -1.9).setTickLabels(false);

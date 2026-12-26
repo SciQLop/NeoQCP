@@ -1089,7 +1089,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemText*>(o)->setColor(Qt::green); } },
@@ -1097,7 +1097,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemText*>(o)->setRotation(15); } },
@@ -1105,8 +1105,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemLine>();
-              item->start->setCoords(0, 0);
-              item->end->setCoords(1, 1);
+              item->start->set(QCP::Data { 0, 0 });
+              item->end->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemLine*>(o)->setPen(QPen(Qt::darkGreen, 3)); } },
@@ -1114,8 +1114,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemEllipse>();
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemEllipse*>(o)->setBrush(QBrush(Qt::cyan)); } },
@@ -1123,8 +1123,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemRect>();
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemRect*>(o)->setPen(QPen(Qt::magenta, 3)); } },
@@ -1192,8 +1192,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemLine>();
-              item->start->setCoords(0, 0);
-              item->end->setCoords(1, 1);
+              item->start->set(QCP::Data { 0, 0 });
+              item->end->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o)
@@ -1204,7 +1204,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto item = plot.add<QCPItemRichText>();
-              item->position->setCoords(1, 1);
+              item->position->set(QCP::Data { 1, 1 });
               return item;
           },
           [](QObject* o)
@@ -1246,8 +1246,8 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto item = plot.add<QCPItemPixmap>();
               item->setPixmap(QPixmap(4, 4));
-              item->topLeft->setCoords(1, 1);
-              item->bottomRight->setCoords(3, 3);
+              item->topLeft->set(QCP::Data { 1, 1 });
+              item->bottomRight->set(QCP::Data { 3, 3 });
               return item;
           },
           [](QObject* o) { static_cast<QCPItemPixmap*>(o)->setScaled(true); } },
@@ -1484,8 +1484,8 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
         auto line = plot.add<QCPItemLine>();
         line->setLayer(QStringLiteral("items"));
         line->setPen(QPen(kBlue, 3));
-        line->start->setCoords(5, 0);
-        line->end->setCoords(5, 10);
+        line->start->set(QCP::Data { 5, 0 });
+        line->end->set(QCP::Data { 5, 10 });
         plot.xAxis->setRange(0, 10);
         plot.yAxis->setRange(0, 10);
         plot.replot();
@@ -1758,7 +1758,7 @@ void TestRepaint::layerReplotStartsAFrameForEveryFrameRecordings()
     label->setPositionAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     // Anchored on one screen axis only: the other one stays in plot coordinates, and that
     // combination records the anchor's pixels, so the label's drawing is rebuilt every frame.
-    label->position->setCoords(5, 0);
+    label->position->set(QCP::Data { 5, 0 });
     label->position->setTypeY(QCPItemPosition::ptAbsolute);
     label->position->setParentAnchorY(tracer->position);
     plot->replot();
@@ -1944,8 +1944,8 @@ void TestRepaint::itemOnOwnLayerFollowsRangeChange()
     auto line = plot.add<QCPItemLine>();
     line->setLayer("items");
     line->setPen(QPen(kBlue, 3));
-    line->start->setCoords(5, 0);
-    line->end->setCoords(5, 10);
+    line->start->set(QCP::Data { 5, 0 });
+    line->end->set(QCP::Data { 5, 10 });
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.replot();
@@ -1981,8 +1981,8 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     auto parent = plot.add<QCPItemLine>();
     parent->start->setAxes(plot.xAxis2, plot.yAxis2);
     parent->end->setAxes(plot.xAxis2, plot.yAxis2);
-    parent->start->setCoords(120, 2);
-    parent->end->setCoords(120, 8);
+    parent->start->set(QCP::Data { 120, 2 });
+    parent->end->set(QCP::Data { 120, 8 });
     auto child = plot.add<QCPItemText>();
     child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
@@ -2019,8 +2019,8 @@ AnchoredPair makeAnchoredPair(QCustomPlot& plot)
     plot.xAxis2->setRange(100, 200);
     plot.yAxis2->setRange(0, 10);
     auto parent = plot.add<QCPItemLine>();
-    parent->start->setCoords(2, 2);
-    parent->end->setCoords(2, 8);
+    parent->start->set(QCP::Data { 2, 2 });
+    parent->end->set(QCP::Data { 2, 8 });
     auto child = plot.add<QCPItemText>();
     child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
@@ -2038,7 +2038,7 @@ void TestRepaint::movedParentRepaintsAnchoredChild()
     waitUntilSettled(plot);
     QVERIFY2(!pair.labels->dirtiedAfterDraw(), "a settled labels layer must not be dirty");
 
-    pair.parent->end->setCoords(5, 8); // the follower moves with it
+    pair.parent->end->set(QCP::Data { 5, 8 }); // the follower moves with it
     QVERIFY2(pair.labels->dirtiedAfterDraw(), "the layer of the anchored follower was not marked");
 }
 
@@ -2074,14 +2074,14 @@ void TestRepaint::rangeChangeMarksOnlyLayersUsingTheAxis()
         axis->setRange(0, 10);
     auto onFirst = plot.add<QCPItemLine>();
     onFirst->setLayer(QStringLiteral("a"));
-    onFirst->start->setCoords(1, 1);
-    onFirst->end->setCoords(2, 2);
+    onFirst->start->set(QCP::Data { 1, 1 });
+    onFirst->end->set(QCP::Data { 2, 2 });
     auto onSecond = plot.add<QCPItemLine>();
     onSecond->setLayer(QStringLiteral("b"));
     onSecond->start->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->end->setAxes(plot.xAxis2, plot.yAxis2);
-    onSecond->start->setCoords(1, 1);
-    onSecond->end->setCoords(2, 2);
+    onSecond->start->set(QCP::Data { 1, 1 });
+    onSecond->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2104,8 +2104,8 @@ void TestRepaint::setAxesMovesTheLayerToTheNewAxis()
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
     line->setLayer(QStringLiteral("b"));
-    line->start->setCoords(1, 1);
-    line->end->setCoords(2, 2);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2132,8 +2132,8 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
     auto line = plot.add<QCPItemLine>();
     line->start->setAxes(plot.xAxis2, plot.yAxis2);
     line->end->setAxes(plot.xAxis2, plot.yAxis2);
-    line->start->setCoords(1, 1);
-    line->end->setCoords(2, 2);
+    line->start->set(QCP::Data { 1, 1 });
+    line->end->set(QCP::Data { 2, 2 });
     plot.replot();
     waitUntilSettled(plot);
     waitUntilSettled(plot);
@@ -2230,24 +2230,24 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
         item->setPen(QPen(Qt::darkRed, 6));
         item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
         item->setTail(QCPLineEnding(QCPLineEnding::esDisc, 12));
-        item->start->setCoords(2, 2);
-        item->end->setCoords(8, 7);
+        item->start->set(QCP::Data { 2, 2 });
+        item->end->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("rect"))
     {
         auto item = plot->add<QCPItemRect>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->topLeft->setCoords(2, 2);
-        item->bottomRight->setCoords(8, 7);
+        item->topLeft->set(QCP::Data { 2, 2 });
+        item->bottomRight->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("ellipse"))
     {
         auto item = plot->add<QCPItemEllipse>();
         item->setPen(QPen(Qt::darkRed, 6));
-        item->topLeft->setCoords(2, 2);
-        item->bottomRight->setCoords(8, 7);
+        item->topLeft->set(QCP::Data { 2, 2 });
+        item->bottomRight->set(QCP::Data { 8, 7 });
         return item.get();
     }
     if (kind == QLatin1String("curve"))
@@ -2255,10 +2255,10 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
         auto item = plot->add<QCPItemCurve>();
         item->setPen(QPen(Qt::darkRed, 5));
         item->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow, 14, 9));
-        item->start->setCoords(2, 2);
-        item->startDir->setCoords(7, 9);
-        item->endDir->setCoords(3, 9);
-        item->end->setCoords(8, 3);
+        item->start->set(QCP::Data { 2, 2 });
+        item->startDir->set(QCP::Data { 7, 9 });
+        item->endDir->set(QCP::Data { 3, 9 });
+        item->end->set(QCP::Data { 8, 3 });
         return item.get();
     }
     if (kind == QLatin1String("bracket"))
@@ -2266,8 +2266,8 @@ QCPItem* makeBoundedItem(const QString& kind, QCustomPlot* plot)
         auto item = plot->add<QCPItemBracket>();
         item->setPen(QPen(Qt::darkRed, 5));
         item->setLength(90);
-        item->left->setCoords(2, 5);
-        item->right->setCoords(8, 5);
+        item->left->set(QCP::Data { 2, 5 });
+        item->right->set(QCP::Data { 8, 5 });
         return item.get();
     }
     return nullptr;
@@ -2362,8 +2362,8 @@ void TestRepaint::itemScrolledIntoViewIsDrawn()
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
     line->setPen(QPen(Qt::darkGreen, 5));
-    line->start->setCoords(100, 2);
-    line->end->setCoords(100, 8);
+    line->start->set(QCP::Data { 100, 2 });
+    line->end->set(QCP::Data { 100, 8 });
     waitUntilSettled(*plot);
     QCOMPARE(pixelsOfColor(screenOf(plot.get()), Qt::darkGreen), 0);
     plot->xAxis->setRange(95, 105);
@@ -2376,11 +2376,11 @@ void TestRepaint::culledItemIsNotHitTested()
 {
     auto plot = settledPlot();
     auto near = plot->add<CountingLine>();
-    near->start->setCoords(4, 4);
-    near->end->setCoords(6, 6);
+    near->start->set(QCP::Data { 4, 4 });
+    near->end->set(QCP::Data { 6, 6 });
     auto far = plot->add<CountingLine>();
-    far->start->setCoords(1000, 4);
-    far->end->setCoords(1000, 6);
+    far->start->set(QCP::Data { 1000, 4 });
+    far->end->set(QCP::Data { 1000, 6 });
     waitUntilSettled(*plot);
 
     const QPointF pos(plot->xAxis->coordToPixel(5), plot->yAxis->coordToPixel(5));
@@ -2401,8 +2401,8 @@ void TestRepaint::takenItemUsesNoBoundsOfItsOldPlot()
         to->xAxis->setRange(0, 100);
         waitUntilSettled(*to);
         auto line = from->add<QCPItemLine>();
-        line->start->setCoords(5, 4);
-        line->end->setCoords(5, 6);
+        line->start->set(QCP::Data { 5, 4 });
+        line->end->set(QCP::Data { 5, 6 });
         for (int i = 0; i < 30; ++i) // the old stamp ends above the new plot's generation
             from->layer(QStringLiteral("main"))->markDirty();
         waitUntilSettled(*from); // cached bounds: the middle of the old plot
@@ -2411,8 +2411,8 @@ void TestRepaint::takenItemUsesNoBoundsOfItsOldPlot()
         for (int i = 0; i < offset; ++i)
             to->layer(QStringLiteral("main"))->markDirty();
         auto* moved = to->add(std::move(taken)).get();
-        moved->start->setCoords(5, 4);
-        moved->end->setCoords(5, 6);
+        moved->start->set(QCP::Data { 5, 4 });
+        moved->end->set(QCP::Data { 5, 6 });
         const QPointF pos(to->xAxis->coordToPixel(5), to->yAxis->coordToPixel(5));
         QVERIFY2(
             to->layerableListAt(pos, true).contains(moved),
@@ -2424,21 +2424,21 @@ void TestRepaint::staleBoundsFallBack()
 {
     auto plot = settledPlot();
     auto far = plot->add<CountingLine>();
-    far->start->setCoords(1000, 4);
-    far->end->setCoords(1000, 6);
+    far->start->set(QCP::Data { 1000, 4 });
+    far->end->set(QCP::Data { 1000, 6 });
     waitUntilSettled(*plot); // its cached bounds now say "far outside"
 
     const QPointF pos(plot->xAxis->coordToPixel(5), plot->yAxis->coordToPixel(5));
-    far->start->setCoords(4, 4); // moved under the cursor, no replot in between
-    far->end->setCoords(6, 6);
+    far->start->set(QCP::Data { 4, 4 }); // moved under the cursor, no replot in between
+    far->end->set(QCP::Data { 6, 6 });
     QVERIFY2(plot->layerableListAt(pos, true).contains(far),
              "a moved item was culled by bounds from before the move");
 
     // Same through a range change: the item enters the view without a replot.
     auto plot2 = settledPlot();
     auto line = plot2->add<CountingLine>();
-    line->start->setCoords(100, 4);
-    line->end->setCoords(100, 6);
+    line->start->set(QCP::Data { 100, 4 });
+    line->end->set(QCP::Data { 100, 6 });
     waitUntilSettled(*plot2);
     plot2->xAxis->setRange(95, 105);
     QVERIFY2(plot2->layerableListAt(pos, true).contains(line),
@@ -2450,8 +2450,8 @@ void TestRepaint::exportUsesTheIndex()
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
     line->setPen(QPen(Qt::darkRed, 5));
-    line->start->setCoords(3, 5);
-    line->end->setCoords(7, 5);
+    line->start->set(QCP::Data { 3, 5 });
+    line->end->set(QCP::Data { 7, 5 });
     waitUntilSettled(*plot);
 
     QTemporaryDir dir;
@@ -2474,11 +2474,11 @@ void TestRepaint::positionFollowingItsOwnItemDoesNotRecurse()
 {
     auto plot = settledPlot();
     auto line = plot->add<QCPItemLine>();
-    line->start->setCoords(1, 2);
-    line->end->setCoords(3, 4);
+    line->start->set(QCP::Data { 1, 2 });
+    line->end->set(QCP::Data { 3, 4 });
     // A position may follow another position of its own item: the marking walk has to terminate.
     line->end->setParentAnchor(line->start);
-    line->start->setCoords(5, 6);
+    line->start->set(QCP::Data { 5, 6 });
     plot->replot();
     waitUntilSettled(*plot);
     QCOMPARE(line->end->pixelPosition(), line->start->pixelPosition());
@@ -2489,10 +2489,10 @@ void TestRepaint::crossItemAnchorCycleIsRefused()
     auto plot = settledPlot();
     auto first = plot->add<QCPItemRect>();
     auto second = plot->add<QCPItemRect>();
-    first->topLeft->setCoords(1, 2);
-    first->bottomRight->setCoords(3, 4);
-    second->topLeft->setCoords(5, 6);
-    second->bottomRight->setCoords(7, 8);
+    first->topLeft->set(QCP::Data { 1, 2 });
+    first->bottomRight->set(QCP::Data { 3, 4 });
+    second->topLeft->set(QCP::Data { 5, 6 });
+    second->bottomRight->set(QCP::Data { 7, 8 });
     first->topLeft->setParentAnchor(second->bottom);
     // second's bottom anchor is computed from second's positions, first's bottom from first's: each
     // following the other is a cycle, and pixelPosition() would recurse until the stack runs out.
@@ -2659,7 +2659,7 @@ void TestRepaint::textAboveGraphLine()
     plot->yAxis->setRange(0, 1);
     const QColor background(40, 160, 90);
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(0.5, 0.5);
+    text->position->set(QCP::Data { 0.5, 0.5 });
     text->setText(QString());
     text->setPositionAlignment(Qt::AlignCenter);
     text->setBrush(background);
@@ -2699,7 +2699,7 @@ void TestRepaint::barsStackWithTextAbove()
     bars->setBrush(barColor);
     const QColor background(240, 200, 60);
     auto text = plot->add<QCPItemText>();
-    text->position->setCoords(1.0, 1.0);
+    text->position->set(QCP::Data { 1.0, 1.0 });
     text->setText(QString());
     text->setPositionAlignment(Qt::AlignCenter);
     text->setBrush(background);
@@ -2740,7 +2740,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
     const QString words = QStringLiteral("Rotated");
     const Qt::Alignment textAlignment = Qt::AlignTop | Qt::AlignHCenter;
     auto item = plot->add<QCPItemText>();
-    item->position->setCoords(0.4, 0.5);
+    item->position->set(QCP::Data { 0.4, 0.5 });
     item->setText(words);
     item->setPositionAlignment(Qt::AlignCenter);
     item->setTextAlignment(textAlignment);
@@ -2807,8 +2807,8 @@ void TestRepaint::dashedLineStacksLikeSolid()
             return -1;
         auto rect = plot->add<QCPItemRect>();
         rect->setLayer(QStringLiteral("main")); // under the graph, same layer
-        rect->topLeft->setCoords(0.2, 0.7);
-        rect->bottomRight->setCoords(0.8, 0.3);
+        rect->topLeft->set(QCP::Data { 0.2, 0.7 });
+        rect->bottomRight->set(QCP::Data { 0.8, 0.3 });
         rect->setPen(Qt::NoPen);
         rect->setBrush(QColor(210, 40, 40));
         QCPGraph* graph = plot->addGraph();
@@ -3362,8 +3362,8 @@ void TestRepaint::aLogZoomIsNotReplayedAsAPan()
         else
         {
             QCPItemLine* item = plot->add<QCPItemLine>();
-            item->start->setCoords(2.0, 3.0);
-            item->end->setCoords(300.0, 400.0);
+            item->start->set(QCP::Data { 2.0, 3.0 });
+            item->end->set(QCP::Data { 300.0, 400.0 });
             item->setPen(QPen(Qt::black, 3));
         }
         plot->replot();
@@ -3614,7 +3614,7 @@ public:
     OverlappingBars() : QCPItem()
     {
         // An item with no position reports no extent, and the index then never asks it to draw.
-        createPosition(QStringLiteral("anchor"))->setCoords(45, 100);
+        createPosition(QStringLiteral("anchor"))->set(QCP::Data { 45, 100 });
     }
 
 
@@ -4253,7 +4253,7 @@ public:
             , m_smooth(smooth)
     {
         // An item with no position reports no extent, and the index then never asks it to draw.
-        createPosition(QStringLiteral("anchor"))->setCoords(45, 100);
+        createPosition(QStringLiteral("anchor"))->set(QCP::Data { 45, 100 });
     }
 
 

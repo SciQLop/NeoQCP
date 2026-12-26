@@ -113,14 +113,14 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
     auto cursor = customPlot->add<QCPItemStraightLine>();
     cursor->setLayer("cursor");
     cursor->setPen(QPen(QColor(214, 39, 40), 1, Qt::DashLine));
-    cursor->point1->setCoords(7.5, 0);
-    cursor->point2->setCoords(7.5, 1);
+    cursor->point1->set(QCP::Data { 7.5, 0 });
+    cursor->point2->set(QCP::Data { 7.5, 1 });
 
     QObject::connect(customPlot, &QCustomPlot::mouseMove, cursor,
                      [customPlot, cursor](QMouseEvent* event) {
                          const double key = customPlot->axisRect()->xAxis()->pixelToCoord(event->position().x());
-                         cursor->point1->setCoords(key, 0);
-                         cursor->point2->setCoords(key, 1);
+                         cursor->point1->set(QCP::Data { key, 0 });
+                         cursor->point2->set(QCP::Data { key, 1 });
                          customPlot->layer("cursor")->replot(); // only this layer is redrawn
                      });
     // [/performance_cursor_layer]

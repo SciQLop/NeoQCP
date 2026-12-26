@@ -149,13 +149,13 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     detailRect->xAxis().setRange(window.lower, window.upper).setLabel("time [s]");
 
     auto marker = customPlot->add<QCPItemRect>();   // where the detail view looks
-    marker->topLeft->setCoords(window.lower - 40, 4.3);
-    marker->bottomRight->setCoords(window.upper + 40, -1.8);
+    marker->topLeft->set(QCP::Data { window.lower - 40, 4.3 });
+    marker->bottomRight->set(QCP::Data { window.upper + 40, -1.8 });
     marker->setPen(QPen(QColor(214, 39, 40), 1.5));
 
     auto note = customPlot->add<QCPItemText>();
     note->position->setType(QCPItemPosition::ptAxisRectRatio);
-    note->position->setCoords(0.01, 0.03);
+    note->position->set(QCP::AxisRatio { 0.01, 0.03 });
     note->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     note->setText("10 000 000 samples, plotted from the caller's vectors without a copy");
 
@@ -207,8 +207,8 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, 6));
 
     auto earth = customPlot->add<QCPItemEllipse>();
-    earth->topLeft->setCoords(-1, 1);
-    earth->bottomRight->setCoords(1, -1);
+    earth->topLeft->set(QCP::Data { -1, 1 });
+    earth->bottomRight->set(QCP::Data { 1, -1 });
     earth->setPen(QPen(QColor(31, 119, 180)));
     earth->setBrush(QColor(31, 119, 180));
 

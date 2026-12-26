@@ -694,6 +694,23 @@ alignment and the colour the plot themes, so `ax->text(at, "t")` is a plain anno
 the plottable colour a new graph takes, so `ax->line(x, y)` draws the colour the next graph in that rect would,
 while a pen you do set is used as it is, a plain black one included.
 
+## Item positions take a QCP::Position
+
+The fluent item position setters (`setStart()`, `setEnd()`, `setTopLeft()`, `setPosition()`, ...) take a `QCP::Position` instead of a key and value. `QCPItemPosition::set()` takes the same typed value.
+
+| 2.x code | What to write |
+|---|---|
+| `item->end->setCoords(4, 1.6)` (plot coordinates) | `item->end->set(QCP::Data { 4, 1.6 })` |
+| `position->setType(QCPItemPosition::ptAbsolute); position->setCoords(x, y)` | `position->set(QCP::Pixels { x, y })` |
+| `position->setType(QCPItemPosition::ptAxisRectRatio); position->setCoords(x, y)` | `position->set(QCP::AxisRatio { x, y })` |
+| `setStart(1, 2)` on an item handle | `setStart(QCP::Data { 1, 2 })` |
+| a position anchored to an anchor plus an offset | `position->set(anchor + QCP::PixelOffset { dx, dy })` |
+| `QCPAxisRect::zoomAt(QPointF, double)` | `zoomAt(QCP::Pixels { x, y }, factor)` |
+| `QCPAxisRect::panByPixels(QPointF)` | `panByPixels(QCP::PixelOffset { dx, dy })` |
+| `QCPAxisRect::addInset(QRectF(x, y, width, height))` | `addInset(QCP::AxisRatio { x, y }, QCP::AxisRatio { x + width, y + height })` |
+
+`ptViewportRatio` and `ptAxisRectAbsolute` positions, single-axis anchored positions and type-preserving `setPixelPosition()` have no `QCP::Position` form yet: their `setCoords()` and `setPixelPosition()` remain.
+
 ## A position can carry a pixel offset
 
 `QCP::DataOffset` is a new alternative of `QCP::Position`: a data point with a pixel offset riding on

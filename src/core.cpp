@@ -5179,9 +5179,9 @@ void QCustomPlot::pinchStep(const QEventPoint& a, const QEventPoint& b)
     if (!rect)
         return;
     if (mInteractions.testFlag(QCP::iRangeZoom) && lastSpan > 0 && span > 0)
-        rect->zoomAt(lastMid, lastSpan / span);
+        rect->zoomAt(QCP::Pixels { lastMid.x(), lastMid.y() }, lastSpan / span);
     if (rect && mInteractions.testFlag(QCP::iRangeDrag))
-        rect->panByPixels(mid - lastMid);
+        rect->panByPixels(QCP::PixelOffset { mid.x() - lastMid.x(), mid.y() - lastMid.y() });
     if (alive)
         replot(rpQueuedReplot);
 }
@@ -5201,7 +5201,7 @@ bool QCustomPlot::nativeGestureEvent(QNativeGestureEvent* event)
     // widget's parent through the widget, which a rangeChanged slot may have deleted.
     event->accept();
     const QPointer<QCustomPlot> alive(this); // a rangeChanged slot may delete the plot
-    rect->zoomAt(event->position(), 1.0 / (1.0 + event->value()));
+    rect->zoomAt(QCP::Pixels { event->position() }, 1.0 / (1.0 + event->value()));
     if (alive)
         replot(rpQueuedReplot);
     return true;

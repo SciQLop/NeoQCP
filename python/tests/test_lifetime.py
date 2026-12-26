@@ -972,7 +972,7 @@ def test_add_to_a_plot_without_default_axes_returns_none_and_invalidates(qapp):
         def __init__(self):
             super().__init__()
             self._anchor = self.createPosition("anchor")
-            self._anchor.setCoords(1.0, 2.0)
+            self._anchor.set(QCP.Data(1.0, 2.0))
 
         def draw(self, context):
             pass

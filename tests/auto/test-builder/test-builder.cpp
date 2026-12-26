@@ -489,8 +489,8 @@ void TestBuilder::addEveryItem_data()
         [](QCustomPlot& p)
         {
             auto line = p.add<QCPItemLine>()
-                            .setStart(1, 2)
-                            .setEnd(3, 4)
+                            .setStart(QCP::Data { 1, 2 })
+                            .setEnd(QCP::Data { 3, 4 })
                             .setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow))
                             .setPen(QPen(Qt::green))
                             .setClipToAxisRect(false)
@@ -505,77 +505,77 @@ void TestBuilder::addEveryItem_data()
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemCurve>()
-                         .setStart(1, 2);
+                         .setStart(QCP::Data { 1, 2 });
             return i->start->coords() == QPointF(1, 2);
         });
     row("itembracket",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemBracket>()
-                         .setLeft(1, 2);
+                         .setLeft(QCP::Data { 1, 2 });
             return i->left->coords() == QPointF(1, 2);
         });
     row("itemellipse",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemEllipse>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itempixmap",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemPixmap>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itemrect",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemRect>()
-                         .setTopLeft(1, 2);
+                         .setTopLeft(QCP::Data { 1, 2 });
             return i->topLeft->coords() == QPointF(1, 2);
         });
     row("itemtext",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemText>()
-                         .setPosition(1, 2);
+                         .setPosition(QCP::Data { 1, 2 });
             return i->position->coords() == QPointF(1, 2);
         });
     row("itemtracer",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemTracer>()
-                         .setPosition(1, 2);
+                         .setPosition(QCP::Data { 1, 2 });
             return i->position->coords() == QPointF(1, 2);
         });
     row("itemstraightline",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemStraightLine>()
-                         .setPoint1(1, 2);
+                         .setPoint1(QCP::Data { 1, 2 });
             return i->point1->coords() == QPointF(1, 2);
         });
     row("itemvspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemSpan>(Qt::Vertical)
-                         .setLowerEdge(1, 2);
+                         .setLowerEdge(QCP::DataXRatioY { 1, 2 });
             return i->lowerEdge->coords() == QPointF(1, 2);
         });
     row("itemhspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemSpan>(Qt::Horizontal)
-                         .setLowerEdge(1, 2);
+                         .setLowerEdge(QCP::RatioXDataY { 1, 2 });
             return i->lowerEdge->coords() == QPointF(1, 2);
         });
     row("itemrspan",
         [](QCustomPlot& p)
         {
             auto i = p.add<QCPItemRSpan>()
-                         .setLeftEdge(1, 2);
+                         .setLeftEdge(QCP::Data { 1, 2 });
             return i->leftEdge->coords() == QPointF(1, 2);
         });
 }
@@ -733,7 +733,7 @@ void TestBuilder::takeAndReAddItem()
 {
     QCustomPlot a;
     QCustomPlot b;
-    auto line = a.add<QCPItemLine>().setStart(1, 1).setEnd(2, 2);
+    auto line = a.add<QCPItemLine>().setStart(QCP::Data { 1, 1 }).setEnd(QCP::Data { 2, 2 });
     auto taken = a.take(line);
     QVERIFY(taken);
     QCOMPARE(a.itemCount(), 0);
@@ -944,8 +944,8 @@ void TestBuilder::takeCutsAnchorsBothWays()
     QCustomPlot plot;
     settle(plot);
     auto rect = plot.add<QCPItemRect>();
-    rect->topLeft->setCoords(1, 1);
-    rect->bottomRight->setCoords(2, 2);
+    rect->topLeft->set(QCP::Data { 1, 1 });
+    rect->bottomRight->set(QCP::Data { 2, 2 });
     auto follower = plot.add<QCPItemLine>();
     follower->start->setParentAnchor(rect->topLeft);
     const QPointF before = follower->start->pixelPosition();
@@ -970,9 +970,9 @@ void TestBuilder::takeCutsOutboundAnchorLinks()
         settle(*p);
     }
     auto base = a.add<QCPItemRect>();
-    base->topLeft->setCoords(1, 1);
-    base->bottomRight->setCoords(2, 2);
-    auto line = a.add<QCPItemLine>().setStart(0, 0).setEnd(0, 0);
+    base->topLeft->set(QCP::Data { 1, 1 });
+    base->bottomRight->set(QCP::Data { 2, 2 });
+    auto line = a.add<QCPItemLine>().setStart(QCP::Data { 0, 0 }).setEnd(QCP::Data { 0, 0 });
     line->end->setParentAnchor(base->bottomRight);
     const QPointF pixel = line->end->pixelPosition();
 
@@ -1126,7 +1126,7 @@ void TestBuilder::richTextHandleKeepsTheTextSetters()
 {
     QCustomPlot plot;
     auto text = plot.add<QCPItemRichText>();
-    auto chained = text.setPosition(1, 2).setColor(Qt::red).setHtml("<b>bold</b>").setVisible(false);
+    auto chained = text.setPosition(QCP::Data { 1, 2 }).setColor(Qt::red).setHtml("<b>bold</b>").setVisible(false);
     static_assert(std::is_same_v<decltype(chained), QCPItemRichTextOps<QCPItemRichText>>);
     QCOMPARE(text->position->coords(), QPointF(1, 2));
     QCOMPARE(text->color(), QColor(Qt::red));

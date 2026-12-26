@@ -743,7 +743,7 @@ void TestRetire::aCascadeOfARetiredOwnerIsNotReportedWithoutAnOuterScope()
     QCustomPlot plot;
     const QCPHandle<QCPAxisRect> area = plot.axisRect();
     QVERIFY(area);
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
     QVERIFY(inset);
     QVERIFY(inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
                                  std::vector<double> { 0.0, 1.0 }));
@@ -851,7 +851,7 @@ void TestRetire::aCascadeOfARetiredOwnerIsNotReported()
     QCustomPlot plot;
     QCustomPlot other;
     QCPAxisRect* const area = plot.axisRect().get();
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
     QVERIFY(inset);
     inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
 
@@ -1325,7 +1325,7 @@ void TestRetire::aZoomIndicatorForgetsARemovedInsetAtOnce()
     QCPAxisRect* const area = plot.axisRect().get();
     area->xAxis()->setRange(-3, 4);
     area->yAxis()->setRange(-4, 3);
-    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5});
     inset->xAxis()->setRange(-1.5, -0.9);
     inset->yAxis()->setRange(-2.5, -1.9);
     const QCPHandle<QCPItemZoomIndicator> indicator
@@ -1478,8 +1478,8 @@ void TestRetire::aLayoutClearFromASlotFreesAfterTheOperation()
 {
     auto ownedPlot = std::make_unique<QCustomPlot>();
     QCPAxisRect* const area = ownedPlot->axisRect().get();
-    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
-    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> first = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
+    const QCPHandle<QCPAxisRect> second = area->addInset(QCP::AxisRatio{0.55, 0.02}, QCP::AxisRatio{0.9500000000000001, 0.42000000000000004});
     QVERIFY(first && second);
     const int insetsBefore = area->insetLayout()->elementCount();
 
@@ -1573,8 +1573,8 @@ void TestRetire::anAlignmentGroupMemberRemovedFromASlotIsSafe()
     QCustomPlot plot;
     plot.resize(500, 500);
     QCPAxisRect* const area = plot.axisRect().get();
-    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
-    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> first = area->addInset(QCP::AxisRatio{0.02, 0.02}, QCP::AxisRatio{0.42000000000000004, 0.42000000000000004});
+    const QCPHandle<QCPAxisRect> second = area->addInset(QCP::AxisRatio{0.55, 0.02}, QCP::AxisRatio{0.9500000000000001, 0.42000000000000004});
     QVERIFY(first && second);
     const QPointer<QCPAlignmentGroup> group
         = QCPAlignmentGroup::create({ first.as<QCPLayoutElement>(), second.as<QCPLayoutElement>() },
