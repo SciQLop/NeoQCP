@@ -543,15 +543,62 @@ void QCPIntervals::updateSubRows()
     mLayout->setLaneRows(this, std::move(rowsPerLane));
 }
 
+bool QCPIntervals::verticalKey() const
+{
+    const QCPAxis* axis = keyAxisRaw();
+    return axis && axis->orientation() == Qt::Vertical;
+}
+
+QPointF QCPIntervals::toLogical(const QPointF& screen) const
+{
+    return verticalKey() ? QPointF(screen.y(), screen.x()) : screen;
+}
+
+QPointF QCPIntervals::fromLogical(const QPointF& logical) const
+{
+    return verticalKey() ? QPointF(logical.y(), logical.x()) : logical;
+}
+
+QRectF QCPIntervals::fromLogical(const QRectF& logical) const
+{
+    if (!verticalKey())
+        return logical;
+    return QRectF(fromLogical(logical.topLeft()), fromLogical(logical.bottomRight())).normalized();
+}
+
+double QCPIntervals::alongCoordinate(const QPointF& screen) const
+{
+    return verticalKey() ? screen.y() : screen.x();
+}
+
+double QCPIntervals::acrossCoordinate(const QPointF& screen) const
+{
+    return verticalKey() ? screen.x() : screen.y();
+}
+
+QRect QCPIntervals::laneLayoutRect(const QRect& axisRect) const
+{
+    if (!verticalKey())
+        return axisRect;
+    return QRect(axisRect.left(), axisRect.left(), 1, axisRect.width());
+}
+
+QRectF QCPIntervals::logicalAxisRect(const QRect& axisRect) const
+{
+    if (!verticalKey())
+        return QRectF(axisRect);
+    return QRectF(axisRect.top(), axisRect.left(), axisRect.height(), axisRect.width());
+}
+
 std::optional<QCPLaneBand> QCPIntervals::rowBand(int lane, int subRow) const
 {
     if (!mLayout || !keyAxisRaw())
         return std::nullopt;
     const QRect rect = axisRectOf(keyAxisRaw())->rect();
-    const auto band = mLayout->laneBand(lane, rect);
+    const auto band = mLayout->laneBand(lane, laneLayoutRect(rect));
     if (!band || mStack == StackMode::None)
         return band;
-    const double row = mLayout->lanePixelHeight(rect);
+    const double row = mLayout->lanePixelHeight(laneLayoutRect(rect));
     const double top = band->top + subRow * row;
     return QCPLaneBand { top, top + row };
 }
@@ -676,7 +723,7 @@ bool QCPIntervals::hasLaneLayout() const
     return false;
 }
 
-QRectF QCPIntervals::barRect(int row) const
+QRectF QCPIntervals::logicalBarRect(int row) const
 {
     const auto band = rowBand(mColumns.lane[row], subRowOf(row));
     if (!band)
@@ -687,14 +734,19 @@ QRectF QCPIntervals::barRect(int row) const
     return QRectF(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1));
 }
 
+QRectF QCPIntervals::barRect(int row) const
+{
+    return fromLogical(logicalBarRect(row));
+}
+
 std::optional<QPointF> QCPIntervals::pixelOf(double key, int lane) const
 {
     if (!laidOut())
         return std::nullopt;
-    const auto band = mLayout->laneBand(lane, axisRectOf(keyAxisRaw())->rect());
+    const auto band = mLayout->laneBand(lane, laneLayoutRect(axisRectOf(keyAxisRaw())->rect()));
     if (!band)
         return std::nullopt;
-    return QPointF(keyAxisRaw()->coordToPixel(key), (band->top + band->bottom) / 2);
+    return fromLogical(QPointF(keyAxisRaw()->coordToPixel(key), (band->top + band->bottom) / 2));
 }
 
 namespace {
@@ -724,11 +776,13 @@ QCPIntervals::Hit QCPIntervals::hitTest(const QPointF& pos) const
 {
     if (!laidOut())
         return {};
-    const int lane = mLayout->laneAt(pos.y(), axisRectOf(keyAxisRaw())->rect());
+    const QPointF point = toLogical(pos);
+    const QRect rect = axisRectOf(keyAxisRaw())->rect();
+    const int lane = mLayout->laneAt(point.y(), laneLayoutRect(rect));
     if (lane < 0 || lane >= static_cast<int>(mLanes.size()))
         return lane < 0 ? Hit {} : Hit { -1, lane, HitPart::Empty };
-    const double grabKeys = std::abs(keyAxisRaw()->pixelToCoord(pos.x() + 4) - keyAxisRaw()->pixelToCoord(pos.x()));
-    const double key = keyAxisRaw()->pixelToCoord(pos.x());
+    const double grabKeys = std::abs(keyAxisRaw()->pixelToCoord(point.x() + 4) - keyAxisRaw()->pixelToCoord(point.x()));
+    const double key = keyAxisRaw()->pixelToCoord(point.x());
     const auto& rows = mLanes[lane];
     const auto [begin, end] = qcp::intervals::candidateRange(rows, key - grabKeys, key + grabKeys);
     Hit best { -1, lane, HitPart::Empty };
@@ -736,14 +790,14 @@ QCPIntervals::Hit QCPIntervals::hitTest(const QPointF& pos) const
     for (int i = begin; i < end; ++i)
     {
         const int row = rows.rows[i];
-        const QRectF bar = barRect(row);
-        if (mStack != StackMode::None && (pos.y() < bar.top() - 1 || pos.y() > bar.bottom() + 1))
+        const QRectF bar = logicalBarRect(row);
+        if (mStack != StackMode::None && (point.y() < bar.top() - 1 || point.y() > bar.bottom() + 1))
             continue; // another sub-row of this lane
         // later rows are drawn on top, so they win ties
-        if (const double d = distanceToBar(bar, pos.x()); d <= bestDistance)
+        if (const double d = distanceToBar(bar, point.x()); d <= bestDistance)
         {
             bestDistance = d;
-            best = { row, lane, partOf(bar, pos.x(), mColumns.start[row] == mColumns.stop[row]) };
+            best = { row, lane, partOf(bar, point.x(), mColumns.start[row] == mColumns.stop[row]) };
         }
     }
     return best;
@@ -849,15 +903,18 @@ QVector<int> QCPIntervals::rowsInRect(const QRectF& rect) const
     QVector<int> rows;
     if (!laidOut())
         return rows;
-    const double a = keyAxisRaw()->pixelToCoord(rect.left()), b = keyAxisRaw()->pixelToCoord(rect.right());
+    const QRectF logical = QRectF(toLogical(rect.topLeft()), toLogical(rect.bottomRight())).normalized();
+    const double a = keyAxisRaw()->pixelToCoord(logical.left());
+    const double b = keyAxisRaw()->pixelToCoord(logical.right());
+    const QRect laneRect = laneLayoutRect(axisRectOf(keyAxisRaw())->rect());
     for (int lane = 0; lane < static_cast<int>(mLanes.size()); ++lane)
     {
-        const auto band = mLayout->laneBand(lane, axisRectOf(keyAxisRaw())->rect());
-        if (!band || band->bottom < rect.top() || band->top > rect.bottom())
+        const auto band = mLayout->laneBand(lane, laneRect);
+        if (!band || band->bottom < logical.top() || band->top > logical.bottom())
             continue;
         const auto [begin, end] = qcp::intervals::candidateRange(mLanes[lane], std::min(a, b), std::max(a, b));
         for (int i = begin; i < end; ++i)
-            if (const int row = mLanes[lane].rows[i]; barRect(row).intersects(rect))
+            if (const int row = mLanes[lane].rows[i]; logicalBarRect(row).intersects(logical))
                 rows.append(row);
     }
     std::ranges::sort(rows);
@@ -980,7 +1037,7 @@ bool QCPIntervals::startGesture(const Hit& hit, const QPointF& pos)
     const auto kind = gestureKindFor(hit);
     if (!kind)
         return false;
-    const double key = keyAxisRaw()->pixelToCoord(pos.x());
+    const double key = keyAxisRaw()->pixelToCoord(alongCoordinate(pos));
     Gesture g { *kind, pos, *kind == Gesture::Create ? snappedToStep(key) : key, hit.lane };
     g.rows = draggedRowsFor(hit, *kind);
     g.snapCandidates = snapCandidatesExcluding(g.rows);
@@ -1058,10 +1115,12 @@ int QCPIntervals::laneStepsTo(const QPointF& pos) const
 {
     if (mGesture->kind != Gesture::Move || !(mEditModes & EditMode::ChangeLane) || !mLayout || !keyAxisRaw())
         return 0;
-    // Lanes can differ in height (stacked overlaps): count lanes, not pixels.
+    // Lanes can differ in thickness (stacked overlaps): count lanes, not pixels.
     const QRect rect = axisRectOf(keyAxisRaw())->rect();
-    const double y = std::clamp(pos.y(), double(rect.top()), double(rect.bottom()) - 1);
-    const int lane = mLayout->laneAt(y, rect);
+    const double low = verticalKey() ? rect.left() : rect.top();
+    const double high = verticalKey() ? rect.right() : rect.bottom();
+    const double across = std::clamp(acrossCoordinate(pos), low, high - 1);
+    const int lane = mLayout->laneAt(across, laneLayoutRect(rect));
     if (lane < 0)
         return 0;
     return mLayout->positionOf(lane) - mLayout->positionOf(mGesture->pressLane);
@@ -1078,11 +1137,14 @@ void QCPIntervals::updateGesture(const QPointF& pos)
     auto& g = *mGesture;
     g.moved = g.moved || (pos - g.pressPos).manhattanLength() > 3;
     const bool keyMoves = g.kind != Gesture::Move || (mEditModes & EditMode::Move);
-    const double wanted = keyMoves ? snappedDelta(keyAxisRaw()->pixelToCoord(pos.x()) - g.pressKey) : 0.0;
+    const double wanted = keyMoves
+        ? snappedDelta(keyAxisRaw()->pixelToCoord(alongCoordinate(pos)) - g.pressKey)
+        : 0.0;
     if (g.kind == Gesture::Create)
     {
         const double dt = createWithoutOverlaps(g.pressKey, g.pressLane,
-                                                categoryRowAt(g.pressLane, g.pressPos.y()), wanted);
+                                                categoryRowAt(g.pressLane, acrossCoordinate(g.pressPos)),
+                                                wanted);
         g.preview = { { -1, std::min(g.pressKey, g.pressKey + dt), std::max(g.pressKey, g.pressKey + dt), g.pressLane } };
     }
     else
@@ -1106,7 +1168,7 @@ void QCPIntervals::finishGesture()
     else if (g.preview[0].stop > g.preview[0].start)
         qcpEmit(this, mParentPlot, &QCPIntervals::intervalCreated, g.preview[0].start,
                 g.preview[0].stop, g.preview[0].lane,
-                categoryRowAt(g.pressLane, g.pressPos.y()).value_or(-1));
+                categoryRowAt(g.pressLane, acrossCoordinate(g.pressPos)).value_or(-1));
 }
 
 bool QCPIntervals::changesAnyRow(const std::vector<qcp::intervals::Edit>& edits) const
@@ -1154,13 +1216,13 @@ bool QCPIntervals::takeKey(int key)
             qcpEmit(this, mParentPlot, &QCPIntervals::deleteRequested, selectedIds());
             return true;
         case Qt::Key_Left:
-            return nudge(-1, 0);
+            return verticalKey() ? nudge(0, -1) : nudge(-1, 0);
         case Qt::Key_Right:
-            return nudge(1, 0);
+            return verticalKey() ? nudge(0, 1) : nudge(1, 0);
         case Qt::Key_Up:
-            return nudge(0, -1);
+            return verticalKey() ? nudge(1, 0) : nudge(0, -1);
         case Qt::Key_Down:
-            return nudge(0, 1);
+            return verticalKey() ? nudge(-1, 0) : nudge(0, 1);
         default:
             return false;
     }
@@ -1195,7 +1257,7 @@ std::optional<Qt::CursorShape> QCPIntervals::cursorAt(const QPointF& pos) const
         case Gesture::Create:
             return Qt::CrossCursor;
         default:
-            return Qt::SizeHorCursor;
+            return verticalKey() ? Qt::SizeVerCursor : Qt::SizeHorCursor;
     }
 }
 
@@ -1203,7 +1265,6 @@ void QCPIntervals::drawPreview(QCPPainter* painter) const
 {
     if (!mGesture)
         return;
-    const QRect rect = axisRectOf(keyAxisRaw())->rect();
     for (const auto& e : mGesture->preview)
     {
         const bool sameLane = e.row >= 0 && e.lane == mColumns.lane[e.row];
@@ -1217,7 +1278,7 @@ void QCPIntervals::drawPreview(QCPPainter* painter) const
         fill.setAlphaF(0.5);
         painter->setBrush(fill);
         painter->setPen(QPen(keyAxisRaw()->tickLabelColor(), 1, Qt::DashLine));
-        painter->drawRect(QRectF(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1)));
+        painter->drawRect(fromLogical(QRectF(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1))));
     }
 }
 
@@ -1281,14 +1342,14 @@ std::optional<int> QCPIntervals::rowCategory(int row) const
     return mStack == StackMode::Category ? std::optional(mColumns.category[row]) : std::nullopt;
 }
 
-//! The category of the sub-row under \a y in \a lane, when stacking by category.
-std::optional<int> QCPIntervals::categoryRowAt(int lane, double y) const
+//! The category of the sub-row under \a across in \a lane, when stacking by category.
+std::optional<int> QCPIntervals::categoryRowAt(int lane, double across) const
 {
     if (mStack != StackMode::Category || lane < 0 || lane >= static_cast<int>(mRowCategories.size()))
         return std::nullopt;
     const auto& categories = mRowCategories[lane];
     for (int k = 0; k < static_cast<int>(categories.size()); ++k)
-        if (const auto band = rowBand(lane, k); band && y >= band->top && y < band->bottom)
+        if (const auto band = rowBand(lane, k); band && across >= band->top && across < band->bottom)
             return categories[k];
     return std::nullopt;
 }
@@ -1428,7 +1489,7 @@ std::vector<qcp::intervals::PixelBar> QCPIntervals::mergedBars() const
 {
     std::vector<qcp::intervals::PixelBar> bars;
     for (int lane = 0; lane < static_cast<int>(mLanes.size()); ++lane)
-        if (const auto band = mLayout->laneBand(lane, axisRectOf(keyAxisRaw())->rect()))
+        if (const auto band = mLayout->laneBand(lane, laneLayoutRect(axisRectOf(keyAxisRaw())->rect())))
             appendLaneBars(bars, lane, *band);
     return bars;
 }
@@ -1498,19 +1559,22 @@ void QCPIntervals::appendLaneBackdrops(QCPDrawContext& context) const
 {
     const QColor ink = keyAxisRaw()->tickLabelColor();
     const QRect axisRect = axisRectOf(keyAxisRaw())->rect();
-    const auto record = [&context](const QRectF& box, const QColor& colour)
+    const QRectF logicalRect = logicalAxisRect(axisRect);
+    const auto record = [&context, this](const QRectF& logical, const QColor& colour)
     {
+        const QRectF box = fromLogical(logical);
         context.rect(QCP::Pixels { box.left(), box.top() },
                      QCP::Pixels { box.right(), box.bottom() }, QPen(Qt::NoPen), colour);
     };
     const auto& lanes = mLayout->displayLanes();
     for (std::size_t position = 0; position < lanes.size(); ++position)
     {
-        const auto band = mLayout->laneBand(lanes[position], axisRect);
+        const auto band = mLayout->laneBand(lanes[position], laneLayoutRect(axisRect));
         if (!band)
             continue;
         if (position % 2 == 1)
-            record(QRectF(axisRect.left(), band->top, axisRect.width(), band->bottom - band->top),
+            record(QRectF(logicalRect.left(), band->top, logicalRect.width(),
+                           band->bottom - band->top),
                    withAlpha(ink, 0.06));
         // One idle line per row: in a stacked lane each sub-row is its own signal.
         const int rows = mStack != StackMode::None ? mLayout->laneRows(lanes[position]) : 1;
@@ -1518,7 +1582,8 @@ void QCPIntervals::appendLaneBackdrops(QCPDrawContext& context) const
         for (int r = 0; r < rows; ++r)
         {
             const double mid = std::floor(band->top + (r + 0.5) * rowHeight);
-            record(QRectF(axisRect.left(), mid, axisRect.width(), 1), withAlpha(ink, 0.45));
+            record(QRectF(logicalRect.left(), mid, logicalRect.width(), 1),
+                   withAlpha(ink, 0.45));
         }
     }
 }
@@ -1526,6 +1591,7 @@ void QCPIntervals::appendLaneBackdrops(QCPDrawContext& context) const
 void QCPIntervals::appendRowNames(const QRect& axisRect)
 {
     const QFontMetricsF fm = QCP::paintedMetricsF(mParentPlot->font());
+    const QRectF logicalRect = logicalAxisRect(axisRect);
     for (int lane : mLayout->displayLanes())
     {
         if (lane >= static_cast<int>(mRowCategories.size()))
@@ -1534,9 +1600,10 @@ void QCPIntervals::appendRowNames(const QRect& axisRect)
             if (const auto band = rowBand(lane, k))
             {
                 const QString name = mCategoryNames.value(mRowCategories[lane][k]);
-                mRowNames.emplace_back(QRectF(axisRect.left() + 3, band->top,
-                                              fm.horizontalAdvance(name) + 6, band->bottom - band->top),
-                                       name);
+                mRowNames.emplace_back(
+                    fromLogical(QRectF(logicalRect.left() + 3, band->top,
+                                       fm.horizontalAdvance(name) + 6, band->bottom - band->top)),
+                    name);
             }
     }
 }
@@ -1544,14 +1611,24 @@ void QCPIntervals::appendRowNames(const QRect& axisRect)
 QPolygonF QCPIntervals::barShape(const qcp::intervals::PixelBar& bar) const
 {
     const QRectF rect(QPointF(bar.x0, bar.y0), QPointF(bar.x1, bar.y1));
+    QPolygonF shape;
     if (bar.instant)
     {
         const QPointF m = rect.center();
-        return QPolygonF({ m + QPointF(0, -4), m + QPointF(4, 0), m + QPointF(0, 4), m + QPointF(-4, 0) });
+        shape = QPolygonF(
+            { m + QPointF(0, -4), m + QPointF(4, 0), m + QPointF(0, 4), m + QPointF(-4, 0) });
     }
-    if (mStyle == Style::Wave)
-        return qcp::intervals::busShape(rect, std::min(kWaveSlant, rect.height() / 2));
-    return rectPolygon(rect);
+    else if (mStyle == Style::Wave)
+        shape = qcp::intervals::busShape(rect, std::min(kWaveSlant, rect.height() / 2));
+    else
+        shape = rectPolygon(rect);
+    if (!verticalKey())
+        return shape;
+    QPolygonF screen;
+    screen.reserve(shape.size());
+    for (const QPointF& point : shape)
+        screen.append(fromLogical(point));
+    return screen;
 }
 
 bool QCPIntervals::sameLabelAsLastBar(const std::vector<qcp::intervals::PixelBar>& bars,
@@ -1594,13 +1671,16 @@ void QCPIntervals::appendLabelRect(const qcp::intervals::PixelBar& bar)
     if (text.isEmpty())
         return;
     const QRect axisRect = axisRectOf(keyAxisRaw())->rect();
-    const double left = std::max(bar.x0, double(axisRect.left()));
-    const double right = std::min(bar.x1, double(axisRect.right()));
+    const double start = verticalKey() ? axisRect.top() : axisRect.left();
+    const double end = verticalKey() ? axisRect.bottom() : axisRect.right();
+    const double left = std::max(bar.x0, start);
+    const double right = std::min(bar.x1, end);
     const double ends = mStyle == Style::Wave ? 2 * kWaveSlant : 0;
     const auto fitted = qcp::intervals::fittedLabel(QCP::paintedMetricsF(mParentPlot->font()), text,
                                                     right - left - ends - 4);
     if (fitted)
-        mLabelRects.push_back({ QRectF(QPointF(left, bar.y0), QPointF(right, bar.y1)), bar.row, *fitted });
+        mLabelRects.push_back(
+            { fromLogical(QRectF(QPointF(left, bar.y0), QPointF(right, bar.y1))), bar.row, *fitted });
 }
 
 double QCPIntervals::fillOpacity() const
@@ -1651,12 +1731,26 @@ void QCPIntervals::drawLabels(QCPPainter* painter)
     if (mStack == StackMode::Category)
         appendRowNames(axisRectOf(keyAxisRaw())->rect());
     painter->setPen(keyAxisRaw()->tickLabelColor());
+    const auto drawAlong = [this, painter](const QRectF& box, const QString& text)
+    {
+        if (!verticalKey())
+        {
+            painter->drawText(box, Qt::AlignCenter, text);
+            return;
+        }
+        painter->save();
+        painter->translate(box.center());
+        painter->rotate(-90);
+        const QRectF local(-box.height() / 2, -box.width() / 2, box.height(), box.width());
+        painter->drawText(local, Qt::AlignCenter, text);
+        painter->restore();
+    };
     for (const auto& label : mLabelRects)
-        painter->drawText(label.rect, Qt::AlignCenter, label.text);
+        drawAlong(label.rect, label.text);
     for (const auto& [box, name] : mRowNames)
     {
         painter->fillRect(box, withAlpha(mParentPlot->backgroundBrush().color(), 0.85));
-        painter->drawText(box, Qt::AlignCenter, name);
+        drawAlong(box, name);
     }
 }
 
@@ -1674,15 +1768,30 @@ bool QCPIntervals::drawsLaneNames() const
 void QCPIntervals::drawLaneNames(QCPPainter* painter) const
 {
     const QRect rect = axisRectOf(keyAxisRaw())->rect();
+    const QRectF logicalRect = logicalAxisRect(rect);
     painter->setPen(keyAxisRaw()->tickLabelColor());
     const QStringList names = mLayout->laneNames();
     for (int lane = 0; lane < names.size(); ++lane)
-        if (const auto band = mLayout->laneBand(lane, rect))
+        if (const auto band = mLayout->laneBand(lane, laneLayoutRect(rect)))
         {
-            const QRectF box(rect.left() + 3, band->top, rect.width() / 3.0, band->bottom - band->top);
-            const QRectF text = painter->boundingRect(box, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+            const QRectF box(fromLogical(QRectF(logicalRect.left() + 3, band->top,
+                                                logicalRect.width() / 3.0, band->bottom - band->top)));
+            if (!verticalKey())
+            {
+                const QRectF text = painter->boundingRect(box, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+                painter->fillRect(text.adjusted(-3, 0, 3, 0),
+                                  withAlpha(mParentPlot->backgroundBrush().color(), 0.85));
+                painter->drawText(box, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+                continue;
+            }
+            painter->save();
+            painter->translate(box.center());
+            painter->rotate(-90);
+            const QRectF local(-box.height() / 2, -box.width() / 2, box.height(), box.width());
+            const QRectF text = painter->boundingRect(local, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
             painter->fillRect(text.adjusted(-3, 0, 3, 0),
                               withAlpha(mParentPlot->backgroundBrush().color(), 0.85));
-            painter->drawText(box, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+            painter->drawText(local, Qt::AlignVCenter | Qt::AlignLeft, names[lane]);
+            painter->restore();
         }
 }

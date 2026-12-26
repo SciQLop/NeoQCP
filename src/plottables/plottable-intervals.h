@@ -147,6 +147,19 @@ public:
     //! Each sub-row's name and box when stacking by category, for drawing and tests.
     [[nodiscard]] const std::vector<std::pair<QRectF, QString>>& rowNames() const { return mRowNames; }
 
+    //! Whether the key axis is vertical: bars run along y and lanes stand side by side along x.
+    [[nodiscard]] bool verticalKey() const;
+    //! Screen pixels to the item's along-key / across-lanes frame (swapped on a vertical key axis).
+    [[nodiscard]] QPointF toLogical(const QPointF& screen) const;
+    [[nodiscard]] QPointF fromLogical(const QPointF& logical) const;
+    [[nodiscard]] QRectF fromLogical(const QRectF& logical) const;
+    //! Screen coordinates of the key axis (along key) and value/lane axis (across lanes).
+    [[nodiscard]] double alongCoordinate(const QPointF& screen) const;
+    [[nodiscard]] double acrossCoordinate(const QPointF& screen) const;
+    [[nodiscard]] QRect laneLayoutRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalAxisRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalBarRect(int row) const;
+
     void setStyle(Style style);
     [[nodiscard]] Style style() const { return mStyle; }
 
@@ -323,7 +336,7 @@ protected:
                                         qcp::intervals::DragKind kind, Shift wanted) const;
     [[nodiscard]] double createWithoutOverlaps(double pressKey, int lane, std::optional<int> category,
                                                double dt) const;
-    [[nodiscard]] std::optional<int> categoryRowAt(int lane, double y) const;
+    [[nodiscard]] std::optional<int> categoryRowAt(int lane, double across) const;
     [[nodiscard]] std::vector<qcp::intervals::Span>
     obstaclesIn(int lane, const std::vector<qcp::intervals::DraggedRow>& dragged,
                 std::optional<int> category) const;

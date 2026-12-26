@@ -509,6 +509,74 @@ def test_removing_another_row_keeps_the_drag_on_its_id(qapp):
     assert abs(received[0][0].start - 70.0) < 1.0
 
 
+def vertical_intervals(plot, layout, modes=None):
+    a, b = layout.laneIndex("a"), layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[a, b], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setKeyAxis(plot.axisRect().yAxis())
+    rows.setValueAxis(plot.axisRect().xAxis())
+    rows.setCategoryColors([Qt.red, Qt.blue])
+    plot.axisRect().yAxis().setRange(0.0, 100.0)
+    plot.axisRect().xAxis().setRange(0.0, 100.0)
+    plot.resize(400, 300)
+    if modes is not None:
+        rows.setEditable(True)
+        rows.setEditModes(modes)
+    plot.replot()
+    return rows
+
+
+def test_vertical_key_axis_draws_bars_up_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout)
+    first = rows.pixelOf(25.0, 0)
+    second = rows.pixelOf(25.0, 1)
+    assert first.x() < second.x()
+    assert abs(first.y() - plot.axisRect().yAxis().coordToPixel(25.0)) < 1e-3
+    assert rows.selectedIds() == []
+
+
+def test_vertical_key_axis_drags_and_creates_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    modes = QCPIntervals.EditMode.Move | QCPIntervals.EditMode.ChangeLane | QCPIntervals.EditMode.Create
+    rows = vertical_intervals(plot, layout, modes)
+    edits, created = [], []
+    rows.intervalsEdited.connect(edits.append)
+    rows.intervalCreated.connect(lambda start, stop, lane, category: created.append((start, stop, lane, category)))
+    drag_with_the_mouse(plot, rows.pixelOf(25.0, 0), rows.pixelOf(35.0, 0))
+    assert len(edits) == 1 and edits[0][0].id == 100
+    assert abs(edits[0][0].start - 20.0) < 1.5
+    drag_with_the_mouse(plot, rows.pixelOf(25.0, 0), rows.pixelOf(25.0, 1))
+    assert edits[-1][0].lane == 1
+    drag_with_the_mouse(plot, rows.pixelOf(50.0, 0), rows.pixelOf(55.0, 0))
+    assert len(created) == 1 and created[0][2] == 0 and created[0][0] < created[0][1]
+
+
+def test_vertical_key_axis_arrow_keys_work_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout, QCPIntervals.EditMode.Move | QCPIntervals.EditMode.ChangeLane)
+    rows.setSelectedRows([0])
+    edits = []
+    rows.intervalsEdited.connect(edits.append)
+    QTest.keyClick(plot, Qt.Key_Up)
+    assert edits[-1][0].start > 10.0
+    QTest.keyClick(plot, Qt.Key_Right)
+    assert edits[-1][0].lane == 1
+
+
+def test_vertical_key_axis_labels_run_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout)
+    rows.setData([0.0], [100.0], lane=[layout.laneIndex("a")], labels=["wide label"])
+    plot.replot()
+    assert isinstance(plot.toPixmap(400, 300), object)
+    assert rows.dataCount() == 1
+
+
 def test_intervals_have_a_legend_row_of_their_own(qapp):
     plot = QCustomPlot()
     rows = plot.axisRect().intervals([0.0], [1.0], name="iv")

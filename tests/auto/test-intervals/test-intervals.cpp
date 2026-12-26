@@ -962,6 +962,27 @@ void drag(QCustomPlot* plot, QPointF from, QPointF to)
     moveTo(plot, to.toPoint());
     release(plot, to.toPoint());
 }
+
+//! Bars on a vertical key axis: the y axis runs the keys, the x axis carries lanes side by side.
+QCPIntervals* verticalBars(QCustomPlot* plot, QCPLaneLayout* layout,
+                           QCPIntervals::EditModes modes = {})
+{
+    layout->setPlacement(QCPLaneLayout::Placement::Lanes);
+    auto* iv = plot->axisRect()
+                   ->add<QCPIntervals>(plot->yAxis, plot->xAxis, QCPHandle<QCPLaneLayout>(layout))
+                   .get();
+    auto c = columns({ 10, 60 }, { 40, 90 },
+                     { layout->laneIndex("A"), layout->laneIndex("B") });
+    iv->setData(std::move(c));
+    iv->setCategoryColors({ Qt::red, Qt::blue });
+    plot->yAxis->setRange(0, 100);
+    plot->xAxis->setRange(0, 100);
+    plot->resize(400, 300);
+    iv->setEditable(modes != QCPIntervals::EditModes { });
+    iv->setEditModes(modes);
+    plot->replot();
+    return iv;
+}
 } // namespace
 
 void TestIntervals::dragBodyEmitsOnceOnReleaseAndLeavesDataAlone()
@@ -1360,6 +1381,83 @@ void TestIntervals::removingAnotherRowKeepsTheDragOnItsId()
     QCOMPARE(edits.size(), 1);
     QCOMPARE(edits[0].id, qint64 { 101 });
     QVERIFY(qAbs(edits[0].start - 70) < keyTolerance);
+}
+
+void TestIntervals::verticalKeyAxisDrawsBarsUpAlongIt()
+{
+    QCPLaneLayout layout;
+    auto* iv = verticalBars(mPlot, &layout);
+    const QPointF a = *iv->pixelOf(25, 0);
+    const QPointF b = *iv->pixelOf(25, 1);
+    QVERIFY2(a.x() < b.x(), "vertical key axis lanes do not stand side by side");
+    QVERIFY(qAbs(a.y() - mPlot->yAxis->coordToPixel(25)) < 1e-6);
+    QCOMPARE(iv->hitTest(a).row, 0);
+    QCOMPARE(iv->hitTest(b).row, 1);
+    const QRectF first = iv->barRect(0);
+    QVERIFY2(first.height() > first.width(), "bars on a vertical key axis do not run up");
+    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QColor atFirst = image.pixelColor(qRound(a.x()), qRound(a.y()));
+    QVERIFY2(isRedish(atFirst), qPrintable(atFirst.name()));
+    const QPointF onSecond = *iv->pixelOf(75, 1);
+    QVERIFY2(isBlueish(image.pixelColor(qRound(onSecond.x()), qRound(onSecond.y()))),
+             "the second lane's bar is not at its lane's x");
+}
+
+void TestIntervals::verticalKeyAxisDragsAndCreatesAlongIt()
+{
+    QCPLaneLayout layout;
+    auto* iv = verticalBars(mPlot, &layout,
+                            QCPIntervals::EditMode::Move | QCPIntervals::EditMode::ChangeLane
+                                | QCPIntervals::EditMode::Create);
+    qRegisterMetaType<QVector<QCPIntervalEdit>>();
+    QSignalSpy edits(iv, &QCPIntervals::intervalsEdited);
+    QSignalSpy created(iv, &QCPIntervals::intervalCreated);
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(35, 0));
+    QCOMPARE(edits.count(), 1);
+    auto first = edits.at(0).at(0).value<QVector<QCPIntervalEdit>>();
+    QCOMPARE(first[0].id, qint64 { 100 });
+    QVERIFY(qAbs(first[0].start - 20) < 1.0);
+    QVERIFY(qAbs(first[0].stop - 50) < 1.0);
+    drag(mPlot, *iv->pixelOf(25, 0), *iv->pixelOf(25, 1));
+    auto moved = edits.at(1).at(0).value<QVector<QCPIntervalEdit>>();
+    QCOMPARE(moved[0].lane, 1);
+    drag(mPlot, *iv->pixelOf(50, 0), *iv->pixelOf(55, 0));
+    QCOMPARE(created.count(), 1);
+    QCOMPARE(created.at(0).at(2).toInt(), 0);
+    QVERIFY(created.at(0).at(0).toDouble() < created.at(0).at(1).toDouble());
+}
+
+void TestIntervals::verticalKeyAxisArrowKeysWorkAlongIt()
+{
+    QCPLaneLayout layout;
+    auto* iv = verticalBars(mPlot, &layout,
+                            QCPIntervals::EditMode::Move | QCPIntervals::EditMode::ChangeLane);
+    iv->setSelectedRows({ 0 });
+    QSignalSpy edits(iv, &QCPIntervals::intervalsEdited);
+    key(mPlot, Qt::Key_Up);
+    QCOMPARE(edits.count(), 1);
+    QVERIFY(edits.at(0).at(0).value<QVector<QCPIntervalEdit>>()[0].start > 10.0);
+    key(mPlot, Qt::Key_Right);
+    QCOMPARE(edits.count(), 2);
+    QCOMPARE(edits.at(1).at(0).value<QVector<QCPIntervalEdit>>()[0].lane, 1);
+    iv->setSnap(QCPIntervals::SnapMode::Step, 5);
+    iv->setSelectedRows({ 0 });
+    key(mPlot, Qt::Key_Up);
+    QCOMPARE(edits.at(2).at(0).value<QVector<QCPIntervalEdit>>()[0].start, 15.0);
+}
+
+void TestIntervals::verticalKeyAxisLabelsRunAlongIt()
+{
+    QCPLaneLayout layout;
+    auto* iv = verticalBars(mPlot, &layout);
+    auto c = columns({ 0 }, { 100 }, { layout.laneIndex("A") });
+    c.labels = QStringList { QStringLiteral("wide label") };
+    iv->setData(std::move(c));
+    mPlot->replot();
+    QCOMPARE(iv->mLabelRects.size(), std::size_t { 1 });
+    const QRectF label = iv->mLabelRects[0].rect;
+    QVERIFY2(label.height() > label.width(),
+             "a label on a vertical key axis does not run along the bar");
 }
 
 namespace {

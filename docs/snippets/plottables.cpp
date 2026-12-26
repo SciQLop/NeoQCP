@@ -226,6 +226,23 @@ DOC_CODE(plottables_intervals_data)
     // [/plottables_intervals_data]
 }
 
+DOC_CODE(plottables_intervals_vertical)
+{
+    // [plottables_intervals_vertical]
+    auto lanes = customPlot->add<QCPLaneLayout>();
+    const int lane = lanes->laneIndex("A");
+    auto ax = customPlot->axisRect();
+    auto timeline = ax->add<QCPIntervals>(ax->yAxis(), ax->xAxis(), lanes);
+    qcp::intervals::Columns rows;
+    rows.start = { 10.0, 40.0 };
+    rows.stop = { 20.0, 50.0 };
+    rows.lane = { lane, lane };
+    rows.category = { 0, 0 };
+    rows.ids = { 1, 2 };
+    timeline->setData(std::move(rows));
+    // [/plottables_intervals_vertical]
+}
+
 DOC_SNIPPET(plottables_histogram, 600, 320)
 {
     // [plottables_histogram]

@@ -809,3 +809,6 @@ An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that 
 
 
 An intervals timeline has the other plottables' data calls now: `addData(columns)`, `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)` and `clearData()`, also on its feed. A row belongs to a key range by its start; `addData()` throws `std::invalid_argument` on invalid columns and leaves the data as it was. Selection and a running drag follow rows by their id; removing a row a drag moves ends the drag without `intervalsEdited`.
+
+
+An intervals plottable works on a vertical key axis too: bars run up, lanes stand side by side, and labels, lane names, clicks, drags and the arrow keys follow the axis. Its `setKeyAxis()`/`setValueAxis()` pair selects the orientation.

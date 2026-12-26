@@ -290,10 +290,12 @@ The layout is a `QObject`: give it a parent, here the plot, so it lives as long 
 
 `setPlacement()` says how lanes use the axis rect:
 
-- `Placement::Strip`, the default: each lane is `laneHeight()` pixels tall, 14 by default, stacked from the top. The lane names are drawn at the left, over the bars.
-- `Placement::Lanes`: the lanes share the full height of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
+- `Placement::Strip`, the default: each lane is `laneHeight()` pixels thick, 14 by default, stacked from the top. The lane names are drawn at the start of the axis, over the bars.
+- `Placement::Lanes`: the lanes share the full extent of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
 
 Lanes are placed in pixels. The value axis does not move them, so you can hide it.
+
+With a vertical key axis the timeline turns with it: bars run up along the key axis and lanes stand side by side on the value axis. Drawing, labels, lane names, clicks, drags and the arrow keys follow: Up/Down move the keys, Left/Right change lanes. Put the plottable on a y/x pair with `rect->add<QCPIntervals>(rect->yAxis(), rect->xAxis(), lanes)`, or call `setKeyAxis()` and `setValueAxis()` on it.
 
 ### Data
 

@@ -135,6 +135,11 @@ private slots:
     void removingADraggedRowEndsTheDrag();
     void removingAnotherRowKeepsTheDragOnItsId();
 
+    void verticalKeyAxisDrawsBarsUpAlongIt();
+    void verticalKeyAxisDragsAndCreatesAlongIt();
+    void verticalKeyAxisArrowKeysWorkAlongIt();
+    void verticalKeyAxisLabelsRunAlongIt();
+
     void clickReachesABarUnderASiblingsEmptySpace();
     void plottableAtPrefersABarOverASiblingsEmptySpace();
     void pressOnASiblingsBarStartsNoCreate();
