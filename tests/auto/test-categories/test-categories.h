@@ -24,6 +24,8 @@ private slots:
     void emptyCategoriesKeepTheRange();
     void hugeRangesClampBeforeCasting();
     void crowdedLabelsKeepARegularStep();
+    void crowdedPlainAxisKeepsGreedyRule();
+    void pannedCategoriesKeepTheirNames();
 
 private:
     QCustomPlot* mPlot = nullptr;

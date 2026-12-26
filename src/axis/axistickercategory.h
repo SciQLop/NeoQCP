@@ -23,6 +23,7 @@ public:
     void generate(const QCPRange& range, const QLocale& locale, QChar formatChar, int precision,
                   QVector<double>& ticks, QVector<double>* subTicks,
                   QVector<QString>* tickLabels) override;
+    [[nodiscard]] bool numberedTicks() const override { return true; }
 
 private:
     QStringList mNames;

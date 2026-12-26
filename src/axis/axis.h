@@ -674,6 +674,9 @@ public:
     QVector<double> tickPositions;
     QVector<QString> tickLabels;
     bool skipTickDrawing = false;
+    //! Ticks are category indices and the first one's index: crowded labels thin by index.
+    bool numberedTicks = false;
+    long long firstTickIndex = 0;
 
 protected:
     struct CachedLabel

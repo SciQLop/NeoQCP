@@ -240,8 +240,9 @@ Labels too tight to fit are left out, so every second or third name is drawn on 
 `bar()`, `line()`, `scatter()` and `boxplot()` take a `QStringList` of names as keys: each name uses its index in the axis categories, and a name the axis does not know is added at the end.
 `categoryIndex()` reads a name's index, and `categories()` all the names.
 The data store the index, so changing the names later does not move the data.
-When the labels are too crowded the painter keeps every second, third... at a regular step instead
-of dropping overlapping labels one by one, so gaps stay even.
+When category names are too crowded the painter keeps every second, third... name, those whose
+category index is a multiple of the step, so names stay put while the axis pans. Other axes keep the
+older rule: a label that would touch the one before it is left out.
 
 ## More axes
 
