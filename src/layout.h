@@ -170,8 +170,6 @@ protected:
 
     // introduced virtual methods:
     [[nodiscard]] virtual int calculateAutoMargin(QCP::MarginSide side);
-    //! A colour scale this element owns gained or lost a user, or changed the room it needs.
-    virtual void colorScaleUsersChanged() { }
     virtual void layoutChanged();
     //! The child elements raw, for the layout's own passes (K8). The default converts elements().
     [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const;
@@ -206,6 +204,7 @@ private:
     friend void qcp::detail::removeObject(QCPLayoutElement& element);
     friend class QCPPlottable; // walks the layout for the legend rows a name change touches
     friend class QCPColorScale; // reports user and size changes to the element that owns it
+    friend class QCPColorScaleHost;
 };
 
 class QCP_LIB_DECL QCPLayout : public QCPLayoutElement

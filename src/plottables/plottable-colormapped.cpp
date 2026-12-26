@@ -1,9 +1,9 @@
 #include "plottable-colormapped.h"
 #include <QPointer>
 #include <core.h>
+#include <layoutelements/area.h>
 #include <layoutelements/layoutelement-colorscale.h>
 #include <misuse.h>
-#include <polar/polar-area.h>
 
 QCPColorMapped::QCPColorMapped(bool transparentNan, QCP::Capabilities required)
         : QCPPlottable(required)
@@ -187,7 +187,8 @@ void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
     if (!follows || !system || mSystem != system)
         return;
     // The scale belonged to the area it left: an area with a colour scale gives its own.
-    if (qobject_cast<QCPAxisRect*>(system->area()) || qobject_cast<QCPPolarArea*>(system->area()))
+    QCPArea* const area = system ? system->area().get() : nullptr;
+    if (area && area->colorScaleHost()->allowed())
         followKeyAxisRectScale();
     else
         attachColorScale(nullptr);
@@ -207,23 +208,15 @@ void QCPColorMapped::followKeyAxisRectScale()
 {
     if (mScaleChoice != ScaleChoice::Rect)
         return;
-    // A cartesian frame hands out the key axis; a user system on an axis rect has no projection but
-    // still has that rect's colour scale to join. An area that is not an axis rect has none, and
-    // the caller's values then need an explicit scale.
-    QCPAxisRect* rect = keyAxisRaw() ? axisRectOf(keyAxisRaw()) : nullptr;
-    QCPPolarArea* polar = nullptr;
-    if (!rect && mSystem)
-    {
-        rect = qobject_cast<QCPAxisRect*>(mSystem->area());
-        if (!rect)
-            polar = qobject_cast<QCPPolarArea*>(mSystem->area());
-    }
-    QCPLayoutElement* const host = rect ? static_cast<QCPLayoutElement*>(rect)
-                                        : static_cast<QCPLayoutElement*>(polar);
-    if (!host || host->parentPlot() != mParentPlot)
+    // A cartesian frame hands out the key axis; a user system on an area still has that area's
+    // colour scale to join. An area that owns no scale leaves the caller to pick one.
+    QCPArea* area = keyAxisRaw() ? axisRectOf(keyAxisRaw()) : nullptr;
+    if (!area && mSystem)
+        area = mSystem->area().get();
+    if (!area || area->parentPlot().get() != mParentPlot)
         return;
-    const bool madeHere = rect ? !rect->mColorScale : !polar->mColorScale;
-    const auto scale = rect ? rect->colorScale() : polar->colorScale();
+    const bool madeHere = !area->colorScaleHost()->raw();
+    const auto scale = area->ownedColorScale();
     QCPColorScale* const liveScale = scale.read(nullptr, nullptr).live();
     if (!liveScale)
         return;

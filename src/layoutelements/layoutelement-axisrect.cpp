@@ -245,6 +245,7 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
         xAxis2->grid()->setVisible(false);
         yAxis2->grid()->setVisible(false);
     }
+    colorScaleHost()->setLayerProvider([this] { return decorationLayer(); });
 }
 
 QCPAxisRect::~QCPAxisRect()
@@ -290,13 +291,7 @@ QCPAxisRect::~QCPAxisRect()
     forgetGonePlot();
     // The rect owns its scale: it goes with the rect, and its users detach (they emit inside the
     // scope above).
-    if (mColorScale)
-    {
-        QCPColorScale* scale = mColorScale.data();
-        scale->mOwnerRect = nullptr;
-        delete scale;
-        mColorScale = nullptr;
-    }
+    colorScaleHost()->destroy();
     forgetGonePlot();
     // A title that left the plot is freed by the event loop; deleting it here would free it twice.
     if (mTitle && !qcp::detail::goingAway(mTitle.data()))
@@ -467,13 +462,12 @@ void QCPAxisRect::leaveThePlot()
     }
     updateZoomIndicators();
     // The title and the scale belong to the rect, not to the plot it was built in.
-    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(usedTitle()),
-                                      static_cast<QCPLayerable*>(mColorScale.data()) })
-        if (decoration)
-        {
-            decoration->leaveThePlot();
-            decoration->setParent(this);
-        }
+    if (QCPLayerable* const title = usedTitle())
+    {
+        title->leaveThePlot();
+        title->setParent(this);
+    }
+    colorScaleHost()->leavePlot();
     QCPLayoutElement::leaveThePlot();
 }
 
@@ -519,20 +513,16 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
             if (!grid->layer())
                 grid->setLayer(standardLayer(parentPlot, QLatin1String("grid")));
     }
-    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(usedTitle()),
-                                      static_cast<QCPLayerable*>(mColorScale.data()) })
+    if (QCPLayerable* const title = usedTitle())
     {
-        if (!decoration)
-            continue;
-        // The join puts it on the plot's current layer; a rect keeps its own on decorationLayer(),
-        // and a decoration that left a plot has no layer to keep.
-        const bool needsItsLayer = !decoration->layer();
-        if (!decoration->parentPlot())
-            decoration->initializeParentPlot(parentPlot);
+        const bool needsItsLayer = !title->layer();
+        if (!title->parentPlot())
+            title->initializeParentPlot(parentPlot);
         if (needsItsLayer)
             if (QCPLayer* layer = decorationLayer())
-                decoration->setLayer(QCPHandle<QCPLayer>(layer));
+                title->setLayer(QCPHandle<QCPLayer>(layer));
     }
+    colorScaleHost()->joinPlot(parentPlot);
 }
 
 /*! \internal
@@ -1318,49 +1308,6 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
     return result;
 }
 
-/*!
-  Returns the colour scale this rect owns, making it on the first call.
-
-  The scale sits in the margin of the side its \ref QCPColorScale::type names, outside that side's
-  axes, and this rect's auto margin on that side grows to hold it. It is visible exactly while a
-  plottable colours through it: a scale nobody colours through takes no room and is never laid out.
-
-  A colour map, a 2D histogram or a line with colour values on this rect joins the scale on its
-  own, unless \ref QCPColorMapped::setColorScale picked another scale or none for it. That
-  choice sticks: new colour values, new data and moves never join this scale again.
-
-  The rect deletes the scale with itself. Removing the scale leaves this rect working; the next
-  call makes a new scale.
-
-  \see QCPColorScale
-*/
-QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
-{
-    // A plot that is being destroyed takes no new element: the scale would die with it.
-    if (!mayOwnColorScale() || !mParentPlot || isBeingDestroyed()
-        || qcp::detail::goingAway(mParentPlot))
-        return { };
-    if (!mColorScale)
-    {
-        mColorScale = new QCPColorScale(mParentPlot);
-        mColorScale->mOwnerRect = this;
-        mColorScale->setParentLayerable(this); // hidden with the rect, as its axes are
-        // The rect hands the scale the data area's extent: the free scale's 6 px of room at the
-        // bar's ends would make the bar shorter than the data it colours.
-        mColorScale->setMinimumMargins(QMargins());
-        // Off the data layer: a visible bar there would make every pan repaint that layer instead
-        // of shifting it. The axes layer repaints on a pan anyway, for its ticks. An inset's own
-        // scale goes on its own axes layer, above its data, like its title.
-        if (QCPLayer* layer = decorationLayer())
-            mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
-        // A theme set before this scale existed must reach it like any other axis.
-        if (mParentPlot->mTheme)
-            mParentPlot->applyThemeToAxis(mColorScale->axis());
-        colorScaleUsersChanged();
-    }
-    return qcp::makeHandle<QCPColorScaleOps<QCPColorScale>>(mColorScale.data());
-}
-
 /*! \internal
 
   Returns the rect's own title while it has not left the plot, otherwise null: a title that left
@@ -1372,20 +1319,14 @@ QCPTextElement* QCPAxisRect::usedTitle() const
     return mTitle && !qcp::detail::goingAway(mTitle.data()) ? mTitle.data() : nullptr;
 }
 
-/*! \internal
-
-  Returns the rect's own scale while at least one of its users colours through it, otherwise null.
-  A curve whose colour values no longer match its data is a user that colours nothing. A hidden
-  scale costs nothing per replot.
-*/
-QCPColorScale* QCPAxisRect::usedColorScale() const
+QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
 {
-    if (!mColorScale)
-        return nullptr;
-    const auto users = mColorScale->users();
-    const bool shown = std::any_of(users.begin(), users.end(), [](const auto& user)
-                                   { return user && user->showsColorScale(); });
-    return shown ? mColorScale.data() : nullptr;
+    return ownedColorScale();
+}
+
+QCP::PixelLength QCPAxisRect::colorScaleGap() const
+{
+    return colorScaleHost()->gap();
 }
 
 /*! \fn void QCPAxisRect::colorScaleGapChanged(QCP::PixelLength gap)
@@ -1397,66 +1338,11 @@ void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
 {
     QCP_CHECK_OR_RETURN(std::isfinite(gap.px) && gap.px >= 0.0,
                         "a colour scale gap is zero or more");
-    if (gap.px == mColorScaleGap.px)
+    if (gap.px == colorScaleHost()->gap().px)
         return;
-    mColorScaleGap = gap;
+    colorScaleHost()->setGap(gap);
     markLayoutAppearanceDirty();
     qcpEmit(this, mParentPlot, &QCPAxisRect::colorScaleGapChanged, this->colorScaleGap());
-}
-
-/*! \internal
-
-  The width a vertical scale takes in a left or right margin, or the height a horizontal scale
-  takes in a top or bottom margin, its own margins included.
-*/
-int QCPAxisRect::colorScaleExtent() const
-{
-    if (!mColorScale)
-        return 0;
-    const bool vertical = QCPAxis::orientation(mColorScale->type()) == Qt::Vertical;
-    const QSize barSize = mColorScale->minimumSize();
-    const QMargins barMargins = mColorScale->margins();
-    return vertical ? barSize.width() + barMargins.left() + barMargins.right()
-                    : barSize.height() + barMargins.top() + barMargins.bottom();
-}
-
-/*! \internal
-
-  Puts the rect's scale in the margin of the side its type names, outside that side's axes.
-*/
-void QCPAxisRect::placeColorScale()
-{
-    const int extent = colorScaleExtent();
-    QRect scaleOuterRect;
-    switch (mColorScale->type())
-    {
-        case QCPAxis::atLeft:
-            scaleOuterRect = QRect(outerRect().left(), rect().top(), extent, rect().height());
-            break;
-        case QCPAxis::atBottom:
-            scaleOuterRect
-                = QRect(rect().left(), outerRect().bottom() - extent + 1, rect().width(), extent);
-            break;
-        case QCPAxis::atTop:
-            scaleOuterRect
-                = QRect(rect().left(), outerRect().top() + titleExtent(), rect().width(), extent);
-            break;
-        default:
-            scaleOuterRect
-                = QRect(outerRect().right() - extent + 1, rect().top(), extent, rect().height());
-            break;
-    }
-    mColorScale->setOuterRect(scaleOuterRect);
-}
-
-/*! \internal
-
-  Called when the rect's scale gains or loses a user or changes the room it needs: the margin
-  holding it moves.
-*/
-void QCPAxisRect::colorScaleUsersChanged()
-{
-    markLayoutAppearanceDirty();
 }
 
 /*!
@@ -1761,12 +1647,7 @@ void QCPAxisRect::placeTitle()
 */
 void QCPAxisRect::updateLayout(UpdatePhase phase)
 {
-    QCPColorScale* scale = usedColorScale();
-    if (mColorScale)
-        mColorScale->setVisible(scale != nullptr);
-    // A hidden scale is not touched at all: no layout pass, no draw, no cost per replot.
-    if (scale && phase == upMargins)
-        scale->updateLayout(phase); // its minimum size is the margin this rect has to add
+    colorScaleHost()->beginLayout(phase);
     if (usedTitle() && phase == upMargins)
         styleTitle(); // its font is the top margin it adds
 
@@ -1779,13 +1660,7 @@ void QCPAxisRect::updateLayout(UpdatePhase phase)
     if (usedTitle() && phase == upLayout)
         placeTitle();
 
-    if (scale)
-    {
-        if (phase == upLayout)
-            placeColorScale();
-        if (phase != upMargins) // already done before the margins were computed
-            scale->updateLayout(phase);
-    }
+    colorScaleHost()->endLayout(phase, titleExtent());
 }
 
 /*! \internal
@@ -2228,9 +2103,7 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
         margin = outer->offset();
         margin += outer->calculateMargin();
     }
-    if (const QCPColorScale* scale = usedColorScale())
-        if (QCPAxis::marginSideToAxisType(side) == scale->type())
-            margin += colorScaleExtent() + qRound(colorScaleGap().px);
+    margin = colorScaleHost()->margin(side, margin);
     if (side == QCP::msTop)
         margin += titleExtent();
     return margin;

@@ -25,6 +25,7 @@
 
 #include "area.h"
 #include "layoutelement-axisrect.h"
+#include "layoutelement-colorscale.h"
 #include "../core.h"
 #include "../axis/axis.h"
 #include "../coordinate-system.h"
@@ -55,6 +56,7 @@
 
 QCPArea::QCPArea(QCustomPlot* parentPlot)
         : QCPLayoutElement(parentPlot)
+        , mColorScaleHost(std::make_unique<QCPColorScaleHost>(*this))
         , mBackgroundBrush(Qt::NoBrush)
         , mBackgroundScaled(true)
         , mBackgroundScaledMode(Qt::KeepAspectRatioByExpanding)
@@ -63,6 +65,13 @@ QCPArea::QCPArea(QCustomPlot* parentPlot)
     mInsetLayout->initializeParentPlot(mParentPlot);
     mInsetLayout->setParentLayerable(this);
     mInsetLayout->setParent(this);
+}
+
+QCPColorScaleOps<QCPColorScale> QCPArea::ownedColorScale()
+{
+    if (QCPColorScale* const scale = mColorScaleHost->ensure())
+        return qcp::makeHandle<QCPColorScaleOps<QCPColorScale>>(scale);
+    return { };
 }
 
 //! Frees the plottables of \a system: a plottable must not outlive the frame it is drawn in, so it

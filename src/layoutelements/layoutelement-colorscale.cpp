@@ -34,6 +34,7 @@
 #include "../plottables/plottable-histogram2d.h"
 #include "../plottables/plottable-colormapped.h"
 #include <QPointer>
+#include <algorithm>
 #include <utility>
 
 namespace
@@ -169,6 +170,150 @@ QList<QPointer<QCPColorMapped>> liveUsers(const QList<QCPColorMapped*>& users)
   Deleting a color scale detaches every plottable that uses it: their colorScale() returns \c nullptr
   afterwards, and each receives one colorScaleChanged().
 */
+QCPColorScaleHost::QCPColorScaleHost(QCPArea& owner) : mOwner(&owner) { }
+
+QCPColorScale* QCPColorScaleHost::ensure()
+{
+    if (!mAllowed || !mOwner)
+        return nullptr;
+    QCustomPlot* const plot = mOwner->parentPlotRaw();
+    if (!plot || qcp::detail::goingAway(mOwner) || qcp::detail::goingAway(plot))
+        return nullptr;
+    if (!mScale)
+    {
+        mScale = new QCPColorScale(plot);
+        mScale->mOwnerRect = mOwner;
+        mScale->setParentLayerable(mOwner);
+        mScale->setMinimumMargins(QMargins());
+        QCPLayer* layer = mLayerProvider ? mLayerProvider() : nullptr;
+        if (!layer)
+            layer = plot->layer(QLatin1String("axes")).get();
+        if (!layer)
+            layer = mOwner->layerRaw();
+        if (layer)
+            mScale->setLayer(QCPHandle<QCPLayer>(layer));
+        if (plot->mTheme)
+            plot->applyThemeToAxis(mScale->axis());
+        mOwner->markLayoutAppearanceDirty();
+    }
+    return mScale.data();
+}
+
+QCPColorScale* QCPColorScaleHost::used() const
+{
+    if (!mScale)
+        return nullptr;
+    const auto users = mScale->users();
+    const bool shown = std::any_of(users.begin(), users.end(), [](const auto& user)
+                                   { return user && user->showsColorScale(); });
+    return shown ? mScale.data() : nullptr;
+}
+
+int QCPColorScaleHost::extent() const
+{
+    if (!mScale)
+        return 0;
+    const bool vertical = QCPAxis::orientation(mScale->type()) == Qt::Vertical;
+    const QSize barSize = mScale->minimumSize();
+    const QMargins barMargins = mScale->margins();
+    return vertical ? barSize.width() + barMargins.left() + barMargins.right()
+                    : barSize.height() + barMargins.top() + barMargins.bottom();
+}
+
+void QCPColorScaleHost::place(int topInset)
+{
+    if (!mScale || !mOwner)
+        return;
+    const int barExtent = extent();
+    const QRect outer = mOwner->outerRect();
+    const QRect inner = mOwner->rect();
+    QRect scaleOuterRect;
+    switch (mScale->type())
+    {
+        case QCPAxis::atLeft:
+            scaleOuterRect = QRect(outer.left(), inner.top(), barExtent, inner.height());
+            break;
+        case QCPAxis::atBottom:
+            scaleOuterRect
+                = QRect(inner.left(), outer.bottom() - barExtent + 1, inner.width(), barExtent);
+            break;
+        case QCPAxis::atTop:
+            scaleOuterRect
+                = QRect(inner.left(), outer.top() + topInset, inner.width(), barExtent);
+            break;
+        default:
+            scaleOuterRect
+                = QRect(outer.right() - barExtent + 1, inner.top(), barExtent, inner.height());
+            break;
+    }
+    mScale->setOuterRect(scaleOuterRect);
+}
+
+int QCPColorScaleHost::margin(QCP::MarginSide side, int base) const
+{
+    int result = base;
+    if (const QCPColorScale* scale = used())
+        if (QCPAxis::marginSideToAxisType(side) == scale->type())
+            result += extent() + qRound(mGap.px);
+    return result;
+}
+
+void QCPColorScaleHost::destroy()
+{
+    if (!mScale)
+        return;
+    QCPColorScale* const scale = mScale.data();
+    scale->mOwnerRect = nullptr;
+    qcp::detail::deleteUnlessDying(scale);
+    mScale = nullptr;
+}
+
+void QCPColorScaleHost::leavePlot()
+{
+    if (!mScale || !mOwner)
+        return;
+    mScale->leaveThePlot();
+    mScale->setParent(mOwner);
+}
+
+void QCPColorScaleHost::joinPlot(QCustomPlot* parentPlot)
+{
+    if (!mScale || !parentPlot)
+        return;
+    const bool needsItsLayer = !mScale->layer();
+    if (!mScale->parentPlot())
+        mScale->initializeParentPlot(parentPlot);
+    if (!needsItsLayer)
+        return;
+    QCPLayer* layer = mLayerProvider ? mLayerProvider() : nullptr;
+    if (!layer)
+        layer = parentPlot->layer(QLatin1String("axes")).get();
+    if (!layer && mOwner)
+        layer = mOwner->layerRaw();
+    if (layer)
+        mScale->setLayer(QCPHandle<QCPLayer>(layer));
+}
+
+void QCPColorScaleHost::beginLayout(QCPLayoutElement::UpdatePhase phase)
+{
+    QCPColorScale* const scale = used();
+    if (mScale)
+        mScale->setVisible(scale != nullptr);
+    if (scale && phase == QCPLayoutElement::upMargins)
+        scale->updateLayout(phase);
+}
+
+void QCPColorScaleHost::endLayout(QCPLayoutElement::UpdatePhase phase, int topInset)
+{
+    QCPColorScale* const scale = used();
+    if (!scale)
+        return;
+    if (phase == QCPLayoutElement::upLayout)
+        place(topInset);
+    if (phase != QCPLayoutElement::upMargins)
+        scale->updateLayout(phase);
+}
+
 QCPColorScale::QCPColorScale(QCustomPlot* parentPlot)
         : QCPLayoutElement(parentPlot)
         , mType(QCPAxis::atTop)
@@ -204,7 +349,7 @@ QCPColorScale::~QCPColorScale()
     // asking the plot, which a free scale never had.
     delete mAxisRect;
     if (owner)
-        owner->colorScaleUsersChanged();
+        owner->markLayoutAppearanceDirty();
 }
 
 /*! \internal
@@ -231,7 +376,7 @@ void QCPColorScale::leaveThePlot()
         if (user)
             user->detachColorScale();
     if (owner)
-        owner->colorScaleUsersChanged();
+        owner->markLayoutAppearanceDirty();
     QCPLayoutElement::leaveThePlot();
 }
 
@@ -243,7 +388,7 @@ void QCPColorScale::leaveThePlot()
 void QCPColorScale::usersChanged()
 {
     if (mOwnerRect)
-        mOwnerRect->colorScaleUsersChanged();
+        mOwnerRect->markLayoutAppearanceDirty();
 }
 
 /* undocumented getter */
@@ -785,6 +930,7 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
         , mParentColorScale(parentColorScale)
         , mGradientImageInvalidated(true)
 {
+    colorScaleHost()->setAllowed(false);
     setParentLayerable(parentColorScale);
     // The bar is the scale's, not the plot's: a scale taken out of the plot keeps it, and a scale
     // that leaves asks it to leave with the rest of what it owns.

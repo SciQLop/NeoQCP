@@ -1232,6 +1232,7 @@ protected:
     friend class TestPaintBuffer;
     friend class QCPAxisRect;
     friend class QCPPolarArea;
+    friend class QCPColorScaleHost;
     friend class QCPPlottable;
     friend class QCPGraph;
     friend class QCPItem;

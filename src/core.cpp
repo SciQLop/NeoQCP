@@ -972,8 +972,8 @@ void QCustomPlot::applyTheme()
         for (auto* axis : rect->axesRaw())
             applyThemeToAxis(axis);
         // The rect's own scale is outside the layout tree: theme its axis here.
-        if (rect->mColorScale)
-            applyThemeToAxis(rect->mColorScale->axis());
+        if (QCPColorScale* scale = rect->colorScaleHost()->raw())
+            applyThemeToAxis(scale->axis());
         // An inset is opaque in the plot's background colour (the rect it sits on shows through
         // no other way), until the user names a background of its own.
         if (rect->isInset() && !rect->backgroundSetByUser())

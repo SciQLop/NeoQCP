@@ -259,7 +259,7 @@ public:
     [[nodiscard]] QCPColorScaleOps<QCPColorScale> colorScale();
 
     //! The space between the disc and the colour bar this area places, 8 pixels in a new area.
-    [[nodiscard]] QCP::PixelLength colorScaleGap() const { return mColorScaleGap; }
+    [[nodiscard]] QCP::PixelLength colorScaleGap() const;
 
     void setColorScaleGap(QCP::PixelLength gap);
 
@@ -331,7 +331,6 @@ protected:
     // The angular axis and one of the radials; any other pair is refused as misuse.
     [[nodiscard]] QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
     [[nodiscard]] int calculateAutoMargin(QCP::MarginSide side) override;
-    void colorScaleUsersChanged() override;
 
 protected:
     //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.
@@ -348,8 +347,6 @@ protected:
     QCPRange mDragAngularStart;
     QList<QPair<QPointer<QCPPolarAxisRadial>, QCPRange>> mDragRadialStart;
     QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
-    QPointer<QCPColorScale> mColorScale;
-    QCP::PixelLength mColorScaleGap { 8.0 };
 
     // reimplemented virtual methods:
     // events:
@@ -373,9 +370,6 @@ private:
     [[nodiscard]] std::unique_ptr<QCPPolarAxisRadial> takeRadialAxis(QCPPolarAxisRadial* axis);
     //! Gives the plot the antialiasing a drag forced off; called on leaving and from the destructor.
     void restoreGestureAntialiasing();
-    [[nodiscard]] QCPColorScale* usedColorScale() const;
-    [[nodiscard]] int colorScaleExtent() const;
-    void placeColorScale();
 
     friend class QCustomPlot;
     friend class QCPColorScale;

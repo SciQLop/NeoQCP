@@ -636,13 +636,12 @@ public:
     [[nodiscard]] QList<QCPGraphOps<QCPGraph>> graphs() const;
     [[nodiscard]] QList<QCPItemOps<QCPItem>> items() const;
     //! The colour scale this rect owns and places in its margin, made on first call. It is visible
-    //! exactly while a plottable colours through it. A plottable given its own scale, or none,
-    //! with setColorScale() never joins it.
+    //! exactly while a plottable colours through it.
     [[nodiscard]] QCPColorScaleOps<QCPColorScale> colorScale();
 
     //! The space between the data rect and the colour bar this rect places, 8 pixels in a new rect.
     //! Zero puts the bar flush against the axes, as 2.x drew it.
-    [[nodiscard]] QCP::PixelLength colorScaleGap() const { return mColorScaleGap; }
+    [[nodiscard]] QCP::PixelLength colorScaleGap() const;
 
     //! Sets the space between the data rect and this rect's own colour bar. A negative gap is
     //! misuse and leaves the gap as it was. A colour scale that is not the rect's is not moved.
@@ -745,8 +744,6 @@ protected:
     bool mWheelZooming = false;
     QTimer mWheelZoomRestoreTimer;
     QHash<QCPAxis::AxisType, QList<QCPAxis*>> mAxes;
-    QPointer<QCPColorScale> mColorScale;
-    QCP::PixelLength mColorScaleGap { 8.0 };
     QPointer<QCPTextElement> mTitle;
     QCPTextStyle mTitleStyle;
     // Kept apart from mOwnLayers, which a user's removeLayer() empties: whether a rect is an inset
@@ -768,9 +765,6 @@ protected:
     //! the destructor.
     void restoreGestureAntialiasing();
     virtual void decorationLeft(QCPLayerable* decoration) override;
-
-    // A rect inside a QCPColorScale must not make a scale of its own.
-    virtual bool mayOwnColorScale() const { return true; }
 
     // events:
     virtual void mousePressEvent(QMouseEvent* event, const QVariant& details) override;
@@ -811,13 +805,8 @@ private:
     // Puts \a fill just below the lower of the two lines, scanning their layer once.
     void placeBelowTheLowerLine(QCPFillBetween& fill, const QCPGraph& first,
                                 const QCPGraph& second) const;
-    // The rect's own scale while at least one user colours through it, otherwise null.
-    [[nodiscard]] QCPColorScale* usedColorScale() const;
     // The rect's own title while it has not left the plot, otherwise null.
     [[nodiscard]] QCPTextElement* usedTitle() const;
-    // The width a vertical scale takes in the margin, or the height of a horizontal one.
-    [[nodiscard]] int colorScaleExtent() const;
-    void placeColorScale();
     // The height the title takes in the top margin, its own margins included; 0 without one.
     [[nodiscard]] int titleExtent() const;
     void styleTitle();
@@ -840,8 +829,6 @@ private:
     // Where a plottable or an item added to this rect goes: its own data layer, if it has one.
     QCPLayer* ownDataLayer() const { return mOwnLayers.data.data(); }
 
-    // The scale gained or lost a user, or changed the side or width it needs: the margin moves.
-    void colorScaleUsersChanged() override;
     // The axes raw, for the rect's own layout and range passes (K8): the public lists hand out
     // handles.
     [[nodiscard]] QList<QCPAxis*> axesRaw(QCPAxis::AxisTypes types) const;
