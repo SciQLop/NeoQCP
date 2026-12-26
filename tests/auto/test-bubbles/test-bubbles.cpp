@@ -466,3 +466,37 @@ void TestBubbles::bubblesWithoutColoursFollowTheSharedScale()
     bubbles->setData(x, y, sizes, QVector<double> { 5, 6 });
     QCOMPARE(bubbles->dataRange(), QCPRange(0, 100));
 }
+
+// The rows counted their margins twice: the clip cut the bottom of each disc.
+void TestBubbles::legendDiscsAreWhole()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    mBubbles->setPen(QPen(Qt::red));
+    QCPLegend* legend = mPlot->legend.get();
+    legend->addSizes(bubbles, { 3.0, 5.0, 6.0, 7.0, 8.0, 9.0 });
+    legend->setVisible(true);
+    mPlot->replot();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .scale = 2.0 }).toImage();
+    for (int i = 0; i < legend->itemCount(); ++i)
+    {
+        const QRect at = legend->item(i)->rect();
+        const QRect row(at.topLeft() * 2, at.size() * 2);
+        int widest = 0, first = 0, last = 0;
+        for (int y = row.top(); y <= row.bottom(); ++y)
+        {
+            int red = 0;
+            for (int x = row.left(); x <= row.right(); ++x)
+                red += image.pixelColor(x, y) == QColor(Qt::red);
+            widest = std::max(widest, red);
+            if (red > 0)
+                last = red;
+            if (first == 0)
+                first = red;
+        }
+        QVERIFY(widest > 8);
+        QVERIFY2(last == first,
+                 qPrintable(QString("row %1: %2 wide at its top, %3 at its bottom").arg(i).arg(first).arg(last)));
+    }
+}

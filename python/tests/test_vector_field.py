@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import NeoQCP
-from NeoQCP import QCPVectorField, QCPVectorFieldData, QCustomPlot
+from NeoQCP import QCPColorGradient, QCPVectorField, QCPVectorFieldData, QCustomPlot
 
 
 @pytest.fixture
@@ -59,3 +59,8 @@ def test_vector_field_data_calls_and_feed(rect, qapp):
 def test_vector_field_bad_lengths_raise(rect):
     with pytest.raises(ValueError):
         rect.quiver([0.0, 1.0], [0.0], [1.0, 1.0], [1.0, 1.0])
+
+
+def test_quiver_takes_a_gradient(rect):
+    field = rect.quiver([0, 1], [0, 1], [1, 1], [0, 1], colorByLength=True, gradient=QCPColorGradient.gpViridis)
+    assert field.gradient() == QCPColorGradient(QCPColorGradient.gpViridis)

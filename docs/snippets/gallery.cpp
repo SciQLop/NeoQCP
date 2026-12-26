@@ -345,8 +345,6 @@ DOC_SNIPPET(gallery_contours, 640, 500)
     auto map = customPlot->add<QCPColorMap>().setData(std::move(x), std::move(y), std::move(potential));
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
-    map->setContourStyles({ { .level = 0.0, .pen = QPen(QColor(255, 255, 255, 220), 2),
-                              .label = QStringLiteral("zero") } });
     map->setContourLabelFormat({ .format = 'f', .precision = 1 });
     map->setContourLabelEnabled(true);
 
@@ -626,6 +624,7 @@ DOC_SNIPPET(gallery_categories, 640, 400)
     ax->xAxis().setCategories({ "Mercury", "Venus", "Earth", "Mars" });
     ax->yAxis().setLabel("AU");
     customPlot->legend->setVisible(true);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
     // [/gallery_categories]
 }
 
@@ -641,6 +640,7 @@ DOC_SNIPPET(gallery_stacked_areas, 640, 420)
     ax->xAxis().setLabel("decade");
     ax->yAxis().setLabel("share (%)").setRange(0, 110);
     customPlot->legend->setVisible(true);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignLeft);
     // [/gallery_stacked_areas]
 }
 
@@ -676,7 +676,9 @@ DOC_SNIPPET(gallery_bubbles, 640, 440)
         values[i] = sizes[i];
     }
     auto ax = customPlot->axisRect();
-    auto bubbles = ax->bubbles(x, y, sizes, { .values = values, .diameters = { 5_px, 54_px } });
+    auto bubbles = ax->bubbles(x, y, sizes,
+                               { .values = values, .diameters = { 5_px, 54_px },
+                                 .gradient = QCPColorGradient::gpPlasma, .name = "magnitude" });
     customPlot->legend->addSizes(bubbles, { 10, 50, 200 });
     ax->xAxis().setLabel("longitude").setRange(0, 12);
     ax->yAxis().setLabel("latitude").setRange(0, 8);
@@ -718,7 +720,8 @@ DOC_SNIPPET(gallery_quiver, 640, 440)
     auto ax = customPlot->axisRect();
     auto field = ax->quiver(x, y, u, v, { .unitsPerPixel = 0.05,
                                           .pivot = QCPVectorField::Pivot::Middle,
-                                          .colorByLength = true });
+                                          .colorByLength = true,
+                                          .gradient = QCPColorGradient::gpViridis });
     field->setKeyArrow(1.0, "1 unit"); // 20 pixels long
     ax->xAxis().setLabel("x").setRange(-8, 8);
     ax->yAxis().setLabel("y").setRange(-8, 8);

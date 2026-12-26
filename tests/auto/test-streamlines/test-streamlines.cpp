@@ -283,7 +283,7 @@ void TestStreamlines::linesIntegrateBothWaysFromTheSeed()
     QVERIFY(spansBothEnds);
 }
 
-void TestStreamlines::closedOrbitStopsOnARevisitedCell()
+void TestStreamlines::anOrbitCloses()
 {
     std::vector<double> x, y, u, v;
     makeVortex(x, y, u, v, 12);
@@ -291,9 +291,13 @@ void TestStreamlines::closedOrbitStopsOnARevisitedCell()
     QVERIFY(lines);
     bool closedFound = false;
     for (const auto& line : lines->lines())
-        if (line.size() >= 2 && line.size() < 100
-            && QLineF(line.front(), line.back()).length() < 0.5)
+        if (line.front() == line.back())
+        {
             closedFound = true;
+            QVERIFY(line.size() < 200);
+        }
+        else // cut by the edge of the grid
+            QVERIFY(std::hypot(line.front().x(), line.front().y()) > 1.8);
     QVERIFY(closedFound);
 }
 
@@ -531,4 +535,50 @@ void TestStreamlines::recordingsShareTheLines()
             return;
         }
     QFAIL("no line was drawn");
+}
+
+void TestStreamlines::noLineIsNearAnother()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 20);
+    const auto field = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 1.0 });
+    QVERIFY(field);
+    const auto& lines = field->lines();
+    QVERIFY(lines.size() > 10);
+    const double nearest = 4.0 / 30 / 2; // half a spacing of the grid's span
+    for (std::size_t a = 0; a < lines.size(); ++a)
+        for (std::size_t b = a + 1; b < lines.size(); ++b)
+            for (const QPointF& p : lines[a])
+                for (const QPointF& q : lines[b])
+                    QVERIFY(std::hypot(p.x() - q.x(), p.y() - q.y()) >= nearest * 0.999);
+}
+
+// A diagonal flow: a line used to end where it met a corner of a square another line had used.
+void TestStreamlines::aLineIsLongWhereTheFieldIsSmooth()
+{
+    std::vector<double> x, y, u, v;
+    makeUniform(x, y, u, v, 8);
+    v.assign(v.size(), 0.7);
+    const auto field = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 1.0 });
+    QVERIFY(field);
+    for (const auto& line : field->lines())
+    {
+        const bool starts = line.front().x() < 0.02 || line.front().y() < 0.02;
+        const bool ends = line.back().x() > 0.98 || line.back().y() > 0.98;
+        QVERIFY(starts && ends);
+    }
+}
+
+void TestStreamlines::aWeakFieldHasTheSameLines()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    const auto strong = mPlot->axisRect()->streamlines(x, y, u, v);
+    for (std::vector<double>* part : { &u, &v })
+        for (double& value : *part)
+            value *= 1e-20;
+    const auto weak = mPlot->axisRect()->streamlines(x, y, u, v);
+    QVERIFY(strong && weak);
+    QVERIFY(strong->lineCount() > 0);
+    QCOMPARE(weak->lineCount(), strong->lineCount());
 }

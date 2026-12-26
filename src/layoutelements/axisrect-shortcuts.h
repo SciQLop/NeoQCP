@@ -1209,6 +1209,8 @@ qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(const X& x, const Y& y, const
     field->setUnitsPerPixel(options.unitsPerPixel);
     field->setPivot(options.pivot);
     field->setColorByLength(options.colorByLength);
+    if (options.gradient)
+        field->setGradient(*options.gradient);
     if (!options.name.isEmpty())
         field->setName(options.name);
     field->setData(keys, values, us, vs);
@@ -1339,6 +1341,8 @@ qcp::HandleFor<QCPBubbles> QCPAxisRect::bubbles(const X& x, const Y& y, const S&
     if (!plot)
         return plot;
     plot->setDiameters(options.diameters.first, options.diameters.second);
+    if (options.gradient)
+        plot->setGradient(*options.gradient);
     if (!options.name.isEmpty())
         plot->setName(options.name);
     if (options.values)

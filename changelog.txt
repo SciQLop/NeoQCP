@@ -56,13 +56,13 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
-Streamlines. QCPStreamlines integrates a field on a grid, taken as two 2-D field sources, with RK4
-at a fifth of a seed cell in the normalised grid box; lines start on a density spacing grid and
-integrate both ways from each seed, stop near another line, at a NaN cell or on returning to a cell
-they left before, and carry an arrow head in the middle drawn with pixel offsets. Grids without
-two rows and columns, with mismatched sizes or with y per column are refused by setDataSource(),
-while descending grids are accepted; computed once in data coordinates, a pan and a zoom reuse
-them while the arrow heads turn with a zoom, and rect->streamlines() makes one in a call.
+Streamlines. QCPStreamlines integrates a field on a grid, taken as two 2-D field sources, with RK4.
+Lines are evenly spaced: one starts a spacing beside another, is followed both ways, and stops half a
+spacing from any line, at a NaN cell or at the edge; orbits close. Each carries an arrow head in the
+middle drawn with pixel offsets. Grids without two rows and columns, with mismatched sizes or with y
+per column are refused by setDataSource(), while descending grids are accepted; computed once in data
+coordinates, a pan and a zoom reuse them while the arrow heads turn with a zoom, and
+rect->streamlines() makes one in a call.
 
 Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
 source through an inverse polar transform, with transparent NaN cells, wrapping angles and per-angle
@@ -70,6 +70,7 @@ radii, cell borders following a log radial axis, hits only on drawn cells inside
 grids for the buffer and export scale, and images kept over the moved disc; screen images built off the
 GUI thread, polar area colorMap() sorts unsorted angles and radii and makes one in a call, and the
 polar area owns the colour scale in its right margin.
+The axes of a polar area are drawn above its data.
 
 Contour shortcuts. QCPColorMap shortcut options take `.contours = { .levels = ... }` (levels, a
 count of automatic levels, or true), and rect->contour(x, y, z, levels) draws contours without the

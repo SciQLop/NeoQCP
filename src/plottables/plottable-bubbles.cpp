@@ -358,12 +358,22 @@ void QCPBubbles::drawLegendIcon(QCPDrawContext& icon) const
 {
     const QColor fill = mPen.color();
     const QCP::Position centre { QCP::AxisRatio { 0.5, 0.5 } };
-    icon.circle(centre, QCP::PixelLength { 10.0 }, QPen(Qt::NoPen), QBrush(fill));
+    icon.circle(centre, QCP::PixelLength { 6.0 }, QPen(Qt::NoPen), QBrush(fill));
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPBubbleSizeLegendItem
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+
+namespace
+{
+//! Three pixels more than the disc: a layer clips one pixel higher and antialiasing draws half a
+//! pixel lower, which would cut its bottom.
+int rowHeight(const QFontMetrics& font, double disc)
+{
+    return std::max(font.height() + 4, int(std::ceil(disc)) + 3);
+}
+}
 
 QCPBubbleSizeLegendItem::QCPBubbleSizeLegendItem(QCPLegend* parent, QCPBubbles* bubbles,
                                                  double size)
@@ -396,7 +406,7 @@ QSize QCPBubbleSizeLegendItem::minimumOuterSizeHint() const
     const QFontMetrics fm = QCP::paintedMetrics(effectiveFont());
     const double disc = diameter().px;
     const int iconWidth = int(std::ceil(std::max(1.0, disc)));
-    const int height = std::max(fm.height() + 4, int(std::ceil(disc)));
+    const int height = rowHeight(fm, disc);
     return { mMargins.left() + iconWidth + kSwatchGap + fm.horizontalAdvance(sizeText(mSize))
                  + mMargins.right(),
              mMargins.top() + height + mMargins.bottom() };
@@ -410,16 +420,15 @@ void QCPBubbleSizeLegendItem::draw(QCPPainter* painter)
     const QFontMetrics fm = QCP::paintedMetrics(font);
     const double disc = diameter().px;
     const int iconWidth = int(std::ceil(std::max(1.0, disc)));
-    const int height = std::max(fm.height() + 4, int(std::ceil(disc)));
-    const QRectF box(mRect.left() + mMargins.left(), mRect.top() + mMargins.top(), iconWidth,
-                     height);
+    const int height = rowHeight(fm, disc);
+    const QRectF box(mRect.left(), mRect.top(), iconWidth, height);
     const QPointF centre(box.left() + box.width() / 2.0, box.top() + box.height() / 2.0);
-    painter->setPen(mBubbles->pen());
+    painter->setPen(Qt::NoPen);
     painter->setBrush(mBubbles->pen().color());
     painter->drawEllipse(centre, disc / 2.0, disc / 2.0);
     painter->setFont(font);
     painter->setPen(mSelected ? mSelectedTextColor : mTextColor);
-    painter->drawText(QRectF(box.right() + kSwatchGap, mRect.top() + mMargins.top(),
+    painter->drawText(QRectF(box.right() + kSwatchGap, mRect.top(),
                              mRect.width() - box.width() - kSwatchGap, height),
                       Qt::AlignLeft | Qt::AlignVCenter, sizeText(mSize));
 }

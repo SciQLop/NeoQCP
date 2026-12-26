@@ -25,6 +25,7 @@ private slots:
     void contoursOnNegativeLogRanges();
     void shortSegmentsUnderALabelAreNotDrawn();
     void histogramLabelsAppearAfterAZoom();
+    void everyRingWithRoomGetsALabel();
 
 private:
     QCPColorMap* mapWithData(const QVector<double>& x, const QVector<double>& y,

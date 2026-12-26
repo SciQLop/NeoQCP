@@ -162,18 +162,23 @@ inline bool bubbleDiametersOf(PyObject* object, std::pair<QCP::PixelLength, QCP:
 // with the error set when it is neither.
 inline bool gradientArgument(PyObject* object, QCPColorGradient& gradient)
 {
-    if (Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QCPColorGradient>(), object)) {
-        Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QCPColorGradient>(), object, &gradient);
-        return true;
-    }
-    using Preset = QCPColorGradient::GradientPreset;
-    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<Preset>(), object)) {
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QCPColorGradient>(), object)) {
         PyErr_SetString(PyExc_TypeError, "gradient must be a QCPColorGradient or a gradient preset");
         return false;
     }
-    Preset preset {};
-    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<Preset>(), object, &preset);
-    gradient = QCPColorGradient(preset);
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QCPColorGradient>(), object, &gradient);
+    return true;
+}
+
+//! Leaves \a gradient alone when none is given; false with a Python error for anything else.
+inline bool optionalGradient(PyObject* object, std::optional<QCPColorGradient>& gradient)
+{
+    QCPColorGradient given;
+    if (!isGiven(object))
+        return true;
+    if (!gradientArgument(object, given))
+        return false;
+    gradient = given;
     return true;
 }
 

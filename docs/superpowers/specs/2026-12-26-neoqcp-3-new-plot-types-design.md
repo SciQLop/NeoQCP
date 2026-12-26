@@ -35,9 +35,9 @@ rect->streamlines(x, y, u, v, { .density = 1.5 });   // u, v on the grid x × y
   `text` without changing the plottable's name.
   A row sorts by its key; NaN in u or v draws nothing; a zero vector draws a dot.
 - `QCPStreamlines`: takes a field on a grid, the source of a colour map twice. Lines are integrated in the normalised grid box
-  (RK4 with a fixed step of a fifth of a cell, u and v divided by the axis spans), start on a spacing grid, integrate both ways
-  into one joined line, and stop near another line, at a NaN cell or on returning to a cell they left before (except the current
-  or just-left cell). An arrow head in the middle of each is drawn with pixel offsets. Grids with fewer than two rows or columns,
+  (RK4 with a fixed step of a fifth of a cell, u and v divided by the axis spans), start one spacing beside another line,
+  integrate both ways into one joined line, and stop half a spacing from another line or themselves, or at a NaN cell (Jobard and
+  Lefer 1997). An arrow head in the middle of each is drawn with pixel offsets. Grids with fewer than two rows or columns,
   mismatched sizes or y per column are refused by setDataSource(); descending grids are accepted. The cost depends on the
   density and not on the grid. The lines are computed at the first draw after a change, in data coordinates: a pan and a zoom reuse
   them. A zoom records the arrow heads again, since their direction is one on screen.

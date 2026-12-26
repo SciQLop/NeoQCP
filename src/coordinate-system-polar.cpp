@@ -63,8 +63,10 @@ QRect QCPPolarSystem::clipRect() const
     const QCPPolarArea* area = polarArea();
     const QPointF centre = area->center();
     const double radius = area->radius();
+    // A pixel of room: a layer clips one pixel higher, which would cut the bottom of the disc.
     return QRectF(centre.x() - radius, centre.y() - radius, 2.0 * radius, 2.0 * radius)
-        .toAlignedRect();
+        .toAlignedRect()
+        .adjusted(-1, -1, 1, 1);
 }
 
 bool QCPPolarSystem::contains(QPointF pixel) const

@@ -401,7 +401,7 @@ from the rect's colour scale.
 
 ![Bubbles of several sizes coloured by value](images/plottables-bubbles.png)
 
-- `rect->bubbles(x, y, sizes, { .values = colours, .diameters = { 4_px, 40_px } })` takes one key, value, size and optional colour value per disc.
+- `rect->bubbles(x, y, sizes, { .values = colours, .diameters = { 4_px, 40_px }, .gradient = QCPColorGradient::gpViridis })` takes one key, value, size and optional colour value per disc.
 - The disc's area is linear in its size between the smallest and largest sizes of the data; `setSizeRange()` fixes the ends and `setDiameters()` sets the smallest and largest diameter.
 - Discs are in pixels, so they stay round on a log axis and on a polar area; `area->bubbles()` works the same.
 - Large discs draw first, so small ones stay visible and clickable.
@@ -519,7 +519,7 @@ Both components share one pixel scale, so the angle of an arrow on screen is the
 - `u` follows the key axis and `v` the value axis on screen, including a vertical key axis and reversed axes.
 - `pivot` places the data point at the arrow's tail, middle or tip.
 - A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
-- `colorByLength = true` colours the arrows from their length through the rect's colour scale.
+- `colorByLength = true` colours the arrows from their length through the rect's colour scale; `gradient` sets its colours.
 - `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name. The arrow has its true length: take one that fits the icon, or make that wider with `legend->setIconSize()`.
 
 Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
@@ -540,9 +540,9 @@ It takes its field as two 2-D sources, the source type of a colour map, one for 
 ![Streamlines turning around a vortex](images/plottables-streamlines.png)
 
 - `rect->streamlines(x, y, u, v, { .density = 1.5 })` takes the grid axes and flat x-major fields: `u[i * y.size() + j]` at `x[i], y[j]`.
-- The field is sampled bilinearly; lines are integrated with RK4 in the normalised grid box, each axis scaled by its own span, at a fixed step of a fifth of a seed cell.
-- Seeds sit on a spacing grid controlled by `density`, and each line is integrated both ways from its seed and joined.
-- A line stops near another line, at the grid edge, at a NaN cell, or when it returns to a cell it left before (its current or just-left cell excepted).
+- The field is sampled bilinearly; lines are integrated with RK4 in the normalised grid box, each axis scaled by its own span, at a fixed step of a fifth of the line spacing.
+- `density` sets the spacing: about 30 lines side by side per unit of density. A new line starts one spacing beside another and is followed both ways.
+- A line stops half a spacing from another line or from itself, at the grid edge, and at a NaN cell. An orbit closes.
 - The arrow head in the middle is drawn with pixel offsets, so asymmetric axes and zoom keep it unskewed and the same size.
 - Grids with y per column, fewer than two rows or columns, mismatched sizes or a zero span are refused by `setDataSource()` with a misuse message; descending x or y grids are accepted.
 - The cost depends on the density, not on the grid size: the grid is only sampled, never walked.

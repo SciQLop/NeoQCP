@@ -33,6 +33,8 @@ private slots:
     void hitTestNeedsADrawnCellInsideDisc();
     void aMapOfPartOfTheTurnShowsEveryCell();
     void newDataIsAnnouncedOnceItIsThere();
+    void theAxesAreAboveTheMap();
+    void theMapReachesTheRimAllAround();
 
 private:
     QCustomPlot* mPlot = nullptr;

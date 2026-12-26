@@ -5,6 +5,7 @@
 #include "qcustomplot.h"
 
 #include <QCoreApplication>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -475,4 +476,27 @@ void TestContourLabels::histogramLabelsAppearAfterAZoom()
     mPlot->yAxis->setRange(100, 200);
     mPlot->replot();
     QVERIFY(!histogram->lastContourLabels().isEmpty());
+}
+
+// Round hills: the straight places of all rings are above each other, so only the first ring had room
+// at its best place. The others have room elsewhere. A ring smaller than its label gets none.
+void TestContourLabels::everyRingWithRoomGetsALabel()
+{
+    QVector<double> x, y, z;
+    for (int i = 0; i <= 120; ++i)
+        x << i / 30.0;
+    y = x;
+    for (double key : std::as_const(x))
+        for (double value : std::as_const(y))
+            z << 4.0 - std::hypot(key - 2, value - 2);
+    mPlot->resize(400, 400);
+    QCPColorMap* map = mapWithData(x, y, z);
+    map->setContourLevels({ 2.4, 2.6, 2.8, 3.0, 3.2, 3.9 });
+    map->setContourLabelEnabled(true);
+    settle(*mPlot, *map);
+    QVector<double> labelled;
+    for (const auto& label : map->lastContourLabels())
+        labelled << label.level;
+    std::ranges::sort(labelled);
+    QCOMPARE(labelled, (QVector<double> { 2.4, 2.6, 2.8, 3.0, 3.2 }));
 }

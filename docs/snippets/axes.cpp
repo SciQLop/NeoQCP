@@ -248,6 +248,5 @@ DOC_SNIPPET(axes_categories, 600, 360)
     ax->bar(QStringList { "apple", "pear" }, std::vector<double> { 4.0, 7.0 });
     ax->xAxis().setCategories({ "apple", "pear", "fig" });
     ax->yAxis().setLabel("count");
-    customPlot->legend->setVisible(true);
     // [/axes_categories]
 }

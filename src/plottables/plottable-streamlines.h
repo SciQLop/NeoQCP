@@ -45,8 +45,7 @@ public:
     }
 
     [[nodiscard]] double density() const { return mDensity; }
-    //! The seed grid has 30 * density seeds along each axis; the lines follow the field from
-    //! there. Must be finite and positive.
+    //! About 30 * density lines fit side by side along each axis. Above 0, at most 40.
     void setDensity(double density);
     //! The computed lines in data coordinates; empty before a draw or with no lines.
     [[nodiscard]] const std::vector<std::vector<QPointF>>& lines() const;

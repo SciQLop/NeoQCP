@@ -59,3 +59,11 @@ def test_hexbin_feed_sends_samples_from_a_thread(rect, qapp):
 def test_hexbin_shortcut_takes_a_gradient(rect):
     bins = rect.hexbin([1.0, 2.0], [1.0, 2.0], gradient=QCPColorGradient.gpHot)
     assert bins.gradient() == QCPColorGradient(QCPColorGradient.gpHot)
+
+
+@pytest.mark.parametrize("wrong", [3.5, 3, "hot", object()])
+def test_a_wrong_gradient_is_a_type_error(rect, wrong):
+    with pytest.raises(TypeError):
+        rect.hexbin([1.0, 2.0], [1.0, 2.0], gradient=wrong)
+    with pytest.raises(TypeError):
+        rect.colorMap([1, 2], [1, 2], [[1, 2], [3, 4]], gradient=wrong)

@@ -3461,7 +3461,7 @@
             </inject-code>
         </add-function>
         <!-- Vector fields: arrows (u, v) at (x, y), with scale, pivot, colour-by-length and name as keywords. -->
-        <add-function signature="quiver(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, PyObject@unitsPerPixel@ = nullptr, QCPVectorField::Pivot@pivot@ = QCPVectorField::Pivot::Tail, bool@colorByLength@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPVectorField*">
+        <add-function signature="quiver(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, PyObject@unitsPerPixel@ = nullptr, QCPVectorField::Pivot@pivot@ = QCPVectorField::Pivot::Tail, bool@colorByLength@ = false, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPVectorField*">
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "x");
                 const auto values = doublesOf(%2, "y");
@@ -3477,9 +3477,11 @@
                 options.unitsPerPixel = unitsPerPixel;
                 options.pivot = %6;
                 options.colorByLength = %7;
-                options.name = %8;
-                options.keyAxis = axisHandle(%9);
-                options.valueAxis = axisHandle(%10);
+                if (!optionalGradient(%8, options.gradient))
+                    return nullptr;
+                options.name = %9;
+                options.keyAxis = axisHandle(%10);
+                options.valueAxis = axisHandle(%11);
                 QCPVectorField* field = %CPPSELF->quiver(*keys, *values, *us, *vs, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPVectorField_IDX]), field, self);
             </inject-code>
@@ -3514,8 +3516,8 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPViolin_IDX]), violin, self);
             </inject-code>
         </add-function>
-        <!-- Bubbles: x, y, sizes, optional colour values and diameters as keywords; colours go through the rect's scale. -->
-        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBubbles*">
+        <!-- Bubbles: x, y, sizes, optional colour values and diameters and gradient as keywords; colours go through the rect's scale. -->
+        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBubbles*">
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "x");
                 const auto values = doublesOf(%2, "y");
@@ -3529,11 +3531,11 @@
                         return nullptr;
                     options.values = *colors;
                 }
-                if (!bubbleDiametersOf(%5, options.diameters))
+                if (!bubbleDiametersOf(%5, options.diameters) || !optionalGradient(%6, options.gradient))
                     return nullptr;
-                options.name = %6;
-                options.keyAxis = axisHandle(%7);
-                options.valueAxis = axisHandle(%8);
+                options.name = %7;
+                options.keyAxis = axisHandle(%8);
+                options.valueAxis = axisHandle(%9);
                 QCPBubbles* bubbles = %CPPSELF->bubbles(*keys, *values, *sizes, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBubbles_IDX]), bubbles, self);
             </inject-code>
@@ -4749,7 +4751,7 @@
             <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->grid().get(), self);</inject-code>
         </add-function>
         <!-- Bubbles on the polar area: the same columns and keywords as the rect's bubbles. -->
-        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, QString@name@ = QString())" return-type="QCPBubbles*">
+        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, PyObject@gradient@ = nullptr, QString@name@ = QString())" return-type="QCPBubbles*">
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "x");
                 const auto values = doublesOf(%2, "y");
@@ -4763,9 +4765,9 @@
                         return nullptr;
                     options.values = *colors;
                 }
-                if (!bubbleDiametersOf(%5, options.diameters))
+                if (!bubbleDiametersOf(%5, options.diameters) || !optionalGradient(%6, options.gradient))
                     return nullptr;
-                options.name = %6;
+                options.name = %7;
                 QCPBubbles* bubbles = %CPPSELF->bubbles(*keys, *values, *sizes, options).get();
                 %PYARG_0 = createdPartToPython(bubbles, self);
             </inject-code>

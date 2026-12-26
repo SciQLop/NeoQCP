@@ -195,7 +195,7 @@ void TestPolarColorMap::logDataScaleMapsColours()
     QVERIFY(map);
     mMap = map.get();
     settle(*mPlot, mMap);
-    const QColor got = pixelAt(*mPlot, pixelFor(*mArea, 45.0, 0.5));
+    const QColor got = pixelAt(*mPlot, pixelFor(*mArea, 60.0, 0.5));
     const QColor expected = colourOf(*mMap, 10.0);
     QVERIFY2(sameColour(got, expected),
              qPrintable(QStringLiteral("log colour got %1 expected %2")
@@ -203,7 +203,7 @@ void TestPolarColorMap::logDataScaleMapsColours()
     mMap->setDataScale(QCPScale::linear());
     mMap->setDataRange(QCPRange(1, 100));
     settle(*mPlot, mMap);
-    const QColor linear = pixelAt(*mPlot, pixelFor(*mArea, 45.0, 0.5));
+    const QColor linear = pixelAt(*mPlot, pixelFor(*mArea, 60.0, 0.5));
     QVERIFY(!sameColour(linear, expected));
 }
 
@@ -328,6 +328,7 @@ void TestPolarColorMap::exportAtScaleTwoUsesDevicePixels()
           .dataRange = QCPRange(0, 100) });
     QVERIFY(map);
     mMap = map.get();
+    mArea->radialAxis()->setAngle(QCP::Degrees { 90 }); // the cells meet at 45 degrees, where it lies
     settle(*mPlot, mMap);
     QSize screenImage;
     for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
@@ -587,4 +588,33 @@ void TestPolarColorMap::newDataIsAnnouncedOnceItIsThere()
     settle(*mPlot, mMap);
     QCOMPARE(announced, 1);
     QCOMPARE(early, 0);
+}
+
+void TestPolarColorMap::theAxesAreAboveTheMap()
+{
+    const auto map = mArea->colorMap(std::vector<double> { 0, 180 }, std::vector<double> { 0.25, 0.75 },
+                                     std::vector<double> { 0, 1, 2, 3 });
+    QVERIFY(map);
+    mMap = map.get();
+    const auto extra = mArea->addRadialAxis();
+    QCOMPARE(mArea->angularAxis()->layer(), mPlot->layer("axes"));
+    QCOMPARE(mArea->radialAxis()->layer(), mPlot->layer("axes"));
+    QCOMPARE(extra->layer(), mPlot->layer("axes"));
+    QCOMPARE(mArea->grid()->layer(), mPlot->layer("grid"));
+}
+
+void TestPolarColorMap::theMapReachesTheRimAllAround()
+{
+    const auto map = mArea->colorMap(std::vector<double> { 0, 180 }, std::vector<double> { 0.25, 0.75 },
+                                     std::vector<double> { 1, 1, 1, 1 },
+                                     { .gradient = QCPColorGradient::gpViridis });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    const QPointF centre = mArea->center();
+    const int reach = int(mArea->radius()) - 1;
+    // Beside the axis lines and ticks, which are above the map.
+    for (const int side : { -1, 1 })
+        QVERIFY(image.pixelColor(int(centre.x()) + 4, int(centre.y()) + side * reach) != QColor(Qt::white));
 }

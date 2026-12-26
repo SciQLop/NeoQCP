@@ -23,7 +23,7 @@ private slots:
     void onePointGridHasItsPointRange();
     void scaledXKeepsTheLinesScaled();
     void linesIntegrateBothWaysFromTheSeed();
-    void closedOrbitStopsOnARevisitedCell();
+    void anOrbitCloses();
     void descendingGridsAreAccepted();
     void linesStopAtNaN();
     void logAxisRangeStaysPositive();
@@ -34,6 +34,9 @@ private slots:
     void headsPointAlongTheLineOnScreen();
     void theHeadSitsHalfwayOnScreenOnALogAxis();
     void recordingsShareTheLines();
+    void noLineIsNearAnother();
+    void aLineIsLongWhereTheFieldIsSmooth();
+    void aWeakFieldHasTheSameLines();
 
 private:
     QCustomPlot* mPlot = nullptr;

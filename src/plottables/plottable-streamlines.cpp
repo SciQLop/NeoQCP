@@ -10,13 +10,14 @@
 #include <QHashFunctions>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
+#include <optional>
 #include <span>
 
 namespace
 {
-constexpr double kTiny = 1e-12;
-constexpr int kSeedsPerDensity = 30;
+constexpr int kLinesPerDensity = 30;
 
 class GridField
 {
@@ -100,7 +101,7 @@ public:
         const double du = u / xExtent();
         const double dv = v / yExtent();
         const double length = std::hypot(du, dv);
-        if (!(length > kTiny))
+        if (!(length > 0.0) || !std::isfinite(length))
             return false;
         dx = du / length;
         dy = dv / length;
@@ -166,6 +167,162 @@ private:
     QCPRawColumn mRawU, mRawV;
     std::vector<double> mXs, mYs;
 };
+
+//! Evenly spaced lines through the unit square of a field, after Jobard and Lefer, "Creating
+//! Evenly-Spaced Streamlines of Arbitrary Density" (1997): a line starts one spacing beside another
+//! and ends half a spacing from any, itself included.
+class EvenLines
+{
+public:
+    EvenLines(const GridField& field, double density)
+            : mField(field)
+            , mCells(std::max(1, int(std::lround(density * kLinesPerDensity))))
+            , mSpacing(1.0 / mCells)
+            , mStep(mSpacing / 5.0)
+            , mPoints(std::size_t(mCells) * std::size_t(mCells))
+    {
+    }
+
+    [[nodiscard]] std::vector<std::vector<QPointF>> trace()
+    {
+        std::vector<std::vector<QPointF>> lines;
+        for (int cell = 0; cell < mCells * mCells; ++cell)
+        {
+            traceFrom(QPointF(cell / mCells + 0.5, cell % mCells + 0.5) * mSpacing, lines);
+            for (; mNextBeside < lines.size(); ++mNextBeside)
+                traceBeside(mNextBeside, lines);
+        }
+        return lines;
+    }
+
+private:
+    static constexpr int kOwnSteps = 8; //!< how many steps of a line may lie near its end
+
+    struct Placed
+    {
+        QPointF at;
+        int line;
+        int step; //!< from the line's start, negative against the field
+    };
+
+    void traceBeside(std::size_t line, std::vector<std::vector<QPointF>>& lines)
+    {
+        for (std::size_t i = 1; i < lines[line].size(); i += 2)
+        {
+            const QPointF at = lines[line][i], along = at - lines[line][i - 1];
+            const QPointF beside
+                = QPointF(-along.y(), along.x()) * (mSpacing / std::hypot(along.x(), along.y()));
+            traceFrom(at + beside, lines);
+            traceFrom(at - beside, lines);
+        }
+    }
+
+    void traceFrom(const QPointF& start, std::vector<std::vector<QPointF>>& lines)
+    {
+        // A start beside a line lies one spacing from it, give or take the rounding.
+        const int line = int(lines.size());
+        if (!inside(start) || crowded(start, 0.99 * mSpacing, line, 0))
+            return;
+        place(start, line, 0);
+        const std::vector<QPointF> back = follow(start, -1, line);
+        std::vector<QPointF> points(back.rbegin(), back.rend());
+        points.push_back(start);
+        if (points.size() > kOwnSteps && closes(back.back(), -1, start))
+            points.insert(points.begin(), start);
+        else
+            std::ranges::copy(follow(start, 1, line), std::back_inserter(points));
+        if (points.size() > 1)
+            lines.push_back(std::move(points));
+        else
+            pointsAt(start).pop_back();
+    }
+
+    std::vector<QPointF> follow(QPointF at, int sign, int line)
+    {
+        std::vector<QPointF> points;
+        const int maxSteps = std::min(200 * mCells, 20000);
+        for (int step = 1; step <= maxSteps; ++step)
+        {
+            const std::optional<QPointF> next = stepFrom(at, sign * mStep);
+            if (!next || !inside(*next) || crowded(*next, 0.5 * mSpacing, line, sign * step))
+                break;
+            at = *next;
+            place(at, line, sign * step);
+            points.push_back(at);
+        }
+        return points;
+    }
+
+    //! Whether the last steps of a line that came near itself lead back to its start: a closed orbit.
+    [[nodiscard]] bool closes(QPointF at, int sign, const QPointF& start) const
+    {
+        for (int step = 0; step < 5; ++step)
+        {
+            const std::optional<QPointF> next = stepFrom(at, sign * mStep);
+            if (!next)
+                return false;
+            const QPointF along = *next - at, toStart = start - at;
+            const double share = std::clamp(QPointF::dotProduct(toStart, along)
+                                                / QPointF::dotProduct(along, along), 0.0, 1.0);
+            const QPointF off = toStart - along * share;
+            if (std::hypot(off.x(), off.y()) < 0.1 * mSpacing)
+                return true;
+            at = *next;
+        }
+        return false;
+    }
+
+    //! One Runge-Kutta step of fourth order.
+    [[nodiscard]] std::optional<QPointF> stepFrom(const QPointF& at, double length) const
+    {
+        const auto direction = [&](const QPointF& from) -> std::optional<QPointF>
+        {
+            double dx = 0, dy = 0;
+            if (!mField.direction(from.x(), from.y(), dx, dy))
+                return std::nullopt;
+            return QPointF(dx, dy);
+        };
+        const auto a = direction(at);
+        const auto b = a ? direction(at + *a * (length / 2)) : a;
+        const auto c = b ? direction(at + *b * (length / 2)) : b;
+        const auto d = c ? direction(at + *c * length) : c;
+        if (!d)
+            return std::nullopt;
+        return at + (*a + 2 * *b + 2 * *c + *d) * (length / 6);
+    }
+
+    //! Whether a point lies nearer than \a distance, which is at most a spacing. The last few steps
+    //! of the line itself always do.
+    [[nodiscard]] bool crowded(const QPointF& at, double distance, int line, int step) const
+    {
+        const int column = cellOf(at.x()), row = cellOf(at.y());
+        for (int x = std::max(0, column - 1); x <= std::min(mCells - 1, column + 1); ++x)
+            for (int y = std::max(0, row - 1); y <= std::min(mCells - 1, row + 1); ++y)
+                for (const Placed& other : mPoints[std::size_t(x) * mCells + y])
+                    if (std::hypot(other.at.x() - at.x(), other.at.y() - at.y()) < distance
+                        && (other.line != line || std::abs(other.step - step) > kOwnSteps))
+                        return true;
+        return false;
+    }
+
+    [[nodiscard]] static bool inside(const QPointF& at)
+    {
+        return at.x() >= 0.0 && at.x() <= 1.0 && at.y() >= 0.0 && at.y() <= 1.0;
+    }
+    [[nodiscard]] int cellOf(double at) const { return std::clamp(int(at * mCells), 0, mCells - 1); }
+    [[nodiscard]] std::vector<Placed>& pointsAt(const QPointF& at)
+    {
+        return mPoints[std::size_t(cellOf(at.x())) * mCells + cellOf(at.y())];
+    }
+    void place(const QPointF& at, int line, int step) { pointsAt(at).push_back({ at, line, step }); }
+
+    const GridField& mField;
+    int mCells;
+    double mSpacing;
+    double mStep;
+    std::vector<std::vector<Placed>> mPoints; //!< by square cell, one spacing wide
+    std::size_t mNextBeside = 0;
+};
 } // namespace
 
 QCPStreamlines::QCPStreamlines() : QCPPlottable() { }
@@ -207,8 +364,7 @@ void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
 void QCPStreamlines::setDensity(double density)
 {
     const QCPEmissionScope scope;
-    QCP_CHECK_OR_RETURN(std::isfinite(density) && density > 0.0,
-                        "density must be finite and positive");
+    QCP_CHECK_OR_RETURN(density > 0.0 && density <= 40.0, "density must be above 0 and at most 40");
     if (mDensity == density)
         return;
     mDensity = density;
@@ -232,83 +388,12 @@ std::vector<std::vector<QPointF>> QCPStreamlines::computeLines() const
     const GridField field(*mU, *mV);
     if (!field.usable())
         return lines;
-    const int seedCount = std::max(1, int(std::lround(mDensity * kSeedsPerDensity)));
-    const double spacing = 1.0 / double(seedCount);
-    const double step = spacing / 5.0;
-    const qsizetype maxSteps
-        = std::clamp<qsizetype>(qsizetype(8.0 / step), 10, 20000);
-    std::vector<int> owners(static_cast<std::size_t>(seedCount) * std::size_t(seedCount), -1);
-    const auto cellIndex = [&](double nx, double ny) -> qsizetype
+    for (std::vector<QPointF>& line : EvenLines(field, mDensity).trace())
     {
-        if (nx < 0.0 || nx > 1.0 || ny < 0.0 || ny > 1.0)
-            return -1;
-        const qsizetype ix = std::clamp<qsizetype>(
-            qsizetype(std::floor(nx * seedCount)), 0, seedCount - 1);
-        const qsizetype iy = std::clamp<qsizetype>(
-            qsizetype(std::floor(ny * seedCount)), 0, seedCount - 1);
-        return ix * seedCount + iy;
-    };
-    int nextLine = 0;
-    for (int sx = 0; sx < seedCount; ++sx)
-        for (int sy = 0; sy < seedCount; ++sy)
-        {
-            const double startX = (double(sx) + 0.5) * spacing;
-            const double startY = (double(sy) + 0.5) * spacing;
-            const qsizetype firstCell = cellIndex(startX, startY);
-            if (firstCell < 0 || owners[std::size_t(firstCell)] >= 0)
-                continue;
-            double k1x = 0, k1y = 0;
-            if (!field.direction(startX, startY, k1x, k1y))
-                continue;
-            const int lineId = nextLine++;
-            owners[std::size_t(firstCell)] = lineId;
-            const auto integrate = [&](double sign, std::vector<QPointF>& points)
-            {
-                double nx = startX, ny = startY;
-                qsizetype currentCell = firstCell;
-                qsizetype previousCell = -1;
-                for (qsizetype stepIndex = 0; stepIndex < maxSteps; ++stepIndex)
-                {
-                    double d1x = 0, d1y = 0, d2x = 0, d2y = 0, d3x = 0, d3y = 0, d4x = 0, d4y = 0;
-                    if (!field.direction(nx, ny, d1x, d1y)
-                        || !field.direction(nx + sign * 0.5 * step * d1x,
-                                            ny + sign * 0.5 * step * d1y, d2x, d2y)
-                        || !field.direction(nx + sign * 0.5 * step * d2x,
-                                            ny + sign * 0.5 * step * d2y, d3x, d3y)
-                        || !field.direction(nx + sign * step * d3x, ny + sign * step * d3y,
-                                            d4x, d4y))
-                        break;
-                    const double nextX = nx
-                        + sign * step / 6.0 * (d1x + 2.0 * d2x + 2.0 * d3x + d4x);
-                    const double nextY = ny
-                        + sign * step / 6.0 * (d1y + 2.0 * d2y + 2.0 * d3y + d4y);
-                    const qsizetype cellId = cellIndex(nextX, nextY);
-                    if (cellId < 0)
-                        break;
-                    if (cellId != currentCell && cellId != previousCell
-                        && owners[std::size_t(cellId)] >= 0)
-                        break;
-                    owners[std::size_t(cellId)] = lineId;
-                    previousCell = currentCell;
-                    currentCell = cellId;
-                    nx = nextX;
-                    ny = nextY;
-                    points.push_back(field.point(nx, ny));
-                }
-            };
-            std::vector<QPointF> backward;
-            std::vector<QPointF> forward;
-            integrate(-1.0, backward);
-            integrate(1.0, forward);
-            std::vector<QPointF> line;
-            line.reserve(backward.size() + 1 + forward.size());
-            for (auto it = backward.rbegin(); it != backward.rend(); ++it)
-                line.push_back(*it);
-            line.push_back(field.point(startX, startY));
-            line.insert(line.end(), forward.begin(), forward.end());
-            if (line.size() >= 2)
-                lines.push_back(std::move(line));
-        }
+        for (QPointF& point : line)
+            point = field.point(point.x(), point.y());
+        lines.push_back(std::move(line));
+    }
     return lines;
 }
 

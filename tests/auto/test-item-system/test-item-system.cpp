@@ -425,8 +425,9 @@ void TestItemSystem::aPolarItemClipsToTheDisc()
     mPlot->replot();
 
     const QImage image = mPlot->toPixmap().toImage().convertToFormat(QImage::Format_ARGB32);
-    const QPoint centre(qRound(area->center().x()), qRound(area->center().y()));
-    QCOMPARE(image.pixelColor(centre), QColor(Qt::red));
+    // Beside the centre: the axes above the item start there.
+    const QPoint inside(qRound(area->center().x()) - 20, qRound(area->center().y()));
+    QCOMPARE(image.pixelColor(inside), QColor(Qt::red));
     const QPoint corner = area->rect().topLeft() + QPoint(4, 4);
     QVERIFY2(image.pixelColor(corner) != QColor(Qt::red),
              "the ellipse inked a corner outside the disc");

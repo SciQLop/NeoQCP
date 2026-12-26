@@ -9,6 +9,7 @@
 #include <layoutelements/layoutelement-axisrect.h>
 #include <map>
 #include <memory>
+#include <optional>
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
 #include <datasource/colormap-data.h>
@@ -136,6 +137,98 @@ bool clipToRect(QPointF& a, QPointF& b, const QRectF& rect)
     if (tMax < 1.0)
         b = start + delta * tMax;
     return true;
+}
+//! The pixels of a contour line without a gap, no more than kSpotStep apart where it is straight.
+using Strand = std::vector<QPointF>;
+constexpr double kSpotStep = 4.0;
+
+//! A place for a label: the box it fills, its angle, and how far the line bends under it, then how
+//! far it is from the middle of the line. The lowest rank is the best place.
+struct LabelSpot
+{
+    QRectF box;
+    double angle = 0;
+    std::pair<int, double> rank;
+};
+
+double pixelsBetween(const QPointF& a, const QPointF& b)
+{
+    return std::hypot(b.x() - a.x(), b.y() - a.y());
+}
+
+template <typename Segments>
+std::vector<Strand> visibleStrands(const Segments& segments, const QRectF& imageRect,
+                                   bool keyIsVertical, const QRectF& visible)
+{
+    std::vector<Strand> strands;
+    for (const auto& segment : segments)
+    {
+        QPointF a = gridToPixel(imageRect, keyIsVertical, segment.a.x(), segment.a.y());
+        QPointF b = gridToPixel(imageRect, keyIsVertical, segment.b.x(), segment.b.y());
+        if (!clipToRect(a, b, visible))
+            continue;
+        if (strands.empty() || pixelsBetween(strands.back().back(), a) > 1e-3)
+            strands.push_back({ a });
+        const int steps = std::max(1, qCeil(pixelsBetween(a, b) / kSpotStep));
+        for (int i = 1; i <= steps; ++i)
+            strands.back().push_back(a + (b - a) * i / steps);
+    }
+    return strands;
+}
+
+//! The place of a label of \a size whose text starts at \a first of \a strand; none where the line
+//! ends or bends before the text does.
+std::optional<LabelSpot> spotAt(const Strand& strand, std::size_t first, const QSizeF& size)
+{
+    std::size_t last = first + 1;
+    double along = 0;
+    while (last < strand.size() && pixelsBetween(strand[first], strand[last]) < size.width())
+    {
+        along += pixelsBetween(strand[last - 1], strand[last]);
+        if (along > 3 * size.width()) // it curls up here: no use following it to its end
+            return std::nullopt;
+        ++last;
+    }
+    if (last >= strand.size())
+        return std::nullopt;
+    const QPointF chord = strand[last] - strand[first];
+    const double length = pixelsBetween(strand[first], strand[last]);
+    const QPointF normal(-chord.y() / length, chord.x() / length);
+    double low = 0, high = 0;
+    for (std::size_t i = first + 1; i < last; ++i)
+    {
+        const double beside = QPointF::dotProduct(strand[i] - strand[first], normal);
+        low = std::min(low, beside);
+        high = std::max(high, beside);
+    }
+    const double bend = (high - low) / 2;
+    if (bend > size.height() / 4)
+        return std::nullopt;
+    double angle = qRadiansToDegrees(std::atan2(chord.y(), chord.x()));
+    if (angle > 90.0)
+        angle -= 180.0;
+    else if (angle <= -90.0)
+        angle += 180.0;
+    const double c = std::abs(chord.x()) / length, d = std::abs(chord.y()) / length;
+    QRectF box(0, 0, c * size.width() + d * size.height(), d * size.width() + c * size.height());
+    box.moveCenter((strand[first] + strand[last]) / 2 + normal * (low + high) / 2);
+    const double offMiddle = std::abs(double(first + last) - double(strand.size() - 1));
+    return LabelSpot { box, angle, { qRound(bend), offMiddle } };
+}
+
+void appendSpots(std::vector<LabelSpot>& spots, const Strand& strand, const QSizeF& size)
+{
+    double sinceLast = kSpotStep;
+    for (std::size_t first = 0; first + 1 < strand.size(); ++first)
+    {
+        if (sinceLast >= kSpotStep)
+        {
+            sinceLast = 0;
+            if (const auto spot = spotAt(strand, first, size))
+                spots.push_back(*spot);
+        }
+        sinceLast += pixelsBetween(strand[first], strand[first + 1]);
+    }
 }
 } // namespace
 
@@ -327,99 +420,17 @@ QVector<QCPContourOverlay::PlacedLabel> QCPContourOverlay::placeLabels(
         style.textFlags = Qt::AlignCenter;
         const QString text = labelForLevel(chain.level);
         const QSize glyphSize = qcpMeasureText(style, text);
-        QVector<ChainSegment> full;
-        full.reserve(chain.segments.size());
-        double chainLength = 0.0;
-        for (const ChainSegment& segment : chain.segments)
-        {
-            QPointF a = gridToPixel(imageRect, keyIsVertical, segment.a.x(), segment.a.y());
-            QPointF b = gridToPixel(imageRect, keyIsVertical, segment.b.x(), segment.b.y());
-            if (QLineF(a, b).length() <= 1e-9 || !clipToRect(a, b, visible))
-                continue;
-            const double length = QLineF(a, b).length();
-            if (length <= 1e-9)
-                continue;
-            full.append({ a, b });
-            chainLength += length;
-        }
-        if (chainLength < double(glyphSize.width()) + 8.0)
+        std::vector<LabelSpot> spots;
+        for (const Strand& strand : visibleStrands(chain.segments, imageRect, keyIsVertical, visible))
+            appendSpots(spots, strand, glyphSize);
+        std::ranges::stable_sort(spots, {}, &LabelSpot::rank);
+        const auto spot = std::ranges::find_if(
+            spots, [&](const LabelSpot& at)
+            { return visible.contains(at.box) && labelFits(at.box.center(), chain.level); });
+        if (spot == spots.end())
             continue;
-        struct Run
-        {
-            int begin = 0;
-            int end = 0;
-            double length = 0;
-            QPointF direction;
-        };
-        QVector<Run> runs;
-        int index = 0;
-        const double cosTolerance = std::cos(5.0 * M_PI / 180.0);
-        while (index < full.size())
-        {
-            const QPointF startPoint = full[index].a;
-            QPointF endPoint = full[index].b;
-            const double firstLength = QLineF(startPoint, endPoint).length();
-            if (firstLength <= 1e-9)
-            {
-                ++index;
-                continue;
-            }
-            const QPointF direction = (endPoint - startPoint) / firstLength;
-            int next = index + 1;
-            double length = firstLength;
-            while (next < full.size())
-            {
-                const QPointF nextStart = full[next].a;
-                const QPointF nextEnd = full[next].b;
-                const double nextLength = QLineF(nextStart, nextEnd).length();
-                if (nextLength <= 1e-9)
-                {
-                    ++next;
-                    continue;
-                }
-                const QPointF nextDirection = (nextEnd - nextStart) / nextLength;
-                if (QPointF::dotProduct(direction, nextDirection) < cosTolerance)
-                    break;
-                length += nextLength;
-                endPoint = nextEnd;
-                ++next;
-            }
-            const QPointF overall = endPoint - startPoint;
-            const double overallLength = QLineF(startPoint, endPoint).length();
-            if (overallLength > 1e-9)
-                runs.append({ index, next, length, overall / overallLength });
-            index = next;
-        }
-        if (runs.isEmpty())
-            continue;
-        const Run& longest = *std::max_element(
-            runs.begin(), runs.end(),
-            [](const Run& a, const Run& b) { return a.length < b.length; });
-        double remaining = longest.length * 0.5;
-        QPointF anchor;
-        bool hasAnchor = false;
-        for (int i = longest.begin; i < longest.end; ++i)
-        {
-            const double length = QLineF(full[i].a, full[i].b).length();
-            if (length <= 1e-9)
-                continue;
-            if (remaining <= length)
-            {
-                anchor = full[i].a + (full[i].b - full[i].a) * (remaining / length);
-                hasAnchor = true;
-                break;
-            }
-            remaining -= length;
-        }
-        if (!hasAnchor || !visible.contains(anchor) || !labelFits(anchor, chain.level))
-            continue;
-        double angle = qRadiansToDegrees(std::atan2(longest.direction.y(), longest.direction.x()));
-        if (angle > 90.0)
-            angle -= 180.0;
-        else if (angle <= -90.0)
-            angle += 180.0;
-        placed.append(PlacedLabel { chain.level, anchor, text, glyphSize, angle, pen });
-        mLastLabels.append({ chain.level, anchor });
+        placed.append(PlacedLabel { chain.level, spot->box.center(), text, glyphSize, spot->angle, pen });
+        mLastLabels.append({ chain.level, spot->box.center() });
     }
     return placed;
 }

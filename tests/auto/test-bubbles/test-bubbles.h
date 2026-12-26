@@ -38,6 +38,7 @@ private slots:
     void bubbleBesideALogViewIsDrawn();
     void onlyColouredBubblesShowAColourBar();
     void bubblesWithoutColoursFollowTheSharedScale();
+    void legendDiscsAreWhole();
 
 private:
     QCustomPlot* mPlot = nullptr;
