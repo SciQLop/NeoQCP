@@ -255,6 +255,7 @@ A `delete` from a slot stays Qt's business — Qt's rule there is `deleteLater()
 The one exception is code that runs inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, an axis link's `forward()` or `inverse()`.
 Those run while the plot is walking the objects they read, so a slot they reach must not delete or add plot objects, exactly as a Qt slot must not delete a widget from inside `paintEvent()`.
 A removal made there stays out of contract and is reported; the free is still deferred, so the rest of the pass reads a snapshot and never the freed object.
+In C++ such code must not throw either: Qt does not support an exception that leaves an event handler, and a replot runs in one. {doc}`python` says what an exception in Python does.
 `replotTime()` returns how long the last one took, in milliseconds.
 {doc}`performance` explains what makes a replot cheap or expensive.
 
