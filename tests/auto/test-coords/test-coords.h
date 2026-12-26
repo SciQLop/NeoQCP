@@ -31,6 +31,10 @@ private slots:
     void aRatioOverAnEmptyRectMapsItsCorner();
     void aPlotWithNoSizeDrawsNoData();
     void mixingSpacesDoesNotCompile();
+    void valueTypesConstructAndCompare();
+    void valueTypeArithmetic();
+    void valueTypesPrint();
+    void valueTypesEnforceUnits();
 };
 
 #endif // TEST_COORDS_H

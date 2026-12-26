@@ -14,12 +14,15 @@
 
 #include "global.h"
 
+#include "axis/range.h"
 #include "axis/scale.h"
 #include "handle.h"
 #include "spatial-index.h"
 
+#include <QDebug>
 #include <QPointF>
 #include <QRectF>
+#include <compare>
 #include <memory>
 #include <span>
 #include <variant>
@@ -57,6 +60,10 @@ struct Pixels
 {
     double x = 0;
     double y = 0;
+
+    constexpr Pixels() = default;
+    constexpr Pixels(double x_, double y_) : x(x_), y(y_) {}
+    explicit Pixels(QPointF point) : x(point.x()), y(point.y()) {}
 };
 
 //! A point as a fraction of the axis rect: 0,0 is its top left, 1,1 its bottom right.
@@ -78,7 +85,31 @@ struct PixelOffset
 struct PixelLength
 {
     double px = 0;
+
+    [[nodiscard]] constexpr auto operator<=>(const PixelLength&) const = default;
+    [[nodiscard]] constexpr bool operator==(const PixelLength&) const = default;
+    [[nodiscard]] constexpr PixelLength operator+(PixelLength other) const
+    {
+        return PixelLength { px + other.px };
+    }
+    [[nodiscard]] constexpr PixelLength operator-(PixelLength other) const
+    {
+        return PixelLength { px - other.px };
+    }
+    [[nodiscard]] constexpr PixelLength operator*(double factor) const
+    {
+        return PixelLength { px * factor };
+    }
+    [[nodiscard]] constexpr PixelLength operator/(double divisor) const
+    {
+        return PixelLength { px / divisor };
+    }
 };
+
+[[nodiscard]] constexpr PixelLength operator*(double factor, PixelLength length)
+{
+    return length * factor;
+}
 
 //! A length the other way: `-5_px` is a negative length, so a shape can measure one without spelling
 //! the struct out. Unary minus, and constexpr like the literal that builds it.
@@ -87,11 +118,91 @@ struct PixelLength
     return PixelLength { -length.px };
 }
 
-//! Two lengths are the same length. QVariant compares through this when a property travels.
-[[nodiscard]] constexpr bool operator==(PixelLength a, PixelLength b)
+//! A share of the axis rect.
+struct RatioLength
 {
-    return a.px == b.px;
+    double ratio = 0;
+
+    [[nodiscard]] constexpr bool operator==(const RatioLength&) const = default;
+};
+
+//! An angle in degrees; the function taking it says which direction it turns.
+struct Degrees
+{
+    double degrees = 0;
+
+    [[nodiscard]] constexpr bool operator==(const Degrees&) const = default;
+};
+
+[[nodiscard]] constexpr Degrees operator-(Degrees angle)
+{
+    return Degrees { -angle.degrees };
 }
+
+//! A mixed-space length: axis units, pixels, or a share of the axis rect.
+class Length
+{
+public:
+    constexpr Length() = default;
+    constexpr Length(double data) : mValue(data) {}
+    constexpr Length(PixelLength pixels) : mValue(pixels) {}
+    constexpr Length(RatioLength ratio) : mValue(ratio) {}
+
+    [[nodiscard]] constexpr const std::variant<double, PixelLength, RatioLength>& value() const
+    {
+        return mValue;
+    }
+    [[nodiscard]] constexpr bool operator==(const Length&) const = default;
+
+private:
+    std::variant<double, PixelLength, RatioLength> mValue {};
+};
+
+//! Which grid cell: key index and value index.
+struct CellIndex
+{
+    int key = 0;
+    int value = 0;
+
+    [[nodiscard]] constexpr bool operator==(const CellIndex&) const = default;
+};
+
+//! How many cells along each axis.
+struct GridSize
+{
+    int key = 0;
+    int value = 0;
+
+    [[nodiscard]] constexpr bool operator==(const GridSize&) const = default;
+};
+
+//! A range along each axis.
+struct Extent
+{
+    QCPRange key;
+    QCPRange value;
+
+    [[nodiscard]] constexpr bool operator==(const Extent&) const = default;
+};
+
+//! How a number is formatted: printf-style format letter, beautified and with a multiplier cross.
+struct NumberFormat
+{
+    char format = 'g';
+    bool beautiful = true;
+    bool multiplyCross = false;
+
+    [[nodiscard]] constexpr bool operator==(const NumberFormat&) const = default;
+};
+
+QDebug operator<<(QDebug debug, const PixelLength& value);
+QDebug operator<<(QDebug debug, const RatioLength& value);
+QDebug operator<<(QDebug debug, const Degrees& value);
+QDebug operator<<(QDebug debug, const Length& value);
+QDebug operator<<(QDebug debug, const CellIndex& value);
+QDebug operator<<(QDebug debug, const GridSize& value);
+QDebug operator<<(QDebug debug, const Extent& value);
+QDebug operator<<(QDebug debug, const NumberFormat& value);
 
 //! The handle an AnchorOffset holds on its anchor.
 using AnchorHandle = QCPPartHandle<QCPItem, QCPItemAnchor>;
@@ -173,12 +284,29 @@ namespace Literals
     {
         return PixelLength { static_cast<double>(length) };
     }
+
+    constexpr Degrees operator""_deg(long double degrees)
+    {
+        return Degrees { static_cast<double>(degrees) };
+    }
+
+    constexpr Degrees operator""_deg(unsigned long long degrees)
+    {
+        return Degrees { static_cast<double>(degrees) };
+    }
 } // namespace Literals
 } // namespace QCP
 
 // A property of this type (a rect's colour scale gap) travels through QVariant: without the
 // declaration the meta-object cannot read it back.
 Q_DECLARE_METATYPE(QCP::PixelLength)
+Q_DECLARE_METATYPE(QCP::RatioLength)
+Q_DECLARE_METATYPE(QCP::Degrees)
+Q_DECLARE_METATYPE(QCP::Length)
+Q_DECLARE_METATYPE(QCP::CellIndex)
+Q_DECLARE_METATYPE(QCP::GridSize)
+Q_DECLARE_METATYPE(QCP::Extent)
+Q_DECLARE_METATYPE(QCP::NumberFormat)
 
 // The custom mapping is written in the position types above: it comes after them, not before.
 #include "coords-custom.h"

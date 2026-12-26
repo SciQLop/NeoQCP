@@ -6,7 +6,9 @@
 #include <misuse.h>
 #include <qcustomplot.h>
 
+#include <QDebug>
 #include <cmath>
+#include <compare>
 #include <memory>
 #include <random>
 #include <type_traits>
@@ -1038,4 +1040,119 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
             if (const QColor pixel = shot.pixelColor(x, y); pixel.red() > 120 && pixel.green() < 90)
                 ++red;
     QVERIFY2(red > 0, "once the plot has a size, the data lands where it says");
+}
+
+void TestCoords::valueTypesConstructAndCompare()
+{
+    static_assert(QCP::PixelLength { 3 }.px == 3.0);
+    static_assert(QCP::Degrees { 45 }.degrees == 45.0);
+    static_assert(QCP::RatioLength { 0.25 }.ratio == 0.25);
+    static_assert(QCP::PixelLength { 2 } == QCP::PixelLength { 2 });
+    static_assert(QCP::PixelLength { 2 } != QCP::PixelLength { 3 });
+    static_assert(QCP::Degrees { 45 } == QCP::Degrees { 45 });
+    static_assert(QCP::RatioLength { 0.5 } == QCP::RatioLength { 0.5 });
+    static_assert(QCP::CellIndex { 1, 2 } == QCP::CellIndex { 1, 2 });
+    static_assert(QCP::GridSize { 3, 4 } != QCP::GridSize { 4, 3 });
+    static_assert(QCP::NumberFormat {} == QCP::NumberFormat { 'g', true, false });
+    static_assert(QCP::Extent { { 0, 1 }, { 2, 3 } } == QCP::Extent { { 0, 1 }, { 2, 3 } });
+    static_assert(QCP::Extent { { 0, 1 }, { 2, 3 } } != QCP::Extent { { 0, 2 }, { 2, 3 } });
+    static_assert((45_deg).degrees == 45.0);
+    static_assert((2.5_px).px == 2.5);
+
+    const QCP::CellIndex cell;
+    QCOMPARE(cell.key, 0);
+    QCOMPARE(cell.value, 0);
+    const QCP::GridSize grid;
+    QCOMPARE(grid.key, 0);
+    QCOMPARE(grid.value, 0);
+    const QCP::NumberFormat format;
+    QCOMPARE(format.format, 'g');
+    QVERIFY(format.beautiful);
+    QVERIFY(!format.multiplyCross);
+    const QCP::Extent extent { QCPRange { 0, 1 }, QCPRange { 2, 3 } };
+    QCOMPARE(extent.key, QCPRange(0, 1));
+    QCOMPARE(extent.value, QCPRange(2, 3));
+
+    const QCP::Length units { 0.8 };
+    const QCP::Length pixels { 12_px };
+    const QCP::Length ratio { QCP::RatioLength { 0.1 } };
+    QVERIFY(units == QCP::Length { 0.8 });
+    QVERIFY(pixels != units);
+    QVERIFY(ratio == QCP::Length { QCP::RatioLength { 0.1 } });
+    QVERIFY(std::holds_alternative<double>(units.value()));
+    QVERIFY(std::holds_alternative<QCP::PixelLength>(pixels.value()));
+    QVERIFY(std::holds_alternative<QCP::RatioLength>(ratio.value()));
+    QCOMPARE(std::get<QCP::PixelLength>(pixels.value()).px, 12.0);
+
+    const QCP::Pixels fromPoint(QPointF(3, 4));
+    QCOMPARE(fromPoint.x, 3.0);
+    QCOMPARE(fromPoint.y, 4.0);
+    const QCP::Pixels brace { 1, 2 };
+    QCOMPARE(brace.x, 1.0);
+    QCOMPARE(brace.y, 2.0);
+}
+
+void TestCoords::valueTypeArithmetic()
+{
+    static_assert((QCP::PixelLength { 3 } + QCP::PixelLength { 2 }).px == 5.0);
+    static_assert((QCP::PixelLength { 3 } - QCP::PixelLength { 5 }).px == -2.0);
+    static_assert((QCP::PixelLength { 3 } * 2.0).px == 6.0);
+    static_assert((2.0 * QCP::PixelLength { 3 }).px == 6.0);
+    static_assert((QCP::PixelLength { 6 } / 2.0).px == 3.0);
+    static_assert((-QCP::PixelLength { 3 }).px == -3.0);
+    static_assert((-45_deg).degrees == -45.0);
+
+    const QCP::PixelLength sum = 4_px + 6_px;
+    QCOMPARE(sum.px, 10.0);
+    QCOMPARE((sum - 2_px).px, 8.0);
+    QCOMPARE((sum * 0.5).px, 5.0);
+    QCOMPARE((sum / 2.0).px, 5.0);
+    QVERIFY(3_px < 4_px);
+    QVERIFY(4_px >= 4_px);
+}
+
+void TestCoords::valueTypesPrint()
+{
+    const auto printed = [](const auto& value) {
+        QString text;
+        QDebug(&text).nospace() << value;
+        return text;
+    };
+    QCOMPARE(printed(5_px), QStringLiteral("PixelLength(5)"));
+    QCOMPARE(printed(QCP::RatioLength { 0.25 }), QStringLiteral("RatioLength(0.25)"));
+    QCOMPARE(printed(45_deg), QStringLiteral("Degrees(45)"));
+    QCOMPARE(printed(QCP::Length { 0.8 }), QStringLiteral("Length(0.8)"));
+    QCOMPARE(printed(QCP::Length { 12_px }), QStringLiteral("Length(PixelLength(12))"));
+    QCOMPARE(printed(QCP::Length { QCP::RatioLength { 0.1 } }),
+             QStringLiteral("Length(RatioLength(0.1))"));
+    QCOMPARE(printed(QCP::CellIndex { 1, 2 }), QStringLiteral("CellIndex(1, 2)"));
+    QCOMPARE(printed(QCP::GridSize { 3, 4 }), QStringLiteral("GridSize(3, 4)"));
+    QCOMPARE(printed(QCP::Extent { QCPRange { 0, 1 }, QCPRange { 2, 3 } }),
+             QStringLiteral("Extent(QCPRange(0, 1), QCPRange(2, 3))"));
+    QCOMPARE(printed(QCP::NumberFormat { 'f', false, true }),
+             QStringLiteral("NumberFormat(format='f', beautiful=false, multiplyCross=true)"));
+}
+
+void TestCoords::valueTypesEnforceUnits()
+{
+    static_assert(!std::is_convertible_v<double, QCP::PixelLength>);
+    static_assert(!std::is_convertible_v<int, QCP::PixelLength>);
+    static_assert(!std::is_convertible_v<double, QCP::Degrees>);
+    static_assert(!std::is_convertible_v<int, QCP::Degrees>);
+    static_assert(!std::is_convertible_v<double, QCP::RatioLength>);
+    static_assert(std::is_constructible_v<QCP::PixelLength, double>);
+    static_assert(std::is_constructible_v<QCP::Degrees, double>);
+    static_assert(std::is_constructible_v<QCP::RatioLength, double>);
+    static_assert(std::is_convertible_v<int, QCP::Length>);
+    static_assert(std::is_convertible_v<double, QCP::Length>);
+    static_assert(std::is_convertible_v<QCP::PixelLength, QCP::Length>);
+    static_assert(std::is_convertible_v<QCP::RatioLength, QCP::Length>);
+    static_assert(!std::is_convertible_v<QCP::Degrees, QCP::Length>);
+    static_assert(std::is_constructible_v<QCP::Pixels, QPointF>);
+    static_assert(!std::is_convertible_v<QPointF, QCP::Pixels>);
+    static_assert(!Addable<QCP::PixelLength, double>);
+    static_assert(!Addable<double, QCP::PixelLength>);
+    static_assert(!Addable<QCP::PixelLength, QCP::Degrees>);
+    static_assert(Subtractable<QCP::PixelLength, QCP::PixelLength>);
+    QVERIFY(true);
 }

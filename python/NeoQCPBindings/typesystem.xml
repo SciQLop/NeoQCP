@@ -4901,13 +4901,164 @@
         <!-- QCP::PixelLength: a value with px (colorScaleGap, line's width). Nested:
              shiboken 6.12 rejects '::' in type names. The field keeps the C++ name px. -->
         <value-type name="PixelLength" default-constructor="QCP::PixelLength()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonRealNumber(%in)">%out = %OUTTYPE{pythonRealNumber(%in)};</add-conversion>
+                </target-to-native>
+            </conversion-rule>
+            <modify-function signature="PixelLength(const QCP::PixelLength&amp;)" remove="all"/>
             <add-function signature="PixelLength()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::PixelLength{};</inject-code>
             </add-function>
             <add-function signature="PixelLength(double@value@)">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::PixelLength{%1};</inject-code>
             </add-function>
+            <add-function signature="PixelLength(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::PixelLength value;
+                if (!copyValueFromPython("QCP::PixelLength", %1, value))
+                    return -1;
+                cptr = new ::QCP::PixelLength(value);</inject-code>
+            </add-function>
+            <add-function signature="__float__" return-type="double">
+                <inject-code class="target" position="beginning">return %CPPSELF.px;</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.PixelLength(%g)", %CPPSELF.px);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
+            </add-function>
         </value-type>
+        <value-type name="Degrees" default-constructor="QCP::Degrees()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonRealNumber(%in)">%out = %OUTTYPE{pythonRealNumber(%in)};</add-conversion>
+                </target-to-native>
+            </conversion-rule>
+            <modify-function signature="Degrees(const QCP::Degrees&amp;)" remove="all"/>
+            <add-function signature="Degrees()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Degrees{};</inject-code>
+            </add-function>
+            <add-function signature="Degrees(double@degrees@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Degrees{%1};</inject-code>
+            </add-function>
+            <add-function signature="Degrees(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::Degrees value;
+                if (!copyValueFromPython("QCP::Degrees", %1, value))
+                    return -1;
+                cptr = new ::QCP::Degrees(value);</inject-code>
+            </add-function>
+            <add-function signature="__float__" return-type="double">
+                <inject-code class="target" position="beginning">return %CPPSELF.degrees;</inject-code>
+            </add-function>
+            <add-function signature="__repr__" return-type="str">
+                <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.Degrees(%g)", %CPPSELF.degrees);
+                %PYARG_0 = Shiboken::String::fromCString(qPrintable(format));</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="RatioLength" default-constructor="QCP::RatioLength()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonRealNumber(%in)">%out = %OUTTYPE{pythonRealNumber(%in)};</add-conversion>
+                </target-to-native>
+            </conversion-rule>
+            <modify-function signature="RatioLength(const QCP::RatioLength&amp;)" remove="all"/>
+            <add-function signature="RatioLength()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioLength{};</inject-code>
+            </add-function>
+            <add-function signature="RatioLength(double@ratio@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioLength{%1};</inject-code>
+            </add-function>
+            <add-function signature="RatioLength(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::RatioLength value;
+                if (!copyValueFromPython("QCP::RatioLength", %1, value))
+                    return -1;
+                cptr = new ::QCP::RatioLength(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="CellIndex" default-constructor="QCP::CellIndex()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="CellIndex(const QCP::CellIndex&amp;)" remove="all"/>
+            <add-function signature="CellIndex()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::CellIndex{};</inject-code>
+            </add-function>
+            <add-function signature="CellIndex(int@key@, int@value@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::CellIndex{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="CellIndex(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::CellIndex value;
+                if (!copyValueFromPython("QCP::CellIndex", %1, value))
+                    return -1;
+                cptr = new ::QCP::CellIndex(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="GridSize" default-constructor="QCP::GridSize()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="GridSize(const QCP::GridSize&amp;)" remove="all"/>
+            <add-function signature="GridSize()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::GridSize{};</inject-code>
+            </add-function>
+            <add-function signature="GridSize(int@key@, int@value@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::GridSize{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="GridSize(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::GridSize value;
+                if (!copyValueFromPython("QCP::GridSize", %1, value))
+                    return -1;
+                cptr = new ::QCP::GridSize(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="Extent" default-constructor="QCP::Extent()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="Extent(const QCP::Extent&amp;)" remove="all"/>
+            <add-function signature="Extent()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Extent{};</inject-code>
+            </add-function>
+            <add-function signature="Extent(QCPRange@key@, QCPRange@value@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Extent{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="Extent(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::Extent value;
+                if (!copyValueFromPython("QCP::Extent", %1, value))
+                    return -1;
+                cptr = new ::QCP::Extent(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="NumberFormat" default-constructor="QCP::NumberFormat()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <modify-function signature="NumberFormat(const QCP::NumberFormat&amp;)" remove="all"/>
+            <add-function signature="NumberFormat()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::NumberFormat{};</inject-code>
+            </add-function>
+            <add-function signature="NumberFormat(PyObject@format@, bool@beautiful@, bool@multiplyCross@)">
+                <inject-code class="target" position="beginning">char formatValue = 'g';
+                if (!numberFormatFromPython(%1, formatValue))
+                    return -1;
+                cptr = new ::QCP::NumberFormat{formatValue, %2, %3};</inject-code>
+            </add-function>
+            <add-function signature="NumberFormat(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::NumberFormat value;
+                if (!copyValueFromPython("QCP::NumberFormat", %1, value))
+                    return -1;
+                cptr = new ::QCP::NumberFormat(value);</inject-code>
+            </add-function>
+        </value-type>
+        <primitive-type name="Length" target-lang-api-name="PyObject">
+            <conversion-rule>
+                <native-to-target>return lengthToPython(%in);</native-to-target>
+                <target-to-native>
+                    <add-conversion type="PyObject" check="isPythonLength(%in)">%out = lengthFromPython(%in);</add-conversion>
+                </target-to-native>
+            </conversion-rule>
+        </primitive-type>
         <!-- The seven QCP::Position forms and the pixel offset: each is constructible from Python. Aggregates, so the
              constructors are added; copies are by value (a const reference would need a default-built local). -->
         <value-type name="Data" default-constructor="QCP::Data()">

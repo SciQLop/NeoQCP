@@ -1052,4 +1052,6 @@ bool applyAxisLists(Set set, PyObject *horizontal, PyObject *vertical)
 static_assert(QCPScale::kDefaultBase == 10.0 && QCPScale::kDefaultThreshold == 2.0
               && QCPScale::kDefaultLinearScale == 1.0);
 
+#include "glue-types.h"
+
 #endif

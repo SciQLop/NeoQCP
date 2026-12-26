@@ -25,6 +25,69 @@
 #include "polar/radialaxis.h"
 #include "vector2d.h"
 
+namespace QCP
+{
+QDebug operator<<(QDebug debug, const PixelLength& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "PixelLength(" << value.px << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const RatioLength& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "RatioLength(" << value.ratio << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const Degrees& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "Degrees(" << value.degrees << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const CellIndex& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "CellIndex(" << value.key << ", " << value.value << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const GridSize& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "GridSize(" << value.key << ", " << value.value << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const Extent& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "Extent(" << value.key << ", " << value.value << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const NumberFormat& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "NumberFormat(format='" << value.format << "', beautiful="
+                    << (value.beautiful ? "true" : "false")
+                    << ", multiplyCross=" << (value.multiplyCross ? "true" : "false") << ')';
+    return debug;
+}
+
+QDebug operator<<(QDebug debug, const Length& value)
+{
+    QDebugStateSaver saver(debug);
+    debug.nospace() << "Length(";
+    std::visit([&debug](const auto& inner) { debug << inner; }, value.value());
+    debug << ')';
+    return debug;
+}
+} // namespace QCP
+
 namespace
 {
 constexpr double kOffRange = 200.0; // QCPAxis draws a log-axis value of the wrong sign this far out

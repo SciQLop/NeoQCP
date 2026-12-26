@@ -258,6 +258,24 @@ A removal made there stays out of contract and is reported; the free is still de
 `replotTime()` returns how long the last one took, in milliseconds.
 {doc}`performance` explains what makes a replot cheap or expensive.
 
+## Value types
+
+Quantities with a unit are distinct types, so a bare number cannot pass for one by accident.
+
+| Type | What it is | C++ | Python |
+|---|---|---|---|
+| `PixelLength` | A length in pixels; `_px` builds one | `12_px`, `QCP::PixelLength{12}` | `QCP.PixelLength(12)`, or `12` |
+| `RatioLength` | A share of the axis rect | `QCP::RatioLength{0.1}` | `QCP.RatioLength(0.1)`, or `0.1` |
+| `Degrees` | An angle in degrees; `_deg` builds one | `45_deg`, `QCP::Degrees{45}` | `QCP.Degrees(45)`, or `45` |
+| `Length` | A width in axis units, pixels or a ratio | `0.8`, `12_px`, `QCP::RatioLength{0.1}` | `0.8`, `QCP.PixelLength(12)` or `QCP.RatioLength(0.1)` |
+| `CellIndex` | A cell's key and value index | `QCP::CellIndex{1, 2}` | `QCP.CellIndex(1, 2)` |
+| `GridSize` | A cell count along key and value | `QCP::GridSize{3, 4}` | `QCP.GridSize(3, 4)` |
+| `Extent` | A range along key and value | `QCP::Extent{{0, 1}, {2, 3}}` | `QCP.Extent(QCPRange(0, 1), QCPRange(2, 3))` |
+| `NumberFormat` | A number format letter and flags | `QCP::NumberFormat{'g', true, false}` | `QCP.NumberFormat(format="g")` |
+
+`Length` has no Python class: Python accepts a number, a `QCP.PixelLength` or a `QCP.RatioLength`, and gives
+back the same form. Types with one number accept a plain Python number too; in C++ construction is explicit.
+
 ## Data and pixel coordinates
 
 Each axis converts between its data coordinates and widget pixels:

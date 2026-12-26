@@ -20,6 +20,68 @@ def test_pixel_length_constructs_from_a_number():
     assert length == QCP.PixelLength(5)
     assert length != QCP.PixelLength(6)
     assert QCP.PixelLength().px == 0.0
+    assert float(length) == 5.0
+    assert repr(length) == "QCP.PixelLength(5)"
+
+
+def test_value_types_construct_and_compare():
+    degrees = QCP.Degrees(45)
+    assert degrees.degrees == 45.0
+    assert degrees == QCP.Degrees(45)
+    assert degrees != QCP.Degrees(90)
+    assert QCP.Degrees().degrees == 0.0
+    assert float(degrees) == 45.0
+    assert repr(degrees) == "QCP.Degrees(45)"
+    with pytest.raises(TypeError):
+        QCP.Degrees("45")
+
+    ratio = QCP.RatioLength(0.25)
+    assert ratio.ratio == 0.25
+    assert ratio == QCP.RatioLength(0.25)
+    assert ratio != QCP.RatioLength(0.5)
+
+    cell = QCP.CellIndex(1, 2)
+    assert (cell.key, cell.value) == (1, 2)
+    assert cell == QCP.CellIndex(1, 2)
+    assert cell != QCP.CellIndex(2, 1)
+    assert (QCP.CellIndex().key, QCP.CellIndex().value) == (0, 0)
+
+    grid = QCP.GridSize(3, 4)
+    assert (grid.key, grid.value) == (3, 4)
+    assert grid == QCP.GridSize(3, 4)
+    assert grid != QCP.GridSize(4, 3)
+
+    extent = QCP.Extent(QCPRange(0, 1), QCPRange(2, 3))
+    assert extent.key == QCPRange(0, 1)
+    assert extent.value == QCPRange(2, 3)
+    assert extent == QCP.Extent(QCPRange(0, 1), QCPRange(2, 3))
+    assert extent != QCP.Extent(QCPRange(0, 2), QCPRange(2, 3))
+
+    number_format = QCP.NumberFormat()
+    assert number_format.format == "g"
+    assert number_format.beautiful is True
+    assert number_format.multiplyCross is False
+    number_format.format = "f"
+    number_format.beautiful = False
+    number_format.multiplyCross = True
+    assert QCP.NumberFormat(format="f", beautiful=False, multiplyCross=True) == number_format
+
+
+def test_single_number_types_accept_numbers_and_refuse_wrong_types(qapp):
+    plot = QCustomPlot()
+    line = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    line.setPenWidth(3)
+    line.setPenWidth(QCP.PixelLength(3))
+    with pytest.raises(TypeError):
+        line.setPenWidth("3")
+
+    axis_rect = plot.axisRect()
+    axis_rect.setColorScaleGap(4)
+    assert axis_rect.colorScaleGap().px == 4.0
+    axis_rect.setColorScaleGap(QCP.PixelLength(4))
+    assert axis_rect.colorScaleGap() == QCP.PixelLength(4)
+    with pytest.raises(TypeError):
+        axis_rect.setColorScaleGap(object())
 
 
 def test_text_style_keywords_and_defaults():
