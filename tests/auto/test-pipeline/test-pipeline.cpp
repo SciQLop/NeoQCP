@@ -5825,7 +5825,7 @@ int columnsDrawn(const QCPDrawList& recorded, const QCPAxis& keyAxis)
 }
 }
 
-void TestPipeline::aPanDrawsTheNewPartOnceItSettles_data()
+void TestPipeline::aPanShowsTheNewPartAtOnce_data()
 {
     QTest::addColumn<QCPScale>("scale");
     QTest::addColumn<QCPRange>("data"); // the rows are even in the shown space
@@ -5849,7 +5849,7 @@ void TestPipeline::aPanDrawsTheNewPartOnceItSettles_data()
     }
 }
 
-void TestPipeline::aPanDrawsTheNewPartOnceItSettles()
+void TestPipeline::aPanShowsTheNewPartAtOnce()
 {
     QFETCH(QCPScale, scale);
     QFETCH(QCPRange, data);
@@ -5887,10 +5887,12 @@ void TestPipeline::aPanDrawsTheNewPartOnceItSettles()
         mPlot->xAxis->setRange(after);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(graph->mCore.recordingCount(), recordings); // the pan itself moves what is there
+    QVERIFY2(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10,
+             "the part that came into view is blank");
 
-    QTRY_VERIFY2_WITH_TIMEOUT(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10,
-                              "the part that came into view stays blank", 1500);
-    QCOMPARE(graph->mCore.recordingCount(), recordings + 1);
+    // The next pan starts from lines made around this view.
+    QTRY_COMPARE_WITH_TIMEOUT(graph->mCore.recordingCount(), recordings + 1, 1500);
+    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
 }
 
 QCPGraph* TestPipeline::drawnMillionRows(const QCPScale& scale, const QCPRange& data, const QCPRange& view)

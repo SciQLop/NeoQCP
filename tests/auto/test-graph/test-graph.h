@@ -323,6 +323,8 @@ private slots:
 
     // Recorded lines and markers
     void panningABigGraphDoesNotRecord();
+    void aPanMovesTheLinesItHas_data();
+    void aPanMovesTheLinesItHas();
     void panPastTheWindowRecordsFreshLines();
     void theSettleAfterAPanRecordsAgain();
     void logKeyAxisLinesMatchTheData();

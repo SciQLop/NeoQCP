@@ -1101,7 +1101,7 @@ QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
     if (!drawsBins())
         return { mDataSource };
     if (mL2Result)
-        return { mL2Result, mL2HasOrigin, mL2HasRowsInView };
+        return { mL2Result, mL2HasOrigin };
     return { mL1Cache ? mDataSource : nullptr };
 }
 
@@ -1115,7 +1115,7 @@ QCPGraph::DrawnRows QCPGraph::exportedRows() const
     if (mExport.view != view)
     {
         const auto summary = summaryForExport();
-        mExport.bins = summary ? binsOf(*summary, view) : DrawnRows();
+        mExport.bins = summary ? binsOf(*summary, view, qcp::algo::BinnedKeys::View) : DrawnRows();
         mExport.view = view;
     }
     return mExport.bins.source ? mExport.bins : DrawnRows { mDataSource };
@@ -1335,13 +1335,13 @@ bool QCPGraph::binsFitTheView() const
 }
 
 QCPGraph::DrawnRows QCPGraph::binsOf(const qcp::algo::RowSummary& summary,
-                                     const ViewportParams& view) const
+                                     const ViewportParams& view, qcp::algo::BinnedKeys keys) const
 {
-    const auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource);
+    const auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource, keys);
     if (!bins)
         return {};
     bins->setGapThreshold(mGapThreshold);
-    return { bins, summary.hasRowNumbers, bins->hasRowsInView() };
+    return { bins, summary.hasRowNumbers };
 }
 
 void QCPGraph::fitBinsToTheView() const
@@ -1349,9 +1349,8 @@ void QCPGraph::fitBinsToTheView() const
     if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
         return;
     mBinnedView = viewToBin();
-    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView);
+    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView, qcp::algo::BinnedKeys::LineCache);
     mL2HasOrigin = bins.source && bins.numbered;
-    mL2HasRowsInView = bins.source && bins.someInView;
     mL2Result = bins.source;
 }
 
@@ -2546,15 +2545,10 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (!ds)
         return;
 
-    // The bins cover the view, not the key window: a view without rows says nothing about the window
-    // around it, so its recording is remade on the next frame (it costs nothing).
-    if (ds->empty() || !rows.someInView)
-        context.noteTransformDependency();
-    if (ds->empty())
-        return;
-
     // An empty window is unbounded, not the range [0, 0]: the whole source is drawn.
     const QCPKeyWindow window = context.keyWindow();
+    if (ds->empty())
+        return;
     const bool unbounded = !(window.keys.size() > 0.0);
 
     const qsizetype begin = unbounded ? 0 : ds->findBegin(window.keys.lower);

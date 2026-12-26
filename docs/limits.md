@@ -160,7 +160,6 @@ See {doc}`performance`.
 
 - **A user system has no culling and no thinning.**
   Every point is mapped on every repaint, and every click scans every recorded shape.
-- **A big graph shows blank edges during a pan**, until the redraw 150 ms after the pan stops.
 - **Zooming a million-point graph costs about 0.7 ms**, a little over the target.
 - **A layer takes at most 8 painter slices per frame.**
   A slice is opened where painter-only content follows GPU content, and each one is an image of the output.

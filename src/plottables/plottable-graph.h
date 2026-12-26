@@ -414,7 +414,6 @@ protected:
     {
         std::shared_ptr<QCPDataSource> source; //!< null when there is nothing to draw yet
         bool numbered = true; //!< it knows the row of each of its values
-        bool someInView = true; //!< else bins of the rows around the view at most
     };
     //! What exports draw from, kept for the next one until the rows or mL1Cache change.
     struct ExportedRows
@@ -444,7 +443,6 @@ protected:
     // another one needs a new closure and a new summary.
     QCPScale mL1GapSpace;
     mutable bool mL2HasOrigin = false;
-    mutable bool mL2HasRowsInView = false; // else mL2Result holds the rows around the view at most
     // The lines this object draws from changed: bump the revision, paint the layer again.
     void linesChanged();
     // The shared line base's hooks: every drawing change also drops the cached lines.
@@ -612,7 +610,8 @@ protected:
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryOfTheShownRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryForExport() const;
     //! Without a source when the view holds so few rows that they are drawn themselves.
-    [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const;
+    [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view,
+                                   qcp::algo::BinnedKeys keys) const;
     void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary);
     //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
     [[nodiscard]] ViewportParams viewToBin() const;

@@ -13,6 +13,7 @@
 #include "misuse.h"
 #include "qcustomplot.h"
 #include <painting/draw-commands.h>
+#include <painting/line-extruder.h>
 #include <concepts>
 #include <type_traits>
 #include <utility>
@@ -3371,7 +3372,6 @@ void TestGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
         const auto bins = mg->mL2Result;
         const auto view = mg->mBinnedView;
         const bool hasOrigin = mg->mL2HasOrigin;
-        const bool hasRowsInView = mg->mL2HasRowsInView;
         const bool rawRows = mg->mRawRowsOnScreen;
         QCOMPARE(rawRows, shownTo == 100);
         for (const QSize& size : { QSize(3000, 300), QSize(150, 100) })
@@ -3380,7 +3380,6 @@ void TestGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
             QCOMPARE(mg->mL2Result, bins);
             QVERIFY(mg->mBinnedView == view);
             QCOMPARE(mg->mL2HasOrigin, hasOrigin);
-            QCOMPARE(mg->mL2HasRowsInView, hasRowsInView);
             QCOMPARE(mg->mRawRowsOnScreen, rawRows);
         }
     }
@@ -5249,7 +5248,7 @@ void TestGraph::committedDataIsDrawnOnScreen()
 }
 
 namespace {
-//! Dense enough that the view is drawn from a resampled (L2) source covering only the view.
+//! Dense enough that the view is drawn from bins.
 QCPGraph* denseGraphDrawn(QCustomPlot* plot)
 {
     auto* mg = plot->add<QCPGraph>().get();
@@ -5374,7 +5373,7 @@ void TestGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
     QVERIFY2(found, "the fill does not step at the geometric mean of 1 and 10");
 }
 
-// A view with no data records no line in it; a zoom or pan back onto the data must not replay it.
+// A view beside the data shows no line; a pan back onto the data must.
 void TestGraph::anEmptyViewDoesNotOutliveAZoomOut()
 {
     if (!showWithRhi(mPlot))
@@ -5383,12 +5382,21 @@ void TestGraph::anEmptyViewDoesNotOutliveAZoomOut()
     // Just past the last row: the window around the view holds rows, the view itself none.
     mPlot->xAxis->setRange(400'010, 500'010);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(mg->mL2Result && !mg->mL2HasRowsInView); // the last row, beside the view, at most
-    const int empty = mg->mCore.recordingCount();
+    QVERIFY(mg->mL2Result);
+    const auto drawnInView = [&]
+    {
+        int points = 0;
+        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+            if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+                points += int(std::ranges::count_if(*line->points, [&](const QPointF& point)
+                                                    { return mPlot->xAxis->range().contains(point.x()); }));
+        return points;
+    };
+    QCOMPARE(drawnInView(), 0);
 
     mPlot->xAxis->setRange(300'010, 400'010); // a pan back onto the data
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY2(mg->mCore.recordingCount() > empty, "the empty recording was replayed over the data");
+    QVERIFY2(drawnInView() > mPlot->axisRect()->rect().width(), "the empty view was replayed over the data");
 }
 
 // A zoom re-records on its own frame; the settle that follows a pan must not record it again.
@@ -5411,10 +5419,10 @@ void TestGraph::panIsRedrawnFreshAfterTheDebounce()
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
     auto* mg = denseGraphDrawn(mPlot);
-    QVERIFY(mg->mL2Result); // the recording covers only the view
+    QVERIFY(mg->mL2Result);
     const int recordings = mg->mCore.recordingCount();
     mPlot->xAxis->setRange(25'000, 125'000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh); // pan frame: translated, edge uncovered
+    mPlot->replot(QCustomPlot::rpImmediateRefresh); // pan frame: translated
     QTRY_VERIFY2_WITH_TIMEOUT(mg->mCore.recordingCount() > recordings,
                               "the panned view was never drawn fresh", 2000);
 }
@@ -7018,6 +7026,37 @@ void TestGraph::panningABigGraphDoesNotRecord()
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
     QCOMPARE(mg->mCore.recordingCount(), recordings);
+}
+
+void TestGraph::aPanMovesTheLinesItHas_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QCPRange>("before");
+    QTest::addColumn<QCPRange>("after");
+    QTest::newRow("linear") << QCPScale() << QCPRange(100'000, 200'000) << QCPRange(150'000, 250'000);
+    QTest::newRow("log") << QCPScale::log() << QCPRange(1e4, 1e5) << QCPRange(3e4, 3e5);
+}
+
+void TestGraph::aPanMovesTheLinesItHas()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(QCPRange, before);
+    QFETCH(QCPRange, after);
+    if (!showWithRhi(mPlot))
+        QSKIP("no QRhi available in this environment");
+    auto* graph = denseGraphDrawn(mPlot);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(before);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(settles(graph));
+    const int recordings = graph->mCore.recordingCount();
+    const quint64 built = QCPLineExtruder::extruderCallCount();
+
+    mPlot->xAxis->setRange(after);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCOMPARE(graph->mCore.recordingCount(), recordings);
+    QCOMPARE(QCPLineExtruder::extruderCallCount(), built);
 }
 
 // A pan past the window leaves rows the recording was not made over: it must be remade, and the

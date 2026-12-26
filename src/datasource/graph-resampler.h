@@ -80,14 +80,15 @@ inline MultiColumnBinResult orderColumnsByTrend(MultiColumnBinResult bins)
 class KeyBinning
 {
 public:
-    KeyBinning(const QCPRange& range, int numBins, const QCPScale& scale)
+    //! \a numBins over \a range, and as many more over each of the \a rangesAround on either side.
+    KeyBinning(const QCPRange& range, int numBins, const QCPScale& scale, int rangesAround = 0)
         : mScale(scale)
         , mLinear(scale.isLinear())
         , mSign(scale.isLog() && range.upper < 0 ? -1.0 : 1.0)
-        , mBins(numBins)
-        , mLo(position(range.lower))
-        , mWidth((position(range.upper) - mLo) / numBins)
+        , mBins(numBins * (1 + 2 * rangesAround))
+        , mWidth((position(range.upper) - position(range.lower)) / numBins)
         , mInvWidth(1.0 / mWidth)
+        , mLo(position(range.lower) - rangesAround * numBins * mWidth)
     {}
 
     //! Width of a bin in the shown space, not positive or NaN when the axis cannot show the range.
@@ -133,9 +134,9 @@ private:
     bool mLinear;
     double mSign;
     int mBins;
-    double mLo;
     double mWidth;
     double mInvWidth;
+    double mLo;
 };
 
 constexpr int kResampleThreshold = 100'000;
@@ -167,6 +168,9 @@ private:
     int mCount = 0;
     bool mNaN = false;
 };
+
+// What the bins of a view are made for: that view only, or the pans around it that a line cache serves too.
+enum class BinnedKeys { View, LineCache };
 
 // The keys a graph's line cache covers: one view width on each side, so a GPU-translated pan
 // does not expose uncovered edges before the lines are rebuilt. On a log axis a width is a
