@@ -664,8 +664,7 @@ bool QCPDrawnCore::frameTransformMatches(const QCPDrawnView& view, const QCPDraw
 
 namespace
 {
-// A window promises its range and scale: a pan inside it is a translation.
-bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+bool zoomedSince(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
 {
     if (!window)
         return false;
@@ -674,7 +673,15 @@ bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& windo
     const double pixelsPerScale = qcpKeyPixelsPerScaleUnit(axis);
     if (!(pixelsPerScale > 0.0) || !(window->pixelsPerScale > 0.0))
         return true;
-    if (qAbs(pixelsPerScale / window->pixelsPerScale - 1.0) > 1e-9)
+    return qAbs(pixelsPerScale / window->pixelsPerScale - 1.0) > 1e-9;
+}
+
+// A window promises its range and scale: a pan inside it is a translation.
+bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+{
+    if (!window)
+        return false;
+    if (zoomedSince(axis, window))
         return true;
     const QCPRange shown = axis->range();
     return shown.lower < window->keys.lower || shown.upper > window->keys.upper;
@@ -897,6 +904,8 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
                                                        : QRectF(view.clip).translated(0, -1);
     QCPDrawContext context(view.keyAxis, view.valueAxis, view.area, view.theme, view.exporting,
                            clip, view.system);
+    context.mKeysZoom = zoomedSince(view.keyAxis, mState->recording.keyWindow);
+    context.mValuesZoom = zoomedSince(view.valueAxis, mState->recording.valueWindow);
     const InsideDraw drawing(mInsideDraw);
     object.draw(context);
     QCPDrawList recording = context.takeDrawList();

@@ -172,6 +172,12 @@ private:
 // What the bins of a view are made for: that view only, or the pans around it that a line cache serves too.
 enum class BinnedKeys { View, LineCache };
 
+//! A recording that covers \a view alone will not serve a pan.
+inline BinnedKeys keysToBin(const QCPRange& window, const QCPRange& view)
+{
+    return window == view ? BinnedKeys::View : BinnedKeys::LineCache;
+}
+
 // The keys a graph's line cache covers: one view width on each side, so a GPU-translated pan
 // does not expose uncovered edges before the lines are rebuilt. On a log axis a width is a
 // ratio, so [1, 10] covers [0.1, 100], and [-10, -1] covers [-100, -0.1]. It ends where the

@@ -178,7 +178,8 @@ public:
       The key range this recording stays valid for, and the scale it was recorded at.
 
       \a keys is the view's key range widened by one view width on each side, the window the
-      resampler's line cache already uses. A recording that keeps its geometry in data space stays
+      resampler's line cache already uses. While the user zooms it is the view's own: a recording
+      that the next frame makes again does not pay for a pan. A recording that keeps its geometry in data space stays
       valid, and is translated rather than remade, while the view pans inside that window; it is
       remade once the view leaves the window or \a pixelsPerKey changes (a zoom or a resize).
       Reading this does not count as reading the transform: the recording still moves with the
@@ -345,4 +346,8 @@ private:
     QRectF mViewport;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
+    //! The scale changed since the recording before: the next frame may well change it again, so the
+    //! windows are the view alone.
+    bool mKeysZoom = false;
+    bool mValuesZoom = false;
 };

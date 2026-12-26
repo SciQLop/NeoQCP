@@ -602,11 +602,11 @@ const QCPTheme& QCPDrawContext::theme() const
 
 namespace
 {
-QCPKeyWindow windowAround(const QCPAxis& axis)
+QCPKeyWindow windowOf(const QCPAxis& axis, bool zooms)
 {
     const QCPScale& scale = axis.scale();
-    return { qcp::algo::lineCacheKeyRange(axis.range(), scale), qcpKeyPixelsPerUnit(&axis), scale,
-             qcpKeyPixelsPerScaleUnit(&axis) };
+    return { zooms ? axis.range() : qcp::algo::lineCacheKeyRange(axis.range(), scale),
+             qcpKeyPixelsPerUnit(&axis), scale, qcpKeyPixelsPerScaleUnit(&axis) };
 }
 }
 
@@ -624,7 +624,7 @@ QCPKeyWindow QCPDrawContext::keyWindow() const
     }
     if (!mKeyAxis)
         return { };
-    const QCPKeyWindow window = windowAround(*mKeyAxis);
+    const QCPKeyWindow window = windowOf(*mKeyAxis, mKeysZoom);
     mList->keyWindow = window;
     return window;
 }
@@ -633,7 +633,7 @@ QCPRange QCPDrawContext::valueWindow() const
 {
     if (!mValueAxis || (mSystem && mSystem->kind() != QCPTransform::Kind::Cartesian))
         return { };
-    mList->valueWindow = windowAround(*mValueAxis);
+    mList->valueWindow = windowOf(*mValueAxis, mValuesZoom);
     return mList->valueWindow->keys;
 }
 

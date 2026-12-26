@@ -3093,12 +3093,12 @@ void TestPipeline::multiGraphL2RebuildDeferredToDraw()
 
     // Change viewport — L2 should NOT be rebuilt yet
     mPlot->xAxis->setRange(0, N / 2);
-    QVERIFY(!g->binsFitTheView());
+    QVERIFY(!g->binsFitTheView(qcp::algo::BinnedKeys::View));
     QCOMPARE(g->mL2Result, oldL2); // still the old L2
 
     // Now replot — draw() should rebuild L2
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(g->binsFitTheView());
+    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
     QVERIFY(g->mL2Result);
     QVERIFY(g->mL2Result != oldL2); // rebuilt with new viewport
 }
@@ -3131,12 +3131,12 @@ void TestPipeline::multiGraphL2CoalescesMultipleViewportChanges()
     }
 
     // L2 should still be the old one — not yet rebuilt
-    QVERIFY(!g->binsFitTheView());
+    QVERIFY(!g->binsFitTheView(qcp::algo::BinnedKeys::View));
     QCOMPARE(g->mL2Result, oldL2);
 
     // Single replot rebuilds L2 once with the final viewport
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(g->binsFitTheView());
+    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
     QVERIFY(g->mL2Result != oldL2);
 }
 
@@ -3165,7 +3165,7 @@ void TestPipeline::multiGraphL2DirtyAfterL1Ready()
     // After L1 delivery: L1 cache exists, and the queued replot should have built L2
     QVERIFY(g->mL1Cache);
     QVERIFY(g->mL2Result);
-    QVERIFY(g->binsFitTheView());
+    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
 }
 
 // --- Histogram binner tests ---

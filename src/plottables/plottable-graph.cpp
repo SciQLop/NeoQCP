@@ -1070,7 +1070,7 @@ QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::drawnDataSource() cons
 {
     return QCPDataSourceOps<QCPGraph, const QCPDataSource>(
         const_cast<QCPGraph*>(this),
-        [](const QCPGraph& graph) -> const QCPDataSource* { return graph.drawnSource(false).get(); });
+        [](const QCPGraph& graph) -> const QCPDataSource* { return graph.drawnSource(false, qcp::algo::BinnedKeys::View).get(); });
 }
 
 QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::editedDataSource() const
@@ -1081,23 +1081,23 @@ QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::editedDataSource() con
         });
 }
 
-std::shared_ptr<const QCPDataSource> QCPGraph::drawnSource(bool exporting) const
+std::shared_ptr<const QCPDataSource> QCPGraph::drawnSource(bool exporting, qcp::algo::BinnedKeys keys) const
 {
     if (drawsInDataSpace())
         return mDataSource;
-    const DrawnRows rows = drawnRows(exporting);
+    const DrawnRows rows = drawnRows(exporting, keys);
     return rows.source ? rows.source : mDataSource;
 }
 
 // Bins without a summary hold the rows from before an insert or a removal elsewhere than at the
 // front: the screen keeps them until the job lands. With neither, the frame a screen would record
 // does not exist yet.
-QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
+QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting, qcp::algo::BinnedKeys keys) const
 {
     if (exporting)
         return drawsBins() ? exportedRows() : DrawnRows { mDataSource };
     if (drawsBins())
-        fitBinsToTheView();
+        fitBinsToTheView(keys);
     mRawRowsOnScreen = !drawsBins() || (mL1Cache && !mL2Result);
     if (!drawsBins())
         return { mDataSource };
@@ -1330,9 +1330,9 @@ ViewportParams QCPGraph::viewToBin() const
     return view;
 }
 
-bool QCPGraph::binsFitTheView() const
+bool QCPGraph::binsFitTheView(qcp::algo::BinnedKeys keys) const
 {
-    return mBinnedView == viewToBin();
+    return mBinnedView == viewToBin() && (keys == mBinnedKeys || keys == qcp::algo::BinnedKeys::View);
 }
 
 QCPGraph::DrawnRows QCPGraph::binsOf(const qcp::algo::RowSummary& summary,
@@ -1345,12 +1345,13 @@ QCPGraph::DrawnRows QCPGraph::binsOf(const qcp::algo::RowSummary& summary,
     return { bins, summary.hasRowNumbers };
 }
 
-void QCPGraph::fitBinsToTheView() const
+void QCPGraph::fitBinsToTheView(qcp::algo::BinnedKeys keys) const
 {
-    if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
+    if (!mL1Cache || !keyAxisRaw() || binsFitTheView(keys))
         return;
     mBinnedView = viewToBin();
-    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView, qcp::algo::BinnedKeys::LineCache);
+    mBinnedKeys = keys;
+    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView, keys);
     mL2HasOrigin = bins.source && bins.numbered;
     mL2Result = bins.source;
 }
@@ -2539,16 +2540,13 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (keyAxisRaw()->range().size() <= 0)
         return;
 
-    // The bins are made here for this frame, and the revision does not move, since the recording
-    // being made right now is made from them.
-    const DrawnRows rows = drawnRows(context.exporting());
-    const auto& ds = rows.source;
-    if (!ds)
-        return;
-
     // An empty window is unbounded, not the range [0, 0]: the whole source is drawn.
     const QCPKeyWindow window = context.keyWindow();
-    if (ds->empty())
+    // The bins are made here for this frame, and the revision does not move, since the recording
+    // being made right now is made from them.
+    const DrawnRows rows = drawnRows(context.exporting(), qcp::algo::keysToBin(window.keys, keyAxisRaw()->range()));
+    const auto& ds = rows.source;
+    if (!ds || ds->empty())
         return;
     const bool unbounded = !(window.keys.size() > 0.0);
 

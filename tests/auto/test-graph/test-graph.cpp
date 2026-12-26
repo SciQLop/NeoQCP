@@ -2715,7 +2715,7 @@ void TestGraph::anExportShowsTheChangedValuesAtOnce()
     QVERIFY(mg);
     const auto highest = [&]
     {
-        const auto rows = mg->drawnSource(true);
+        const auto rows = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
         bool found = false;
         return rows->valueRange(0, found).upper;
     };
@@ -2832,7 +2832,7 @@ void TestGraph::anExportUsesTheSummaryOfNewerRows()
     if (staged)
         QVERIFY(mg->commitPendingData());
     QCOMPARE(staleness(mg), QString());
-    const auto exported = mg->drawnSource(true);
+    const auto exported = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
     QVERIFY(exported);
     QVERIFY(!mg->mExport.summary);
 }
@@ -3405,13 +3405,13 @@ void TestGraph::anExportMakesItsBinsOnce()
         insertRow(mg);
     QCOMPARE(mg->summaryIsComplete(), !waitsForAJob);
 
-    auto bins = mg->drawnSource(true);
+    auto bins = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
     QVERIFY(bins->size() < kResampledRows / 10);
-    QCOMPARE(mg->drawnSource(true), bins);
+    QCOMPARE(mg->drawnSource(true, qcp::algo::BinnedKeys::View), bins);
 
     const auto areNew = [&]
     {
-        const auto before = std::exchange(bins, mg->drawnSource(true));
+        const auto before = std::exchange(bins, mg->drawnSource(true, qcp::algo::BinnedKeys::View));
         return bins != before && bins->size() < kResampledRows / 10;
     };
     mPlot->xAxis->setRange(0, 3 * kResampledRows);
@@ -3425,7 +3425,7 @@ void TestGraph::anExportMakesItsBinsOnce()
     mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0));
     QVERIFY(areNew());
     mg->setGapThreshold(7);
-    QCOMPARE(mg->drawnSource(true)->gapThreshold(), 7.0);
+    QCOMPARE(mg->drawnSource(true, qcp::algo::BinnedKeys::View)->gapThreshold(), 7.0);
 }
 
 void TestGraph::rawRowsThatLeftAreNotDrawnAgain_data()
@@ -7068,6 +7068,31 @@ void TestGraph::aPanMovesTheLinesItHas()
     const QRect cameIntoView = inPixelsOf(rect.adjusted(rect.width() * 9 / 10, 0, -2, 0));
     QVERIFY2(draws(frame, cameIntoView, isRed), "the lines end before the edge");
     QVERIFY2(draws(frame, cameIntoView, isBlue), "the markers end before the edge");
+}
+
+// Each frame of a zoom is made for itself. The first pan after it, or the pause, makes the lines beside the view.
+void TestGraph::aZoomPreparesOnlyTheView()
+{
+    auto* graph = denseGraphDrawn(mPlot);
+    const auto recordedKeys = [&] { return graph->mCore.recordedList().keyWindow->keys; };
+    const auto binnedKeys = [&]
+    { return QCPRange(graph->mL2Result->keyAt(0), graph->mL2Result->keyAt(graph->mL2Result->size() - 1)); };
+
+    mPlot->xAxis->setRange(200'000, 250'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(recordedKeys(), QCPRange(200'000, 250'000));
+    QVERIFY2(binnedKeys().size() < 51'000, "the zoom binned rows it does not show");
+
+    mPlot->xAxis->setRange(210'000, 260'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(recordedKeys(), QCPRange(160'000, 310'000));
+    QVERIFY2(binnedKeys().size() > 149'000, "the pan has no lines beside the view");
+
+    mPlot->xAxis->setRange(200'000, 225'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(recordedKeys(), QCPRange(200'000, 225'000));
+    QTRY_COMPARE_WITH_TIMEOUT((mPlot->replot(QCustomPlot::rpImmediateRefresh), recordedKeys()),
+                              QCPRange(175'000, 250'000), 5000);
 }
 
 // A pan past the window leaves rows the recording was not made over: it must be remade, and the
