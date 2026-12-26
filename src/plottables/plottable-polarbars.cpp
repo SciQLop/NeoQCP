@@ -266,7 +266,30 @@ void QCPPolarBars::draw(QCPDrawContext& context) const
         const QBrush brush
             = selectedRow && mSelectionDecorator ? mSelectionDecorator->brush() : mBrush;
         context.setDataIndex(i);
-        context.polygon(polygon, pen, brush);
+        const bool fullRing = std::abs(rows[i].width) >= span;
+        if (!fullRing)
+        {
+            context.polygon(polygon, pen, brush);
+            continue;
+        }
+        context.polygon(polygon, QPen(Qt::NoPen), brush);
+        if (pen.style() == Qt::NoPen)
+            continue;
+        const double outer = std::max(rows[i].base, rows[i].radius);
+        const double inner = std::min(rows[i].base, rows[i].radius);
+        const double sweepDegrees = 360.0;
+        const int steps = std::max(1, int(std::ceil(sweepDegrees / kArcStepDegrees - 1e-9)));
+        const auto ringPoints = [&](double radius)
+        {
+            auto points = std::make_shared<std::vector<QPointF>>();
+            points->reserve(static_cast<std::size_t>(steps) + 2);
+            for (int k = 0; k <= steps; ++k)
+                points->emplace_back(lower + span * double(k) / double(steps), radius);
+            points->push_back(points->front());
+            return points;
+        };
+        context.polyline(ringPoints(outer), pen);
+        context.polyline(ringPoints(inner), pen);
     }
     context.setDataIndex(-1);
 }

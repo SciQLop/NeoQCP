@@ -416,7 +416,7 @@ angular width.
 - `area->bar(angles, radii, { .width = 0.3, .base = 0 })` makes one bar per angle and radius; the width is in angular axis units.
 - Rows hold `(angle, radius, width, base)`; `setData()` and `addData()` take the four columns or `QCPPolarBarsData` rows.
 - The arcs are polygons in data coordinates with a point at least every two degrees, so a pan or a rotation keeps the recording.
-- A width covering the whole turn draws a ring; a radius below the base draws inward, and a bar outside the radial range is clipped at the disc.
+- A width covering the whole turn draws a ring outlined by its two circles with no radial seam; a radius below the base draws inward, and a bar outside the radial range is clipped at the disc.
 - Clicks and rectangle selections pick the row whose wedge is hit.
 
 Reference: <a href="api/classQCPPolarBars.html">QCPPolarBars</a>.

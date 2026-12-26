@@ -29,6 +29,7 @@ private slots:
     void mismatchedDataIsRefusedAndChangesNothing();
     void mismatchedShortcutIsRefused();
     void invalidOptionsAreRefused();
+    void ringOutlineDrawsNoSeam();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -332,3 +332,33 @@ void TestPolarBars::invalidOptionsAreRefused()
     QVERIFY(!bars);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
+
+void TestPolarBars::ringOutlineDrawsNoSeam()
+{
+    const auto bars = mArea->bar(std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+                                 { .width = 360.0, .base = 0.4, .pen = QPen(Qt::red, 4),
+                                   .brush = QColor(Qt::white) });
+    QVERIFY(bars);
+    mBars = bars.get();
+    mPlot->replot();
+    const auto isRed = [](const QColor& colour)
+    { return colour.red() > 170 && colour.green() < 100 && colour.blue() < 100; };
+    for (double angle : { 0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0 })
+        for (double radius : { 0.55, 0.7, 0.85 })
+        {
+            const QPointF point = mArea->angularAxis()->coordToPixel(angle, radius);
+            const QColor pixel = pixelAt(*mPlot, point);
+            QVERIFY2(!isRed(pixel),
+                     qPrintable(QStringLiteral("pen seam pixel at angle %1 radius %2: %3")
+                                    .arg(angle)
+                                    .arg(radius)
+                                    .arg(pixel.name())));
+        }
+    bool sawOutline = false;
+    const QPointF outer = mArea->angularAxis()->coordToPixel(90.0, 1.0);
+    for (int dx = -2; dx <= 2 && !sawOutline; ++dx)
+        for (int dy = -2; dy <= 2 && !sawOutline; ++dy)
+            if (isRed(pixelAt(*mPlot, outer + QPointF(dx, dy))))
+                sawOutline = true;
+    QVERIFY(sawOutline);
+}
