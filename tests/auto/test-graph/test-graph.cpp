@@ -8763,7 +8763,7 @@ void TestGraph::theMarkersLeftOutStayTheSameInAPan()
     std::iota(rows.begin(), rows.end(), 0.0);
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(rows, rows);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
     graph->setScatterSkip(6);
     for (const double lower : { 200.0, 500.0, 503.0 })
     {
