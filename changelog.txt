@@ -54,9 +54,12 @@ width, with arcs recorded as data-space polygons every two degrees, rings for a 
 clicks and rectangle selections by row; polar area bar() makes one in a call.
 
 Vector fields. QCPVectorField draws arrows (u, v) at (x, y) with one pixel scale for both
-components, a tail, middle or tip pivot, optional colour by length through the rect's colour scale,
-a key arrow as the legend row, dots for zero vectors and nothing for NaN components; rect->quiver()
-makes one in a call.
+components along the key and value axes, a tail, middle or tip pivot, optional colour by length
+through the rect's colour scale, a key arrow drawn at the plot scale as the legend icon and row,
+dots for zero vectors and nothing for NaN components; different units on the two axes, reversed
+axes and a vertical key axis keep their directions. With no scale given, the longest arrow is
+sqrt(area of the points' pixel box / number of points), taken from all rows so it stays put across
+a pan; rect->quiver() makes one in a call.
 
 Violins. QCPViolin draws one Gaussian kernel density per key as a mirrored body, with Scott's rule
 or a fixed bandwidth, 128 density points, and optional median and quartile marks; rows hold the

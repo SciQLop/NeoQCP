@@ -436,7 +436,7 @@ void QCPPlottableLegendItem::draw(QCPPainter* painter)
     painter->setPen(QPen(getTextColor()));
     const QSize iconSize = legendIconSize();
 
-    QString displayName = mPlottable->name();
+    QString displayName = mPlottable->legendText();
     if (showBusy)
     {
         const QString prefix = mPlottable->effectiveBusyIndicatorSymbol();
@@ -487,7 +487,7 @@ QSize QCPPlottableLegendItem::minimumOuterSizeHint() const
     if (!mPlottable)
         return {};
 
-    QString displayName = mPlottable->name();
+    QString displayName = mPlottable->legendText();
     if (mPlottable->visuallyBusy())
     {
         const QString prefix = mPlottable->effectiveBusyIndicatorSymbol();

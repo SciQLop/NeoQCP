@@ -139,6 +139,7 @@ private:
     Q_DISABLE_COPY_MOVE(QCPLegendItem)
 
     friend class QCPLegend;
+    friend class QCPPlottable;
 };
 
 class QCP_LIB_DECL QCPPlottableLegendItem : public QCPLegendItem

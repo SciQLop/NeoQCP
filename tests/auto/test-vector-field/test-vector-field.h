@@ -16,8 +16,13 @@ private slots:
     void pivotsMoveTheArrow();
     void zeroVectorDrawsADotAndNanDrawsNothing();
     void defaultScaleFitsTheLongestArrowToThePointSpacing();
+    void defaultScaleUsesThePointBoxOnEachAxisScale();
+    void defaultScaleIsTheSameAcrossAPan();
+    void arrowsFollowVerticalAndReversedAxes();
     void colorsFollowTheLength();
     void keyArrowIsTheLegendRowAndIcon();
+    void keyArrowIconFollowsTheScale();
+    void arrowReachesIntoTheViewFromOutside();
     void clickSelectsTheArrowRow();
     void rectangleSelectsRowsInTheRect();
     void rangesCoverTheDrawableArrows();
@@ -31,6 +36,7 @@ private slots:
     void mismatchedDataIsRefusedAndChangesNothing();
     void mismatchedShortcutColumnsAreRefused();
     void invalidOptionsAreRefused();
+    void settersHavePropertiesAndNotify();
 
 private:
     QCustomPlot* mPlot = nullptr;

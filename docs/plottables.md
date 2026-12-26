@@ -499,11 +499,12 @@ Both components share one pixel scale, so the angle of an arrow on screen is the
 ![A rotating vector field of coloured arrows](images/plottables-quiver.png)
 
 - `rect->quiver(x, y, u, v, { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Middle })` takes one key, value, u and v per arrow.
-- With no `unitsPerPixel`, the longest arrow is as long as the mean distance between the points.
+- With no `unitsPerPixel`, the longest arrow is as long as the mean on-screen distance between the points, `sqrt(area of their box in pixels / number of points)`, each side using its own axis scale.
+- `u` follows the key axis and `v` the value axis on screen, including a vertical key axis and reversed axes.
 - `pivot` places the data point at the arrow's tail, middle or tip.
 - A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
 - `colorByLength = true` colours the arrows from their length through the rect's colour scale.
-- `setKeyArrow(length, text)` makes the key arrow the legend icon and names its row.
+- `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name.
 
 Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
 

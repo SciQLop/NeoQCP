@@ -28,8 +28,11 @@ rect->streamlines(x, y, u, v, { .density = 1.5 });   // u, v on the grid x × y
 ```
 
 - `QCPVectorField`: rows (key, value, u, v). An arrow is `v` units long per pixel, one scale for both directions, so its angle on
-  screen is the angle of (u, v). No scale given: the longest arrow is as long as the mean distance between the points. A key
-  arrow of a given length, `setKeyArrow(length, text)`, is the legend icon and row.
+  screen is the angle of (u, v), `u` along the key axis and `v` along the value axis whatever their orientation or reversal.
+  No scale given: the longest arrow is as long as the mean on-screen distance between the points,
+  `sqrt(area of their pixel box / number of points)`, each side using its own axis scale, from all rows so a pan keeps it.
+  A key arrow of a given length, `setKeyArrow(length, text)`, is drawn at the plot scale as the legend icon and its row shows
+  `text` without changing the plottable's name.
   A row sorts by its key; NaN in u or v draws nothing; a zero vector draws a dot.
 - `QCPStreamlines`: takes a field on a grid, the source of a colour map twice. Lines are integrated in the grid (RK4 with a fixed
   step of a fifth of a cell), start on a spacing grid and stop near another line. An arrow head in the middle of each. The cost depends on the

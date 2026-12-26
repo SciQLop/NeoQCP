@@ -5,10 +5,15 @@
 
 #include <painting/draw-commands.h>
 
+#include <painting/painter.h>
+
 #include <QCoreApplication>
+#include <QImage>
+#include <QSignalSpy>
 #include <cmath>
 #include <limits>
 #include <variant>
+#include <span>
 #include <vector>
 
 namespace
@@ -19,6 +24,36 @@ QCPHandle<QCPVectorField> fieldSample(QCPAxisRect* rect)
                         std::vector<double> { 1.0, 0.0 }, std::vector<double> { 0.0, 1.0 },
                         { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Tail,
                           .name = QStringLiteral("wind") });
+}
+
+std::vector<QCP::PixelOffset> lineDeltas(
+    std::span<const qcp::QCPDrawCommand> commands)
+{
+    std::vector<QCP::PixelOffset> deltas;
+    for (const qcp::QCPDrawCommand& command : commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&line->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&line->b);
+            if (a && b)
+                deltas.push_back(QCP::PixelOffset { b->offset.dx - a->offset.dx,
+                                                    b->offset.dy - a->offset.dy });
+        }
+    return deltas;
+}
+
+int paintedExtentX(const QImage& image)
+{
+    int left = image.width();
+    int right = -1;
+    for (int x = 0; x < image.width(); ++x)
+        for (int y = 0; y < image.height(); ++y)
+            if (qAlpha(image.pixel(x, y)) > 0)
+            {
+                left = std::min(left, x);
+                right = std::max(right, x);
+            }
+    return right < left ? 0 : right - left + 1;
 }
 } // namespace
 
@@ -138,6 +173,81 @@ void TestVectorField::defaultScaleFitsTheLongestArrowToThePointSpacing()
     QVERIFY(std::abs(longest - spacing) < 1e-6);
 }
 
+void TestVectorField::defaultScaleUsesThePointBoxOnEachAxisScale()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 0.0, 1.0, 0.0, 1.0 },
+                          std::vector<double> { 0.0, 0.0, 1.0, 1.0 },
+                          std::vector<double> { 2.0, 0.0, 0.0, 0.0 },
+                          std::vector<double> { 0.0, 0.0, 0.0, 0.0 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const double keyPixels = std::abs(mPlot->xAxis->coordToPixel(1.0)
+                                      - mPlot->xAxis->coordToPixel(0.0));
+    const double valuePixels = std::abs(mPlot->yAxis->coordToPixel(1.0)
+                                        - mPlot->yAxis->coordToPixel(0.0));
+    const double meanDistance = std::sqrt(keyPixels * valuePixels / 4.0);
+    QVERIFY(keyPixels != valuePixels);
+    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas.size(), std::size_t(1));
+    const double longest = std::hypot(deltas[0].dx, deltas[0].dy);
+    QVERIFY(std::abs(longest - meanDistance) < 1e-6);
+}
+
+void TestVectorField::defaultScaleIsTheSameAcrossAPan()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 0.0, 10.0 }, std::vector<double> { 0.0, 0.0 },
+                          std::vector<double> { 1.0, 1.0 }, std::vector<double> { 0.0, 0.0 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const int recorded = mField->mCore.recordingCount();
+    auto before = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(before.size(), std::size_t(1));
+    QVERIFY(before[0].dx > 0.0);
+    mPlot->xAxis->setRange(8.0, 12.0);
+    mPlot->replot();
+    QVERIFY(mField->mCore.recordingCount() > recorded);
+    const auto after = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(after.size(), std::size_t(1));
+    QCOMPARE(after[0].dx, before[0].dx);
+    QCOMPARE(after[0].dy, before[0].dy);
+}
+
+void TestVectorField::arrowsFollowVerticalAndReversedAxes()
+{
+    const QCPHandle<QCPVectorField> field = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0 }, std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+        std::vector<double> { 1.0 },
+        { .unitsPerPixel = 0.1, .keyAxis = QCPHandle<QCPAxis>(mPlot->yAxis),
+          .valueAxis = QCPHandle<QCPAxis>(mPlot->xAxis) });
+    QVERIFY(field);
+    mField = field.get();
+    const QCP::PixelOffset expectedNormal { 10.0, -10.0 };
+    mPlot->replot();
+    auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas.size(), std::size_t(1));
+    QCOMPARE(deltas[0].dx, expectedNormal.dx);
+    QCOMPARE(deltas[0].dy, expectedNormal.dy);
+    mPlot->yAxis->setRangeReversed(true);
+    mPlot->replot();
+    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas[0].dx, 10.0);
+    QCOMPARE(deltas[0].dy, 10.0);
+    mPlot->xAxis->setRangeReversed(true);
+    mPlot->replot();
+    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas[0].dx, -10.0);
+    QCOMPARE(deltas[0].dy, 10.0);
+    mPlot->yAxis->setRangeReversed(false);
+    mPlot->replot();
+    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas[0].dx, -10.0);
+    QCOMPARE(deltas[0].dy, -10.0);
+}
+
 void TestVectorField::colorsFollowTheLength()
 {
     const auto field = mPlot->axisRect()->quiver(
@@ -174,7 +284,8 @@ void TestVectorField::keyArrowIsTheLegendRowAndIcon()
     mField->setKeyArrow(5.0, QStringLiteral("5 m/s"));
     QCOMPARE(mField->keyArrowLength(), 5.0);
     QCOMPARE(mField->keyArrowText(), QStringLiteral("5 m/s"));
-    QCOMPARE(mField->name(), QStringLiteral("5 m/s"));
+    QCOMPARE(mField->name(), QStringLiteral("wind"));
+    QCOMPARE(mField->legendText(), QStringLiteral("5 m/s"));
     mPlot->legend->setVisible(true);
     mPlot->replot();
     bool row = false;
@@ -185,7 +296,51 @@ void TestVectorField::keyArrowIsTheLegendRowAndIcon()
             row = true;
     }
     QVERIFY(row);
+    const int rowWidth = mPlot->legend->outerRect().width();
+    mField->setKeyArrow(5.0, QStringLiteral("a much longer key arrow label"));
+    mPlot->replot();
+    QVERIFY(mPlot->legend->outerRect().width() > rowWidth);
     QVERIFY(mField->mCore.iconRecordedList().commands.size() > 0);
+}
+
+void TestVectorField::keyArrowIconFollowsTheScale()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mField->setKeyArrow(5.0, QStringLiteral("5 m/s"));
+    mPlot->legend->setVisible(true);
+    mPlot->replot();
+    const auto extent = [this]()
+    {
+        QImage image(200, 40, QImage::Format_ARGB32);
+        image.fill(Qt::transparent);
+        QCPPainter painter(&image);
+        for (const qcp::QCPDrawCommand& command : mField->mCore.iconRecordedList().commands)
+            if (const auto* paint = std::get_if<qcp::PainterCmd>(&command))
+                (*paint->callback)(painter, QCPTransform::fitted(QCPDataBox { 0.0, 1.0, 0.0, 1.0 },
+                                                                  QRectF(0, 0, 200, 40)));
+        painter.end();
+        return paintedExtentX(image);
+    };
+    const int wide = extent();
+    QVERIFY(wide >= 48 && wide <= 52);
+    mField->setUnitsPerPixel(0.2);
+    mPlot->replot();
+    const int narrow = extent();
+    QVERIFY(narrow >= 23 && narrow <= 27);
+}
+
+void TestVectorField::arrowReachesIntoTheViewFromOutside()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 2.05 }, std::vector<double> { 0.0 },
+                          std::vector<double> { -1.0 }, std::vector<double> { 0.0 },
+                          { .unitsPerPixel = 0.1 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    QCOMPARE(lineDeltas(mField->mCore.recordedList().commands).size(), std::size_t(1));
 }
 
 void TestVectorField::clickSelectsTheArrowRow()
@@ -371,4 +526,33 @@ void TestVectorField::invalidOptionsAreRefused()
         std::vector<double> { 0.0 }, { .unitsPerPixel = -1.0 });
     QVERIFY(!bad);
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+}
+
+void TestVectorField::settersHavePropertiesAndNotify()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    const QMetaObject* meta = mField->metaObject();
+    for (const char* name : { "pivot", "unitsPerPixel", "keyArrowLength", "keyArrowText" })
+    {
+        const int index = meta->indexOfProperty(name);
+        QVERIFY2(index >= 0, name);
+        QVERIFY(meta->property(index).hasNotifySignal());
+    }
+    QSignalSpy pivotSpy(mField, &QCPVectorField::pivotChanged);
+    QSignalSpy unitsSpy(mField, &QCPVectorField::unitsPerPixelChanged);
+    QSignalSpy arrowSpy(mField, &QCPVectorField::keyArrowChanged);
+    QVERIFY(mField->setProperty("pivot", QVariant::fromValue(QCPVectorField::Pivot::Tip)));
+    QVERIFY(mField->setProperty("keyArrowLength", 3.0));
+    QVERIFY(mField->setProperty("keyArrowText", QStringLiteral("3 m/s")));
+    mField->setUnitsPerPixel(0.2);
+    QCOMPARE(pivotSpy.count(), 1);
+    QCOMPARE(arrowSpy.count(), 2);
+    QCOMPARE(unitsSpy.count(), 1);
+    QCOMPARE(mField->property("pivot").value<QCPVectorField::Pivot>(),
+             QCPVectorField::Pivot::Tip);
+    QCOMPARE(mField->property("keyArrowLength").toDouble(), 3.0);
+    QCOMPARE(mField->property("keyArrowText").toString(), QStringLiteral("3 m/s"));
+    QCOMPARE(*mField->unitsPerPixel(), 0.2);
 }

@@ -31,11 +31,12 @@ def test_quiver_shortcut_takes_arrays(rect):
 
 
 def test_quiver_key_arrow(rect):
-    field = rect.quiver([0.0], [0.0], [1.0], [1.0])
+    field = rect.quiver([0.0], [0.0], [1.0], [1.0], name="wind")
     field.setKeyArrow(5.0, "5 m/s")
     assert field.keyArrowLength() == 5.0
     assert field.keyArrowText() == "5 m/s"
-    assert field.name() == "5 m/s"
+    assert field.name() == "wind"
+    assert field.legendText() == "5 m/s"
     assert field.unitsPerPixel() is None
 
 

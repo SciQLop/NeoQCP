@@ -7,9 +7,12 @@
 #include "../selection.h"
 #include "../signal-delivery.h"
 #include "../teardown.h"
+#include "plottable-draw-utils.h"
 
 #include <QBrush>
+#include <QPainter>
 #include <QPen>
+#include <QPolygonF>
 #include <algorithm>
 #include <cmath>
 #include <span>
@@ -63,6 +66,7 @@ void QCPVectorField::addData(double key, double value, double u, double v)
 
 void QCPVectorField::setUnitsPerPixel(std::optional<double> unitsPerPixel)
 {
+    const QCPEmissionScope scope;
     QCP_CHECK_OR_RETURN(!unitsPerPixel
                             || (std::isfinite(*unitsPerPixel) && *unitsPerPixel > 0.0),
                         "unitsPerPixel must be finite and positive");
@@ -70,14 +74,17 @@ void QCPVectorField::setUnitsPerPixel(std::optional<double> unitsPerPixel)
         return;
     mUnitsPerPixel = unitsPerPixel;
     update();
+    qcpEmit(this, mParentPlot, &QCPVectorField::unitsPerPixelChanged, mUnitsPerPixel);
 }
 
 void QCPVectorField::setPivot(Pivot pivot)
 {
+    const QCPEmissionScope scope;
     if (mPivot == pivot)
         return;
     mPivot = pivot;
     update();
+    qcpEmit(this, mParentPlot, &QCPVectorField::pivotChanged, mPivot);
 }
 
 void QCPVectorField::setColorByLength(bool enabled)
@@ -99,19 +106,74 @@ void QCPVectorField::setColorByLength(bool enabled)
 
 void QCPVectorField::setKeyArrow(double length, const QString& text)
 {
+    const QCPEmissionScope scope;
     QCP_CHECK_OR_RETURN(std::isfinite(length) && length >= 0.0,
                         "the key arrow length must be finite and not negative");
+    if (mKeyArrowLength == length && mKeyArrowText == text)
+        return;
     mKeyArrowLength = length;
     mKeyArrowText = text;
-    if (!text.isEmpty())
-        setName(text);
     update();
+    qcpEmit(this, mParentPlot, &QCPVectorField::keyArrowChanged);
 }
 
 void QCPVectorField::rowsChanged()
 {
+    mStatsDirty = true;
     if (mColorByLength)
         rescaleDataRange();
+}
+
+const QCPVectorField::AllRowsStats& QCPVectorField::allRowsStats() const
+{
+    if (!mStatsDirty)
+        return mStats;
+    mStats = AllRowsStats();
+    const Rows rows = currentRows();
+    for (const QCPVectorFieldData& row : rows)
+    {
+        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
+            || !std::isfinite(row.v))
+            continue;
+        if (!mStats.valid)
+        {
+            mStats.keyMin = mStats.keyMax = row.key;
+            mStats.valueMin = mStats.valueMax = row.value;
+            mStats.valid = true;
+        }
+        else
+        {
+            mStats.keyMin = std::min(mStats.keyMin, row.key);
+            mStats.keyMax = std::max(mStats.keyMax, row.key);
+            mStats.valueMin = std::min(mStats.valueMin, row.value);
+            mStats.valueMax = std::max(mStats.valueMax, row.value);
+        }
+        mStats.maxMagnitude = std::max(mStats.maxMagnitude, std::hypot(row.u, row.v));
+        ++mStats.count;
+    }
+    mStatsDirty = false;
+    return mStats;
+}
+
+double QCPVectorField::defaultScale(double keyPixels, double valuePixels) const
+{
+    const AllRowsStats& stats = allRowsStats();
+    if (!stats.valid || stats.maxMagnitude <= 0.0 || stats.count <= 0)
+        return 0.0;
+    const double keySpanPx = (stats.keyMax - stats.keyMin) * keyPixels;
+    const double valueSpanPx = (stats.valueMax - stats.valueMin) * valuePixels;
+    const double area = keySpanPx * valueSpanPx;
+    const double meanDistance = area > 0.0
+        ? std::sqrt(area / double(stats.count))
+        : std::max(keySpanPx, valueSpanPx);
+    return meanDistance / stats.maxMagnitude;
+}
+
+double QCPVectorField::arrowScale() const
+{
+    if (mUnitsPerPixel)
+        return 1.0 / *mUnitsPerPixel;
+    return defaultScale(qcpKeyPixelsPerUnit(keyAxisRaw()), qcpKeyPixelsPerUnit(valueAxisRaw()));
 }
 
 QCPRange QCPVectorField::colorDataBounds(bool& found) const
@@ -206,38 +268,26 @@ void QCPVectorField::draw(QCPDrawContext& context) const
         return;
     const Rows rows = currentRows();
     const QCPKeyWindow window = context.keyWindow();
-    const bool bounded = window.keys.size() > 0.0;
-    auto begin = bounded ? rows.findBegin(window.keys.lower, false) : rows.begin();
-    auto end = bounded ? rows.findEnd(window.keys.upper, false) : rows.end();
+    const double scale = arrowScale();
+    const double keyPixels = window.pixelsPerKey > 0.0 ? window.pixelsPerKey : 1.0;
+    QCPRange keys = window.keys;
+    if (keys.size() > 0.0)
+    {
+        const double reachPx = std::max(allRowsStats().maxMagnitude * scale, 2.0);
+        const double reachKeys = reachPx / keyPixels;
+        keys = QCPRange(keys.lower - reachKeys, keys.upper + reachKeys);
+    }
+    const bool bounded = keys.size() > 0.0;
+    auto begin = bounded ? rows.findBegin(keys.lower, false) : rows.begin();
+    auto end = bounded ? rows.findEnd(keys.upper, false) : rows.end();
     if (begin == end)
         return;
-    const double pixelsPerUnit = bounded && window.pixelsPerKey > 0.0 ? window.pixelsPerKey : 1.0;
-    double maxMagnitude = 0.0;
-    double distanceSum = 0.0;
-    qsizetype pairs = 0;
-    bool hasPrevious = false;
-    QCPVectorFieldData previous;
-    for (auto it = begin; it != end; ++it)
-    {
-        const QCPVectorFieldData row = *it;
-        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
-            || !std::isfinite(row.v))
-            continue;
-        maxMagnitude = std::max(maxMagnitude, std::hypot(row.u, row.v));
-        if (hasPrevious)
-        {
-            distanceSum += std::hypot(row.key - previous.key, row.value - previous.value)
-                * pixelsPerUnit;
-            ++pairs;
-        }
-        previous = row;
-        hasPrevious = true;
-    }
-    double scale = 0.0;
-    if (mUnitsPerPixel)
-        scale = 1.0 / *mUnitsPerPixel;
-    else if (maxMagnitude > 0.0 && pairs > 0)
-        scale = (distanceSum / double(pairs)) / maxMagnitude;
+    const QCPAxis* keyAxis = keyAxisRaw();
+    const QCPAxis* valueAxis = valueAxisRaw();
+    const bool keyHorizontal = keyAxis->orientation() == Qt::Horizontal;
+    const bool valueHorizontal = valueAxis->orientation() == Qt::Horizontal;
+    const double keySign = double(keyAxis->pixelOrientation());
+    const double valueSign = double(valueAxis->pixelOrientation());
     QCPColorGradient gradient = this->gradient();
     const QCPRange colorRange = dataRange();
     const QCPScale colorScale = dataScale();
@@ -267,10 +317,19 @@ void QCPVectorField::draw(QCPDrawContext& context) const
         }
         const QCP::Data at { row.key, row.value };
         context.setDataIndex(it.index());
-        const double dx = row.u * scale;
-        const double dy = -row.v * scale;
+        double dx = 0.0, dy = 0.0;
+        if (keyHorizontal)
+            dx += row.u * keySign;
+        else
+            dy += row.u * keySign;
+        if (valueHorizontal)
+            dx += row.v * valueSign;
+        else
+            dy += row.v * valueSign;
+        dx *= scale;
+        dy *= scale;
         const double lengthPx = std::hypot(dx, dy);
-        if (row.u == 0.0 && row.v == 0.0 || lengthPx <= 0.0)
+        if ((row.u == 0.0 && row.v == 0.0) || lengthPx <= 0.0)
         {
             context.circle(at, QCP::PixelLength { 2.0 }, pen, brush);
             continue;
@@ -304,11 +363,29 @@ void QCPVectorField::draw(QCPDrawContext& context) const
 
 void QCPVectorField::drawLegendIcon(QCPDrawContext& icon) const
 {
-    const QCP::AxisRatio tail { 0.1, 0.5 };
-    const QCP::AxisRatio tip { 0.85, 0.5 };
-    const QCP::AxisRatio left { 0.65, 0.2 };
-    const QCP::AxisRatio right { 0.65, 0.8 };
-    icon.line(tail, tip, mPen);
-    const QCP::Position head[3] = { tip, left, right };
-    icon.polygon(std::span<const QCP::Position>(head, 3), QPen(Qt::NoPen), QBrush(mPen.color()));
+    icon.painter([this](QCPPainter& painter, const QCPTransform& transform)
+                 { paintLegendIcon(&painter, qcp::unitBoxPixels(transform)); });
+}
+
+void QCPVectorField::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
+{
+    const double lengthPx = mKeyArrowLength * arrowScale();
+    const QPointF centre = rect.center();
+    painter->setPen(mPen);
+    painter->setBrush(mPen.color());
+    if (!(lengthPx > 0.0))
+    {
+        painter->drawEllipse(centre, 2.0, 2.0);
+        return;
+    }
+    const QPointF tail(centre.x() - lengthPx / 2.0, centre.y());
+    const QPointF tip(centre.x() + lengthPx / 2.0, centre.y());
+    painter->drawLine(tail, tip);
+    const double headLength = std::min(8.0, lengthPx * 0.5);
+    const double headWidth = headLength * 0.5;
+    const QPointF base(tip.x() - headLength, tip.y());
+    QPolygonF head;
+    head << tip << QPointF(base.x(), base.y() - headWidth / 2.0)
+         << QPointF(base.x(), base.y() + headWidth / 2.0);
+    painter->drawPolygon(head);
 }

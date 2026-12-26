@@ -838,8 +838,7 @@ void QCPPlottable::markLegendRows(QCPLayoutElement* element, QCPPlottable* plott
         for (int i = 0; i < legend->itemCount(); ++i)
         {
             QCPLegendItem* item = legend->itemRaw(i);
-            auto* row = qobject_cast<QCPPlottableLegendItem*>(item);
-            if (!row || row->plottableRaw() != plottable)
+            if (!item || item->representedRaw() != plottable)
                 continue;
             item->update();
             legend->update(); // the row may not carry the legend's layer yet

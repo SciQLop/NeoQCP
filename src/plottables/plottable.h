@@ -161,6 +161,9 @@ public:
     // getters:
     [[nodiscard]] QString name() const { return mName; }
 
+    //! The text the legend shows for this plottable: the name, unless a family shows a key there.
+    [[nodiscard]] virtual QString legendText() const { return mName; }
+
     [[nodiscard]] bool antialiasedFill() const { return mAntialiasedFill; }
 
     [[nodiscard]] bool antialiasedScatters() const { return mAntialiasedScatters; }

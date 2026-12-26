@@ -38,7 +38,8 @@ Q_DECLARE_TYPEINFO(QCPVectorFieldData, Q_PRIMITIVE_TYPE);
   A vector field: one arrow per row at (key, value), the vector (u, v). Both components use one
   pixel scale, so the screen angle of an arrow is the angle of (u, v). With unitsPerPixel set an
   arrow is that many vector units per pixel; otherwise the longest arrow is as long as the mean
-  distance between the points. A zero vector draws a dot; NaN in u or v draws nothing. With
+  on-screen distance between the points, sqrt(area of their box in pixels / number of points),
+  each side using its own axis scale. A zero vector draws a dot; NaN in u or v draws nothing. With
   colorByLength the arrows take their colour from their length through the rect's colour scale.
 */
 class QCP_LIB_DECL QCPVectorField : public QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>
@@ -48,6 +49,12 @@ class QCP_LIB_DECL QCPVectorField : public QCPPlottable1D<QCPVectorFieldData, QC
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(bool colorByLength READ colorByLength WRITE setColorByLength NOTIFY
                    colorByLengthChanged)
+    Q_PROPERTY(QCPVectorField::Pivot pivot READ pivot WRITE setPivot NOTIFY pivotChanged)
+    Q_PROPERTY(std::optional<double> unitsPerPixel READ unitsPerPixel WRITE setUnitsPerPixel NOTIFY
+                   unitsPerPixelChanged)
+    Q_PROPERTY(double keyArrowLength READ keyArrowLength WRITE setKeyArrowLength NOTIFY
+                   keyArrowChanged)
+    Q_PROPERTY(QString keyArrowText READ keyArrowText WRITE setKeyArrowText NOTIFY keyArrowChanged)
     /// \endcond
 
 public:
@@ -110,8 +117,14 @@ public:
     void setColorByLength(bool enabled);
     //! The arrow that stands in the legend: its vector length in the field's units and its label.
     void setKeyArrow(double length, const QString& text);
+    void setKeyArrowLength(double length) { setKeyArrow(length, mKeyArrowText); }
+    void setKeyArrowText(const QString& text) { setKeyArrow(mKeyArrowLength, text); }
     [[nodiscard]] double keyArrowLength() const { return mKeyArrowLength; }
     [[nodiscard]] QString keyArrowText() const { return mKeyArrowText; }
+    [[nodiscard]] QString legendText() const override
+    {
+        return mKeyArrowText.isEmpty() ? name() : mKeyArrowText;
+    }
 
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     [[nodiscard]] bool joinsOnArrival() const override { return mColorByLength; }
@@ -122,6 +135,9 @@ public:
 
 signals:
     void colorByLengthChanged(bool enabled);
+    void pivotChanged(QCPVectorField::Pivot pivot);
+    void unitsPerPixelChanged(std::optional<double> unitsPerPixel);
+    void keyArrowChanged();
 
 protected:
     void draw(QCPDrawContext& context) const override;
@@ -131,6 +147,21 @@ protected:
 private:
     friend class TestVectorField;
 
+    struct AllRowsStats
+    {
+        bool valid = false;
+        double keyMin = 0, keyMax = 0, valueMin = 0, valueMax = 0;
+        double maxMagnitude = 0;
+        qsizetype count = 0;
+    };
+
+    [[nodiscard]] const AllRowsStats& allRowsStats() const;
+    [[nodiscard]] double defaultScale(double keyPixels, double valuePixels) const;
+    [[nodiscard]] double arrowScale() const;
+    void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
+
+    mutable AllRowsStats mStats;
+    mutable bool mStatsDirty = true;
     std::optional<double> mUnitsPerPixel;
     Pivot mPivot = Pivot::Tail;
     bool mColorByLength = false;
