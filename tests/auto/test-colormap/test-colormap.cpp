@@ -28,19 +28,19 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
   QCPColorMap *map2 = mPlot->add<QCPColorMap>().get();
   map1->setColorScale(QCPHandle<QCPColorScale>(scale));
   map2->setColorScale(QCPHandle<QCPColorScale>(scale));
-  map1->data()->setSize(2, 2);
-  map2->data()->setSize(2, 2);
+  map1->data()->setSize(QCP::GridSize { 2, 2 });
+  map2->data()->setSize(QCP::GridSize { 2, 2 });
   
   // normal values:
-  map1->data()->setCell(0, 0, 1);
-  map1->data()->setCell(1, 0, 2);
-  map1->data()->setCell(0, 1, 3);
-  map1->data()->setCell(1, 1, 4);
+  map1->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+  map1->data()->setCell(QCP::CellIndex { 1, 0 }, 2);
+  map1->data()->setCell(QCP::CellIndex { 0, 1 }, 3);
+  map1->data()->setCell(QCP::CellIndex { 1, 1 }, 4);
   map1->data()->recalculateDataBounds();
-  map2->data()->setCell(0, 0, 6);
-  map2->data()->setCell(1, 0, 7);
-  map2->data()->setCell(0, 1, 8);
-  map2->data()->setCell(1, 1, 9);
+  map2->data()->setCell(QCP::CellIndex { 0, 0 }, 6);
+  map2->data()->setCell(QCP::CellIndex { 1, 0 }, 7);
+  map2->data()->setCell(QCP::CellIndex { 0, 1 }, 8);
+  map2->data()->setCell(QCP::CellIndex { 1, 1 }, 9);
   map2->data()->recalculateDataBounds();
   scale->rescaleDataRange(true);
   QCOMPARE(map1->dataRange().lower, 1.0);
@@ -51,15 +51,15 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
   QCOMPARE(scale->dataRange().upper, 9.0);
   
   // one singular:
-  map1->data()->setCell(0, 0, 2);
-  map1->data()->setCell(1, 0, 2);
-  map1->data()->setCell(0, 1, 2);
-  map1->data()->setCell(1, 1, 2);
+  map1->data()->setCell(QCP::CellIndex { 0, 0 }, 2);
+  map1->data()->setCell(QCP::CellIndex { 1, 0 }, 2);
+  map1->data()->setCell(QCP::CellIndex { 0, 1 }, 2);
+  map1->data()->setCell(QCP::CellIndex { 1, 1 }, 2);
   map1->data()->recalculateDataBounds();
-  map2->data()->setCell(0, 0, 6);
-  map2->data()->setCell(1, 0, 7);
-  map2->data()->setCell(0, 1, 8);
-  map2->data()->setCell(1, 1, 9);
+  map2->data()->setCell(QCP::CellIndex { 0, 0 }, 6);
+  map2->data()->setCell(QCP::CellIndex { 1, 0 }, 7);
+  map2->data()->setCell(QCP::CellIndex { 0, 1 }, 8);
+  map2->data()->setCell(QCP::CellIndex { 1, 1 }, 9);
   map2->data()->recalculateDataBounds();
   scale->rescaleDataRange(true);
   QCOMPARE(map1->dataRange().lower, 2.0);
@@ -70,15 +70,15 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
   QCOMPARE(scale->dataRange().upper, 9.0);
   
   // both singular:
-  map1->data()->setCell(0, 0, 1);
-  map1->data()->setCell(1, 0, 1);
-  map1->data()->setCell(0, 1, 1);
-  map1->data()->setCell(1, 1, 1);
+  map1->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+  map1->data()->setCell(QCP::CellIndex { 1, 0 }, 1);
+  map1->data()->setCell(QCP::CellIndex { 0, 1 }, 1);
+  map1->data()->setCell(QCP::CellIndex { 1, 1 }, 1);
   map1->data()->recalculateDataBounds();
-  map2->data()->setCell(0, 0, 6);
-  map2->data()->setCell(1, 0, 6);
-  map2->data()->setCell(0, 1, 6);
-  map2->data()->setCell(1, 1, 6);
+  map2->data()->setCell(QCP::CellIndex { 0, 0 }, 6);
+  map2->data()->setCell(QCP::CellIndex { 1, 0 }, 6);
+  map2->data()->setCell(QCP::CellIndex { 0, 1 }, 6);
+  map2->data()->setCell(QCP::CellIndex { 1, 1 }, 6);
   map2->data()->recalculateDataBounds();
   scale->rescaleDataRange(true);
   QCOMPARE(map1->dataRange().lower, 1.0);
@@ -90,15 +90,15 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
   
   // both singular at same value (range should center on value):
   scale->setDataRange(QCPRange(0, 1));
-  map1->data()->setCell(0, 0, 3);
-  map1->data()->setCell(1, 0, 3);
-  map1->data()->setCell(0, 1, 3);
-  map1->data()->setCell(1, 1, 3);
+  map1->data()->setCell(QCP::CellIndex { 0, 0 }, 3);
+  map1->data()->setCell(QCP::CellIndex { 1, 0 }, 3);
+  map1->data()->setCell(QCP::CellIndex { 0, 1 }, 3);
+  map1->data()->setCell(QCP::CellIndex { 1, 1 }, 3);
   map1->data()->recalculateDataBounds();
-  map2->data()->setCell(0, 0, 3);
-  map2->data()->setCell(1, 0, 3);
-  map2->data()->setCell(0, 1, 3);
-  map2->data()->setCell(1, 1, 3);
+  map2->data()->setCell(QCP::CellIndex { 0, 0 }, 3);
+  map2->data()->setCell(QCP::CellIndex { 1, 0 }, 3);
+  map2->data()->setCell(QCP::CellIndex { 0, 1 }, 3);
+  map2->data()->setCell(QCP::CellIndex { 1, 1 }, 3);
   map2->data()->recalculateDataBounds();
   scale->rescaleDataRange(true);
   QCOMPARE(map1->dataRange().lower, 2.5);
@@ -111,20 +111,20 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
 
 void TestColorMap::QCPColorMapData_fillSetsExactValue()
 {
-  QCPColorMapData data(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+  QCPColorMapData data(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
   data.fill(3.5);
-  QCOMPARE(data.cell(0, 0), 3.5);
-  QCOMPARE(data.cell(1, 0), 3.5);
-  QCOMPARE(data.cell(0, 1), 3.5);
-  QCOMPARE(data.cell(1, 1), 3.5);
+  QCOMPARE(data.cell(QCP::CellIndex { 0, 0 }), 3.5);
+  QCOMPARE(data.cell(QCP::CellIndex { 1, 0 }), 3.5);
+  QCOMPARE(data.cell(QCP::CellIndex { 0, 1 }), 3.5);
+  QCOMPARE(data.cell(QCP::CellIndex { 1, 1 }), 3.5);
 }
 
 void TestColorMap::QCPColorMapData_constructorZeroInitializes()
 {
-  QCPColorMapData data(3, 2, QCPRange(0, 1), QCPRange(0, 1));
+  QCPColorMapData data(QCP::GridSize { 3, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
   for (int key = 0; key < 3; ++key)
     for (int value = 0; value < 2; ++value)
-      QCOMPARE(data.cell(key, value), 0.0);
+      QCOMPARE(data.cell(QCP::CellIndex { key, value }), 0.0);
 }
 
 void TestColorMap::QCPColorMapData_fillIsSafeOnEmptyMap()
@@ -133,7 +133,7 @@ void TestColorMap::QCPColorMapData_fillIsSafeOnEmptyMap()
   // this can't force the bad_alloc branch (unsafe/nondeterministic to
   // simulate a real allocation failure), but it exercises the same
   // null-guard fill() now needs.
-  QCPColorMapData data(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+  QCPColorMapData data(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
   data.clear();
   QVERIFY(data.isEmpty());
   data.fill(3.5);
@@ -146,9 +146,13 @@ void TestColorMap::QCPColorMapData_cellToCoordHandlesSingleCellDimension()
   // x_bins=1): keyIndex/double(mKeySize-1) divides by zero. The value
   // dimension here has the normal size>1 so this also proves the fix
   // doesn't disturb the ordinary calculation.
-  QCPColorMapData data(1, 3, QCPRange(0, 10), QCPRange(0, 1));
+  QCPColorMapData data(QCP::GridSize { 1, 3 }, QCP::Extent { QCPRange(0, 10), QCPRange(0, 1) });
   double key = -1, value = -1;
-  data.cellToCoord(0, 1, &key, &value);
+  {
+    const QCP::Data qcpCoord = data.cellToCoord(QCP::CellIndex { 0, 1 });
+    key = qcpCoord.x;
+    value = qcpCoord.y;
+}
   QVERIFY2(std::isfinite(key), "cellToCoord must not return NaN for a size-1 key dimension");
   QCOMPARE(key, 5.0);
   QCOMPARE(value, 0.5);
@@ -337,10 +341,10 @@ void TestColorMap::QCPContourExtractor_extractUvKeepsSourceRegistration()
   // tail strip past the last stride multiple must stay covered.
   constexpr int kSize = 900; // sk=3, last stride multiple 897, tail 897..899
   constexpr int vSize = 4;
-  QCPColorMapData data(kSize, vSize, QCPRange(0, kSize - 1), QCPRange(0, vSize - 1));
+  QCPColorMapData data(QCP::GridSize { kSize, vSize }, QCP::Extent { QCPRange(0, kSize - 1), QCPRange(0, vSize - 1) });
   for (int ki = 0; ki < kSize; ++ki)
     for (int vi = 0; vi < vSize; ++vi)
-      data.setCell(ki, vi, double(ki));
+      data.setCell(QCP::CellIndex { ki, vi }, double(ki));
   data.recalculateDataBounds();
 
   // Level mid-grid: registered to source index 450 -> u = 450/899.
@@ -372,15 +376,15 @@ void TestColorMap::QCPContourExtractor_extractUvKeepsSourceRegistration()
 
 void TestColorMap::QCPColorMapData_recalculateDataBoundsSkipsInfinite()
 {
-  QCPColorMapData data(2, 2, QCPRange(0, 1), QCPRange(0, 1));
-  data.setCell(0, 0, 1.0);
-  data.setCell(1, 0, 2.0);
-  data.setCell(0, 1, 3.0);
-  data.setCell(1, 1, 4.0);
+  QCPColorMapData data(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+  data.setCell(QCP::CellIndex { 0, 0 }, 1.0);
+  data.setCell(QCP::CellIndex { 1, 0 }, 2.0);
+  data.setCell(QCP::CellIndex { 0, 1 }, 3.0);
+  data.setCell(QCP::CellIndex { 1, 1 }, 4.0);
   // Infinities are stored but must not poison the cached bounds (which feed
   // auto contour levels and the color mapping).
-  data.setCell(1, 1, std::numeric_limits<double>::infinity());
-  QCOMPARE(data.cell(1, 1), std::numeric_limits<double>::infinity());
+  data.setCell(QCP::CellIndex { 1, 1 }, std::numeric_limits<double>::infinity());
+  QCOMPARE(data.cell(QCP::CellIndex { 1, 1 }), std::numeric_limits<double>::infinity());
   data.recalculateDataBounds();
   QCOMPARE(data.dataBounds().lower, 1.0);
   QCOMPARE(data.dataBounds().upper, 3.0);
@@ -422,11 +426,11 @@ int countRedPixels(const QImage& img)
 QCPColorMap* mapOfCells(QCustomPlot* plot, int size = 10)
 {
   auto* map = plot->add<QCPColorMap>().get();
-  map->data()->setSize(size, size);
-  map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  map->data()->setSize(QCP::GridSize { size, size });
+  map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
   for (int k = 0; k < size; ++k)
     for (int v = 0; v < size; ++v)
-      map->data()->setCell(k, v, double(k * 17 + v * 31));
+      map->data()->setCell(QCP::CellIndex { k, v }, double(k * 17 + v * 31));
   map->setGradient(QCPColorGradient::gpHot);
   map->rescaleDataRange();
   return map;
@@ -774,9 +778,9 @@ void TestColorMap::QCPColorMap_contourExportCachesFallback()
 
 void TestColorMap::QCPColorMapData_fillNonFiniteKeepsBoundsDegenerate()
 {
-  QCPColorMapData data(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+  QCPColorMapData data(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
   data.fill(std::numeric_limits<double>::infinity());
-  QCOMPARE(data.cell(0, 0), std::numeric_limits<double>::infinity());
+  QCOMPARE(data.cell(QCP::CellIndex { 0, 0 }), std::numeric_limits<double>::infinity());
   QCOMPARE(data.dataBounds().lower, 0.0);
   QCOMPARE(data.dataBounds().upper, 0.0);
   data.fill(std::numeric_limits<double>::quiet_NaN());
@@ -1105,7 +1109,7 @@ void TestColorMap::histogram2dHonoursAVerticalKeyAxis()
   mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
 
   auto* hist = mPlot->axisRect()->add<QCPHistogram2D>(mPlot->yAxis, mPlot->xAxis).get();
-  hist->setBins(4, 2);
+  hist->setBins(QCP::GridSize { 4, 2 });
   std::vector<double> keys, values;
   for (int k = 0; k < 4; ++k)
     for (int v = 0; v < 2; ++v)
@@ -1138,7 +1142,7 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
   auto* hist = mPlot->axisRect()->add<QCPHistogram2D>(mPlot->yAxis, mPlot->xAxis).get();
-  hist->setBins(3, 2);
+  hist->setBins(QCP::GridSize { 3, 2 });
   const double keyOfColumn[3] = { 1.0, 11.0, 21.0 };
   const int samplesOfColumn[3] = { 1, 3, 3 };
   std::vector<double> keys, values;
@@ -1287,8 +1291,8 @@ void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
 
     auto* map = mPlot->add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
-    map->data()->setSize(1, 1);
-    map->data()->setCell(0, 0, 1.0);
+    map->data()->setSize(QCP::GridSize { 1, 1 });
+    map->data()->setCell(QCP::CellIndex { 0, 0 }, 1.0);
     map->data()->recalculateDataBounds();
 
     auto* map2 = mPlot->add<QCPColorMap>().get();
@@ -1298,7 +1302,7 @@ void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
 
     auto* hist = mPlot->add<QCPHistogram2D>().get();
     hist->setColorScale(QCPHandle<QCPColorScale>(scale));
-    hist->setBins(1, 1);
+    hist->setBins(QCP::GridSize { 1, 1 });
     hist->setData(std::vector<double>(9, 0.5), std::vector<double>(9, 0.5));
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
     QTRY_VERIFY_WITH_TIMEOUT(hist->pipeline().result() != nullptr, 2000);
@@ -1577,12 +1581,12 @@ void TestColorMap::QCPColorMap_rescaleKeepsItsViewMeaning()
 void TestColorMap::QCPColorMap_rescaleThroughTheBaseRecalculates()
 {
   auto* map = mPlot->add<QCPColorMap>().get();
-  map->data()->setSize(2, 2);
-  map->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
-  map->data()->setCell(0, 0, 1);
-  map->data()->setCell(1, 1, 2);
+  map->data()->setSize(QCP::GridSize { 2, 2 });
+  map->data()->setRange(QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+  map->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+  map->data()->setCell(QCP::CellIndex { 1, 1 }, 2);
   map->data()->recalculateDataBounds();
-  map->data()->setCell(1, 1, 1.5); // a lower maximum: the cached bounds keep 2
+  map->data()->setCell(QCP::CellIndex { 1, 1 }, 1.5); // a lower maximum: the cached bounds keep 2
   QCPColorMapped* mapped = map;
   mapped->rescaleDataRange(true);
   QCOMPARE(map->dataRange().upper, 1.5);
@@ -1660,11 +1664,11 @@ void TestColorMap::verticalKeyAxisMapMatchesTheExport()
     QSKIP("no QRhi available in this environment");
 
   auto* map = mPlot->axisRect()->add<QCPColorMap>(mPlot->yAxis, mPlot->xAxis).get();
-  map->data()->setSize(40, 30);
-  map->data()->setRange(QCPRange(0, 10), QCPRange(0, 12));
+  map->data()->setSize(QCP::GridSize { 40, 30 });
+  map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 12) });
   for (int k = 0; k < 40; ++k)
     for (int v = 0; v < 30; ++v)
-      map->data()->setCell(k, v, double((k * 13 + v * 7) % 40));
+      map->data()->setCell(QCP::CellIndex { k, v }, double((k * 13 + v * 7) % 40));
   map->setGradient(QCPColorGradient::gpHot);
   map->setInterpolate(false);
   map->rescaleDataRange();
@@ -1736,11 +1740,11 @@ void TestColorMap::exportMatchesTheOldCode()
   mPlot->yAxis->setVisible(false);
 
   auto* map = mPlot->add<QCPColorMap>().get();
-  map->data()->setSize(399, 399);
-  map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  map->data()->setSize(QCP::GridSize { 399, 399 });
+  map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
   for (int k = 0; k < 399; ++k)
     for (int v = 0; v < 399; ++v)
-      map->data()->setCell(k, v, double((k * 31 + v * 17) % 200));
+      map->data()->setCell(QCP::CellIndex { k, v }, double((k * 31 + v * 17) % 200));
   map->setGradient(QCPColorGradient::gpHot);
   map->setInterpolate(false);
   map->rescaleDataRange();
@@ -1789,9 +1793,9 @@ void TestColorMap::theHotCellLandsInItsCornerOnEveryAxisLayout()
                     ->add<QCPColorMap>(QCPHandle<QCPAxis>(keyAxis),
                                         QCPHandle<QCPAxis>(valueAxis))
                     .get();
-    map->data()->setSize(2, 2);
-    map->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
-    map->data()->setCell(1, 0, 1.0);
+    map->data()->setSize(QCP::GridSize { 2, 2 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+    map->data()->setCell(QCP::CellIndex { 1, 0 }, 1.0);
     map->setGradient(QCPColorGradient::gpGrayscale);
     map->setDataRange(QCPRange(0, 1));
     keyAxis->setRange(-0.5, 1.5);
@@ -1888,7 +1892,7 @@ void TestColorMap::aPanDoesNotRecolour()
     keys[i] = std::fmod(i * 0.61803398875, 1.0) * 100.0;
     values[i] = std::fmod(i * 0.75487766625, 1.0) * 100.0;
   }
-  hist->setBins(20, 20);
+  hist->setBins(QCP::GridSize { 20, 20 });
   hist->setData(std::move(keys), std::move(values));
   mPlot->replot();
   QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
@@ -2002,7 +2006,7 @@ void TestColorMap::histogram2DExportBeforeTheFirstBinHasTheImage()
     keys[i] = std::fmod(i * 0.61803398875, 1.0) * 100.0;
     values[i] = std::fmod(i * 0.75487766625, 1.0) * 100.0;
   }
-  hist->setBins(20, 20);
+  hist->setBins(QCP::GridSize { 20, 20 });
   hist->setData(std::move(keys), std::move(values));
 
   // No replot, no wait: the export itself must run the binning.
@@ -2069,11 +2073,11 @@ void TestColorMap::aColourMapFitLeavesNoMarginOnAnySide()
 {
     // An image's edges are sticky, as matplotlib has them: the fit must not leave a blank band
     // around the map, which would show as an empty stripe above and below the image.
-    mColorMap->data()->setSize(2, 2);
-    mColorMap->data()->setCell(0, 0, 1);
-    mColorMap->data()->setCell(1, 1, 4);
+    mColorMap->data()->setSize(QCP::GridSize { 2, 2 });
+    mColorMap->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+    mColorMap->data()->setCell(QCP::CellIndex { 1, 1 }, 4);
     mColorMap->data()->recalculateDataBounds();
-    mColorMap->data()->setRange(QCPRange(2, 8), QCPRange(100, 200));
+    mColorMap->data()->setRange(QCP::Extent { QCPRange(2, 8), QCPRange(100, 200) });
 
     mPlot->xAxis->rescale();
     mPlot->yAxis->rescale();
@@ -2086,11 +2090,11 @@ void TestColorMap::aColourMapFitLeavesTheMarginOnTheSideAGraphReaches()
 {
     // The map's edges stay on the axis, but a graph sticking out past them still gets its margin:
     // the fit is not pinned to the map on that side.
-    mColorMap->data()->setSize(2, 2);
-    mColorMap->data()->setCell(0, 0, 1);
-    mColorMap->data()->setCell(1, 1, 4);
+    mColorMap->data()->setSize(QCP::GridSize { 2, 2 });
+    mColorMap->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+    mColorMap->data()->setCell(QCP::CellIndex { 1, 1 }, 4);
     mColorMap->data()->recalculateDataBounds();
-    mColorMap->data()->setRange(QCPRange(2, 8), QCPRange(100, 200));
+    mColorMap->data()->setRange(QCP::Extent { QCPRange(2, 8), QCPRange(100, 200) });
 
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({ 2.0, 8.0 }, { 150.0, 300.0 });
@@ -2345,8 +2349,7 @@ void TestColorMap::cellAlphaShowsTheBackground()
 {
     NineCells cells(QCPScale::linear());
     cells.map->setDataSource(std::make_shared<QCPGridSource2D>(
-        QCPColorMapData(3, 3, QCPRange(10, 30), QCPRange(10, 30), QVector<double>(9, 1.0),
-                        { 255, 0, 128, 255, 0, 128, 255, 0, 128 })));
+        QCPColorMapData(QCP::GridSize { 3, 3 }, QCP::Extent { QCPRange(10, 30), QCPRange(10, 30) }, QVector<double>(9, 1.0), { 255, 0, 128, 255, 0, 128, 255, 0, 128 })));
     const QImage image = cells.plot.toPixmap(400, 400, 1).toImage();
     QCOMPARE(qGray(image.pixel(cells.pixel(0, 1))), 0);
     QCOMPARE(qGray(image.pixel(cells.pixel(1, 1))), 255);
@@ -2376,8 +2379,8 @@ struct GreyCells
     GreyCells()
     {
         map->setDataRange(QCPRange(0, 1));
-        map->data()->setSize(3, 3);
-        map->data()->setRange(QCPRange(10, 30), QCPRange(10, 30));
+        map->data()->setSize(QCP::GridSize { 3, 3 });
+        map->data()->setRange(QCP::Extent { QCPRange(10, 30), QCPRange(10, 30) });
     }
 
     [[nodiscard]] int grey(int keyIndex, int valueIndex) const
@@ -2414,15 +2417,18 @@ void TestColorMap::cellsAndArraysGiveTheSamePicture()
     QFETCH(bool, vertical);
     QFETCH(bool, reversed);
     NineCells fromCells(scale, vertical, reversed), fromArrays(scale, vertical, reversed);
-    QCPColorMapData cells(7, 5, QCPRange(fromCells.at(0), fromCells.at(2)),
-                          QCPRange(fromCells.at(0), fromCells.at(2)));
+    QCPColorMapData cells(QCP::GridSize { 7, 5 }, QCP::Extent { QCPRange(fromCells.at(0), fromCells.at(2)), QCPRange(fromCells.at(0), fromCells.at(2)) });
     std::vector<double> keys(7), values(5), z;
     for (int k = 0; k < 7; ++k)
         for (int v = 0; v < 5; ++v)
         {
-            cells.setCell(k, v, 1 + ((k * 3 + v) % 8) / 8.0);
-            cells.cellToCoord(k, v, &keys[std::size_t(k)], &values[std::size_t(v)]);
-            z.push_back(cells.cell(k, v));
+            cells.setCell(QCP::CellIndex { k, v }, 1 + ((k * 3 + v) % 8) / 8.0);
+            {
+    const QCP::Data qcpCoord = cells.cellToCoord(QCP::CellIndex { k, v });
+    keys[std::size_t(k)] = qcpCoord.x;
+    values[std::size_t(v)] = qcpCoord.y;
+}
+            z.push_back(cells.cell(QCP::CellIndex { k, v }));
         }
     fromCells.map->setData(cells);
     fromArrays.map->setData(keys, values, z);
@@ -2459,7 +2465,7 @@ void TestColorMap::editedCellsShowInTheNextReplot()
 {
     GreyCells cells;
     showMap(&cells.plot, cells.map);
-    cells.map->data()->setCell(1, 2, 0.5);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 2 }, 0.5);
     QVERIFY(cells.plot.isRepaintQueued());
     QVERIFY(QTest::qWaitFor([&] { return cells.map->pipeline().result()->dataBounds().upper == 0.5; }));
 }
@@ -2469,7 +2475,7 @@ void TestColorMap::editedCellsShowWithoutAScheduler()
     GreyCells cells;
     showMap(&cells.plot, cells.map);
     cells.map->pipeline().setScheduler(nullptr);
-    cells.map->data()->setCell(1, 2, 0.5);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 2 }, 0.5);
     cells.plot.replot();
     QCoreApplication::processEvents(); // the job ran in replot(), and its result is delivered here
     QCOMPARE(cells.map->pipeline().result()->dataBounds().upper, 0.5);
@@ -2479,10 +2485,10 @@ void TestColorMap::anExportRightAfterAnEditShowsIt()
 {
     GreyCells cells;
     QCOMPARE(cells.grey(1, 1), 0);
-    cells.map->data()->setCell(1, 1, 1.0);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 1 }, 1.0);
     QCOMPARE(cells.grey(1, 1), 255);
     QCOMPARE(cells.grey(0, 1), 0);
-    cells.map->data()->setAlpha(0, 1, 0);
+    cells.map->data()->setAlpha(QCP::CellIndex { 0, 1 }, 0);
     QCOMPARE(cells.grey(0, 1), 255); // the white background
 }
 
@@ -2493,7 +2499,7 @@ void TestColorMap::aThousandEditsStartOneJob()
     const auto before = cells.map->pipeline().currentGeneration();
     QSignalSpy landed(&cells.map->pipeline(), &QCPColormapPipeline::finished);
     for (int i = 0; i < 1000; ++i)
-        cells.map->data()->setCell(i % 3, i / 3 % 3, i / 1000.0);
+        cells.map->data()->setCell(QCP::CellIndex { i % 3, i / 3 % 3 }, i / 1000.0);
     QCOMPARE(cells.map->pipeline().currentGeneration(), before);
     cells.plot.replot();
     QCOMPARE(cells.map->pipeline().currentGeneration(), before + 1);
@@ -2507,11 +2513,11 @@ void TestColorMap::rescaleRightAfterAnEditFitsIt()
 {
     GreyCells cells;
     showMap(&cells.plot, cells.map);
-    cells.map->data()->setCell(0, 0, 9.0);
+    cells.map->data()->setCell(QCP::CellIndex { 0, 0 }, 9.0);
     cells.map->rescaleDataRange();
     QCOMPARE(cells.map->dataRange(), QCPRange(0, 9));
 
-    cells.map->data()->setRange(QCPRange(100, 200), QCPRange(-4, 4));
+    cells.map->data()->setRange(QCP::Extent { QCPRange(100, 200), QCPRange(-4, 4) });
     cells.plot.rescaleAxes();
     QCOMPARE(cells.nine.keyAxis->range(), QCPRange(100, 200));
     QCOMPARE(cells.nine.valueAxis->range(), QCPRange(-4, 4));
@@ -2539,8 +2545,8 @@ void TestColorMap::arraysReplaceCellsAndBack()
     QVERIFY(cells.map->data().isEmpty());
     QCOMPARE(cells.grey(1, 1), 0);
 
-    cells.map->data()->setSize(3, 3);
-    cells.map->data()->setRange(QCPRange(10, 30), QCPRange(10, 30));
+    cells.map->data()->setSize(QCP::GridSize { 3, 3 });
+    cells.map->data()->setRange(QCP::Extent { QCPRange(10, 30), QCPRange(10, 30) });
     cells.map->data()->fill(1.0);
     QCOMPARE(cells.grey(1, 1), 255);
 }
@@ -2559,21 +2565,21 @@ void TestColorMap::arraysDropEditsNotHandedOver()
 void TestColorMap::aRangeWithoutCellsKeepsTheArrays()
 {
     NineCells cells(QCPScale::linear());
-    cells.map->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
+    cells.map->data()->setRange(QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
     QVERIFY(cells.isDrawn(1, 1));
     QCOMPARE(keyRangeOf(cells.map), QCPRange(10, 30));
 }
 
 void TestColorMap::anEmptyGridClearsTheMap()
 {
-    const QCPColorMapData none(0, 0, QCPRange(), QCPRange());
+    const QCPColorMapData none(QCP::GridSize { 0, 0 }, QCP::Extent { QCPRange(), QCPRange() });
     NineCells arrays(QCPScale::linear());
     arrays.map->setData(none);
     QVERIFY(!arrays.isDrawn(1, 1));
 
     GreyCells cells;
     QCOMPARE(cells.grey(1, 1), 0);
-    cells.map->data()->setSize(0, 0);
+    cells.map->data()->setSize(QCP::GridSize { 0, 0 });
     QCOMPARE(cells.grey(1, 1), 255);
     QVERIFY(!keyRangeOf(cells.map));
     QTRY_VERIFY(!cells.map->busy());
@@ -2583,7 +2589,7 @@ void TestColorMap::aMapRemovedWithEditsPending()
 {
     GreyCells cells;
     showMap(&cells.plot, cells.map);
-    cells.map->data()->setCell(1, 1, 1.0);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 1 }, 1.0);
     cells.plot.removePlottable(QCPHandle<QCPPlottable>(cells.map));
     cells.plot.replot();
     QTest::qWait(1);
@@ -2593,9 +2599,9 @@ void TestColorMap::aMapRemovedWithEditsPending()
 void TestColorMap::aTakenMapKeepsItsEdits()
 {
     GreyCells cells;
-    cells.map->data()->setCell(1, 1, 0.5);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 1 }, 0.5);
     auto taken = cells.plot.take(qcp::makeHandle<QCPHandle<QCPColorMap>>(cells.map));
-    taken->data()->setCell(1, 1, 0.75);
+    taken->data()->setCell(QCP::CellIndex { 1, 1 }, 0.75);
     mPlot->resize(400, 400);
     auto map = mPlot->add(std::move(taken));
     QVERIFY(map);
@@ -2608,8 +2614,8 @@ void TestColorMap::aHandOverAnnouncesItsDataOnce()
     GreyCells cells;
     showMap(&cells.plot, cells.map);
     QSignalSpy committed(cells.map, &QCPPlottable::dataCommitted);
-    cells.map->data()->setCell(1, 1, 1.0);
-    cells.map->data()->setCell(2, 1, 1.0);
+    cells.map->data()->setCell(QCP::CellIndex { 1, 1 }, 1.0);
+    cells.map->data()->setCell(QCP::CellIndex { 2, 1 }, 1.0);
     showMap(&cells.plot, cells.map);
     QCOMPARE(committed.count(), 1);
     cells.nine.look(0, 2, 0, 2); // a zoom shows the same data
@@ -2620,12 +2626,12 @@ void TestColorMap::aHandOverAnnouncesItsDataOnce()
 void TestColorMap::editsDuringAJobAreShownToo()
 {
     GreyCells cells;
-    cells.map->data()->setSize(400, 400);
+    cells.map->data()->setSize(QCP::GridSize { 400, 400 });
     for (int frame = 1; frame <= 20; ++frame)
     {
         // The job of the frame before may be reading the cells that this one writes.
         for (int i = 0; i < 400; ++i)
-            cells.map->data()->setCell(i, i, frame);
+            cells.map->data()->setCell(QCP::CellIndex { i, i }, frame);
         cells.plot.replot();
     }
     QVERIFY(isIdle(cells.map));
@@ -2642,9 +2648,9 @@ void TestColorMap::aKeyRangeBesideTheDataHasNoValueRange()
 
 void TestColorMap::aLoneCellFitsItsWholeRange()
 {
-    mColorMap->data()->setSize(1, 1);
-    mColorMap->data()->setRange(QCPRange(2, 6), QCPRange(-1, 1));
-    mColorMap->data()->setCell(0, 0, 3.0);
+    mColorMap->data()->setSize(QCP::GridSize { 1, 1 });
+    mColorMap->data()->setRange(QCP::Extent { QCPRange(2, 6), QCPRange(-1, 1) });
+    mColorMap->data()->setCell(QCP::CellIndex { 0, 0 }, 3.0);
     mPlot->rescaleAxes();
     QCOMPARE(mPlot->xAxis->range(), QCPRange(2, 6));
     QCOMPARE(mPlot->yAxis->range(), QCPRange(-1, 1));

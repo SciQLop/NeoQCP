@@ -1859,10 +1859,10 @@ struct ColorMapDataCase
 const QVector<ColorMapDataCase>& colorMapDataCases()
 {
     static const QVector<ColorMapDataCase> cases {
-        { "setCell", [](QCPColorMapData& data) { data.setCell(5, 4, 1.0); } },
-        { "setSize", [](QCPColorMapData& data) { data.setSize(12, 9); } },
+        { "setCell", [](QCPColorMapData& data) { data.setCell(QCP::CellIndex { 5, 4 }, 1.0); } },
+        { "setSize", [](QCPColorMapData& data) { data.setSize(QCP::GridSize { 12, 9 }); } },
         { "setRange",
-          [](QCPColorMapData& data) { data.setRange(QCPRange(1, 3), QCPRange(2, 4)); } },
+          [](QCPColorMapData& data) { data.setRange(QCP::Extent { QCPRange(1, 3), QCPRange(2, 4) }); } },
         { "fill", [](QCPColorMapData& data) { data.fill(0.5); } },
     };
     return cases;
@@ -1881,8 +1881,8 @@ void TestRepaint::colorMapDataSettersRepaint()
     QFETCH(QString, setter);
     auto plot = settledPlot();
     auto map = plot->add<QCPColorMap>();
-    map->data()->setSize(10, 8);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 10, 8 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     map->setDataRange(QCPRange(0, 1));
     waitUntilDrawn(*plot, *map);
     QVERIFY(!plot->isRepaintQueued());
@@ -1899,16 +1899,16 @@ void TestRepaint::colorMapDataPixelFollowsSetCell()
 {
     auto plot = settledPlot();
     auto map = plot->add<QCPColorMap>();
-    map->data()->setSize(10, 8);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 10, 8 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     map->setDataRange(QCPRange(0, 1));
     for (int key = 0; key < 10; ++key)
         for (int value = 0; value < 8; ++value)
-            map->data()->setCell(key, value, 0.0);
+            map->data()->setCell(QCP::CellIndex { key, value }, 0.0);
     waitUntilDrawn(*plot, *map);
     const QImage before = screenOf(plot.get());
 
-    map->data()->setCell(5, 4, 1.0);
+    map->data()->setCell(QCP::CellIndex { 5, 4 }, 1.0);
     waitUntilDrawn(*plot, *map);
     QVERIFY(before != screenOf(plot.get()));
 }

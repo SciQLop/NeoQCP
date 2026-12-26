@@ -84,15 +84,19 @@ void TestDataLocator::locateOnCurve()
 void TestDataLocator::locateOnColorMap()
 {
     auto* colorMap = mPlot->add<QCPColorMap>().get();
-    colorMap->data()->setSize(4, 4);
-    colorMap->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
-    colorMap->data()->setCell(1, 2, 42.0);
+    colorMap->data()->setSize(QCP::GridSize { 4, 4 });
+    colorMap->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
+    colorMap->data()->setCell(QCP::CellIndex { 1, 2 }, 42.0);
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot();
 
     double cellKey, cellValue;
-    colorMap->data()->cellToCoord(1, 2, &cellKey, &cellValue);
+    {
+    const QCP::Data qcpCoord = colorMap->data()->cellToCoord(QCP::CellIndex { 1, 2 });
+    cellKey = qcpCoord.x;
+    cellValue = qcpCoord.y;
+}
     QPointF pixelPos = colorMap->coordsToPixels(cellKey, cellValue);
 
     QCPDataLocator locator;

@@ -22,6 +22,10 @@ Item positions and axis-rect pixels are typed. Fluent item setters take QCP::Pos
 QCP::Pixels, QCP::PixelOffset and QCP::AxisRatio corners, and the coordinate value types are in
 docs/concepts.md. Breaking: see "Item positions take a QCP::Position" in docs/migrating.md.
 
+Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, QCP::Extent, QCP::CellIndex
+and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
+Breaking: see "Cells and drag axes" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

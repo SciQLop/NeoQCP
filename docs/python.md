@@ -182,9 +182,9 @@ A map can also be filled cell by cell, as in C++:
 
 ```python
 cmap = plot.addColorMap()
-cmap.data().setSize(200, 150)
-cmap.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
-cmap.data().setCell(10, 20, 0.5)
+cmap.data().setSize((200, 150))
+cmap.data().setRange((QCPRange(-4, 4), QCPRange(-3, 3)))
+cmap.data().setCell(QCP.CellIndex(10, 20), 0.5)
 ```
 
 ## Your own items and plottables

@@ -15,9 +15,9 @@ public:
         : mCells(std::move(cells)), mX(mCells.keySize()), mY(mCells.valueSize())
     {
         for (int i = 0; i < mCells.keySize(); ++i)
-            mCells.cellToCoord(i, 0, &mX[static_cast<std::size_t>(i)], nullptr);
+            mX[static_cast<std::size_t>(i)] = mCells.cellToCoord(QCP::CellIndex { int(i), 0 }).x;
         for (int j = 0; j < mCells.valueSize(); ++j)
-            mCells.cellToCoord(0, j, nullptr, &mY[static_cast<std::size_t>(j)]);
+            mY[static_cast<std::size_t>(j)] = mCells.cellToCoord(QCP::CellIndex { 0, int(j) }).y;
     }
 
     [[nodiscard]] const QCPColorMapData& cells() const { return mCells; }

@@ -1024,7 +1024,7 @@ void TestPipeline::colormapDescendingYAxisResamplesNonEmpty()
     int finite = 0;
     for (int i = 0; i < result->keySize(); ++i)
         for (int j = 0; j < result->valueSize(); ++j)
-            if (!std::isnan(result->cell(i, j)))
+            if (!std::isnan(result->cell(QCP::CellIndex { i, j })))
                 ++finite;
 
     QVERIFY2(finite > 0,
@@ -1066,7 +1066,7 @@ void TestPipeline::colormapDescendingYAxisLogScaleResamplesNonEmpty()
     int finite = 0;
     for (int i = 0; i < result->keySize(); ++i)
         for (int j = 0; j < result->valueSize(); ++j)
-            if (!std::isnan(result->cell(i, j)))
+            if (!std::isnan(result->cell(QCP::CellIndex { i, j })))
                 ++finite;
 
     mPlot->yAxis->setScale(QCPScale::linear());
@@ -1975,7 +1975,7 @@ public:
         {
             mCells = plot->add<QCPHistogram2D>().get();
             follow(mCells, mCells->pipeline(), &QCPHistogramPipeline::finished, count);
-            mCells->setBins(2, 2);
+            mCells->setBins(QCP::GridSize { 2, 2 });
         }
         else
         {
@@ -3180,10 +3180,10 @@ void TestPipeline::bin2dBasicCounts()
     QVERIFY(result);
     QCOMPARE(result->keySize(), 2);
     QCOMPARE(result->valueSize(), 2);
-    QCOMPARE(result->cell(0, 0), 1.0);
-    QCOMPARE(result->cell(1, 0), 1.0);
-    QCOMPARE(result->cell(0, 1), 1.0);
-    QCOMPARE(result->cell(1, 1), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 1 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 1 }), 1.0);
     delete result;
 }
 
@@ -3195,7 +3195,7 @@ void TestPipeline::bin2dNaNSkipped()
         std::move(keys), std::move(vals));
     auto* result = qcp::algo::bin2d(*src, 1, 1);
     QVERIFY(result);
-    QCOMPARE(result->cell(0, 0), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 1.0);
     delete result;
 }
 
@@ -3216,7 +3216,7 @@ void TestPipeline::bin2dSingleBin()
         std::move(keys), std::move(vals));
     auto* result = qcp::algo::bin2d(*src, 1, 1);
     QVERIFY(result);
-    QCOMPARE(result->cell(0, 0), 3.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 3.0);
     delete result;
 }
 
@@ -3237,10 +3237,10 @@ void TestPipeline::bin2dUnsortedKeyRange()
     QCOMPARE(result->keyRange().upper, 9.0);
 
     // With binWidth = 8/4 = 2: keys 2,1,2 fall in column 0, key 9 clamps to 3.
-    QCOMPARE(result->cell(0, 0), 3.0);
-    QCOMPARE(result->cell(1, 0), 0.0);
-    QCOMPARE(result->cell(2, 0), 0.0);
-    QCOMPARE(result->cell(3, 0), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 3.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 0 }), 0.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 2, 0 }), 0.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 3, 0 }), 1.0);
     delete result;
 }
 
@@ -3261,8 +3261,8 @@ void TestPipeline::bin2dNaNAtKeyEndpoint()
     QCOMPARE(result->keyRange().upper, 6.0);
 
     // binWidth = 4/2 = 2: key 2 -> col 0, key 6 -> clamps to col 1. NaN dropped.
-    QCOMPARE(result->cell(0, 0), 1.0);
-    QCOMPARE(result->cell(1, 0), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 0 }), 1.0);
     delete result;
 }
 
@@ -3297,9 +3297,9 @@ void TestPipeline::bin2dLogKeyBinning()
 
     // log10 range [0, 3], width/3 per bin: 1->bin0, 10->bin1, 100->bin2,
     // 1000 (log 3) clamps to bin2.
-    QCOMPARE(result->cell(0, 0), 1.0);
-    QCOMPARE(result->cell(1, 0), 1.0);
-    QCOMPARE(result->cell(2, 0), 2.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 2, 0 }), 2.0);
     delete result;
 }
 
@@ -3319,8 +3319,8 @@ void TestPipeline::bin2dLogDropsNonPositive()
     QCOMPARE(result->keyRange().upper, 100.0);
 
     // log10 range [0, 2], width/2 per bin: 1->bin0, 10->bin1, 100->clamp bin1.
-    QCOMPARE(result->cell(0, 0), 1.0);
-    QCOMPARE(result->cell(1, 0), 2.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(result->cell(QCP::CellIndex { 1, 0 }), 2.0);
     delete result;
 }
 
@@ -3415,7 +3415,7 @@ void TestPipeline::histogram2dPipelineBins()
         keys.push_back(i * 0.01);
         vals.push_back(std::sin(i * 0.01));
     }
-    hist->setBins(10, 20);
+    hist->setBins(QCP::GridSize { 10, 20 });
     hist->setData(std::move(keys), std::move(vals));
 
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
@@ -3433,7 +3433,7 @@ void TestPipeline::histogram2dBinCountsDefaultAndSettable()
     QCOMPARE(hist->keyBins(), 100);
     QCOMPARE(hist->valueBins(), 100);
     QCOMPARE(hist->normalization(), QCP::HistogramNormalization::Count);
-    hist->setBins(3, 4);
+    hist->setBins(QCP::GridSize { 3, 4 });
     QCOMPARE(hist->keyBins(), 3);
     QCOMPARE(hist->valueBins(), 4);
 }
@@ -3441,7 +3441,7 @@ void TestPipeline::histogram2dBinCountsDefaultAndSettable()
 void TestPipeline::histogram2dSaysReady()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(4, 4);
+    hist->setBins(QCP::GridSize { 4, 4 });
     QSignalSpy ready(hist, &QCPHistogram2D::histogramReady);
     std::vector<double> keys = {0.5, 1.5, 2.5, 3.5};
     std::vector<double> vals = {0.5, 1.5, 2.5, 3.5};
@@ -3468,7 +3468,7 @@ void TestPipeline::dataCommittedNotForAPan()
     mPlot->removePlottable(QCPHandle<QCPPlottable>(cm));
 
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(4, 4);
+    hist->setBins(QCP::GridSize { 4, 4 });
     QSignalSpy committedHist(hist, &QCPPlottable::dataCommitted);
     std::vector<double> keys = {0.5, 1.5, 2.5, 3.5};
     std::vector<double> vals = {0.5, 1.5, 2.5, 3.5};
@@ -3483,7 +3483,7 @@ void TestPipeline::dataCommittedNotForAPan()
     QCOMPARE(committedHist.count(), 1);
 
     QSignalSpy finishedBins(&hist->pipeline(), &QCPHistogramPipeline::finished);
-    hist->setBins(4, 2);
+    hist->setBins(QCP::GridSize { 4, 2 });
     QTRY_VERIFY_WITH_TIMEOUT(finishedBins.count() >= 1, 2000);
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
     QTest::qWait(100);
@@ -3493,7 +3493,7 @@ void TestPipeline::dataCommittedNotForAPan()
 void TestPipeline::histogram2dBinsFollowALogKeyAxis()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 1);
+    hist->setBins(QCP::GridSize { 3, 1 });
     mPlot->xAxis->setScale(QCPScale::log());
 
     std::vector<double> keys = {1.0, 10.0, 100.0, 1000.0};
@@ -3506,9 +3506,9 @@ void TestPipeline::histogram2dBinsFollowALogKeyAxis()
     auto* data = hist->pipeline().result();
     QVERIFY(data);
     // Log key bins spread the decade one-per-bin (vs all in bin 0 if linear).
-    QCOMPARE(data->cell(0, 0), 1.0);
-    QCOMPARE(data->cell(1, 0), 1.0);
-    QCOMPARE(data->cell(2, 0), 2.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 1, 0 }), 1.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 2, 0 }), 2.0);
 }
 
 // One normalization rule for both histograms: the same sample, the same enum, the same meaning.
@@ -3523,17 +3523,17 @@ void TestPipeline::bothHistogramsShareTheNormalization()
     }
 
     auto* hist2d = mPlot->add<QCPHistogram2D>().get();
-    hist2d->setBins(2, 2);
+    hist2d->setBins(QCP::GridSize { 2, 2 });
     hist2d->setData(keys, vals);
     QSignalSpy ready2d(hist2d, &QCPHistogram2D::histogramReady);
     QVERIFY(ready2d.wait(2000));
     // Keys 0.5..1.5 in two bins, values 1..3 in two: 25 per cell, cell area 0.5 * 1.
     QVERIFY(hist2d->shown());
-    QCOMPARE(hist2d->shown()->cell(0, 0), 25.0);
+    QCOMPARE(hist2d->shown()->cell(QCP::CellIndex { 0, 0 }), 25.0);
     hist2d->setNormalization(QCP::HistogramNormalization::Probability);
-    QCOMPARE(hist2d->shown()->cell(0, 0), 0.25);
+    QCOMPARE(hist2d->shown()->cell(QCP::CellIndex { 0, 0 }), 0.25);
     hist2d->setNormalization(QCP::HistogramNormalization::Density);
-    QCOMPARE(hist2d->shown()->cell(0, 0), 0.5);
+    QCOMPARE(hist2d->shown()->cell(QCP::CellIndex { 0, 0 }), 0.5);
 
     auto* hist1d = mPlot->add<QCPHistogram>().get();
     hist1d->setBins(2);
@@ -3558,7 +3558,7 @@ void TestPipeline::bothHistogramsShareTheNormalization()
 void TestPipeline::histogram2dAxisScaleTogglesRebinning()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 1);
+    hist->setBins(QCP::GridSize { 3, 1 });
     std::vector<double> keys = {1.0, 10.0, 100.0, 1000.0};
     std::vector<double> vals = {5.0, 5.0, 5.0, 5.0};
     hist->setData(std::move(keys), std::move(vals));
@@ -3568,8 +3568,8 @@ void TestPipeline::histogram2dAxisScaleTogglesRebinning()
     auto* lin = hist->pipeline().result();
     QVERIFY(lin);
     // Linear range [1, 1000], binWidth 333: 1/10/100 -> bin 0, 1000 -> bin 2.
-    QCOMPARE(lin->cell(0, 0), 3.0);
-    QCOMPARE(lin->cell(2, 0), 1.0);
+    QCOMPARE(lin->cell(QCP::CellIndex { 0, 0 }), 3.0);
+    QCOMPARE(lin->cell(QCP::CellIndex { 2, 0 }), 1.0);
 
     // Toggle the key axis to log -> the histogram must re-bin in log space.
     QSignalSpy spy2(&hist->pipeline(), &QCPHistogramPipeline::finished);
@@ -3578,9 +3578,9 @@ void TestPipeline::histogram2dAxisScaleTogglesRebinning()
     auto* log = hist->pipeline().result();
     QVERIFY(log);
     // log10 range [0, 3]: 1->0, 10->1, 100->2, 1000 clamps to 2.
-    QCOMPARE(log->cell(0, 0), 1.0);
-    QCOMPARE(log->cell(1, 0), 1.0);
-    QCOMPARE(log->cell(2, 0), 2.0);
+    QCOMPARE(log->cell(QCP::CellIndex { 0, 0 }), 1.0);
+    QCOMPARE(log->cell(QCP::CellIndex { 1, 0 }), 1.0);
+    QCOMPARE(log->cell(QCP::CellIndex { 2, 0 }), 2.0);
 }
 
 namespace
@@ -3591,7 +3591,7 @@ QCPHistogram2D* decadeHistogram(QCustomPlot* plot, bool alongKeys)
     auto* hist = plot->add<QCPHistogram2D>().get();
     std::vector<double> decades = { 1.0, 10.0, 100.0, 1000.0 };
     std::vector<double> flat(4, 5.0);
-    hist->setBins(alongKeys ? 3 : 1, alongKeys ? 1 : 3);
+    hist->setBins(QCP::GridSize { alongKeys ? 3 : 1, alongKeys ? 1 : 3 });
     if (alongKeys)
         hist->setData(std::move(decades), std::move(flat));
     else
@@ -3601,7 +3601,7 @@ QCPHistogram2D* decadeHistogram(QCustomPlot* plot, bool alongKeys)
 
 bool spreadOverDecades(const QCPColorMapData* data, bool alongKeys)
 {
-    const auto cell = [&](int i) { return alongKeys ? data->cell(i, 0) : data->cell(0, i); };
+    const auto cell = [&](int i) { return alongKeys ? data->cell(QCP::CellIndex { i, 0 }) : data->cell(QCP::CellIndex { 0, i }); };
     return data && cell(0) == 1.0 && cell(1) == 1.0 && cell(2) == 2.0;
 }
 } // namespace
@@ -3785,7 +3785,7 @@ private:
 void TestPipeline::histogram2dExportResultIsNotReplacedByAnOlderJob()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 1);
+    hist->setBins(QCP::GridSize { 3, 1 });
     auto open = std::make_shared<std::atomic<bool>>(false);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     hist->setDataSource(std::make_shared<GatedDecadeSource>(open));
@@ -3803,7 +3803,7 @@ void TestPipeline::histogram2dExportResultIsNotReplacedByAnOlderJob()
 void TestPipeline::histogram2dExportAnnouncesDataOnce()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 1);
+    hist->setBins(QCP::GridSize { 3, 1 });
     auto open = std::make_shared<std::atomic<bool>>(false);
     const auto release = qScopeGuard([&] { open->store(true); });
     QSignalSpy committed(hist, &QCPPlottable::dataCommitted);
@@ -3826,7 +3826,7 @@ void TestPipeline::histogram2dExportAnnouncesDataOnce()
     QCOMPARE(committed.count(), 1);
 
     QSignalSpy finishedBins(&hist->pipeline(), &QCPHistogramPipeline::finished);
-    hist->setBins(4, 1);
+    hist->setBins(QCP::GridSize { 4, 1 });
     QTRY_VERIFY_WITH_TIMEOUT(finishedBins.count() >= 1, 2000);
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
     QTest::qWait(100);
@@ -3910,7 +3910,7 @@ namespace
 QImage exportedLogKeyDecades(QCustomPlot* plot, bool drawnLinearFirst)
 {
     auto* hist = plot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 1);
+    hist->setBins(QCP::GridSize { 3, 1 });
     hist->setDataRange(QCPRange(0, 3));
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     hist->setData(std::vector<double>{1.0, 10.0, 100.0, 1000.0}, std::vector<double>{1.0, 2.0, 3.0, 4.0});
@@ -3983,7 +3983,7 @@ bool TestPipeline::repaintFollows(QCPHistogram2D* hist, const std::function<void
 void TestPipeline::reversedKeyAxisKeepsContourLabelsWithTheirLines()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(3, 2);
+    hist->setBins(QCP::GridSize { 3, 2 });
     const double keyOfColumn[3] = { 1.0, 11.0, 21.0 };
     const int samplesOfColumn[3] = { 1, 3, 3 };
     std::vector<double> keys;
@@ -4033,7 +4033,7 @@ void TestPipeline::reversedKeyAxisKeepsContourLabelsWithTheirLines()
 void TestPipeline::histogram2dContoursMapALogKeyGeometrically()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(10, 2);
+    hist->setBins(QCP::GridSize { 10, 2 });
     mPlot->xAxis->setScale(QCPScale::log());
 
     // Column i holds i + 1 samples in each value row, so level 5.5 separates column 4 from
@@ -4110,7 +4110,7 @@ void TestPipeline::histogram2dColumnNormalizedSumsEachKeyColumnToOne()
     // col 0: counts [3, 1] (sum=4), col 1: counts [0, 2] (sum=2)
     std::vector<double> keys = {0.25, 0.25, 0.25, 0.25, 0.75, 0.75};
     std::vector<double> vals = {0.25, 0.25, 0.25, 0.75, 0.75, 0.75};
-    hist->setBins(2, 2);
+    hist->setBins(QCP::GridSize { 2, 2 });
     hist->setColumnNormalized(true);
     hist->setData(std::move(keys), std::move(vals));
 
@@ -4120,17 +4120,17 @@ void TestPipeline::histogram2dColumnNormalizedSumsEachKeyColumnToOne()
     // The counts are untouched: column normalization is a view of them.
     auto* data = hist->pipeline().result();
     QVERIFY(data);
-    QCOMPARE(data->cell(0, 0), 3.0);
-    QCOMPARE(data->cell(0, 1), 1.0);
-    QCOMPARE(data->cell(1, 0), 0.0);
-    QCOMPARE(data->cell(1, 1), 2.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 0, 0 }), 3.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 0, 1 }), 1.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 1, 0 }), 0.0);
+    QCOMPARE(data->cell(QCP::CellIndex { 1, 1 }), 2.0);
 
     auto* shown = hist->shown();
     QVERIFY(shown);
-    QCOMPARE(shown->cell(0, 0), 0.75);
-    QCOMPARE(shown->cell(0, 1), 0.25);
-    QCOMPARE(shown->cell(1, 0), 0.0);
-    QCOMPARE(shown->cell(1, 1), 1.0);
+    QCOMPARE(shown->cell(QCP::CellIndex { 0, 0 }), 0.75);
+    QCOMPARE(shown->cell(QCP::CellIndex { 0, 1 }), 0.25);
+    QCOMPARE(shown->cell(QCP::CellIndex { 1, 0 }), 0.0);
+    QCOMPARE(shown->cell(QCP::CellIndex { 1, 1 }), 1.0);
 
     // Column normalization replaces the normalization; what the user set is still reported.
     QCOMPARE(hist->normalization(), QCP::HistogramNormalization::Count);
@@ -4139,7 +4139,7 @@ void TestPipeline::histogram2dColumnNormalizedSumsEachKeyColumnToOne()
     QCOMPARE(hist->normalization(), QCP::HistogramNormalization::Density);
     QCOMPARE(rebin.count(), 0);
     QVERIFY(hist->shown());
-    QCOMPARE(hist->shown()->cell(0, 0), 0.75);
+    QCOMPARE(hist->shown()->cell(QCP::CellIndex { 0, 0 }), 0.75);
 
     hist->rescaleDataRange();
     mPlot->rescaleAxes();
@@ -4150,7 +4150,7 @@ void TestPipeline::histogram2dColumnNormalizedSumsEachKeyColumnToOne()
 void TestPipeline::histogram2dColumnNormalizedDoesNotRebin()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(1, 1); // set bins before data to avoid double pipeline trigger
+    hist->setBins(QCP::GridSize { 1, 1 }); // set bins before data to avoid double pipeline trigger
     std::vector<double> keys = {0.5, 0.5, 0.5};
     std::vector<double> vals = {0.5, 0.5, 0.5};
     hist->setData(std::move(keys), std::move(vals));
@@ -5278,7 +5278,7 @@ QCPHistogram2D* bumpHistogram(QCustomPlot* plot)
                 values.push_back(j + 0.5);
             }
         }
-    hist->setBins(40, 40);
+    hist->setBins(QCP::GridSize { 40, 40 });
     hist->setData(std::move(keys), std::move(values));
     plot->resize(400, 400);
     plot->xAxis->setRange(0, 40);
@@ -5548,7 +5548,7 @@ void TestPipeline::l2OnSymlog()
 void TestPipeline::contourLevelsOnSymlog()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setBins(4, 2); // two value rows: contours need a grid, not a line of cells
+    hist->setBins(QCP::GridSize { 4, 2 }); // two value rows: contours need a grid, not a line of cells
     // Both value rows hold the same counts, so the grid's data bounds are the counts (1..4).
     std::vector<double> keys, values;
     for (int bin = 0; bin < 4; ++bin)
@@ -5581,7 +5581,7 @@ void TestPipeline::contourLevelsOnSymlog()
              "levels are linear: even steps of the data, not of the scale");
 
     auto* logHist = mPlot->add<QCPHistogram2D>().get();
-    logHist->setBins(2, 2);
+    logHist->setBins(QCP::GridSize { 2, 2 });
     std::vector<double> logKeys, logValues;
     for (int row = 0; row < 2; ++row)
     {
@@ -7094,7 +7094,7 @@ void TestPipeline::histogramsRebinOnASymlogScaleChange()
     QVERIFY(evenIn(edges3, symlog3));
 
     auto* h2 = mPlot->add<QCPHistogram2D>().get();
-    h2->setBins(20, 2);
+    h2->setBins(QCP::GridSize { 20, 2 });
     std::vector<double> keys, values;
     // A spread the two threshold values bin differently: 20 bins over [-900, 900] put their edges
     // at different keys on symlog(2) and symlog(3).
@@ -7121,7 +7121,7 @@ void TestPipeline::histogramsRebinOnASymlogScaleChange()
             return false;
         for (int i = 0; i < cells->keySize(); ++i)
             for (int j = 0; j < cells->valueSize(); ++j)
-                if (before.cell(i, j) != cells->cell(i, j))
+                if (before.cell(QCP::CellIndex { i, j }) != cells->cell(QCP::CellIndex { i, j }))
                     return true;
         return false;
     };

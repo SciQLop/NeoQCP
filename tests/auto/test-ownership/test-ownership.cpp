@@ -746,11 +746,11 @@ void TestOwnership::deleteTracedGraph()
 void TestOwnership::deleteColorScaleOfMap()
 {
     auto* map = mPlot->add<QCPColorMap>().get();
-    map->data()->setSize(4, 4);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { 4, 4 });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     for (int x = 0; x < 4; ++x)
         for (int y = 0; y < 4; ++y)
-            map->data()->setCell(x, y, x + y);
+            map->data()->setCell(QCP::CellIndex { x, y }, x + y);
     auto* scale = new QCPColorScale(mPlot);
     QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     map->setColorScale(QCPHandle<QCPColorScale>(scale));

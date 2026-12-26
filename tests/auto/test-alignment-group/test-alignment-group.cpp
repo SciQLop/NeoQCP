@@ -189,7 +189,7 @@ QList<QCPLayoutElement*> jointDensity(QCustomPlot& plot, Grouping grouping)
 {
     QCPAxisRect* main = plot.axisRect();
     auto* density = plot.add<QCPColorMap>().get(); // its scale widens main's right
-    density->data()->setSize(2, 2);
+    density->data()->setSize(QCP::GridSize { 2, 2 });
     main->colorScale()->setDataRange(QCPRange(0, 250));
     plot.xAxis->setRange(-4, 4);
     plot.yAxis->setRange(-3, 5);
@@ -431,7 +431,7 @@ void TestAlignmentGroup::rightEdgesAlignWithAColourScale()
     auto* a = makePlot(false);
     auto* b = makePlot(false);
     auto* map = b->add<QCPColorMap>().get();
-    map->data()->setSize(2, 2);
+    map->data()->setSize(QCP::GridSize { 2, 2 });
     b->axisRect()->colorScale()->setDataRange(QCPRange(0, 1));
     QScopedPointer<QWidget> window(makeStack({ a, b }));
     window->resize(420, 260);

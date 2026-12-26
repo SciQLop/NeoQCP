@@ -69,7 +69,7 @@ With more axes, list them for each orientation:
 
 ![Two y axes that pan and zoom together](images/interactions-drag-axes.png)
 
-`setRangeDragAxes()` and `setRangeZoomAxes()` also accept two single axes, or one list with axes of both orientations.
+`setRangeDragAxes()` and `setRangeZoomAxes()` take one list with axes of both orientations, or two lists when an axis must react to the other orientation.
 {doc}`axes` explains how to link axes so that they always share a range.
 
 ## Select plottables, axes and legends

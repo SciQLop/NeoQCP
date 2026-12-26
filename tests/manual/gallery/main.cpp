@@ -1065,7 +1065,7 @@ static QWidget* createHistogram2DTab()
 
     auto* hist = plot->add<QCPHistogram2D>().get();
     hist->setData(std::move(keys), std::move(vals));
-    hist->setBins(80, 80);
+    hist->setBins(QCP::GridSize { 80, 80 });
     hist->setColumnNormalized(true);
 
     auto* scale = new QCPColorScale(plot);
@@ -1107,7 +1107,7 @@ static QWidget* createHistogram2DLogTab()
 
     auto* hist = plot->add<QCPHistogram2D>().get();
     hist->setData(std::move(keys), std::move(vals));
-    hist->setBins(60, 60);
+    hist->setBins(QCP::GridSize { 60, 60 });
     hist->setColumnNormalized(true);
 
     plot->yAxis->setScale(QCPScale::log());

@@ -190,14 +190,18 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
 {
     // [layout_color_scale]
     auto colorMap = customPlot->add<QCPColorMap>();
-    colorMap->data()->setSize(200, 200);
-    colorMap->data()->setRange(QCPRange(-4, 4), QCPRange(-4, 4));
+    colorMap->data()->setSize(QCP::GridSize { 200, 200 });
+    colorMap->data()->setRange(QCP::Extent { QCPRange(-4, 4), QCPRange(-4, 4) });
     for (int ix = 0; ix < 200; ++ix)
         for (int iy = 0; iy < 200; ++iy)
         {
             double x, y;
-            colorMap->data()->cellToCoord(ix, iy, &x, &y);
-            colorMap->data()->setCell(ix, iy, std::sin(x) * std::cos(y) * std::exp(-(x * x + y * y) / 16));
+            {
+    const QCP::Data qcpCoord = colorMap->data()->cellToCoord(QCP::CellIndex { ix, iy });
+    x = qcpCoord.x;
+    y = qcpCoord.y;
+}
+            colorMap->data()->setCell(QCP::CellIndex { ix, iy }, std::sin(x) * std::cos(y) * std::exp(-(x * x + y * y) / 16));
         }
 
     // right of the axis rect

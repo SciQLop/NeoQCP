@@ -209,22 +209,20 @@ void Benchmark::QCPColorMap_Standard()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 200;
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 5), QCPRange(0, 5));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
     std::srand(0);
     for (int x = 0; x < map->data()->keySize(); ++x)
     {
         for (int y = 0; y < map->data()->valueSize(); ++y)
         {
-            map->data()->setCell(x, y, std::rand() / double(RAND_MAX));
+            map->data()->setCell(QCP::CellIndex { x, y }, std::rand() / double(RAND_MAX));
         }
     }
 
     const int nanCount = 50;
     for (int i = 0; i < nanCount * nanCount; ++i)
-        map->data()->setCell(i % nanCount + n / 2 - nanCount / 2,
-                             i / nanCount + n / 2 - nanCount / 2,
-                             qQNaN()); // insert NaNs in reproducible pseudorandom locations
+        map->data()->setCell(QCP::CellIndex { i % nanCount + n / 2 - nanCount / 2, i / nanCount + n / 2 - nanCount / 2 }, qQNaN()); // insert NaNs in reproducible pseudorandom locations
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
     map->setGradient(gradient);
@@ -242,22 +240,20 @@ void Benchmark::QCPColorMap_ColorizeMap()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 200;
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 5), QCPRange(0, 5));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
     std::srand(0);
     for (int x = 0; x < map->data()->keySize(); ++x)
     {
         for (int y = 0; y < map->data()->valueSize(); ++y)
         {
-            map->data()->setCell(x, y, std::rand() / double(RAND_MAX));
+            map->data()->setCell(QCP::CellIndex { x, y }, std::rand() / double(RAND_MAX));
         }
     }
 
     const int nanCount = 50;
     for (int i = 0; i < nanCount * nanCount; ++i)
-        map->data()->setCell(i % nanCount + n / 2 - nanCount / 2,
-                             i / nanCount + n / 2 - nanCount / 2,
-                             qQNaN()); // insert NaNs in reproducible pseudorandom locations
+        map->data()->setCell(QCP::CellIndex { i % nanCount + n / 2 - nanCount / 2, i / nanCount + n / 2 - nanCount / 2 }, qQNaN()); // insert NaNs in reproducible pseudorandom locations
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
     map->setGradient(gradient);
@@ -267,7 +263,7 @@ void Benchmark::QCPColorMap_ColorizeMap()
 
     QBENCHMARK
     {
-        map->data()->setCell(0, 0, 0); // to invalidate the currently cached map image
+        map->data()->setCell(QCP::CellIndex { 0, 0 }, 0); // to invalidate the currently cached map image
         mPlot->replot();
     }
 }
@@ -283,11 +279,11 @@ void Benchmark::QCPColorScale_Rescale8()
     {
         auto* map = mPlot->add<QCPColorMap>().get();
         map->setColorScale(QCPHandle<QCPColorScale>(scale));
-        map->data()->setSize(n, n);
-        map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+        map->data()->setSize(QCP::GridSize { n, n });
+        map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
         for (int x = 0; x < n; ++x)
             for (int y = 0; y < n; ++y)
-                map->data()->setCell(x, y, double((x * 31 + y * 17 + m) % 1000));
+                map->data()->setCell(QCP::CellIndex { x, y }, double((x * 31 + y * 17 + m) % 1000));
     }
     QBENCHMARK
     {
@@ -419,7 +415,7 @@ void Benchmark::QCPColorMapData_ConstructLarge()
     // second fill(0)) from any resample work.
     QBENCHMARK
     {
-        delete new QCPColorMapData(2000, 2000, QCPRange(0, 1), QCPRange(0, 1));
+        delete new QCPColorMapData(QCP::GridSize { 2000, 2000 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
     }
 }
 
@@ -428,13 +424,13 @@ void Benchmark::QCPColorMap_SetCell1M()
 {
     QCPColorMap* map = mPlot->add<QCPColorMap>().get();
     const int n = 1000;
-    map->data()->setSize(n, n);
+    map->data()->setSize(QCP::GridSize { n, n });
     mPlot->replot();
     QBENCHMARK
     {
         for (int x = 0; x < n; ++x)
             for (int y = 0; y < n; ++y)
-                map->data()->setCell(x, y, x + y);
+                map->data()->setCell(QCP::CellIndex { x, y }, x + y);
     }
 }
 
@@ -2331,11 +2327,11 @@ void Benchmark::QCPGpu_ColorMapPan()
         QSKIP("no QRhi on this platform (qoffscreen)");
     const int n = 1000;
     auto* map = plot->add<QCPColorMap>().get();
-    map->data()->setSize(n, n);
-    map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     for (int x = 0; x < n; ++x)
         for (int y = 0; y < n; ++y)
-            map->data()->setCell(x, y, double((x * 31 + y * 17) % 1000));
+            map->data()->setCell(QCP::CellIndex { x, y }, double((x * 31 + y * 17) % 1000));
     map->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
     map->rescaleDataRange();
     plot->xAxis->setRange(0, 2);
@@ -2405,7 +2401,7 @@ void Benchmark::QCPGpu_Histogram2DPan()
     if (!makeGpuPlot(host, plot))
         QSKIP("no QRhi on this platform (qoffscreen)");
     auto* hist = plot->add<QCPHistogram2D>().get();
-    hist->setBins(200, 200);
+    hist->setBins(QCP::GridSize { 200, 200 });
     std::vector<double> keys, values;
     fillScatter2D(1000000, keys, values);
     hist->setData(std::move(keys), std::move(values));

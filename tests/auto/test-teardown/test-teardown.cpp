@@ -3183,8 +3183,8 @@ public:
         beginTeardown(this);
         auto cells = data();
         mKeySize = cells.keySize();
-        cells.setCell(1, 2, 7.5);
-        mCell = cells.cell(1, 2);
+        cells.setCell(QCP::CellIndex { 1, 2 }, 7.5);
+        mCell = cells.cell(QCP::CellIndex { 1, 2 });
     }
 
 private:
@@ -3307,7 +3307,7 @@ void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
     auto* const map
         = plot.add(std::unique_ptr<ProbeCellReader>(new ProbeCellReader(keySize, cell))).get();
     QVERIFY2(map, "the plot did not take the colour map probe");
-    map->setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) }));
     delete map;
     QCOMPARE(keySize, 2);
     QCOMPARE(cell, 7.5);

@@ -1720,7 +1720,7 @@ void TestHandle::theColourMapDataIsAPartHandle()
 {
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) }));
     static_assert(std::is_same_v<decltype(map->data()), QCPColorMapDataOps>);
     static_assert(
         std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>, QCPColorMapDataOps>);
@@ -1732,17 +1732,17 @@ void TestHandle::theColourMapDataIsAPartHandle()
     QCOMPARE(cells.valueSize(), 3);
     QCOMPARE(cells.keyRange(), QCPRange(0, 1));
     QCOMPARE(cells.valueRange(), QCPRange(0, 2));
-    cells.setCell(0, 0, 1.5);
-    QCOMPARE(cells.cell(0, 0), 1.5);
-    QCOMPARE(cells.data(0.0, 0.0), 1.5);
+    cells.setCell(QCP::CellIndex { 0, 0 }, 1.5);
+    QCOMPARE(cells.cell(QCP::CellIndex { 0, 0 }), 1.5);
+    QCOMPARE(cells.data(QCP::Data { 0.0, 0.0 }), 1.5);
     QVERIFY(cells.dataBounds().contains(1.5));
     QVERIFY(cells->rawData() != nullptr);
     cells.recalculateDataBounds().fill(2.0);
-    QCOMPARE(cells.cell(1, 2), 2.0);
-    cells.setSize(4, 5).setAlpha(0, 0, 10);
+    QCOMPARE(cells.cell(QCP::CellIndex { 1, 2 }), 2.0);
+    cells.setSize(QCP::GridSize { 4, 5 }).setAlpha(QCP::CellIndex { 0, 0 }, 10);
     QCOMPARE(cells->keySize(), 4);
     QCOMPARE(cells->valueSize(), 5);
-    QCOMPARE(cells->alpha(0, 0), static_cast<unsigned char>(10));
+    QCOMPARE(cells->alpha(QCP::CellIndex { 0, 0 }), static_cast<unsigned char>(10));
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1839,7 +1839,7 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     auto graph = plot->add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
     auto map = plot->add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     auto map2 = plot->add<QCPColorMap>();
     map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
                   std::vector<double> { 1, 2, 3, 4 });
@@ -1878,7 +1878,7 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     QCOMPARE(map2Grid.xSize(), 0);
     QCOMPARE(samples.size(), 0);
     QCOMPARE(bins.binCount(), 0);
-    cells.setCell(0, 0, 1.0);
+    cells.setCell(QCP::CellIndex { 0, 0 }, 1.0);
     source.setGapThreshold(0.5);
     QCOMPARE(test_misuse::calls.size(), size_t(8));
     QVERIFY2(test_misuse::calls[3].where.find("xSize") != std::string::npos,
@@ -1951,20 +1951,20 @@ void TestHandle::aColourMapDataHandleFollowsItsReplacement()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)));
+    map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     QCPColorMapDataOps cells = map->data();
     const QCPColorMapData* const address = cells.get();
     QVERIFY(cells);
     QCOMPARE(cells.keySize(), 2);
     QCOMPARE(cells.valueSize(), 2);
 
-    QCPColorMapData replacement(3, 4, QCPRange(0, 2), QCPRange(0, 3));
-    replacement.setCell(2, 3, 7.0);
+    QCPColorMapData replacement(QCP::GridSize { 3, 4 }, QCP::Extent { QCPRange(0, 2), QCPRange(0, 3) });
+    replacement.setCell(QCP::CellIndex { 2, 3 }, 7.0);
     map->setData(replacement);
 
     QCOMPARE(cells.keySize(), 3);
     QCOMPARE(cells.valueSize(), 4);
-    QCOMPARE(cells.cell(2, 3), 7.0);
+    QCOMPARE(cells.cell(QCP::CellIndex { 2, 3 }), 7.0);
     QCOMPARE(cells.get(), address);
 
     // Arrays replace the cells: the handle stays good, on an empty grid.
@@ -1981,18 +1981,18 @@ void TestHandle::aColourMapTakesACopyOfItsCells()
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
 
-    const QCPColorMapData source(2, 3, QCPRange(0, 1), QCPRange(0, 2));
+    const QCPColorMapData source(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) });
     map->setData(source);
     QCOMPARE(map->data()->keySize(), 2);
     QCOMPARE(map->data()->valueSize(), 3);
     QVERIFY(map->data().get() != &source);
     QCOMPARE(map->data()->rawData(), source.rawData()); // shared, until one is edited
-    map->data()->setCell(1, 2, 7.0);
-    QCOMPARE(map->data()->cell(1, 2), 7.0);
-    QCOMPARE(source.cell(1, 2), 0.0);
+    map->data()->setCell(QCP::CellIndex { 1, 2 }, 7.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 1, 2 }), 7.0);
+    QCOMPARE(source.cell(QCP::CellIndex { 1, 2 }), 0.0);
 
     map->setData(*map->data().get()); // onto itself: nothing changes
-    QCOMPARE(map->data()->cell(1, 2), 7.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 1, 2 }), 7.0);
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
@@ -3206,15 +3206,15 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     }
     QVERIFY(!deadAxis);
 
-    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
     QCOMPARE(gMisuses, 0);
-    rect->setRangeDragAxes(deadAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { deadAxis, plot.yAxis });
     QCOMPARE(gMisuses, 1);
     QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
              (QList<QCPAxis*> { plot.xAxis.get() }));
 
-    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
-    rect->setRangeZoomAxes(QCPHandle<QCPAxis>(), deadAxis);
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(), deadAxis });
     QCOMPARE(gMisuses, 2);
     QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
              (QList<QCPAxis*> { plot.yAxis.get() }));
@@ -3343,8 +3343,8 @@ void TestHandle::aRangeAxisListWithADeadEntryChangesNothing()
     QVERIFY(!deadAxis);
 
     QCPAxisRect* rect = plot.axisRect();
-    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
-    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });
     QCOMPARE(gMisuses, 0);
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });

@@ -2269,24 +2269,28 @@
     <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
-        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;)" remove="all"/>
-        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
+        <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;)" remove="all"/>
+        <modify-function signature="QCPColorMapData(QCP::GridSize,const QCP::Extent&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
         <modify-function signature="rawData()const" remove="all"/>
         <modify-function signature="rawAlpha()const" remove="all"/>
-        <modify-function signature="coordToCell(double,double,int*,int*)const" remove="all"/>
-        <modify-function signature="cellToCoord(int,int,double*,double*)const" remove="all"/>
-        <add-function signature="coordToCell(double@key@, double@value@)const" return-type="PyObject*">
+        <modify-function signature="coordToCell(QCP::Data)const" remove="all"/>
+        <modify-function signature="cellToCoord(QCP::CellIndex)const" remove="all"/>
+        <add-function signature="coordToCell(PyObject@at@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                int keyIndex = 0, valueIndex = 0;
-                %CPPSELF->coordToCell(%1, %2, &amp;keyIndex, &amp;valueIndex);
-                %PYARG_0 = Py_BuildValue("(ii)", keyIndex, valueIndex);
+                QCP::Data at;
+                if (!readData(%1, at))
+                    return nullptr;
+                const QCP::CellIndex cell = %CPPSELF->coordToCell(at);
+                %PYARG_0 = Py_BuildValue("(ii)", cell.key, cell.value);
             </inject-code>
         </add-function>
-        <add-function signature="cellToCoord(int@keyIndex@, int@valueIndex@)const" return-type="PyObject*">
+        <add-function signature="cellToCoord(PyObject@cell@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                double key = 0.0, value = 0.0;
-                %CPPSELF->cellToCoord(%1, %2, &amp;key, &amp;value);
-                %PYARG_0 = Py_BuildValue("(dd)", key, value);
+                QCP::CellIndex cell;
+                if (!readCellIndex(%1, cell))
+                    return nullptr;
+                const QCP::Data at = %CPPSELF->cellToCoord(cell);
+                %PYARG_0 = Py_BuildValue("(dd)", at.x, at.y);
             </inject-code>
         </add-function>
     </object-type>
@@ -3154,7 +3158,7 @@
                     return nullptr;
                 QCPHistogram2D* hist = %CPPSELF->add&lt;QCPHistogram2D&gt;().get();
                 if (hist) {
-                    hist->setBins(%3, %4);
+                    hist->setBins(QCP::GridSize { %3, %4 });
                     hist->setData(*keys, *values);
                 }
                 %PYARG_0 = createdPartToPython(hist, self);
@@ -4922,7 +4926,7 @@
                 cptr = new ::QCP::PixelLength(value);</inject-code>
             </add-function>
             <add-function signature="__float__" return-type="double">
-                <inject-code class="target" position="beginning">return %CPPSELF.px;</inject-code>
+                <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.px);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
                 <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.PixelLength(%g)", %CPPSELF.px);
@@ -4951,7 +4955,7 @@
                 cptr = new ::QCP::Degrees(value);</inject-code>
             </add-function>
             <add-function signature="__float__" return-type="double">
-                <inject-code class="target" position="beginning">return %CPPSELF.degrees;</inject-code>
+                <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF.degrees);</inject-code>
             </add-function>
             <add-function signature="__repr__" return-type="str">
                 <inject-code class="target" position="beginning">QString format = QString::asprintf("QCP.Degrees(%g)", %CPPSELF.degrees);
@@ -4983,6 +4987,11 @@
         <value-type name="CellIndex" default-constructor="QCP::CellIndex()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonCellIndexTuple(%in)">%out = QCP::CellIndex(cellIndexFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="CellIndex(const QCP::CellIndex&amp;)" remove="all"/>
             <add-function signature="CellIndex()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::CellIndex{};</inject-code>
@@ -5000,6 +5009,11 @@
         <value-type name="GridSize" default-constructor="QCP::GridSize()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonGridSizeTuple(%in)">%out = QCP::GridSize(gridSizeFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="GridSize(const QCP::GridSize&amp;)" remove="all"/>
             <add-function signature="GridSize()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::GridSize{};</inject-code>
@@ -5017,6 +5031,11 @@
         <value-type name="Extent" default-constructor="QCP::Extent()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+            <conversion-rule>
+                <target-to-native replace="no">
+                    <add-conversion type="PyObject" check="isPythonExtentTuple(%in)">%out = QCP::Extent(extentFromPython(%in));</add-conversion>
+                </target-to-native>
+            </conversion-rule>
             <modify-function signature="Extent(const QCP::Extent&amp;)" remove="all"/>
             <add-function signature="Extent()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Extent{};</inject-code>

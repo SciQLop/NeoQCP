@@ -26,6 +26,7 @@
 #pragma once
 
 #include "../axis/range.h"
+#include "../coords.h"
 #include "../global.h"
 
 #include <QPointer>
@@ -36,10 +37,8 @@ class QCPColorMap;
 class QCP_LIB_DECL QCPColorMapData
 {
 public:
-    QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                    const QCPRange& valueRange);
-    QCPColorMapData(int keySize, int valueSize, const QCPRange& keyRange,
-                    const QCPRange& valueRange, QVector<double> cells,
+    QCPColorMapData(QCP::GridSize size, const QCP::Extent& range);
+    QCPColorMapData(QCP::GridSize size, const QCP::Extent& range, QVector<double> cells,
                     QVector<unsigned char> alpha = {});
     QCPColorMapData(const QCPColorMapData& other);
     QCPColorMapData& operator=(const QCPColorMapData& other);
@@ -64,20 +63,20 @@ public:
         return mAlpha.isEmpty() ? nullptr : mAlpha.constData();
     }
 
-    [[nodiscard]] double data(double key, double value) const;
-    [[nodiscard]] double cell(int keyIndex, int valueIndex) const;
-    [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex) const;
+    [[nodiscard]] double data(QCP::Data at) const;
+    [[nodiscard]] double cell(QCP::CellIndex cell) const;
+    [[nodiscard]] unsigned char alpha(QCP::CellIndex cell) const;
 
     // setters:
-    void setSize(int keySize, int valueSize);
+    void setSize(QCP::GridSize size);
     void setKeySize(int keySize);
     void setValueSize(int valueSize);
-    void setRange(const QCPRange& keyRange, const QCPRange& valueRange);
+    void setRange(const QCP::Extent& range);
     void setKeyRange(const QCPRange& keyRange);
     void setValueRange(const QCPRange& valueRange);
-    void setData(double key, double value, double z);
-    void setCell(int keyIndex, int valueIndex, double z);
-    void setAlpha(int keyIndex, int valueIndex, unsigned char alpha);
+    void setData(QCP::Data at, double z);
+    void setCell(QCP::CellIndex cell, double z);
+    void setAlpha(QCP::CellIndex cell, unsigned char alpha);
 
     // non-property methods:
     void recalculateDataBounds();
@@ -88,8 +87,8 @@ public:
 
     [[nodiscard]] bool isEmpty() const { return mCells.isEmpty(); }
 
-    void coordToCell(double key, double value, int* keyIndex, int* valueIndex) const;
-    void cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const;
+    [[nodiscard]] QCP::CellIndex coordToCell(QCP::Data at) const;
+    [[nodiscard]] QCP::Data cellToCoord(QCP::CellIndex cell) const;
 
 private:
     [[nodiscard]] bool hasCell(int keyIndex, int valueIndex) const;

@@ -46,8 +46,8 @@ void TestGridRhi::colorScaleTicksAreDrawnOnScreen()
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the GPU grid needs a real backend");
     auto* map = mPlot->add<QCPColorMap>().get();
-    map->data()->setSize(4, 4);
-    map->data()->setRange(QCPRange(-5, 5), QCPRange(-5, 5));
+    map->data()->setSize(QCP::GridSize { 4, 4 });
+    map->data()->setRange(QCP::Extent { QCPRange(-5, 5), QCPRange(-5, 5) });
     map->setColorScale(mPlot->axisRect()->colorScale());
     QCPColorGradient light; // no dark texel: a dark pixel on the scale is its axis
     light.setColorStopAt(0, Qt::white);

@@ -321,7 +321,7 @@ double countedSamples(const QCPHistogram2D& histogram)
     double total = 0;
     for (int key = 0; bins && key < bins->keySize(); ++key)
         for (int value = 0; value < bins->valueSize(); ++value)
-            total += bins->cell(key, value);
+            total += bins->cell(QCP::CellIndex { key, value });
     return total;
 }
 
@@ -2045,7 +2045,7 @@ const std::vector<NamedColourMapFeedCall>& colourMapFeedCalls()
         { "setData(cells)",
           [](const QCPColorMapFeed& f)
           {
-              f.setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2), { 0, 10, 1, 11, 2, 12 }));
+              f.setData(QCPColorMapData(QCP::GridSize { 2, 3 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 2) }, { 0, 10, 1, 11, 2, 12 }));
           } },
         { "viewData(pointers)",
           [](const QCPColorMapFeed& f)
@@ -2069,7 +2069,7 @@ const std::vector<NamedColourMapFeedCall>& colourMapFeedCalls()
 QCPColorMap* mapOfZeros(QCustomPlot& plot, int columns)
 {
     QCPColorMap* map = plot.add<QCPColorMap>().get();
-    map->setData(QCPColorMapData(columns, 2, QCPRange(0, columns - 1), QCPRange(0, 1)));
+    map->setData(QCPColorMapData(QCP::GridSize { columns, 2 }, QCP::Extent { QCPRange(0, columns - 1), QCPRange(0, 1) }));
     return map;
 }
 
@@ -2082,7 +2082,7 @@ int columnsOf(const QCPColorMap* map)
 
 QCPColorMapData gridOf(double z)
 {
-    QCPColorMapData cells(4, 4, QCPRange(0, 3), QCPRange(0, 3));
+    QCPColorMapData cells(QCP::GridSize { 4, 4 }, QCP::Extent { QCPRange(0, 3), QCPRange(0, 3) });
     cells.fill(z);
     return cells;
 }
@@ -2101,7 +2101,7 @@ void TestDataFeed::aWorkerFeedsAColourMap()
 
     QTRY_COMPARE(commits, 1);
     QCOMPARE(map->pipeline().result()->dataBounds(), QCPRange(7, 7));
-    QCOMPARE(map->data()->cell(2, 2), 7.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 2, 2 }), 7.0);
     QTest::qWait(50);
     QCOMPARE(commits, 1);
 }
@@ -2170,7 +2170,7 @@ void TestDataFeed::aGridSentFromAWorkerIsASnapshot()
     plot.yAxis->setRange(0, 3);
     QTRY_COMPARE(shown.size(), std::size_t(1));
     QCOMPARE(shown.front(), 1.0);
-    QCOMPARE(map->data()->cell(3, 3), 1.0);
+    QCOMPARE(map->data()->cell(QCP::CellIndex { 3, 3 }), 1.0);
 }
 
 void TestDataFeed::aColourMapViewKeepsItsBufferThroughTheQueue()

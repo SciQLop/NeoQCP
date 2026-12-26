@@ -298,7 +298,7 @@ Behaviour that changed:
 
 NeoQCP 3.0 has one colour map class, `QCPColorMap`.
 It is what NeoQCP 2 called `QCPColorMap2`: arrays or cells, resampled on a worker thread.
-`data()`, `setCell()` and the rest of `QCPColorMapData` work as before.
+`data()` and the rest of `QCPColorMapData` take typed cells and extents; see "Cells and drag axes" below.
 
 | 2.x, or a NeoQCP 3.0 preview | 3.0 |
 |---|---|
@@ -693,6 +693,24 @@ should sit. A style field left at its default leaves the object's own: an unset 
 alignment and the colour the plot themes, so `ax->text(at, "t")` is a plain annotation, and an unset line pen keeps
 the plottable colour a new graph takes, so `ax->line(x, y)` draws the colour the next graph in that rect would,
 while a pen you do set is used as it is, a plain black one included.
+
+## Cells and drag axes
+
+`QCPColorMapData` takes `QCP::GridSize`, `QCP::Extent`, `QCP::CellIndex` and `QCP::Data`; `QCPHistogram2D::setBins()` takes a `QCP::GridSize`. The two-axis `setRangeDragAxes()` and `setRangeZoomAxes()` overloads are gone (pass one list of axes), and `setRangeZoomFactor(Qt::Orientation, double)` replaces the two-number overload.
+
+| 2.x code | What to write |
+|---|---|
+| `setSize(keySize, valueSize)` | `setSize(QCP::GridSize { keySize, valueSize })` |
+| `setRange(keyRange, valueRange)` | `setRange(QCP::Extent { keyRange, valueRange })` |
+| `setCell(keyIndex, valueIndex, z)`, `cell(keyIndex, valueIndex)` | `setCell(QCP::CellIndex { keyIndex, valueIndex }, z)`, `cell(QCP::CellIndex { keyIndex, valueIndex })` |
+| `setAlpha(keyIndex, valueIndex, alpha)`, `alpha(keyIndex, valueIndex)` | `setAlpha(QCP::CellIndex { keyIndex, valueIndex }, alpha)`, `alpha(QCP::CellIndex { keyIndex, valueIndex })` |
+| `setData(key, value, z)`, `data(key, value)` | `setData(QCP::Data { key, value }, z)`, `data(QCP::Data { key, value })` |
+| `coordToCell(key, value, &keyIndex, &valueIndex)` | `QCP::CellIndex cell = coordToCell(QCP::Data { key, value })` |
+| `cellToCoord(keyIndex, valueIndex, &key, &value)` | `QCP::Data at = cellToCoord(QCP::CellIndex { keyIndex, valueIndex })` |
+| `QCPHistogram2D::setBins(keyBins, valueBins)` | `setBins(QCP::GridSize { keyBins, valueBins })` |
+| `setRangeDragAxes(horizontalAxis, verticalAxis)` / `setRangeZoomAxes(horizontalAxis, verticalAxis)` | `setRangeDragAxes(QList<QCPHandle<QCPAxis>> { horizontalAxis, verticalAxis })` (or the two-list overload) |
+| `setRangeZoomFactor(horizontal, vertical)` | `setRangeZoomFactor(Qt::Horizontal, horizontal)` and `setRangeZoomFactor(Qt::Vertical, vertical)` |
+| Python `cell(k, v)` / `setCell(k, v, z)` / `setSize(k, v)` | `cell(QCP.CellIndex(k, v))` / `setCell(QCP.CellIndex(k, v), z)` / `setSize(QCP.GridSize(k, v))`; tuples of the right length work too |
 
 ## Item positions take a QCP::Position
 

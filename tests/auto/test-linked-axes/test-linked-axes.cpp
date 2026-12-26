@@ -498,7 +498,7 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         const QCPHandle<QCPAxis> linked = plot.axisRect()->addAxis(QCPAxis::atTop);
         QVERIFY(linked);
         linked->linkTo(source, twice, half);
-        plot.axisRect()->setRangeDragAxes(source, plot.yAxis);
+        plot.axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { source, plot.yAxis });
         const QPointer<QCPAxis> sourceWatcher(source.get());
         const QPointer<QCPAxis> linkedWatcher(linked.get());
         connect(

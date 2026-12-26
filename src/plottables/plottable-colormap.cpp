@@ -121,7 +121,7 @@ namespace
 //! The range is for a grid that is only given a size: its cells show somewhere.
 QCPColorMapData noCells()
 {
-    return QCPColorMapData(0, 0, QCPRange(0, 5), QCPRange(0, 5));
+    return QCPColorMapData(QCP::GridSize { 0, 0 }, QCP::Extent { QCPRange(0, 5), QCPRange(0, 5) });
 }
 
 std::shared_ptr<QCPDataSource2D> sourceOf(const QCPColorMapData& cells)

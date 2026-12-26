@@ -54,11 +54,11 @@ A worker thread of your own can send the arrays through `map->feed()`, as for a 
 
 ![A colormap with a colour scale](images/colormaps-cells.png)
 
-- `setSize(keySize, valueSize)` sets the number of cells. It resets every cell to zero.
-- `setRange(keyRange, valueRange)` places the grid. The first cell is *centred* on the lower bound and the last cell on the upper bound.
-- `setCell(keyIndex, valueIndex, z)` writes one cell by index. `setData(key, value, z)` writes the cell that contains a coordinate. Prefer `setCell`: it skips the coordinate conversion.
-- `setAlpha(keyIndex, valueIndex, alpha)` makes one cell see-through, from 255 (opaque) to 0.
-- `cellToCoord()` and `coordToCell()` convert between indexes and coordinates.
+- `setSize(QCP::GridSize { keySize, valueSize })` sets the number of cells. It resets every cell to zero.
+- `setRange(QCP::Extent { keyRange, valueRange })` places the grid. The first cell is *centred* on the lower bound and the last cell on the upper bound.
+- `setCell(QCP::CellIndex { keyIndex, valueIndex }, z)` writes one cell by index. `setData(QCP::Data { key, value }, z)` writes the cell that contains a coordinate. Prefer `setCell`: it skips the coordinate conversion.
+- `setAlpha(QCP::CellIndex { keyIndex, valueIndex }, alpha)` makes one cell see-through, from 255 (opaque) to 0.
+- `cellToCoord(QCP::CellIndex)` returns a `QCP::Data`, and `coordToCell(QCP::Data)` returns a `QCP::CellIndex`.
 - Cell (0, 0) is at the bottom left, unless an axis is reversed.
 
 A new map has no cells, and draws nothing.
@@ -184,7 +184,7 @@ On screen, the lines are traced on a grid of at most 300 by 300 cells, so they s
 ![A 2D histogram of correlated points](images/colormaps-histogram2d.png)
 
 - `setData(keys, values)` takes ownership, `viewData()` only keeps pointers and holds the keeper you pass, as for `QCPColorMap`. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. The points need not be sorted. NaN and infinite points are skipped.
-- `setBins(keyBins, valueBins)` sets the number of bins. The default is 100 by 100.
+- `setBins(QCP::GridSize { keyBins, valueBins })` sets the number of bins. The default is 100 by 100.
 - The bins cover the data, from its smallest to its largest value on each axis.
 - On a logarithmic axis the bins are evenly spaced in log, and points at or below zero are skipped. The histogram bins again when you change the axis scale type.
 - `setColumnNormalized(true)` divides each column by its total, so every column sums to one.

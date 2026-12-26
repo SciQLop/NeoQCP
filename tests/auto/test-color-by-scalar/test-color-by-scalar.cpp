@@ -1119,11 +1119,11 @@ void TestColorByScalar::aColouredLineTakesSymlog()
 void TestColorByScalar::rescaleSeesALine()
 {
     auto* map = mPlot->add<QCPColorMap>().get();
-    map->data()->setSize(2, 2);
-    map->data()->setCell(0, 0, 1.0);
-    map->data()->setCell(1, 0, 1.0);
-    map->data()->setCell(0, 1, 3.0);
-    map->data()->setCell(1, 1, 3.0);
+    map->data()->setSize(QCP::GridSize { 2, 2 });
+    map->data()->setCell(QCP::CellIndex { 0, 0 }, 1.0);
+    map->data()->setCell(QCP::CellIndex { 1, 0 }, 1.0);
+    map->data()->setCell(QCP::CellIndex { 0, 1 }, 3.0);
+    map->data()->setCell(QCP::CellIndex { 1, 1 }, 3.0);
 
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(makeSource({ 0, 1, 2 }, { { 0, 0, 0 } }));

@@ -1947,7 +1947,7 @@ double QCPAxisRect::rangeZoomFactor(Qt::Orientation orientation)
 /*!
   Sets which axis orientation may be range dragged by the user with mouse interaction.
   What orientation corresponds to which specific axis can be set with
-  \ref setRangeDragAxes(QCPAxis *horizontal, QCPAxis *vertical). By default every axis of the rect
+  \ref setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes). By default every axis of the rect
   of that orientation moves, unless it opted out with \ref QCPAxis::setRangeDraggable.
 
   To disable range dragging entirely, pass \c nullptr as \a orientations or remove \ref
@@ -1970,8 +1970,7 @@ void QCPAxisRect::setRangeDrag(Qt::Orientations orientations)
 
 /*!
   Sets which axis orientation may be zoomed by the user with the mouse wheel. What orientation
-  corresponds to which specific axis can be set with \ref setRangeZoomAxes(QCPAxis *horizontal,
-  QCPAxis *vertical). By default every axis of the rect of that orientation zooms, unless it opted
+  corresponds to which specific axis can be set with \ref setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes). By default every axis of the rect of that orientation zooms, unless it opted
   out with \ref QCPAxis::setRangeZoomable.
 
   To disable range zooming entirely, pass \c nullptr as \a orientations or remove \ref
@@ -2020,25 +2019,6 @@ bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
     return false;
 }
 
-void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
-                                   const QCPHandle<QCPAxis>& vertical)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    const auto horizontalRead = horizontal.read(nullptr, "the horizontal drag axis handle is dead");
-    if (horizontalRead.refused())
-        return;
-    const qcp::HandleRead<QCPAxis> verticalRead =
-        vertical.read(nullptr, "the vertical drag axis handle is dead");
-    if (verticalRead.refused())
-        return;
-    QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontalRead.live())
-        horz.append(horizontal);
-    if (verticalRead.live())
-        vert.append(vertical);
-    setRangeDragAxes(horz, vert);
-}
-
 /*! \overload
 
   This method allows to set up multiple axes to react to horizontal and vertical dragging. The drag
@@ -2081,32 +2061,13 @@ void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
   the QCustomPlot widget. Pass \c nullptr if no axis shall be zoomed in the respective orientation.
 
   The two axes can be zoomed with different strengths, when different factors are passed to \ref
-  setRangeZoomFactor(double horizontalFactor, double verticalFactor).
+  setRangeZoomFactor(Qt::Orientation orientation, double factor).
 
   Use the overload taking a list of axes, if multiple axes (more than one per orientation) shall
   react to zooming interactions.
 
   \see setRangeDragAxes
 */
-void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
-                                   const QCPHandle<QCPAxis>& vertical)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    const auto horizontalRead = horizontal.read(nullptr, "the horizontal zoom axis handle is dead");
-    if (horizontalRead.refused())
-        return;
-    const qcp::HandleRead<QCPAxis> verticalRead =
-        vertical.read(nullptr, "the vertical zoom axis handle is dead");
-    if (verticalRead.refused())
-        return;
-    QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontalRead.live())
-        horz.append(horizontal);
-    if (verticalRead.live())
-        vert.append(vertical);
-    setRangeZoomAxes(horz, vert);
-}
-
 /*! \overload
 
   This method allows to set up multiple axes to react to horizontal and vertical range zooming. The
@@ -2172,18 +2133,19 @@ void QCPAxisRect::resetRangeZoomAxes()
 
 /*!
   Sets how strong one rotation step of the mouse wheel zooms, when range zoom was activated with
-  \ref setRangeZoom. The two parameters \a horizontalFactor and \a verticalFactor provide a way to
-  let the horizontal axis zoom at different rates than the vertical axis. Which axis is horizontal
+  \ref setRangeZoom. The orientation parameter picks which axis orientation zooms at \a factor. Which axis is horizontal
   and which is vertical, can be set with \ref setRangeZoomAxes.
 
   When the zoom factor is greater than one, scrolling the mouse wheel backwards (towards the user)
   will zoom in (make the currently visible range smaller). For zoom factors smaller than one, the
   same scrolling direction will zoom out.
 */
-void QCPAxisRect::setRangeZoomFactor(double horizontalFactor, double verticalFactor)
+void QCPAxisRect::setRangeZoomFactor(Qt::Orientation orientation, double factor)
 {
-    mRangeZoomFactorHorz = horizontalFactor;
-    mRangeZoomFactorVert = verticalFactor;
+    if (orientation == Qt::Horizontal)
+        mRangeZoomFactorHorz = factor;
+    else
+        mRangeZoomFactorVert = factor;
 }
 
 /*! \overload

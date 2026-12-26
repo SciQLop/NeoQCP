@@ -451,20 +451,20 @@ public:
         return this->read(QCPRange(), [](const QCPColorMapData& data) { return data.dataBounds(); });
     }
 
-    [[nodiscard]] double data(double key, double value) const
+    [[nodiscard]] double data(QCP::Data at) const
     {
-        return this->read(0.0, [&](const QCPColorMapData& data) { return data.data(key, value); });
+        return this->read(0.0, [&](const QCPColorMapData& data) { return data.data(at); });
     }
 
-    [[nodiscard]] double cell(int keyIndex, int valueIndex) const
+    [[nodiscard]] double cell(QCP::CellIndex cell) const
     {
-        return this->read(0.0, [&](const QCPColorMapData& data) { return data.cell(keyIndex, valueIndex); });
+        return this->read(0.0, [&](const QCPColorMapData& data) { return data.cell(cell); });
     }
 
-    [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex) const
+    [[nodiscard]] unsigned char alpha(QCP::CellIndex cell) const
     {
         return this->read(static_cast<unsigned char>(0),
-                          [&](const QCPColorMapData& data) { return data.alpha(keyIndex, valueIndex); });
+                          [&](const QCPColorMapData& data) { return data.alpha(cell); });
     }
 
     [[nodiscard]] bool isEmpty() const
@@ -472,21 +472,21 @@ public:
         return this->read(true, [](const QCPColorMapData& data) { return data.isEmpty(); });
     }
 
-    void coordToCell(double key, double value, int* keyIndex, int* valueIndex) const
+    [[nodiscard]] QCP::CellIndex coordToCell(QCP::Data at) const
     {
-        this->change([&](const QCPColorMapData& data)
-                     { data.coordToCell(key, value, keyIndex, valueIndex); });
+        return this->read(QCP::CellIndex { }, [&](const QCPColorMapData& data)
+                          { return data.coordToCell(at); });
     }
 
-    void cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const
+    [[nodiscard]] QCP::Data cellToCoord(QCP::CellIndex cell) const
     {
-        this->change([&](const QCPColorMapData& data)
-                     { data.cellToCoord(keyIndex, valueIndex, key, value); });
+        return this->read(QCP::Data { }, [&](const QCPColorMapData& data)
+                          { return data.cellToCoord(cell); });
     }
 
-    QCPColorMapDataOps& setSize(int keySize, int valueSize)
+    QCPColorMapDataOps& setSize(QCP::GridSize size)
     {
-        this->change([&](QCPColorMapData& data) { data.setSize(keySize, valueSize); });
+        this->change([&](QCPColorMapData& data) { data.setSize(size); });
         return *this;
     }
 
@@ -502,9 +502,9 @@ public:
         return *this;
     }
 
-    QCPColorMapDataOps& setRange(const QCPRange& keyRange, const QCPRange& valueRange)
+    QCPColorMapDataOps& setRange(const QCP::Extent& range)
     {
-        this->change([&](QCPColorMapData& data) { data.setRange(keyRange, valueRange); });
+        this->change([&](QCPColorMapData& data) { data.setRange(range); });
         return *this;
     }
 
@@ -520,21 +520,21 @@ public:
         return *this;
     }
 
-    QCPColorMapDataOps& setData(double key, double value, double z)
+    QCPColorMapDataOps& setData(QCP::Data at, double z)
     {
-        this->change([&](QCPColorMapData& data) { data.setData(key, value, z); });
+        this->change([&](QCPColorMapData& data) { data.setData(at, z); });
         return *this;
     }
 
-    QCPColorMapDataOps& setCell(int keyIndex, int valueIndex, double z)
+    QCPColorMapDataOps& setCell(QCP::CellIndex cell, double z)
     {
-        this->change([&](QCPColorMapData& data) { data.setCell(keyIndex, valueIndex, z); });
+        this->change([&](QCPColorMapData& data) { data.setCell(cell, z); });
         return *this;
     }
 
-    QCPColorMapDataOps& setAlpha(int keyIndex, int valueIndex, unsigned char alpha)
+    QCPColorMapDataOps& setAlpha(QCP::CellIndex cell, unsigned char alpha)
     {
-        this->change([&](QCPColorMapData& data) { data.setAlpha(keyIndex, valueIndex, alpha); });
+        this->change([&](QCPColorMapData& data) { data.setAlpha(cell, alpha); });
         return *this;
     }
 

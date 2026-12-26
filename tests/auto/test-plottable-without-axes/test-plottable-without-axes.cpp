@@ -188,7 +188,7 @@ void TestPlottableWithoutAxes::everyBuiltInPlottableTakesItsData()
     QVERIFY(asymmetricErrorBars);
     QCOMPARE(asymmetricErrorBars->dataCount(), 2);
 
-    QCPColorMapData mapData(4, 5, QCPRange(0, 1), QCPRange(0, 1));
+    QCPColorMapData mapData(QCP::GridSize { 4, 5 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
     const auto colorMap = rect->add<QCPColorMap>(mapData);
     QVERIFY(colorMap);
     QCOMPARE(colorMap->data()->keySize(), 4);

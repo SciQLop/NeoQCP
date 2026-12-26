@@ -301,17 +301,17 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
                             QCP::msBottom|QCP::msTop);
   
   QCPColorMap *m = customPlot->add<QCPColorMap>().get();
-  m->data()->setSize(3, 3);
-  m->data()->setRange(QCPRange(10, 100), QCPRange(10, 1000));
-  m->data()->setCell(0, 0, 1);
-  m->data()->setCell(0, 1, 2);
-  m->data()->setCell(0, 2, 3);
-  m->data()->setCell(1, 0, 6);
-  m->data()->setCell(1, 1, 1);
-  m->data()->setCell(1, 2, 2);
-  m->data()->setCell(2, 0, 0);
-  m->data()->setCell(2, 1, 5);
-  m->data()->setCell(2, 2, 2);
+  m->data()->setSize(QCP::GridSize { 3, 3 });
+  m->data()->setRange(QCP::Extent { QCPRange(10, 100), QCPRange(10, 1000) });
+  m->data()->setCell(QCP::CellIndex { 0, 0 }, 1);
+  m->data()->setCell(QCP::CellIndex { 0, 1 }, 2);
+  m->data()->setCell(QCP::CellIndex { 0, 2 }, 3);
+  m->data()->setCell(QCP::CellIndex { 1, 0 }, 6);
+  m->data()->setCell(QCP::CellIndex { 1, 1 }, 1);
+  m->data()->setCell(QCP::CellIndex { 1, 2 }, 2);
+  m->data()->setCell(QCP::CellIndex { 2, 0 }, 0);
+  m->data()->setCell(QCP::CellIndex { 2, 1 }, 5);
+  m->data()->setCell(QCP::CellIndex { 2, 2 }, 2);
   m->setColorScale(QCPHandle<QCPColorScale>(s));
   m->rescaleDataRange(true);
   m->setInterpolate(false);
@@ -748,28 +748,28 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   
   int nx = 400;
   int ny = 400;
-  colorMap->data()->setSize(nx, ny);
-  colorMap->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
+  colorMap->data()->setSize(QCP::GridSize { nx, ny });
+  colorMap->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
   colorMap->setInterpolate(true);
   colorMap->setTightBoundary(false);
   for (int x=0; x<nx; ++x)
   {
     for (int y=0; y<ny; ++y)
     {
-      colorMap->data()->setCell(x, y, qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
+      colorMap->data()->setCell(QCP::CellIndex { x, y }, qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                       qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0));
-      colorMap->data()->setAlpha(x, y, static_cast<unsigned char>(qBound(0.0, (1-((x-nx*0.5)*(x-nx*0.5)+(y-ny*0.5)*(y-ny*0.5))/double(nx*nx*0.25))*255.0, 255.0)));
+      colorMap->data()->setAlpha(QCP::CellIndex { x, y }, static_cast<unsigned char>(qBound(0.0, (1-((x-nx*0.5)*(x-nx*0.5)+(y-ny*0.5)*(y-ny*0.5))/double(nx*nx*0.25))*255.0, 255.0)));
     }
   }
   
   /* manual test of coordinate to cell transformations (and vice versa):
   connect(customPlot, SIGNAL(mouseMove(QMouseEvent*)), this, SLOT(colorMapMouseMove(QMouseEvent*)));
-  colorMap->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
-  colorMap->data()->setSize(2,2);
-  colorMap->data()->setCell(0, 0, 0);
-  colorMap->data()->setCell(0, 1, 0);
-  colorMap->data()->setCell(1, 0, 2);
-  colorMap->data()->setCell(1, 1, 4);
+  colorMap->data()->setRange(QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
+  colorMap->data()->setSize(QCP::GridSize { 2, 2 });
+  colorMap->data()->setCell(QCP::CellIndex { 0, 0 }, 0);
+  colorMap->data()->setCell(QCP::CellIndex { 0, 1 }, 0);
+  colorMap->data()->setCell(QCP::CellIndex { 1, 0 }, 2);
+  colorMap->data()->setCell(QCP::CellIndex { 1, 1 }, 4);
   */
   
   //customPlot->xAxis->setRangeReversed(true);
@@ -1826,13 +1826,21 @@ void MainWindow::colorMapMouseMove(QMouseEvent *event)
     double keyCoord = map->keyAxis()->pixelToCoord(map->keyAxis()->orientation()==Qt::Horizontal ? event->pos().x() : event->pos().y());
     double valueCoord = map->valueAxis()->pixelToCoord(map->valueAxis()->orientation()==Qt::Horizontal ? event->pos().x() : event->pos().y());
     int ik, iv;
-    map->data()->coordToCell(keyCoord, valueCoord, &ik, &iv);
+    {
+    const QCP::CellIndex qcpCell = map->data()->coordToCell(QCP::Data { keyCoord, valueCoord });
+    ik = qcpCell.key;
+    iv = qcpCell.value;
+}
     map->data()->fill(0);
-    map->data()->setCell(ik, iv, 1);
+    map->data()->setCell(QCP::CellIndex { ik, iv }, 1);
     map->rescaleDataRange(true);
     
     double ck, cv;
-    map->data()->cellToCoord(ik, iv, &ck, &cv);
+    {
+    const QCP::Data qcpCoord = map->data()->cellToCoord(QCP::CellIndex { ik, iv });
+    ck = qcpCoord.x;
+    cv = qcpCoord.y;
+}
     if (mCustomPlot->itemCount() == 0)
     {
       QCPItemTracer *t = mCustomPlot->add<QCPItemTracer>();

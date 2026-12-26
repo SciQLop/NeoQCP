@@ -89,7 +89,7 @@ public:
 
     // Binning. Bins follow the axis scales: a logarithmic axis bins in log10 (dropping
     // non-positive samples), so the grid re-distributes when an axis scale is toggled.
-    void setBins(int keyBins, int valueBins);
+    void setBins(QCP::GridSize bins);
     [[nodiscard]] int keyBins() const { return mKeyBins; }
     [[nodiscard]] int valueBins() const { return mValueBins; }
 
@@ -268,9 +268,9 @@ public:
     {
         return this->apply([&](T& p) { p.setDataSource(std::move(source)); });
     }
-    Ret setBins(int keyBins, int valueBins)
+    Ret setBins(QCP::GridSize bins)
     {
-        return this->apply([&](T& p) { p.setBins(keyBins, valueBins); });
+        return this->apply([&](T& p) { p.setBins(bins); });
     }
     Ret setNormalization(QCP::HistogramNormalization norm)
     {

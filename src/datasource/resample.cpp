@@ -604,9 +604,10 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
         smoothCells(src, xBegin, xEnd, { xAxis, xEdges }, { yAxis, yEdges },
                     options, cells.data(), outAlpha);
 
-    return new QCPColorMapData(nx, ny, QCPRange(xAxis.front(), xAxis.back()),
-                               QCPRange(yAxis.front(), yAxis.back()), std::move(cells),
-                               std::move(cellAlphas));
+    return new QCPColorMapData(QCP::GridSize { nx, ny },
+                               QCP::Extent { QCPRange(xAxis.front(), xAxis.back()),
+                                             QCPRange(yAxis.front(), yAxis.back()) },
+                               std::move(cells), std::move(cellAlphas));
 }
 
 } // namespace qcp::algo2d

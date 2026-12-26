@@ -395,13 +395,13 @@ void TestBuilder::addEveryPlottable_data()
         [](QCustomPlot& p)
         {
             auto h = p.add<QCPHistogram2D>(std::vector<double>{1, 2, 3}, std::vector<double>{4, 5, 6})
-                         .setBins(10, 20);
+                         .setBins(QCP::GridSize { 10, 20 });
             return h->keyBins() == 10 && h->valueBins() == 20 && h->dataSource();
         });
     row("colormap",
         [](QCustomPlot& p)
         {
-            const QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+            const QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) });
             auto m = p.add<QCPColorMap>().setData(cells).setInterpolate(true);
             return m->data() && m->data()->keySize() == 2 && m->interpolate();
         });

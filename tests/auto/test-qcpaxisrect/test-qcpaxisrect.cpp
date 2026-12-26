@@ -2325,7 +2325,7 @@ void TestQCPAxisRect::explicitListWinsWhole()
   const QPointF centre = rectCentre(mPlot);
 
   mPlot->xAxis->setRangeDraggable(false);
-  ar->setRangeDragAxes(mPlot->xAxis, nullptr);
+  ar->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis });
   const QCPRange xStart = mPlot->xAxis->range();
   const QCPRange yStart = mPlot->yAxis->range();
   const QCPRange y2Start = mPlot->yAxis2->range();
@@ -2347,7 +2347,7 @@ void TestQCPAxisRect::resetRestoresTheDefault()
   const QPointF centre = rectCentre(mPlot);
 
   mPlot->xAxis->setRangeDraggable(false);
-  ar->setRangeDragAxes(mPlot->xAxis, nullptr);
+  ar->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis });
   ar->resetRangeDragAxes();
 
   const QCPRange xStart = mPlot->xAxis->range();
@@ -2387,7 +2387,7 @@ void TestQCPAxisRect::draggingOnlyTheLinkedAxisMovesTheSource()
   mPlot->replot();
   mPlot->xAxis2->linkTo(mPlot->xAxis, [](double v) { return 2.0 * v; },
                         [](double v) { return v / 2.0; });
-  mPlot->axisRect()->setRangeDragAxes(mPlot->xAxis2, nullptr);
+  mPlot->axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { mPlot->xAxis2 });
 
   const QPointF centre = rectCentre(mPlot);
   const QCPRange start = mPlot->xAxis->range();
@@ -2533,7 +2533,7 @@ void TestQCPAxisRect::aDragOnALinkedAxisMovesItsSourceBySourcePixels()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    linkedRect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const double sourceWidth = mPlot->axisRect()->rect().width();
@@ -2570,7 +2570,7 @@ void TestQCPAxisRect::aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeZoomAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    linkedRect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const QRect linkedArea = linkedRect->rect();
@@ -2601,7 +2601,7 @@ void TestQCPAxisRect::aLinkedScaledAxisDragMovesItsSourceLinearly()
     linked->linkTo(mPlot->xAxis, [](double v) { return v; }, [](double v) { return v; });
     mPlot->xAxis->setRange(1, 10);
     linked->setScale(QCPScale::log());
-    mPlot->axisRect()->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
+    mPlot->axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(linked) });
     mPlot->replot();
 
     const QPointF centre = rectCentre(mPlot);

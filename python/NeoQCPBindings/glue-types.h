@@ -87,4 +87,167 @@ inline bool numberFormatFromPython(PyObject* object, char& format)
     return false;
 }
 
+
+inline bool isPythonInt(PyObject* object)
+{
+    return PyLong_Check(object) && !PyBool_Check(object);
+}
+
+inline bool readInt(PyObject* object, int& out)
+{
+    if (!isPythonInt(object)) {
+        PyErr_SetString(PyExc_TypeError, "cell indices must be integers");
+        return false;
+    }
+    const long value = PyLong_AsLong(object);
+    if (value == -1 && PyErr_Occurred())
+        return false;
+    out = static_cast<int>(value);
+    return true;
+}
+
+inline bool readCellIndex(PyObject* object, QCP::CellIndex& out)
+{
+    if (!PyTuple_Check(object) || PyTuple_GET_SIZE(object) != 2) {
+        PyErr_SetString(PyExc_TypeError, "cell index must be a (key, value) tuple");
+        return false;
+    }
+    return readInt(PyTuple_GET_ITEM(object, 0), out.key)
+           && readInt(PyTuple_GET_ITEM(object, 1), out.value);
+}
+
+inline bool readGridSize(PyObject* object, QCP::GridSize& out)
+{
+    if (!PyTuple_Check(object) || PyTuple_GET_SIZE(object) != 2) {
+        PyErr_SetString(PyExc_TypeError, "grid size must be a (key, value) tuple");
+        return false;
+    }
+    return readInt(PyTuple_GET_ITEM(object, 0), out.key)
+           && readInt(PyTuple_GET_ITEM(object, 1), out.value);
+}
+
+inline bool isIntPairTuple(PyObject* object)
+{
+    return PyTuple_Check(object) && PyTuple_GET_SIZE(object) == 2
+           && isPythonInt(PyTuple_GET_ITEM(object, 0))
+           && isPythonInt(PyTuple_GET_ITEM(object, 1));
+}
+
+inline bool isPythonCellIndexTuple(PyObject* object) { return isIntPairTuple(object); }
+inline bool isPythonGridSizeTuple(PyObject* object) { return isIntPairTuple(object); }
+
+inline QCP::CellIndex cellIndexFromPython(PyObject* object)
+{
+    QCP::CellIndex value;
+    readCellIndex(object, value);
+    return value;
+}
+
+inline QCP::GridSize gridSizeFromPython(PyObject* object)
+{
+    QCP::GridSize value;
+    readGridSize(object, value);
+    return value;
+}
+
+inline bool readRangeTuple(PyObject* object, QCPRange& out)
+{
+    if (PyTuple_Check(object) && PyTuple_GET_SIZE(object) == 2
+        && isPythonRealNumber(PyTuple_GET_ITEM(object, 0))
+        && isPythonRealNumber(PyTuple_GET_ITEM(object, 1))) {
+        out = QCPRange(pythonRealNumber(PyTuple_GET_ITEM(object, 0)),
+                       pythonRealNumber(PyTuple_GET_ITEM(object, 1)));
+        return true;
+    }
+    if (isPythonValueType("QCPRange", object)) {
+        out = pythonValueType<QCPRange>("QCPRange", object);
+        return true;
+    }
+    PyErr_SetString(PyExc_TypeError, "an extent range must be a QCPRange or a (lower, upper) tuple");
+    return false;
+}
+
+inline bool readExtent(PyObject* object, QCP::Extent& out)
+{
+    if (!PyTuple_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, "extent must be a 4-number or 2-range tuple");
+        return false;
+    }
+    if (PyTuple_GET_SIZE(object) == 4) {
+        double numbers[4] = {};
+        for (Py_ssize_t i = 0; i < 4; ++i) {
+            if (!isPythonRealNumber(PyTuple_GET_ITEM(object, i))) {
+                PyErr_SetString(PyExc_TypeError, "extent must be a 4-number tuple");
+                return false;
+            }
+            numbers[i] = pythonRealNumber(PyTuple_GET_ITEM(object, i));
+        }
+        out = QCP::Extent { QCPRange(numbers[0], numbers[1]), QCPRange(numbers[2], numbers[3]) };
+        return true;
+    }
+    if (PyTuple_GET_SIZE(object) == 2)
+        return readRangeTuple(PyTuple_GET_ITEM(object, 0), out.key)
+               && readRangeTuple(PyTuple_GET_ITEM(object, 1), out.value);
+    PyErr_SetString(PyExc_TypeError, "extent must be a 4-number or 2-range tuple");
+    return false;
+}
+
+inline bool isPythonExtentTuple(PyObject* object)
+{
+    if (!PyTuple_Check(object))
+        return false;
+    if (PyTuple_GET_SIZE(object) == 4) {
+        for (Py_ssize_t i = 0; i < 4; ++i)
+            if (!isPythonRealNumber(PyTuple_GET_ITEM(object, i)))
+                return false;
+        return true;
+    }
+    if (PyTuple_GET_SIZE(object) != 2)
+        return false;
+    for (Py_ssize_t i = 0; i < 2; ++i) {
+        PyObject* item = PyTuple_GET_ITEM(object, i);
+        if (PyTuple_Check(item) && PyTuple_GET_SIZE(item) == 2
+            && isPythonRealNumber(PyTuple_GET_ITEM(item, 0))
+            && isPythonRealNumber(PyTuple_GET_ITEM(item, 1)))
+            continue;
+        if (isPythonValueType("QCPRange", item))
+            continue;
+        return false;
+    }
+    return true;
+}
+
+inline QCP::Extent extentFromPython(PyObject* object)
+{
+    QCP::Extent value;
+    readExtent(object, value);
+    return value;
+}
+
+inline bool readData(PyObject* object, QCP::Data& out)
+{
+    if (isPythonValueType("QCP::Data", object)) {
+        out = pythonValueType<QCP::Data>("QCP::Data", object);
+        return true;
+    }
+    if (PyTuple_Check(object) && PyTuple_GET_SIZE(object) == 2
+        && isPythonRealNumber(PyTuple_GET_ITEM(object, 0))
+        && isPythonRealNumber(PyTuple_GET_ITEM(object, 1))) {
+        out = QCP::Data { pythonRealNumber(PyTuple_GET_ITEM(object, 0)),
+                          pythonRealNumber(PyTuple_GET_ITEM(object, 1)) };
+        return true;
+    }
+    PyErr_SetString(PyExc_TypeError, "a coordinate must be a QCP.Data or a (key, value) tuple");
+    return false;
+}
+
+inline QCP::Data dataFromPython(const char* function, PyObject* object)
+{
+    QCP::Data value;
+    if (!readData(object, value))
+        PyErr_Format(PyExc_TypeError, "%s expects a QCP.Data or a (key, value) tuple", function);
+    return value;
+}
+
+
 #endif

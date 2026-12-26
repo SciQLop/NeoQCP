@@ -303,18 +303,16 @@ public:
     // setters:
     void setRangeDrag(Qt::Orientations orientations);
     void setRangeZoom(Qt::Orientations orientations);
-    void setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
     void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes);
     void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                           const QList<QCPHandle<QCPAxis>>& vertical);
-    void setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
     void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes);
     void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                           const QList<QCPHandle<QCPAxis>>& vertical);
     // Back to dragging/zooming every axis of the rect that allows it.
     void resetRangeDragAxes();
     void resetRangeZoomAxes();
-    void setRangeZoomFactor(double horizontalFactor, double verticalFactor);
+    void setRangeZoomFactor(Qt::Orientation orientation, double factor);
     void setRangeZoomFactor(double factor);
 
     // non-property methods:
@@ -760,6 +758,11 @@ public:
     Ret setRangeZoom(Qt::Orientations orientations)
     {
         return this->apply([&](T& p) { p.setRangeZoom(orientations); });
+    }
+
+    Ret setRangeZoomFactor(Qt::Orientation orientation, double factor)
+    {
+        return this->apply([&](T& p) { p.setRangeZoomFactor(orientation, factor); });
     }
 
     Ret setRangeZoomFactor(double factor)
