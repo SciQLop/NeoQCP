@@ -564,7 +564,7 @@ void TestQCPLayout::aGridFreeCellSkipsCoveredCells()
   QCOMPARE(layout->rowCount(), 2);
 }
 
-void TestQCPLayout::aGridFillOrderAndWrapReplaceSpans()
+void TestQCPLayout::aGridFillOrderReplacesSpansAndWrapKeepsCells()
 {
   QCPLayoutGrid* layout = mPlot->plotLayout();
   layout->clear();
@@ -614,10 +614,35 @@ void TestQCPLayout::aGridFillOrderAndWrapReplaceSpans()
   QVERIFY(lone);
   layout->setWrap(5);
   span = layout->span(lone);
-  QCOMPARE(span.row, 0);
+  QCOMPARE(span.row, 2);
   QCOMPARE(span.column, 0);
-  QCOMPARE(layout->rowCount(), 1);
+  QCOMPARE(layout->rowCount(), 3);
   QCOMPARE(layout->columnCount(), 1);
+}
+
+void TestQCPLayout::aGridFillOrderKeepsSizesAndStretchFactors()
+{
+  using namespace QCP::Literals;
+  QCPLayoutGrid* layout = mPlot->plotLayout();
+  layout->clear();
+  layout->setWrap(2);
+  for (int row = 0; row < 2; ++row)
+    for (int column = 0; column < 2; ++column)
+      QVERIFY(layout->addElement(QCPGridCell { row, column },
+                                 std::make_unique<QCPAxisRect>(mPlot)));
+  layout->setRowHeight(1, 40_px);
+  layout->setColumnWidth(1, 80_px);
+  layout->setRowStretchFactor(1, 2.0);
+  layout->setColumnStretchFactor(1, 3.0);
+
+  layout->setFillOrder(QCPLayoutGrid::foRowsFirst, true);
+
+  QCOMPARE(layout->rowCount(), 2);
+  QCOMPARE(layout->columnCount(), 2);
+  QVERIFY(layout->rowHeight(1) == 40_px);
+  QVERIFY(layout->columnWidth(1) == 80_px);
+  QCOMPARE(layout->rowStretchFactors().at(1), 2.0);
+  QCOMPARE(layout->columnStretchFactors().at(1), 3.0);
 }
 
 void TestQCPLayout::aGridFixedSizesWinOverElements()

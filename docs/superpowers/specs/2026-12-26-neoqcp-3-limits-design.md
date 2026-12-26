@@ -159,8 +159,10 @@ drag moves and that is removed ends the drag without an `intervalsEdited`.
 top left cell; `elementAt(index)` gives it there only and nothing in the other cells it covers, so a walk meets it once.
 `element(row, column)` and `hasElement()` answer for every covered cell. `span(element)` gives a `QCPGridCell`. A free cell for
 `addElement(element)` is one that nothing covers. `insertRow()` and `insertColumn()` inside a span make it one longer; before
-it, they move it. `simplify()` removes only rows and columns that nothing covers. `setFillOrder(order, true)` and
-`setWrap()` place the elements again in their order, each with its span, at the first place it fits. `take()` and `remove()` free
+it, they move it. `simplify()` removes only rows and columns that nothing covers. `setFillOrder(order, true)`
+places the elements again in their order, each with its span, at the first place it fits; it keeps row i's
+height, column i's width and both stretch factors while the new grid has that row or column. `setWrap()` only
+records the wrap for later additions, as in 2.x; it moves nothing. `take()` and `remove()` free
 all its cells. `setRowHeight(int row, std::optional<QCP::PixelLength>)`, `setColumnWidth(...)`, getters `rowHeight(row)`,
 `columnWidth(column)`. A size given by hand wins over the minimum size of the elements, and is part of the layout's own minimum
 and maximum. Spacing between spanned cells belongs to the element. Without spans and sizes, every layout is what it was, to

@@ -478,6 +478,7 @@ protected:
 
 private:
     void stretchFactorsMoved(const QList<double>& columns, const QList<double>& rows);
+    [[nodiscard]] QCPGridCell cellOf(QCPLayoutElement* element) const;
     //! The next cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
     //! \a columnSpan columns, without an element in it.
     [[nodiscard]] QPoint nextFreeCell(int rowSpan = 1, int columnSpan = 1);

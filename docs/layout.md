@@ -170,7 +170,7 @@ Spacing is the gap between cells, in pixels:
 Other grid tools:
 
 - `insertRow()` and `insertColumn()` add an empty row or column.
-- `addElement(element)` without a cell fills the next cell nothing covers, following `setFillOrder()` and `setWrap()`. `setWrap()` and `setFillOrder(order, true)` place the existing elements again in their order, each with its span, at the first place it fits.
+- `addElement(element)` without a cell fills the next cell nothing covers, following `setFillOrder()` and `setWrap()`. `setFillOrder(order, true)` places the existing elements again in their order, each with its span, at the first place it fits; it keeps row *i*'s height, column *i*'s width and both stretch factors while the new grid has that row or column. `setWrap()` only records the wrap for later additions and moves nothing.
 - `addElement(row, column, std::unique_ptr<QCPLayoutElement>)` takes an element over: the layout
   owns it from then on, and hands it back as a handle. An occupied cell, an element of another plot
   and an empty pointer are each one misuse report, and a refused element is deleted. A layout that

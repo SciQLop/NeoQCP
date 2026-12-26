@@ -1624,6 +1624,13 @@ QCPGridCell QCPLayoutGrid::span(const QCPHandle<QCPLayoutElement>& element) cons
     return it.value();
 }
 
+QCPGridCell QCPLayoutGrid::cellOf(QCPLayoutElement* element) const
+{
+    const auto it = mSpans.constFind(element);
+    Q_ASSERT(it != mSpans.constEnd());
+    return it.value();
+}
+
 /*!
   Returns the height given to \a row by \ref setRowHeight, or nullopt when the row follows its
   elements and stretch factor.
@@ -2092,44 +2099,8 @@ void QCPLayoutGrid::setWrap(int count)
     count = qMax(0, count);
     if (count == mWrap)
         return;
-    const QCPEmissionScope scope;
     markLayoutAppearanceDirty();
     mWrap = count;
-    const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
-    QVector<QPair<QPointer<QCPLayoutElement>, QCPGridCell>> tempElements;
-    const int elCount = elementCount();
-    tempElements.reserve(elCount);
-    mRearranging = true;
-    for (int i = 0; i < elCount; ++i)
-    {
-        QCPLayoutElement* const element = elementAtRaw(i);
-        if (!element)
-            continue;
-        const auto it = mSpans.constFind(element);
-        QCPGridCell cell;
-        if (it != mSpans.constEnd())
-            cell = it.value();
-        else
-        {
-            int row = 0, column = 0;
-            indexToRowCol(i, row, column);
-            cell = QCPGridCell { row, column, 1, 1 };
-        }
-        if (release(element))
-            tempElements.append({ element, cell });
-    }
-    simplify();
-    for (const auto& [tempElement, cell] : std::as_const(tempElements))
-        if (tempElement)
-        {
-            const QPoint origin = nextFreeCell(cell.rowSpan, cell.columnSpan);
-            QCPGridCell target = cell;
-            target.row = origin.x();
-            target.column = origin.y();
-            placeElement(target, tempElement.data());
-        }
-    mRearranging = false;
-    stretchFactorsMoved(columns, rows);
     qcpEmit(this, mParentPlot, &QCPLayoutGrid::wrapChanged, wrap());
 }
 
@@ -2167,6 +2138,8 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     const bool moved = order != mFillOrder;
     markLayoutAppearanceDirty();
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
+    const QList<std::optional<QCP::PixelLength>> columnWidths = mColumnWidths;
+    const QList<std::optional<QCP::PixelLength>> rowHeights = mRowHeights;
     mRearranging = rearrange;
     // if rearranging, take all elements via linear index of old fill order:
     const int elCount = elementCount();
@@ -2179,16 +2152,7 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
             QCPLayoutElement* const element = elementAtRaw(i);
             if (!element)
                 continue;
-            const auto it = mSpans.constFind(element);
-            QCPGridCell cell;
-            if (it != mSpans.constEnd())
-                cell = it.value();
-            else
-            {
-                int row = 0, column = 0;
-                indexToRowCol(i, row, column);
-                cell = QCPGridCell { row, column, 1, 1 };
-            }
+            const QCPGridCell cell = cellOf(element);
             if (release(element))
                 tempElements.append({ element, cell });
         }
@@ -2208,6 +2172,14 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
                 target.column = origin.y();
                 placeElement(target, tempElement.data());
             }
+        for (int i = 0; i < columnCount() && i < columnWidths.size(); ++i)
+            mColumnWidths[i] = columnWidths.at(i);
+        for (int i = 0; i < rowCount() && i < rowHeights.size(); ++i)
+            mRowHeights[i] = rowHeights.at(i);
+        for (int i = 0; i < columnCount() && i < columns.size(); ++i)
+            mColumnStretchFactors[i] = columns.at(i);
+        for (int i = 0; i < rowCount() && i < rows.size(); ++i)
+            mRowStretchFactors[i] = rows.at(i);
     }
     mRearranging = false;
     stretchFactorsMoved(columns, rows);
@@ -2453,10 +2425,7 @@ void QCPLayoutGrid::layoutChildren()
             QCPLayoutElement* const element = mElements.at(row).at(col);
             if (!element)
                 continue;
-            QCPGridCell span { row, col, 1, 1 };
-            const auto it = mSpans.constFind(element);
-            if (it != mSpans.constEnd())
-                span = it.value();
+            const QCPGridCell span = cellOf(element);
             if (span.row != row || span.column != col)
                 continue;
             int width = (span.columnSpan - 1) * mColumnSpacing;
@@ -2493,9 +2462,8 @@ QCPLayoutElement* QCPLayoutGrid::elementAtRaw(int index) const
         QCPLayoutElement* const element = mElements.at(row).at(col);
         if (!element)
             return nullptr;
-        const auto it = mSpans.constFind(element);
-        if (it != mSpans.constEnd()
-            && (it.value().row != row || it.value().column != col))
+        const QCPGridCell span = cellOf(element);
+        if (span.row != row || span.column != col)
             return nullptr;
         return element;
     }
@@ -2519,13 +2487,8 @@ QCPLayoutElement* QCPLayoutGrid::detachAt(int index)
     QCPLayoutElement* const el = elementAtRaw(index);
     if (!el)
         return nullptr;
-    QCPGridCell span { row, col, 1, 1 };
-    const auto it = mSpans.find(el);
-    if (it != mSpans.end())
-    {
-        span = it.value();
-        mSpans.erase(it);
-    }
+    const QCPGridCell span = cellOf(el);
+    mSpans.remove(el);
     for (int r = span.row; r < span.row + span.rowSpan && r < rowCount(); ++r)
         for (int c = span.column; c < span.column + span.columnSpan && c < columnCount(); ++c)
             if (mElements.at(r).at(c) == el)
@@ -2688,9 +2651,7 @@ void QCPLayoutGrid::getMinimumRowColSizes(QVector<int>* minColWidths,
         {
             if (QCPLayoutElement* el = mElements.at(row).at(col))
             {
-                const auto it = mSpans.constFind(el);
-                const QCPGridCell span = it != mSpans.constEnd()
-                    ? it.value() : QCPGridCell { row, col, 1, 1 };
+                const QCPGridCell span = cellOf(el);
                 if (span.row != row || span.column != col)
                     continue;
                 const QSize minSize = getFinalMinimumOuterSize(el);
@@ -2784,9 +2745,7 @@ void QCPLayoutGrid::getMaximumRowColSizes(QVector<int>* maxColWidths,
         {
             if (QCPLayoutElement* el = mElements.at(row).at(col))
             {
-                const auto it = mSpans.constFind(el);
-                const QCPGridCell span = it != mSpans.constEnd()
-                    ? it.value() : QCPGridCell { row, col, 1, 1 };
+                const QCPGridCell span = cellOf(el);
                 if (span.row != row || span.column != col)
                     continue;
                 const QSize maxSize = getFinalMaximumOuterSize(el);

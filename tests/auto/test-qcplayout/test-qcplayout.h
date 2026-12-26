@@ -16,7 +16,8 @@ private slots:
   void aGridSpanFollowsInsertedRowsAndColumns();
   void aGridSimplifyKeepsCoveredRows();
   void aGridFreeCellSkipsCoveredCells();
-  void aGridFillOrderAndWrapReplaceSpans();
+  void aGridFillOrderReplacesSpansAndWrapKeepsCells();
+  void aGridFillOrderKeepsSizesAndStretchFactors();
   void aGridFixedSizesWinOverElements();
   void aGridTakeAndRemoveFreeTheirSpan();
   void aGridSpanOfAnotherLayoutIsMisuse();

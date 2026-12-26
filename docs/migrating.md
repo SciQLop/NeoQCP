@@ -241,7 +241,6 @@ An object that leaves the plot or a layout moves out as a `std::unique_ptr`, and
 | 2.x code | What to write |
 |---|---|
 | `QCPLayoutElement* el = layout->takeAt(i);` (or `take(el)`) | `std::unique_ptr<QCPLayoutElement> el = layout->takeAt(i);` |
-| `QCPLayoutGrid::setWrap(count)` after placing elements (NeoQCP 3.0 preview) | re-places the existing elements in their order, each with its span, at the first place it fits. Set the wrap before adding them, or place them again explicitly |
 | the result of `takeAt()` or `take()` ignored | Nothing: the unique pointer is `[[nodiscard]]`, and dropping it deletes the element. |
 | `addPlottable(new QCPGraph(...))` | `add(std::make_unique<QCPGraph>(...))`, or `add<QCPGraph>()` |
 | `addElement(row, column, new QCPTextElement(plot, "title"))` | `addElement(row, column, std::make_unique<QCPTextElement>(plot, "title"))` |

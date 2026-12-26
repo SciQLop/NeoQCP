@@ -157,7 +157,7 @@ def test_a_grid_free_cell_skips_covered_cells(qapp):
     assert (span.row, span.column, layout.rowCount()) == (1, 0, 2)
 
 
-def test_a_grid_fill_order_and_wrap_replace_spans(qapp):
+def test_a_grid_fill_order_replaces_spans_and_wrap_keeps_cells(qapp):
     plot = QCustomPlot()
     layout = plot.plotLayout()
     layout.clear()
@@ -189,7 +189,29 @@ def test_a_grid_fill_order_and_wrap_replace_spans(qapp):
     layout.addElement(cell(2, 0), lone)
     layout.setWrap(5)
     span = layout.span(lone)
-    assert (span.row, span.column, layout.rowCount(), layout.columnCount()) == (0, 0, 1, 1)
+    assert (span.row, span.column, layout.rowCount(), layout.columnCount()) == (2, 0, 3, 1)
+
+
+def test_a_grid_fill_order_keeps_sizes_and_stretch_factors(qapp):
+    plot = QCustomPlot()
+    layout = plot.plotLayout()
+    layout.clear()
+    layout.setWrap(2)
+    for row in range(2):
+        for column in range(2):
+            assert layout.addElement(cell(row, column), QCPAxisRect(plot)) is not None
+    layout.setRowHeight(1, 40)
+    layout.setColumnWidth(1, 80)
+    layout.setRowStretchFactor(1, 2.0)
+    layout.setColumnStretchFactor(1, 3.0)
+
+    layout.setFillOrder(QCPLayoutGrid.FillOrder.foRowsFirst, True)
+
+    assert (layout.rowCount(), layout.columnCount()) == (2, 2)
+    assert layout.rowHeight(1).px == 40.0
+    assert layout.columnWidth(1).px == 80.0
+    assert layout.rowStretchFactors()[1] == 2.0
+    assert layout.columnStretchFactors()[1] == 3.0
 
 
 def test_a_grid_fixed_sizes_win_over_elements(qapp):
