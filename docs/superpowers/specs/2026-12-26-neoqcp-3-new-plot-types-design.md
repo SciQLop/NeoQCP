@@ -1,0 +1,129 @@
+# NeoQCP 3.0 — new plot types: design
+
+The plots of the matplotlib gallery that NeoQCP cannot draw, or only with a page of code. Backlog n1 to n9. n10, the peak-fit
+editor, exists: `examples/user-code/peak-fit`.
+
+## Rules
+
+1. **Public drawing API only.** Each type is written as a user would write it: a class over `QCPPlottable`, `QCPPlottable1D<Row>`
+   or `QCPPlottable1D<Row, QCPColorMapped>`, and `draw(QCPDrawContext&)`. Where the public API falls short, the API is fixed, not
+   gone around. This is a test of it.
+2. **One call on the area makes the plot**, with an options struct, like `line()` and `bar()`. Data go through
+   `qcp_numbers` / `qcp_columns`, so numpy arrays and containers of any library work.
+3. **Same names in Python.** No loop over points in Python.
+4. **Everything the bases give keeps working**: data calls, feed, selection by row, legend row, ranges, pan without a new
+   recording where the positions are data, exports as vectors.
+5. Colours by value go through the rect's colour scale.
+6. Each one: a test class, a guide section with a picture, a compiled snippet, a gallery entry, a Python test, a benchmark if
+   it can hold many points.
+
+## The types
+
+### Vector field and streamlines (n1)
+
+```cpp
+rect->quiver(x, y, u, v, { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Middle });
+rect->quiver(x, y, u, v, { .colorByLength = true });
+rect->streamlines(x, y, u, v, { .density = 1.5 });   // u, v on the grid x × y
+```
+
+- `QCPVectorField`: rows (key, value, u, v). An arrow is `v` units long per pixel, one scale for both directions, so its angle on
+  screen is the angle of (u, v). No scale given: the longest arrow is as long as the mean distance between the points. A key
+  arrow of a given length, `setKeyArrow(length, text)`, is the legend icon and row.
+  A row sorts by its key; NaN in u or v draws nothing; a zero vector draws a dot.
+- `QCPStreamlines`: takes a field on a grid, the source of a colour map twice. Lines are integrated in the grid (RK4 with a fixed
+  step of a fifth of a cell), start on a spacing grid and stop near another line. An arrow head in the middle of each. The cost depends on the
+  density and not on the grid. Computed at the first draw after a change, in data coordinates: a pan and a zoom reuse it.
+
+### Polar bars and polar colour maps (n2)
+
+```cpp
+area->bar(angles, radii, { .width = 0.3, .base = 0 });
+area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis });
+```
+
+- `QCPPolarBars`: rows (angle, radius, width, base), a wedge each. The arcs are recorded as polygons in data coordinates, with points every
+  2 degrees: the transform bends them, and the pan keeps them.
+- `QCPPolarColorMap`: a `QCPColorMapped` over the same 2-D source as `QCPColorMap`. For each pixel of the disc, the inverse of the
+  transform gives the cell and the cell the colour. An export draws at its own resolution. A colour bar next to the disc: the
+  polar area owns a colour scale like an axis rect, in its right margin.
+
+### Violins (n3)
+
+```cpp
+rect->violin(keys, samplesPerKey, { .width = 0.8, .bandwidth = {}, .median = true, .quartiles = true });
+```
+
+`QCPViolin`: one density per key, Gaussian kernel, Scott's rule unless a bandwidth is given, 128 points between the smallest and
+largest sample. Rows hold the samples' summary, not the samples. Box plots from samples exist: `boxplot(keys, samplesPerKey)`.
+
+### Bubbles (n4)
+
+```cpp
+rect->bubbles(x, y, sizes, { .values = colours, .diameters = { 4_px, 40_px } });
+legend->addSizes(bubbles, { 10, 100, 1000 });
+```
+
+`QCPBubbles`: rows (key, value, size, colour value). The area of a disc follows its size, from the smallest to the largest given;
+`setSizeRange()` fixes the ends. Drawn as pixel discs, big ones first, so the small ones stay visible and clickable. Works on a
+polar area too: `area->bubbles()`. Size rows in the legend are drawn from the same mapping and follow it. `scatter()` stays for
+markers of one size.
+
+### Stacked areas (n5)
+
+```cpp
+rect->stack(keys, columns, { .names = { "H", "He", "O" }, .baseline = QCPStackedAreas::Baseline::Zero });
+```
+
+`QCPStackedAreas`: one row source with N columns, one legend row per column, one colour of the cycle per column. Baselines: zero,
+centred. A NaN counts as nothing. The value range and the pointer give the column's own value, not the sum.
+
+### Events (n6)
+
+```cpp
+rect->events(timesPerRow, { .offsets = {}, .length = 0.8 });
+```
+
+`QCPEvents`: rows (key, line). One tick per event. When more than one falls on a pixel of the same line, one is drawn: a million
+events cost what the width of the plot costs. That needs the pixels of the frame, so a zoom records again; a pan does not.
+
+### Hexagon bins (n7)
+
+```cpp
+rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 });
+```
+
+`QCPHexbin`: a `QCPColorMapped`. Bins are hexagons regular on screen for the ranges at the time of the call, fixed in data
+coordinates afterwards. On a log axis the bins are regular in the space of the axis. Binned on a pipeline, as the 2-D histogram is.
+Colour is the count, or the mean of a third column: `{ .values = z }`.
+
+### Categories on an axis (n8)
+
+```cpp
+rect->bar(QStringList { "apple", "pear" }, values);
+rect->xAxis()->setCategories({ "apple", "pear", "fig" });
+rect->xAxis()->categoryIndex("pear");   // 1
+```
+
+`QCPAxisTickerCategory`: names at 0, 1, 2... with a label for each that fits: when they are too tight, every second or third is
+left out. `setCategories()` installs it and sets the range to (-0.5, n - 0.5). `bar()`, `line()`, `scatter()`, `boxplot()`, `violin()` take
+names for the keys: a name the axis does not know is added at the end. The data hold the index.
+
+### Contours: labels and styles (n9, L14)
+
+```cpp
+map->setContourStyles({ { .level = 0.0, .pen = thick, .label = "zero" } });   // others: the contour pen
+map->setContourLabelFormat({ .format = 'f', .precision = 1 });
+```
+
+Labels become text commands: real text in PDF and SVG, selectable, drawn once. The line is cut under its label. A level may have a pen
+and a text of its own; `colorMap()` also gets `.contours` in its options, and `rect->contour(x, y, z, levels)` draws contours without the map's
+colours.
+
+## Not in 3.0
+
+Broken axes, tables, 3-D, hatches beyond Qt's, a normalisation class (the scales cover log, symlog, power and custom).
+
+## Order
+
+n8, n5, n6 (simple rows), n4, n1, n3, n2, n7, n9. One commit each, with its docs.
