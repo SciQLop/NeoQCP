@@ -274,6 +274,23 @@
     <rejection class="QCPItemText" field-name="mSelectedPen"/>
     <rejection class="QCPItemText" field-name="mText"/>
     <rejection class="QCPItemText" field-name="mTextAlignment"/>
+    <rejection class="QCPItemAxisTag" field-name="mAxis"/>
+    <rejection class="QCPItemAxisTag" field-name="mBrush"/>
+    <rejection class="QCPItemAxisTag" field-name="mColor"/>
+    <rejection class="QCPItemAxisTag" field-name="mFont"/>
+    <rejection class="QCPItemAxisTag" field-name="mFormat"/>
+    <rejection class="QCPItemAxisTag" field-name="mGlyphs"/>
+    <rejection class="QCPItemAxisTag" field-name="mLinks"/>
+    <rejection class="QCPItemAxisTag" field-name="mPen"/>
+    <rejection class="QCPItemAxisTag" field-name="mRecordedSpan"/>
+    <rejection class="QCPItemAxisTag" field-name="mRecordedVisible"/>
+    <rejection class="QCPItemAxisTag" field-name="mRemoved"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedColor"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedFont"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedPen"/>
+    <rejection class="QCPItemAxisTag" field-name="mText"/>
+    <rejection class="QCPItemAxisTag" field-name="mValue"/>
     <rejection class="QCPLayer" field-name="mChildren"/>
     <rejection class="QCPSelectionRect" field-name="mRect"/>
     <rejection class="QCPSelectionRect" field-name="mPen"/>
@@ -2288,6 +2305,16 @@
     </object-type>
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
+    <!-- The axis tag: QCPAxis.addTag() hands out the item the plot owns. -->
+    <object-type name="QCPItemAxisTag" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemAxisTag()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="axis()const" remove="all"/>
+        <add-function signature="axis()const" return-type="QCPAxis*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxis&gt;(%CPPSELF->axis().get());</inject-code>
+        </add-function>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+    </object-type>
     <object-type name="QCPItemText" parent-management="yes">
         <modify-function signature="QCPItemText()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -4602,6 +4629,16 @@
             <inject-code class="target" position="beginning">
                 QCPGrid* result = %CPPSELF->grid().get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGrid_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- addTag returns the item the plot owns, not the handle. -->
+        <modify-function signature="addTag(double,const QString&amp;)" remove="all"/>
+        <add-function signature="addTag(double@value@, QString@text@ = QString())" return-type="QCPItemAxisTag*">
+            <inject-code class="target" position="beginning">
+                QCPItemAxisTag* tag = %CPPSELF->addTag(%1, %2).get();
+                if (!tag)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAxisTag_IDX]), tag, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
     </object-type>

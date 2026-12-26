@@ -99,6 +99,7 @@ test_srcs = [
     'test-user-system/test-user-system.cpp',
     'test-meta-surface/test-meta-surface.cpp',
     'test-zoom-indicator/test-zoom-indicator.cpp',
+    'test-axis-tag/test-axis-tag.cpp',
     'test-shortcuts-mpl/test-shortcuts-mpl.cpp',
 ]
 
@@ -193,6 +194,7 @@ test_headers = [
     'test-user-system/skew-system.h',
     'test-meta-surface/test-meta-surface.h',
     'test-zoom-indicator/test-zoom-indicator.h',
+    'test-axis-tag/test-axis-tag.h',
     'test-shortcuts-mpl/test-shortcuts-mpl.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)

@@ -1020,6 +1020,14 @@ const std::vector<Row>& teardownRows()
           },
           0u,
           plotlessItem<QCPItemZoomIndicator> },
+        { QStringLiteral("QCPItemAxisTag"),
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
+          true,
+          [](QCustomPlot& plot, Scene& scene)
+          { buildItem(plot, scene, plot.add<QCPItemAxisTag>().get(), &QCPItemAxisTag::position); },
+          0u,
+          plotlessItem<QCPItemAxisTag> },
 
         // axes
         { QStringLiteral("QCPAxis"),

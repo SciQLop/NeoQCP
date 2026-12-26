@@ -33,6 +33,7 @@
 #include "../Profiling.hpp"
 #include "../core.h"
 #include "../items/item.h"
+#include "../items/item-axis-tag.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/grid-rhi-layer.h"
 #include "../misuse.h"
@@ -862,6 +863,35 @@ int QCPAxis::labelPadding() const
 int QCPAxis::offset() const
 {
     return mAxisPainter->offset;
+}
+
+/*!
+  Makes an arrow-shaped label on this axis at \a value, in the axis' own units. An empty \a text
+  shows the value as the axis labels it: through its ticker (a date on a date axis), or in its
+  number format. The plot owns the item, it is clipped to the axis rect and follows this axis; it
+  hides while \a value is outside the range or cannot be placed on a logarithmic axis.
+
+  \see QCPItemAxisTag
+*/
+QCPHandle<QCPItemAxisTag> QCPAxis::addTag(double value, const QString& text)
+{
+    using Handle = QCPHandle<QCPItemAxisTag>;
+    if (!mParentPlot || qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
+        return Handle { };
+    QCPAxisRect* const rect = axisRectRaw();
+    if (!rect || qcp::detail::goingAway(rect))
+        return Handle { };
+    auto item = std::make_unique<QCPItemAxisTag>();
+    QCPItemAxisTag* const tag = item.get();
+    tag->mValue = value;
+    tag->mText = text;
+    tag->bindToAxis(this, rect);
+    if (!mParentPlot->adopt(tag, rect, nullptr))
+        return Handle { };
+    // It sits over the tick labels, outside the data rect: clip to the plot viewport instead.
+    tag->setClipToAxisRect(false);
+    item.release();
+    return Handle(tag);
 }
 
 /* No documentation as it is a property getter */

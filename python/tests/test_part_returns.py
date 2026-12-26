@@ -222,6 +222,7 @@ COVERED = {
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
                     B.QCPFinancial),
     "tracer": (lambda e: e.rect.tracer(e.graph, 1.0), B.QCPItemTracer),
+    "addTag": (lambda e: e.y.addTag(0.0, "tag"), B.QCPItemAxisTag),
     "target": (lambda e: e.rect.tracer(e.graph, 1.0).target(), B.QCPPlottable),
     "rect": (lambda e: e.rect.rect(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9)), B.QCPItemRect),
     "ellipse": (lambda e: e.rect.ellipse(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9)),

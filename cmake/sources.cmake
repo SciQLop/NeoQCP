@@ -56,6 +56,7 @@ set(NEOQCP_SOURCES
     src/items/connector.cpp
     src/items/item.cpp
     src/items/item-annotation.cpp
+    src/items/item-axis-tag.cpp
     src/items/item-bracket.cpp
     src/items/item-curve.cpp
     src/items/item-ellipse.cpp
@@ -155,6 +156,7 @@ set(NEOQCP_MOC_HEADERS
     src/items/connector.h
     src/items/item.h
     src/items/item-annotation.h
+    src/items/item-axis-tag.h
     src/items/item-bracket.h
     src/items/item-curve.h
     src/items/item-ellipse.h

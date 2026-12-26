@@ -29,6 +29,8 @@
 #include "../global.h"
 #include "range.h"
 
+class QCPItemAxisTag;
+
 class QCP_LIB_DECL QCPAxisTicker
 {
     Q_GADGET
@@ -85,6 +87,8 @@ protected:
     [[nodiscard]] virtual QVector<double> createSubTickVector(int subTickCount, const QVector<double>& ticks);
     [[nodiscard]] virtual QVector<QString> createLabelVector(const QVector<double>& ticks, const QLocale& locale,
                                                QChar formatChar, int precision);
+
+    friend class QCPItemAxisTag; // formats an axis tag value as the axis labels it
 
     // non-virtual methods:
     void trimTicks(const QCPRange& range, QVector<double>& ticks, bool keepOneOutlier) const;

@@ -38,6 +38,31 @@ Its `startDir` and `endDir` positions are the control points: the curve leaves `
 Both take line endings with `setHead()` and `setTail()`.
 A <a href="api/classQCPLineEnding.html">QCPLineEnding</a> is a style plus a size: `esSpikeArrow`, `esFlatArrow`, `esLineArrow`, `esDisc`, `esSquare`, `esDiamond`, `esBar`, `esHalfBar`, `esSkewedBar`.
 
+## Axis tags
+
+An axis tag is an arrow-shaped label that follows one value on an axis, outside the axis rect over
+the tick labels:
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_axis_tag]
+:end-before: // [/items_axis_tag]
+:language: cpp
+:dedent:
+```
+
+<a href="api/classQCPItemAxisTag.html">QCPItemAxisTag</a> comes from `axis->addTag(value, text)` on
+any `QCPAxis` (a colour scale's axis too; polar axes are not `QCPAxis`).
+`setValue()` moves it; `setFormat()` takes a tick label format code or a `QCP::NumberFormat`. With
+no text it shows the value through the axis' ticker, so a date axis shows a date.
+It hides while the value is outside the axis range or cannot be placed on a logarithmic axis, and it
+goes when its axis is removed.
+It is recorded: a pan moves the recording without measuring its label again.
+Its body starts at the axis line with its arrow head, covers the tick labels, and is at least as
+wide as they are across the axis.
+It asks for no margin, and it has the same pen, brush, font, colour and selected twins as
+`QCPItemText`; without styling its fill takes the axis' base pen colour and its text the theme's
+background colour.
+
 ## Annotations
 
 ```{literalinclude} snippets/items.cpp

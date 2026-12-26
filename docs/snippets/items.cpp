@@ -42,6 +42,21 @@ DOC_SNIPPET(items_annotations, 600, 360)
     // [/items_annotations]
 }
 
+DOC_CODE(items_axis_tag)
+{
+    // [items_axis_tag]
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 10);
+    ax->yAxis().setRange(0, 10);
+    ax->line(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 2, 5, 3, 6 });
+    auto tag = ax->yAxis()->addTag(5.0, QStringLiteral("3.2 nT"));
+    tag->setValue(3.0);
+    tag->setFormat(QStringLiteral("f"));
+    auto automatic = ax->xAxis()->addTag(3.5);
+    Q_UNUSED(automatic)
+    // [/items_axis_tag]
+}
+
 DOC_SNIPPET(items_annotation, 600, 360)
 {
     // [items_annotation]

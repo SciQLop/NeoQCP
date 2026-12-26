@@ -804,3 +804,5 @@ elsewhere.
 
 A plottable built outside a plot keeps one pipeline job, the newest: calling `setData` several times before
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.
+
+An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that follows a value on any `QCPAxis` (a colour scale axis too; polar axes are not `QCPAxis`), covers the tick labels, hides out of range or on a non-positive log value, and asks for no margin. It replaces the hand-wired tracer, arrow and text of `examples/axis-tags`; the example keeps working.
