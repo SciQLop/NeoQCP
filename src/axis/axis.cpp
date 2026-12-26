@@ -803,9 +803,9 @@ QCP::PixelLength QCPAxis::tickLabelPadding() const
 }
 
 /* No documentation as it is a property getter */
-double QCPAxis::tickLabelRotation() const
+QCP::Degrees QCPAxis::tickLabelRotation() const
 {
-    return mAxisPainter->tickLabelRotation;
+    return QCP::Degrees { mAxisPainter->tickLabelRotation };
 }
 
 /* No documentation as it is a property getter */
@@ -1062,9 +1062,9 @@ void QCPAxis::setTickLabelColor(const QColor& color)
   other angles, the label is drawn with an offset such that it seems to point toward or away from
   the tick mark.
 */
-void QCPAxis::setTickLabelRotation(double degrees)
+void QCPAxis::setTickLabelRotation(QCP::Degrees degrees)
 {
-    const double clamped = qBound(-90.0, degrees, 90.0);
+    const double clamped = qBound(-90.0, degrees.degrees, 90.0);
     if (!qFuzzyIsNull(clamped - mAxisPainter->tickLabelRotation))
     {
         mAxisPainter->tickLabelRotation = clamped;

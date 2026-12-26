@@ -124,7 +124,7 @@ void MainWindow::setupItemAnchorTest(QCustomPlot *customPlot)
   text->position->set(QCP::Data { 0, -2.6 });
   text->setText("QCustomPlot");
   text->setFont(QFont(font().family(), 26));
-  text->setRotation(12);
+  text->setRotation(QCP::Degrees { 12 });
   text->setPadding(QMargins(5, 5, 40, 5));
   text->setBrush(QBrush(QColor(0, 0, 0, 30)));
   labelItemAnchors(text);
@@ -815,17 +815,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -839,17 +836,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -864,17 +858,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->xAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -888,17 +879,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   valueAxis = customPlot->xAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -914,17 +902,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBaseValue(2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -939,17 +924,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
   bars->setBaseValue(2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -965,17 +947,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBaseValue(-2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -990,17 +969,14 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1n);
   bars->setBaseValue(-2);
-  bars->setWidthType(QCPBars::wtAbsolute);
-  bars->setWidth(50);
+  bars->setWidth(QCP::PixelLength { 50 });
   bars->setBrush(QColor(255, 0, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2n);
-  bars->setWidthType(QCPBars::wtAxisRectRatio);
-  bars->setWidth(0.05);
+  bars->setWidth(QCP::RatioLength { 0.05 });
   bars->setBrush(QColor(0, 255, 0, 50));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3n);
-  bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
   qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
@@ -1350,8 +1326,8 @@ void MainWindow::setupPolarAxisTest(QCustomPlot *customPlot)
   //area->radialAxis()->setScale(QCPScale::log());
   //area->radialAxis()->setTicker(QSharedPointer<QCPAxisTicker>(new QCPAxisTickerLog));
   //area->radialAxis()->setRange(0.001, 1e1);
-  area->radialAxis()->setTickLabelRotation(0);
-  area->radialAxis()->setAngle(45);
+  area->radialAxis()->setTickLabelRotation(QCP::Degrees { 0 });
+  area->radialAxis()->setAngle(QCP::Degrees { 45 });
   
   area->grid()->setAngularPen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
   area->grid()->setSubGridType(QCPPolarGrid::gtAll);
@@ -1704,10 +1680,10 @@ void MainWindow::selectTestColorMapRefresh()
 
 void MainWindow::mouseMoveRotateTickLabels(QMouseEvent *event)
 {
-  mCustomPlot->xAxis->setTickLabelRotation(event->pos().y()-mCustomPlot->height()/2.0);
-  mCustomPlot->yAxis->setTickLabelRotation(event->pos().y()-mCustomPlot->height()/2.0);
-  mCustomPlot->yAxis2->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
-  mCustomPlot->xAxis2->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
+  mCustomPlot->xAxis->setTickLabelRotation(QCP::Degrees { event->pos().y()-mCustomPlot->height()/2.0 });
+  mCustomPlot->yAxis->setTickLabelRotation(QCP::Degrees { event->pos().y()-mCustomPlot->height()/2.0 });
+  mCustomPlot->yAxis2->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
+  mCustomPlot->xAxis2->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
   mCustomPlot->replot();
 }
 
@@ -1716,8 +1692,8 @@ void MainWindow::mouseMoveRotateAngularTickLabels(QMouseEvent *event)
   if (QCPPolarArea *area = qobject_cast<QCPPolarArea*>(mCustomPlot->plotLayout()->element(0, 0)))
   {
     QCPPolarAxisAngular *polarAxis = area->angularAxis();
-    //polarAxis->setTickLabelRotation(event->pos().x()-mCustomPlot->width()/2.0);
-    polarAxis->setAngle(std::atan2(event->pos().y()-mCustomPlot->height()/2.0, event->pos().x()-mCustomPlot->width()/2.0)/M_PI*180.0);
+    //polarAxis->setTickLabelRotation(QCP::Degrees { event->pos().x()-mCustomPlot->width()/2.0 });
+    polarAxis->setAngle(QCP::Degrees { std::atan2(event->pos().y()-mCustomPlot->height()/2.0, event->pos().x()-mCustomPlot->width()/2.0)/M_PI*180.0 });
   }
   mCustomPlot->replot();
 }

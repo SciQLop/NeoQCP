@@ -235,7 +235,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
 
   // setup look of bottom tick labels:
   auto xAxis = ax->xAxis();
-  xAxis->setTickLabelRotation(30);
+  xAxis->setTickLabelRotation(QCP::Degrees { 30 });
   xAxis->ticker()->setTickCount(9);
   xAxis->setNumberFormat("ebc");
   xAxis->setNumberPrecision(1);
@@ -730,7 +730,7 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   xAxis.setTicker(textTicker)
         .setRange(0, 8)
         .setSubTicks(false)
-        .setTickLabelRotation(60);
+        .setTickLabelRotation(QCP::Degrees { 60 });
   xAxis->setTickLengthIn(QCP::PixelLength { 0 }); xAxis->setTickLengthOut(QCP::PixelLength { 4 });
   xAxis->setBasePen(QPen(Qt::white));
   xAxis->setTickPen(QPen(Qt::white));
@@ -779,7 +779,7 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
 
   // prepare manual x axis labels:
   auto xAxis = ax->xAxis();
-  xAxis.setSubTicks(false).setTickLabelRotation(20);
+  xAxis.setSubTicks(false).setTickLabelRotation(QCP::Degrees { 20 });
   xAxis->setTickLengthIn(QCP::PixelLength { 0 }); xAxis->setTickLengthOut(QCP::PixelLength { 4 });
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
   textTicker->addTick(1, "Sample 1");
@@ -916,7 +916,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   // add the dispersion arrow label:
   auto dispersionText = ax->add<QCPItemText>();
   dispersionText->position->set(QCP::Data { -6, -0.9 });
-  dispersionText->setRotation(40);
+  dispersionText->setRotation(QCP::Degrees { 40 });
   dispersionText->setText("Dispersion with\nvp < vg");
   dispersionText->setFont(QFont(font().family(), 10));
   
@@ -1219,7 +1219,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   dateTimeTicker->setDateTimeSpec(Qt::UTC);
   dateTimeTicker->setDateTimeFormat("dd. MMMM");
   volumeAxisRect->axis(QCPAxis::atBottom)->setTicker(dateTimeTicker);
-  volumeAxisRect->axis(QCPAxis::atBottom)->setTickLabelRotation(15);
+  volumeAxisRect->axis(QCPAxis::atBottom)->setTickLabelRotation(QCP::Degrees { 15 });
   ax->xAxis()->setBasePen(Qt::NoPen);
   ax->xAxis()->setTickLabels(false);
   ax->xAxis()->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
@@ -1247,8 +1247,8 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   angularAxis->setTickLabelMode(QCPPolarAxisAngular::lmUpright);
   
   area->radialAxis()->setTickLabelMode(QCPPolarAxisRadial::lmUpright);
-  area->radialAxis()->setTickLabelRotation(0);
-  area->radialAxis()->setAngle(45);
+  area->radialAxis()->setTickLabelRotation(QCP::Degrees { 0 });
+  area->radialAxis()->setAngle(QCP::Degrees { 45 });
   
   area->grid()->setAngularPen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
   area->grid()->setSubGridType(QCPPolarGrid::gtAll);

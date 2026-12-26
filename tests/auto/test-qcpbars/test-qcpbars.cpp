@@ -653,12 +653,10 @@ void TestQCPBars::groupedBarsOnALogAxis()
         plot->yAxis->setRange(0, 4);
     }
     auto* group = new QCPBarsGroup(&changed);
-    group->setSpacingType(QCPBarsGroup::stPlotCoords);
     group->setSpacing(0.1);
     group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::red)));
     group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::green)));
     auto* referenceGroup = new QCPBarsGroup(&reference);
-    referenceGroup->setSpacingType(QCPBarsGroup::stPlotCoords);
     referenceGroup->setSpacing(0.1);
     referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::red)));
     referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::green)));
@@ -699,8 +697,7 @@ void TestQCPBars::pixelWidthBarsReRecordOnEveryPan()
     // a pan included (the pixels it baked all moved).
     auto* bars = mPlot->add<CountingBars>().get();
     bars->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
-    bars->setWidth(8);
-    bars->setWidthType(QCPBars::wtAbsolute);
+    bars->setWidth(QCP::PixelLength { 8 });
     mPlot->resize(300, 200);
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 4);

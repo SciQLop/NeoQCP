@@ -430,7 +430,7 @@ QImage polarScene(const char* kind)
                 QCPPolarArea* area = polarArea(plot);
                 QCPPolarAxisAngular* angular = area->angularAxis();
                 QCPPolarAxisRadial* radial = area->radialAxis();
-                angular->setAngle(0);
+                angular->setAngle(QCP::Degrees { 0 });
                 angular->setRangeReversed(true);
                 angular->setRange(0, 2 * std::numbers::pi);
                 auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
@@ -522,7 +522,7 @@ QImage polarScene(const char* kind)
                 QCPPolarArea* area = polarArea(plot);
                 QCPPolarAxisAngular* angular = area->angularAxis();
                 QCPPolarAxisRadial* radial = area->radialAxis();
-                angular->setAngle(30);
+                angular->setAngle(QCP::Degrees { 30 });
                 angular->setRangeReversed(true);
                 angular->setRange(0, 360);
                 radial->setRange(0, 2);
@@ -1899,29 +1899,29 @@ void TestReferenceM4e::annotationsTarget()
                       QCPConnector connector;
                       QString name;
                   } demos[] = {
-                      { 0, 0, QCPConnector::curve(90, 0), QStringLiteral("curve(90, 0)") },
-                      { 1, 0, QCPConnector::curve(0, 90), QStringLiteral("curve(0, 90)") },
+                      { 0, 0, QCPConnector::curve(QCP::Degrees { 90 },QCP::Degrees { 0 }), QStringLiteral("curve(90, 0)") },
+                      { 1, 0, QCPConnector::curve(QCP::Degrees { 0 },QCP::Degrees { 90 }), QStringLiteral("curve(0, 90)") },
                       { 0, 1, QCPConnector::arc(0), QStringLiteral("arc(0)") },
                       { 1, 1, QCPConnector::arc(0.3), QStringLiteral("arc(0.3)") },
                       { 2, 1, QCPConnector::arc(-0.3), QStringLiteral("arc(-0.3)") },
-                      { 0, 2, QCPConnector::elbow(-90, 180), QStringLiteral("elbow(-90, 180)") },
-                      { 1, 2, QCPConnector::elbow(-90, 180, 5_px),
+                      { 0, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }), QStringLiteral("elbow(-90, 180)") },
+                      { 1, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px),
                         QStringLiteral("elbow(-90, 180,\n5 px)") },
-                      { 2, 2, QCPConnector::elbow(-90, 10, 5_px),
+                      { 2, 2, QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 10 }, 5_px),
                         QStringLiteral("elbow(-90, 10,\n5 px)") },
                       { 0, 3,
-                        QCPConnector::arms(-90, 30_px, 0, 30_px),
+                        QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px),
                         QStringLiteral("arms(-90, 30 px,\n0, 30 px)") },
                       { 1, 3,
-                        QCPConnector::arms(-90, 30_px, 0, 30_px, 5_px),
+                        QCPConnector::arms(QCP::Degrees { -90 }, 30_px,QCP::Degrees { 0 }, 30_px, 5_px),
                         QStringLiteral("arms(-90, 30 px,\n0, 30 px, 5 px)") },
                       { 2, 3,
-                        QCPConnector::arms(-90, 0_px, 0,
+                        QCPConnector::arms(QCP::Degrees { -90 }, 0_px,QCP::Degrees { 0 },
                                            40_px),
                         QStringLiteral("arms(-90, 0 px,\n0, 40 px)") },
                       { 0, 4, QCPConnector::bracket(0.3), QStringLiteral("bracket(0.3)") },
                       { 1, 4, QCPConnector::bracket(-0.3), QStringLiteral("bracket(-0.3)") },
-                      { 2, 4, QCPConnector::bracket(-0.2, 180), QStringLiteral("bracket(-0.2, 180)") },
+                      { 2, 4, QCPConnector::bracket(-0.2,QCP::Degrees { 180 }), QStringLiteral("bracket(-0.2, 180)") },
                   };
                   for (const auto& demo : demos)
                   {
@@ -1940,7 +1940,7 @@ void TestReferenceM4e::annotationsTarget()
                   showPanel(spare);
                   QVERIFY(spare->annotation(
                       point, label, QStringLiteral("text and\narrow"),
-                      { .connector = QCPConnector::elbow(-90, 180, 5_px),
+                      { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px),
                         .pen = QPen(grey),
                         .head = QCPLineEnding::esLineArrow,
                         .shrink = 5_px,

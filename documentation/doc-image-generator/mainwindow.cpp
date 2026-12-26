@@ -211,7 +211,7 @@ void MainWindow::genItemText()
   text->position->setCoords(0.5, 0.5);
   text->setText("QCustomPlot\nWidget");
   text->setFont(QFont(font().family(), 24));
-  text->setRotation(12);
+  text->setRotation(QCP::Degrees { 12 });
   text->setBrush(defaultBrush);
   labelItemAnchors(text);
   savePng("QCPItemText.png", 300, 170);
@@ -1455,7 +1455,7 @@ void MainWindow::addBracket(QPointF left, QPointF right, QString text, QPointF t
   textItem->setClipToAxisRect(false);
   textItem->setText(text);
   textItem->setPositionAlignment(textAlign);
-  textItem->setRotation(rotation);
+  textItem->setRotation(QCP::Degrees { double(rotation) });
   textItem->position->setParentAnchor(bracket->center);
   textItem->position->setCoords(textOffset.x(), textOffset.y());
   textItem->setColor(Qt::blue);

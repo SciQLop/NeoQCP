@@ -193,7 +193,7 @@ class QCP_LIB_DECL QCPAxis : public QCPAxisBase
         QFont tickLabelFont READ tickLabelFont WRITE setTickLabelFont NOTIFY tickLabelFontChanged)
     Q_PROPERTY(QColor tickLabelColor READ tickLabelColor WRITE setTickLabelColor NOTIFY
                    tickLabelColorChanged)
-    Q_PROPERTY(double tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
+    Q_PROPERTY(QCP::Degrees tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
                    tickLabelRotationChanged)
     Q_PROPERTY(LabelSide tickLabelSide READ tickLabelSide WRITE setTickLabelSide NOTIFY
                    tickLabelSideChanged)
@@ -300,7 +300,7 @@ public:
 
     [[nodiscard]] QColor tickLabelColor() const { return mTickLabelColor; }
 
-    [[nodiscard]] double tickLabelRotation() const;
+    [[nodiscard]] QCP::Degrees tickLabelRotation() const;
     [[nodiscard]] LabelSide tickLabelSide() const;
     [[nodiscard]] QString numberFormat() const;
 
@@ -365,7 +365,7 @@ public:
     void setTickLabelPadding(QCP::PixelLength padding);
     void setTickLabelFont(const QFont& font);
     void setTickLabelColor(const QColor& color);
-    void setTickLabelRotation(double degrees);
+    void setTickLabelRotation(QCP::Degrees degrees);
     void setTickLabelSide(LabelSide side);
     void setNumberFormat(const QString& formatCode);
     void setNumberPrecision(int precision);
@@ -446,7 +446,7 @@ signals:
     void tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding);
     void tickLabelFontChanged(const QFont& tickLabelFont);
     void tickLabelColorChanged(const QColor& tickLabelColor);
-    void tickLabelRotationChanged(double tickLabelRotation);
+    void tickLabelRotationChanged(QCP::Degrees tickLabelRotation);
     void tickLabelSideChanged(QCPAxis::LabelSide tickLabelSide);
     void numberFormatChanged(const QString& numberFormat);
     void numberPrecisionChanged(int numberPrecision);
@@ -821,7 +821,7 @@ public:
     }
 
     //! Sets the rotation of the tick labels, in degrees. \since 3.0
-    Ret setTickLabelRotation(double degrees)
+    Ret setTickLabelRotation(QCP::Degrees degrees)
     {
         return this->apply([&](T& a) { a.setTickLabelRotation(degrees); });
     }

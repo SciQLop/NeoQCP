@@ -2361,7 +2361,6 @@ void TestDrawable::exportStacksLikeTheScreen()
         QSKIP("No QRhi available - this compares the screen with the export paths");
 
     auto* bars = f.plot->add<QCPBars>().get();
-    bars->setWidthType(QCPBars::wtPlotCoords);
     bars->setWidth(6);
     bars->setData(QVector<double> { 5 }, QVector<double> { 8 }); // 0..8, so it covers the text
     bars->setPen(QPen(Qt::NoPen));

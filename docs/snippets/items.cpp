@@ -60,7 +60,7 @@ DOC_SNIPPET(items_annotation, 600, 360)
         QCP::Data { 0.0, 1.0 },  // the target: the peak's tip
         QCP::Data { 1.2, 0.5 },  // the text: where the label sits
         QStringLiteral("the only peak"),
-        { .connector = QCPConnector::elbow(-90, 180, 5_px), .pen = QPen(Qt::gray),
+        { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px), .pen = QPen(Qt::gray),
           .head = QCPLineEnding::esSpikeArrow, .shrink = 3_px,
           .textStyle = { .brush = Qt::white, .padding = QMarginsF(6, 3, 6, 3) } });
     // [/items_annotation]

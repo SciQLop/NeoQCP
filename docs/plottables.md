@@ -32,11 +32,11 @@ Reference: <a href="api/classQCPCurve.html">QCPCurve</a>.
 `QCPBars` draws one bar per key, from a base value (0 by default) up to the value.
 `setData(keys, values)` copies the data. The pen draws the outline, the brush fills the bar.
 
-The width is set with `setWidth()`, and `setWidthType()` says what the number means:
+The width is a `QCP::Length` passed to `setWidth()`:
 
-- `wtPlotCoords`, the default: in key units. The bars grow as you zoom in. The default width is 0.75.
-- `wtAbsolute`: in pixels.
-- `wtAxisRectRatio`: as a fraction of the axis rect width.
+- a plain number is in key units (the default: 0.75). The bars grow as you zoom in.
+- a `QCP::PixelLength` is in pixels (`8_px`).
+- a `QCP::RatioLength` is a fraction of the axis rect width.
 
 ### Side by side
 
@@ -53,7 +53,7 @@ A `QCPBarsGroup` places them side by side. Add each series with `setBarsGroup(gr
 ![Three bar series side by side, with day names on the axis](images/plottables-bars-grouped.png)
 
 `setSpacing()` sets the gap between bars of one key, 4 pixels by default.
-`setSpacingType()` takes `stAbsolute` (pixels), `stAxisRectRatio` or `stPlotCoords`, like the width.
+`setSpacing()` also takes a `QCP::Length`: plain axis units, `QCP::PixelLength` or `QCP::RatioLength`.
 The day names come from a text ticker; {doc}`axes` explains tickers.
 
 ### Stacked

@@ -579,14 +579,14 @@
     <rejection class="QCPBarsGroup" field-name="mParentPlot"/>
     <rejection class="QCPBarsGroup" field-name="mRevision"/>
     <rejection class="QCPBarsGroup" field-name="mSpacing"/>
-    <rejection class="QCPBarsGroup" field-name="mSpacingType"/>
+    <rejection class="QCPBarsGroup" field-name="mSpacingKind"/>
     <rejection class="QCPErrorBars" field-name="mErrorType"/>
     <rejection class="QCPErrorBars" field-name="mSymbolGap"/>
     <rejection class="QCPErrorBars" field-name="mWhiskerWidth"/>
     <rejection class="QCPBars" field-name="mBaseValue"/>
     <rejection class="QCPBars" field-name="mStackingGap"/>
     <rejection class="QCPBars" field-name="mWidth"/>
-    <rejection class="QCPBars" field-name="mWidthType"/>
+    <rejection class="QCPBars" field-name="mWidthKind"/>
     <rejection class="QCPFinancial" field-name="mBrushNegative"/>
     <rejection class="QCPFinancial" field-name="mBrushPositive"/>
     <rejection class="QCPFinancial" field-name="mChartStyle"/>
@@ -594,7 +594,7 @@
     <rejection class="QCPFinancial" field-name="mPenPositive"/>
     <rejection class="QCPFinancial" field-name="mTwoColored"/>
     <rejection class="QCPFinancial" field-name="mWidth"/>
-    <rejection class="QCPFinancial" field-name="mWidthType"/>
+    <rejection class="QCPFinancial" field-name="mWidthKind"/>
     <rejection class="QCPGraph" field-name="mLineStyle"/>
     <rejection class="QCPLine" field-name="mLineStyle"/>
     <rejection class="QCPItemEllipse" field-name="mBrush"/>
@@ -883,18 +883,18 @@
         <enum-type name="EndingStyle" python-type="IntEnum"/>
     </value-type>
 
-    <!-- QCPConnector: the shape of an annotation's line. The factories are static. Those that take lengths take
-         plain pixel numbers: a PixelLength is an aggregate that Python cannot build. -->
+    <!-- QCPConnector: the shape of an annotation's line. The factories are static. Python passes plain numbers for
+         angles and pixel lengths; the glue wraps them as QCP::Degrees and QCP::PixelLength. -->
     <value-type name="QCPConnector">
-        <modify-function signature="elbow(double,double,QCP::PixelLength)" remove="all"/>
-        <modify-function signature="arms(double,QCP::PixelLength,double,QCP::PixelLength,QCP::PixelLength)" remove="all"/>
-        <modify-function signature="bracket(double,std::optional&lt;double&gt;)" remove="all"/>
+        <modify-function signature="elbow(QCP::Degrees,QCP::Degrees,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="arms(QCP::Degrees,QCP::PixelLength,QCP::Degrees,QCP::PixelLength,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="bracket(double,std::optional&lt;QCP::Degrees&gt;)" remove="all"/>
         <add-function signature="elbow(double@startAngle@, double@endAngle@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::elbow(%1, %2, QCP::PixelLength{%3});
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::elbow(QCP::Degrees{%1}, QCP::Degrees{%2}, QCP::PixelLength{%3});
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="arms(double@startAngle@, double@startArm@, double@endAngle@, double@endArm@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::arms(%1, QCP::PixelLength{%2}, %3, QCP::PixelLength{%4}, QCP::PixelLength{%5});
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::arms(QCP::Degrees{%1}, QCP::PixelLength{%2}, QCP::Degrees{%3}, QCP::PixelLength{%4}, QCP::PixelLength{%5});
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="bracket(double@fraction@)" static="yes" return-type="QCPConnector">
@@ -902,7 +902,7 @@
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
         <add-function signature="bracket(double@fraction@, double@angle@)" static="yes" return-type="QCPConnector">
-            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1, %2);
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1, std::optional&lt;QCP::Degrees&gt;(QCP::Degrees{%2}));
                 %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
         </add-function>
     </value-type>
@@ -1002,8 +1002,8 @@
             <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
         </add-function>
         <!-- The font and the math flag come before the newer keywords, so the positional pen, brush and padding
-             keep their order. color, alignment, textFlags and rotationDegrees are last. -->
-        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotationDegrees@ = 0.0)">
+             keep their order. color, alignment, textFlags and rotation are last. -->
+        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotation@ = 0.0)">
             <modify-argument index="2"><replace-default-expression with="QBrush()"/></modify-argument>
             <inject-code class="target" position="beginning">
                 std::optional&lt;QPen&gt; pen;
@@ -1018,7 +1018,7 @@
                 cptr->color = %6;
                 cptr->alignment = %7;
                 cptr->textFlags = %8;
-                cptr->rotationDegrees = %9;
+                cptr->rotation = QCP::Degrees{%9};
             </inject-code>
         </add-function>
         <!-- Typed, not PyObject: the pen constructor takes an object as its first argument, and an object overload
@@ -3311,7 +3311,6 @@
                 giveToItsParent&lt;QCPBarsGroup&gt;(%PYSELF);
             </inject-code>
         </modify-function>
-        <enum-type name="SpacingType" python-type="IntEnum"/>
     </object-type>
     <!-- Error bars on a plottable (attachTo). The errors are numpy arrays read in place (glue-buffers.h), or
          copied once; the templated and QVector setData overloads are not bound. -->
@@ -3392,7 +3391,6 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
-        <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
              QCPPlottable members are named here. -->
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
@@ -3753,7 +3751,6 @@
         <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
-        <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
         <modify-function signature="^setData\(.*$" remove="all"/>
         <modify-function signature="^addData\(.*$" remove="all"/>

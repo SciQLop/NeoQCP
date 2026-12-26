@@ -42,42 +42,21 @@ class QCP_LIB_DECL QCPBarsGroup : public QObject, public QCPTeardown
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(
-        SpacingType spacingType READ spacingType WRITE setSpacingType NOTIFY spacingTypeChanged)
-    Q_PROPERTY(double spacing READ spacing WRITE setSpacing NOTIFY spacingChanged)
+    Q_PROPERTY(QCP::Length spacing READ spacing WRITE setSpacing NOTIFY spacingChanged)
     /// \endcond
 
 public:
     template <typename T>
     using OpsFor = QCPBarsGroupOps<T>;
 
-    /*!
-      Defines the ways the spacing between bars in the group can be specified. Thus it defines what
-      the number passed to \ref setSpacing actually means.
-
-      \see setSpacingType, setSpacing
-    */
-    enum SpacingType
-    {
-        stAbsolute ///< Bar spacing is in absolute pixels
-        ,
-        stAxisRectRatio ///< Bar spacing is given by a fraction of the axis rect size
-        ,
-        stPlotCoords ///< Bar spacing is in key coordinates and thus scales with the key axis range
-    };
-    Q_ENUM(SpacingType)
-
     explicit QCPBarsGroup(QCustomPlot* parentPlot);
     virtual ~QCPBarsGroup();
 
     // getters:
-    [[nodiscard]] SpacingType spacingType() const { return mSpacingType; }
-
-    [[nodiscard]] double spacing() const { return mSpacing; }
+    [[nodiscard]] QCP::Length spacing() const;
 
     // setters:
-    void setSpacingType(SpacingType spacingType);
-    void setSpacing(double spacing);
+    void setSpacing(const QCP::Length& spacing);
 
     // non-virtual methods:
     //! Out of line: QCPBars is only forward-declared above this class.
@@ -111,13 +90,18 @@ public:
     void remove(const QCPHandle<QCPBars>& bars);
 
 signals:
-    void spacingTypeChanged(QCPBarsGroup::SpacingType spacingType);
-    void spacingChanged(double spacing);
+    void spacingChanged(QCP::Length spacing);
 
 protected:
+    enum class SpacingKind
+    {
+        Absolute,
+        AxisRectRatio,
+        PlotCoords
+    };
     // non-property members:
     QCustomPlot* mParentPlot;
-    SpacingType mSpacingType;
+    SpacingKind mSpacingKind;
     double mSpacing;
     QList<QCPBars*> mBars;
     quint64 mRevision = 0;
@@ -173,8 +157,7 @@ class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPBars)
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(double width READ width WRITE setWidth NOTIFY widthChanged)
-    Q_PROPERTY(WidthType widthType READ widthType WRITE setWidthType NOTIFY widthTypeChanged)
+    Q_PROPERTY(QCP::Length width READ width WRITE setWidth NOTIFY widthChanged)
     Q_PROPERTY(QCPBarsGroup* barsGroup READ barsGroup WRITE setBarsGroupRaw NOTIFY
                    barsGroupChanged)
     Q_PROPERTY(double baseValue READ baseValue WRITE setBaseValue NOTIFY baseValueChanged)
@@ -184,22 +167,6 @@ class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
 public:
     template <typename T>
     using OpsFor = QCPBarsOps<T>;
-
-    /*!
-      Defines the ways the width of the bar can be specified. Thus it defines what the number passed
-      to \ref setWidth actually means.
-
-      \see setWidthType, setWidth
-    */
-    enum WidthType
-    {
-        wtAbsolute ///< Bar width is in absolute pixels
-        ,
-        wtAxisRectRatio ///< Bar width is given by a fraction of the axis rect size
-        ,
-        wtPlotCoords ///< Bar width is in key coordinates and thus scales with the key axis range
-    };
-    Q_ENUM(WidthType)
 
     QCPBars();
     //! Keys and values, as setData() takes them: one bar per pair.
@@ -215,9 +182,7 @@ public:
     [[nodiscard]] QCPRowsFeed<QCPBars> feed();
 
     // getters:
-    [[nodiscard]] double width() const { return mWidth; }
-
-    [[nodiscard]] WidthType widthType() const { return mWidthType; }
+    [[nodiscard]] QCP::Length width() const;
 
     [[nodiscard]] QCPBarsGroupOps<QCPBarsGroup> barsGroup() const;
 
@@ -240,8 +205,7 @@ public:
         setData(qcp::detail::toContainer<QVector<double>>(keys),
                 qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
     }
-    void setWidth(double width);
-    void setWidthType(WidthType widthType);
+    void setWidth(const QCP::Length& width);
     //! A dead group handle is one misuse report and no change; a null one leaves the group.
     void setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup);
     void setBaseValue(double baseValue);
@@ -279,16 +243,21 @@ public:
     [[nodiscard]] quint64 dependencyRevision() const override;
 
 signals:
-    void widthChanged(double width);
-    void widthTypeChanged(QCPBars::WidthType widthType);
+    void widthChanged(QCP::Length width);
     void barsGroupChanged(QCPBarsGroup* barsGroup);
     void baseValueChanged(double baseValue);
     void stackingGapChanged(QCP::PixelLength stackingGap);
 
 protected:
+    enum class WidthKind
+    {
+        Absolute,
+        AxisRectRatio,
+        PlotCoords
+    };
     // property members:
     double mWidth;
-    WidthType mWidthType;
+    WidthKind mWidthKind;
     QCPBarsGroup* mBarsGroup;
     double mBaseValue;
     double mStackingGap;
@@ -358,13 +327,9 @@ public:
     {
         return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });
     }
-    Ret setWidth(double width)
+    Ret setWidth(const QCP::Length& width)
     {
         return this->apply([&](T& p) { p.setWidth(width); });
-    }
-    Ret setWidthType(QCPBars::WidthType type)
-    {
-        return this->apply([&](T& p) { p.setWidthType(type); });
     }
     Ret setBaseValue(double baseValue)
     {
@@ -402,11 +367,7 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setSpacingType(QCPBarsGroup::SpacingType type)
-    {
-        return this->apply([&](T& p) { p.setSpacingType(type); });
-    }
-    Ret setSpacing(double spacing)
+    Ret setSpacing(const QCP::Length& spacing)
     {
         return this->apply([&](T& p) { p.setSpacing(spacing); });
     }

@@ -289,7 +289,7 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
 
 
     setTickLabelPadding(QCP::PixelLength { 5 });
-    setTickLabelRotation(0);
+    setTickLabelRotation(QCP::Degrees { 0 });
     setTickLabelMode(lmUpright);
     mLabelPainter.setAnchorReferenceType(QCPLabelPainterPrivate::artNormal);
     mLabelPainter.setAbbreviateDecimalPowers(false);
@@ -495,14 +495,14 @@ void QCPPolarAxisAngular::draw(QCPPainter* painter)
     }
 }
 
-void QCPPolarAxisAngular::setAngle(double degrees)
+void QCPPolarAxisAngular::setAngle(QCP::Degrees degrees)
 {
-    if (degrees == mAngle)
+    if (degrees.degrees == mAngle)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
     const QCPEmissionScope scope;
     markAppearanceDirty();
-    mAngle = degrees;
+    mAngle = degrees.degrees;
     mAngleRad = mAngle / 180.0 * M_PI;
     // The rotation is part of every polar frame: no range moved, so the area is told here.
     if (polarArea())
@@ -597,12 +597,12 @@ void QCPPolarAxisAngular::setTickLabelColor(const QColor& color)
   other angles, the label is drawn with an offset such that it seems to point toward or away from
   the tick mark.
 */
-void QCPPolarAxisAngular::setTickLabelRotation(double degrees)
+void QCPPolarAxisAngular::setTickLabelRotation(QCP::Degrees degrees)
 {
-    if (mLabelPainter.rotation() == qBound(-90.0, degrees, 90.0))
+    if (mLabelPainter.rotation() == qBound(-90.0, degrees.degrees, 90.0))
         return;
     update();
-    mLabelPainter.setRotation(degrees);
+    mLabelPainter.setRotation(degrees.degrees);
     qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLabelRotationChanged, tickLabelRotation());
 }
 

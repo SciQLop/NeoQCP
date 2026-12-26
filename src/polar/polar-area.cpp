@@ -301,7 +301,7 @@ QRegion QCPPolarArea::exactClipRegion() const
 
 QCPRatioTransform QCPPolarArea::ratioTransform() const
 {
-    const double start = mAngularAxis ? mAngularAxis->angle() / 180.0 * M_PI : 0.0;
+    const double start = mAngularAxis ? mAngularAxis->angle().degrees / 180.0 * M_PI : 0.0;
     const bool reversed = mAngularAxis && mAngularAxis->rangeReversed();
     return QCPRatioTransform(mCenter, mRadius, start, 2.0 * M_PI, reversed);
 }

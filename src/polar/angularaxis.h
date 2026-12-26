@@ -26,7 +26,7 @@ class QCP_LIB_DECL QCPPolarAxisAngular : public QCPAxisBase
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(double angle READ angle WRITE setAngle NOTIFY angleChanged)
+    Q_PROPERTY(QCP::Degrees angle READ angle WRITE setAngle NOTIFY angleChanged)
     Q_PROPERTY(bool ticks READ ticks WRITE setTicks NOTIFY ticksChanged)
     Q_PROPERTY(bool tickLabels READ tickLabels WRITE setTickLabels NOTIFY tickLabelsChanged)
     Q_PROPERTY(QCP::PixelLength tickLabelPadding READ tickLabelPadding WRITE setTickLabelPadding NOTIFY
@@ -35,7 +35,7 @@ class QCP_LIB_DECL QCPPolarAxisAngular : public QCPAxisBase
         QFont tickLabelFont READ tickLabelFont WRITE setTickLabelFont NOTIFY tickLabelFontChanged)
     Q_PROPERTY(QColor tickLabelColor READ tickLabelColor WRITE setTickLabelColor NOTIFY
                    tickLabelColorChanged)
-    Q_PROPERTY(double tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
+    Q_PROPERTY(QCP::Degrees tickLabelRotation READ tickLabelRotation WRITE setTickLabelRotation NOTIFY
                    tickLabelRotationChanged)
     Q_PROPERTY(LabelMode tickLabelMode READ tickLabelMode WRITE setTickLabelMode NOTIFY
                    tickLabelModeChanged)
@@ -103,7 +103,7 @@ public:
         return QCPPolarAreaOps<QCPPolarArea>(polarArea());
     }
 
-    [[nodiscard]] double angle() const { return mAngle; }
+    [[nodiscard]] QCP::Degrees angle() const { return QCP::Degrees { mAngle }; }
 
     [[nodiscard]] bool ticks() const { return mTicks; }
 
@@ -115,7 +115,7 @@ public:
 
     [[nodiscard]] QColor tickLabelColor() const { return mTickLabelColor; }
 
-    [[nodiscard]] double tickLabelRotation() const { return mLabelPainter.rotation(); }
+    [[nodiscard]] QCP::Degrees tickLabelRotation() const { return QCP::Degrees { mLabelPainter.rotation() }; }
 
     [[nodiscard]] LabelMode tickLabelMode() const;
     [[nodiscard]] QString numberFormat() const;
@@ -161,13 +161,13 @@ public:
     [[nodiscard]] QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
 
     // setters:
-    void setAngle(double degrees);
+    void setAngle(QCP::Degrees degrees);
     void setTicks(bool show);
     void setTickLabels(bool show);
     void setTickLabelPadding(QCP::PixelLength padding);
     void setTickLabelFont(const QFont& font);
     void setTickLabelColor(const QColor& color);
-    void setTickLabelRotation(double degrees);
+    void setTickLabelRotation(QCP::Degrees degrees);
     void setTickLabelMode(LabelMode mode);
     void setNumberFormat(const QString& formatCode);
     void setNumberPrecision(int precision);
@@ -220,13 +220,13 @@ public:
     [[nodiscard]] SelectablePart getPartAt(const QPointF& pos) const override;
 
 signals:
-    void angleChanged(double angle);
+    void angleChanged(QCP::Degrees angle);
     void ticksChanged(bool ticks);
     void tickLabelsChanged(bool tickLabels);
     void tickLabelPaddingChanged(QCP::PixelLength tickLabelPadding);
     void tickLabelFontChanged(const QFont& tickLabelFont);
     void tickLabelColorChanged(const QColor& tickLabelColor);
-    void tickLabelRotationChanged(double tickLabelRotation);
+    void tickLabelRotationChanged(QCP::Degrees tickLabelRotation);
     void tickLabelModeChanged(QCPPolarAxisAngular::LabelMode tickLabelMode);
     void numberFormatChanged(const QString& numberFormat);
     void numberPrecisionChanged(int numberPrecision);
@@ -351,7 +351,7 @@ public:
         return this->apply([&](T& o) { o.setRangeReversed(reversed); });
     }
 
-    Ret setAngle(double degrees)
+    Ret setAngle(QCP::Degrees degrees)
     {
         return this->apply([&](T& o) { o.setAngle(degrees); });
     }
@@ -381,7 +381,7 @@ public:
         return this->apply([&](T& o) { o.setTickLabelColor(color); });
     }
 
-    Ret setTickLabelRotation(double degrees)
+    Ret setTickLabelRotation(QCP::Degrees degrees)
     {
         return this->apply([&](T& o) { o.setTickLabelRotation(degrees); });
     }

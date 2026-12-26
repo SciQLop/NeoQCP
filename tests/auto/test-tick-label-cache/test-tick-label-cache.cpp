@@ -273,7 +273,7 @@ void TestTickLabelCache::rotatedLabelsMatch()
     for (double angle : {45.0, -90.0, 90.0, 30.0, -60.0})
     {
         const Step rotate = [angle](LivePlot* p)
-        { forEachAxis(p, [angle](QCPAxis* a) { a->setTickLabelRotation(angle); }); };
+        { forEachAxis(p, [angle](QCPAxis* a) { a->setTickLabelRotation(QCP::Degrees { angle }); }); };
         checkNoStaleLabel(nothing, rotate, QString("rotation %1").arg(angle));
         LivePlot plot;
         showAllAxes(&plot);

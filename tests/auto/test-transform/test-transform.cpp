@@ -121,7 +121,7 @@ void TestTransform::polarMappingMatchesTheAxes()
     QVERIFY(area->radius() > 0);
     angular->setRange(angularLower, angularUpper);
     angular->setRangeReversed(angularReversed);
-    angular->setAngle(startAngle);
+    angular->setAngle(QCP::Degrees { startAngle });
     const QCPRange radialRange = radialLog ? QCPRange(0.5, 8.0) : QCPRange(0.0, 5.0);
     radial->setScale(radialLog ? QCPScale::log() : QCPScale::linear());
     radial->setRange(radialRange.lower, radialRange.upper);
@@ -158,7 +158,7 @@ void TestTransform::polarInverseRoundTrips()
     QCPPolarArea* area = polarArea(plot);
     QCPPolarAxisAngular* angular = area->angularAxis();
     QCPPolarAxisRadial* radial = area->radialAxis();
-    angular->setAngle(20.0);
+    angular->setAngle(QCP::Degrees { 20.0 });
     radial->setRange(0.5, 5.0);
     radial->setScale(QCPScale::log());
     plot.replot();
@@ -233,7 +233,7 @@ void TestTransform::polarEqualityFollowsTheRanges()
     const QCPTransform before = QCPTransform::polar(*angular, *radial);
     QVERIFY(before == QCPTransform::polar(*angular, *radial));
 
-    angular->setAngle(45.0);
+    angular->setAngle(QCP::Degrees { 45.0 });
     const QCPTransform rotated = QCPTransform::polar(*angular, *radial);
     QVERIFY(!(rotated == before));
 

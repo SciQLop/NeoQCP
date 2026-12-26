@@ -204,11 +204,11 @@ void TestPolar::theAreasAxesHandOutFluentHandles()
     QCustomPlot plot;
     auto* area = polarArea(plot);
     area->angularAxis().setRange(10, 200).setVisible(false);
-    area->radialAxis().setRange(1, 5).setAngle(30);
+    area->radialAxis().setRange(1, 5).setAngle(QCP::Degrees { 30 });
     QCOMPARE(area->angularAxis()->range(), QCPRange(10, 200));
     QVERIFY(!area->angularAxis()->visible());
     QCOMPARE(area->radialAxis()->range(), QCPRange(1, 5));
-    QCOMPARE(area->radialAxis()->angle(), 30.0);
+    QCOMPARE(area->radialAxis()->angle().degrees, 30.0);
     area->grid().setAngularPen(QPen(Qt::red)).setVisible(false);
     QCOMPARE(area->grid()->angularPen().color(), QColor(Qt::red));
     QVERIFY(!area->grid()->visible());
@@ -1452,7 +1452,7 @@ void TestPolar::polarAxisPartsAreClickable()
     QVERIFY2(angularLabel.x() >= 0, "no angular tick label is hittable");
 
     // The radial axis is a spoke from the centre, at its angle measured against the angular axis.
-    const double spokeRad = (radial->angle() + angular->angle()) / 180.0 * M_PI;
+    const double spokeRad = (radial->angle().degrees + angular->angle().degrees) / 180.0 * M_PI;
     const QPointF onSpoke = radial->coordToPixel(angular->angleRadToCoord(spokeRad), 0.5);
     QCOMPARE(partAt(radial, onSpoke), QCPAxisBase::spAxis);
 
@@ -1667,7 +1667,7 @@ void TestPolar::rotatedRadialTickLabelInkIsHittable()
     auto* area = polarArea(plot);
     QCPPolarAxisRadial* radial = area->radialAxis();
     radial->setRange(0, 1000);
-    radial->setTickLabelRotation(45);
+    radial->setTickLabelRotation(QCP::Degrees { 45 });
     area->angularAxis()->setTickLabels(false);
     settle(plot);
     const std::vector<QPoint> ink = labelInk(plot, radial);

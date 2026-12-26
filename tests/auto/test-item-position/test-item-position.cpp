@@ -176,7 +176,7 @@ void TestItemPosition::textRotatedHitTest()
     const QPointF centre = item->position->pixelPosition();
     const QPointF flatCorner = item->topRight->pixelPosition();
 
-    item->setRotation(45);
+    item->setRotation(QCP::Degrees { 45 });
     mPlot->replot();
     const QPointF rotatedCorner = item->topRight->pixelPosition();
     QVERIFY2(QLineF(flatCorner, rotatedCorner).length() > 10,

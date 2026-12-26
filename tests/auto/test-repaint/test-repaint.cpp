@@ -610,7 +610,7 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setTickLabelColor",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelColor(Qt::blue); } },
         { "axis.setTickLabelRotation",
-          [](QCustomPlot& plot) { plot.xAxis->setTickLabelRotation(35); } },
+          [](QCustomPlot& plot) { plot.xAxis->setTickLabelRotation(QCP::Degrees { 35 }); } },
         { "axis.setTickLabelSide",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelSide(QCPAxis::lsInside); } },
         { "axis.setNumberFormat",
@@ -771,9 +771,9 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
         { "bars.setWidth",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
           [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setWidth(0.5); } },
-        { "bars.setWidthType", [](Plot plot) -> QCPPlottable*
+        { "bars.setWidthPixels", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPBars>().get(); }, [](QCPPlottable* p)
-          { static_cast<QCPBars*>(p)->setWidthType(QCPBars::wtAbsolute); } },
+          { static_cast<QCPBars*>(p)->setWidth(QCP::PixelLength { 5 }); } },
         { "bars.setBaseValue",
           [](Plot plot) -> QCPPlottable* { return plot.add<QCPBars>().get(); },
           [](QCPPlottable* p) { static_cast<QCPBars*>(p)->setBaseValue(0.5); } },
@@ -1100,7 +1100,7 @@ const QVector<RemainingCase>& remainingCases()
               item->position->set(QCP::Data { 1, 1 });
               return item;
           },
-          [](QObject* o) { static_cast<QCPItemText*>(o)->setRotation(15); } },
+          [](QObject* o) { static_cast<QCPItemText*>(o)->setRotation(QCP::Degrees { 15 }); } },
         { "line.setPen",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1217,7 +1217,7 @@ const QVector<RemainingCase>& remainingCases()
                         "the plot cannot take a polar area");
               return area->angularAxis();
           },
-          [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(45); } },
+          [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(QCP::Degrees { 45 }); } },
         { "polarAxis.setNumberFormat",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1540,7 +1540,7 @@ void TestRepaint::aPolarAxisChangeDirtiesItsPlottablesLayers()
     waitUntilSettled(plot);
     QVERIFY(!layer->dirtiedAfterDraw());
 
-    area->angularAxis()->setAngle(30);
+    area->angularAxis()->setAngle(QCP::Degrees { 30 });
 
     QVERIFY2(layer->dirtiedAfterDraw(),
              "a rotation left the layer of the area's plottables at its old pixels");
@@ -1569,7 +1569,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     waitUntilSettled(plot);
     QVERIFY2(!graphLayer->dirtiedAfterDraw(), "a settled graph layer must not be dirty");
 
-    area->angularAxis()->setAngle(30);
+    area->angularAxis()->setAngle(QCP::Degrees { 30 });
     QVERIFY2(graphLayer->dirtiedAfterDraw(), "the rotation did not mark the graph layer");
 
     waitUntilSettled(plot);
@@ -2747,7 +2747,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
     item->setPen(QPen(border, 3));
     item->setBrush(background);
     item->setPadding(padding);
-    item->setRotation(30);
+    item->setRotation(QCP::Degrees { 30 });
     plot->replot();
     const QImage painted = plot->toPixmap(300, 200).toImage();
 

@@ -57,7 +57,7 @@ Tick marks and tick labels have their own switches:
 - `setTickLabels(false)` hides the tick labels.
 - `setSubTicks(false)` hides the small ticks between the labelled ones.
 - `setTickLengthIn()`/`setTickLengthOut()` and `setSubTickLengthIn()`/`setSubTickLengthOut()` set their lengths in `QCP::PixelLength`.
-- `setTickLabelRotation(degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
+- `setTickLabelRotation(QCP::Degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
 
 ## The range follows the data
 

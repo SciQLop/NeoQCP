@@ -311,12 +311,12 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
     const QSize glyphs = hasText ? glyphSize(style) : QSize();
     const QRectF box = hasText ? QRectF(qcpTextLayout(style, glyphs).box) : QRectF();
     const QPointF anchor = raw(position)->pixelPosition();
-    const QTransform frame = textFrame(anchor, style.rotationDegrees);
+    const QTransform frame = textFrame(anchor, style.rotation.degrees);
     const QPointF start = hasText ? frame.map(box.center()) : anchor;
     const QPen pen = mainPen(foreground);
 
     recordConnector(context, frame, mConnector.path(start, raw(target)->pixelPosition()), box,
-                    style.rotationDegrees, pen);
+                    style.rotation.degrees, pen);
 
     if (hasText)
         context.text(at, mText, style, glyphs);

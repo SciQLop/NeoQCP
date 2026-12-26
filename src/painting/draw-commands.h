@@ -1035,7 +1035,7 @@ struct CommandExtent
                 QTransform rotation;
                 const QPointF at = qcpResolvePosition(frame, cmd.at);
                 rotation.translate(at.x(), at.y());
-                rotation.rotate(cmd.style->rotationDegrees);
+                rotation.rotate(cmd.style->rotation.degrees);
                 extent.box = rotation.mapRect(QRectF(qcpTextLayout(*cmd.style, cmd.glyphSize).box));
                 extent.pad = 0.0;
                 extent.cullable = true;

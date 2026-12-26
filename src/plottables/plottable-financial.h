@@ -28,6 +28,7 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
+#include "../coords.h"
 #include "../global.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable1d.h"
@@ -70,8 +71,7 @@ class QCP_LIB_DECL QCPFinancial : public QCPPlottable1D<QCPFinancialData>
     Q_DISABLE_COPY_MOVE(QCPFinancial)
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(ChartStyle chartStyle READ chartStyle WRITE setChartStyle NOTIFY chartStyleChanged)
-    Q_PROPERTY(double width READ width WRITE setWidth NOTIFY widthChanged)
-    Q_PROPERTY(WidthType widthType READ widthType WRITE setWidthType NOTIFY widthTypeChanged)
+    Q_PROPERTY(QCP::Length width READ width WRITE setWidth NOTIFY widthChanged)
     Q_PROPERTY(bool twoColored READ twoColored WRITE setTwoColored NOTIFY twoColoredChanged)
     Q_PROPERTY(
         QBrush brushPositive READ brushPositive WRITE setBrushPositive NOTIFY brushPositiveChanged)
@@ -84,22 +84,6 @@ class QCP_LIB_DECL QCPFinancial : public QCPPlottable1D<QCPFinancialData>
 public:
     template <typename T>
     using OpsFor = QCPFinancialOps<T>;
-
-    /*!
-      Defines the ways the width of the financial bar can be specified. Thus it defines what the
-      number passed to \ref setWidth actually means.
-
-      \see setWidthType, setWidth
-    */
-    enum WidthType
-    {
-        wtAbsolute ///< width is in absolute pixels
-        ,
-        wtAxisRectRatio ///< width is given by a fraction of the axis rect size
-        ,
-        wtPlotCoords ///< width is in key coordinates and thus scales with the key axis range
-    };
-    Q_ENUM(WidthType)
 
     /*!
       Defines the possible representations of OHLC data in the plot.
@@ -133,9 +117,7 @@ public:
     // getters:
     [[nodiscard]] ChartStyle chartStyle() const { return mChartStyle; }
 
-    [[nodiscard]] double width() const { return mWidth; }
-
-    [[nodiscard]] WidthType widthType() const { return mWidthType; }
+    [[nodiscard]] QCP::Length width() const;
 
     [[nodiscard]] bool twoColored() const { return mTwoColored; }
 
@@ -165,8 +147,7 @@ public:
                 qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
     }
     void setChartStyle(ChartStyle style);
-    void setWidth(double width);
-    void setWidthType(WidthType widthType);
+    void setWidth(const QCP::Length& width);
     void setTwoColored(bool twoColored);
     void setBrushPositive(const QBrush& brush);
     void setBrushNegative(const QBrush& brush);
@@ -208,8 +189,7 @@ public:
 
 signals:
     void chartStyleChanged(QCPFinancial::ChartStyle chartStyle);
-    void widthChanged(double width);
-    void widthTypeChanged(QCPFinancial::WidthType widthType);
+    void widthChanged(QCP::Length width);
     void twoColoredChanged(bool twoColored);
     void brushPositiveChanged(const QBrush& brushPositive);
     void brushNegativeChanged(const QBrush& brushNegative);
@@ -222,8 +202,14 @@ protected:
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
 
+    enum class WidthKind
+    {
+        Absolute,
+        AxisRectRatio,
+        PlotCoords
+    };
     double mWidth;
-    WidthType mWidthType;
+    WidthKind mWidthKind;
     bool mTwoColored;
     QBrush mBrushPositive, mBrushNegative;
     QPen mPenPositive, mPenNegative;
@@ -278,13 +264,9 @@ public:
     {
         return this->apply([&](T& p) { p.setChartStyle(style); });
     }
-    Ret setWidth(double width)
+    Ret setWidth(const QCP::Length& width)
     {
         return this->apply([&](T& p) { p.setWidth(width); });
-    }
-    Ret setWidthType(QCPFinancial::WidthType type)
-    {
-        return this->apply([&](T& p) { p.setWidthType(type); });
     }
     Ret setTwoColored(bool twoColored)
     {

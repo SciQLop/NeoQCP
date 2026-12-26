@@ -101,7 +101,7 @@ def test_text_style_keywords_and_defaults():
     alignment = Qt.AlignRight | Qt.AlignBottom
     padding = QMarginsF(1.0, 2.0, 3.0, 4.0)
     style = QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
-                         textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0, padding=padding,
+                         textFlags=int(Qt.AlignHCenter), rotation=45.0, padding=padding,
                          mathText=True)
     assert style.font == font
     assert style.color == color
@@ -109,11 +109,11 @@ def test_text_style_keywords_and_defaults():
     assert style.brush == brush
     assert style.alignment == alignment
     assert style.textFlags == int(Qt.AlignHCenter)
-    assert style.rotationDegrees == 45.0
+    assert style.rotation == QCP.Degrees(45)
     assert style.padding == padding
     assert style.mathText is True
     assert style == QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
-                                 textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0,
+                                 textFlags=int(Qt.AlignHCenter), rotation=45.0,
                                  padding=padding, mathText=True)
     assert style != QCPTextStyle()
 
@@ -124,7 +124,7 @@ def test_text_style_keywords_and_defaults():
     assert plain.brush.style() == Qt.NoBrush
     assert plain.alignment == (Qt.AlignLeft | Qt.AlignTop)
     assert plain.textFlags == int(Qt.AlignLeft)
-    assert plain.rotationDegrees == 0.0
+    assert plain.rotation == QCP.Degrees(0)
     assert plain.padding == QMarginsF()
     assert plain.mathText is False
     assert plain == QCPTextStyle()
@@ -142,7 +142,7 @@ def test_text_style_fields_write_as_attributes():
     style.brush = brush
     style.alignment = Qt.AlignLeft | Qt.AlignVCenter
     style.textFlags = int(Qt.AlignRight)
-    style.rotationDegrees = 12.5
+    style.rotation = QCP.Degrees(12.5)
     style.padding = QMarginsF(5.0, 6.0, 7.0, 8.0)
     style.mathText = True
     assert style.font == font
@@ -151,7 +151,7 @@ def test_text_style_fields_write_as_attributes():
     assert style.brush == brush
     assert style.alignment == (Qt.AlignLeft | Qt.AlignVCenter)
     assert style.textFlags == int(Qt.AlignRight)
-    assert style.rotationDegrees == 12.5
+    assert style.rotation == QCP.Degrees(12.5)
     assert style.padding == QMarginsF(5.0, 6.0, 7.0, 8.0)
     assert style.mathText is True
 

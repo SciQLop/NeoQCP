@@ -525,8 +525,8 @@ void TestQCPAxisRect::axesChainTheirSetters()
   QVERIFY(!ar->axis(QCPAxis::atTop)->subTicks());
   QVERIFY(!ar->axis(QCPAxis::atTop)->tickLabels());
 
-  ar->xAxis().setTickLabelRotation(45);
-  QCOMPARE(ar->xAxis()->tickLabelRotation(), 45.0);
+  ar->xAxis().setTickLabelRotation(QCP::Degrees { 45 });
+  QCOMPARE(ar->xAxis()->tickLabelRotation().degrees, 45.0);
 
   ar->xAxis().setUpperEnding(QCPLineEnding::esSpikeArrow);
   QCOMPARE(ar->xAxis()->upperEnding().style(), QCPLineEnding::esSpikeArrow);
@@ -1577,7 +1577,7 @@ void TestQCPAxisRect::textTakesAPositionAndAStyle()
   style.pen = QPen(Qt::darkBlue);
   style.brush = QBrush(QColor(255, 255, 255, 200));
   style.alignment = Qt::AlignRight | Qt::AlignBottom;
-  style.rotationDegrees = 12.0;
+  style.rotation = QCP::Degrees { 12.0 };
   style.padding = QMarginsF(4, 5, 6, 7);
 
   const QCPHandle<QCPItemText> label =
@@ -1589,7 +1589,7 @@ void TestQCPAxisRect::textTakesAPositionAndAStyle()
   QCOMPARE(label->pen(), style.pen);
   QCOMPARE(label->brush(), style.brush);
   QCOMPARE(label->positionAlignment(), style.alignment);
-  QCOMPARE(label->rotation(), style.rotationDegrees);
+  QCOMPARE(label->rotation(), style.rotation);
   QCOMPARE(label->padding(), QMargins(4, 5, 6, 7));
 
   // The position keeps the space it was given: a ratio of the rect, not the plot's axes.

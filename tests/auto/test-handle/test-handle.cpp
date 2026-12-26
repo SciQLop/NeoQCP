@@ -2951,7 +2951,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     row->group().setName(QStringLiteral("renamed"));
 
     auto area = plot.add<QCPPolarArea>(1, 0);
-    area->radialAxis(0)->angularAxis().setAngle(10.0);
+    area->radialAxis(0)->angularAxis().setAngle(QCP::Degrees { 10.0 });
 
     plot.graph(0).setName(QStringLiteral("first"));
     plot.graph().setName(QStringLiteral("last"));

@@ -135,8 +135,8 @@ double textDistance(const qcp::TextCmd& cmd, const QCPDrawFrame& frame, const QP
 {
     const QCPTextStyle& style = *cmd.style;
     QPointF local = at - qcpResolvePosition(frame, cmd.at);
-    if (style.rotationDegrees != 0.0)
-        local = QTransform().rotate(-style.rotationDegrees).map(local);
+    if (style.rotation.degrees != 0.0)
+        local = QTransform().rotate(-style.rotation.degrees).map(local);
     return distanceTo(QRectF(qcpTextLayout(*cmd.style, cmd.glyphSize).box), local);
 }
 

@@ -310,8 +310,8 @@ void TestQCPFinancial::everyStyleSetterReRecords()
            "setChartStyle did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setWidth(0.3); }),
            "setWidth did not remake the recording");
-  QVERIFY2(reRecords([&] { financial->setWidthType(QCPFinancial::wtAbsolute); }),
-           "setWidthType did not remake the recording");
+  QVERIFY2(reRecords([&] { financial->setWidth(QCP::PixelLength { 0.3 }); }),
+           "a width in pixels did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setTwoColored(false); }),
            "setTwoColored did not remake the recording");
   QVERIFY2(reRecords([&] { financial->setBrushPositive(QBrush(Qt::red)); }),
@@ -338,7 +338,6 @@ void TestQCPFinancial::aLogKeyAxisCentresTheBodyInPixels()
   plot.yAxis->setRange(0, 10);
   auto* chart = plot.add<RecordingFinancial>().get();
   chart->setChartStyle(QCPFinancial::csCandlestick);
-  chart->setWidthType(QCPFinancial::wtPlotCoords);
   chart->setWidth(10.0);
   chart->setTwoColored(false);
   chart->setPen(Qt::NoPen);

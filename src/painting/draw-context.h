@@ -52,7 +52,7 @@ struct QCP_LIB_DECL QCPTextStyle
     QBrush brush = Qt::NoBrush; //!< the box's background
     Qt::Alignment alignment = Qt::AlignLeft | Qt::AlignTop;
     int textFlags = Qt::AlignLeft; //!< how the glyphs are measured and drawn inside the box
-    double rotationDegrees = 0.0;
+    QCP::Degrees rotation = { };
     QMarginsF padding = { };
     bool mathText = false;
 

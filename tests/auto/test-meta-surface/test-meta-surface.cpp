@@ -2187,7 +2187,7 @@ const QVector<Deleting>& deletingWriters()
                   = area->system(area->angularAxis(), area->radialAxis()).get();
               return std::pair<QObject*, const char*>(system, "changed()");
           },
-          [](QCustomPlot& plot) { plot.findChild<QCPPolarArea*>()->angularAxis()->setAngle(30); } },
+          [](QCustomPlot& plot) { plot.findChild<QCPPolarArea*>()->angularAxis()->setAngle(QCP::Degrees { 30 }); } },
         { "QCPPolarAxisRadial::setAngleReference",
           [](QCustomPlot& plot)
           {
@@ -2969,7 +2969,6 @@ const QVector<EnumRow>& publicEnums()
         { &QCPScatterStyle::staticMetaObject, "ScatterShape", false },
         { &QCPColorGradient::staticMetaObject, "NanHandling", false },
         { &QCPLine::staticMetaObject, "LineStyle", false },
-        { &QCPBars::staticMetaObject, "WidthType", false },
         { &QCPFinancial::staticMetaObject, "ChartStyle", false },
     };
     return list;
@@ -3059,8 +3058,8 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPLayer::LayerMode), TYPE_ROW(QCPLayoutElement::UpdatePhase),
         TYPE_ROW(QCPLayoutGrid::FillOrder), TYPE_ROW(QCPLayoutInset::InsetPlacement),
         TYPE_ROW(QCPLegend::SelectablePart), TYPE_ROW(QCPLineEnding::EndingStyle),
-        TYPE_ROW(QCPPainter::PainterMode), TYPE_ROW(QCPBarsGroup::SpacingType),
-        TYPE_ROW(QCPBars::WidthType), TYPE_ROW(QCPFinancial::ChartStyle),
+        TYPE_ROW(QCPPainter::PainterMode),
+        TYPE_ROW(QCPFinancial::ChartStyle),
         TYPE_ROW(QCPPolarGrid::GridType), TYPE_ROW(QCPScatterStyle::ScatterProperty),
         TYPE_ROW(QCPScatterStyle::ScatterShape), TYPE_ROW(QCPSelectionDecoratorBracket::BracketStyle),
         { "QCPCurve::LineStyle", QMetaType::fromType<QCPCurve::LineStyle>(), "QCPLine::LineStyle" },

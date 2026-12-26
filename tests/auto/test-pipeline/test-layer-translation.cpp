@@ -402,7 +402,6 @@ void TestPipeline::pannedReuseKeepsBarsUnderTheirKeys()
     mPlot->yAxis->grid()->setVisible(false);
 
     auto* bars = mPlot->add<QCPBars>().get();
-    bars->setWidthType(QCPBars::wtPlotCoords);
     bars->setWidth(6.0);
     bars->setPen(Qt::NoPen);
     bars->setBrush(QColor(0, 0, 255));

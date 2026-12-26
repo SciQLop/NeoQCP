@@ -441,7 +441,7 @@ inline qcp::HandleFor<QCPItemText> QCPAxisRect::text(QCP::Position at, const QSt
     item->setBrush(style.brush);
     item->setPositionAlignment(style.alignment);
     item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
-    item->setRotation(style.rotationDegrees);
+    item->setRotation(QCP::Degrees { style.rotation });
     item->setPadding(style.padding.toMargins());
     item->setMathText(style.mathText);
     return item;

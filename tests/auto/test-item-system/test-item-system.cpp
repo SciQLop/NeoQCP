@@ -339,7 +339,7 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     QVERIFY2(recorded > 0, "the item never recorded");
 
     // A rotation moves the frame, not the recording: the same commands replay at new pixels.
-    area->angularAxis()->setAngle(-45);
+    area->angularAxis()->setAngle(QCP::Degrees { -45 });
     mPlot->replot();
     const QPointF afterAngle = text->position->pixelPosition();
     QVERIFY(!samePixel(afterAngle, before));
@@ -382,8 +382,8 @@ void TestItemSystem::aPolarItemClipsToTheDisc()
         position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     // Pixels cover the whole area rect: the corners are outside the disc, the centre inside it.
     const QRect rect = area->rect();
-    item->topLeft->set(QCP::Pixels { rect.left(), rect.top() });
-    item->bottomRight->set(QCP::Pixels { rect.left() + rect.width(), rect.top() + rect.height() });
+    item->topLeft->set(QCP::Pixels { double(rect.left()), double(rect.top()) });
+    item->bottomRight->set(QCP::Pixels { double(rect.left() + rect.width()), double(rect.top() + rect.height()) });
     item->setClipArea(QCPHandle<QCPArea>(area));
     item->setClipToAxisRect(true);
     mPlot->replot();

@@ -377,7 +377,7 @@ void TestCoordinateSystem::revisionBumpsOnAnyMappingChange()
     QVERIFY(polar);
     QSignalSpy polarChanged(polar, &QCPCoordinateSystem::changed);
     const quint64 polarStart = polar->revision();
-    area->angularAxis()->setAngle(30);
+    area->angularAxis()->setAngle(QCP::Degrees { 30 });
     QCOMPARE(polar->revision(), polarStart + 1);
     QCOMPARE(polarChanged.count(), 1);
     area->radialAxis()->setRange(0, 2);
@@ -443,7 +443,7 @@ void TestCoordinateSystem::aMixedPositionInAPolarAreaReportsOnce()
     QVERIFY2(plot.toPixmap().toImage().pixelColor(centre) != QColor(Qt::red),
              "a mixed rect has no key side in a disc, yet it was drawn");
 
-    area->angularAxis()->setAngle(30); // a new frame records it again
+    area->angularAxis()->setAngle(QCP::Degrees { 30 }); // a new frame records it again
     settle(plot);
     QCOMPARE(test_misuse::calls.size(), 1);
     test_misuse::calls.clear();

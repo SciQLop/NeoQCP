@@ -192,7 +192,7 @@ QCPFinancialData::QCPFinancialData(double key, double open, double high, double 
   to \ref setData.
 
   The width of the OHLC bars/candlesticks can be controlled with \ref setWidth and \ref
-  setWidthType. A typical choice is to set the width type to \ref wtPlotCoords (the default) and
+  setWidthType. A typical choice is to set the width type to \ref WidthKind::PlotCoords (the default) and
   the width to (or slightly less than) one time bin interval width.
 
   \section qcpfinancial-appearance Changing the appearance
@@ -287,7 +287,7 @@ QCPFinancial::QCPFinancial()
         : QCPPlottable1D<QCPFinancialData>()
         , mChartStyle(csCandlestick)
         , mWidth(0.5)
-        , mWidthType(wtPlotCoords)
+        , mWidthKind(WidthKind::PlotCoords)
         , mTwoColored(true)
         , mBrushPositive(QBrush(QColor(50, 160, 0)))
         , mBrushNegative(QBrush(QColor(180, 0, 15)))
@@ -342,43 +342,44 @@ void QCPFinancial::setChartStyle(QCPFinancial::ChartStyle style)
 
   A typical choice is to set it to (or slightly less than) one bin interval width.
 */
-void QCPFinancial::setWidth(double width)
+QCP::Length QCPFinancial::width() const
+{
+    switch (mWidthKind)
+    {
+        case WidthKind::Absolute:
+            return QCP::PixelLength { mWidth };
+        case WidthKind::AxisRectRatio:
+            return QCP::RatioLength { mWidth };
+        case WidthKind::PlotCoords:
+            break;
+    }
+    return mWidth;
+}
+
+void QCPFinancial::setWidth(const QCP::Length& width)
 {
     const QCPEmissionScope scope;
-    if (mWidth == width)
+    if (width == this->width())
         return;
     update();
-    mWidth = width;
+    if (const auto* pixels = std::get_if<QCP::PixelLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::Absolute;
+        mWidth = pixels->px;
+    }
+    else if (const auto* ratio = std::get_if<QCP::RatioLength>(&width.value()))
+    {
+        mWidthKind = WidthKind::AxisRectRatio;
+        mWidth = ratio->ratio;
+    }
+    else
+    {
+        mWidthKind = WidthKind::PlotCoords;
+        mWidth = std::get<double>(width.value());
+    }
     qcpEmit(this, mParentPlot, &QCPFinancial::widthChanged, this->width());
 }
 
-/*!
-  Sets how the width of the financial bars is defined. See the documentation of \ref WidthType for
-  an explanation of the possible values for \a widthType.
-
-  The default value is \ref wtPlotCoords.
-
-  \see setWidth
-*/
-void QCPFinancial::setWidthType(QCPFinancial::WidthType widthType)
-{
-    const QCPEmissionScope scope;
-    if (mWidthType == widthType)
-        return;
-    update();
-    mWidthType = widthType;
-    qcpEmit(this, mParentPlot, &QCPFinancial::widthTypeChanged, this->widthType());
-}
-
-/*!
-  Sets whether this chart shall contrast positive from negative trends per data point by using two
-  separate colors to draw the respective bars/candlesticks.
-
-  If \a twoColored is false, the normal plottable's pen and brush are used (\ref setPen, \ref
-  setBrush).
-
-  \see setPenPositive, setPenNegative, setBrushPositive, setBrushNegative
-*/
 void QCPFinancial::setTwoColored(bool twoColored)
 {
     const QCPEmissionScope scope;
@@ -729,7 +730,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     // data halves are not equal on screen, so such a body is recorded in pixels, as a pixel width
     // is.
     const bool logKey = !keyAxis->scale().isLinear();
-    const bool dataSpace = mWidthType == wtPlotCoords && !logKey;
+    const bool dataSpace = mWidthKind == WidthKind::PlotCoords && !logKey;
     if (!dataSpace)
         context.noteTransformDependency(); // a pixel width (or a non-linear key axis): this view's geometry
     // A bar straddles its key by half its width, so the window grows by that much in keys. A
@@ -862,15 +863,15 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
 double QCPFinancial::getPixelWidth(double key, double keyPixel) const
 {
     double result = 0;
-    switch (mWidthType)
+    switch (mWidthKind)
     {
-        case wtAbsolute:
+        case WidthKind::Absolute:
         {
             if (keyAxisRaw())
                 result = mWidth * 0.5 * keyAxisRaw()->pixelOrientation();
             break;
         }
-        case wtAxisRectRatio:
+        case WidthKind::AxisRectRatio:
         {
             if (keyAxisRaw() && axisRectOf(keyAxisRaw()))
             {
@@ -883,7 +884,7 @@ double QCPFinancial::getPixelWidth(double key, double keyPixel) const
             }
             break;
         }
-        case wtPlotCoords:
+        case WidthKind::PlotCoords:
         {
             if (keyAxisRaw())
                 result = keyAxisRaw()->coordToPixel(key + mWidth * 0.5) - keyPixel;

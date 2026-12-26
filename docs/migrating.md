@@ -862,3 +862,24 @@ and returns a `QCP::PixelLength`.
 | `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
 | `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
 | `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidthPx = cap_px })` |
+
+## Angles and widths
+
+Angles are a `QCP::Degrees` (`45_deg`, or `QCP::Degrees { 45 }`); widths and spacings are a `QCP::Length`
+(a plain number in axis units, a `QCP::PixelLength`, or a `QCP::RatioLength`). Python accepts plain numbers.
+
+| 2.x code | What to write |
+|---|---|
+| `axis->setTickLabelRotation(45)` | `axis->setTickLabelRotation(45_deg)` |
+| `text->setRotation(30)` | `text->setRotation(30_deg)` |
+| `polarAxis->setAngle(45)` | `polarAxis->setAngle(45_deg)` |
+| `QCPConnector::elbow(-90, 180)` / `curve(90, 0)` / `arms(-90, 30_px, 0, 30_px)` / `bracket(0.3, 180)` | wrap the angle arguments in `QCP::Degrees` (`-90_deg`, `180_deg`, …) |
+| `style.rotationDegrees` | `style.rotation` (`QCP::Degrees`) |
+| `bars->setWidthType(QCPBars::wtPlotCoords); bars->setWidth(0.75)` | `bars->setWidth(0.75)` |
+| `bars->setWidthType(QCPBars::wtAbsolute); bars->setWidth(8)` | `bars->setWidth(8_px)` |
+| `bars->setWidthType(QCPBars::wtAxisRectRatio); bars->setWidth(0.1)` | `bars->setWidth(QCP::RatioLength { 0.1 })` |
+| `financial->setWidthType(QCPFinancial::wtPlotCoords); financial->setWidth(0.5)` | `financial->setWidth(0.5)` |
+| `financial->setWidthType(QCPFinancial::wtAbsolute)` / `wtAxisRectRatio` | the same `QCP::PixelLength` / `QCP::RatioLength` forms |
+| `group->setSpacingType(QCPBarsGroup::stAbsolute); group->setSpacing(4)` | `group->setSpacing(4_px)` |
+| `group->setSpacingType(QCPBarsGroup::stPlotCoords)` / `stAxisRectRatio` | `group->setSpacing(0.1)` / `setSpacing(QCP::RatioLength { 0.1 })` |
+| `QCPBars::widthType()`, `QCPFinancial::widthType()`, `QCPBarsGroup::spacingType()` | gone: `width()` and `spacing()` return `QCP::Length` |

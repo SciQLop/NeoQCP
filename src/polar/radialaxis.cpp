@@ -358,7 +358,7 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
     setAntialiased(true);
 
     setTickLabelPadding(QCP::PixelLength { 5 });
-    setTickLabelRotation(0);
+    setTickLabelRotation(QCP::Degrees { 0 });
     setTickLabelMode(lmUpright);
     mLabelPainter.setAnchorReferenceType(QCPLabelPainterPrivate::artTangent);
     mLabelPainter.setAbbreviateDecimalPowers(false);
@@ -457,14 +457,14 @@ QCP::PixelLength QCPPolarAxisRadial::labelPadding() const
     return QCP::PixelLength { double(mLabelPadding) };
 }
 
-void QCPPolarAxisRadial::setAngle(double degrees)
+void QCPPolarAxisRadial::setAngle(QCP::Degrees degrees)
 {
-    if (degrees == mAngle)
+    if (degrees.degrees == mAngle)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
     const QCPEmissionScope scope;
     markAppearanceDirty();
-    mAngle = degrees;
+    mAngle = degrees.degrees;
     // Where the spoke points is part of the frame: no range moved, so the area is told here.
     if (polarArea())
         polarArea()->axisMappingChanged(this);
@@ -573,12 +573,12 @@ void QCPPolarAxisRadial::setTickLabelColor(const QColor& color)
   other angles, the label is drawn with an offset such that it seems to point toward or away from
   the tick mark.
 */
-void QCPPolarAxisRadial::setTickLabelRotation(double degrees)
+void QCPPolarAxisRadial::setTickLabelRotation(QCP::Degrees degrees)
 {
-    if (mLabelPainter.rotation() == qBound(-90.0, degrees, 90.0))
+    if (mLabelPainter.rotation() == qBound(-90.0, degrees.degrees, 90.0))
         return;
     update();
-    mLabelPainter.setRotation(degrees);
+    mLabelPainter.setRotation(degrees.degrees);
     qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLabelRotationChanged, tickLabelRotation());
 }
 
@@ -1119,7 +1119,7 @@ QCPPolarAxisRadial::SelectablePart QCPPolarAxisRadial::getPartAt(const QPointF& 
         if (box.contains(pos))
             return spTickLabels;
     const double axisAngleRad
-        = (mAngle + (mAngleReference == arAngularAxis ? angularAxis()->angle() : 0)) / 180.0 * M_PI;
+        = (mAngle + (mAngleReference == arAngularAxis ? angularAxis()->angle().degrees : 0)) / 180.0 * M_PI;
     const QPointF axisVector(qCos(axisAngleRad), qSin(axisAngleRad));
     const QPointF rel = pos - mCenter;
     const double along = qBound(0.0, QPointF::dotProduct(rel, axisVector), mRadius);
@@ -1235,7 +1235,7 @@ void QCPPolarAxisRadial::draw(QCPPainter* painter)
     if (!angularAxis())
         return;
     const double axisAngleRad
-        = (mAngle + (mAngleReference == arAngularAxis ? angularAxis()->angle() : 0)) / 180.0 * M_PI;
+        = (mAngle + (mAngleReference == arAngularAxis ? angularAxis()->angle().degrees : 0)) / 180.0 * M_PI;
     const QPointF axisVector(qCos(axisAngleRad),
                              qSin(axisAngleRad)); // semantically should be QCPVector2D, but we save
                                                   // time in loops when we keep it as QPointF

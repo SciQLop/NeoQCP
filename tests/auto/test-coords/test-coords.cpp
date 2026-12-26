@@ -64,6 +64,24 @@ concept SetIconSizeTakes = requires(T& object, Args... args) { object.setIconSiz
 template <typename T, typename... Args>
 concept ComponentErrorBarsTakes = requires(T& object, Args... args) { object.setComponentErrorBars(args...); };
 
+template <typename T, typename A>
+concept SetTickLabelRotationTakes = requires(T& axis, A angle) { axis.setTickLabelRotation(angle); };
+
+template <typename T, typename A>
+concept SetRotationTakes = requires(T& item, A angle) { item.setRotation(angle); };
+
+template <typename T, typename A>
+concept SetAngleTakes = requires(T& axis, A angle) { axis.setAngle(angle); };
+
+template <typename T, typename A>
+concept WidthTypeTakes = requires(T& chart, A width) { chart.setWidthType(width); };
+
+template <typename T, typename A>
+concept SpacingTypeTakes = requires(T& group, A spacing) { group.setSpacingType(spacing); };
+
+template <typename T, typename A>
+concept CurveAnglesTake = requires(A angle) { T::curve(angle, angle); };
+
 // A laid-out plot: coordToPixel reads the axis rect, which only exists after one layout pass.
 std::unique_ptr<QCustomPlot> layoutPlot()
 {
@@ -1254,6 +1272,21 @@ void TestCoords::valueTypesEnforceUnits()
     static_assert(!WhiskerWidthTakes<QCPErrorBars, double>);
     static_assert(!ComponentErrorBarsTakes<QCPGraph, int, int, int, double>);
     static_assert(ComponentErrorBarsTakes<QCPGraph, QCPGraph::ErrorBars>);
+    static_assert(!SetTickLabelRotationTakes<QCPAxis, double>);
+    static_assert(SetTickLabelRotationTakes<QCPAxis, QCP::Degrees>);
+    static_assert(!SetRotationTakes<QCPItemText, double>);
+    static_assert(SetRotationTakes<QCPItemText, QCP::Degrees>);
+    static_assert(!SetAngleTakes<QCPPolarAxisAngular, double>);
+    static_assert(SetAngleTakes<QCPPolarAxisAngular, QCP::Degrees>);
+    static_assert(requires(QCPBars& bars, double width) { bars.setWidth(width); });
+    static_assert(requires(QCPBars& bars, QCP::PixelLength width) { bars.setWidth(width); });
+    static_assert(requires(QCPBars& bars, QCP::RatioLength width) { bars.setWidth(width); });
+    static_assert(!WidthTypeTakes<QCPBars, double>);
+    static_assert(!WidthTypeTakes<QCPFinancial, double>);
+    static_assert(!SpacingTypeTakes<QCPBarsGroup, double>);
+    static_assert(requires(QCPBarsGroup& group, QCP::PixelLength spacing) { group.setSpacing(spacing); });
+    static_assert(!CurveAnglesTake<QCPConnector, double>);
+    static_assert(CurveAnglesTake<QCPConnector, QCP::Degrees>);
     QVERIFY(true);
 }
 

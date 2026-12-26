@@ -26,7 +26,7 @@ Remove it with `customPlot->removeItem(item)`, or all of them with `clearItems()
 - `setPositionAlignment()` says which point of the text sits on the position. The default is the centre.
 - `setTextAlignment()` aligns the lines of a multi-line text.
 - `setPadding()`, `setPen()` and `setBrush()` draw a box around the text.
-- `setRotation()` turns the text, in degrees.
+- `setRotation()` takes a `QCP::Degrees` (`45_deg`) and turns the text.
 - `$...$` spans are typeset as LaTeX, like axis labels.
 
 <a href="api/classQCPItemLine.html">QCPItemLine</a> joins `start` to `end`.

@@ -27,7 +27,7 @@ int main(int argc, char** argv)
         && annotation.textStyle.alignment == (Qt::AlignLeft | Qt::AlignTop) && colorMap.colorBar
         && !colorMap.dataRange.has_value() && !grid.shareY && grid.rowStretch.isEmpty()
         && grid.columnStretch.isEmpty() && !text.color.isValid() && text.font.family() == "sans"
-        && text.alignment == (Qt::AlignLeft | Qt::AlignTop) && text.rotationDegrees == 0.0
+        && text.alignment == (Qt::AlignLeft | Qt::AlignTop) && text.rotation.degrees == 0.0
         && text.padding.isNull() && !text.mathText;
 
     return defaults ? 0 : 1;
