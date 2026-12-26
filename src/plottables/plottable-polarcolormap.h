@@ -13,6 +13,7 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
+#include "../axis/scale.h"
 #include "../coords.h"
 #include "../data-adapters.h"
 #include "../datasource/async-pipeline.h"
@@ -49,9 +50,13 @@ struct QCP_LIB_DECL QCPPolarColorMapOptions
 
 /*!
   A colour map in a polar area: a QCPColorMapped over a two-dimensional source whose first
-  coordinate is an angle and second a radius. Each pixel of the disc's box is looked up through the
-  inverse polar transform, giving the source cell that colours it; a NaN cell is transparent.
-  Angles wrap, so a cell centred on the seam is whole and a map covering the full turn has no gap.
+  coordinate is an angle and second a radius. As for QCPColorMap, the source's angle columns and
+  radius rows are finite and sorted ascending; angles may start anywhere and wrap over the axis
+  turn, and a y-per-angle source may place each angle's radii at their own sorted values. The
+  polar area's colorMap() shortcut sorts unsorted or descending angles and radii. Each device pixel
+  of the disc's box is looked up through the inverse polar transform, giving the source cell that
+  colours it; a NaN cell is transparent. Angles wrap, so a cell centred on the seam is whole and a
+  map covering the full turn has no gap.
 */
 class QCP_LIB_DECL QCPPolarColorMap : public QCPColorMapped
 {
@@ -153,8 +158,10 @@ private:
         double bottom = 0;
         int width = 0;
         int height = 0;
+        double pixelRatio = 1.0;
         double turn = 0;
         QCPRange radialRange;
+        QCPScale radialScale;
         bool operator==(const RenderKey&) const = default;
     };
 
@@ -162,8 +169,7 @@ private:
                                                       const RenderKey& key);
     void installTransform(const RenderKey& key);
     void recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
-                     QCPColormapRenderer& renderer) const;
-    void showSource(std::shared_ptr<QCPDataSource2D> source);
+                     QCPColormapRenderer& renderer, const RenderKey& box) const;
 
     std::shared_ptr<QCPDataSource2D> mDataSource;
     QCPColormapPipeline mPipeline;

@@ -519,7 +519,8 @@ double qcpKeyPixelsPerUnit(const QCPAxis* keyAxis)
 
 QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
                                const QCPArea* area, const QCPTheme* theme, bool exporting,
-                               const QRectF& clip, const QCPCoordinateSystem* system)
+                               const QRectF& clip, const QCPCoordinateSystem* system,
+                               double devicePixelRatio)
         : mKeyAxis(keyAxis)
         , mValueAxis(valueAxis)
         , mSystem(system)
@@ -531,10 +532,17 @@ QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
                     : clip)
         , mTheme(theme)
         , mExporting(exporting)
+        , mDevicePixelRatio(devicePixelRatio)
 {
 }
 
 QCPDrawContext::~QCPDrawContext() = default;
+
+double QCPDrawContext::devicePixelRatio() const
+{
+    mList->viewDependent = true;
+    return mDevicePixelRatio;
+}
 
 void QCPDrawContext::setDataIndex(qsizetype index)
 {

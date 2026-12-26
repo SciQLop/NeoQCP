@@ -202,6 +202,13 @@ public:
     [[nodiscard]] bool exporting() const { return mExporting; }
 
     /*!
+      The device pixels per logical pixel of what this frame draws into: the paint buffer's device
+      pixel ratio on screen, the export scale of the painter for an export. A recording that builds
+      an image at the resolution of what is drawn reads it.
+    */
+    [[nodiscard]] double devicePixelRatio() const;
+
+    /*!
       Names the datum every command recorded after this draws: an index into the object's own data,
       -1 (the default) for none. A hit on such a command reports the index beside the distance, so a
       click lands on one datum instead of the whole object, and a plottable can hand a one-point
@@ -315,7 +322,7 @@ private:
     //! ratio mapping (a cartesian area maps axis ratios, a polar one is asked by its system).
     QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis, const QCPArea* area,
                    const QCPTheme* theme, bool exporting = false, const QRectF& clip = { },
-                   const QCPCoordinateSystem* system = nullptr);
+                   const QCPCoordinateSystem* system = nullptr, double devicePixelRatio = 1.0);
     friend class TestCoords; //!< records a position without going through an item
     friend class TestDrawContext;
     friend class TestRepaint; //!< the GPU replay tests record through the same door
@@ -332,4 +339,5 @@ private:
     QRectF mClip;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
+    double mDevicePixelRatio = 1.0;
 };

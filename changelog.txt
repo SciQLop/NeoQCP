@@ -35,9 +35,11 @@ while descending grids are accepted; computed once in data coordinates, a pan an
 them, and rect->streamlines() makes one in a call.
 
 Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
-source through an inverse polar transform, with transparent NaN cells, wrapping angles, screen
-images built off the GUI thread and exports at their own resolution; polar area colorMap() makes one
-in a call, and the polar area owns the colour scale in its right margin.
+source through an inverse polar transform, with transparent NaN cells, wrapping angles and per-angle
+radii, cell borders following a log radial axis, hits only on drawn cells inside the disc, device-pixel
+grids for the buffer and export scale, and images kept over the moved disc; screen images built off the
+GUI thread, polar area colorMap() sorts unsorted angles and radii and makes one in a call, and the
+polar area owns the colour scale in its right margin.
 
 Contour shortcuts. QCPColorMap shortcut options take `.contours = { .levels = ... }` (levels, a
 count of automatic levels, or true), and rect->contour(x, y, z, levels) draws contours without the

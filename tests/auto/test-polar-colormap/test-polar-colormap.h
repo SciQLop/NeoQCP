@@ -23,6 +23,13 @@ private slots:
     void colourScaleJoinsRescalesAndHides();
     void mismatchedGridIsRefused();
     void feedReplacesTheSource();
+    void exportAtScaleTwoUsesDevicePixels();
+    void oldImageFollowsTheMovedDisc();
+    void perAngleRadiiColourTheirCells();
+    void logRadialAxisBordersAreGeometric();
+    void shortcutSortsDescendingAnglesAndRadii();
+    void onlyThisPlottableGetsItsFirstFrame();
+    void hitTestNeedsADrawnCellInsideDisc();
 
 private:
     QCustomPlot* mPlot = nullptr;

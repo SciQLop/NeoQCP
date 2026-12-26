@@ -435,11 +435,11 @@ the polar area's colour bar beside it.
 
 ![A colour-mapped disc with a colour bar on the right](images/plottables-polar-colormap.png)
 
-- `area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis })` takes one value per angle and radius cell; `z` is flattened angle by angle or passed as a 2-D array.
-- Each pixel of the disc's box looks up its cell through the inverse polar transform; NaN cells and pixels outside the disc are transparent.
-- Angles wrap: a cell centred on the seam is whole, and a grid covering the full turn has no gap between its last and first angle.
+- `area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis })` takes one value per angle and radius cell; `z` is flattened angle by angle or passed as a 2-D array. Unsorted or descending angles and radii are sorted by the shortcut; a source given directly, like `QCPColorMap`'s, has finite ascending angle columns and radius rows.
+- Each device pixel of the disc's box looks up its cell through the inverse polar transform; a source with one radius list per angle (`yIs2D`) uses each angle's own radii, and on a log radial axis cell borders sit halfway in log space as for `QCPColorMap`. NaN cells and pixels outside the disc are transparent, and clicks hit only drawn cells inside the disc.
+- Angles wrap: a cell centred on the seam is whole, and a grid covering the full turn has no gap between its last and first angle; the angles may start anywhere.
 - The polar area owns the colour scale in its right margin, exactly as an axis rect does: maps join it on arrival, `rescaleDataRange()` fits every user, and `setColorScale(nullptr)` hides it when unused.
-- Screen images are built on the pipeline off the GUI thread; exports build their own at the export's resolution.
+- Screen images are built on the pipeline off the GUI thread at the buffer's device pixel ratio; exports build their own at the export scale.
 
 Reference: <a href="api/classQCPPolarColorMap.html">QCPPolarColorMap</a>.
 
@@ -459,7 +459,7 @@ the mean of an optional third column.
 
 - `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key extent of the data, regular once the axes show all the data, then fixed in data coordinates.
 - `values` colours each bin by the mean of a third column instead of its count.
-- Hexagons are regular on screen for the ranges of the call and then fixed in data coordinates; on a log axis they are regular in the axis' own space.
+- Hexagons are regular once the axes show all the data, then fixed in data coordinates; on a log axis they are regular in the axis' own space.
 - Bins are computed on the pipeline, so a million points cost no GUI thread time; the result is exposed by `pipeline()`.
 - A bin with a count below `minimumCount` is not drawn; colours follow the rect's colour scale.
 - Each hexagon is recorded as a data-space polygon, grouped by the gradient colours it uses.

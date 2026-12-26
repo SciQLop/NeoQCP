@@ -37,8 +37,10 @@
 #include "../data-adapters.h"
 #include "../coords.h"
 #include <QPointer>
+#include <algorithm>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 class QCustomPlot;
 class QCPPlottable;
@@ -170,6 +172,42 @@ public:
         QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
                             "z needs one value per grid point: angles.size() * radii.size() values",
                             { });
+        QCP_CHECK_OR_RETURN(std::ranges::all_of(keys, [](double v) { return std::isfinite(v); })
+                                && std::ranges::all_of(values, [](double v) {
+                                       return std::isfinite(v);
+                                   }),
+                            "angles and radii must be finite", { });
+        if (!std::ranges::is_sorted(keys) || !std::ranges::is_sorted(values))
+        {
+            const qsizetype nx = qsizetype(keys.size());
+            const qsizetype ny = qsizetype(values.size());
+            std::vector<qsizetype> angleOrder(static_cast<std::size_t>(nx));
+            std::vector<qsizetype> radiusOrder(static_cast<std::size_t>(ny));
+            for (qsizetype i = 0; i < nx; ++i)
+                angleOrder[std::size_t(i)] = i;
+            for (qsizetype j = 0; j < ny; ++j)
+                radiusOrder[std::size_t(j)] = j;
+            std::ranges::stable_sort(angleOrder, [&](qsizetype a, qsizetype b) {
+                return keys[std::size_t(a)] < keys[std::size_t(b)];
+            });
+            std::ranges::stable_sort(radiusOrder, [&](qsizetype a, qsizetype b) {
+                return values[std::size_t(a)] < values[std::size_t(b)];
+            });
+            std::vector<double> sortedKeys, sortedValues, sortedNumbers;
+            sortedKeys.reserve(keys.size());
+            sortedValues.reserve(values.size());
+            sortedNumbers.reserve(numbers.size());
+            for (const qsizetype i : angleOrder)
+                sortedKeys.push_back(keys[std::size_t(i)]);
+            for (const qsizetype j : radiusOrder)
+                sortedValues.push_back(values[std::size_t(j)]);
+            for (const qsizetype i : angleOrder)
+                for (const qsizetype j : radiusOrder)
+                    sortedNumbers.push_back(numbers[std::size_t(i * ny + j)]);
+            keys = std::move(sortedKeys);
+            values = std::move(sortedValues);
+            numbers = std::move(sortedNumbers);
+        }
         const qcp::HandleFor<QCPPolarColorMap> map
             = add<QCPPolarColorMap>(std::move(keys), std::move(values), std::move(numbers));
         if (!map)

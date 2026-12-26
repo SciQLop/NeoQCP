@@ -50,9 +50,9 @@ area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis });
 
 - `QCPPolarBars`: rows (angle, radius, width, base), a wedge each. The arcs are recorded as polygons in data coordinates, with points every
   2 degrees: the transform bends them, and the pan keeps them.
-- `QCPPolarColorMap`: a `QCPColorMapped` over the same 2-D source as `QCPColorMap`. For each pixel of the disc, the inverse of the
-  transform gives the cell and the cell the colour. An export draws at its own resolution. A colour bar next to the disc: the
-  polar area owns a colour scale like an axis rect, in its right margin.
+- `QCPPolarColorMap`: a `QCPColorMapped` over the same 2-D source as `QCPColorMap` (sorted angles and radii, per-angle radii
+  allowed). For each device pixel of the disc, the inverse of the transform gives the cell and the cell the colour; an export
+  draws at its own scale. A colour bar next to the disc: the polar area owns a colour scale like an axis rect, in its right margin.
 
 ### Violins (n3)
 

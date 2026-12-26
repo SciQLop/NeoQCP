@@ -13,6 +13,7 @@
 
 #include "../coordinate-system.h"
 #include "../core.h"
+#include "../datasource/cell-span.h"
 #include "../datasource/inner-pool.h"
 #include "../misuse.h"
 #include "../painting/draw-context.h"
@@ -32,12 +33,13 @@ struct AxisIndex
 {
     qsizetype count = 0;
     std::vector<double> bounds;
+    std::vector<qsizetype> rows; //!< source row of each cell when some rows are skipped
     bool periodic = false;
     double period = 0;
 
     [[nodiscard]] bool lookup(double value, qsizetype& index) const
     {
-        if (count <= 0 || bounds.size() < 2)
+        if (count <= 0 || bounds.size() < std::size_t(count) + 1)
             return false;
         if (periodic)
         {
@@ -60,6 +62,11 @@ struct AxisIndex
         found = std::clamp<qsizetype>(found, 0, count - 1);
         index = found;
         return true;
+    }
+
+    [[nodiscard]] qsizetype sourceRow(qsizetype index) const
+    {
+        return rows.empty() ? index : rows[std::size_t(index)];
     }
 };
 
@@ -104,34 +111,54 @@ AxisIndex angularIndex(const QCPDataSource2D& source, double turn)
     return index;
 }
 
-AxisIndex radialIndex(const QCPDataSource2D& source, const QCPRange& radialRange)
+AxisIndex radialIndex(const QCPDataSource2D& source, qsizetype column, const QCPScale& scale,
+                      const QCPRange& radialRange)
 {
     AxisIndex index;
     const qsizetype count = source.ySize();
     if (count <= 0)
         return index;
-    index.count = count;
     if (count == 1)
     {
+        index.count = 1;
+        index.rows = { 0 };
         if (QCPRange::validRange(radialRange))
             index.bounds = { radialRange.lower, radialRange.upper };
         else
         {
-            const double centre = source.yAt(0, 0);
+            const double centre = source.yAt(column, 0);
             index.bounds = { centre - 0.5, centre + 0.5 };
         }
         return index;
     }
-    std::vector<double> centres(static_cast<std::size_t>(count));
+    const qcp::algo2d::AxisSpace space = qcp::algo2d::axisSpace(scale, radialRange.lower);
+    std::vector<double> lowers;
+    std::vector<double> uppers;
+    std::vector<qsizetype> rows;
     for (qsizetype j = 0; j < count; ++j)
-        centres[std::size_t(j)] = source.yAt(0, j);
-    const double firstGap = centres[1] - centres[0];
-    const double lastGap = centres.back() - centres[std::size_t(count - 2)];
-    index.bounds.reserve(static_cast<std::size_t>(count + 1));
-    index.bounds.push_back(centres.front() - firstGap * 0.5);
-    for (qsizetype j = 1; j < count; ++j)
-        index.bounds.push_back((centres[std::size_t(j - 1)] + centres[std::size_t(j)]) * 0.5);
-    index.bounds.push_back(centres.back() + lastGap * 0.5);
+    {
+        const double value = source.yAt(column, j);
+        if (!std::isfinite(value))
+            continue;
+        const double previous = j > 0 ? source.yAt(column, j - 1) : qcp::algo2d::kNoNeighbour;
+        const double next
+            = j + 1 < count ? source.yAt(column, j + 1) : qcp::algo2d::kNoNeighbour;
+        const qcp::algo2d::CellSpan span
+            = qcp::algo2d::cellSpan(space, scale, previous, value, next);
+        if (!std::isfinite(span.lower) || !std::isfinite(span.upper))
+            continue;
+        lowers.push_back(span.lower);
+        uppers.push_back(span.upper);
+        rows.push_back(j);
+    }
+    if (rows.empty())
+        return index;
+    index.count = static_cast<qsizetype>(rows.size());
+    index.rows = std::move(rows);
+    index.bounds.reserve(static_cast<std::size_t>(index.count + 1));
+    index.bounds.push_back(lowers.front());
+    for (const double upper : uppers)
+        index.bounds.push_back(upper);
     return index;
 }
 } // namespace
@@ -183,19 +210,12 @@ void QCPPolarColorMap::setDataSource(std::unique_ptr<QCPDataSource2D> source)
 void QCPPolarColorMap::setDataSource(std::shared_ptr<QCPDataSource2D> source)
 {
     update();
-    showSource(std::move(source));
-}
-
-void QCPPolarColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
-{
     mDataSource = std::move(source);
     mInstalledKey.reset();
     mRequestedKey.reset();
     mResultKey.reset();
     mRequestedGeneration = 0;
     mPipeline.clearTransform();
-    if (!mDataSource)
-        update();
     const QPointer<QCPPolarColorMap> alive(this);
     mPipeline.setSource(mDataSource);
     if (!alive)
@@ -242,18 +262,31 @@ std::optional<double> QCPPolarColorMap::hitTest(QCP::Pixels at, QVariant* detail
 {
     if (!system() || !mDataSource)
         return std::nullopt;
+    QCPPolarArea* area = qobject_cast<QCPPolarArea*>(this->area());
     QCPPolarAxisAngular* angular = qobject_cast<QCPPolarAxisAngular*>(system()->keyAxis());
     QCPPolarAxisRadial* radial = qobject_cast<QCPPolarAxisRadial*>(system()->valueAxis());
-    if (!angular || !radial)
+    if (!area || !angular || !radial)
         return std::nullopt;
     const double turn = angular->range().size();
     const QCPTransform frame = system()->transform();
-    if (!(turn > 0.0) || !frame.valid())
+    const double discRadius = area->radius();
+    if (!(turn > 0.0) || !frame.valid() || !(discRadius > 0.0))
+        return std::nullopt;
+    const QPointF centre = area->center();
+    const double dx = at.x - centre.x();
+    const double dy = at.y - centre.y();
+    if (dx * dx + dy * dy > discRadius * discRadius)
         return std::nullopt;
     const QCP::Data data = frame.inverse(QPointF(at.x, at.y));
-    qsizetype angleIndex = 0, radiusIndex = 0;
-    if (!angularIndex(*mDataSource, turn).lookup(data.x, angleIndex)
-        || !radialIndex(*mDataSource, radial->range()).lookup(data.y, radiusIndex))
+    qsizetype angleIndex = 0;
+    if (!angularIndex(*mDataSource, turn).lookup(data.x, angleIndex))
+        return std::nullopt;
+    const AxisIndex radii = radialIndex(*mDataSource, mDataSource->yIs2D() ? angleIndex : 0,
+                                        radial->scale(), radial->range());
+    qsizetype radiusIndex = 0;
+    if (!radii.lookup(data.y, radiusIndex))
+        return std::nullopt;
+    if (!std::isfinite(mDataSource->zAt(angleIndex, radii.sourceRow(radiusIndex))))
         return std::nullopt;
     if (details)
         details->setValue(QCPDataSelection(QCPDataRange(0, 1)));
@@ -280,15 +313,24 @@ std::shared_ptr<QCPColorMapData> QCPPolarColorMap::buildGrid(const QCPDataSource
 {
     if (!key.frame.valid() || key.width <= 0 || key.height <= 0)
         return nullptr;
-    const double centreX = (key.left + key.right) * 0.5;
-    const double centreY = (key.top + key.bottom) * 0.5;
-    const double radius = (key.right - key.left) * 0.5;
-    if (!(radius > 0.0))
-        return nullptr;
     const AxisIndex angles = angularIndex(source, key.turn);
-    const AxisIndex radii = radialIndex(source, key.radialRange);
-    if (angles.count <= 0 || radii.count <= 0)
+    if (angles.count <= 0)
         return nullptr;
+    const bool perAngleRadii = source.yIs2D();
+    std::vector<AxisIndex> radialByAngle;
+    AxisIndex sharedRadii;
+    if (perAngleRadii)
+    {
+        radialByAngle.reserve(static_cast<std::size_t>(source.xSize()));
+        for (qsizetype i = 0; i < source.xSize(); ++i)
+            radialByAngle.push_back(radialIndex(source, i, key.radialScale, key.radialRange));
+    }
+    else
+    {
+        sharedRadii = radialIndex(source, 0, key.radialScale, key.radialRange);
+        if (sharedRadii.count <= 0)
+            return nullptr;
+    }
 
     const int width = key.width;
     const int height = key.height;
@@ -307,17 +349,18 @@ std::shared_ptr<QCPColorMapData> QCPPolarColorMap::buildGrid(const QCPDataSource
                 for (int x = 0; x < width; ++x)
                 {
                     const double px = key.left + (x + 0.5) * (key.right - key.left) / double(width);
-                    const double dx = px - centreX;
-                    const double dy = y - centreY;
-                    if (dx * dx + dy * dy > radius * radius)
-                        continue;
                     const QCP::Data at = key.frame.inverse(QPointF(px, y));
                     if (!std::isfinite(at.x) || !std::isfinite(at.y))
                         continue;
                     qsizetype angleIndex = 0, radiusIndex = 0;
-                    if (!angles.lookup(at.x, angleIndex) || !radii.lookup(at.y, radiusIndex))
+                    if (!angles.lookup(at.x, angleIndex))
                         continue;
-                    const double z = source.zAt(angleIndex, radiusIndex);
+                    const AxisIndex& radii = perAngleRadii
+                        ? radialByAngle[std::size_t(angleIndex)]
+                        : sharedRadii;
+                    if (!radii.lookup(at.y, radiusIndex))
+                        continue;
+                    const double z = source.zAt(angleIndex, radii.sourceRow(radiusIndex));
                     if (!std::isfinite(z))
                         continue;
                     raw[qsizetype(v) * width + x] = z;
@@ -331,16 +374,14 @@ std::shared_ptr<QCPColorMapData> QCPPolarColorMap::buildGrid(const QCPDataSource
 }
 
 void QCPPolarColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
-                                   QCPColormapRenderer& renderer) const
+                                   QCPColormapRenderer& renderer, const RenderKey& box) const
 {
     if (renderer.mapImageInvalidated() || renderer.keyIsVertical())
         renderer.updateMapImage(&grid, false);
     const QImage& image = renderer.mapImage();
     if (image.isNull())
         return;
-    const QCPRange xs = grid.keyRange();
-    const QCPRange ys = grid.valueRange();
-    context.image(QCP::Pixels { xs.lower, ys.lower }, QCP::Pixels { xs.upper, ys.upper }, image,
+    context.image(QCP::Pixels { box.left, box.top }, QCP::Pixels { box.right, box.bottom }, image,
                   {}, false);
 }
 
@@ -366,10 +407,15 @@ void QCPPolarColorMap::draw(QCPDrawContext& context) const
     key.top = centre.y() - radius;
     key.right = centre.x() + radius;
     key.bottom = centre.y() + radius;
-    key.width = std::max(1, int(std::ceil((key.right - key.left) * 1.0)));
-    key.height = std::max(1, int(std::ceil((key.bottom - key.top) * 1.0)));
+    double pixelRatio = context.devicePixelRatio();
+    if (!(pixelRatio > 0.0) || !std::isfinite(pixelRatio))
+        pixelRatio = 1.0;
+    key.pixelRatio = pixelRatio;
+    key.width = std::max(1, int(std::ceil((key.right - key.left) * pixelRatio)));
+    key.height = std::max(1, int(std::ceil((key.bottom - key.top) * pixelRatio)));
     key.turn = turn;
     key.radialRange = radial->range();
+    key.radialScale = radial->scale();
 
     if (context.exporting())
     {
@@ -382,7 +428,7 @@ void QCPPolarColorMap::draw(QCPDrawContext& context) const
             return;
         QCPColormapRenderer renderer = mRenderer;
         renderer.updateMapImage(grid.get(), false);
-        recordImage(context, *grid, renderer);
+        recordImage(context, *grid, renderer, key);
         return;
     }
 
@@ -399,7 +445,7 @@ void QCPPolarColorMap::draw(QCPDrawContext& context) const
     }
     if (const QCPColorMapData* grid = mPipeline.result())
         if (!grid->isEmpty())
-            recordImage(context, *grid, self->mRenderer);
+            recordImage(context, *grid, self->mRenderer, key);
 }
 
 void QCPPolarColorMap::drawLegendIcon(QCPDrawContext& icon) const
@@ -410,5 +456,5 @@ void QCPPolarColorMap::drawLegendIcon(QCPDrawContext& icon) const
 
 bool QCPPolarColorMap::canProduceContent() const
 {
-    return system() && mDataSource && mPipeline.result() != nullptr;
+    return system() && mDataSource;
 }

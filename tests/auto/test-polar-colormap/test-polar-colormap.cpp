@@ -299,3 +299,221 @@ void TestPolarColorMap::feedReplacesTheSource()
     QCOMPARE(mMap->dataSource()->ySize(), qsizetype(1));
     settle(*mPlot, mMap);
 }
+
+void TestPolarColorMap::exportAtScaleTwoUsesDevicePixels()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.5 },
+        std::vector<double> { 0, 100, 100, 0 },
+        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 100),
+          .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    QSize screenImage;
+    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+        if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
+            screenImage = image->pixels->image.size();
+    QVERIFY(screenImage.width() > 0);
+    const QImage exported = mPlot->toPixmap(400, 300, 2.0).toImage();
+    QVERIFY(!exported.isNull());
+    QSize exportImage;
+    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+        if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
+            exportImage = image->pixels->image.size();
+    QVERIFY2(std::abs(exportImage.width() - 2 * screenImage.width()) <= 2,
+             qPrintable(QStringLiteral("export image %1x%2, screen %3x%4")
+                            .arg(exportImage.width())
+                            .arg(exportImage.height())
+                            .arg(screenImage.width())
+                            .arg(screenImage.height())));
+    QVERIFY(std::abs(exportImage.height() - 2 * screenImage.height()) <= 2);
+
+    const QColor first = colourOf(*mMap, 0.0);
+    const QColor second = colourOf(*mMap, 100.0);
+    const QPointF logical = mArea->angularAxis()->coordToPixel(45.0, 0.5);
+    const int row = qRound(logical.y() * 2.0);
+    const int around = int(std::floor(logical.x() * 2.0));
+    bool borderFound = false;
+    for (int x = around - 4; x <= around + 3; ++x)
+    {
+        const QColor left = exported.pixelColor(x, row);
+        const QColor right = exported.pixelColor(x + 1, row);
+        if ((sameColour(left, first) && sameColour(right, second))
+            || (sameColour(left, second) && sameColour(right, first)))
+            borderFound = true;
+    }
+    QVERIFY2(borderFound, "no device pixel border between neighbouring cells");
+}
+
+void TestPolarColorMap::oldImageFollowsTheMovedDisc()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.25, 0.75 },
+        std::vector<double> { 0, 1, 2, 3, 4, 5, 6, 7 },
+        { .gradient = QCPColorGradient::gpViridis, .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    const auto recordedBox = [&]() -> std::pair<QPointF, QPointF>
+    {
+        for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+            if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
+                if (const auto* a = std::get_if<QCP::Pixels>(&image->a))
+                    if (const auto* b = std::get_if<QCP::Pixels>(&image->b))
+                        return { QPointF(a->x, a->y), QPointF(b->x, b->y) };
+        return { };
+    };
+    const QPointF oldCenter = mArea->center();
+    const double oldRadius = mArea->radius();
+    const QPointF oldA = recordedBox().first;
+    QVERIFY(std::abs(oldA.x() - (oldCenter.x() - oldRadius)) < 1e-6);
+
+    mPlot->resize(600, 400);
+    mPlot->replot();
+    QCoreApplication::processEvents();
+    const QPointF center = mArea->center();
+    const double radius = mArea->radius();
+    QVERIFY(std::abs(center.x() - oldCenter.x()) > 1.0
+            || std::abs(radius - oldRadius) > 1.0);
+    const auto box = recordedBox();
+    QVERIFY(!box.first.isNull());
+    QVERIFY2(std::abs(box.first.x() - (center.x() - radius)) < 1e-6
+                 && std::abs(box.first.y() - (center.y() - radius)) < 1e-6
+                 && std::abs(box.second.x() - (center.x() + radius)) < 1e-6
+                 && std::abs(box.second.y() - (center.y() + radius)) < 1e-6,
+             qPrintable(QStringLiteral("image box (%1,%2)-(%3,%4), disc box (%5,%6)-(%7,%8)")
+                            .arg(box.first.x())
+                            .arg(box.first.y())
+                            .arg(box.second.x())
+                            .arg(box.second.y())
+                            .arg(center.x() - radius)
+                            .arg(center.y() - radius)
+                            .arg(center.x() + radius)
+                            .arg(center.y() + radius)));
+}
+
+void TestPolarColorMap::perAngleRadiiColourTheirCells()
+{
+    const std::vector<double> angles { 0, 90, 180, 270 };
+    const qsizetype rows = 2;
+    std::vector<double> radii;
+    std::vector<double> values;
+    for (std::size_t i = 0; i < angles.size(); ++i)
+    {
+        if (i == 2)
+            radii.insert(radii.end(), { 0.1, 0.5 });
+        else
+            radii.insert(radii.end(), { 0.4, 0.8 });
+        for (qsizetype j = 0; j < rows; ++j)
+            values.push_back(double(i * 2 + j));
+    }
+    const auto map = mArea->add<QCPPolarColorMap>();
+    QVERIFY(map);
+    mMap = map.get();
+    mMap->setGradient(QCPColorGradient::gpViridis);
+    mMap->setDataRange(QCPRange(0, 7));
+    mMap->setColorScale(nullptr);
+    mMap->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>,
+                                                            std::vector<double>,
+                                                            std::vector<double>>>(angles, radii,
+                                                                                  values));
+    QVERIFY(mMap->dataSource()->yIs2D());
+    settle(*mPlot, mMap);
+    const QColor atZero = pixelAt(*mPlot, pixelFor(*mArea, 0.0, 0.5));
+    QVERIFY2(sameColour(atZero, colourOf(*mMap, 0.0)),
+             qPrintable(QStringLiteral("angle 0 radius 0.5: got %1 expected %2")
+                            .arg(atZero.name(), colourOf(*mMap, 0.0).name())));
+    const QColor atPi = pixelAt(*mPlot, pixelFor(*mArea, 180.0, 0.5));
+    QVERIFY2(sameColour(atPi, colourOf(*mMap, 5.0)),
+             qPrintable(QStringLiteral("angle 180 radius 0.5: got %1 expected %2")
+                            .arg(atPi.name(), colourOf(*mMap, 5.0).name())));
+}
+
+void TestPolarColorMap::logRadialAxisBordersAreGeometric()
+{
+    mArea->radialAxis()->setScale(QCPScale::log());
+    mArea->radialAxis()->setRange(1, 100);
+    std::vector<double> values;
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 3; ++j)
+            values.push_back(double(i * 3 + j));
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 1, 10, 100 }, values,
+        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 11),
+          .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    const QColor got = pixelAt(*mPlot, pixelFor(*mArea, 0.0, 4.0));
+    QVERIFY2(sameColour(got, colourOf(*mMap, 1.0)),
+             qPrintable(QStringLiteral("log border pixel got %1 expected %2")
+                            .arg(got.name(), colourOf(*mMap, 1.0).name())));
+}
+
+void TestPolarColorMap::shortcutSortsDescendingAnglesAndRadii()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 270, 90, 0, 180 }, std::vector<double> { 0.75, 0.25 },
+        std::vector<double> { 0, 1, 2, 3, 4, 5, 6, 7 },
+        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 7),
+          .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    QCOMPARE(mMap->dataSource()->xAt(0), 0.0);
+    QCOMPARE(mMap->dataSource()->xAt(3), 270.0);
+    QCOMPARE(mMap->dataSource()->yAt(0, 0), 0.25);
+    QCOMPARE(mMap->dataSource()->yAt(0, 1), 0.75);
+    settle(*mPlot, mMap);
+    QVERIFY(sameColour(pixelAt(*mPlot, pixelFor(*mArea, 90.0, 0.25)),
+                       colourOf(*mMap, 3.0)));
+    QVERIFY(sameColour(pixelAt(*mPlot, pixelFor(*mArea, 270.0, 0.75)),
+                       colourOf(*mMap, 0.0)));
+}
+
+void TestPolarColorMap::onlyThisPlottableGetsItsFirstFrame()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.5 },
+        std::vector<double> { 5, 5, 5, 5 },
+        { .gradient = QCPColorGradient::gpViridis, .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    for (int i = 0; i < 200 && !mMap->pipeline().result(); ++i)
+    {
+        mPlot->replot();
+        QCoreApplication::processEvents();
+        QTest::qWait(2);
+    }
+    QVERIFY(mMap->pipeline().result());
+    const QImage frame = mPlot->grabFramebuffer();
+    QVERIFY(!frame.isNull());
+    const QPoint point = pixelFor(*mArea, 45.0, 0.5);
+    const QColor got = frame.pixelColor(point);
+    QVERIFY2(sameColour(got, colourOf(*mMap, 5.0)),
+             qPrintable(QStringLiteral("first frame pixel %1 expected %2")
+                            .arg(got.name(), colourOf(*mMap, 5.0).name())));
+}
+
+void TestPolarColorMap::hitTestNeedsADrawnCellInsideDisc()
+{
+    const auto map = mArea->colorMap(
+        std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.5, 1.5 },
+        std::vector<double> { 1, 2, std::numeric_limits<double>::quiet_NaN(), 4, 5, 6, 7, 8 },
+        { .colorBar = false });
+    QVERIFY(map);
+    mMap = map.get();
+    settle(*mPlot, mMap);
+    QVariant details;
+    const QPointF centre = mArea->center();
+    const double radius = mArea->radius();
+    const QPointF outside(centre.x() + 0.8 * radius, centre.y() + 0.8 * radius);
+    QVERIFY(!mMap->hitTest(QCP::Pixels { outside.x(), outside.y() }, &details)
+                 .has_value());
+    const QPointF nanPixel = mArea->angularAxis()->coordToPixel(90.0, 0.5);
+    QVERIFY(!mMap->hitTest(QCP::Pixels { nanPixel.x(), nanPixel.y() }, &details)
+                 .has_value());
+    const QPointF drawn = mArea->angularAxis()->coordToPixel(0.0, 0.5);
+    QVERIFY(mMap->hitTest(QCP::Pixels { drawn.x(), drawn.y() }, &details).has_value());
+    QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
+}
