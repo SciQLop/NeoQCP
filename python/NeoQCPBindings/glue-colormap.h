@@ -174,7 +174,7 @@ inline std::optional<qcp::algo2d::GridShape> neoqcpGridShape(std::size_t nx, con
     const auto [columns, rows] = *known;
     if (sizeOf(z.values) != columns * rows || (nx != columns && nx != columns + 1))
         return refuse(kGridMismatch);
-    const bool rowsPerColumn = y.shape && y.shape->rows == columns && y.shape->cols == rows;
+    const bool rowsPerColumn = y.shape ? y.shape->rows == columns && y.shape->cols == rows : ys.size() == columns * rows;
     const bool oneRowForAll = !y.shape && (ys.size() == rows || ys.size() == rows + 1);
     if (!rowsPerColumn && !oneRowForAll)
         return refuse(y.shape ? "a 2-D y holds the rows of each column: it needs one value per value of z" : kGridMismatch);

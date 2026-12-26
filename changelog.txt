@@ -37,6 +37,9 @@ Known limits lifted. Breaking: the click signals and the tracer calls, see "One 
   - Click signals carry handles and a QCPDataPoint { row, component }.
   - A polar area makes its items: area->add<QCPItem...>(), text(), annotation(), arrow().
   - Only the selected error bars of a graph take the selected pen. A decorator styled back to the default stays yours.
+  - Python: curves, bars, candles, boxes and polar graphs are plottables, with a name, a layer, axes and signals.
+        plot.axisRect().addInset(...) gives an inset that stays alive.
+  - An item placed by ratio on a polar area keeps its place when it is set before the first layout.
   - Legend icons of candles and error bars stay in place in a scaled or rotated export, and a step histogram's is a line.
 
 Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and their setters copy the

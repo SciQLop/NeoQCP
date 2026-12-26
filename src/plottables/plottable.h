@@ -270,6 +270,14 @@ public:
     Q_SLOT void setSelection(QCPDataSelection selection);
     void setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator);
 
+#ifdef QCP_SHIBOKEN_GENERATOR // what a row plottable names of QCPPlottable1D, its base's alias there (plottable1d.h)
+    struct Rows { struct const_iterator; };
+    template <typename... Arguments>
+    void setData(Arguments&&...);
+    template <typename... Arguments>
+    void addData(Arguments&&...);
+#endif
+
     // introduced virtual methods:
     //! The recording: append what this plottable draws to \a context. Pure: a subclass that
     //! forgot it would otherwise compile and draw nothing; one that draws nothing says so.

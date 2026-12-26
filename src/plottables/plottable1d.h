@@ -66,6 +66,10 @@ public:
     [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const = 0;
 };
 
+#ifdef QCP_SHIBOKEN_GENERATOR // the Python generator loses every base behind a template: it sees Base itself
+template <class DataType, class Base = QCPPlottable>
+using QCPPlottable1D = Base;
+#else
 template <class DataType, class Base = QCPPlottable>
 class QCPPlottable1D
         : public Base,
@@ -890,5 +894,6 @@ public:
                           { return i.findEnd(sortKey, expandedRange); });
     }
 };
+#endif // QCP_SHIBOKEN_GENERATOR
 
 #endif // QCP_PLOTTABLE1D_H

@@ -10,7 +10,8 @@ from PySide6.QtGui import QBrush, QColor, QPen
 import NeoQCP
 
 from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
-                    QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
+                    QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemText,
+                    QCPItemTracer,
                     QCPPolarArea, QCPStatisticalBox, QCustomPlot)
 
 
@@ -104,7 +105,7 @@ def test_a_tracer_interpolates_epoch_second_keys_closer_than_a_millisecond(qapp)
     plot.replot()
     coords = tracer.position.coords()
     assert coords.x() == pytest.approx(middle)
-    assert coords.y() == pytest.approx(0.5)
+    assert coords.y() == pytest.approx((middle - first) / (second - first))  # doubles are 0.2 us apart there
 
 
 def test_tracer_refuses_a_target_it_cannot_follow(rect):

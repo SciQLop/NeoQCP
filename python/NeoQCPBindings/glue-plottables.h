@@ -1,8 +1,6 @@
-// Binding-side QCPGraphPlottable1D: the Python name of QCPPlottable1D<QCPGraphData>.
-// Shiboken cannot resolve the template base QCPPlottable1D<QCPGraphData> (its Python base would be
-// Shiboken.Object), and it skips default-superclass for template bases. Compiled code derives the
-// template; the parser-only branch presents the concrete QCPPlottable base so Shiboken builds the
-// wrapper overrides and QCustomPlot::add accepts the Python subclass.
+// Binding-side QCPGraphPlottable1D: the Python name of QCPPlottable1D<QCPGraphData>. For the parser that
+// template is its own base (plottable1d.h), so Shiboken builds the wrapper overrides of QCPPlottable and
+// QCustomPlot::add accepts the Python subclass.
 // The implementation lives in glue-plottables-impl.h so this header stays free of the glue
 // headers that use SbkType specializations before the module header declares them.
 #ifndef NEOQCP_BINDINGS_GLUE_PLOTTABLES_H
@@ -11,15 +9,6 @@
 #include <qcustomplot.h>
 #include <cstdint>
 
-#ifdef QCP_SHIBOKEN_GENERATOR
-class QCPGraphPlottable1D : public QCPPlottable
-{
-public:
-    QCPGraphPlottable1D();
-
-    bool setDataFromPython(PyObject* keysObject, PyObject* valuesObject);
-};
-#else
 class QCPGraphPlottable1D : public QCPPlottable1D<QCPGraphData>
 {
 public:
@@ -27,20 +16,28 @@ public:
 
     bool setDataFromPython(PyObject* keysObject, PyObject* valuesObject);
 };
-#endif
 
-// plottable1d.h declares QCPPlottable1D as `public Base, public QCPPlottableInterface1D` with
-// `Base = QCPPlottable` first, so QCPPlottable is the zero-offset base of this subclass and the
-// wrapper's static_cast between them is valid. A non-standard-layout class has no standard
-// compile-time offset test, so measure the derived-to-base pointer adjustment once at module init
+// Shiboken is shown one base per row plottable, so it casts between them without moving the pointer. A
+// non-standard-layout class has no compile-time offset test, so measure the adjustment once at module init
 // (installPartConverters). The probe address is never dereferenced; no QObject is constructed.
-inline bool graphPlottableBaseIsAtZeroOffset()
+template <typename Plottable>
+bool plottableBaseIsAtZeroOffset()
 {
-    using Derived = QCPPlottable1D<QCPGraphData>;
     const std::uintptr_t probeAddress = 0x1000;
-    const auto* derived = reinterpret_cast<const Derived*>(probeAddress);
-    const auto* base = static_cast<const QCPPlottable*>(derived);
-    return reinterpret_cast<std::uintptr_t>(base) == probeAddress;
+    const auto* derived = reinterpret_cast<const Plottable*>(probeAddress);
+    return reinterpret_cast<std::uintptr_t>(static_cast<const QCPPlottable*>(derived)) == probeAddress;
+}
+
+template <typename... Plottables>
+bool plottableBasesAreAtZeroOffset()
+{
+    return (plottableBaseIsAtZeroOffset<Plottables>() && ...);
+}
+
+inline bool rowPlottablesAreTheirBase()
+{
+    return plottableBasesAreAtZeroOffset<QCPGraphPlottable1D, QCPBars, QCPCurve, QCPFinancial, QCPStatisticalBox,
+                                         QCPPolarGraph>();
 }
 
 #endif

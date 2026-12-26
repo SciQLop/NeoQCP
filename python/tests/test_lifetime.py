@@ -991,7 +991,7 @@ def test_add_to_a_plot_without_default_axes_returns_none_and_invalidates(qapp):
         plottable.name()
 
     item = PositionedItem()
-    with pytest.warns(NeoQCP.MisuseWarning, match="no bottom and left axis"):
+    with pytest.warns(NeoQCP.MisuseWarning, match="no coordinate system"):
         assert plot.add(item) is None
     with pytest.raises(RuntimeError):
         item.dataRect()

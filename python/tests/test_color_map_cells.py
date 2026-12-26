@@ -138,7 +138,7 @@ def test_arrays_take_the_cell_edges(qapp):
     assert (plot.axisRect().yAxis().range().lower, plot.axisRect().yAxis().range().upper) == (0.0, 2.0)
     colour_map.setData(np.array([0.0, 1.0, 10.0]), np.array([0.0, 2.0]),
                        np.array([1.0, 2.0, 3.0, 4.0]))
-    assert plot.toPixmap(80, 80) is not None
+    assert plot.toPixmap(QCPExportOptions(size=QSize(80, 80))) is not None
 
 
 def test_a_single_centre_along_an_axis_is_accepted_with_a_warning(qapp):
@@ -192,7 +192,7 @@ def test_an_ambiguous_array_shape_names_both_forms(qapp):
     x_centres = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.array([[1.0], [2.0]]), colorBar=False)
     x_edges = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.array([[1.0, 2.0]]), colorBar=False)
     assert x_centres is not None and x_edges is not None
-    assert plot.toPixmap(80, 80) is not None
+    assert plot.toPixmap(QCPExportOptions(size=QSize(80, 80))) is not None
 
 
 def test_rows_that_drift_take_a_y_per_cell(qapp):
