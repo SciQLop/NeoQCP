@@ -2325,7 +2325,7 @@
     </object-type>
     <object-type name="QCPItem" parent-management="yes" force-abstract="yes">
         <modify-function signature="QCPItem()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
-        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-draw.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const">
             <modify-argument index="1" invalidate-after-use="yes"/>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
@@ -2376,6 +2376,15 @@
         <modify-function signature="setClipArea(const QCPHandle&lt;QCPArea&gt;&amp;)" remove="all"/>
         <add-function signature="setClipAxisRect(QCPAxisRect*@rect@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setClipAxisRect(QCPHandle&lt;QCPAxisRect&gt;(%1));</inject-code>
+        </add-function>
+        <!-- The std::function argument has no converter: see createItemAnchor. -->
+        <add-function signature="createAnchor(QString@name@, PyObject@where@)" return-type="QCPItemAnchorOps">
+            <inject-code class="target" position="beginning">
+                const std::optional&lt;QCPItemAnchorOps&gt; anchor = createItemAnchor(self, %CPPSELF, %1, %2);
+                if (!anchor)
+                    return nullptr;
+                %PYARG_0 = %CONVERTTOPYTHON[QCPItemAnchorOps](*anchor);
+            </inject-code>
         </add-function>
         <add-function signature="clipAxisRect()const" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxisRect&gt;(%CPPSELF->clipAxisRect().get());</inject-code>

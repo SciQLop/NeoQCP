@@ -1,11 +1,11 @@
-# Target sketch (milestone 6): callout.cpp as PySide code would read. Informative only.
+"""callout: a note on a data point, dragged and resized with the mouse (Python twin of main.cpp)."""
 import math
 import sys
 
-from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSize, QSizeF, Qt
+from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtWidgets import QApplication
-from NeoQCP import QCP, QCPItem, QCPTextStyle, QCustomPlot
+from NeoQCP import QCP, QCPExportOptions, QCPItem, QCPTextStyle, QCustomPlot
 
 POINTER, BOX, CORNER = range(3)
 
@@ -27,7 +27,7 @@ class Callout(QCPItem):
         top_left = self._tip + offset(self._box.topLeft())
         bottom_right = self._tip + offset(self._box.bottomRight())
         outline = QPen(QColor(60, 60, 60), 1.2)
-        paper = QColor(255, 250, 225)
+        paper = QBrush(QColor(255, 250, 225))
         centre = self._box.center()
 
         context.setPart(POINTER)
@@ -37,7 +37,7 @@ class Callout(QCPItem):
         context.roundedRect(top_left, bottom_right, QCP.PixelLength(6), outline, paper)
         context.text(top_left, bottom_right, self._text, QCPTextStyle(padding=QMarginsF(8, 6, 8, 6)))
         context.setPart(CORNER)
-        context.rect(bottom_right + QCP.PixelOffset(-8, -8), bottom_right, Qt.NoPen, QColor(60, 60, 60))
+        context.rect(bottom_right + QCP.PixelOffset(-8, -8), bottom_right, QPen(Qt.NoPen), QBrush(QColor(60, 60, 60)))
 
     def mousePressEvent(self, event):
         if event.part() == POINTER:
@@ -54,23 +54,36 @@ class Callout(QCPItem):
         self.update()
 
 
-app = QApplication(sys.argv)
-plot = QCustomPlot()
-plot.resize(720, 460)
+def make() -> QCustomPlot:
+    plot = QCustomPlot()
+    plot.resize(720, 460)
 
-t = [i / 40 for i in range(401)]
-signal = [math.sin(v) * math.exp(-v / 8) for v in t]
-ax = plot.axisRect()
-ax.line(t, signal, pen=QPen(QColor(31, 119, 180), 2), name="damped sine")
+    t = [i / 40 for i in range(401)]
+    signal = [math.sin(v) * math.exp(-v / 8) for v in t]
+    ax = plot.axisRect()
+    ax.line(t, signal, pen=QPen(QColor(31, 119, 180), 2), name="damped sine")
 
-first_max = math.pi / 2
-peak = ax.add(Callout, QCP.Data(first_max, math.exp(-first_max / 8)),
-              "First maximum.\nDrag the box; resize it from its corner.")
+    first_max = math.pi / 2
+    peak = plot.add(Callout(QCP.Data(first_max, math.exp(-first_max / 8)),
+                            "First maximum.\nDrag the box; resize it from its corner."))
 
-ax.ellipse(peak.tip + QCP.PixelOffset(-7, -7), peak.tip + QCP.PixelOffset(7, 7),
-           pen=QPen(QColor(214, 39, 40), 2))
-ax.text(peak.box + QCP.PixelOffset(0, 50), "hangs below the box",
-        alignment=Qt.AlignHCenter | Qt.AlignTop)
+    ax.ellipse(peak.tip + QCP.PixelOffset(-7, -7), peak.tip + QCP.PixelOffset(7, 7),
+               pen=QPen(QColor(214, 39, 40), 2))
+    ax.text(peak.box + QCP.PixelOffset(0, 50), "hangs below the box",
+            QCPTextStyle(alignment=Qt.AlignHCenter | Qt.AlignTop))
+    return plot
 
-plot.show()
-app.exec()
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    plot = make()
+    if "--png" in sys.argv:
+        index = sys.argv.index("--png")
+        if index + 1 >= len(sys.argv):
+            print("--png needs a file", file=sys.stderr)
+            sys.exit(2)
+        plot.replot()
+        png = sys.argv[index + 1]
+        sys.exit(0 if plot.savePng(png, QCPExportOptions(size=QSize(plot.width(), plot.height()))) else 1)
+    plot.show()
+    app.exec()

@@ -624,6 +624,63 @@ inline std::shared_ptr<PyObject> drawHoldCallable(PyObject *callable)
     });
 }
 
+// QCPItem::createAnchor() is protected; a member pointer named through a subclass may call it.
+struct ItemAnchorAccess : QCPItem
+{
+    static constexpr auto create = &ItemAnchorAccess::createAnchor;
+};
+
+// The functions of an item's own anchors, by name. They stay on the item's Python object, not in C++: such a
+// function mostly holds its item, and Python's collector sees that circle there.
+constexpr const char *anchorFunctions = "_anchorFunctions";
+
+inline QCP::Position itemAnchorFromPython(const QCPItem *item, const QByteArray& name)
+{
+    const QCP::Position nowhere = QCP::Data { qQNaN(), qQNaN() };
+    if (pythonIsGone())
+        return nowhere;
+    Shiboken::GilState gil;
+    SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void *>(item));
+    if (!wrapper)
+        return nowhere;
+    Shiboken::AutoDecRef owner(reinterpret_cast<PyObject *>(wrapper));
+    Py_INCREF(owner.object()); // the function may drop the last reference to its item
+    Shiboken::AutoDecRef functions(PyObject_GetAttrString(owner, anchorFunctions));
+    Shiboken::AutoDecRef where(functions.isNull() ? nullptr : PyMapping_GetItemString(functions, name.constData()));
+    Shiboken::AutoDecRef position(where.isNull() ? nullptr : PyObject_CallObject(where, nullptr));
+    QCP::Position result;
+    if (!position.isNull() && drawPosition(position, "an anchor's place", result))
+        return result;
+    PyErr_WriteUnraisable(where.isNull() ? owner.object() : where.object());
+    return nowhere;
+}
+
+inline std::optional<QCPItemAnchorOps> createItemAnchor(PyObject *self, QCPItem *item, const QString& name, PyObject *where)
+{
+    if (!Shiboken::Object::hasCppWrapper(reinterpret_cast<SbkObject *>(self))) {
+        PyErr_SetString(PyExc_TypeError, "createAnchor is protected: call it from a QCPItem subclass");
+        return std::nullopt;
+    }
+    if (!PyCallable_Check(where)) {
+        PyErr_SetString(PyExc_TypeError, "createAnchor() needs a callable that returns a position");
+        return std::nullopt;
+    }
+    if (item->hasAnchor(name)) {
+        PyErr_Format(PyExc_ValueError, "the item has an anchor named %s already", qUtf8Printable(name));
+        return std::nullopt;
+    }
+    if (!PyObject_HasAttrString(self, anchorFunctions)) {
+        Shiboken::AutoDecRef empty(PyDict_New());
+        if (empty.isNull() || PyObject_SetAttrString(self, anchorFunctions, empty) < 0)
+            return std::nullopt;
+    }
+    const QByteArray key = name.toUtf8();
+    Shiboken::AutoDecRef functions(PyObject_GetAttrString(self, anchorFunctions));
+    if (functions.isNull() || PyMapping_SetItemString(functions, key.constData(), where) < 0)
+        return std::nullopt;
+    return (item->*ItemAnchorAccess::create)(name, [item, key] { return itemAnchorFromPython(item, key); });
+}
+
 inline PyObject *drawPainterToPython(QPainter& painter)
 {
     SbkConverter *converter = Shiboken::Conversions::getConverter("QPainter");

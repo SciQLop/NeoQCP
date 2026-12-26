@@ -5,7 +5,7 @@ The programs a user should be able to write with NeoQCP 3.0. The library changes
 `spectrogram`, `callout`, `peak-fit`, `brick-breaker` and `asteroids` compile and are built with the examples
 (`-Dwith_examples=true`, `examples/user-code/meson.build`), since 6g so do `fill-between` and `inset-zoom`, and
 since 6h `annotations`. Every name they assume that does not exist today is
-in `docs/plans/neoqcp-3/m6-vocabulary.md`. Each folder has the C++ target and a Python sketch of the same program.
+in `docs/plans/neoqcp-3/m6-vocabulary.md`. Each folder has the C++ target and the same program in Python.
 
 | Target | What it shows | Survey row it answers |
 |---|---|---|
@@ -28,13 +28,12 @@ undo; `QCPGraph` brings a resampled multi-column line pipeline that a `draw()` o
 
 ## Python twins
 
-`shared-x`, `symlog`, `spectrogram`, `fill-between`, `inset-zoom` and `annotations` have a Python twin that runs
-(`<target>/<name>.py`, `python <file> [--png out.png]`). `python/tests/test_pictures.py` renders each twin and its C++
-program and compares the two pictures with the tolerance of `tests/auto/reference-image.h`. The `Python twins and
-pictures` job of `.github/workflows/python-wheels.yml` runs that comparison, and the wheel build runs the twins' other
-tests. `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` subclass `QCPItem` or a plottable and
-override `draw()`: their twins wait for Python overrides of C++ virtuals (step 4), and their Python folders stay
-sketches that do not run. `docs/python.md` shows two of the twins.
+Every program has a Python twin that runs (`<target>/<name>.py`, `python <file> [--png out.png]`).
+`python/tests/test_pictures.py` renders each twin and its C++ program and compares the two pictures with the tolerance
+of `tests/auto/reference-image.h`. `peak-fit` and `streaming` make random data, so their pictures differ;
+`python/tests/test_example_programs.py` starts every twin. The `Python twins and pictures` job of
+`.github/workflows/python-wheels.yml` runs the comparison, and the wheel build runs the other tests.
+`docs/python.md` shows two of the twins.
 
 ## Streaming
 

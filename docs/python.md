@@ -33,7 +33,7 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 - PySide's `from __feature__ import snake_case, true_property` is opt-in, as for any PySide6 class. With it,
   `plot.axis_rect().x_axis()` works and `Q_PROPERTY` values read and write as attributes. Without it, the C++ spelling
   is the only one.
-- The legend is hidden until you ask for it: `plot.legend.setVisible(True)`. A plottable shows there under its `name`.
+- The legend is hidden until you ask for it: `plot.legend().setVisible(True)`. A plottable shows there under its `name`.
 - `QCPTheme.light` and `QCPTheme.dark` take the plot in Python: `plot.setTheme(QCPTheme.dark(plot))`.
 - A bound method that creates a part returns it as a Python object that stays valid while its plot lives.
 
@@ -230,6 +230,11 @@ per key); unlike `rect.line`, a 2-D `values` array is refused with `ValueError`.
 raise `ValueError`, and strings, bytes, booleans and non-numbers raise `TypeError`, as for `rect.line`.
 `QCPGraphPlottable1D` is not an instance of `QCPPlottableInterface1D` in Python, and its data-interface methods
 (`dataCount`, `dataMainKey`, ...) are not Python-overridable: Shiboken cannot see a template base.
+
+An item offers its own anchors with `self.createAnchor(name, where)`, where `where` is a function without arguments
+that returns a position. Other items hang on `item.anchor(name)`, or on the value `createAnchor()` returned, and follow
+it. `examples/user-code/callout/callout.py` does this with a box and its tip. An exception in `where` is reported like
+one in `draw()`.
 
 ## Your own geometry, axis titles and ticks
 

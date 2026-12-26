@@ -18,7 +18,7 @@ import pictures
 import shared_x
 
 TWINS = ["shared-x", "symlog", "fill-between", "spectrogram", "inset-zoom", "annotations",
-         "brick-breaker", "asteroids", "lollipop"]
+         "brick-breaker", "asteroids", "lollipop", "callout"]
 
 
 def solid(width: int, height: int, color=(255, 255, 255)) -> QImage:
