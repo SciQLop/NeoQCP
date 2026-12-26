@@ -100,3 +100,67 @@ already.
 
 A first, then B to H, one commit per letter or per row of A. The click signals and the tracer change names: entries in
 `docs/migrating.md`.
+
+## Rulings after the critique (12-26)
+
+**A.** L4: "filled" means what the histogram draws: a step histogram of several columns. L8: a range that crosses zero stays
+linear; a log colour scale with a negative range is in scope too. L9: when x and y have the same length k and there are
+k (k - 1) flat values, two readings fit: a misuse whose message names the 2-D form (Python) and the columns form (C++), no
+silent choice. L20: both polar axes. L21: the icons of candles were drawn without antialiasing and must stay so: no picture
+moves.
+
+**B.** Already done in the code. Only the entry goes.
+
+**C. Tracers.** The question "can you be followed" is asked to the plottable, with two virtual calls of `QCPPlottable`:
+
+```cpp
+//! The columns an item can follow; 0: none.
+[[nodiscard]] virtual int followedColumns() const { return 0; }
+//! The point at \a key of \a column, between two rows with \a interpolating, else that of the nearest row.
+[[nodiscard]] virtual std::optional<QCP::Data> followedPoint(double key, int column, bool interpolating) const;
+```
+
+The graph (and what derives from it), the curve (its key is `t`) and the polar graph answer; a user's class can too. Everything
+else is a misuse whose message names the three. What a graph's tracer does today stays: the values beyond the ends, the key
+that is no number, the dead graph, the dependency on the data, the order of the signals. The position takes the target's
+system; a target on another area moves the clip area there when the item was clipped to its old one. Names: `follow(target,
+component = 0)`, an empty handle detaches; `target()` (`QCPHandle<QCPPlottable>`), `key()`, `setKey()`, `component()`;
+properties `target`, `key`; signals `targetChanged(const QCPHandle<QCPPlottable>&)`, `keyChanged(double)`. The shortcut
+`rect->tracer(target, key, options)` takes the three kinds, and the polar area has the same one. The old names go everywhere.
+
+**D. Items on polar areas.** `QCustomPlot::adopt(item, area, system)` is the only adoption; the axis rect passes its first
+two axes' system, the polar area its own. `clipRect()` stays the bounding rect of the clip area. The disc is clipped the way the
+plottables of the area are (`exactClipRegion()`), on the GPU, in the painter and in exports. `QCP::AxisRatio` is measured in the
+area's rect. Clicks outside the disc miss a clipped item. `text()`, `annotation()`, `arrow()` take `QCP::Position`, where
+`QCP::Data` is (angle, radius). An item moves between areas with `setArea()` of its positions, as today. An item whose polar
+area is deleted behaves as one whose axis rect is.
+
+**E. Clicks.** All eight signals change in one commit. A row is -1 when no row was hit; `component` is -1 then too, and 0 for
+plottables with one column. `struct QCPDataPoint` has `==` and prints. `legendClick(const QCPHandle<QCPLegend>&, const
+QCPHandle<QCPLegendItem>&, QMouseEvent*)`: the item is empty on the frame of the legend. `plottableAt(pos, onlySelectable,
+QCPDataPoint* point = nullptr)`. In Python the handles arrive as the objects themselves (or None), as in every other signal,
+and `QCPDataPoint` is a value class with `row` and `component`. The mouse event still belongs to Qt: a queued slot must not
+read it, and the docs say so.
+
+**F. Axis tags.** `QCPAxis::addTag(double value, const QString& text = {})` gives the handle of a `QCPItemAxisTag`, on any
+`QCPAxis` (a colour scale's axis too; not on polar axes). Without a text it shows the value as the axis's ticker labels it
+(a date on a date axis), or in the `QCP::NumberFormat` of `setNumberFormat()`. The body starts at the axis line with its
+arrow head, covers the tick labels, and is at least as wide as they are across the axis; one text line high plus 2 px on each
+side. It hides when its value is not in the range or cannot be placed on a log axis. It goes with its axis. It is recorded, so a
+pan does not lay out its text again. Item basics as for the text item: pen, brush, font, color and their selected
+twins, `selectTest()` on its outline. Fill it by default with the axis's base pen colour and write in the theme's
+background colour: a tag must be readable without styling.
+
+**G. Intervals.** As written. Selection and drag follow by id already for `setData()`: use the same code. A row that a running
+drag moves and that is removed ends the drag without an `intervalsEdited`.
+
+**H. Grid.** `rowCount()`, `columnCount()` stay the size of the grid; `elementCount()` is their product. An element sits in its
+top left cell; `elementAt(index)` gives it there only and nothing in the other cells it covers, so a walk meets it once.
+`element(row, column)` and `hasElement()` answer for every covered cell. `span(element)` gives a `QCPGridCell`. A free cell for
+`addElement(element)` is one that nothing covers. `insertRow()` and `insertColumn()` inside a span make it one longer; before
+it, they move it. `simplify()` removes only rows and columns that nothing covers. `setFillOrder(order, true)` and
+`setWrap()` place the elements again in their order, each with its span, at the first place it fits. `take()` and `remove()` free
+all its cells. `setRowHeight(int row, std::optional<QCP::PixelLength>)`, `setColumnWidth(...)`, getters `rowHeight(row)`,
+`columnWidth(column)`. A size given by hand wins over the minimum size of the elements, and is part of the layout's own minimum
+and maximum. Spacing between spanned cells belongs to the element. Without spans and sizes, every layout is what it was, to
+the pixel.
