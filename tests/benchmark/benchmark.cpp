@@ -2550,7 +2550,7 @@ void Benchmark::QCPGraph_ZoomCloud1M()
     std::ranges::generate(values, [&] { return value(random); });
     graph->setData(manyKeys(1'000'000), std::move(values));
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());

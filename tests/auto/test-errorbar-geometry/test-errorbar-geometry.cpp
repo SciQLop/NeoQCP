@@ -429,8 +429,7 @@ void TestErrorBarGeometry::theErrorBarsOfGroupedBarsAreHitWhereTheyAre()
     for (int member = 0; member < 2; ++member)
     {
         auto bars = plot.axisRect()->bar(keys, values);
-        bars->setWidthType(QCPBars::wtAbsolute);
-        bars->setWidth(60);
+        bars->setWidth(QCP::PixelLength { 60 });
         group->append(QCPHandle<QCPBars>(bars));
         auto added = plot.add<QCPErrorBars>();
         added->setDataPlottable(QCPHandle<QCPPlottable>(bars));

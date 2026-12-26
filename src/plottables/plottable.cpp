@@ -1402,7 +1402,7 @@ QCPRange QCPPlottable::keysAround(const QPointF& pos) const
 {
     const QCPAxis* axis = keyAxisRaw();
     const double at = axis->orientation() == Qt::Horizontal ? pos.x() : pos.y();
-    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 0.0;
     const double one = axis->pixelToCoord(at - tolerance), other = axis->pixelToCoord(at + tolerance);
     return { qMin(one, other), qMax(one, other) };
 }

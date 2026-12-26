@@ -577,7 +577,7 @@ void TestQCPCurve::aClickFollowsAnEditOfTheRows()
   mPlot->yAxis->setRange(0, 10);
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
   const QPointF far = mCurve->coordsToPixels(9, 9);
-  QVERIFY(mCurve->selectTest(far, false) > mPlot->selectionTolerance());
+  QVERIFY(mCurve->selectTest(far, false) > mPlot->selectionTolerance().px);
 
   mCurve->addData(2, 9, 9);
 

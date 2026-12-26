@@ -4231,7 +4231,7 @@ void TestGraph::aClickFindsTheNearestRowOfADenseLine()
     for (int i = 0; i < rowCount; ++i)
         pixels[i] = graph->dataPixelPosition(i);
     const QRect rect = mPlot->axisRect()->rect();
-    const double tolerance = mPlot->selectionTolerance();
+    const double tolerance = mPlot->selectionTolerance().px;
     int hits = 0;
     for (int click = 0; click < 60; ++click)
     {
@@ -7047,7 +7047,7 @@ void TestGraph::aPanMovesTheLinesItHas()
         QSKIP("no QRhi available in this environment");
     auto* graph = denseGraphDrawn(mPlot);
     graph->setComponentPens({ QPen(Qt::red, 2) });
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::blue, Qt::blue, 4));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::blue, Qt::blue, QCP::PixelLength { 4 }));
     graph->setScatterSkip(9999);
     mPlot->xAxis->setScale(scale);
     mPlot->xAxis->setRange(after); // a zoom prepares the view only, the pan after it the lines beside
@@ -8650,7 +8650,7 @@ QCPGraph* cloudGraph(QCustomPlot* plot, const std::vector<QPointF>& points)
     }
     auto* graph = plot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
     graph->setData(std::move(keys), std::move(values));
     const bool negative = points.front().x() < 0;
     plot->xAxis->setRange(negative ? QCPRange(-100, -1) : QCPRange(1, 100));
