@@ -31,6 +31,7 @@
 #include <datasource/async-pipeline.h>
 #include <datasource/cell-span.h>
 #include <datasource/colormap-data.h>
+#include <datasource/grid-shape.h>
 #include <datasource/keeper.h>
 #include <datasource/soa-datasource-2d.h>
 #include <drawable.h>
@@ -38,6 +39,7 @@
 #include <painting/contour-overlay.h>
 #include <atomic>
 #include <memory>
+#include <ranges>
 #include <span>
 #include <QPen>
 
@@ -102,9 +104,12 @@ public:
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
     void setData(XC&& x, YC&& y, ZC&& z)
     {
+        const auto shape = qcp::algo2d::acceptedGridShape(Q_FUNC_INFO, x, y, z);
+        if (!shape)
+            return;
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::decay_t<XC>, std::decay_t<YC>, std::decay_t<ZC>>>(
-            std::forward<XC>(x), std::forward<YC>(y), std::forward<ZC>(z)));
+            std::forward<XC>(x), std::forward<YC>(y), std::forward<ZC>(z), shape->xEdges, shape->yEdges));
     }
 
     // Non-owning views
@@ -117,19 +122,20 @@ public:
             qcp::reportMisuse(Q_FUNC_INFO, "viewData: sizes must not be negative");
             return;
         }
-        setDataSource(std::make_shared<QCPSoADataSource2D<
-            std::span<const X>, std::span<const Y>, std::span<const Z>>>(
-            std::span<const X>{x, static_cast<std::size_t>(nx)},
-            std::span<const Y>{y, static_cast<std::size_t>(ny)},
-            std::span<const Z>{z, static_cast<std::size_t>(nz)}, std::move(keeper)));
+        viewData(std::span<const X> { x, static_cast<std::size_t>(nx) },
+                 std::span<const Y> { y, static_cast<std::size_t>(ny) },
+                 std::span<const Z> { z, static_cast<std::size_t>(nz) }, std::move(keeper));
     }
     template <typename X, typename Y, typename Z>
     void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z,
                   qcp::Keeper keeper)
     {
+        const auto shape = qcp::algo2d::acceptedGridShape(Q_FUNC_INFO, x, y, z);
+        if (!shape)
+            return;
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::span<const X>, std::span<const Y>, std::span<const Z>>>(
-            x, y, z, std::move(keeper)));
+            x, y, z, shape->xEdges, shape->yEdges, std::move(keeper)));
     }
 
     // Properties

@@ -648,8 +648,8 @@ static QWidget* createItemsTab()
     graph->setPen(QPen(Qt::darkGray, 1));
 
     auto tracer = plot->add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
-    tracer->setGraphKey(3.0);
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setKey(3.0);
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 2));
     tracer->setBrush(Qt::red);

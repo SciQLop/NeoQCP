@@ -17,7 +17,7 @@ struct Columns
 {
     std::vector<double> start, stop;
     std::vector<int> lane, category;
-    std::vector<qint64> ids;
+    std::vector<qint64> ids; // empty, or one per row: the plottable numbers empties
     QStringList labels; // empty, or one per row
 };
 

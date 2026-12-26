@@ -270,7 +270,7 @@ void TestItemSystem::theTracerFollowsItsGraphSystem()
     QVERIFY(graph->system());
 
     auto tracer = mPlot->add<QCPItemTracer>();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     QCOMPARE(tracer->position->system(), graph->system());
     QCOMPARE(tracer->position->area(), static_cast<QCPArea*>(mPlot->axisRect()));
 }
@@ -353,23 +353,59 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     QVERIFY(!samePixel(text->position->pixelPosition(), afterAngle));
 }
 
-void TestItemSystem::aPolarRatioIsAngleAndRadiusFractions()
+void TestItemSystem::aPolarRatioIsMeasuredInTheAreasRect()
 {
     QCPPolarArea* area = polarOnly(mPlot);
     auto item = mPlot->add<QCPItemLine>();
     QCPItemPosition* position = item->positions().first().get();
     position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     position->setType(QCPItemPosition::ptAxisRectRatio);
-    // x is a fraction of the angular span, y a fraction of the radius. The default offset is -90
-    // degrees, so a quarter of 0..360 lands on the 90 degree data angle, i.e. screen +x.
-    position->set(QCP::AxisRatio { 0.25, 0.5 });
-    const QPointF expected(area->center().x() + 0.5 * area->radius(), area->center().y());
+    position->set(QCP::AxisRatio { 0.25, 0.75 });
+    const QRect rect = area->rect();
+    const QPointF expected(rect.left() + 0.25 * rect.width(), rect.top() + 0.75 * rect.height());
     QVERIFY2(samePixel(position->pixelPosition(), expected),
              qPrintable(QStringLiteral("ratio pixel %1,%2, expected %3,%4")
                             .arg(position->pixelPosition().x())
                             .arg(position->pixelPosition().y())
                             .arg(expected.x())
                             .arg(expected.y())));
+}
+
+void TestItemSystem::aPolarAreaTakesItemsAndShortcuts()
+{
+    QCPPolarArea* area = polarOnly(mPlot);
+    QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
+    const QCPHandle<QCPItemText> added = area->add<QCPItemText>();
+    QVERIFY(added);
+    QCOMPARE(added->position->system().get(), system);
+    QCOMPARE(added->position->area().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(added->clipArea().get(), static_cast<QCPArea*>(area));
+
+    const QCPHandle<QCPItemText> text = area->text(QCP::Data { 45.0, 0.5 }, QStringLiteral("label"));
+    QVERIFY(text);
+    QCOMPARE(text->position->system().get(), system);
+    QCOMPARE(text->clipArea().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(text->position->pixelPosition(),
+             area->radialAxis()->coordToPixel(45.0, 0.5));
+
+    const QCPHandle<QCPItemLine> arrow
+        = area->arrow(QCP::Data { 0.0, 0.2 }, QCP::AxisRatio { 0.75, 0.25 },
+                      { .pen = QPen(Qt::blue), .head = QCPLineEnding(QCPLineEnding::esDisc) });
+    QVERIFY(arrow);
+    QCOMPARE(arrow->start->system().get(), system);
+    QCOMPARE(arrow->end->system().get(), system);
+    const QRect rect = area->rect();
+    QVERIFY(samePixel(arrow->end->pixelPosition(),
+                      QPointF(rect.left() + 0.75 * rect.width(),
+                              rect.top() + 0.25 * rect.height())));
+
+    const QCPHandle<QCPItemAnnotation> annotation
+        = area->annotation(QCP::Data { 90.0, 0.8 }, QCP::Data { 270.0, 0.4 },
+                           QStringLiteral("note"));
+    QVERIFY(annotation);
+    QCOMPARE(annotation->position->system().get(), system);
+    QCOMPARE(annotation->target->system().get(), system);
+    QCOMPARE(annotation->clipArea().get(), static_cast<QCPArea*>(area));
 }
 
 void TestItemSystem::aPolarItemClipsToTheDisc()
@@ -406,10 +442,8 @@ void TestItemSystem::anUnclippedPolarItemIsNotClipped()
         position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     // The ellipse runs from the top of the disc to a point at 1.2 radii on the +x ray: the
     // rightmost pixel is ink outside the disc.
-    item->topLeft->setType(QCPItemPosition::ptAxisRectRatio);
-    item->topLeft->set(QCP::AxisRatio { 0.0, 1.0 });
-    item->bottomRight->setType(QCPItemPosition::ptAxisRectRatio);
-    item->bottomRight->set(QCP::AxisRatio { 0.25, 1.2 });
+    item->topLeft->set(QCP::Pixels(area->center() - QPointF(0, area->radius())));
+    item->bottomRight->set(QCP::Pixels(area->center() + QPointF(1.2 * area->radius(), 0)));
     // The clip area is set, but the clip flag is off: the item is not clipped, as on an axis rect.
     item->setClipArea(QCPHandle<QCPArea>(area));
     item->setClipToAxisRect(false);
@@ -422,6 +456,24 @@ void TestItemSystem::anUnclippedPolarItemIsNotClipped()
     const QImage image = mPlot->toPixmap().toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(image.pixelColor(qRound(outside.x()), qRound(outside.y())), QColor(Qt::red));
     QVERIFY2(item->selectTest(outside, false) >= 0, "the ink outside the disc does not hit");
+}
+
+void TestItemSystem::aPolarPositionTakesARatioBeforeTheFirstLayout()
+{
+    QCustomPlot plot;
+    auto area = plot.add<QCPPolarArea>(0, 1);
+    QVERIFY(area->rect().isEmpty()); // or this shows nothing
+    auto item = plot.add<QCPItemLine>();
+    item->start->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
+    item->start->setType(QCPItemPosition::ptAxisRectRatio); // a misuse stops the run
+    item->start->set(QCP::AxisRatio { 0.25, 0.75 });
+    plot.replot();
+
+    const QRect rect = area->rect();
+    QVERIFY(!rect.isEmpty());
+    const QPointF pixel = item->start->pixelPosition();
+    QVERIFY2(qAbs(pixel.x() - (rect.left() + 0.25 * rect.width())) < 1.5, qPrintable(QString::number(pixel.x())));
+    QVERIFY2(qAbs(pixel.y() - (rect.top() + 0.75 * rect.height())) < 1.5, qPrintable(QString::number(pixel.y())));
 }
 
 void TestItemSystem::aPolarItemIsHittable()

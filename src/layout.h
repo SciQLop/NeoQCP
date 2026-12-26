@@ -26,10 +26,13 @@
 #ifndef QCP_LAYOUT_H
 #define QCP_LAYOUT_H
 
+#include <QHash>
 #include <array>
 #include "coords.h"
 #include <memory>
+#include <optional>
 
+#include "coords.h"
 #include "global.h"
 #include "layer.h"
 
@@ -323,8 +326,20 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPLayout)
     friend class QCPLayoutElement;
+    friend class QCPLayoutGrid;
     friend class QCustomPlot; // its own walks read the children raw (K8)
     friend void qcp::detail::removeObject(QCPLayoutElement& element); // releases, then deletes
+};
+
+//! Where a grid holds an element: its top left cell and how far it covers.
+struct QCPGridCell
+{
+    int row = 0;
+    int column = 0;
+    int rowSpan = 1;
+    int columnSpan = 1;
+
+    [[nodiscard]] bool operator==(const QCPGridCell&) const = default;
 };
 
 class QCP_LIB_DECL QCPLayoutGrid : public QCPLayout
@@ -381,6 +396,9 @@ public:
 
     [[nodiscard]] FillOrder fillOrder() const { return mFillOrder; }
 
+    [[nodiscard]] std::optional<QCP::PixelLength> rowHeight(int row) const;
+    [[nodiscard]] std::optional<QCP::PixelLength> columnWidth(int column) const;
+
     // setters:
     void setColumnStretchFactor(int column, double factor);
     void setColumnStretchFactors(const QList<double>& factors);
@@ -390,6 +408,8 @@ public:
     void setRowSpacing(QCP::PixelLength pixels);
     void setWrap(int count);
     void setFillOrder(FillOrder order, bool rearrange = true);
+    void setRowHeight(int row, std::optional<QCP::PixelLength> height);
+    void setColumnWidth(int column, std::optional<QCP::PixelLength> width);
 
     // reimplemented virtual methods:
     virtual void layoutChildren() override;
@@ -403,14 +423,21 @@ public:
 
     // non-virtual methods:
     [[nodiscard]] QCPHandle<QCPLayoutElement> element(int row, int column) const;
+    //! The span of \a element in this grid; a dead handle, an element no longer here or an element
+    //! of another layout is misuse and returns an empty cell.
+    [[nodiscard]] QCPGridCell span(const QCPHandle<QCPLayoutElement>& element) const;
     //! addElement() takes \a element over and returns the handle of what it now holds; an empty
     //! pointer and a refused element are misuse, and a refused element is deleted.
+    QCPHandle<QCPLayoutElement> addElement(QCPGridCell cell,
+                                           std::unique_ptr<QCPLayoutElement> element);
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            std::unique_ptr<QCPLayoutElement> element);
     QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
     //! The handle forms move an element this plot already owns, out of the cell it sits in: a dead
     //! handle, an element this plot does not own, an element that holds this layout and an
     //! occupied cell are misuse, and nothing moves. A null pointer names neither form.
+    QCPHandle<QCPLayoutElement> addElement(QCPGridCell cell,
+                                           const QCPHandle<QCPLayoutElement>& element);
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
@@ -437,6 +464,9 @@ protected:
     QList<QList<QCPLayoutElement*>> mElements;
     QList<double> mColumnStretchFactors;
     QList<double> mRowStretchFactors;
+    QList<std::optional<QCP::PixelLength>> mColumnWidths;
+    QList<std::optional<QCP::PixelLength>> mRowHeights;
+    QHash<QCPLayoutElement*, QCPGridCell> mSpans;
     int mColumnSpacing, mRowSpacing;
     int mWrap;
     FillOrder mFillOrder;
@@ -447,11 +477,17 @@ protected:
 
 private:
     void stretchFactorsMoved(const QList<double>& columns, const QList<double>& rows);
-    //! The next cell the fill order and the wrap give, without an element in it.
-    QPoint nextFreeCell();
+    [[nodiscard]] QCPGridCell cellOf(QCPLayoutElement* element) const;
+    //! The next cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
+    //! \a columnSpan columns, without an element in it.
+    [[nodiscard]] QPoint nextFreeCell(int rowSpan = 1, int columnSpan = 1);
+    //! Whether any element other than \a exceptEl covers a cell of \a cell.
+    [[nodiscard]] bool overlapsOther(const QCPGridCell& cell,
+                                     const QCPLayoutElement* exceptEl) const;
     //! Puts \a element in a cell without asking whether it may move: the move forms have asked.
     //! Returns the element as a handle, built inside its scope, so a slot the growth runs cannot
     //! leave the caller a raw pointer to read.
+    QCPHandle<QCPLayoutElement> placeElement(QCPGridCell cell, QCPLayoutElement* element);
     QCPHandle<QCPLayoutElement> placeElement(int row, int column, QCPLayoutElement* element);
     //! setFillOrder() takes every element out and back: it signals the lists once, at the end.
     bool mRearranging = false;

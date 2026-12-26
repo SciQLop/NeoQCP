@@ -21,6 +21,10 @@ struct Probe : QCPHistogram
     using QCPHistogram::QCPHistogram;
     using QCPHistogram::canProduceContent;
     void paintOn(QCPPainter* painter) { QCPPlottable::draw(painter); }
+    void drawIcon(QCPPainter* painter, const QRectF& rect) const
+    {
+        QCPPlottable::drawLegendIcon(painter, rect);
+    }
     [[nodiscard]] const QCPDrawnCore& core() const { return mCore; }
 };
 
@@ -887,6 +891,40 @@ void TestHistogramPlottable::stepWithSeveralColumnsHasALightFill()
     mPlot->yAxis->setRange(0, 8);
     const QColor inside = exportedPixel(mPlot, 0.5, 2);
     QVERIFY2(isLightRed(inside), qPrintable(inside.name()));
+}
+
+void TestHistogramPlottable::stepLegendIconIsAStepLine()
+{
+    auto* h = mPlot->add<Probe>().get();
+    h->setColumnColors({Qt::red});
+    h->setStyle(QCPHistogram::Style::Step);
+    h->setBinned({0, 1, 2}, {{3, 6}});
+    QImage image(60, 20, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QCPPainter painter(&image);
+        h->drawIcon(&painter, QRectF(0, 0, 60, 20));
+    }
+    const QColor onStep = image.pixelColor(30, 9);
+    QVERIFY2(isRedish(onStep), qPrintable(onStep.name()));
+}
+
+void TestHistogramPlottable::stepLegendIconFillsOnlyBelowTheStep()
+{
+    auto* h = mPlot->add<Probe>().get();
+    h->setColumnColors({Qt::red, Qt::blue});
+    h->setStyle(QCPHistogram::Style::Step);
+    h->setBinned({0, 1, 2}, {{3, 6}, {0, 0}});
+    QImage image(60, 20, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QCPPainter painter(&image);
+        h->drawIcon(&painter, QRectF(0, 0, 60, 20));
+    }
+    const QColor above = image.pixelColor(8, 3);
+    QVERIFY2(above.green() > 240, qPrintable(above.name()));
+    const QColor below = image.pixelColor(8, 15);
+    QVERIFY2(isLightRed(below), qPrintable(below.name()));
 }
 
 void TestHistogramPlottable::barsKeepATranslucentUserColour()

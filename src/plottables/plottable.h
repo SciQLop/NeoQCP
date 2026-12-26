@@ -64,6 +64,19 @@ class FeedChannel;
 //! never reads that plottable: it may be gone already.
 QCP_LIB_DECL void postToPlottable(const QCPDataFeed& feed, std::function<void(QCPPlottable&)> call,
                                   const std::source_location& where);
+
+//! The two rows around a followed key, and how far the key lies between them: 0 on a row.
+struct FollowedRows
+{
+    qsizetype previous = 0;
+    qsizetype next = 0;
+    double fraction = 0.0;
+};
+
+//! The rows of \a data around \a key, and the fraction between them, for a tracer. Behind the
+//! ends, or without \a interpolating, both name the nearest row. None when \a data has no rows.
+[[nodiscard]] QCP_LIB_DECL std::optional<FollowedRows> followedRows(
+    const QCPPlottableInterface1D& data, double key, bool interpolating);
 } // namespace qcp::detail
 
 class QCP_LIB_DECL QCPSelectionDecorator
@@ -85,6 +98,9 @@ public:
     {
         return mUsedScatterProperties;
     }
+
+    //! True once one of the setters was called, even when it was given the default value back.
+    [[nodiscard]] bool isStyled() const { return mStyled; }
 
     // setters:
     void setPen(const QPen& pen);
@@ -109,6 +125,7 @@ protected:
     QCPScatterStyle::ScatterProperties mUsedScatterProperties;
     // non-property members:
     QCPPlottable* mPlottable;
+    bool mStyled = false;
 
     // introduced virtual methods:
     [[nodiscard]] virtual bool registerWithPlottable(QCPPlottable* plottable);
@@ -183,6 +200,14 @@ public:
     //! statistical box).
     [[nodiscard]] virtual int cycleSlots() const { return 1; }
 
+    //! The columns an item can follow; 0: none. A line plottable answers one or more, its rows
+    //! sorted by a key.
+    [[nodiscard]] virtual int followedColumns() const { return 0; }
+    //! The point at \a key of \a column, between two rows with \a interpolating, else that of the
+    //! nearest row. Empty when the plottable cannot give a point at that key.
+    [[nodiscard]] virtual std::optional<QCP::Data> followedPoint(double key, int column,
+                                                                 bool interpolating) const;
+
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
     //! in any other system.
     [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const { return mSystem; }
@@ -244,6 +269,14 @@ public:
     Q_SLOT void setSelectable(QCP::SelectionType selectable);
     Q_SLOT void setSelection(QCPDataSelection selection);
     void setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator);
+
+#ifdef QCP_SHIBOKEN_GENERATOR // what a row plottable names of QCPPlottable1D, its base's alias there (plottable1d.h)
+    struct Rows { struct const_iterator; };
+    template <typename... Arguments>
+    void setData(Arguments&&...);
+    template <typename... Arguments>
+    void addData(Arguments&&...);
+#endif
 
     // introduced virtual methods:
     //! The recording: append what this plottable draws to \a context. Pure: a subclass that
@@ -388,6 +421,8 @@ protected:
     void setSystemRaw(QCPCoordinateSystem* system);
     //! What a family does with the frame, once the base class answered for both ends going away.
     virtual void doSetSystemRaw(QCPCoordinateSystem* system);
+    //! Gives the fresh selection decorator a brush of its own without marking it styled.
+    void setDefaultSelectedBrush(const QBrush& brush);
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
     //! Stops the busy debounce, which would otherwise fire on a retired plottable and ask for a
@@ -492,6 +527,8 @@ protected:
     //! Replays the icon recording. Final, so that a 2.x override fails to compile instead of being
     //! hidden: a plottable draws its icon through drawLegendIcon(QCPDrawContext&).
     virtual void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const final;
+    //! Whether the legend icon is drawn with antialiasing. A candle icon looks better without.
+    [[nodiscard]] virtual bool legendIconAntialiased() const { return true; }
 
     //! What the core reads from this plottable this frame.
     [[nodiscard]] QCPDrawnView view() const;
@@ -725,6 +762,11 @@ public:
     {
         return this->read(QCPScatterStyle(), [&](const QCPSelectionDecorator& d)
                           { return d.getFinalScatterStyle(unselected); });
+    }
+    [[nodiscard]] bool isStyled() const
+    {
+        return this->read(false,
+                          [](const QCPSelectionDecorator& d) { return d.isStyled(); });
     }
 
     QCPSelectionDecoratorOps setPen(const QPen& pen)

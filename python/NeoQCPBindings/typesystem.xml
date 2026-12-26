@@ -61,9 +61,9 @@
          import: the module init has no per-type hook. A type that is not in the module is an ImportError. -->
     <add-function signature="installPartConverters()">
         <inject-code class="target" position="beginning">
-                if (!graphPlottableBaseIsAtZeroOffset()) {
+                if (!rowPlottablesAreTheirBase()) {
                     PyErr_SetString(PyExc_ImportError,
-                                    "QCPPlottable is not at offset zero in QCPPlottable1D&lt;QCPGraphData&gt;");
+                                    "QCPPlottable is not at offset zero in a row plottable");
                     return nullptr;
                 }
                 #define PART(Type) {#Type, &amp;installPartConverter&lt;Type&gt;}
@@ -99,8 +99,15 @@
                         return nullptr;
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
+                installHandleConverter&lt;QCPPlottable&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
                 installHandleConverter&lt;QCPBarsGroup&gt;();
+                // Signal arguments: a handle arrives as its part (or None), and a signal emitted from Python takes the part.
+                installSignalHandleConverter&lt;QCPPlottable&gt;("QCPHandle&lt;QCPPlottable&gt;");
+                installSignalHandleConverter&lt;QCPItem&gt;("QCPHandle&lt;QCPItem&gt;");
+                installSignalHandleConverter&lt;QCPAxis&gt;("QCPHandle&lt;QCPAxis&gt;");
+                installSignalHandleConverter&lt;QCPLegend&gt;("QCPHandle&lt;QCPLegend&gt;");
+                installSignalHandleConverter&lt;QCPLegendItem&gt;("QCPHandle&lt;QCPLegendItem&gt;");
                 // A plot Python owns is not deleted inside its own event (glue.h).
                 Shiboken::ObjectType::setDestructorFunction(Shiboken::SbkType&lt;QCustomPlot&gt;(),
                                                             &amp;deleteOutsideEvents&lt;QCustomPlot&gt;);
@@ -272,6 +279,23 @@
     <rejection class="QCPItemText" field-name="mSelectedPen"/>
     <rejection class="QCPItemText" field-name="mText"/>
     <rejection class="QCPItemText" field-name="mTextAlignment"/>
+    <rejection class="QCPItemAxisTag" field-name="mAxis"/>
+    <rejection class="QCPItemAxisTag" field-name="mBrush"/>
+    <rejection class="QCPItemAxisTag" field-name="mColor"/>
+    <rejection class="QCPItemAxisTag" field-name="mFont"/>
+    <rejection class="QCPItemAxisTag" field-name="mFormat"/>
+    <rejection class="QCPItemAxisTag" field-name="mGlyphs"/>
+    <rejection class="QCPItemAxisTag" field-name="mLinks"/>
+    <rejection class="QCPItemAxisTag" field-name="mPen"/>
+    <rejection class="QCPItemAxisTag" field-name="mRecordedSpan"/>
+    <rejection class="QCPItemAxisTag" field-name="mRecordedVisible"/>
+    <rejection class="QCPItemAxisTag" field-name="mRemoved"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedColor"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedFont"/>
+    <rejection class="QCPItemAxisTag" field-name="mSelectedPen"/>
+    <rejection class="QCPItemAxisTag" field-name="mText"/>
+    <rejection class="QCPItemAxisTag" field-name="mValue"/>
     <rejection class="QCPLayer" field-name="mChildren"/>
     <rejection class="QCPSelectionRect" field-name="mRect"/>
     <rejection class="QCPSelectionRect" field-name="mPen"/>
@@ -345,11 +369,14 @@
     <rejection class="QCPLayoutElement" field-name="mSizeConstraintRect"/>
     <rejection class="QCPLayoutGrid" field-name="mColumnSpacing"/>
     <rejection class="QCPLayoutGrid" field-name="mColumnStretchFactors"/>
+    <rejection class="QCPLayoutGrid" field-name="mColumnWidths"/>
     <rejection class="QCPLayoutGrid" field-name="mElements"/>
     <rejection class="QCPLayoutGrid" field-name="mFillOrder"/>
+    <rejection class="QCPLayoutGrid" field-name="mRowHeights"/>
     <rejection class="QCPLayoutGrid" field-name="mRowSpacing"/>
     <rejection class="QCPLayoutGrid" field-name="mRowStretchFactors"/>
     <rejection class="QCPLayoutGrid" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayoutGrid" field-name="mSpans"/>
     <rejection class="QCPLayoutGrid" field-name="mWrap"/>
     <rejection class="QCPLayoutInset" field-name="mElements"/>
     <rejection class="QCPLayoutInset" field-name="mInsetAlignment"/>
@@ -427,6 +454,10 @@
     <rejection class="QCPLineEnding" field-name="mWidth"/>
     <rejection class="QCPLine" field-name="mScatterSkip"/>
     <rejection class="QCPPlottable" function-name="dependentLayersRaw"/>
+    <rejection class="QCPPlottable" function-name="followedPoint"/>
+    <rejection class="QCPGraph" function-name="followedPoint"/>
+    <rejection class="QCPCurve" function-name="followedPoint"/>
+    <rejection class="QCPPolarGraph" function-name="followedPoint"/>
     <rejection class="QCPPlottable" function-name="keyAxisRaw"/>
     <rejection class="QCPPlottable" field-name="mAntialiasedFill"/>
     <rejection class="QCPPlottable" field-name="mAntialiasedScatters"/>
@@ -452,6 +483,7 @@
     <rejection class="QCPSelectionDecorator" field-name="mPlottable"/>
     <rejection class="QCPSelectionDecorator" field-name="mScatterStyle"/>
     <rejection class="QCPSelectionDecorator" field-name="mUsedScatterProperties"/>
+    <rejection class="QCPSelectionDecorator" field-name="mStyled"/>
     <rejection class="QCPScatterStyle" field-name="mBrush"/>
     <rejection class="QCPScatterStyle" field-name="mCustomPath"/>
     <rejection class="QCPScatterStyle" field-name="mPen"/>
@@ -585,6 +617,7 @@
     <rejection class="QCPBarsGroup" field-name="mRevision"/>
     <rejection class="QCPBarsGroup" field-name="mSpacing"/>
     <rejection class="QCPBarsGroup" field-name="mSpacingKind"/>
+    <rejection class="QCPErrorBars" field-name="mDataPlottable"/>
     <rejection class="QCPErrorBars" field-name="mErrorType"/>
     <rejection class="QCPErrorBars" field-name="mSymbolGap"/>
     <rejection class="QCPErrorBars" field-name="mWhiskerWidth"/>
@@ -624,8 +657,9 @@
     <rejection class="QCPItemStraightLine" field-name="mSelectedPen"/>
     <rejection class="QCPItemTracer" field-name="mBrush"/>
     <rejection class="QCPItemTracer" field-name="mComponent"/>
-    <rejection class="QCPItemTracer" field-name="mFollowsGraph"/>
-    <rejection class="QCPItemTracer" field-name="mGraphKey"/>
+    <rejection class="QCPItemTracer" field-name="mFollowsTarget"/>
+    <rejection class="QCPItemTracer" field-name="mTarget"/>
+    <rejection class="QCPItemTracer" field-name="mKey"/>
     <rejection class="QCPItemTracer" field-name="mInterpolating"/>
     <rejection class="QCPItemTracer" field-name="mPen"/>
     <rejection class="QCPItemTracer" field-name="mSelectedBrush"/>
@@ -864,6 +898,23 @@
 
     <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
     <value-type name="QCPRange"/>
+
+    <!-- QCPDataPoint: the row and component a click hit. Public fields; a missed hit has -1, -1. -->
+    <value-type name="QCPDataPoint" default-constructor="QCPDataPoint()">
+        <add-function signature="QCPDataPoint()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPDataPoint;</inject-code>
+        </add-function>
+    </value-type>
+
+    <!-- QCPGridCell: where a grid holds an element and how far it covers. Public fields. -->
+    <value-type name="QCPGridCell" default-constructor="QCPGridCell()">
+        <add-function signature="QCPGridCell()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPGridCell;</inject-code>
+        </add-function>
+        <add-function signature="QCPGridCell(int@row@, int@column@, int@rowSpan@ = 1, int@columnSpan@ = 1)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPGridCell{%1, %2, %3, %4};</inject-code>
+        </add-function>
+    </value-type>
 
     <!-- QCPIntervalEdit and QCPLaneBand: plain records with public fields. The first is what QCPIntervals.intervalsEdited
          delivers (a list of them), the second what QCPLaneLayout.laneBand returns. -->
@@ -1486,7 +1537,7 @@
     <!-- QCPHandle&lt;T>: non-owning handle, the QObject parent owns the pointee. Explicit
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
-        instantiations="QCPAxis,QCPLayer,QCPBarsGroup"/>
+        instantiations="QCPAxis,QCPPlottable,QCPItem,QCPLegend,QCPLegendItem,QCPLayer,QCPBarsGroup"/>
     <!-- A part handle returned by value: the conversion hands Python the part itself. -->
     <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject" target-lang-name="NeoQCPBindings.QCPAxis">
         <conversion-rule>
@@ -1760,6 +1811,49 @@
         <add-function signature="element(int@row@, int@column@)const" return-type="QCPLayoutElement*">
             <inject-code class="target" position="beginning">
                 %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(%CPPSELF->element(%1, %2).get());
+            </inject-code>
+        </add-function>
+        <modify-function signature="span(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)const" remove="all"/>
+        <add-function signature="span(QCPLayoutElement*@element@)const" return-type="QCPGridCell">
+            <inject-code class="target" position="beginning">
+                const QCPGridCell span = %CPPSELF->span(QCPHandle&lt;QCPLayoutElement&gt;(%1));
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGridCell](span);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rowHeight(int)const" remove="all"/>
+        <add-function signature="rowHeight(int@row@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = optionalPixelLengthToPython(%CPPSELF->rowHeight(%1));
+            </inject-code>
+        </add-function>
+        <modify-function signature="columnWidth(int)const" remove="all"/>
+        <add-function signature="columnWidth(int@column@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = optionalPixelLengthToPython(%CPPSELF->columnWidth(%1));
+            </inject-code>
+        </add-function>
+        <modify-function signature="setRowHeight(int,std::optional&lt;QCP::PixelLength&gt;)" remove="all"/>
+        <add-function signature="setRowHeight(int@row@, PyObject*@height@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QCP::PixelLength&gt; height;
+                if (pixelLengthFromPython(%2, height))
+                    %CPPSELF->setRowHeight(%1, height);
+            </inject-code>
+        </add-function>
+        <modify-function signature="setColumnWidth(int,std::optional&lt;QCP::PixelLength&gt;)" remove="all"/>
+        <add-function signature="setColumnWidth(int@column@, PyObject*@width@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QCP::PixelLength&gt; width;
+                if (pixelLengthFromPython(%2, width))
+                    %CPPSELF->setColumnWidth(%1, width);
+            </inject-code>
+        </add-function>
+        <add-function signature="addElement(QCPGridCell@cell@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutElement* placed = isPythonMade(%2, %PYARG_2)
+                    ? %CPPSELF->addElement(%1, adoptPythonElement(%2, %PYARG_2)).get()
+                    : %CPPSELF->addElement(%1, QCPHandle&lt;QCPLayoutElement&gt;(%2)).get();
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
             </inject-code>
         </add-function>
         <add-function signature="addElement(int@row@, int@column@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
@@ -2269,6 +2363,17 @@
     </object-type>
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
+    <!-- The axis tag: QCPAxis.addTag() hands out the item the plot owns. -->
+    <object-type name="QCPItemAxisTag" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemAxisTag()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="axis()const" remove="all"/>
+        <modify-function signature="targetAxis()const" remove="all"/>
+        <add-function signature="axis()const" return-type="QCPAxis*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxis&gt;(%CPPSELF->axis().get());</inject-code>
+        </add-function>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+    </object-type>
     <object-type name="QCPItemText" parent-management="yes">
         <modify-function signature="QCPItemText()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -2380,8 +2485,8 @@
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
     </object-type>
     <!-- QCPGraphPlottable1D is the Python name of QCPPlottable1D<QCPGraphData> (glue-plottables.h):
-         the datum is a key/value pair. Shiboken cannot resolve the dependent template base, so the
-         header presents QCPPlottable to the generator and the template's 1D interface is forwarded
+         the datum is a key/value pair. Shiboken cannot resolve the dependent template base, so
+         plottable1d.h presents QCPPlottable to the generator and the template's 1D interface is forwarded
          below (the C++ calls stay in the template; nothing is re-implemented here).
 
          QCPGraphPlottable1D() is empty. QCPGraphPlottable1D(keys, values) takes numeric sequences or
@@ -2533,14 +2638,14 @@
         <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
-        <!-- plottableAt/itemAt return (part or None, data index): the non-template overloads take a local
-             data-index out-argument through glue.h's converters. -->
-        <modify-function signature="plottableAt(const QPointF&amp;,bool,qsizetype*)const" remove="all"/>
+        <!-- plottableAt/itemAt return (part or None, QCPDataPoint): the non-template overloads take a local
+             data point out-argument through glue.h's converters. -->
+        <modify-function signature="plottableAt(const QPointF&amp;,bool,QCPDataPoint*)const" remove="all"/>
         <add-function signature="plottableAt(QPointF@pos@, bool@onlySelectable@ = false)" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                qsizetype dataIndex = -1;
-                const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;dataIndex).get();
-                %PYARG_0 = hitPartAndIndexToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), dataIndex);
+                QCPDataPoint point;
+                const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;point).get();
+                %PYARG_0 = hitPartAndPointToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), point);
             </inject-code>
         </add-function>
         <modify-function signature="itemAt(const QPointF&amp;,bool)const" remove="all"/>
@@ -3003,9 +3108,8 @@
                 %PYARG_0 = createdPartToPython(graph, self);
             </inject-code>
         </add-function>
-        <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect:
-             the generic return heuristic makes the inset a Python child of this rect, and an owner link back to
-             this rect would then close a cycle that gc tears down with a crash. -->
+        <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect,
+             whose wrapper may be a temporary. -->
         <add-function signature="addInset(QCP::AxisRatio@topLeft@, QCP::AxisRatio@bottomRight@)" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
                 QCPAxisRect* result = %CPPSELF->addInset(%1, %2).get();
@@ -3259,8 +3363,8 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPFinancial_IDX]), candles, self);
             </inject-code>
         </add-function>
-        <!-- The tracer sits on graph at key. -->
-        <add-function signature="tracer(QCPGraph*@graph@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
+        <!-- The tracer sits on a graph, a curve or a polar graph at key. -->
+        <add-function signature="tracer(QCPPlottable*@target@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
@@ -3273,7 +3377,7 @@
                 if (!brushArgument(%6, brush))
                     return nullptr;
                 options.brush = brush.value_or(QBrush());
-                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPGraph>(%1), %2, options).get();
+                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
@@ -3379,7 +3483,6 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <enum-type name="ErrorType" python-type="IntEnum"/>
@@ -3450,21 +3553,7 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
-             QCPPlottable members are named here. -->
-        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
-            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
-        </add-function>
-        <add-function signature="drawnDataRange()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="drawnDataRange_target"/>
-            </inject-code>
-        </add-function>
-        <add-function signature="selectTest(const QPointF&amp;,bool)" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="selectTest_target"/>
-            </inject-code>
-        </add-function>
+        <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3577,50 +3666,9 @@
                 <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
-        <!-- The axis setters of QCPPlottable are not visible through the 1-D template base: they are named here. -->
-        <add-function signature="setKeyAxis(QCPAxis*@axis@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setKeyAxis(QCPHandle&lt;QCPAxis&gt;(%1));</inject-code>
-        </add-function>
-        <add-function signature="setValueAxis(QCPAxis*@axis@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setValueAxis(QCPHandle&lt;QCPAxis&gt;(%1));</inject-code>
-        </add-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
-        <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
-        <add-function signature="pen()const" return-type="QPen">
-            <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
-        </add-function>
-        <add-function signature="brush()const" return-type="QBrush">
-            <inject-code class="target" position="beginning">const QBrush brush = %CPPSELF->brush(); %PYARG_0 = %CONVERTTOPYTHON[QBrush](brush);</inject-code>
-        </add-function>
-        <add-function signature="setPen(PyObject@pen@)" return-type="void">
-            <inject-code class="target" position="beginning">
-                std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%1, pen))
-                    return nullptr;
-                if (pen)
-                    %CPPSELF->setPen(*pen);
-            </inject-code>
-        </add-function>
-        <add-function signature="setBrush(PyObject@brush@)" return-type="void">
-            <inject-code class="target" position="beginning">
-                std::optional&lt;QBrush&gt; brush;
-                if (!brushArgument(%1, brush))
-                    return nullptr;
-                if (brush)
-                    %CPPSELF->setBrush(*brush);
-            </inject-code>
-        </add-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
-             QCPPlottable members are named here. -->
-        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
-            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
-        </add-function>
-        <add-function signature="drawnDataRange()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="drawnDataRange_target"/>
-            </inject-code>
-        </add-function>
+        <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3692,16 +3740,7 @@
                 <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
-             QCPPlottable members are named here. -->
-        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
-            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
-        </add-function>
-        <add-function signature="drawnDataRange()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="drawnDataRange_target"/>
-            </inject-code>
-        </add-function>
+        <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3791,23 +3830,13 @@
                 <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
-             QCPPlottable members are named here. -->
-        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
-            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
-        </add-function>
-        <add-function signature="drawnDataRange()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="drawnDataRange_target"/>
-            </inject-code>
-        </add-function>
+        <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
         <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
@@ -3864,6 +3893,10 @@
     <object-type name="QCPItemTracer" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPItemTracer()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="target()const" remove="all"/>
+        <add-function signature="target()const" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->target().get());</inject-code>
+        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <enum-type name="TracerStyle" python-type="IntEnum"/>
     </object-type>
@@ -3991,6 +4024,56 @@
         <add-function signature="grid()const" return-type="QCPPolarGrid*">
             <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->grid().get(), self);</inject-code>
         </add-function>
+
+        <!-- Items joined to the disc: their positions take QCP.Data as (angle, radius) or QCP.AxisRatio as a fraction of the area's rect. -->
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="text(PyObject@at@, QString@text@, QCPTextStyle@style@ = QCPTextStyle())" return-type="QCPItemText*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; at) { return %CPPSELF->text(at, %2, %3).get(); }, %1);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), *item, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
+        <modify-function signature="annotation(QCP::Position,QCP::Position,const QString&amp;,const QCPAnnotationOptions&amp;)" remove="all"/>
+        <add-function signature="annotation(PyObject@target@, PyObject@at@, QString@text@ = QString(), QCPConnector@connector@ = QCPConnector(), PyObject@pen@ = nullptr, QCPLineEnding@head@ = QCPLineEnding(), double@shrink@ = 0, QCPTextStyle@textStyle@ = QCPTextStyle())" return-type="QCPItemAnnotation*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -> QCPItemAnnotation* {
+                    QCPAnnotationOptions options;
+                    options.connector = %4;
+                    std::optional&lt;QPen&gt; pen;
+                    if (!penArgument(%5, pen))
+                        return nullptr;
+                    if (pen)
+                        options.pen = *pen;
+                    options.head = %6;
+                    options.shrink = QCP::PixelLength{%7};
+                    options.textStyle = %8;
+                    return %CPPSELF->annotation(target, at, %3, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), *item, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
+        <modify-function signature="arrow(QCP::Position,QCP::Position,const QCPArrowOptions&amp;)" remove="all"/>
+        <add-function signature="arrow(PyObject@from@, PyObject@to@, PyObject@pen@ = nullptr, QCPLineEnding::EndingStyle@head@ = QCPLineEnding::esSpikeArrow)" return-type="QCPItemLine*">
+            <inject-code class="target" position="beginning">
+                const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -> QCPItemLine* {
+                    QCPArrowOptions options;
+                    std::optional&lt;QPen&gt; pen;
+                    if (!penArgument(%3, pen))
+                        return nullptr;
+                    options.pen = pen.value_or(QPen());
+                    options.head = QCPLineEnding(%4);
+                    return %CPPSELF->arrow(from, to, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), *item, self);
+            </inject-code>
+        </add-function>
+
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">
@@ -4000,6 +4083,23 @@
                     return nullptr;
                 QCPPolarGraph* graph = %CPPSELF->add&lt;QCPPolarGraph&gt;(*keys, *values).get();
                 %PYARG_0 = createdPartToPython(graph, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="tracer(QCPPlottable*@target@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
+            <inject-code class="target" position="beginning">
+                QCPTracerOptions options;
+                options.style = %3;
+                options.size = QCP::PixelLength{%4};
+                std::optional&lt;QPen&gt; pen;
+                if (!penArgument(%5, pen))
+                    return nullptr;
+                options.pen = pen.value_or(QPen());
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%6, brush))
+                    return nullptr;
+                options.brush = brush.value_or(QBrush());
+                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
     </object-type>
@@ -4033,41 +4133,7 @@
         </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
-             QCPPlottable members are named here. -->
-        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
-            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
-        </add-function>
-        <add-function signature="drawnDataRange()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning">
-                <insert-template name="drawnDataRange_target"/>
-            </inject-code>
-        </add-function>
-        <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
-        <add-function signature="pen()const" return-type="QPen">
-            <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
-        </add-function>
-        <add-function signature="brush()const" return-type="QBrush">
-            <inject-code class="target" position="beginning">const QBrush brush = %CPPSELF->brush(); %PYARG_0 = %CONVERTTOPYTHON[QBrush](brush);</inject-code>
-        </add-function>
-        <add-function signature="setPen(PyObject@pen@)" return-type="void">
-            <inject-code class="target" position="beginning">
-                std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%1, pen))
-                    return nullptr;
-                if (pen)
-                    %CPPSELF->setPen(*pen);
-            </inject-code>
-        </add-function>
-        <add-function signature="setBrush(PyObject@brush@)" return-type="void">
-            <inject-code class="target" position="beginning">
-                std::optional&lt;QBrush&gt; brush;
-                if (!brushArgument(%1, brush))
-                    return nullptr;
-                if (brush)
-                    %CPPSELF->setBrush(*brush);
-            </inject-code>
-        </add-function>
+        <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -4287,6 +4353,16 @@
         <modify-function signature="rowNames()const" remove="all"/>
         <modify-function signature="hitTest(const QPointF&amp;)const" remove="all"/>
         <modify-function signature="cursorAt(const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="pixelOf(double,int)const" remove="all"/>
+        <add-function signature="pixelOf(double@key@, int@lane@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto pixel = %CPPSELF-&gt;pixelOf(%1, %2);
+                if (pixel)
+                    %PYARG_0 = %CONVERTTOPYTHON[QPointF](*pixel);
+                else
+                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+            </inject-code>
+        </add-function>
         <modify-function signature="setSnapTimes(std::vector&lt;double&gt;)" remove="all"/>
         <modify-function signature="snapTimes()const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -4299,6 +4375,15 @@
                 if (!columns)
                     return nullptr;
                 %CPPSELF->setData(std::move(*columns));
+            </inject-code>
+        </add-function>
+        <modify-function signature="addData(qcp::intervals::Columns)" remove="all"/>
+        <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->addData(std::move(*columns));
             </inject-code>
         </add-function>
         <add-function signature="laneLayout()const" return-type="QCPLaneLayout*">
@@ -4506,6 +4591,16 @@
             <inject-code class="target" position="beginning">
                 QCPGrid* result = %CPPSELF->grid().get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGrid_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- addTag returns the item the plot owns, not the handle. -->
+        <modify-function signature="addTag(double,const QString&amp;)" remove="all"/>
+        <add-function signature="addTag(double@value@, QString@text@ = QString())" return-type="QCPItemAxisTag*">
+            <inject-code class="target" position="beginning">
+                QCPItemAxisTag* tag = %CPPSELF->addTag(%1, %2).get();
+                if (!tag)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAxisTag_IDX]), tag, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
     </object-type>
@@ -4837,6 +4932,15 @@
                 if (!columns)
                     return nullptr;
                 %CPPSELF->setData(std::move(*columns));
+            </inject-code>
+        </add-function>
+        <modify-function signature="addData(qcp::intervals::Columns)const" remove="all"/>
+        <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->addData(std::move(*columns));
             </inject-code>
         </add-function>
     </value-type>

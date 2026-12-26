@@ -730,6 +730,40 @@ def test_the_selection_decorator_handle_changes_pen_and_brush(qapp):
     assert line.selectionDecorator().brush().color() == QColor("blue")
 
 
+def test_a_decorator_remembers_it_was_styled_and_copies_the_flag(qapp):
+    from PySide6.QtGui import QPen
+
+    decorator = NeoQCP.QCPSelectionDecorator()
+    assert decorator.isStyled() is False
+    decorator.setPen(QPen(QColor("red")))
+    assert decorator.isStyled() is True
+    copy = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(decorator)
+    assert copy.isStyled() is True
+    fresh = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(fresh)
+    assert copy.isStyled() is False
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    assert bracket.isStyled() is False
+    bracket.setBracketWidth(8)
+    assert bracket.isStyled() is True
+
+
+def test_fresh_decorators_stay_unstyled(qapp):
+    from PySide6.QtGui import QColor
+
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    plottables = (rect.line([0.0, 1.0], [0.0, 1.0]),
+                  rect.curve([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+                  rect.bar([0.0, 1.0], [1.0, 2.0]),
+                  rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+    assert plottables[2].selectionDecorator().brush().color() == QColor(160, 160, 255)
+    plot.setTheme(NeoQCP.QCPTheme.dark(plot))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+
+
 # Label renderers: an axis names the typesetter of its label; None draws plain text.
 
 
@@ -1007,7 +1041,7 @@ CASES = [("plot", "theme", "theme"), ("plot", "theme", None), ("plot", "currentL
          ("x", "labelRenderer", None), ("line", "colorScale", "cscale"), ("cmap", "colorScale", None),
          ("line", "keyAxis", "y"), ("line", "valueAxis", "x"), ("line", "layer", "layer"),
          ("item", "clipAxisRect", "rect2"), ("item", "clipAxisRect", None), ("zoom", "inset", "rect2"),
-         ("tracer", "graph", None)]
+         ("tracer", "target", None)]
 for owner, name, value in CASES:
     z = fresh()
     assert z[owner].setProperty(name, z[value] if value else None) in (True, False)

@@ -33,6 +33,7 @@
 #include "../Profiling.hpp"
 #include "../core.h"
 #include "../items/item.h"
+#include "../items/item-axis-tag.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/grid-rhi-layer.h"
 #include "../misuse.h"
@@ -855,6 +856,35 @@ QCP::PixelLength QCPAxis::labelPadding() const
 QCP::PixelLength QCPAxis::offset() const
 {
     return QCP::PixelLength { double(mAxisPainter->offset) };
+}
+
+/*!
+  Makes an arrow-shaped label on this axis at \a value, in the axis' own units. An empty \a text
+  shows the value as the axis labels it: through its ticker (a date on a date axis), or in its
+  number format. The plot owns the item, it is clipped to the axis rect and follows this axis; it
+  hides while \a value is outside the range or cannot be placed on a logarithmic axis.
+
+  \see QCPItemAxisTag
+*/
+QCPHandle<QCPItemAxisTag> QCPAxis::addTag(double value, const QString& text)
+{
+    using Handle = QCPHandle<QCPItemAxisTag>;
+    if (!mParentPlot || qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
+        return Handle { };
+    QCPAxisRect* const rect = axisRectRaw();
+    if (!rect || qcp::detail::goingAway(rect))
+        return Handle { };
+    auto item = std::make_unique<QCPItemAxisTag>();
+    QCPItemAxisTag* const tag = item.get();
+    tag->mValue = value;
+    tag->mText = text;
+    tag->bindToAxis(this, rect);
+    if (!mParentPlot->adopt(tag, rect, nullptr))
+        return Handle { };
+    // It sits over the tick labels, outside the data rect: clip to the plot viewport instead.
+    tag->setClipToAxisRect(false);
+    item.release();
+    return Handle(tag);
 }
 
 /* No documentation as it is a property getter */
@@ -2322,10 +2352,25 @@ int QCPAxis::calculateMargin()
   \ref draw call it, so the margin is measured for the text that gets drawn, even before the
   first draw.
 */
-void QCPAxis::applyTickLabelFormat()
+void QCPAxis::applyTickLabelFormat() const
 {
     mAxisPainter->substituteExponent = mNumberBeautifulPowers;
     mAxisPainter->abbreviateDecimalPowers = !mScale.isLinear();
+}
+
+/*! \internal
+
+  How far the tick labels reach away from the axis, as the margin counts them: 0 without outside labels.
+*/
+int QCPAxis::tickLabelExtent() const
+{
+    if (!mTicks || !mTickLabels || tickLabelSide() != lsOutside)
+        return 0;
+    mAxisPainter->type = mAxisType;
+    mAxisPainter->tickLabelFont = mTickLabelFont;
+    applyTickLabelFormat();
+    const QSize largest = mAxisPainter->largestTickLabel(mTickVectorLabels);
+    return orientation() == Qt::Vertical ? largest.width() : largest.height();
 }
 
 /* inherits documentation from base class */
@@ -2693,13 +2738,6 @@ int QCPAxisPainterPrivate::size()
 {
     int result = 0;
 
-    QByteArray newHash = generateLabelParameterHash();
-    if (newHash != mLabelParameterHash)
-    {
-        mLabelCache.clear();
-        mLabelParameterHash = newHash;
-    }
-
     // get length of tick marks pointing outwards:
     if (!tickPositions.isEmpty())
         result += qMax(0, qMax(tickLengthOut, subTickLengthOut));
@@ -2707,11 +2745,9 @@ int QCPAxisPainterPrivate::size()
     // calculate size of tick labels:
     if (tickLabelSide == QCPAxis::lsOutside)
     {
-        QSize tickLabelsSize(0, 0);
         if (!tickLabels.isEmpty())
         {
-            for (const QString& tickLabel : tickLabels)
-                getMaxTickLabelSize(tickLabelFont, tickLabel, &tickLabelsSize);
+            const QSize tickLabelsSize = largestTickLabel(tickLabels);
             result += QCPAxis::orientation(type) == Qt::Horizontal ? tickLabelsSize.height()
                                                                    : tickLabelsSize.width();
             result += tickLabelPadding;
@@ -2726,6 +2762,19 @@ int QCPAxisPainterPrivate::size()
     }
 
     return result;
+}
+
+/*! \internal
+
+  The box that holds any of \a labels, as they are drawn.
+*/
+QSize QCPAxisPainterPrivate::largestTickLabel(const QVector<QString>& labels)
+{
+    invalidateLabelCacheIfStale();
+    QSize largest(0, 0);
+    for (const QString& label : labels)
+        getMaxTickLabelSize(tickLabelFont, label, &largest);
+    return largest;
 }
 
 /*! \internal
@@ -3049,30 +3098,10 @@ QCPAxisPainterPrivate::getTickLabelData(const QFont& font, const QString& text)
 {
     TickLabelData result;
 
-    // determine whether beautiful decimal powers should be used
-    bool useBeautifulPowers = false;
-    int ePos = -1; // first index of exponent part, text before that will be basePart, text until
-                   // eLast will be expPart
-    int eLast = -1; // last index of exponent part, rest of text after this will be suffixPart
-    if (substituteExponent)
-    {
-        // QLocale::exponential() is "E" for most locales, while QLocale::toString(x, 'e') writes
-        // a lowercase "e": the case must not decide whether powers are beautified.
-        ePos = text.indexOf(QString(mParentPlot->locale().exponential()), 0, Qt::CaseInsensitive);
-        if (ePos > 0 && text.at(ePos - 1).isDigit())
-        {
-            eLast = ePos;
-            while (eLast + 1 < text.size()
-                   && (text.at(eLast + 1) == QLatin1Char('+')
-                       || text.at(eLast + 1) == QLatin1Char('-') || text.at(eLast + 1).isDigit()))
-                ++eLast;
-            if (eLast > ePos) // only if also to right of 'e' is a digit/+/- interpret it as
-                              // beautifiable power
-                useBeautifulPowers = true;
-        }
-    }
-
     // calculate text bounding rects and do string preparation for beautiful decimal powers:
+    const qcp::NumberLabelParts parts = qcp::splitNumberLabel(
+        text, mParentPlot->locale().exponential(), substituteExponent, abbreviateDecimalPowers,
+        numberMultiplyCross);
     result.baseFont = font;
     if (result.baseFont.pointSizeF() > 0) // might return -1 if specified with setPixelSize, in that
                                           // case we can't do correction in next line
@@ -3080,28 +3109,11 @@ QCPAxisPainterPrivate::getTickLabelData(const QFont& font, const QString& text)
             result.baseFont.pointSizeF()
             + 0.05); // QFontMetrics.boundingRect has a bug for exact point sizes that make the
                      // results oscillate due to internal rounding
-    if (useBeautifulPowers)
+    result.basePart = parts.basePart;
+    result.expPart = parts.expPart;
+    result.suffixPart = parts.suffixPart;
+    if (parts.beautified)
     {
-        // split text into parts of number/symbol that will be drawn normally and part that will be
-        // drawn as exponent:
-        result.basePart = text.left(ePos);
-        result.suffixPart = text.mid(eLast + 1); // also drawn normally but after exponent
-        // in log scaling, we want to turn "1*10^n" into "10^n", else add multiplication sign and
-        // decimal base:
-        if (abbreviateDecimalPowers && result.basePart == QLatin1String("1"))
-            result.basePart = QLatin1String("10");
-        else
-            result.basePart += (numberMultiplyCross ? QString(QChar(215)) : QString(QChar(183)))
-                + QLatin1String("10");
-        result.expPart = text.mid(ePos + 1, eLast - ePos);
-        // clip "+" and leading zeros off expPart:
-        while (
-            result.expPart.length() > 2
-            && result.expPart.at(1)
-                == QLatin1Char('0')) // length > 2 so we leave one zero when numberFormatChar is 'e'
-            result.expPart.remove(1, 1);
-        if (!result.expPart.isEmpty() && result.expPart.at(0) == QLatin1Char('+'))
-            result.expPart.remove(0, 1);
         // prepare smaller font for exponent:
         result.expFont = font;
         if (result.expFont.pointSize() > 0)
@@ -3124,7 +3136,6 @@ QCPAxisPainterPrivate::getTickLabelData(const QFont& font, const QString& text)
     }
     else // useBeautifulPowers == false
     {
-        result.basePart = text;
         result.totalBounds
             = fontMetricsFor(result.baseFont)
                   .boundingRect(0, 0, 0, 0, Qt::TextDontClip | Qt::AlignHCenter, result.basePart);

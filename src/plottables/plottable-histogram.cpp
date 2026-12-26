@@ -613,8 +613,24 @@ void QCPHistogram::drawLegendIcon(QCPDrawContext& icon) const
     for (int c = 0; c < columns; ++c)
     {
         const ColumnLook look = columnLook(c);
-        icon.rect(QCP::AxisRatio { double(c) / columns, 0.0 },
-                  QCP::AxisRatio { double(c + 1) / columns, 1.0 }, look.outline, look.fill);
+        const double left = double(c) / columns;
+        const double right = double(c + 1) / columns;
+        if (mStyle == Style::Bars)
+        {
+            icon.rect(QCP::AxisRatio { left, 0.0 }, QCP::AxisRatio { right, 1.0 }, look.outline,
+                      look.fill);
+            continue;
+        }
+        const double middle = (left + right) / 2.0;
+        const std::vector<QCP::Position> steps { QCP::AxisRatio { left, 1.0 },
+                                                 QCP::AxisRatio { left, 0.55 },
+                                                 QCP::AxisRatio { middle, 0.55 },
+                                                 QCP::AxisRatio { middle, 0.3 },
+                                                 QCP::AxisRatio { right, 0.3 },
+                                                 QCP::AxisRatio { right, 1.0 } };
+        if (look.fill.alpha() > 0)
+            icon.polygon(steps, QPen(Qt::NoPen), look.fill);
+        icon.polyline(steps, look.outline);
     }
 }
 

@@ -217,6 +217,12 @@ QCPCurve::QCPCurve()
 
 QCPCurve::~QCPCurve() { }
 
+QString QCPCurve::componentDefaultName(int index) const
+{
+    Q_UNUSED(index);
+    return QStringLiteral("curve");
+}
+
 QCPCurveFeed QCPCurve::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
@@ -362,6 +368,26 @@ double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
     }
     else
         return -1;
+}
+
+std::optional<QCP::Data> QCPCurve::followedPoint(double key, int column, bool interpolating) const
+{
+    if (column != 0)
+        return std::nullopt;
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPCurve*>(this)->interface1D().get();
+    if (!data)
+        return std::nullopt;
+    const std::optional<qcp::detail::FollowedRows> rows
+        = qcp::detail::followedRows(*data, key, interpolating);
+    if (!rows)
+        return std::nullopt;
+    const auto pointAt = [data](qsizetype index)
+    { return QCP::Data { data->dataMainKey(index), data->dataMainValue(index) }; };
+    if (rows->previous == rows->next)
+        return pointAt(rows->previous);
+    const QCP::Data a = pointAt(rows->previous), b = pointAt(rows->next);
+    return QCP::Data { a.x + (b.x - a.x) * rows->fraction, a.y + (b.y - a.y) * rows->fraction };
 }
 
 /* inherits documentation from base class */

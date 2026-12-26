@@ -619,7 +619,7 @@ QCPBars::QCPBars()
     mPen.setStyle(Qt::SolidLine);
     mBrush.setColor(QColor(0, 0, 0, 30)); // the cycle colours the fill, the 30 stays
     mBrush.setStyle(Qt::SolidPattern);
-    mSelectionDecorator->setBrush(QBrush(QColor(160, 160, 255)));
+    setDefaultSelectedBrush(QBrush(QColor(160, 160, 255)));
 }
 
 QCPBars::~QCPBars()

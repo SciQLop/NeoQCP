@@ -83,8 +83,9 @@ The rules:
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
 offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), dicts, sets, `datetime64` and
-complex values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is read as
-integers: it stays exact above `2**53`, and an id that is not a whole number or outside the 64-bit range raises `ValueError`.
+complex values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is
+optional; when given it is read as integers: it stays exact above `2**53`, and an id that is not a whole number or
+outside the 64-bit range raises `ValueError`. When omitted, the rows are numbered as in C++.
 
 For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,
 `float32`, `int8` to `int64` or `uint8` to `uint64`. A 2-D `values` array is cut into columns: a Fortran-order
@@ -184,6 +185,8 @@ This program is a complete worker:
 `rect.colorMap(x, y, z, gradient=QCPColorGradient.gpViridis)` makes a `QCPColorMap`. `z` has shape
 `(len(x), len(y))`, x-major, so `z[i, j]` belongs to `x[i]` and `y[j]`. A flat sequence of `len(x) * len(y)` values
 is accepted too.
+One more value in `x` or `y` than cells gives the edges of the cells. A `y` of the shape of `z` gives each
+column its own rows: `x` must then be sorted.
 
 A map can also be filled cell by cell, as in C++:
 
@@ -329,7 +332,8 @@ with `None` and `-1` on a miss.
 
 ```python
 distance, details = line.selectTest(QPointF(x, y), False)
-plottable, data_index = plot.plottableAt(QPointF(x, y))
+plottable, point = plot.plottableAt(QPointF(x, y))
+plot.plottableClick.connect(lambda plottable, point, event: print(plottable, point.row, point.component))
 ```
 
 `plot.itemAt(pixel)` returns the item at the pixel, or `None`. A Python `selectTest` override may return a number or a

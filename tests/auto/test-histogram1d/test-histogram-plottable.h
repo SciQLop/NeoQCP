@@ -61,6 +61,8 @@ private slots:
     void emptyBinOnALinearAxisKeepsTheStepLine();
     void stepWithOneColumnIsTheOutlineOnly();
     void stepWithSeveralColumnsHasALightFill();
+    void stepLegendIconIsAStepLine();
+    void stepLegendIconFillsOnlyBelowTheStep();
     void barsKeepATranslucentUserColour();
     void readySlotRemovingTheHistogramIsSafe();
     void preBinnedReadySlotRemovingTheHistogramIsSafe();

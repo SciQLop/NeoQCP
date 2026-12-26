@@ -10,12 +10,13 @@ import textwrap
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QSize, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QMouseEvent, QPen
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 import NeoQCP
-from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem,
+from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPExportOptions, QCPGraph, QCPGroupLegendItem,
                     QCPIntervalEdit, QCPIntervals, QCPIntervalsLegendItem, QCPItem, QCPItemPosition,
                     QCPLaneBand, QCPLaneLayout, QCPPlottableGroup, QCPPlottableGroupLegendItem,
                     QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem, QCPWaterfallGraph, QCustomPlot)
@@ -324,6 +325,13 @@ def test_a_lane_band_says_where_a_lane_sits(qapp):
     assert layout.laneBand(7, plot.axisRect().rect()) is None
 
 
+def test_pixel_of_an_interval_lane_reports_none_when_unknown(qapp):
+    plot = QCustomPlot()
+    _, rows = editable_bars_on_two_lanes(plot)
+    assert isinstance(rows.pixelOf(25.0, 0), QPointF)
+    assert rows.pixelOf(25.0, 7) is None
+
+
 def test_a_mouse_edit_reaches_a_python_slot_with_the_edit_fields(qapp):
     plot = QCustomPlot()
     layout, rows = editable_bars_on_two_lanes(plot)
@@ -405,6 +413,244 @@ def test_a_category_order_outside_the_integers_or_fractional_is_refused(qapp):
     with pytest.raises(ValueError, match="whole"):
         rows.setCategoryOrder([0.5])
     rows.setCategoryOrder([float(INT_TOP - 1)])
+
+
+def test_intervals_add_data_appends_rows_and_keeps_selection(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.laneIndex("a")
+    layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setSelectedRows([1])
+    rows.addData([70.0], [95.0], lane=[1], ids=[102], labels=["new"])
+    assert rows.dataCount() == 3
+    assert rows.selectedIds() == [101]
+
+
+def test_intervals_duplicate_ids_are_invalid(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], ids=[100, 101])
+    with pytest.raises(ValueError, match="ids"):
+        rows.setData([10.0, 20.0], [40.0, 50.0], ids=[100, 100])
+    assert rows.dataCount() == 2
+    with pytest.warns(MisuseWarning, match="100"):
+        rows.addData([70.0], [95.0], ids=[100])
+    assert rows.dataCount() == 2
+    with pytest.raises(ValueError, match="ids"):
+        rows.addData([70.0, 80.0], [95.0, 99.0], ids=[102, 102])
+    assert rows.dataCount() == 2
+
+
+def test_intervals_without_ids_are_numbered_across_calls(qapp):
+    rows = QCustomPlot().axisRect().intervals([0.0, 10.0], [5.0, 20.0])
+    rows.setSelectedRows([1])
+    assert rows.selectedIds() == [1]
+    rows.addData([20.0], [30.0])
+    rows.addData([40.0], [50.0])
+    assert rows.dataCount() == 4
+    assert rows.selectedIds() == [1]
+
+    rows = QCustomPlot().axisRect().intervals([0.0, 10.0], [5.0, 20.0], ids=[5, 9])
+    rows.addData([20.0], [30.0])
+    rows.setSelectedRows([2])
+    assert rows.selectedIds() == [10]
+
+
+def test_intervals_add_data_with_an_id_already_present_is_misuse(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], ids=[100, 101])
+    with pytest.warns(MisuseWarning, match="100"):
+        rows.addData([70.0, 75.0], [95.0, 98.0], ids=[102, 100])
+    assert rows.dataCount() == 2
+    rows.addData([70.0], [95.0], ids=[102])
+    rows.setSelectedRows([2])
+    assert rows.selectedIds() == [102]
+
+
+def test_vertical_lane_names_hug_the_top_edge(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.setLaneHeight(24)
+    layout.laneIndex("long lane name")
+    layout.laneIndex("s")
+    plot.setBackground(Qt.white)
+    plot.xAxis.grid().setVisible(False)
+    plot.yAxis.grid().setVisible(False)
+    plot.xAxis.setTicks(False)
+    plot.yAxis.setTicks(False)
+    rows = plot.axisRect().intervals([], [], laneLayout=layout)
+    rows.setKeyAxis(plot.axisRect().yAxis())
+    rows.setValueAxis(plot.axisRect().xAxis())
+    plot.axisRect().yAxis().setRange(0.0, 100.0)
+    plot.axisRect().xAxis().setRange(0.0, 100.0)
+    plot.resize(400, 300)
+    plot.replot()
+    image = plot.toPixmap(QCPExportOptions(size=QSize(400, 300))).toImage().convertToFormat(QImage.Format.Format_ARGB32)
+    rect = plot.axisRect().rect()
+    dpr = image.devicePixelRatio()
+
+    def top_dark(left, right):
+        for y in range(rect.top() + 4, rect.top() + rect.height() // 3):
+            for x in range(left + 6, right - 4):
+                color = image.pixelColor(round(x * dpr), round(y * dpr))
+                if color.red() < 128 and color.green() < 128 and color.blue() < 128:
+                    return y
+        return -1
+
+    long_top = top_dark(rect.left(), rect.left() + 24)
+    short_top = top_dark(rect.left() + 24, rect.left() + 48)
+    assert long_top >= 0 and short_top >= 0
+    assert abs(long_top - short_top) <= 3
+
+
+def test_intervals_add_data_rejects_invalid_columns(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0], [40.0])
+    with pytest.raises(ValueError, match="stop must not be before start"):
+        rows.addData([5.0], [2.0])
+    assert rows.dataCount() == 1
+
+
+def test_intervals_remove_data_uses_the_row_start(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.laneIndex("a")
+    layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setSelectedRows([1])
+    rows.removeDataBefore(20.0)
+    assert rows.dataCount() == 1
+    assert rows.selectedIds() == [101]
+    rows.addData([20.0], [30.0], lane=[0], ids=[102])
+    rows.removeDataAfter(60.0)
+    assert rows.dataCount() == 2
+    rows.addData([30.0], [35.0], lane=[0], ids=[103])
+    rows.removeData(60.0, 60.0)
+    assert rows.dataCount() == 2
+
+
+def test_intervals_remove_data_with_nan_reports_misuse(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1])
+    with pytest.warns(MisuseWarning):
+        rows.removeDataBefore(float("nan"))
+    with pytest.warns(MisuseWarning):
+        rows.removeDataAfter(float("nan"))
+    with pytest.warns(MisuseWarning):
+        rows.removeData(float("nan"), 20.0)
+    assert rows.dataCount() == 2
+
+
+def test_intervals_clear_data_empties_the_timeline(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1])
+    rows.setSelectedRows([0])
+    rows.clearData()
+    assert rows.dataCount() == 0
+    assert rows.selectedIds() == []
+    rows.clearData()
+    assert rows.dataCount() == 0
+
+
+def test_removing_a_dragged_row_ends_the_drag(qapp):
+    plot = QCustomPlot()
+    layout, rows = editable_bars_on_two_lanes(plot)
+    received = []
+    rows.intervalsEdited.connect(received.append)
+    start = point_on_lane(plot, layout, 0, 25.0)
+    stop = point_on_lane(plot, layout, 0, 35.0)
+    send_mouse(plot, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+    send_mouse(plot, QEvent.Type.MouseMove, stop, Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton)
+    assert rows.gestureActive()
+    rows.removeData(10.0, 40.0)
+    assert not rows.gestureActive()
+    send_mouse(plot, QEvent.Type.MouseButtonRelease, stop, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)
+    assert received == []
+
+
+def test_removing_another_row_keeps_the_drag_on_its_id(qapp):
+    plot = QCustomPlot()
+    layout, rows = editable_bars_on_two_lanes(plot)
+    received = []
+    rows.intervalsEdited.connect(received.append)
+    start = point_on_lane(plot, layout, 1, 65.0)
+    stop = point_on_lane(plot, layout, 1, 75.0)
+    send_mouse(plot, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+    send_mouse(plot, QEvent.Type.MouseMove, stop, Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton)
+    assert rows.gestureActive()
+    rows.removeDataBefore(20.0)
+    assert rows.dataCount() == 1
+    assert rows.gestureActive()
+    send_mouse(plot, QEvent.Type.MouseButtonRelease, stop, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)
+    assert len(received) == 1
+    assert received[0][0].id == 200
+    assert abs(received[0][0].start - 70.0) < 1.0
+
+
+def vertical_intervals(plot, layout, modes=None):
+    a, b = layout.laneIndex("a"), layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[a, b], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setKeyAxis(plot.axisRect().yAxis())
+    rows.setValueAxis(plot.axisRect().xAxis())
+    rows.setCategoryColors([Qt.red, Qt.blue])
+    plot.axisRect().yAxis().setRange(0.0, 100.0)
+    plot.axisRect().xAxis().setRange(0.0, 100.0)
+    plot.resize(400, 300)
+    if modes is not None:
+        rows.setEditable(True)
+        rows.setEditModes(modes)
+        plot.setInteractions(QCP.Interaction.iSelectPlottables)
+    plot.replot()
+    return rows
+
+
+def test_vertical_key_axis_draws_bars_up_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout)
+    first = rows.pixelOf(25.0, 0)
+    second = rows.pixelOf(25.0, 1)
+    assert first.x() < second.x()
+    assert abs(first.y() - plot.axisRect().yAxis().coordToPixel(25.0)) < 1e-3
+    assert rows.selectedIds() == []
+
+
+def test_vertical_key_axis_drags_and_creates_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    modes = QCPIntervals.EditMode.Move | QCPIntervals.EditMode.ChangeLane | QCPIntervals.EditMode.Create
+    rows = vertical_intervals(plot, layout, modes)
+    edits, created = [], []
+    rows.intervalsEdited.connect(edits.append)
+    rows.intervalCreated.connect(lambda start, stop, lane, category: created.append((start, stop, lane, category)))
+    drag_with_the_mouse(plot, rows.pixelOf(25.0, 0), rows.pixelOf(35.0, 0))
+    assert len(edits) == 1 and edits[0][0].id == 100
+    assert abs(edits[0][0].start - 20.0) < 1.5
+    drag_with_the_mouse(plot, rows.pixelOf(25.0, 0), rows.pixelOf(25.0, 1))
+    assert edits[-1][0].lane == 1
+    drag_with_the_mouse(plot, rows.pixelOf(50.0, 0), rows.pixelOf(55.0, 0))
+    assert len(created) == 1 and created[0][2] == 0 and created[0][0] < created[0][1]
+
+
+def test_vertical_key_axis_arrow_keys_work_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout, QCPIntervals.EditMode.Move | QCPIntervals.EditMode.ChangeLane)
+    rows.setSelectedRows([0])
+    edits = []
+    rows.intervalsEdited.connect(edits.append)
+    QTest.keyClick(plot, Qt.Key_Up)
+    assert edits[-1][0].start > 10.0
+    QTest.keyClick(plot, Qt.Key_Right)
+    assert edits[-1][0].lane == 1
+
+
+def test_vertical_key_axis_labels_run_along_it(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    rows = vertical_intervals(plot, layout)
+    rows.setData([0.0], [100.0], lane=[layout.laneIndex("a")], labels=["wide label"])
+    plot.replot()
+    assert isinstance(plot.toPixmap(QCPExportOptions(size=QSize(400, 300))), object)
+    assert rows.dataCount() == 1
 
 
 def test_intervals_have_a_legend_row_of_their_own(qapp):

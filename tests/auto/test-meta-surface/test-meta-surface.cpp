@@ -1072,7 +1072,7 @@ const QVector<Exception>& exceptions()
           [](QObject* object)
           {
               auto* tracer = qobject_cast<QCPItemTracer*>(object);
-              tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())));
+              tracer->follow(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())));
               return QVariant(1);
           },
           [](QObject*) { return QVariant(1); },
@@ -1348,11 +1348,11 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               auto* tracer = qobject_cast<QCPItemTracer*>(o);
-              if (!tracer->graph())
-                  tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())), 1);
+              if (!tracer->target())
+                  tracer->follow(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())), 1);
           },
-          { "graph", "component" },
-          { "graphKey" } },
+          { "target", "component" },
+          { "key" } },
         { "QCPOverlay::setCollapsible uncollapsing",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -2001,8 +2001,8 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPGraph* graph = graphOn(plot);
               auto* tracer = plot.add<QCPItemTracer>().get();
-              tracer->setGraph(QCPHandle<QCPGraph>(graph));
-              return std::pair<QObject*, const char*>(tracer, "graph");
+              tracer->follow(QCPHandle<QCPGraph>(graph));
+              return std::pair<QObject*, const char*>(tracer, "target");
           },
           [](QCustomPlot& plot)
           {
@@ -2082,11 +2082,11 @@ const QVector<Deleting>& deletingWriters()
           },
           [](QCustomPlot& plot) { plot.setCreationModeEnabled(false); } },
         { "QCPItemTracer::setGraph with a component", [](QCustomPlot& plot)
-          { return std::pair<QObject*, const char*>(plot.add<QCPItemTracer>().get(), "graph"); },
+          { return std::pair<QObject*, const char*>(plot.add<QCPItemTracer>().get(), "target"); },
           [](QCustomPlot& plot)
           {
               auto* tracer = plot.findChild<QCPItemTracer*>();
-              tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(plot)), 1);
+              tracer->follow(QCPHandle<QCPGraph>(twoColumnGraphOn(plot)), 1);
           } },
         { "QCPItem::setClipArea", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(plot.add<QCPItemLine>().get(), "clipArea"); },
@@ -2629,17 +2629,17 @@ void TestMetaSurface::deferredPointerToADeadObjectArrivesNull()
     auto plot = newPlot();
     QCPItemTracer* tracer = plot->add<QCPItemTracer>().get();
     QCPGraph* graph = graphOn(*plot);
-    QSignalSpy spy(tracer, &QCPItemTracer::graphChanged);
+    QSignalSpy spy(tracer, &QCPItemTracer::targetChanged);
     {
         QCPEmissionScope scope;
-        tracer->setGraph(QCPHandle<QCPGraph>(graph));
+        tracer->follow(QCPHandle<QCPGraph>(graph));
         delete graph; // a plain delete inside an operation: safe, and reported (one report)
     }
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
     QVERIFY(spy.count() >= 1);
     // QVERIFY, not QCOMPARE: a failing QCOMPARE would print the dangling object.
-    QVERIFY(spy.first().first().value<QCPGraph*>() == nullptr);
+    QVERIFY(spy.first().first().value<QCPHandle<QCPPlottable>>().get() == nullptr);
 }
 
 void TestMetaSurface::spanSlotMovingAnEdgeIsHeard()

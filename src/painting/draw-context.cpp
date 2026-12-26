@@ -470,11 +470,13 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
     { return keyVertical ? QPointF(valueSide.x, keySide.y) : QPointF(keySide.x, valueSide.y); };
     const bool mixedKinds
         = std::get_if<QCP::DataXRatioY>(&position) || std::get_if<QCP::RatioXDataY>(&position);
+    const bool polarFrame = frame.transform.kind() == QCPTransform::Kind::Polar;
     if (report && mixedKinds && !frame.ratio.mapsSomewhere())
         reportRatioWithoutRect();
-    if (report && mixedKinds && frame.ratio.mapsSomewhere() && !frame.ratio.separable())
+    if (report && mixedKinds && frame.ratio.mapsSomewhere()
+        && (!frame.ratio.separable() || polarFrame))
         reportMixedOnANonSeparableRatio();
-    if (mixedKinds && !frame.ratio.separable())
+    if (mixedKinds && (!frame.ratio.separable() || polarFrame))
     {
         const double nan = std::numeric_limits<double>::quiet_NaN();
         return QPointF(nan, nan); // not drawn

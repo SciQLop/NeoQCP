@@ -87,6 +87,7 @@
 #include "test-user-system/test-user-system.h"
 #include "test-waterfall/test-waterfall.h"
 #include "test-zoom-indicator/test-zoom-indicator.h"
+#include "test-axis-tag/test-axis-tag.h"
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
 
 #include "reference-image.h"
@@ -266,6 +267,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestUserSystem);
     QCPTEST(TestMetaSurface);
     QCPTEST(TestZoomIndicator);
+    QCPTEST(TestAxisTag);
     QCPTEST(TestShortcutsMpl);
 
     return failures == 0 ? 0 : 1;

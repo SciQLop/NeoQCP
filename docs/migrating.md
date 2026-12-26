@@ -171,7 +171,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
 - **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
-- **A tracer can follow a graph component.** `QCPItemTracer::setGraph(graph, component)` and `setComponent(component)` follow one column; the tracer is inert when the graph or the component goes.
+- **A tracer can follow a graph component.** `QCPItemTracer::follow(target, component)` and `setComponent(component)` follow one column; the tracer is inert when the target or the component goes.
 
 {doc}`performance` explains the asynchronous points and what they mean for code that reads results right after `setData()`.
 
@@ -218,7 +218,7 @@ These patterns stop compiling:
 
 `qcpConnect` is gone.
 Take a handle while its object is alive: a handle made from a pointer the plot already deleted reads freed memory (2.x matched such a pointer by address, 3.0 cannot), so never build one in a `destroyed()` slot or from a pointer that may be stale.
-Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
+Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `follow()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
@@ -270,7 +270,8 @@ These patterns need a change:
 | `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoADataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
-| `tracer->setGraph(graph)` and `setLineGraph(graph, component)` | `tracer->setGraph(graph, component)`. `lineGraph()` is `graph()`. |
+| `tracer->setGraph(graph)`, `setGraphKey(key)`, `graph()`, `graphKey()` | `tracer->follow(target, component)`, `setKey(key)`, `target()`, `key()`. `target` may be a `QCPGraph`, a `QCPCurve` or a `QCPPolarGraph`. |
+| `tracer->setLineGraph(graph, component)` | `tracer->follow(graph, component)`. |
 | `graph->setComponentFillBetween(a, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, graph, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `graph->setComponentFillToGraph(a, other, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, other, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `QCPGraph::LineStyle` | The same names: `QCPGraph::lsLine` and the others compile as before. |
@@ -380,7 +381,7 @@ Hold the source by `QPointer` instead, and build a fresh `QBindable` inside the 
 
 A few more things to know:
 
-- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's graph are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
+- **A pointer that goes null on its own has no signal.** A plottable's axes, an error bar's data plottable and a tracer's target are held weakly. When the target is deleted, the property reads null, but its change signal does not fire. The target's `destroyed()` is the notification.
 - **Deleting the plot from a `destroyed()` slot is safe.** NeoQCP delivers nothing through its own signals while the plot is being destroyed, and a plottable or an item is unlisted and un-parented before it is deleted, so a slot never sees half a plot and nothing is freed twice. Qt's own `QObject::destroyed` still arrives; a call into the dying plot from such a slot answers quietly and changes nothing, whether it adds or removes: a dying object neither takes nor is taken. The same holds for a part whose destructor has started (`isBeingDestroyed()`), against a live plot or a dying one.
 - **A late connect can miss one change.** NeoQCP queues a change signal only if something listens at that moment. A slot connected after the write, but before delivery, does not get that change. Read the property once when you connect.
 
@@ -440,6 +441,7 @@ Plot-wide settings:
 | Overriding `QCPPlottable::systemChanged()` (NeoQCP 3.0 preview) | override `systemDidChange()`: `systemChanged(QCPCoordinateSystem*)` is now the `system` property's signal |
 | `QCPGraph2`, `QCPMultiGraph`, `QCPGraph::data()` (NeoQCP 3.0 preview) | see "One graph" above |
 | `QCPPolarArea::removeGraph(graph)` | `plot.remove(graph)`: the plot owns polar graphs; the area no longer deletes them |
+| A ratio position on a polar area (`ptAxisRectRatio`, NeoQCP 3.0 preview): a fraction of the angle and of the radius | Fractions of the area's bounding rect. An item joins the area with `area->add<QCPItem...>()`; `text()`, `annotation()` and `arrow()` make the common ones |
 | `QCPPolarLegendItem`, `QCPPolarGraph::addToLegend`/`removeFromLegend` (polar overloads) | the plottable ones: a polar graph has a `QCPPlottableLegendItem` row |
 | `QCPCoordinateSystem::ratioTransform()`, `frameRatioTransform()` (NeoQCP 3.0 preview) | `QCPArea::ratioTransform()`: the ratio space belongs to the area |
 | `setRangeZoomFactor` on each radial axis | `QCPPolarArea::setRangeZoomFactor` (one factor for the area) |
@@ -457,9 +459,11 @@ Plot-wide settings:
 | `QCPLayoutElement::alignmentGroup()` (3.0 preview, one group per element) | `alignmentGroup(side)`: an element holds one group per side |
 | `QCPItemSpan`/`QCPItemRSpan` `setPen()`, `setSelectedPen()`, `pen()`, `selectedPen()` and the `pen`/`selectedPen` properties | nothing: a span never drew its pen. It has no pen, so `handle.setPen(...)` on a span handle no longer compiles. Use `setBorderPen()`/`setSelectedBorderPen()` for the edge lines and `setBrush()` for the band |
 | `QCPPlottable::keyPress(QKeyEvent*)`, the virtual a plottable consumed a key through | connect to `QCustomPlot::keyPress`, and call `event->accept()` to take the key; `QCPIntervals` does its own through its plot's signal |
+| `QCPIntervals::pixelOf()` returning a `QPointF` with sentinels before layout or without a key axis | returns `std::optional<QPointF>`, empty when it cannot know; `dataPixelPosition()` still returns a `QPointF` |
 | `QCPItem::createAnchor(const QString&, int anchorId)` and the items' `AnchorIndex` enums | `createAnchor(name, std::function<QCP::Position()>)`, lambda over the maths; an anchor is addressed by name |
 | `QCPItem::anchorPixelPosition(int)` | the function the anchor was created with; a consumer still asks the position that hangs off it `pixelPosition()` |
 | `QCPItem::dataExtent()` | `dataRect()`; a subclass overrides the protected `indexExtent()` |
+| `QCPItemAxisTag::setFormat(const QString&)` (NeoQCP 3.0 preview) | `setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false })`: one typed format that keeps the beautiful powers and multiplication cross |
 | `QCPAxisRect::setupFullAxesBox(bool)` | `setFrame()`: four visible axes, the top and right ones taking the bottom and left ones' range, scale, ticker and format, without tick labels, and linked to them. The ranges are linked whatever the call, where `setupFullAxesBox()` left them apart. `setFrame({ .ticks = false, .grid = false })` draws a bare frame: a frame around axes whose ticks you turned off is `setFrame({ .ticks = false })`. A `ticks` field left at `true` leaves the axes as they are; `false` calls `setTicks(false)` on all four, which stops the ticks and their labels being drawn (the `tickLabels()` property still reads true) |
 | Overriding `QCPItem::mousePressEvent(QMouseEvent*, ...)`, `mouseMoveEvent`, `mouseReleaseEvent`, `mouseDoubleClickEvent` | the same four taking a `QCPMouseEvent*`; the `QMouseEvent` ones are `final` |
 | The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
@@ -503,8 +507,10 @@ Row indices, counts of points and hit details are `qsizetype`, so selections and
 |---|---|
 | `QCPDataRange` constructors, getters, setters and `adjusted()` take and return `int` | `qsizetype` |
 | `QCPDataSelection::dataPointCount()`, `dataRangeCount()`, `dataRange()`, `contains()` use `int` | `qsizetype` |
-| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `qsizetype dataIndex` |
-| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `qsizetype* dataIndex` |
+| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `(const QCPHandle<QCPPlottable>&, QCPDataPoint point, QMouseEvent*)` |
+| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `QCPDataPoint* point` |
+| `QCustomPlot::itemClick/itemDoubleClick(QCPItem*, event)`, `axisClick/axisDoubleClick(QCPAxis*, ...)`, `legendClick/legendDoubleClick(QCPLegend*, QCPLegendItem*, event)` | the first objects are `QCPHandle` handles; the legend item is a `QCPHandle<QCPLegendItem>`, empty on the legend frame |
+| `QCPPlottable *plottable` from a click signal, then `plottable->...` | still works through the handle, and a queued slot sees a deleted object as an empty handle |
 | Graph hit details store `dataIndex` as `int` | `qlonglong` (read with `toLongLong()` or `qcp::hitDataIndex()`) |
 
 
@@ -833,7 +839,7 @@ given to the constructor (a handle from `add<QCPLaneLayout>()`) is the one it ke
 added to another plot gets that plot's layout (the old one stays behind with its plot).
 
 A taken plottable or item lets go of every other object of the plot it left. Error bars drop their data
-plottable, a fill between two graphs drops both lines, a tracer drops its graph, and a zoom indicator
+plottable, a fill between two graphs drops both lines, a tracer drops its target, and a zoom indicator
 drops its inset. Added to another plot, each draws nothing until you give it objects of that plot.
 The objects that stay behind let go too: error bars whose data plottable is taken drop it, as a tracer
 drops a taken graph. A fill whose line is taken keeps the link and draws nothing while the line is
@@ -841,6 +847,12 @@ elsewhere.
 
 A plottable built outside a plot keeps one pipeline job, the newest: calling `setData` several times before
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.
+
+An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that follows a value on any `QCPAxis` (a colour scale axis too; polar axes are not `QCPAxis`), covers the tick labels, hides out of range or where the axis gives no finite pixel, and asks for no margin. It replaces the hand-wired tracer, arrow and text of `examples/axis-tags`; the example keeps working.
+
+An intervals timeline has the other plottables' data calls now: `addData(columns)`, `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)` and `clearData()`, also on its feed. A row belongs to a key range by its start; `addData()` throws `std::invalid_argument` on invalid columns and leaves the data as it was. Without `ids`, rows are numbered from 0 on `setData()` and after the greatest id present on `addData()`; an id already in the timeline is reported as misuse and changes nothing. Selection and a running drag follow rows by their id; removing a row a drag moves ends the drag without `intervalsEdited`.
+
+An intervals plottable works on a vertical key axis too: bars run up, lanes stand side by side, and labels, lane names, clicks, drags and the arrow keys follow the axis. Its `setKeyAxis()`/`setValueAxis()` pair selects the orientation.
 
 ## Pixel lengths
 

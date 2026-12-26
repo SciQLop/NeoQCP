@@ -12,6 +12,10 @@
 #define QCPPolarGraphFeed QCPPolarGraphFeedTemplate
 #define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
 #define QCPHistogramFeed QCPHistogramFeedTemplate
+// QCPPlottable1D is its own base for the parser (plottable1d.h), without the 1D interface: its subclasses then
+// override nothing.
+#include <QtWidgets>
+#define override
 #endif
 #include <qcustomplot.h>
 

@@ -242,7 +242,7 @@ constexpr bool anItemTakesNoRawClipArgument()
 template <typename Tracer>
 constexpr bool aTracerTakesNoRawGraphArgument()
 {
-    return !requires(Tracer& tracer, QCPGraph* graph) { tracer.setGraph(graph); };
+    return !requires(Tracer& tracer, QCPGraph* graph) { tracer.follow(graph); };
 }
 
 // An alignment group names its members through handles, and the two hooks the layout calls on it
@@ -1283,12 +1283,12 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<QCPIntervals&>().laneLayout()),
                                  QCPHandle<QCPLaneLayout>>);
     // G-4 (5c): the tracer follows a multigraph component.
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPItemTracer&>().graph()), QCPGraphOps<QCPGraph>>);
-    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracer&>().setGraph(
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracer&>().target()),
+                                 QCPHandle<QCPPlottable>>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracer&>().follow(
                                      std::declval<QCPHandle<QCPGraph>>(), 1)),
                                  void>);
-    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracerOps<QCPItemTracer>&>().setGraph(
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracerOps<QCPItemTracer>&>().follow(
                                      std::declval<QCPHandle<QCPGraph>>(), 1)),
                                  QCPItemTracerOps<QCPItemTracer>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPlottableGroup&>().parentPlot()),
@@ -1425,7 +1425,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCPGraph* graph = plot.addGraph();
     graph->setName("a");
     QCPItemTracer* tracer = plot.add<QCPItemTracer>().get();
-    tracer->setGraph(QCPHandle<QCPGraph>(graph));
+    tracer->follow(QCPHandle<QCPGraph>(graph));
     QCPItem* item = plot.add<QCPItemLine>().get();
     item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCPColorScale* scale = new QCPColorScale(&plot);
@@ -1445,7 +1445,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCOMPARE(axis->property("axisRect").value<QCPAxisRect*>(), axis->axisRect().get());
     QCOMPARE(layer->property("parentPlot").value<QCustomPlot*>(), layer->parentPlot().get());
     QCOMPARE(graph->property("layer").value<QCPLayer*>(), graph->layer().get());
-    QCOMPARE(tracer->property("graph").value<QCPGraph*>(), tracer->graph().get());
+    QCOMPARE(tracer->property("target").value<QCPPlottable*>(), tracer->target().get());
     QCOMPARE(item->property("clipAxisRect").value<QCPAxisRect*>(), item->clipAxisRect().get());
     QCOMPARE(map->property("colorScale").value<QCPColorScale*>(), map->colorScale().get());
     QCOMPARE(errors->property("dataPlottable").value<QCPPlottable*>(),
@@ -1475,8 +1475,8 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCOMPARE(graph->layer().get(), layer);
 
     QCPGraph* other = plot.addGraph();
-    writeObject(tracer, "graph", QVariant::fromValue(other));
-    QCOMPARE(tracer->graph().get(), other);
+    writeObject(tracer, "target", QVariant::fromValue(static_cast<QCPPlottable*>(other)));
+    QCOMPARE(tracer->target().get(), other);
 
     auto* otherRect = new QCPAxisRect(&plot);
     QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect)));
@@ -1750,8 +1750,8 @@ void TestHandle::theColourMapGridIsAPartHandle()
 {
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                 std::vector<double> { 1, 2, 3, 4 });
+    map->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                 std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     static_assert(std::is_same_v<decltype(map->dataSource()), QCPDataSource2DOps>);
     static_assert(
         std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPDataSource2D>, QCPDataSource2DOps>);
@@ -1760,16 +1760,16 @@ void TestHandle::theColourMapGridIsAPartHandle()
     QVERIFY(grid);
     QCOMPARE(grid.owner(), map.get());
     QCOMPARE(grid.xSize(), 4);
-    QCOMPARE(grid.ySize(), 1);
+    QCOMPARE(grid.ySize(), 2);
     QVERIFY(grid.yIs2D());
     QCOMPARE(grid.xAt(0), 0.0);
     QCOMPARE(grid.xAt(1), 1.0);
     QCOMPARE(grid.yAt(2, 0), 1.0);
-    QCOMPARE(grid.zAt(2, 0), 3.0);
+    QCOMPARE(grid.zAt(2, 0), 5.0);
     bool found = false;
-    QCOMPARE(grid.xRange(found), QCPRange(0, 1));
+    QCOMPARE(grid.xRange(found), QCPRange(0, 3));
     QVERIFY(found);
-    QCOMPARE(grid.zRange(found), QCPRange(1, 4));
+    QCOMPARE(grid.zRange(found), QCPRange(1, 8));
     QVERIFY(found);
     QVERIFY(grid.findXBegin(1.0) >= 0);
     QCOMPARE(grid->xSize(), 4);
@@ -1841,8 +1841,8 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     auto map = plot->add<QCPColorMap>();
     map->setData(QCPColorMapData(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 1), QCPRange(0, 1) }));
     auto map2 = plot->add<QCPColorMap>();
-    map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                  std::vector<double> { 1, 2, 3, 4 });
+    map2->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                  std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     auto histogram2d = plot->add<QCPHistogram2D>();
     histogram2d->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     auto histogram = plot->add<QCPHistogram>();
@@ -2243,14 +2243,14 @@ void TestHandle::aColourMapSourceHandleFollowsItsData()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
-                 std::vector<double> { 1, 2, 3, 4 });
+    map->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0, 1, 0, 1, 1, 2, 1, 2 },
+                 std::vector<double> { 1, 2, 3, 4, 5, 6, 7, 8 });
     QCPDataSource2DOps grid = map->dataSource();
     QVERIFY(grid);
     QCOMPARE(grid.xSize(), 4);
 
     map->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
-                 std::vector<double> { 5, 6 });
+                 std::vector<double> { 5, 6, 7, 8 });
 
     QCOMPARE(grid.xSize(), 2);
     QCOMPARE(grid.zAt(0, 0), 5.0);
@@ -2924,8 +2924,8 @@ void TestHandle::everyGetterChainsItsOwnSetters()
 
     auto graph = plot.add<QCPGraph>();
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph);
-    tracer->graph().setName(QStringLiteral("traced"));
+    tracer->follow(graph);
+    tracer->target()->setName(QStringLiteral("traced"));
     plot.legend->item(0)->parentLegend().setVisible(true);
     rect->rangeDragAxis(Qt::Horizontal).setLabel(QStringLiteral("drag"));
     rect->rangeZoomAxis(Qt::Vertical).setLabel(QStringLiteral("zoom"));
@@ -3639,10 +3639,12 @@ void TestHandle::aTracerTakesAHandleGraph()
     QCustomPlot plot;
     plot.resize(200, 200);
     auto traced = plot.addGraph();
+    traced->setData(std::vector<double>{ 0, 1 },
+                    std::vector<std::vector<double>>{ { 0, 1 }, { 2, 3 } });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(traced, 1);
+    tracer->follow(traced, 1);
     QCOMPARE(gMisuses, 0);
-    QVERIFY(tracer->graph() == traced.get());
+    QVERIFY(tracer->target() == traced.get());
 
     QCPHandle<QCPGraph> deadGraph;
     {
@@ -3651,31 +3653,31 @@ void TestHandle::aTracerTakesAHandleGraph()
     }
     QVERIFY(!deadGraph);
 
-    tracer->setGraph(deadGraph);
+    tracer->follow(deadGraph);
     QCOMPARE(gMisuses, 1);
-    QVERIFY(tracer->graph() == traced.get());
-    tracer->setGraph(nullptr);
-    QVERIFY(!tracer->graph());
+    QVERIFY(tracer->target() == traced.get());
+    tracer->follow(nullptr);
+    QVERIFY(!tracer->target());
     QCOMPARE(gMisuses, 1);
 }
 
 // A slot on the graph pipeline's destroyed() runs while the meta-object still says QCPGraph, so the
 // graph still answers as its own type: a tracer asked to follow it then must refuse the dying graph
-// quietly -- nothing stored, no graphChanged, no misuse -- rather than take a half-updated link.
+// quietly -- nothing stored, no targetChanged, no misuse -- rather than take a half-updated link.
 void TestHandle::aTracerRefusesAGraphWhosePipelineIsDying()
 {
     QCustomPlot plot;
     plot.resize(200, 200);
     auto graph = plot.addGraph();
     auto tracer = plot.add<QCPItemTracer>();
-    const QSignalSpy changes(tracer.get(), &QCPItemTracer::graphChanged);
+    const QSignalSpy changes(tracer.get(), &QCPItemTracer::targetChanged);
 
     bool asked = false;
     bool stored = true;
     connect(&graph->pipeline(), &QObject::destroyed, &plot, [&] {
         asked = true;
-        tracer->setGraph(graph);
-        stored = tracer->graph() != nullptr;
+        tracer->follow(graph);
+        stored = tracer->target() != nullptr;
     }, Qt::DirectConnection);
 
     delete graph.get();
@@ -3688,7 +3690,7 @@ void TestHandle::aTracerRefusesAGraphWhosePipelineIsDying()
 
 // A slot on the group runs inside ~QCPPlottable, once the graph's own level is gone: a tracer that
 // follows another, live graph must keep it. The dying graph is not "no graph", so the call is not
-// setGraph(nullptr).
+// follow(nullptr).
 void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
 {
     QCustomPlot plot;
@@ -3697,9 +3699,9 @@ void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
     followed->setData(QVector<double>{0, 1}, QVector<double>{0, 1});
     auto dying = plot.addGraph();
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(followed);
-    QVERIFY(tracer->graph() == followed.get());
-    const QSignalSpy changes(tracer.get(), &QCPItemTracer::graphChanged);
+    tracer->follow(followed);
+    QVERIFY(tracer->target() == followed.get());
+    const QSignalSpy changes(tracer.get(), &QCPItemTracer::targetChanged);
 
     auto group = plot.addPlottableGroup(QStringLiteral("dying"));
     group->addMember(dying);
@@ -3707,8 +3709,8 @@ void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
     bool kept = false;
     connect(group.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
         asked = true;
-        tracer->setGraph(dying);
-        kept = tracer->graph() == followed.get();
+        tracer->follow(dying);
+        kept = tracer->target() == followed.get();
     });
 
     delete dying.get();
@@ -3716,7 +3718,7 @@ void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(kept, "a dying graph took the place of the graph the tracer follows");
     QCOMPARE(changes.count(), 0);
-    QVERIFY(tracer->graph() == followed.get());
+    QVERIFY(tracer->target() == followed.get());
     QCOMPARE(gMisuses, 0);
 }
 
@@ -4462,10 +4464,10 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
     const QCPHandle<QCPItemTracer> tracer = plot.add<QCPItemTracer>();
     const QCPHandle<QCPErrorBars> bars = plot.add<QCPErrorBars>();
-    tracer->setGraph(graph);
+    tracer->follow(graph);
     bars->setDataPlottable(graph);
     // What the items stored, read before the graph leaves: the removal clears their members.
-    const QCPHandle<QCPGraph> storedByTheTracer = tracer->graph();
+    const QCPHandle<QCPPlottable> storedByTheTracer = tracer->target();
     const QCPHandle<QCPPlottable> storedByTheBars = bars->dataPlottable();
     graph.remove();
     runDeferredDeletes(); // the graph leaves at once and is freed after the removal
@@ -4473,9 +4475,9 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     gMisuses = 0;
 
     const QCPHandle<QCPItemTracer> otherTracer = plot.add<QCPItemTracer>();
-    otherTracer->setGraph(storedByTheTracer);
+    otherTracer->follow(storedByTheTracer);
     QCOMPARE(gMisuses, 1);
-    QVERIFY2(!otherTracer->graph(), "a dead graph is refused, not read as 'no graph'");
+    QVERIFY2(!otherTracer->target(), "a dead graph is refused, not read as 'no graph'");
 
     const QCPHandle<QCPErrorBars> otherBars = plot.add<QCPErrorBars>();
     otherBars->setDataPlottable(storedByTheBars);

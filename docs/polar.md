@@ -92,11 +92,22 @@ Rotating and zooming the angular axis with the mouse is off by default. Turn it 
 
 ## Items
 
-Items work on a polar area as on an axis rect. Bind their positions to the polar system:
-`position->setSystem(area->system(area->angularAxis(), area->radialAxis()))`, and clip them with `setClipArea(area)`.
+Items join a polar area as they join an axis rect: `area->add<QCPItemText>()` binds their positions to
+the polar system and clips them to the disc. `text()`, `annotation()` and `arrow()` make the common
+items in one call, with their positions in whatever space they name.
+
+```{literalinclude} snippets/polar.cpp
+:start-after: // [polar_items]
+:end-before: // [/polar_items]
+:language: cpp
+:dedent:
+```
 
 - Plot coordinates are (angle, radius): the item follows rotation and radial zoom.
-- `ptAxisRectRatio` is (fraction of the angular range, fraction of the radius).
-- A clipped item is cut by the disc, and a click outside the disc misses it.
-- Mixing plot coordinates on one axis and ratios on the other has no meaning on a disc: such a position is refused.
+- `QCP::AxisRatio` is measured in the area's bounding rect: its two axes are separable fractions of the
+  width and height.
+- A clipped item is cut by the disc, and a click outside the disc misses it. `clipRect()` is the
+  bounding rect of the clip area.
+- Mixing plot coordinates on one axis and ratios on the other still has no meaning on a disc: such a
+  position is refused.
 

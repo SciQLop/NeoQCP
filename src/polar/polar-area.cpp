@@ -34,6 +34,8 @@
 #include "../coordinate-system-polar.h"
 #include "../core.h"
 #include "../items/item.h"
+#include "../items/item-tracer.h"
+#include "../layoutelements/axisrect-shortcuts.h"
 #include "../misuse.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
@@ -301,9 +303,7 @@ QRegion QCPPolarArea::exactClipRegion() const
 
 QCPRatioTransform QCPPolarArea::ratioTransform() const
 {
-    const double start = mAngularAxis ? mAngularAxis->angle().degrees / 180.0 * M_PI : 0.0;
-    const bool reversed = mAngularAxis && mAngularAxis->rangeReversed();
-    return QCPRatioTransform(mCenter, mRadius, start, 2.0 * M_PI, reversed);
+    return QCPRatioTransform::fitted(rect());
 }
 
 QPainterPath QCPPolarArea::clipPath() const
@@ -693,4 +693,76 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
     }
     if (alive && doReplot)
         mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+}
+
+/*!
+  A tracer following \a target at \a key, styled by QCPTracerOptions. The target must be a
+  QCPPolarGraph on this area; a dead, foreign or unfollowable target is misuse, reported once, and
+  gives an empty handle.
+*/
+QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPlottable>& target,
+                                                          double key)
+{
+    return tracer(target, key, QCPTracerOptions { });
+}
+
+QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPlottable>& targetHandle,
+                                                          double key,
+                                                          const QCPTracerOptions& options)
+{
+    QCP_CHECK_OR_RETURN(parentPlot(), "the polar area is not in a plot", { });
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCPPlottable* const target
+        = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
+    if (!target)
+        return { };
+    QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
+                        "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
+    QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
+                        "the tracer's target must be on this polar area", { });
+    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
+    if (!item)
+        return item;
+    item->follow(targetHandle);
+    item->setKey(key);
+    qcp::detail::styleTracer(item.get(), options);
+    return item;
+}
+
+QCPItemTextOps<QCPItemText, void> QCPPolarArea::text(QCP::Position at, const QString& text,
+                                                     const QCPTextStyle& style)
+{
+    const QCPItemTextOps<QCPItemText, void> item = add<QCPItemText>();
+    if (!item)
+        return item;
+    item->setPosition(at);
+    item->setText(text);
+    qcp::detail::styleText(item.get(), style);
+    return item;
+}
+
+QCPItemOps<QCPItemAnnotation, void>
+QCPPolarArea::annotation(QCP::Position target, QCP::Position at, const QString& text,
+                         const QCPAnnotationOptions& options)
+{
+    const QCPItemOps<QCPItemAnnotation, void> item = add<QCPItemAnnotation>();
+    if (!item)
+        return item;
+    item->position->set(at);
+    item->target->set(target);
+    item->setText(text);
+    qcp::detail::styleAnnotation(item.get(), options);
+    return item;
+}
+
+QCPItemLineOps<QCPItemLine, void> QCPPolarArea::arrow(QCP::Position from, QCP::Position to,
+                                                      const QCPArrowOptions& options)
+{
+    const QCPItemLineOps<QCPItemLine, void> item = add<QCPItemLine>();
+    if (!item)
+        return item;
+    item->start->set(from);
+    item->end->set(to);
+    qcp::detail::styleArrow(item.get(), options);
+    return item;
 }

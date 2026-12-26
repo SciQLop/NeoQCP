@@ -397,6 +397,31 @@ void TestSignalDelivery::slotDeletesPlotOnClick()
     QVERIFY(!alive);
 }
 
+void TestSignalDelivery::aQueuedClickHandsAnEmptyHandleForADeletedGraph()
+{
+    std::unique_ptr<QCustomPlot> plot(plotWithGraph());
+    plot->replot();
+    const QCPHandle<QCPGraph> graph = plot->graph(0);
+    QObject receiver;
+    bool ran = false;
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
+    connect(plot.get(), &QCustomPlot::plottableClick, &receiver,
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                ran = true;
+                clicked = plottable;
+                point = at;
+            },
+            Qt::QueuedConnection);
+    QTest::mouseClick(plot.get(), Qt::LeftButton, Qt::NoModifier, pixelOf(*plot, 5, 5));
+    QVERIFY(!ran);
+    plot->removeGraph(graph);
+    QCoreApplication::processEvents();
+    QVERIFY(ran);
+    QVERIFY2(!clicked, "the queued click still reached the deleted graph");
+    QCOMPARE(point, (QCPDataPoint { 1, 0 }));
+}
+
 void TestSignalDelivery::slotsRunBeforeEventReturns()
 {
     std::unique_ptr<QCustomPlot> plot(plotWithGraph());
@@ -442,7 +467,7 @@ void TestSignalDelivery::nestedEventDeliversWhenItReturns()
     int clicks = 0;
     QPoint clickedAt;
     connect(plot.get(), &QCustomPlot::plottableClick, plot.get(),
-            [&](QCPPlottable*, qsizetype, QMouseEvent* event) {
+            [&](const QCPHandle<QCPPlottable>&, QCPDataPoint, QMouseEvent* event) {
                 ++clicks;
                 clickedAt = event->pos();
             });

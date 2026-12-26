@@ -231,8 +231,8 @@ void MainWindow::genItemTracer()
   customPlot->graph()->setPen(QPen(Qt::red));
   QCPItemTracer *tracer = customPlot->add<QCPItemTracer>();
   tracer->setStyle(QCPItemTracer::tsCrosshair);
-  tracer->setGraph(customPlot->graph());
-  tracer->setGraphKey(0.8);
+  tracer->follow(customPlot->graph());
+  tracer->setKey(0.8);
   labelItemAnchors(tracer, 8, true, false);
   savePng("QCPItemTracer.png", 230, 160);
 }

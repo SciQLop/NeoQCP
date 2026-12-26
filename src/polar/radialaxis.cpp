@@ -1040,8 +1040,8 @@ QCPPolarAxisRadial::SelectablePart QCPPolarAxisRadial::getPartAt(const QPointF& 
     if (!mVisible || !polarArea() || !angularAxis())
         return spNone;
     // A label wins over the spoke it sits on: it is what the user aims at.
-    for (const QRectF& box : mTickLabelBoxes)
-        if (box.contains(pos))
+    for (const QPolygonF& box : mTickLabelBoxes)
+        if (box.containsPoint(pos, Qt::OddEvenFill))
             return spTickLabels;
     const double axisAngleRad
         = (mAngle + (mAngleReference == arAngularAxis ? angularAxis()->angle().degrees : 0)) / 180.0 * M_PI;
@@ -1211,7 +1211,7 @@ void QCPPolarAxisRadial::draw(QCPPainter* painter)
                                                          // pixels to angular axis
                 {
                     const QPointF tickAnchor = tickPosition + tickNormal * mSubTickLengthOut;
-                    // The drawn rect is the click box, rotation included.
+                    // The drawn quad is the click box, rotation included.
                     mTickLabelBoxes.append(
                         mLabelPainter.drawTickLabel(painter, tickAnchor, mTickVectorLabels.at(i)));
                 }

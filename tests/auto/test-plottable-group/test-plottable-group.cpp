@@ -74,12 +74,12 @@ void TestPlottableGroup::doubleClickOnTheRowIsReportedOnce()
     group->addMember(mPlot->addGraph());
     QSignalSpy spy(group, &QCPPlottableGroup::doubleClicked);
 
-    emit mPlot->legendDoubleClick(mPlot->legend, groupRow(), nullptr);
+    emit mPlot->legendDoubleClick(QCPHandle<QCPLegend>(mPlot->legend), QCPHandle<QCPLegendItem>(groupRow()), nullptr);
     QCOMPARE(spy.count(), 1);
 
     emit mPlot->legendDoubleClick(
-        mPlot->legend, mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(outside)),
-        nullptr);
+        QCPHandle<QCPLegend>(mPlot->legend),
+        mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(outside)), nullptr);
     QCOMPARE(spy.count(), 1);
 }
 

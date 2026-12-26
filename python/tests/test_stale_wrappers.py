@@ -150,8 +150,7 @@ def test_a_python_made_object_on_a_leftover_reads_its_own_meta_object(make, clas
 
 
 # Object types whose C++ class is not a QObject: no wrapper lookup at their address can take a QMetaObject for them.
-# Value types are left out without a list (a QObject is never copied). A class neither here nor guarded fails, including
-# a QObject the bindings do not show as one: QCPBars and the other QCPPlottable1D<...> plottables.
+# Value types are left out without a list (a QObject is never copied). A class neither here nor guarded fails.
 NOT_QOBJECTS = {"QCP", "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog",
                 "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime", "QCPColorMapData",
                 "QCPCustomMapping", "QCPDrawContext", "QCPItemAnchor", "QCPItemPosition", "QCPLabelRenderer",

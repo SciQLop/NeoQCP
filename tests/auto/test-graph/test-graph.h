@@ -187,6 +187,7 @@ private slots:
     void selectTestRectDoesNotMutateState();
     void selectTestRectPerComponent();
     void aSourceLargerThanIntMaxSelectsAndHitsRows();
+    void aClickNamesTheComponent();
     void selectEventSingleComponent();
     void selectEventRectSelection();
     void selectEventAdditive();
@@ -207,6 +208,7 @@ private slots:
     void legendHeaderDoesNotLeakClassNameWhenEmpty();
     void legendHeaderShowsNameWhileEmpty();
     void aOneComponentGraphRowShowsTheGraphName();
+    void aComponentNamedLikeTheDefaultStillShowsItsName();
     void anEmptyGraphRowDrawsThePenLine();
     void anExplicitComponentNameWins();
     void legendCollapsedFitsExpanderMarker();
@@ -257,6 +259,9 @@ private slots:
     void errorBoundsBelowZeroOnALogAxisReachTheEdge();
     void errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline();
     void selectedErrorBarsUseTheSelectedPen();
+    void onlySelectedErrorBarsTakeTheSelectedPen();
+    void selectedRowsOfADenseErrorBandKeepTheirColours();
+    void anAlternatingDenseErrorBandRecordsTwoFills();
     void dashedErrorBarsAreDrawn();
     void errorBarsAreDroppedWhenABoundColumnDisappears();
     void anEmptySourceKeepsFillsAndErrorBars();
@@ -374,6 +379,8 @@ private slots:
     // R1: selection as 2.x
     void setSelectionDrawsTheSelectedSegments();
     void theDecoratorPenIsUsed();
+    void aDecoratorStyledBackToDefaultCountsAsUsers();
+    void freshDecoratorsStayUnstyled();
     void theBracketDecoratorDraws();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();

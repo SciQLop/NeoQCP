@@ -21,13 +21,13 @@ protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 private slots:
-  void axisLabelDoubleClick(QCPAxis* axis, QCPAxis::SelectablePart part);
+  void axisLabelDoubleClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part);
   void selectionChanged();
   void addRandomGraph();
   void removeSelectedGraph();
   void removeAllGraphs();
   void contextMenuRequest(QPoint pos);
-  void graphClicked(QCPPlottable *plottable, qsizetype dataIndex);
+  void graphClicked(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point);
   
 private:
   void limitDragToSelectedAxis();

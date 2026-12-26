@@ -3,22 +3,29 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <unordered_set>
 
 namespace qcp::intervals {
 
 std::optional<std::string> invalidColumns(const Columns& c)
 {
     const auto n = c.start.size();
-    if (c.stop.size() != n || c.lane.size() != n || c.category.size() != n || c.ids.size() != n)
+    if (c.stop.size() != n || c.lane.size() != n || c.category.size() != n
+        || (!c.ids.empty() && c.ids.size() != n))
         return "start, stop, lane, category and ids must have the same length";
     if (!c.labels.isEmpty() && static_cast<std::size_t>(c.labels.size()) != n)
         return "labels must be empty or have one entry per interval";
+    std::unordered_set<qint64> seenIds;
+    if (!c.ids.empty())
+        seenIds.reserve(c.ids.size());
     for (std::size_t i = 0; i < n; ++i)
     {
         if (std::isnan(c.start[i]) || std::isnan(c.stop[i]))
             return "start and stop must not contain NaN";
         if (c.stop[i] < c.start[i])
             return "stop must not be before start";
+        if (!c.ids.empty() && !seenIds.insert(c.ids[i]).second)
+            return "ids must be unique";
     }
     return std::nullopt;
 }

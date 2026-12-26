@@ -323,7 +323,7 @@ protected:
     QPointF mCenter;
     double mRadius;
     // The boxes of the tick labels last drawn: what a click on a label lands in.
-    QList<QRectF> mTickLabelBoxes;
+    QList<QPolygonF> mTickLabelBoxes;
     QCPLabelPainterPrivate mLabelPainter;
 
     // reimplemented virtual methods:

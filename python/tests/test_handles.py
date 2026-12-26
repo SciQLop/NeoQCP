@@ -92,9 +92,14 @@ def test_signal_part_argument_after_removal_raises(qapp):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
     stored = []
-    plot.plottableClick.connect(lambda plottable, index, event: stored.append(plottable))
-    plot.plottableClick.emit(graph, 0, None)
+    points = []
+    plot.plottableClick.connect(lambda plottable, point, event: (stored.append(plottable), points.append(point)))
+    point = NeoQCP.QCPDataPoint()
+    point.row = 0
+    point.component = 0
+    plot.plottableClick.emit(graph, point, None)
     assert stored[0].name() == graph.name()
+    assert (points[0].row, points[0].component) == (0, 0)
     plot.removePlottable(0)
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     with pytest.raises(RuntimeError):
@@ -311,3 +316,59 @@ def test_deleting_the_plot_releases_the_kept_theme(qapp):
     del theme
     gc.collect()
     assert theme_ref() is None
+
+def test_a_default_data_point_is_a_miss(qapp):
+    point = NeoQCP.QCPDataPoint()
+    assert (point.row, point.component) == (-1, -1)
+
+
+def test_a_click_hands_its_handle_and_data_point(qapp):
+    from PySide6.QtTest import QTest
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(0, 10)
+    graph = rect.line([2.0, 5.0, 8.0], [5.0, 5.0, 5.0])
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    plot.replot()
+    seen = []
+    plot.plottableClick.connect(lambda plottable, point, event: seen.append((plottable, point)))
+    pixel = QPoint(round(rect.xAxis().coordToPixel(8.0)), round(rect.yAxis().coordToPixel(5.0)))
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pixel)
+    assert seen
+    assert seen[0][0] is graph
+    assert (seen[0][1].row, seen[0][1].component) == (2, 0)
+
+
+@pytest.mark.parametrize("make", [
+    lambda rect: rect.curve([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+    lambda rect: rect.bar([0.0, 1.0], [1.0, 2.0]),
+    lambda rect: rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
+    lambda rect: rect.statisticalBox(),
+], ids=["curve", "bar", "candlestick", "statisticalBox"])
+def test_a_row_plottable_is_a_plottable(qapp, make):
+    plot = NeoQCP.QCustomPlot()
+    plottable = make(plot.axisRect())
+    assert isinstance(plottable, NeoQCP.QCPPlottable)
+    names = []
+    plottable.nameChanged.connect(names.append)
+    plottable.setName("mine")
+    assert (plottable.name(), names) == ("mine", ["mine"])
+    plottable.setVisible(False)
+    assert not plottable.visible()
+    plot.removePlottable(plottable)
+    assert plot.plottableCount() == 0
+
+
+def test_a_curve_is_a_line_and_a_polar_graph_a_plottable(qapp):
+    assert issubclass(NeoQCP.QCPCurve, NeoQCP.QCPLine)
+    assert issubclass(NeoQCP.QCPPolarGraph, NeoQCP.QCPPlottable)
+
+
+def test_an_inset_outlives_the_wrapper_of_the_rect_it_was_asked_of(qapp):
+    plot = NeoQCP.QCustomPlot()
+    inset = plot.axisRect().addInset(NeoQCP.QCP.AxisRatio(0.5, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.5))
+    inset.xAxis().setRange(0, 10)
+    assert inset.xAxis().range().upper == 10

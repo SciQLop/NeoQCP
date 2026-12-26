@@ -2304,6 +2304,69 @@ void TestColorMap::rowsFromTheTopDownAreWholeToo()
     QVERIFY(!cells.isDrawn(1, 2.55));
 }
 
+void TestColorMap::negativeLogAxesSpaceCellsGeometrically()
+{
+    const auto picture = [](bool negativeKey)
+    {
+        QCustomPlot plot;
+        plot.resize(400, 400);
+        plot.axisRect()->setAutoMargins(QCP::msNone);
+        plot.axisRect()->setMargins(QMargins(0, 0, 0, 0));
+        for (QCPAxis* axis : { plot.xAxis, plot.yAxis })
+        {
+            axis->setVisible(false);
+            axis->grid()->setVisible(false);
+        }
+        QCPAxis* logAxis = negativeKey ? plot.xAxis : plot.yAxis;
+        QCPAxis* linearAxis = negativeKey ? plot.yAxis : plot.xAxis;
+        logAxis->setScale(QCPScale::log());
+        logAxis->setRange(-1000, -1);
+        linearAxis->setRange(0, 1);
+        auto* map = plot.axisRect()
+                        ->add<QCPColorMap>(QCPHandle<QCPAxis>(plot.xAxis),
+                                           QCPHandle<QCPAxis>(plot.yAxis))
+                        .get();
+        const std::vector<double> keys { -1000, -100, -10 };
+        const std::vector<double> values { 0.5, 1.5 };
+        if (negativeKey)
+            map->setData(keys, values, std::vector<double> { 0, 0, 1, 1, 2, 2 });
+        else
+            map->setData(values, keys, std::vector<double> { 0, 1, 2, 0, 1, 2 });
+        map->setColorScale(nullptr);
+        map->setGradient(QCPColorGradient::gpGrayscale);
+        map->setDataRange(QCPRange(0, 2));
+        plot.replot();
+        const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+        const double key = negativeKey ? -200.0 : 0.5; // geometrically nearer to -100, or -550 between
+        const double value = negativeKey ? 0.5 : -200.0;
+        const QPoint pixel(qRound(plot.xAxis->coordToPixel(key)),
+                           qRound(plot.yAxis->coordToPixel(value)));
+        return image.pixelColor(pixel);
+    };
+    const QColor keyColour = picture(true);
+    QVERIFY2(keyColour.red() > 80, qPrintable(keyColour.name()));
+    const QColor valueColour = picture(false);
+    QVERIFY2(valueColour.red() > 80, qPrintable(valueColour.name()));
+}
+
+void TestColorMap::logColourScaleSpacesANegativeRangeAndKeepsCrossingLinear()
+{
+    QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
+    const QCPScale log = QCPScale::log();
+    const QRgb low = gradient.color(-100.0, QCPRange(-100.0, -1.0), log);
+    const QRgb middle = gradient.color(-10.0, QCPRange(-100.0, -1.0), log);
+    const QRgb high = gradient.color(-1.0, QCPRange(-100.0, -1.0), log);
+    QCOMPARE(low, qRgb(0, 0, 0));
+    QCOMPARE(high, qRgb(255, 255, 255));
+    QVERIFY2(middle != low && middle != high, "negative log values collapse to one colour");
+    QVERIFY2(qAbs(qRed(middle) - 127) <= 2, qPrintable(QString::number(qRed(middle))));
+    const QRgb acrossLog = gradient.color(49.0, QCPRange(-1.0, 99.0), log);
+    const QRgb acrossLinear
+        = gradient.color(49.0, QCPRange(-1.0, 99.0), QCPScale::linear());
+    QCOMPARE(acrossLog, acrossLinear);
+    QVERIFY2(qRed(acrossLog) > 100, "a log range that crosses zero did not stay linear");
+}
+
 void TestColorMap::tightBoundaryIsAProperty()
 {
     NineCells cells(QCPScale::linear());
@@ -2654,6 +2717,44 @@ void TestColorMap::aLoneCellFitsItsWholeRange()
     mPlot->rescaleAxes();
     QCOMPARE(mPlot->xAxis->range(), QCPRange(2, 6));
     QCOMPARE(mPlot->yAxis->range(), QCPRange(-1, 1));
+}
+
+void TestColorMap::arrayCellEdgesPlaceUnevenCells()
+{
+    mPlot->resize(400, 400);
+    mPlot->axisRect()->setAutoMargins(QCP::msNone);
+    mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
+    for (QCPAxis* axis : { mPlot->xAxis, mPlot->yAxis })
+    {
+        axis->setVisible(false);
+        axis->grid()->setVisible(false);
+    }
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 5);
+    mColorMap->setData(std::vector<double> { 0, 1, 10 }, std::vector<double> { 0, 2, 5 },
+                       std::vector<double> { 0, 0, 1, 1 });
+    mColorMap->setColorScale(nullptr);
+    mColorMap->setGradient(QCPColorGradient::gpGrayscale);
+    mColorMap->setDataRange(QCPRange(0, 1));
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+    const auto pixelAt = [&](double key, double value)
+    {
+        return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                qRound(mPlot->yAxis->coordToPixel(value)));
+    };
+    QVERIFY(pixelAt(0.5, 1).red() < 60);
+    QVERIFY(pixelAt(4, 1).red() > 190);
+    QVERIFY(pixelAt(1.2, 1).red() > 190); // nearer to the centre of the first cell, but past its edge
+
+    mColorMap->setData(std::vector<double> { 0, 10 }, std::vector<double> { 0, 2, 5 }, std::vector<double> { 0, 1 });
+    const QImage column = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+    const auto grey = [&](double key, double value)
+    {
+        return column.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                 qRound(mPlot->yAxis->coordToPixel(value))).red();
+    };
+    QVERIFY(grey(1, 1.8) < 60);
+    QVERIFY(grey(9, 2.1) > 190); // one column, as wide as its edges say
 }
 
 void TestColorMap::everyColourMapIsListedByItsScale()

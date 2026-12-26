@@ -91,6 +91,35 @@ inline bool numberFormatFromPython(PyObject* object, char& format)
     return false;
 }
 
+inline bool pixelLengthFromPython(PyObject* object, std::optional<QCP::PixelLength>& out)
+{
+    if (!object || object == Py_None)
+    {
+        out.reset();
+        return true;
+    }
+    if (isPythonRealNumber(object))
+    {
+        out = QCP::PixelLength { pythonRealNumber(object) };
+        return true;
+    }
+    if (isPythonValueType("QCP::PixelLength", object))
+    {
+        out = pythonValueType<QCP::PixelLength>("QCP::PixelLength", object);
+        return true;
+    }
+    PyErr_SetString(PyExc_TypeError,
+                    "a row height or column width is a QCP.PixelLength, a number or None");
+    return false;
+}
+
+inline PyObject* optionalPixelLengthToPython(const std::optional<QCP::PixelLength>& value)
+{
+    if (!value)
+        Py_RETURN_NONE;
+    return Shiboken::Conversions::copyToPython(
+        Shiboken::Conversions::getConverter("QCP::PixelLength"), &*value);
+}
 
 inline bool isPythonInt(PyObject* object)
 {
@@ -281,6 +310,4 @@ inline bool installFloatSlots()
     return installFloatSlot(Shiboken::SbkType<QCP::PixelLength>())
            && installFloatSlot(Shiboken::SbkType<QCP::Degrees>());
 }
-
-
 #endif

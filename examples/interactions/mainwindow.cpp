@@ -40,10 +40,13 @@ MainWindow::MainWindow(QWidget *parent) :
   ui->customPlot->installEventFilter(this);
     
   // connect some interaction slots:
-  connect(ui->customPlot, SIGNAL(axisDoubleClick(QCPAxis*,QCPAxis::SelectablePart,QMouseEvent*)), this, SLOT(axisLabelDoubleClick(QCPAxis*,QCPAxis::SelectablePart)));
+  connect(ui->customPlot, &QCustomPlot::axisDoubleClick, this,
+          [this](const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part, QMouseEvent*) {
+            axisLabelDoubleClick(axis, part);
+          });
   connect(ui->customPlot, &QCustomPlot::legendDoubleClick, this,
-          [this](QCPLegend*, QCPLegendItem* item, QMouseEvent*) {
-            auto plItem = qobject_cast<QCPPlottableLegendItem*>(item);
+          [this](const QCPHandle<QCPLegend>&, const QCPHandle<QCPLegendItem>& item, QMouseEvent*) {
+            auto plItem = qobject_cast<QCPPlottableLegendItem*>(item.get());
             if (!plItem)
               return;
             bool ok = false;
@@ -67,7 +70,10 @@ MainWindow::MainWindow(QWidget *parent) :
   });
   
   // connect slot that shows a message in the status bar when a graph is clicked:
-  connect(ui->customPlot, SIGNAL(plottableClick(QCPPlottable*,qsizetype,QMouseEvent*)), this, SLOT(graphClicked(QCPPlottable*,qsizetype)));
+  connect(ui->customPlot, &QCustomPlot::plottableClick, this,
+          [this](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point, QMouseEvent*) {
+            graphClicked(plottable, point);
+          });
   
   // setup policy and connect slot for context menu popup:
   ui->customPlot->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -80,7 +86,7 @@ MainWindow::~MainWindow()
 }
 
 
-void MainWindow::axisLabelDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart part)
+void MainWindow::axisLabelDoubleClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part)
 {
   // Set an axis label by double clicking on it
   if (part == QCPAxis::spAxisLabel) // only react when the actual axis label is clicked, not tick label or axis backbone
@@ -256,12 +262,12 @@ void MainWindow::contextMenuRequest(QPoint pos)
 }
 
 
-void MainWindow::graphClicked(QCPPlottable *plottable, qsizetype dataIndex)
+void MainWindow::graphClicked(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point)
 {
   // since we know we only have QCPGraphs in the plot, we can immediately access interface1D()
   // usually it's better to first check whether interface1D() returns non-zero, and only then use it.
-  double dataValue = plottable->interface1D()->dataMainValue(dataIndex);
-  QString message = QString("Clicked on graph '%1' at data point #%2 with value %3.").arg(plottable->name()).arg(dataIndex).arg(dataValue);
+  double dataValue = plottable->interface1D()->dataMainValue(point.row);
+  QString message = QString("Clicked on graph '%1' at data point #%2 with value %3.").arg(plottable->name()).arg(point.row).arg(dataValue);
   ui->statusBar->showMessage(message, 2500);
 }
 

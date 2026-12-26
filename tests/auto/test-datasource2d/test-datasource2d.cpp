@@ -1617,10 +1617,9 @@ void TestDataSource2D::unevenCellsMeetHalfway()
         }
 }
 
-// A log axis over a range that is not positive falls back to a linear grid (generateRange), and the
-// columns must be measured in that same space: geometric midpoints on a negative key make no sense,
-// and the NaN they produced sent every column to the first bin.
-void TestDataSource2D::resampleLogKeyAxisFallsBackOnANonPositiveRange()
+// A log axis with a negative range spaces its grid and its cells geometrically on the negative
+// side of zero, using the sign of the range.
+void TestDataSource2D::resampleLogKeyAxisSpacesANegativeRangeGeometrically()
 {
     const QCPScale logScale = QCPScale::log();
     const std::vector<double> x { -1000.0, -100.0, -10.0, -1.0 };
@@ -1634,13 +1633,11 @@ void TestDataSource2D::resampleLogKeyAxisFallsBackOnANonPositiveRange()
     std::unique_ptr<QCPColorMapData> grid(qcp::algo2d::resample(src, 0, 4, QCPRange(-1000, -1),
         QCPRange(0, 1), 4, 2, { .xScale = logScale, .gapThreshold = 0.0, .forceSerial = true }));
     QVERIFY(grid);
-    // The bins end at -833.5, -500.5 and -167.5, and the columns meet at -550, -55 and -5.5.
+    // Four log-spaced bins land on the four source columns, whose edges are geometric midpoints.
     QCOMPARE(grid->cell(QCP::CellIndex { 0, 0 }), -1000.0);
-    QCOMPARE(grid->cell(QCP::CellIndex { 1, 0 }), (-1000.0 - 100.0) / 2);
-    QCOMPARE(grid->cell(QCP::CellIndex { 2, 0 }), -100.0);
-    QVERIFY2(qAbs(grid->cell(QCP::CellIndex { 3, 0 }) - (-111.0 / 3.0)) < 1e-9,
-             qPrintable(QString("the last bin holds %1, not the mean of -100, -10 and -1")
-                            .arg(grid->cell(QCP::CellIndex { 3, 0 }))));
+    QCOMPARE(grid->cell(QCP::CellIndex { 1, 0 }), -100.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 2, 0 }), -10.0);
+    QCOMPARE(grid->cell(QCP::CellIndex { 3, 0 }), -1.0);
 }
 
 // A sample at or below zero on a positive log key axis has no bin: it must be dropped, not folded
@@ -1882,6 +1879,103 @@ void TestDataSource2D::oneRowFillsItsRange()
         QCOMPARE(out->cell(QCP::CellIndex { 0, j }), 5.0);
         QCOMPARE(out->cell(QCP::CellIndex { 1, j }), 7.0);
     }
+}
+
+void TestDataSource2D::arrayGridsTakeCellEdges()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    cm->setData(std::vector<double> { 0, 1, 10 }, std::vector<double> { 0, 20 },
+                std::vector<double> { 1, 2, 3, 4 });
+    const QCPDataSource2D* source = cm->dataSource().get();
+    QVERIFY(source);
+    QCOMPARE(source->xSize(), 2);
+    QCOMPARE(source->ySize(), 2);
+    QVERIFY(source->hasXEdges());
+    QVERIFY(!source->hasYEdges());
+    QCOMPARE(source->xEdge(0), 0.0);
+    QCOMPARE(source->xEdge(1), 1.0);
+    QCOMPARE(source->xEdge(2), 10.0);
+    QCOMPARE(source->xAt(0), 0.5);
+    QCOMPARE(source->xAt(1), 5.5);
+    bool found = false;
+    QCOMPARE(source->xRange(found), QCPRange(0, 10));
+    QVERIFY(found);
+    found = false;
+    QCOMPARE(source->yRange(found), QCPRange(0, 20));
+
+    const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
+        *source, 0, source->xSize(), QCPRange(0, 10), QCPRange(0, 20), 11, 2));
+    QVERIFY(out);
+    QVERIFY(out->cell(QCP::CellIndex { 0, 0 }) == 1.0 || out->cell(QCP::CellIndex { 0, 0 }) == 2.0);
+    QVERIFY(out->cell(QCP::CellIndex { 10, 0 }) == 3.0 || out->cell(QCP::CellIndex { 10, 0 }) == 4.0);
+
+    // Rows from the top down, by their edges.
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> falling(
+        { 0, 1, 10 }, { 20, 18, 0 }, { 1, 2, 3, 4 }, true, true);
+    QCOMPARE(falling.yAt(0, 1), 9.0);
+    const std::unique_ptr<QCPColorMapData> cells(
+        qcp::algo2d::resample(falling, 0, 2, QCPRange(0, 10), QCPRange(0, 20), 11, 21));
+    QVERIFY(cells);
+    QCOMPARE(cells->cell(QCP::CellIndex { 5, 20 }), 3.0);
+    QCOMPARE(cells->cell(QCP::CellIndex { 5, 17 }), 4.0);
+    QCOMPARE(cells->cell(QCP::CellIndex { 2, 0 }), 4.0);
+
+    double vx[] = { 0, 10 };
+    double vy[] = { 0, 1, 2 };
+    double vz[] = { 1, 2, 3 };
+    auto* viewed = mPlot->add<QCPColorMap>().get();
+    viewed->viewData(vx, 2, vy, 3, vz, 3, qcp::unowned);
+    const QCPDataSource2D* viewSource = viewed->dataSource().get();
+    QVERIFY(viewSource);
+    QCOMPARE(viewSource->xSize(), 1);
+    QCOMPARE(viewSource->ySize(), 3);
+    QVERIFY(viewSource->hasXEdges());
+    QTRY_VERIFY_WITH_TIMEOUT(!viewed->pipeline().isBusy(), 5000);
+}
+
+void TestDataSource2D::aSingleCentreAlongAnAxisIsAcceptedWithAWarning()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    const test_misuse::Scoped misuses;
+    cm->setData(std::vector<double> { 5 }, std::vector<double> { 0, 1 },
+                std::vector<double> { 1, 2 });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].what.find("edge") != std::string::npos,
+             test_misuse::calls[0].what.c_str());
+    QVERIFY(cm->dataSource() != nullptr);
+    QCOMPARE(cm->dataSource()->xSize(), qsizetype(1));
+    QCOMPARE(cm->dataSource()->ySize(), qsizetype(2));
+    QCOMPARE(cm->dataSource()->xAt(0), 5.0);
+
+    cm->setData(std::vector<double> { 5 }, std::vector<double> { 7 },
+                std::vector<double> { 1 });
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(test_misuse::calls[1].what.find("edge") != std::string::npos,
+             test_misuse::calls[1].what.c_str());
+    QVERIFY(cm->dataSource() != nullptr);
+    QCOMPARE(cm->dataSource()->xSize(), qsizetype(1));
+    QCOMPARE(cm->dataSource()->ySize(), qsizetype(1));
+}
+
+void TestDataSource2D::anAmbiguousArrayShapeIsMisuse()
+{
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    const test_misuse::Scoped misuses;
+    cm->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                std::vector<double> { 1, 2 });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    const QString message = QString::fromStdString(test_misuse::calls[0].what);
+    QVERIFY2(message.contains("2-D"), qPrintable(message));
+    QVERIFY2(message.contains("columns"), qPrintable(message));
+    QVERIFY(cm->dataSource() == nullptr);
+    const double x[] = { 0, 1 };
+    const double y[] = { 0, 1 };
+    const double z[] = { 1, 2 };
+    cm->viewData(x, 2, y, 2, z, 2, qcp::unowned);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(QString::fromStdString(test_misuse::calls[1].what).contains("2-D"),
+             test_misuse::calls[1].what.c_str());
+    QVERIFY(cm->dataSource() == nullptr);
 }
 
 void TestDataSource2D::oneColumnOfArraysHasNoWidth()

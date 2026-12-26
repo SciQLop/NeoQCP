@@ -494,6 +494,27 @@ double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVaria
     return recorded > 0.0 ? visible : recorded;
 }
 
+std::optional<QCP::Data> QCPPolarGraph::followedPoint(double key, int column,
+                                                       bool interpolating) const
+{
+    if (column != 0)
+        return std::nullopt;
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPPolarGraph*>(this)->interface1D().get();
+    if (!data)
+        return std::nullopt;
+    const std::optional<qcp::detail::FollowedRows> rows
+        = qcp::detail::followedRows(*data, key, interpolating);
+    if (!rows)
+        return std::nullopt;
+    if (rows->previous == rows->next)
+        return QCP::Data { data->dataSortKey(rows->previous),
+                           data->dataMainValue(rows->previous) };
+    const double previousValue = data->dataMainValue(rows->previous);
+    const double nextValue = data->dataMainValue(rows->next);
+    return QCP::Data { key, previousValue + (nextValue - previousValue) * rows->fraction };
+}
+
 /*! \internal
 
   The distance from pos to what the replay shows: the recorded segments whose two ends are in the

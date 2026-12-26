@@ -89,6 +89,7 @@ QCPSelectionDecorator::~QCPSelectionDecorator() { }
 */
 void QCPSelectionDecorator::setPen(const QPen& pen)
 {
+    mStyled = true;
     mPen = pen;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -99,6 +100,7 @@ void QCPSelectionDecorator::setPen(const QPen& pen)
 */
 void QCPSelectionDecorator::setBrush(const QBrush& brush)
 {
+    mStyled = true;
     mBrush = brush;
     if (mPlottable)
         mPlottable->update();
@@ -114,6 +116,7 @@ void QCPSelectionDecorator::setBrush(const QBrush& brush)
 void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
                                             QCPScatterStyle::ScatterProperties usedProperties)
 {
+    mStyled = true;
     mScatterStyle = scatterStyle;
     setUsedScatterProperties(usedProperties);
     if (mPlottable)
@@ -130,6 +133,7 @@ void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
 void QCPSelectionDecorator::setUsedScatterProperties(
     const QCPScatterStyle::ScatterProperties& properties)
 {
+    mStyled = true;
     mUsedScatterProperties = properties;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -164,9 +168,13 @@ QCPSelectionDecorator::getFinalScatterStyle(const QCPScatterStyle& unselectedSty
 */
 void QCPSelectionDecorator::copyFrom(const QCPSelectionDecorator* other)
 {
-    setPen(other->pen());
-    setBrush(other->brush());
-    setScatterStyle(other->scatterStyle(), other->usedScatterProperties());
+    mPen = other->mPen;
+    mBrush = other->mBrush;
+    mScatterStyle = other->mScatterStyle;
+    mUsedScatterProperties = other->mUsedScatterProperties;
+    mStyled = other->mStyled;
+    if (mPlottable)
+        mPlottable->update();
 }
 
 /*!
@@ -643,6 +651,47 @@ std::optional<double> QCPPlottable::hitTest(QCP::Pixels at, QVariant* details) c
     return mCore.hitTest(*this, at, details, view());
 }
 
+namespace qcp::detail
+{
+std::optional<FollowedRows> followedRows(const QCPPlottableInterface1D& data, double key,
+                                         bool interpolating)
+{
+    const qsizetype count = data.dataCount();
+    if (count <= 0)
+        return std::nullopt;
+    if (count == 1)
+        return FollowedRows { 0, 0, 0.0 };
+    const double firstKey = data.dataSortKey(0);
+    const double lastKey = data.dataSortKey(count - 1);
+    if (key <= firstKey)
+        return FollowedRows { 0, 0, 0.0 };
+    if (key >= lastKey)
+        return FollowedRows { count - 1, count - 1, 0.0 };
+    qsizetype previous = data.findBegin(key);
+    if (previous < 0)
+        previous = 0;
+    const qsizetype next = qMin(previous + 1, count - 1);
+    if (next == previous)
+        return FollowedRows { previous, previous, 0.0 };
+    const double previousKey = data.dataSortKey(previous);
+    const double nextKey = data.dataSortKey(next);
+    if (interpolating)
+    {
+        const double fraction
+            = nextKey > previousKey ? (key - previousKey) / (nextKey - previousKey) : 0.0;
+        return FollowedRows { previous, next, fraction };
+    }
+    if (key < (previousKey + nextKey) * 0.5)
+        return FollowedRows { previous, previous, 0.0 };
+    return FollowedRows { next, next, 0.0 };
+}
+} // namespace qcp::detail
+
+std::optional<QCP::Data> QCPPlottable::followedPoint(double, int, bool) const
+{
+    return std::nullopt;
+}
+
 /*!
   A click inside the axis rect hits the recording. \a details then names the whole recording as a
   data selection: the recording keeps no per-point index to hand out, and an empty selection would
@@ -816,6 +865,8 @@ QCPRange QCPPlottable::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
 void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
 {
     applyDefaultAntialiasingHint(painter);
+    if (!legendIconAntialiased())
+        painter->setAntialiasing(false);
     mCore.paintIcon(*this, *painter, rect, view());
 }
 
@@ -1293,6 +1344,12 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 
   The currently set decorator can be accessed via \ref selectionDecorator.
 */
+void QCPPlottable::setDefaultSelectedBrush(const QBrush& brush)
+{
+    if (mSelectionDecorator)
+        mSelectionDecorator->mBrush = brush;
+}
+
 void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
     const QCPEmissionScope scope;

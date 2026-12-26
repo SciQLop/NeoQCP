@@ -69,7 +69,8 @@ struct Pixels
     explicit Pixels(QPointF point) : x(point.x()), y(point.y()) {}
 };
 
-//! A point as a fraction of the axis rect: 0,0 is its top left, 1,1 its bottom right.
+//! A point as a fraction of its area: 0,0 is the top left of the axis rect, or of the rect around a
+//! polar area, and 1,1 the bottom right.
 struct AxisRatio
 {
     double x = 0;

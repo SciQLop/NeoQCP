@@ -119,6 +119,12 @@ struct SignalPointerTypes
         qRegisterMetaType<QCPArea*>();
         qRegisterMetaType<QCPGraph*>();
         qRegisterMetaType<QCPLayoutElement*>();
+        qRegisterMetaType<QCPDataPoint>();
+        qRegisterMetaType<QCPHandle<QCPPlottable>>();
+        qRegisterMetaType<QCPHandle<QCPItem>>();
+        qRegisterMetaType<QCPHandle<QCPAxis>>();
+        qRegisterMetaType<QCPHandle<QCPLegend>>();
+        qRegisterMetaType<QCPHandle<QCPLegendItem>>();
     }
 };
 
@@ -203,96 +209,105 @@ const SignalPointerTypes signalPointerTypes;
   the parent widget (once Qt::WA_NoMousePropagation, which QCustomPlot sets, is cleared).
 */
 
-/*! \fn void QCustomPlot::plottableClick(QCPPlottable *plottable, qsizetype dataIndex, QMouseEvent
-  *event)
+/*! \fn void QCustomPlot::plottableClick(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint
+  point, QMouseEvent *event)
 
   This signal is emitted when a plottable is clicked.
 
-  \a event is the mouse event that caused the click and \a plottable is the plottable that received
-  the click. The parameter \a dataIndex indicates the data point that was closest to the click
-  position.
+  \a event is the mouse event that caused the click and \a plottable is a handle to the plottable
+  that received the click. \a point names the data point that was hit: its row and its component.
+  A click that hit no row gives row -1 and component -1. A queued slot sees a dead handle as empty
+  and cannot read a deleted plottable.
 
   \see plottableDoubleClick
 */
 
-/*! \fn void QCustomPlot::plottableDoubleClick(QCPPlottable *plottable, qsizetype dataIndex,
-  QMouseEvent *event)
+/*! \fn void QCustomPlot::plottableDoubleClick(const QCPHandle<QCPPlottable>& plottable,
+  QCPDataPoint point, QMouseEvent *event)
 
   This signal is emitted when a plottable is double clicked.
 
-  \a event is the mouse event that caused the click and \a plottable is the plottable that received
-  the click. The parameter \a dataIndex indicates the data point that was closest to the click
-  position.
+  \a event is the mouse event that caused the click and \a plottable is a handle to the plottable
+  that received the click. \a point names the data point that was hit: its row and its component.
+  A click that hit no row gives row -1 and component -1.
 
   \see plottableClick
 */
 
-/*! \fn void QCustomPlot::itemClick(QCPItem *item, QMouseEvent *event)
+/*! \fn void QCustomPlot::itemClick(const QCPHandle<QCPItem>& item, QMouseEvent *event)
 
   This signal is emitted when an item is clicked.
 
-  \a event is the mouse event that caused the click and \a item is the item that received the
-  click.
+  \a event is the mouse event that caused the click and \a item is a handle to the item that
+  received the click.
 
   \see itemDoubleClick
 */
 
-/*! \fn void QCustomPlot::itemDoubleClick(QCPItem *item, QMouseEvent *event)
+/*! \fn void QCustomPlot::itemDoubleClick(const QCPHandle<QCPItem>& item, QMouseEvent *event)
 
   This signal is emitted when an item is double clicked.
 
-  \a event is the mouse event that caused the click and \a item is the item that received the
-  click.
+  \a event is the mouse event that caused the click and \a item is a handle to the item that
+  received the click.
 
   \see itemClick
 */
 
-/*! \fn void QCustomPlot::axisClick(QCPAxis *axis, QCPAxis::SelectablePart part, QMouseEvent *event)
+/*! \fn void QCustomPlot::axisClick(const QCPHandle<QCPAxis>& axis,
+  QCPAxis::SelectablePart part, QMouseEvent *event)
 
   This signal is emitted when an axis is clicked.
 
-  \a event is the mouse event that caused the click, \a axis is the axis that received the click and
-  \a part indicates the part of the axis that was clicked.
+  \a event is the mouse event that caused the click, \a axis is a handle to the axis that received
+  the click and \a part indicates the part of the axis that was clicked.
 
   \see axisDoubleClick
 */
 
-/*! \fn void QCustomPlot::axisDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart part, QMouseEvent
-  *event)
+/*! \fn void QCustomPlot::axisDoubleClick(const QCPHandle<QCPAxis>& axis,
+  QCPAxis::SelectablePart part, QMouseEvent *event)
 
   This signal is emitted when an axis is double clicked.
 
-  \a event is the mouse event that caused the click, \a axis is the axis that received the click and
-  \a part indicates the part of the axis that was clicked.
+  \a event is the mouse event that caused the click, \a axis is a handle to the axis that received
+  the click and \a part indicates the part of the axis that was clicked.
 
   \see axisClick
 */
 
-/*! \fn void QCustomPlot::legendClick(QCPLegend *legend, QCPLegendItem *item, QMouseEvent
-  *event)
+/*! \fn void QCustomPlot::legendClick(const QCPHandle<QCPLegend>& legend,
+  const QCPHandle<QCPLegendItem>& item, QMouseEvent *event)
 
   This signal is emitted when a legend (item) is clicked.
 
-  \a event is the mouse event that caused the click, \a legend is the legend that received the
-  click and \a item is the legend item that received the click. If only the legend and no item is
-  clicked, \a item is \c nullptr. This happens for a click inside the legend padding or the space
-  between two items.
+  \a event is the mouse event that caused the click, \a legend is a handle to the legend that
+  received the click and \a item is a handle to the legend item that received the click. If only
+  the legend and no item is clicked, \a item is empty. This happens for a click inside the legend
+  padding or the space between two items.
 
   \see legendDoubleClick
 */
 
-/*! \fn void QCustomPlot::legendDoubleClick(QCPLegend *legend,  QCPLegendItem *item,
-  QMouseEvent *event)
+/*! \fn void QCustomPlot::legendDoubleClick(const QCPHandle<QCPLegend>& legend,
+  const QCPHandle<QCPLegendItem>& item, QMouseEvent *event)
 
   This signal is emitted when a legend (item) is double clicked.
 
-  \a event is the mouse event that caused the click, \a legend is the legend that received the
-  click and \a item is the legend item that received the click. If only the legend and no item is
-  clicked, \a item is \c nullptr. This happens for a click inside the legend padding or the space
-  between two items.
+  \a event is the mouse event that caused the click, \a legend is a handle to the legend that
+  received the click and \a item is a handle to the legend item that received the click. If only
+  the legend and no item is clicked, \a item is empty. This happens for a click inside the legend
+  padding or the space between two items.
 
   \see legendClick
 */
+
+QDebug operator<<(QDebug debug, const QCPDataPoint& point)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "QCPDataPoint(row=" << point.row << ", component=" << point.component << ')';
+    return debug;
+}
 
 /*! \fn void QCustomPlot::selectionChangedByUser()
 
@@ -1970,12 +1985,12 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
         plottable->mParentPlot = nullptr;
         return true;
     }
-    // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
-    // pointer would stay valid while the graph is no longer in this plot.
+    // A tracer keeps the target it follows as a QPointer: the taken plottable outlives the take, so
+    // the pointer would stay valid while it is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
         if (auto* tracer = qobject_cast<QCPItemTracer*>(item);
-            tracer && tracer->graphRaw() == plottable)
-            tracer->setGraphRaw(nullptr);
+            tracer && tracer->targetRaw() == plottable)
+            tracer->setTargetRaw(nullptr);
     // Error bars read their data plottable's points: they would keep drawing the taken one's.
     for (QCPPlottable* other : std::as_const(mPlottables))
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);
@@ -2234,22 +2249,20 @@ bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* 
 
 /*! \internal
 
-  QCustomPlot::add(std::unique_ptr) for an item: the item joins this plot, clipped to \a rect unless
-  it asked not to be, on the annotations layer (see registerItem). A position that names no system, or
-  one of another plot, is bound to \a rect's first bottom and left axes (unbound with no rect); a
-  position that names this plot's axes keeps them, and one that already has an area of this plot keeps
-  it too.
+  QCustomPlot::add(std::unique_ptr) for an item and every area's add<T>(): the item joins this plot,
+  clipped to \a area unless it asked not to be, on the annotations layer (see registerItem). A
+  position that names no system, or one of another plot, is bound to \a system; a position that
+  already names this plot's frame keeps it, and one that already has an area of this plot keeps it
+  too. \a area is null when the plot has none; \a system is null when the area has no frame.
 */
-bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
+bool QCustomPlot::adopt(QCPItem* item, QCPArea* area, QCPCoordinateSystem* system)
 {
     if (isBeingDestroyed())
         return false;
     QCP_CHECK_OR_RETURN(!item->parentPlot(), "the object already belongs to a plot: take it first",
                         false);
-    // A plot with no axis rect still holds items (a polar-only scene, or pixel-positioned ones):
-    // they join with no area, and the positions that name no system stay unbound.
-    QCPAxis* keyAxis = rect ? rect->xAxis() : nullptr;
-    QCPAxis* valueAxis = rect ? rect->yAxis() : nullptr;
+    QCP_CHECK_OR_RETURN(!area || !system || system->area().get() == area,
+                        "the item's system must belong to the area it joins", false);
     const auto needsBinding = [this](const QCPItemPosition* position)
     {
         const bool unbound = !position->system() && !position->keyAxis() && !position->valueAxis();
@@ -2257,8 +2270,8 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     };
     // Every refusal comes before the first mutation: a refused item is left as it was.
     const bool anyToBind = std::ranges::any_of(item->mPositions, needsBinding);
-    QCP_CHECK_OR_RETURN(!rect || !anyToBind || (keyAxis && valueAxis),
-                        "the area the item is placed in has no bottom and left axis", false);
+    QCP_CHECK_OR_RETURN(!area || !anyToBind || system,
+                        "the area the item is placed in has no coordinate system", false);
     // registerItem's layer and colours signal: they wait until the item is in, as a slot may
     // delete it or the plot.
     const QCPEmissionScope scope;
@@ -2269,24 +2282,25 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     for (QCPItemPosition* position : item->mPositions)
     {
         const bool elsewhere = positionBoundElsewhere(position, this);
-        if (rect && needsBinding(position))
-            position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
+        if (area && needsBinding(position))
+            position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         else if (elsewhere)
             position->setAxes(nullptr, nullptr);
-        if (!rect && elsewhere)
-            position->setAxisRect(nullptr);
-        if (rect && (elsewhere || !position->area()))
-            position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+        if (!area && elsewhere)
+            position->setArea(nullptr);
+        if (area && (elsewhere || !position->area()))
+            position->setArea(QCPHandle<QCPArea>(area));
     }
     if (!registerItem(item))
         return false;
     // An inset draws above its parent, its items included.
-    if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        item->setLayer(QCPHandle<QCPLayer>(own));
+    if (auto* rect = qobject_cast<QCPAxisRect*>(area))
+        if (QCPLayer* own = rect->ownDataLayer())
+            item->setLayer(QCPHandle<QCPLayer>(own));
     item->mRegisteredPlot = this;
-    if (rect)
+    if (area)
         // re-parents the layerable when the item clips
-        item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+        item->setClipArea(QCPHandle<QCPArea>(area));
     return true;
 }
 
@@ -2547,9 +2561,9 @@ QList<QCPPlottableOps<QCPPlottable>> QCustomPlot::selectedPlottables() const
   \see plottableAt<PlottableType>(), itemAt, layoutElementAt
 */
 qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
-                                                         bool onlySelectable, qsizetype* dataIndex) const
+                                                         bool onlySelectable, QCPDataPoint* point) const
 {
-    return plottableAt<QCPPlottable>(pos, onlySelectable, dataIndex);
+    return plottableAt<QCPPlottable>(pos, onlySelectable, point);
 }
 
 /*!
@@ -4924,11 +4938,6 @@ void QCustomPlot::releaseAsClick(QMouseEvent* event)
         emitClickSignal(event);
 }
 
-namespace
-{
-qsizetype clickedDataIndex(const QVariant& details) { return qcp::hitDataIndex(details).value_or(0); }
-} // namespace
-
 // Each is delivered only while the clicked object lives.
 void QCustomPlot::emitClickSignal(QMouseEvent* event)
 {
@@ -4952,20 +4961,27 @@ void QCustomPlot::dispatchClickSignal(QCPLayerable* clicked, const QVariant& det
                                       QMouseEvent* event, const ClickSignals& clickSignals)
 {
     if (auto* ap = qobject_cast<QCPPlottable*>(clicked))
-        deliver(ap, [this, ap, i = clickedDataIndex(details), event,
-                     signal = clickSignals.plottable] { (this->*signal)(ap, i, event); });
+        deliver(ap, [this, ap, point = qcp::dataPointFromDetails(details), event,
+                     signal = clickSignals.plottable] {
+            (this->*signal)(QCPHandle<QCPPlottable>(ap), point, event);
+        });
     else if (auto* ax = qobject_cast<QCPAxis*>(clicked))
         deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event,
-                     signal = clickSignals.axis] { (this->*signal)(ax, part, event); });
+                     signal = clickSignals.axis] {
+            (this->*signal)(QCPHandle<QCPAxis>(ax), part, event);
+        });
     else if (auto* ai = qobject_cast<QCPItem*>(clicked))
-        deliver(ai, [this, ai, event, signal = clickSignals.item] { (this->*signal)(ai, event); });
+        deliver(ai, [this, ai, event, signal = clickSignals.item] {
+            (this->*signal)(QCPHandle<QCPItem>(ai), event);
+        });
     else if (auto* lg = qobject_cast<QCPLegend*>(clicked))
         deliver(lg, [this, lg, event, signal = clickSignals.legend] {
-            (this->*signal)(lg, nullptr, event);
+            (this->*signal)(QCPHandle<QCPLegend>(lg), QCPHandle<QCPLegendItem>(), event);
         });
     else if (auto* li = qobject_cast<QCPLegendItem*>(clicked))
         deliver(li, [this, li, event, signal = clickSignals.legend] {
-            (this->*signal)(li->parentLegend(), li, event);
+            (this->*signal)(QCPHandle<QCPLegend>(li->parentLegend()),
+                            QCPHandle<QCPLegendItem>(li), event);
         });
 }
 

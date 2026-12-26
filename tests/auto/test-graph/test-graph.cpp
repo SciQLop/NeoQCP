@@ -4422,11 +4422,16 @@ void TestGraph::aSourceLargerThanIntMaxSelectsAndHitsRows()
     QCOMPARE(stored.typeId(), int(QMetaType::LongLong));
     QCOMPARE(stored.toLongLong(), qlonglong(target));
 
-    qsizetype clicked = -1;
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
     connect(mPlot, &QCustomPlot::plottableClick, mPlot,
-            [&clicked](QCPPlottable*, qsizetype index, QMouseEvent*) { clicked = index; });
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                clicked = plottable;
+                point = at;
+            });
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
-    QCOMPARE(clicked, target);
+    QCOMPARE(clicked.get(), static_cast<QCPPlottable*>(graph));
+    QCOMPARE(point, (QCPDataPoint { target, 0 }));
 }
 
 void TestGraph::selectEventRectSelection()
@@ -4580,6 +4585,22 @@ void TestGraph::aOneComponentGraphRowShowsTheGraphName()
     QVERIFY(row);
     QCOMPARE(row->headerName(), QString());
     graph->setName("density");
+    QCOMPARE(row->headerName(), QStringLiteral("density"));
+}
+
+void TestGraph::aComponentNamedLikeTheDefaultStillShowsItsName()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
+    graph->setName("density");
+    graph->setComponentName(0, QCPGraph::defaultComponentName(0));
+    graph->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+    auto* row = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
+    QVERIFY(row);
+    QCOMPARE(row->headerName(), QCPGraph::defaultComponentName(0));
+    graph->setComponentName(0, QString());
+    QCOMPARE(graph->component(0).name, QCPGraph::defaultComponentName(0));
     QCOMPARE(row->headerName(), QStringLiteral("density"));
 }
 
@@ -5489,6 +5510,27 @@ void TestGraph::legendSkipsComponentsOutOfTheLegend()
              rh * 3 + gi->margins().top() + gi->margins().bottom());
 }
 
+void TestGraph::aClickNamesTheComponent()
+{
+    auto* mg = threeColumnGraph(mPlot);
+    mPlot->xAxis->setRange(0, 4);
+    mPlot->yAxis->setRange(-1, 5);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot,
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                clicked = plottable;
+                point = at;
+            });
+    QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier,
+                      pixelOf(mPlot, 2.0, 3.0)); // component 2, row 1
+    QVERIFY2(clicked, "the click missed the graph");
+    QCOMPARE(clicked.get(), static_cast<QCPPlottable*>(mg));
+    QCOMPARE(point.row, qsizetype(1));
+    QCOMPARE(point.component, 2);
+}
+
 void TestGraph::legendClickMapsRowsToInLegendComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
@@ -5950,6 +5992,61 @@ void TestGraph::selectedErrorBarsUseTheSelectedPen()
 
 // The bars are a polyline like any other: a dashed pen takes the GPU dash pipeline, and a pen the
 // GPU cannot fill is rasterised. Neither may leave a gap where the bars should be.
+void TestGraph::onlySelectedErrorBarsTakeTheSelectedPen()
+{
+    auto* mg = errorBarGraph(mPlot, 5, 1.0);
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(1, 2)));
+    mPlot->xAxis->setRange(-0.5, 4.5);
+    mPlot->yAxis->setRange(0, 10);
+    const QImage img = renderOf(mPlot);
+    const QPoint selectedBar(int(mPlot->xAxis->coordToPixel(1)), int(mPlot->yAxis->coordToPixel(4)));
+    const QPoint plainBar(int(mPlot->xAxis->coordToPixel(3)), int(mPlot->yAxis->coordToPixel(4)));
+    QVERIFY2(blueNear(img, selectedBar), qPrintable(img.pixelColor(selectedBar).name()));
+    QVERIFY2(redNear(img, plainBar), qPrintable(img.pixelColor(plainBar).name()));
+}
+
+void TestGraph::selectedRowsOfADenseErrorBandKeepTheirColours()
+{
+    auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 1000)));
+    mPlot->xAxis->setRange(0, 20);
+    mPlot->yAxis->setRange(0, 10);
+    const QImage img = renderOf(mPlot);
+    const QColor selected = img.pixelColor(pixelOf(mPlot, 5.0, 5.0));
+    const QColor plain = img.pixelColor(pixelOf(mPlot, 15.0, 5.0));
+    QVERIFY2(selected.blue() > selected.red() + 30, qPrintable(selected.name()));
+    QVERIFY2(plain.red() > plain.blue() + 30, qPrintable(plain.name()));
+}
+
+void TestGraph::anAlternatingDenseErrorBandRecordsTwoFills()
+{
+    auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    QCPDataSelection selection;
+    for (qsizetype row = 0; row < 2000; row += 2)
+        selection.addDataRange(QCPDataRange(row, row + 1), false);
+    selection.simplify();
+    mg->setComponentSelection(0, selection);
+    mPlot->xAxis->setRange(0, 20);
+    mPlot->yAxis->setRange(0, 10);
+    renderOf(mPlot);
+    int fills = 0;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    {
+        const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command);
+        if (!fill)
+            continue;
+        ++fills;
+        QCOMPARE(fill->brush.color().alpha(), 64);
+    }
+    QCOMPARE(fills, 2);
+}
+
 void TestGraph::dashedErrorBarsAreDrawn()
 {
     if (!showWithRhi(mPlot))
@@ -7846,6 +7943,55 @@ void TestGraph::theDecoratorPenIsUsed()
     const QImage img = renderOf(mPlot);
     QVERIFY2(greenNear(img, pixelOf(mPlot, 2, 1)), "the decorator pen was not used");
     QVERIFY2(greenNear(img, pixelOf(mPlot, 2, 2)), "the decorator pen was not used");
+}
+
+void TestGraph::aDecoratorStyledBackToDefaultCountsAsUsers()
+{
+    auto* mg = selectableLines(mPlot);
+    mg->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
+    QVERIFY(!mg->selectionDecorator()->isStyled());
+    mg->selectionDecorator()->setPen(QPen(QColor(80, 80, 255), 2.5));
+    QVERIFY(mg->selectionDecorator()->isStyled());
+
+    QImage img = renderOf(mPlot);
+    QVERIFY2(!greenNear(img, pixelOf(mPlot, 0.5, 1)), "the component selected pen was used");
+    QVERIFY2(!greenNear(img, pixelOf(mPlot, 0.5, 2)), "the component selected pen was used");
+
+    QCPSelectionDecorator fresh;
+    QVERIFY(!fresh.isStyled());
+    mg->selectionDecorator()->copyFrom(&fresh);
+    QVERIFY(!mg->selectionDecorator()->isStyled());
+    img = renderOf(mPlot);
+    QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 1)), "the component selected pen was not used");
+    QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 2)), "the component selected pen was not used");
+
+    QCPSelectionDecoratorBracket bracket;
+    QVERIFY(!bracket.isStyled());
+    bracket.setBracketWidth(QCP::PixelLength { 10 });
+    QVERIFY(bracket.isStyled());
+}
+
+void TestGraph::freshDecoratorsStayUnstyled()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    auto* curve = mPlot->add<QCPCurve>().get();
+    auto* bars = mPlot->add<QCPBars>().get();
+    auto* candles = mPlot->add<QCPFinancial>().get();
+    const auto unstyled = [&]
+    {
+        QVERIFY(!graph->selectionDecorator()->isStyled());
+        QVERIFY(!curve->selectionDecorator()->isStyled());
+        QVERIFY(!bars->selectionDecorator()->isStyled());
+        QVERIFY(!candles->selectionDecorator()->isStyled());
+    };
+    unstyled();
+    QCOMPARE(bars->selectionDecorator()->brush().color(), QColor(160, 160, 255));
+    const auto theme = QCPTheme::dark(mPlot);
+    mPlot->setTheme(theme);
+    unstyled();
+    QCPSelectionDecorator fresh;
+    graph->selectionDecorator()->copyFrom(&fresh);
+    unstyled();
 }
 
 // The bracket decorator draws its brackets at the ends of the selected rows.

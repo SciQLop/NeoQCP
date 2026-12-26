@@ -635,12 +635,19 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
     }
     if (mPositionTypeX == type && mPositionTypeY == type)
         return;
-    const QPointF pixel = pixelPosition();
+    // An area the layout has not placed yet has no size to take a pixel from: the coordinates stay.
+    const auto readsTheArea = [](PositionType of) { return of == ptAxisRectRatio || of == ptAxisRectAbsolute; };
+    const bool retainPixelPosition = (mArea && !mArea->rect().isEmpty())
+        || !(readsTheArea(type) || readsTheArea(mPositionTypeX) || readsTheArea(mPositionTypeY));
+    const QPointF pixel = retainPixelPosition ? pixelPosition() : QPointF();
     if (mParentItem)
         mParentItem->update();
     mPositionTypeX = type;
     mPositionTypeY = type;
-    writePixelPosition(pixel);
+    if (retainPixelPosition)
+        writePixelPosition(pixel);
+    else
+        setPixelOffset(QCP::PixelOffset { });
 }
 
 /*!

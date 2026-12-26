@@ -43,7 +43,8 @@ def target_params(build_dir, ref_build_target):
 shiboken_constant_args = [
     '--generator-set=shiboken',
     '--enable-parent-ctor-heuristic',
-    '--enable-return-value-heuristic',
+    # No --enable-return-value-heuristic: the plot owns the parts a method returns (glue.h), and a Python child
+    # of the object asked would die with that object's wrapper, as the inset of plot.axisRect().addInset(...).
     '--use-isnull-as-nb_nonzero',
     '--avoid-protected-hack',
     '--enable-pyside-extensions',

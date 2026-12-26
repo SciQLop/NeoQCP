@@ -598,35 +598,17 @@ void QCPErrorBars::draw(QCPDrawContext& context) const
 /* inherits documentation from base class */
 void QCPErrorBars::drawLegendIcon(QCPDrawContext& icon) const
 {
-    // The bars sit a few pixels from the icon's edges, which no position names: the painter gets
-    // the icon rect itself, which an icon with no data position is laid out in (P-6).
-    icon.painter([this](QCPPainter& painter, const QCPTransform& transform)
-                 { paintLegendIcon(&painter, qcp::unitBoxPixels(transform)); });
-}
-
-//! The icon's painter code, in \a rect.
-void QCPErrorBars::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
-{
-    applyDefaultAntialiasingHint(painter);
-    painter->setPen(mPen);
+    const auto at = [](double x, double y) { return QCP::AxisRatio { x, y }; };
     if (mErrorType == etValueError && valueAxisRaw() && valueAxisRaw()->orientation() == Qt::Vertical)
     {
-        painter->drawLine(
-            QLineF(rect.center().x(), rect.top() + 2, rect.center().x(), rect.bottom() - 1));
-        painter->drawLine(
-            QLineF(rect.center().x() - 4, rect.top() + 2, rect.center().x() + 4, rect.top() + 2));
-        painter->drawLine(QLineF(rect.center().x() - 4, rect.bottom() - 1, rect.center().x() + 4,
-                                 rect.bottom() - 1));
+        icon.line(at(0.5, 2.0 / 18.0), at(0.5, 17.0 / 18.0), mPen);
+        icon.line(at(0.375, 2.0 / 18.0), at(0.625, 2.0 / 18.0), mPen);
+        icon.line(at(0.375, 17.0 / 18.0), at(0.625, 17.0 / 18.0), mPen);
+        return;
     }
-    else
-    {
-        painter->drawLine(
-            QLineF(rect.left() + 2, rect.center().y(), rect.right() - 2, rect.center().y()));
-        painter->drawLine(
-            QLineF(rect.left() + 2, rect.center().y() - 4, rect.left() + 2, rect.center().y() + 4));
-        painter->drawLine(QLineF(rect.right() - 2, rect.center().y() - 4, rect.right() - 2,
-                                 rect.center().y() + 4));
-    }
+    icon.line(at(2.0 / 32.0, 0.5), at(30.0 / 32.0, 0.5), mPen);
+    icon.line(at(2.0 / 32.0, 5.0 / 18.0), at(2.0 / 32.0, 13.0 / 18.0), mPen);
+    icon.line(at(30.0 / 32.0, 5.0 / 18.0), at(30.0 / 32.0, 13.0 / 18.0), mPen);
 }
 
 /* inherits documentation from base class */

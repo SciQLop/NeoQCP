@@ -31,6 +31,7 @@
 #include "../global.h"
 #include "../handle-ops.h"
 #include "../layoutelements/area.h"
+#include "../layoutelements/layoutelement-axisrect.h"
 #include <QPointer>
 #include <memory>
 
@@ -40,6 +41,14 @@ class QCPPolarAxisAngular;
 class QCPPolarAxisRadial;
 class QCPPolarGrid;
 class QCPPolarGraph;
+class QCPItemText;
+class QCPItemAnnotation;
+class QCPItemLine;
+class QCPItemTracer;
+struct QCPTextStyle;
+struct QCPAnnotationOptions;
+struct QCPArrowOptions;
+struct QCPTracerOptions;
 
 // The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
 // needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
@@ -86,6 +95,23 @@ public:
     [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
+    //! A text item at \a at, in the area's polar system (a QCP::Data is an angle and a radius),
+    //! carrying \a text in \a style; the item is clipped to the disc.
+    QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
+                                           const QCPTextStyle& style = { });
+    //! A text at \a at joined to \a target by a connector, each end in its own space.
+    QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
+                                                   const QString& text,
+                                                   const QCPAnnotationOptions& options = { });
+    //! The line from \a from to \a to with an arrow head at \a to, each end in its own space.
+    QCPItemLineOps<QCPItemLine, void> arrow(QCP::Position from, QCP::Position to,
+                                            const QCPArrowOptions& options = { });
+    //! A tracer following \a target at \a key, styled by QCPTracerOptions; the target is a
+    //! QCPPolarGraph on this area.
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key);
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPPlottable>& target, double key,
+                                                 const QCPTracerOptions& options);
+
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
     void removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
@@ -114,6 +140,12 @@ public:
     template <class T>
         requires std::derived_from<T, QCPPlottable>
     qcp::HandleFor<T> add(std::unique_ptr<T> plottable);
+
+    //! The handle form of an item constructor: built with the item's own arguments, adopted into
+    //! this area, clipped to the disc and bound to its polar system. Defined in construct.h.
+    template <typename T, typename... Args>
+        requires std::derived_from<T, QCPItem>
+    qcp::HandleFor<T> add(Args&&... args);
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;

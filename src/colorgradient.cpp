@@ -303,11 +303,14 @@ inline qint64 gradientIndex(double position, int levelCount, bool periodic)
     return qint64(std::clamp(wrapped, 0.0, double(levelCount - 1)));
 }
 
-//! Runs \a f with the position map of \a scale's value space, built once.
+//! Runs \a f with the position map of \a scale's value space, built once. A log scale whose
+//! range crosses zero has no log of both ends and stays linear.
 template <typename F>
 void dispatchPosition(const QCPScale& scale, int levelCount, const QCPRange& range, F&& f)
 {
-    if (scale.isLog())
+    const bool logRange = (range.lower > 0 && range.upper > 0)
+        || (range.lower < 0 && range.upper < 0);
+    if (scale.isLog() && logRange)
         f(logPosition(levelCount, range));
     else if (scale.isSymlog())
         f(scalePosition(levelCount, range, scale));

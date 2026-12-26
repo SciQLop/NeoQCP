@@ -157,6 +157,9 @@ public:
     void addData(double key, double value);
 
     // reimplemented virtual methods:
+    [[nodiscard]] int followedColumns() const override { return 1; }
+    [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,
+                                                         bool interpolating) const override;
     [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
@@ -171,6 +174,7 @@ protected:
     [[nodiscard]] std::optional<qsizetype> colorValueCount() const override;
     //! A plain line or none: a step or an impulse needs vertices the curve does not have.
     [[nodiscard]] bool acceptsLineStyle(LineStyle style) const override;
+    [[nodiscard]] QString componentDefaultName(int index) const override;
     virtual void draw(QCPDrawContext& context) const override;
     virtual void drawLegendIcon(QCPDrawContext& icon) const override;
 

@@ -1392,6 +1392,11 @@ QString QCPGraph::defaultComponentName(int index)
     return QStringLiteral("Component %1").arg(index);
 }
 
+QString QCPGraph::componentDefaultName(int index) const
+{
+    return defaultComponentName(index);
+}
+
 void QCPGraph::syncComponentCount(const QCPDataSource* source)
 {
     // An empty fetch window says nothing about the columns: keep them and what they carry.
@@ -1945,6 +1950,30 @@ QVector<double> QCPGraph::stickyValues(QCPDrawnSide side) const
 }
 
 // --- Selection ---
+
+int QCPGraph::followedColumns() const
+{
+    return qMax(componentCount(), 1);
+}
+
+std::optional<QCP::Data> QCPGraph::followedPoint(double key, int column, bool interpolating) const
+{
+    const QCPPlottableInterface1D* data
+        = const_cast<QCPGraph*>(this)->interface1D().get();
+    if (!data || column < 0 || column >= followedColumns()
+        || (componentCount() > 0 && column >= componentCount()))
+        return std::nullopt;
+    const std::optional<qcp::detail::FollowedRows> rows
+        = qcp::detail::followedRows(*data, key, interpolating);
+    if (!rows)
+        return std::nullopt;
+    if (rows->previous == rows->next)
+        return QCP::Data { data->dataSortKey(rows->previous),
+                           componentValueAt(column, rows->previous) };
+    const double previousValue = componentValueAt(column, rows->previous);
+    const double nextValue = componentValueAt(column, rows->next);
+    return QCP::Data { key, previousValue + (nextValue - previousValue) * rows->fraction };
+}
 
 double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const
 {
@@ -3212,12 +3241,7 @@ bool QCPGraph::decoratorIsTheUsers() const
         return false;
     if (typeid(*mSelectionDecorator) != typeid(QCPSelectionDecorator))
         return true;
-    // simplify: a decorator styled back to exactly the default look reads as untouched, and the
-    // components' selected pens draw. Upgrade: a "styled" flag set by the decorator's setters.
-    static const QCPSelectionDecorator pristine;
-    return mSelectionDecorator->pen() != pristine.pen()
-        || mSelectionDecorator->brush() != pristine.brush()
-        || mSelectionDecorator->usedScatterProperties() != pristine.usedScatterProperties();
+    return mSelectionDecorator->isStyled();
 }
 
 QPen QCPGraph::selectedLinePen(const QCPLineComponent& comp) const
@@ -3507,8 +3531,9 @@ errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
 }
 } // namespace
 
-// Sparse bars are one command: the replay draws every stem and cap. Dense bars are the band they
-// were, a fillBetween at the bars' colour, alpha 64.
+// Sparse bars are one command per selection state: the replay draws every stem and cap. Dense bars
+// are the band they were, a fillBetween at the bars' colour, alpha 64, one for the selected rows and
+// one for the others, their runs joined with breakBefore.
 void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                                     bool rawRows, qsizetype begin, qsizetype end) const
 {
@@ -3520,27 +3545,78 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         if (!dataSpace)
             context.noteTransformDependency(); // the caps are a pixel width and the fit is a pixel question
         const std::vector<qcp::errorbars::Bar> bars = errorBarRows(spec, ds, begin, end);
+        const QCPLineComponent& comp = mComponents[spec.value];
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
         // log axis stop at the axis edge.
         if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidth.px)))
         {
-            const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, begin, end));
-            if (!upper)
+            const auto bandBrush = [](QColor color)
+            {
+                color.setAlpha(64);
+                return QBrush(color);
+            };
+            const auto recordBand = [&](std::span<const qcp::fill::StripPoint> rows,
+                                        const QBrush& brush)
+            {
+                const auto [upper, lower] = qcp::fill::fillSeries(rows);
+                if (!upper)
+                    return;
+                context.fillBetween(upper, lower, brush);
+            };
+            if (comp.selection.isEmpty())
+            {
+                const std::vector<qcp::fill::StripPoint> rows = errorBandRows(spec, ds, begin, end);
+                recordBand(rows, bandBrush(errorBarPen(spec).color()));
                 continue;
-            QColor color = errorBarPen(spec).color();
-            color.setAlpha(64);
-            context.fillBetween(upper, lower, QBrush(color));
+            }
+            std::vector<qcp::fill::StripPoint> plainRows, selectedRows;
+            const auto appendBand = [&](std::vector<qcp::fill::StripPoint>& into, qsizetype first,
+                                        qsizetype last)
+            {
+                std::vector<qcp::fill::StripPoint> rows = errorBandRows(spec, ds, first, last);
+                if (rows.empty())
+                    return;
+                if (!into.empty())
+                    rows.front().breakBefore = true;
+                into.insert(into.end(), rows.begin(), rows.end());
+            };
+            qsizetype first = begin;
+            while (first < end)
+            {
+                const bool selected = rowIsSelected(spec.value, ds, first);
+                qsizetype last = first + 1;
+                while (last < end && rowIsSelected(spec.value, ds, last) == selected)
+                    ++last;
+                appendBand(selected ? selectedRows : plainRows, first, std::min(last + 1, end));
+                first = last;
+            }
+            recordBand(plainRows, bandBrush(errorBarPen(spec).color()));
+            recordBand(selectedRows, bandBrush(comp.selectedPen.color()));
             continue;
         }
-        auto [centres, ends] = errorBarCentresAndEnds(bars);
-        if (centres.empty())
+        const auto recordBars = [&](std::vector<qcp::errorbars::Bar> group, const QPen& pen)
+        {
+            auto [centres, ends] = errorBarCentresAndEnds(group);
+            if (centres.empty())
+                return;
+            context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
+                              std::make_shared<const std::vector<QPointF>>(std::move(ends)),
+                              /*alongKeys=*/false, spec.capWidth.px, /*symbolGap=*/0.0, pen);
+        };
+        if (comp.selection.isEmpty())
+        {
+            recordBars(bars, errorBarPen(spec));
             continue;
-        const QCPLineComponent& comp = mComponents[spec.value];
-        const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
-        context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
-                          std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                          /*alongKeys=*/false, spec.capWidth.px, /*symbolGap=*/0.0, pen);
+        }
+        std::vector<qcp::errorbars::Bar> plain, selected;
+        for (std::size_t k = 0; k < bars.size(); ++k)
+        {
+            const qsizetype row = begin + static_cast<qsizetype>(k);
+            (rowIsSelected(spec.value, ds, row) ? selected : plain).push_back(bars[k]);
+        }
+        recordBars(std::move(plain), errorBarPen(spec));
+        recordBars(std::move(selected), comp.selectedPen);
     }
 }
 

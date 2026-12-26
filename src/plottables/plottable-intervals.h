@@ -23,8 +23,14 @@ class QCP_LIB_DECL QCPIntervalsFeed : public QCPDataFeed
 public:
     QCPIntervalsFeed() = default;
 
-    //! Invalid columns throw std::invalid_argument here, on the calling thread.
+    //! Invalid columns throw std::invalid_argument here, on the calling thread. Empty ids are
+    //! numbered when the call reaches the plot; a clash with a row already there is misuse there.
     void setData(qcp::intervals::Columns columns) const;
+    void addData(qcp::intervals::Columns columns) const;
+    void removeDataBefore(double key) const;
+    void removeDataAfter(double key) const;
+    void removeData(double from, double to) const;
+    void clearData() const;
 
 private:
     friend class QCPIntervals;
@@ -62,6 +68,16 @@ public:
     ~QCPIntervals() override;
 
     void setData(qcp::intervals::Columns columns);
+    //! Appends rows; throws std::invalid_argument like setData. An id already present in the
+    //! timeline is misuse, reported and ignored. Leaves the rows as they were on either.
+    void addData(qcp::intervals::Columns columns);
+    //! Removes the rows whose start is below \a key.
+    void removeDataBefore(double key);
+    //! Removes the rows whose start is above \a key.
+    void removeDataAfter(double key);
+    //! Removes the rows whose start lies in [\a from, \a to], both bounds included.
+    void removeData(double from, double to);
+    void clearData();
     //! What a worker thread sends data through (see QCPIntervalsFeed). Called on the plot's thread. It is
     //! not connected when the plottable is already removed.
     [[nodiscard]] QCPIntervalsFeed feed();
@@ -142,7 +158,7 @@ public:
     [[nodiscard]] QVector<qint64> selectedIds() const;
     void setSelectedRows(const QVector<qsizetype>& rows);
     [[nodiscard]] QVector<qsizetype> rowsWithIds(const QVector<qint64>& ids) const;
-    [[nodiscard]] QPointF pixelOf(double key, int lane) const;
+    [[nodiscard]] std::optional<QPointF> pixelOf(double key, int lane) const;
 
     void setEditable(bool editable);
     [[nodiscard]] bool editable() const { return mEditable; }
@@ -182,7 +198,7 @@ public:
     }
     [[nodiscard]] QPointF dataPixelPosition(qsizetype index) const override
     {
-        return pixelOf(mColumns.start[index], mColumns.lane[index]);
+        return pixelOf(mColumns.start[index], mColumns.lane[index]).value_or(QPointF());
     }
     [[nodiscard]] bool sortKeyIsMainKey() const override { return false; }
     [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
@@ -294,7 +310,7 @@ protected:
     //! deleted): such a timeline draws and edits nothing.
     [[nodiscard]] bool hasLaneLayout() const;
     //! Both axes and the lane layout, each loss reported once: what drawing and editing need.
-    [[nodiscard]] bool laidOut() const { return drawableAxes() && hasLaneLayout(); }
+    [[nodiscard]] bool laidOut() const { return mSystem && hasLaneLayout(); }
     [[nodiscard]] bool changesAnyRow(const std::vector<qcp::intervals::Edit>& edits) const;
     void emitEdits(const std::vector<qcp::intervals::Edit>& edits);
     void drawPreview(QCPPainter* painter) const;
@@ -308,7 +324,7 @@ protected:
                                         qcp::intervals::DragKind kind, Shift wanted) const;
     [[nodiscard]] double createWithoutOverlaps(double pressKey, int lane, std::optional<int> category,
                                                double dt) const;
-    [[nodiscard]] std::optional<int> categoryRowAt(int lane, double y) const;
+    [[nodiscard]] std::optional<int> categoryRowAt(int lane, double across) const;
     [[nodiscard]] std::vector<qcp::intervals::Span>
     obstaclesIn(int lane, const std::vector<qcp::intervals::DraggedRow>& dragged,
                 std::optional<int> category) const;
@@ -367,6 +383,26 @@ protected:
     //! fresh one.
     QPointer<LabelLayer> mLabelLayer;
 
+private:
+    struct KeptGesture
+    {
+        Gesture gesture;
+        std::vector<qint64> draggedIds;
+        std::vector<qint64> previewIds;
+    };
+    [[nodiscard]] bool verticalKey() const;
+    [[nodiscard]] QPointF toLogical(const QPointF& screen) const;
+    [[nodiscard]] QPointF fromLogical(const QPointF& logical) const;
+    [[nodiscard]] QRectF fromLogical(const QRectF& logical) const;
+    [[nodiscard]] double alongCoordinate(const QPointF& screen) const;
+    [[nodiscard]] double acrossCoordinate(const QPointF& screen) const;
+    [[nodiscard]] QRect laneLayoutRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalAxisRect(const QRect& axisRect) const;
+    [[nodiscard]] QRectF logicalBarRect(qsizetype row) const;
+    void replaceColumns(qcp::intervals::Columns columns, bool keepGesture);
+    [[nodiscard]] std::optional<KeptGesture> saveGestureByIds() const;
+    [[nodiscard]] std::optional<Gesture> restoreGesture(const KeptGesture& kept) const;
+
     friend class TestIntervals;
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPIntervals::EditModes)
@@ -381,7 +417,8 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    // Moves the columns in. Invalid columns throw std::invalid_argument, as QCPIntervals::setData does.
+    // Moves the columns in. Invalid columns throw std::invalid_argument, as QCPIntervals::setData does;
+    // empty ids are numbered.
     Ret setData(qcp::intervals::Columns columns)
     {
         return this->apply([&](T& p) { p.setData(std::move(columns)); });

@@ -30,9 +30,7 @@
 #include "../coords.h"
 #include "../global.h"
 #include "../items/item.h"
-#include "../plottables/graph-data.h"
-#include "../plottables/plottable1d.h"
-#include "../plottables/plottable-graph.h"
+#include "../plottables/plottable.h"
 
 class QCPPainter;
 class QCustomPlot;
@@ -49,8 +47,8 @@ class QCP_LIB_DECL QCPItemTracer : public QCPItem
         QBrush selectedBrush READ selectedBrush WRITE setSelectedBrush NOTIFY selectedBrushChanged)
     Q_PROPERTY(QCP::PixelLength size READ size WRITE setSize NOTIFY sizeChanged)
     Q_PROPERTY(TracerStyle style READ style WRITE setStyle NOTIFY styleChanged)
-    Q_PROPERTY(QCPGraph* graph READ graph WRITE setGraphRaw NOTIFY graphChanged)
-    Q_PROPERTY(double graphKey READ graphKey WRITE setGraphKey NOTIFY graphKeyChanged)
+    Q_PROPERTY(QCPPlottable* target READ target WRITE setTargetRaw NOTIFY targetChanged)
+    Q_PROPERTY(double key READ key WRITE setKey NOTIFY keyChanged)
     Q_PROPERTY(
         bool interpolating READ interpolating WRITE setInterpolating NOTIFY interpolatingChanged)
     Q_PROPERTY(int component READ component WRITE setComponent NOTIFY componentChanged)
@@ -96,13 +94,13 @@ public:
 
     [[nodiscard]] TracerStyle style() const { return mStyle; }
 
-    //! The graph this tracer follows, or an empty handle.
-    [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
+    //! The plottable this tracer follows, or an empty handle.
+    [[nodiscard]] QCPHandle<QCPPlottable> target() const { return mTarget; }
 
     //! The followed component index (0 when none).
     [[nodiscard]] int component() const { return mComponent; }
 
-    [[nodiscard]] double graphKey() const { return mGraphKey; }
+    [[nodiscard]] double key() const { return mKey; }
 
     [[nodiscard]] bool interpolating() const { return mInterpolating; }
 
@@ -113,13 +111,14 @@ public:
     void setSelectedBrush(const QBrush& brush);
     void setSize(QCP::PixelLength size);
     void setStyle(TracerStyle style);
-    //! Follows component \a component of \a graph; null frees the tracer. A component outside the
-    //! graph's columns is a misuse, and so is a dead graph handle.
-    void setGraph(const QCPHandle<QCPGraph>& graph, int component = 0);
-    //! Changes the followed component; out of range is a misuse. Does nothing without a graph
+    //! Follows component \a component of \a target; an empty handle frees the tracer. A target
+    //! that is not a QCPGraph, QCPCurve or QCPPolarGraph, a component outside its columns, or a
+    //! dead handle is a misuse and changes nothing.
+    void follow(const QCPHandle<QCPPlottable>& target, int component = 0);
+    //! Changes the followed component; out of range is a misuse. Does nothing without a target
     //! (there is no target to select a column of).
     void setComponent(int component);
-    void setGraphKey(double key);
+    void setKey(double key);
     void setInterpolating(bool enabled);
 
     // reimplemented virtual methods:
@@ -128,7 +127,7 @@ public:
     //! The graph the recorded position comes from: another one makes the recording stale.
     [[nodiscard]] const void* dataSourceIdentity() const override { return liveTarget(); }
 
-    //! The graph's revision: a new sample moves the tracer without a call on it.
+    //! The target's revision: a new sample moves the tracer without a call on it.
     [[nodiscard]] quint64 dependencyRevision() const override;
 
     // non-virtual methods:
@@ -143,8 +142,8 @@ signals:
     void selectedBrushChanged(const QBrush& selectedBrush);
     void sizeChanged(QCP::PixelLength size);
     void styleChanged(QCPItemTracer::TracerStyle style);
-    void graphChanged(QCPGraph* graph);
-    void graphKeyChanged(double graphKey);
+    void targetChanged(const QCPHandle<QCPPlottable>& target);
+    void keyChanged(double key);
     void interpolatingChanged(bool interpolating);
     void componentChanged(int component);
 
@@ -154,46 +153,39 @@ protected:
     QBrush mBrush, mSelectedBrush;
     double mSize;
     TracerStyle mStyle;
-    QCPHandle<QCPGraph> mGraph;
-    //! The same target as a base pointer: a stored QCPGraph pointer still reads as a graph while
-    //! the graph's own destructor level is gone, so every read goes through the base's answer.
-    QPointer<QCPPlottable> mGraphBase;
+    QCPHandle<QCPPlottable> mTarget;
     int mComponent = 0;
-    bool mFollowsGraph = false; // set by setGraph, so a graph's death is told from no graph
-    double mGraphKey;
+    bool mFollowsTarget = false; // set by follow, so a target's death is told from no target
+    double mKey;
     bool mInterpolating;
 
-    [[nodiscard]] bool lostGraph() const
+    [[nodiscard]] bool lostTarget() const
     {
-        if (!mFollowsGraph)
+        if (!mFollowsTarget)
             return false;
-        const QCPGraph* const graph = liveTarget();
-        if (!graph)
+        QCPPlottable* const target = liveTarget();
+        if (!target || mComponent < 0 || mComponent >= target->followedColumns())
             return true;
-        // M3: the graph lost the column the tracer followed: the last sample is not the target.
-        return mComponent < 0 || mComponent >= graph->componentCount();
+        // The target lost the column the tracer followed, or has no row to answer with.
+        return !target->followedPoint(mKey, mComponent, mInterpolating).has_value();
     }
 
-    //! The graph it follows belongs to the plot it is leaving.
-    void didLeavePlot() override { setGraph(nullptr); }
+    //! The target it follows belongs to the plot it is leaving.
+    void didLeavePlot() override { follow(nullptr); }
 
     // non-virtual methods:
     [[nodiscard]] QPen mainPen() const;
     [[nodiscard]] QBrush mainBrush() const;
 
 private:
-    //! The followed graph, or null once it is no longer a graph (a dying QCPGraph answers as its
-    //! base in the window its own level's parts are freed).
-    [[nodiscard]] QCPGraph* liveTarget() const
-    {
-        return qobject_cast<QCPGraph*>(mGraphBase.data());
-    }
+    //! The followed plottable, or null once it is gone or tearing down.
+    [[nodiscard]] QCPPlottable* liveTarget() const { return mTarget.get(); }
 
-    // Raw, for the plot's walk over every item when it lets a graph go (no handle per item).
-    [[nodiscard]] QCPGraph* graphRaw() const { return liveTarget(); }
+    // Raw, for the plot's walk over every item when it lets a plottable go (no handle per item).
+    [[nodiscard]] QCPPlottable* targetRaw() const { return liveTarget(); }
     //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
     //! takes a handle and refuses a dead one.
-    void setGraphRaw(QCPGraph* graph, int component = 0);
+    void setTargetRaw(QCPPlottable* target, int component = 0);
 
     friend class QCustomPlot;
 };
@@ -228,14 +220,14 @@ public:
         return this->apply([&](T& o) { o.setSelectedBrush(brush); });
     }
 
-    // The graph component to follow; a dead handle is refused with one misuse (use with() and
+    // The target component to follow; a dead handle is refused with one misuse (use with() and
     // nullptr to detach).
-    Ret setGraph(const QCPHandle<QCPGraph>& graph, int component = 0)
+    Ret follow(const QCPHandle<QCPPlottable>& target, int component = 0)
     {
         return this->apply(
             [&](T& o)
             {
-                o.setGraph(graph, component);
+                o.follow(target, component);
             });
     }
 
@@ -254,9 +246,9 @@ public:
         return this->apply([&](T& o) { o.setStyle(style); });
     }
 
-    Ret setGraphKey(double key)
+    Ret setKey(double key)
     {
-        return this->apply([&](T& o) { o.setGraphKey(key); });
+        return this->apply([&](T& o) { o.setKey(key); });
     }
 
     Ret setInterpolating(bool enabled)

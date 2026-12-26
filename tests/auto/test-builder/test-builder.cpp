@@ -889,12 +889,12 @@ void TestBuilder::tracerGraphIsClearedOnTake()
     QCustomPlot plot;
     auto g = plot.add<QCPGraph>(kKeys, kValues);
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(g);
-    QCOMPARE(tracer->graph(), g.get());
+    tracer->follow(g);
+    QCOMPARE(tracer->target(), g.get());
 
     auto taken = plot.take(tracer);
     QVERIFY(taken);
-    QCOMPARE(tracer->graph(), nullptr); // the graph belongs to the plot it left
+    QCOMPARE(tracer->target(), nullptr); // the graph belongs to the plot it left
 
     QCustomPlot other;
     auto moved = other.add(std::move(taken));
@@ -1112,13 +1112,13 @@ void TestBuilder::tracerTakesItsGraphByHandle()
 {
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>(kKeys, kValues);
-    auto tracer = plot.add<QCPItemTracer>().setGraph(graph).setGraphKey(2);
-    QCOMPARE(tracer->graph(), graph.get());
+    auto tracer = plot.add<QCPItemTracer>().follow(graph).setKey(2);
+    QCOMPARE(tracer->target(), graph.get());
     QCOMPARE(gMisuses, 0);
 
     graph.remove();
     runDeferredDeletes(); // the graph leaves at once and is freed after the removal
-    tracer.setGraph(graph);
+    tracer.follow(graph);
     QCOMPARE(gMisuses, 1);
 }
 
@@ -1362,15 +1362,15 @@ void TestBuilder::takeGraphClearsTracers()
     plot.resize(400, 300);
     auto graph = plot.add<QCPGraph>(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph);
-    tracer->setGraphKey(1.0);
+    tracer->follow(graph);
+    tracer->setKey(1.0);
     plot.xAxis->setRange(0, 2);
     plot.yAxis->setRange(-1, 2);
     plot.replot();
 
     auto taken = plot.take(graph);
     QVERIFY(taken);
-    QVERIFY2(!tracer->graph(), "the tracer still points at the taken graph");
+    QVERIFY2(!tracer->target(), "the tracer still points at the taken graph");
 
     gLoggedMessages.clear();
     const QtMessageHandler previous = qInstallMessageHandler(

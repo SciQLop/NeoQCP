@@ -54,6 +54,7 @@ class QCPPlottable;
 class QCPGraph;
 class QCPCoordinateSystem;
 class QCPItem;
+class QCPItemAxisTag;
 class QCPGridRhiLayer;
 class QCPContourOverlay;
 struct QCPDrawnView;
@@ -326,6 +327,10 @@ public:
 
     [[nodiscard]] QString label() const { return mLabel; }
 
+    //! Makes an arrow-shaped label on this axis at \a value; an empty \a text shows the value as
+    //! the axis labels it. The plot owns it, and it goes with the axis.
+    [[nodiscard]] QCPHandle<QCPItemAxisTag> addTag(double value, const QString& text = { });
+
     //! The typesetter this axis labels through: what \ref setLabelRenderer installed, or
     //! QCPLabelRenderer::defaultRenderer() while it installed none. Never null.
     [[nodiscard]] QCPLabelRenderer& labelRenderer() const;
@@ -524,7 +529,8 @@ protected:
 
     // introduced virtual methods:
     [[nodiscard]] virtual int calculateMargin();
-    void applyTickLabelFormat();
+    void applyTickLabelFormat() const;
+    [[nodiscard]] int tickLabelExtent() const;
     // A scale change stales the margin and every item tree of the plot, then moves the axes that
     // follow this one.
     [[nodiscard]] virtual bool scaleWillChange(const QCPScale& scale) override;
@@ -607,6 +613,7 @@ private:
     friend class QCPGrid;
     friend class QCPAxisRect;
     friend class QCPLayer; // pixelOffset() reads the rect raw per plottable
+    friend class QCPItemAxisTag; // reads the tick label format and ticker
     friend class QCPGridRhiLayer; // groups axes by rect while rebuilding grid geometry
     friend class QCPContourOverlay; // records label tiles through the rect
     friend class QCPPlottable; // axisRectOf reads the rect raw per bar
@@ -630,6 +637,8 @@ public:
     //! The plot whose pixel ratio, hints and locale this painter reads: a taken area brings it to
     //! another one, and the cached labels were measured for the old one.
     void setParentPlot(QCustomPlot* parentPlot);
+
+    [[nodiscard]] QSize largestTickLabel(const QVector<QString>& labels);
 
     [[nodiscard]] QRect axisSelectionBox() const { return mAxisSelectionBox; }
 

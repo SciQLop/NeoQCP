@@ -87,6 +87,8 @@ private slots:
   void driftingChannelsKeepTheirOuterRows();
   void rowsFromTheTopDownAreWholeToo();
   void tightBoundaryIsAProperty();
+  void negativeLogAxesSpaceCellsGeometrically();
+  void logColourScaleSpacesANegativeRangeAndKeepsCrossingLinear();
   void aMapThinnerThanAPixelIsStillDrawn();
   void smoothingChangesThePicture();
   void cellAlphaShowsTheBackground();
@@ -113,6 +115,7 @@ private slots:
   void aKeyRangeBesideTheDataHasNoValueRange();
   void aLoneCellFitsItsWholeRange();
   void everyColourMapIsListedByItsScale();
+  void arrayCellEdgesPlaceUnevenCells();
 
 private:
   QCustomPlot *mPlot;

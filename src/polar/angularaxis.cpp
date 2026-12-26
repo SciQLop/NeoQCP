@@ -389,8 +389,8 @@ QCPPolarAxisAngular::SelectablePart QCPPolarAxisAngular::getPartAt(const QPointF
     if (!mVisible || !polarArea())
         return spNone;
     // A label wins over the circle it sits on: it is what the user aims at.
-    for (const QRectF& box : mTickLabelBoxes)
-        if (box.contains(pos))
+    for (const QPolygonF& box : mTickLabelBoxes)
+        if (box.containsPoint(pos, Qt::OddEvenFill))
             return spTickLabels;
     const double tolerance = mParentPlot ? mParentPlot->selectionTolerance().px : 5.0;
     if (qAbs(QLineF(polarArea()->center(), pos).length() - polarArea()->radius()) <= tolerance)
@@ -478,7 +478,7 @@ void QCPPolarAxisAngular::draw(QCPPainter* painter)
                     || (mTickVectorCosSin.at(i) - mTickVectorCosSin.first()).manhattanLength()
                         > 5 / 180.0 * M_PI)
                 {
-                    // The drawn rect is the click box: a rebuilt one drifts from where the label
+                    // The drawn quad is the click box: a rebuilt one drifts from where the label
                     // painter actually anchors the text.
                     mTickLabelBoxes.append(
                         mLabelPainter.drawTickLabel(painter, outerTick, mTickVectorLabels.at(i)));
