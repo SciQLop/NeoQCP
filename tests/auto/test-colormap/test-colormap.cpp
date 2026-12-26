@@ -2328,21 +2328,17 @@ void TestColorMap::negativeLogAxesSpaceCellsGeometrically()
                         .get();
         const std::vector<double> keys { -1000, -100, -10 };
         const std::vector<double> values { 0.5, 1.5 };
-        std::vector<double> cells;
-        for (std::size_t column = 0; column < keys.size(); ++column)
-            for (std::size_t row = 0; row < values.size(); ++row)
-                cells.push_back(negativeKey ? double(column) : double(row));
         if (negativeKey)
-            map->setData(keys, values, cells);
+            map->setData(keys, values, std::vector<double> { 0, 0, 1, 1, 2, 2 });
         else
-            map->setData(values, keys, cells);
+            map->setData(values, keys, std::vector<double> { 0, 1, 2, 0, 1, 2 });
         map->setColorScale(nullptr);
         map->setGradient(QCPColorGradient::gpGrayscale);
         map->setDataRange(QCPRange(0, 2));
         plot.replot();
         const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
-        const double value = negativeKey ? -200.0 : 1.0;
-        const double key = negativeKey ? 1.0 : -200.0;
+        const double key = negativeKey ? -200.0 : 0.5; // geometrically nearer to -100, or -550 between
+        const double value = negativeKey ? 0.5 : -200.0;
         const QPoint pixel(qRound(plot.xAxis->coordToPixel(key)),
                            qRound(plot.yAxis->coordToPixel(value)));
         return image.pixelColor(pixel);
@@ -2748,6 +2744,17 @@ void TestColorMap::arrayCellEdgesPlaceUnevenCells()
     };
     QVERIFY(pixelAt(0.5, 1).red() < 60);
     QVERIFY(pixelAt(4, 1).red() > 190);
+    QVERIFY(pixelAt(1.2, 1).red() > 190); // nearer to the centre of the first cell, but past its edge
+
+    mColorMap->setData(std::vector<double> { 0, 10 }, std::vector<double> { 0, 2, 5 }, std::vector<double> { 0, 1 });
+    const QImage column = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 400) }).toImage();
+    const auto grey = [&](double key, double value)
+    {
+        return column.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                 qRound(mPlot->yAxis->coordToPixel(value))).red();
+    };
+    QVERIFY(grey(1, 1.8) < 60);
+    QVERIFY(grey(9, 2.1) > 190); // one column, as wide as its edges say
 }
 
 void TestColorMap::everyColourMapIsListedByItsScale()

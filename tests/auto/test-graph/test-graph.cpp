@@ -5995,6 +5995,7 @@ void TestGraph::selectedErrorBarsUseTheSelectedPen()
 void TestGraph::onlySelectedErrorBarsTakeTheSelectedPen()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
+    mg->setSelectable(QCP::stMultipleDataRanges);
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(1, 2)));
     mPlot->xAxis->setRange(-0.5, 4.5);
@@ -6009,6 +6010,7 @@ void TestGraph::onlySelectedErrorBarsTakeTheSelectedPen()
 void TestGraph::selectedRowsOfADenseErrorBandKeepTheirColours()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setSelectable(QCP::stMultipleDataRanges);
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 1000)));
     mPlot->xAxis->setRange(0, 20);
@@ -6023,6 +6025,7 @@ void TestGraph::selectedRowsOfADenseErrorBandKeepTheirColours()
 void TestGraph::anAlternatingDenseErrorBandRecordsTwoFills()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setSelectable(QCP::stMultipleDataRanges);
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
     QCPDataSelection selection;
     for (qsizetype row = 0; row < 2000; row += 2)

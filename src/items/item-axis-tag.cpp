@@ -25,9 +25,7 @@
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/draw-context.h"
 #include "../theme.h"
-#include <QFontMetricsF>
 #include <QLocale>
-#include <QTransform>
 #include <cmath>
 #include <span>
 #include <utility>
@@ -37,35 +35,6 @@ namespace
 {
 constexpr double kHeadLength = 6.0;
 constexpr double kSidePadding = 2.0;
-
-QSizeF rotatedLabelSize(const QString& text, const QFont& font, QCP::Degrees rotation)
-{
-    const QFontMetricsF metrics(font);
-    QRectF bounds = metrics.boundingRect(text);
-    if (!qFuzzyIsNull(rotation.degrees))
-    {
-        QTransform transform;
-        transform.rotate(-rotation.degrees);
-        bounds = transform.mapRect(bounds);
-    }
-    return QSizeF(bounds.width(), bounds.height());
-}
-
-//! The greatest extent of the axis' tick labels in the direction across the axis.
-double tickLabelAcrossExtent(const QCPAxis& axis, bool vertical)
-{
-    if (!axis.tickLabels() || axis.tickLabelSide() != QCPAxis::lsOutside)
-        return 0.0;
-    double extent = 0.0;
-    const QFont font = axis.tickLabelFont();
-    const QCP::Degrees rotation = axis.tickLabelRotation();
-    for (const QString& label : axis.tickVectorLabels())
-    {
-        const QSizeF size = rotatedLabelSize(label, font, rotation);
-        extent = qMax(extent, vertical ? size.width() : size.height());
-    }
-    return extent;
-}
 
 QString superscriptNumber(const QString& text)
 {
@@ -405,8 +374,7 @@ QString QCPItemAxisTag::labelFor(const QCPAxis& axis, const QLocale& locale) con
 quint64 QCPItemAxisTag::dependencyRevision() const
 {
     const QCPAxis* const axis = targetAxis();
-    const double labelExtent
-        = axis ? tickLabelAcrossExtent(*axis, axis->orientation() == Qt::Vertical) : 0.0;
+    const int labelExtent = axis ? axis->tickLabelExtent() : 0;
     return qHashMulti(labelExtent, axis, QCPItem::dependencyRevision());
 }
 
@@ -578,7 +546,7 @@ void QCPItemAxisTag::draw(QCPDrawContext& context) const
     if (inner.isEmpty())
         return;
     const double offset = axis->offset().px;
-    const double acrossLabels = tickLabelAcrossExtent(*axis, vertical);
+    const double acrossLabels = axis->tickLabelExtent();
     const double tickOut = qMax(axis->tickLengthOut().px, axis->subTickLengthOut().px);
     const double padding = axis->tickLabelPadding().px;
     const double labelExtent = acrossLabels > 0.0 ? tickOut + padding + acrossLabels : 0.0;

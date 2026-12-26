@@ -110,27 +110,12 @@ public:
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
     void setData(XC&& x, YC&& y, ZC&& z)
     {
-        const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(
-            static_cast<qsizetype>(std::ranges::size(x)), static_cast<qsizetype>(std::ranges::size(y)),
-            static_cast<qsizetype>(std::ranges::size(z)));
-        if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
+        const auto shape = qcp::algo2d::acceptedGridShape(Q_FUNC_INFO, x, y, z);
+        if (!shape)
             return;
-        }
-        if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO,
-                              "z needs one value per grid point: x.size() * y.size() values, or one "
-                              "per cell when an axis gives cell edges");
-            return;
-        }
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::decay_t<XC>, std::decay_t<YC>, std::decay_t<ZC>>>(
-            std::forward<XC>(x), std::forward<YC>(y), std::forward<ZC>(z), shape.shape.xEdges,
-            shape.shape.yEdges));
+            std::forward<XC>(x), std::forward<YC>(y), std::forward<ZC>(z), shape->xEdges, shape->yEdges));
     }
 
     // Non-owning views
@@ -143,52 +128,20 @@ public:
             qcp::reportMisuse(Q_FUNC_INFO, "viewData: sizes must not be negative");
             return;
         }
-        const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(nx, ny, nz);
-        if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
-            return;
-        }
-        if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO,
-                              "viewData: z needs one value per grid point: x.size() * y.size() "
-                              "values, or one per cell when an axis gives cell edges");
-            return;
-        }
-        setDataSource(std::make_shared<QCPSoADataSource2D<
-            std::span<const X>, std::span<const Y>, std::span<const Z>>>(
-            std::span<const X>{x, static_cast<std::size_t>(nx)},
-            std::span<const Y>{y, static_cast<std::size_t>(ny)},
-            std::span<const Z>{z, static_cast<std::size_t>(nz)}, shape.shape.xEdges,
-            shape.shape.yEdges, std::move(keeper)));
+        viewData(std::span<const X> { x, static_cast<std::size_t>(nx) },
+                 std::span<const Y> { y, static_cast<std::size_t>(ny) },
+                 std::span<const Z> { z, static_cast<std::size_t>(nz) }, std::move(keeper));
     }
     template <typename X, typename Y, typename Z>
     void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z,
                   qcp::Keeper keeper)
     {
-        const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(
-            static_cast<qsizetype>(x.size()), static_cast<qsizetype>(y.size()),
-            static_cast<qsizetype>(z.size()));
-        if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-        if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
+        const auto shape = qcp::algo2d::acceptedGridShape(Q_FUNC_INFO, x, y, z);
+        if (!shape)
             return;
-        }
-        if (shape.status == qcp::algo2d::GridShapeStatus::Mismatch)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO,
-                              "viewData: z needs one value per grid point: x.size() * y.size() "
-                              "values, or one per cell when an axis gives cell edges");
-            return;
-        }
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::span<const X>, std::span<const Y>, std::span<const Z>>>(
-            x, y, z, shape.shape.xEdges, shape.shape.yEdges, std::move(keeper)));
+            x, y, z, shape->xEdges, shape->yEdges, std::move(keeper)));
     }
 
     // Properties

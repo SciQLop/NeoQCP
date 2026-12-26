@@ -162,17 +162,20 @@ void TestAxisTag::aPanDoesNotRecordTheTagAgain()
     QVERIFY(tag);
     tag->setBrush(QColor(200, 0, 0));
     tag->setPen(Qt::NoPen);
-    render(plot);
+    plot.replot();
+    plot.replot(); // the first one settles the margins
     const int recordings = tag->mCore.recordingCount();
     const QPointF before = tag->position->pixelPosition();
 
     plot.yAxis->setRange(2, 12); // a pan: same span, the tag stays visible
-    const QImage image = render(plot);
+    plot.replot();
     const QPointF after = tag->position->pixelPosition();
     QVERIFY2(after != before, "the pan did not move the anchor position");
     QCOMPARE(tag->mCore.recordingCount(), recordings);
-    QVERIFY2(countColorNear(image, QColor(200, 0, 0), after, 12) > 20,
-             "the kept recording did not move with the panned axis");
+    const QPointF insideTheBody(-10, 0);
+    QVERIFY2(tag->selectTest(after + insideTheBody, false) >= 0, "the kept recording did not move with the panned axis");
+    QVERIFY(tag->selectTest(before + insideTheBody, false) < 0);
+    QVERIFY(countColorNear(render(plot), QColor(200, 0, 0), after, 12) > 20);
 }
 
 void TestAxisTag::aTinySpanChangeRecordsTheTagAgain()
@@ -185,10 +188,11 @@ void TestAxisTag::aTinySpanChangeRecordsTheTagAgain()
     plot.yAxis->setRange(0, 1e-13);
     const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(5e-14, QStringLiteral("tag"));
     QVERIFY(tag);
-    render(plot);
+    plot.replot();
+    plot.replot(); // the first one settles the margins
     const int recordings = tag->mCore.recordingCount();
     plot.yAxis->setRange(0, 2e-13);
-    render(plot);
+    plot.replot();
     QVERIFY2(tag->mCore.recordingCount() > recordings,
              "a change between two spans below 1e-12 kept the recording");
 }
@@ -202,10 +206,11 @@ void TestAxisTag::aPanThatWidensTheTickLabelsRecordsTheTagAgain()
     plot.yAxis->setRange(0, 9);
     const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(5.0, QStringLiteral("t"));
     QVERIFY(tag);
-    render(plot);
+    plot.replot();
+    plot.replot(); // the first one settles the margins
     const int recordings = tag->mCore.recordingCount();
     plot.yAxis->setRange(1, 10);
-    render(plot);
+    plot.replot();
     QVERIFY2(tag->mCore.recordingCount() > recordings,
              "the wider tick labels did not record the tag again");
 }
@@ -308,6 +313,7 @@ void TestAxisTag::aTagFormatsTheValue()
     QVERIFY(text);
     QCOMPARE(text->text, QStringLiteral("3.14"));
 
+    plot.yAxis->setRange(0, 20000);
     tag->setValue(12000.0);
     tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = true, .multiplyCross = false });
     render(plot);

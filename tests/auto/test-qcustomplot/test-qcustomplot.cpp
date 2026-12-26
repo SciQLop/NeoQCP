@@ -391,8 +391,8 @@ void TestQCustomPlot::clickSignalsHandHandles()
   layOut(mPlot, QCP::iSelectPlottables);
   auto* graph = flatGraph(mPlot);
   auto item = mPlot->add<QCPItemLine>();
-  item->start->setCoords(20, 20);
-  item->end->setCoords(30, 30);
+  item->start->setCoords(1, 1);
+  item->end->setCoords(3, 3);
   QCPHandle<QCPPlottable> clickedPlottable;
   QCPDataPoint clickedPoint;
   QCPHandle<QCPItem> clickedItem;
@@ -412,7 +412,7 @@ void TestQCustomPlot::clickSignalsHandHandles()
   QCOMPARE(clickedPlottable.get(), static_cast<QCPPlottable*>(graph));
   QCOMPARE(clickedPoint, (QCPDataPoint { 1, 0 }));
 
-  clickAt(mPlot, pixelOf(mPlot, 25, 25));
+  clickAt(mPlot, pixelOf(mPlot, 2, 2));
   QCOMPARE(clickedItem.get(), static_cast<QCPItem*>(item.get()));
 
   const QPoint onXAxis(qRound(mPlot->xAxis->coordToPixel(5.0)),

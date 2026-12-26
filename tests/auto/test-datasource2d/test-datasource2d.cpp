@@ -1909,15 +1909,26 @@ void TestDataSource2D::arrayGridsTakeCellEdges()
     QVERIFY(out->cell(QCP::CellIndex { 0, 0 }) == 1.0 || out->cell(QCP::CellIndex { 0, 0 }) == 2.0);
     QVERIFY(out->cell(QCP::CellIndex { 10, 0 }) == 3.0 || out->cell(QCP::CellIndex { 10, 0 }) == 4.0);
 
+    // Rows from the top down, by their edges.
+    const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> falling(
+        { 0, 1, 10 }, { 20, 18, 0 }, { 1, 2, 3, 4 }, true, true);
+    QCOMPARE(falling.yAt(0, 1), 9.0);
+    const std::unique_ptr<QCPColorMapData> cells(
+        qcp::algo2d::resample(falling, 0, 2, QCPRange(0, 10), QCPRange(0, 20), 11, 21));
+    QVERIFY(cells);
+    QCOMPARE(cells->cell(QCP::CellIndex { 5, 20 }), 3.0);
+    QCOMPARE(cells->cell(QCP::CellIndex { 5, 17 }), 4.0);
+    QCOMPARE(cells->cell(QCP::CellIndex { 2, 0 }), 4.0);
+
     double vx[] = { 0, 10 };
-    double vy[] = { 0, 1 };
-    double vz[] = { 1, 2 };
+    double vy[] = { 0, 1, 2 };
+    double vz[] = { 1, 2, 3 };
     auto* viewed = mPlot->add<QCPColorMap>().get();
-    viewed->viewData(vx, 2, vy, 2, vz, 2, qcp::unowned);
+    viewed->viewData(vx, 2, vy, 3, vz, 3, qcp::unowned);
     const QCPDataSource2D* viewSource = viewed->dataSource().get();
     QVERIFY(viewSource);
     QCOMPARE(viewSource->xSize(), 1);
-    QCOMPARE(viewSource->ySize(), 2);
+    QCOMPARE(viewSource->ySize(), 3);
     QVERIFY(viewSource->hasXEdges());
     QTRY_VERIFY_WITH_TIMEOUT(!viewed->pipeline().isBusy(), 5000);
 }

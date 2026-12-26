@@ -498,27 +498,15 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
                         "x and y need at least one value each: a colour map is a grid",
                         qcp::HandleFor<QCPColorMap> { });
-    const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(
-        static_cast<qsizetype>(keys.size()), static_cast<qsizetype>(values.size()),
-        static_cast<qsizetype>(numbers.size()));
-    if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-        qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-    if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
-    {
-        QCP_CHECK_OR_RETURN(false, qcp::algo2d::kAmbiguousGridMessage,
-                            qcp::HandleFor<QCPColorMap> { });
-    }
-    QCP_CHECK_OR_RETURN(shape.status == qcp::algo2d::GridShapeStatus::Ok,
-                        "z needs one value per grid point: x.size() * y.size() values, or one "
-                        "per cell when an axis gives cell edges",
-                        qcp::HandleFor<QCPColorMap> { });
+    const auto shape = qcp::algo2d::acceptedGridShape(Q_FUNC_INFO, keys, values, numbers);
+    if (!shape)
+        return {};
     const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
     if (!map)
         return map;
     map->setDataSource(std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
                                                            std::vector<double>>>(
-        std::move(keys), std::move(values), std::move(numbers), shape.shape.xEdges,
-        shape.shape.yEdges));
+        std::move(keys), std::move(values), std::move(numbers), shape->xEdges, shape->yEdges));
     if (!options.colorBar)
         map->setColorScale(nullptr);
     map->setGradient(options.gradient);

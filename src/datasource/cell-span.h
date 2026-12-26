@@ -72,6 +72,11 @@ constexpr double kNoNeighbour = std::numeric_limits<double>::quiet_NaN();
     return { coordinate(std::min(below, above)), coordinate(std::max(below, above)) };
 }
 
+//! What a column covers when its source says so: between its edges, or a lone one's whole range.
+[[nodiscard]] std::optional<CellSpan> givenColumnSpan(const QCPDataSource2D& source, qsizetype i);
+//! The same for a row of a column.
+[[nodiscard]] std::optional<CellSpan> givenRowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row);
+
 //! Two neighbouring columns, with those before and after them where there are any.
 struct ColumnStep
 {

@@ -2375,10 +2375,25 @@ int QCPAxis::calculateMargin()
   \ref draw call it, so the margin is measured for the text that gets drawn, even before the
   first draw.
 */
-void QCPAxis::applyTickLabelFormat()
+void QCPAxis::applyTickLabelFormat() const
 {
     mAxisPainter->substituteExponent = mNumberBeautifulPowers;
     mAxisPainter->abbreviateDecimalPowers = !mScale.isLinear();
+}
+
+/*! \internal
+
+  How far the tick labels reach away from the axis, as the margin counts them: 0 without outside labels.
+*/
+int QCPAxis::tickLabelExtent() const
+{
+    if (!mTicks || !mTickLabels || tickLabelSide() != lsOutside)
+        return 0;
+    mAxisPainter->type = mAxisType;
+    mAxisPainter->tickLabelFont = mTickLabelFont;
+    applyTickLabelFormat();
+    const QSize largest = mAxisPainter->largestTickLabel(mTickVectorLabels);
+    return orientation() == Qt::Vertical ? largest.width() : largest.height();
 }
 
 /* inherits documentation from base class */
@@ -2799,13 +2814,6 @@ int QCPAxisPainterPrivate::size()
 {
     int result = 0;
 
-    QByteArray newHash = generateLabelParameterHash();
-    if (newHash != mLabelParameterHash)
-    {
-        mLabelCache.clear();
-        mLabelParameterHash = newHash;
-    }
-
     // get length of tick marks pointing outwards:
     if (!tickPositions.isEmpty())
         result += qMax(0, qMax(tickLengthOut, subTickLengthOut));
@@ -2813,11 +2821,9 @@ int QCPAxisPainterPrivate::size()
     // calculate size of tick labels:
     if (tickLabelSide == QCPAxis::lsOutside)
     {
-        QSize tickLabelsSize(0, 0);
         if (!tickLabels.isEmpty())
         {
-            for (const QString& tickLabel : tickLabels)
-                getMaxTickLabelSize(tickLabelFont, tickLabel, &tickLabelsSize);
+            const QSize tickLabelsSize = largestTickLabel(tickLabels);
             result += QCPAxis::orientation(type) == Qt::Horizontal ? tickLabelsSize.height()
                                                                    : tickLabelsSize.width();
             result += tickLabelPadding;
@@ -2832,6 +2838,19 @@ int QCPAxisPainterPrivate::size()
     }
 
     return result;
+}
+
+/*! \internal
+
+  The box that holds any of \a labels, as they are drawn.
+*/
+QSize QCPAxisPainterPrivate::largestTickLabel(const QVector<QString>& labels)
+{
+    invalidateLabelCacheIfStale();
+    QSize largest(0, 0);
+    for (const QString& label : labels)
+        getMaxTickLabelSize(tickLabelFont, label, &largest);
+    return largest;
 }
 
 /*! \internal

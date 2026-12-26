@@ -63,6 +63,8 @@ public:
 
     [[nodiscard]] double yAt(qsizetype i, qsizetype j) const override
     {
+        if (mYAreEdges)
+            return (static_cast<double>(mY[j]) + static_cast<double>(mY[j + 1])) * 0.5;
         return mYIs2D ? static_cast<double>(mY[i * mYSize + j])
                       : static_cast<double>(mY[j]);
     }
