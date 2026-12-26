@@ -223,6 +223,7 @@
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
     <rejection class="QCPGraph" field-name="mBinnedView"/>
+    <rejection class="QCPGraph" field-name="mBinnedBeside"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
     <rejection class="QCPGraph" field-name="mGapThreshold"/>
     <rejection class="QCPGraph" field-name="mHasNoSummary"/>

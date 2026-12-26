@@ -6238,6 +6238,19 @@ public:
                     points.insert(points.end(), side->begin(), side->end());
         return points;
     }
+    // The lines are level: the keys where each side starts and ends in the view say what is seen.
+    std::vector<QCPRange> seen() const
+    {
+        const QCPRange shown = keyAxis()->range();
+        std::vector<QCPRange> sides;
+        for (const auto& command : mCore.recordedList().commands)
+            if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+                for (const auto& side : { fill->upper, fill->lower })
+                    if (!side->empty())
+                        sides.emplace_back(std::clamp(side->front().x(), shown.lower, shown.upper),
+                                           std::clamp(side->back().x(), shown.lower, shown.upper));
+        return sides;
+    }
     bool isInView() const
     {
         const QCPRange shown = keyAxis()->range();
@@ -6353,6 +6366,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
     QFETCH(QString, event);
     QFETCH(bool, onlyMoves);
     QFETCH(bool, emptyAtFirst);
+    const bool scaleChanges = !onlyMoves && event != "pan and back";
     std::vector<BandedPlot> plots;
     for (const QString& bandIs : { "shown", "hidden by itself", "hidden by its layer", "never drawn" })
     {
@@ -6362,6 +6376,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.plot->xAxis->setRange(0, 200);
         QVERIFY(shown.plot->addLayer("lines") && shown.plot->addLayer("band"));
         shown.plot->layer("lines")->setVisible(lines != "never drawn");
+        shown.frame(); // the margins settle: a rect that changes size is a zoom
         // Rows in a quarter of the view: too few for the band to bin them, so a pan keeps its recording.
         shown.first = shown.addLine(150, 0);
         shown.second = shown.addLine(emptyAtFirst ? 250 : 150, 1);
@@ -6413,9 +6428,11 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.showEverything();
         const OutlinedBand* madeNow = shown.addBand();
         shown.frame();
-        const std::vector<QPointF> want = madeNow->outline();
         QCOMPARE(madeNow->isInView(), !(emptyAtFirst && event == "pan and back"));
-        QVERIFY2(shown.band->outline() == want, qPrintable("band " + shown.bandIs + ": not that of the present range"));
+        // A change of scale leaves a narrower recording: the same in the view, less beside it.
+        const bool asWanted = scaleChanges ? shown.band->seen() == madeNow->seen()
+                                           : shown.band->outline() == madeNow->outline();
+        QVERIFY2(asWanted, qPrintable("band " + shown.bandIs + ": not that of the present range"));
     }
 }
 
@@ -6866,7 +6883,11 @@ void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
         const double lower = firstView + i * viewStep;
         mPlot->xAxis->setRange(placed(lower - 5000, lower + 5000)); // a zoom: the next view is recorded anew
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        mPlot->xAxis->setRange(placed(lower, lower + 1000));
+        mPlot->xAxis->setRange(placed(lower, lower + 1000)); // the narrow window of a zoom
+        wrong += crossesTheGap();
+        mPlot->xAxis->setRange(placed(lower + 1500, lower + 2500));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->xAxis->setRange(placed(lower, lower + 1000)); // the wide window of a pan
         wrong += crossesTheGap();
         const int recordings = graph->mCore.recordingCount();
         mPlot->xAxis->setRange(placed(0, 1000));
