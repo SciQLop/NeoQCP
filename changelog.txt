@@ -760,6 +760,8 @@ Shared builds. `-Dshared=true` (meson) or `-DNEOQCP_SHARED=ON` (CMake) builds Ne
 library: its classes export while building and import in the consumer, and a static build sees neither
 macro. A parent project's `BUILD_SHARED_LIBS` is deliberately ignored. The deferred-delivery queue is
 keyed per process image, so a shared build still delivers through one queue.
+A shared build shows its users the exported classes only, on every platform: every class of the public
+headers is exported, the rest of the library stays inside. CI builds and tests it on Linux and Windows.
 
 Milestone 6h (removal is deferred). A removal, from a slot or not, takes effect at once and frees later.
   - Removing a plottable, item, axis, layer, group or layout element takes it out of every list, layer,
