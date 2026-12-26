@@ -216,6 +216,107 @@ void QCPIntervalsFeed::setData(qcp::intervals::Columns columns) const
         std::source_location::current());
 }
 
+void QCPIntervalsFeed::addData(qcp::intervals::Columns columns) const
+{
+    throwIfInvalid(columns);
+    qcp::detail::post<QCPIntervals>(
+        *this, [held = std::move(columns)](QCPIntervals& intervals) mutable { intervals.addData(std::move(held)); },
+        std::source_location::current());
+}
+
+void QCPIntervalsFeed::removeDataBefore(double key) const
+{
+    qcp::detail::post<QCPIntervals>(
+        *this, [key](QCPIntervals& intervals) { intervals.removeDataBefore(key); },
+        std::source_location::current());
+}
+
+void QCPIntervalsFeed::removeDataAfter(double key) const
+{
+    qcp::detail::post<QCPIntervals>(
+        *this, [key](QCPIntervals& intervals) { intervals.removeDataAfter(key); },
+        std::source_location::current());
+}
+
+void QCPIntervalsFeed::removeData(double from, double to) const
+{
+    qcp::detail::post<QCPIntervals>(
+        *this, [from, to](QCPIntervals& intervals) { intervals.removeData(from, to); },
+        std::source_location::current());
+}
+
+void QCPIntervalsFeed::clearData() const
+{
+    qcp::detail::post<QCPIntervals>(
+        *this, [](QCPIntervals& intervals) { intervals.clearData(); }, std::source_location::current());
+}
+
+namespace
+{
+void appendColumns(qcp::intervals::Columns& into, qcp::intervals::Columns&& added)
+{
+    if (added.start.empty())
+        return;
+    const int oldRows = static_cast<int>(into.start.size());
+    const int newRows = static_cast<int>(added.start.size());
+    if (!into.labels.isEmpty() && added.labels.isEmpty())
+        for (int i = 0; i < newRows; ++i)
+            into.labels.append(QString());
+    else if (into.labels.isEmpty() && !added.labels.isEmpty())
+        for (int i = 0; i < oldRows; ++i)
+            into.labels.append(QString());
+    if (!added.labels.isEmpty())
+        into.labels.append(added.labels);
+    auto append = [](auto& target, auto& source)
+    {
+        target.insert(target.end(), std::make_move_iterator(source.begin()),
+                      std::make_move_iterator(source.end()));
+    };
+    append(into.start, added.start);
+    append(into.stop, added.stop);
+    append(into.lane, added.lane);
+    append(into.category, added.category);
+    append(into.ids, added.ids);
+}
+
+template <typename Predicate>
+bool eraseWhere(qcp::intervals::Columns& columns, Predicate shouldRemove)
+{
+    const int count = static_cast<int>(columns.start.size());
+    int kept = 0;
+    bool removed = false;
+    for (int row = 0; row < count; ++row)
+    {
+        if (shouldRemove(columns.start[row]))
+        {
+            removed = true;
+            continue;
+        }
+        if (kept != row)
+        {
+            columns.start[kept] = columns.start[row];
+            columns.stop[kept] = columns.stop[row];
+            columns.lane[kept] = columns.lane[row];
+            columns.category[kept] = columns.category[row];
+            columns.ids[kept] = columns.ids[row];
+            if (!columns.labels.isEmpty())
+                columns.labels[kept] = std::move(columns.labels[row]);
+        }
+        ++kept;
+    }
+    if (!removed)
+        return false;
+    columns.start.resize(kept);
+    columns.stop.resize(kept);
+    columns.lane.resize(kept);
+    columns.category.resize(kept);
+    columns.ids.resize(kept);
+    while (columns.labels.size() > kept)
+        columns.labels.removeLast();
+    return true;
+}
+} // namespace
+
 QCPIntervalsFeed QCPIntervals::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
@@ -225,17 +326,156 @@ QCPIntervalsFeed QCPIntervals::feed()
 void QCPIntervals::setData(qcp::intervals::Columns columns)
 {
     throwIfInvalid(columns);
+    replaceColumns(std::move(columns), false);
+}
+
+void QCPIntervals::addData(qcp::intervals::Columns columns)
+{
+    throwIfInvalid(columns);
+    if (columns.start.empty())
+        return;
+    qcp::intervals::Columns combined = mColumns;
+    appendColumns(combined, std::move(columns));
+    replaceColumns(std::move(combined), true);
+}
+
+void QCPIntervals::removeDataBefore(double key)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(key), "a NaN key bounds no rows: nothing to remove");
+    qcp::intervals::Columns columns = mColumns;
+    if (!eraseWhere(columns, [key](double start) { return start < key; }))
+        return;
+    replaceColumns(std::move(columns), true);
+}
+
+void QCPIntervals::removeDataAfter(double key)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(key), "a NaN key bounds no rows: nothing to remove");
+    qcp::intervals::Columns columns = mColumns;
+    if (!eraseWhere(columns, [key](double start) { return start > key; }))
+        return;
+    replaceColumns(std::move(columns), true);
+}
+
+void QCPIntervals::removeData(double from, double to)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(from) && !std::isnan(to),
+                        "a NaN key bounds no rows: nothing to remove");
+    if (!(from <= to))
+        return;
+    qcp::intervals::Columns columns = mColumns;
+    if (!eraseWhere(columns, [from, to](double start) { return start >= from && start <= to; }))
+        return;
+    replaceColumns(std::move(columns), true);
+}
+
+void QCPIntervals::clearData()
+{
+    if (mColumns.start.empty())
+        return;
+    replaceColumns(qcp::intervals::Columns {}, true);
+}
+
+void QCPIntervals::replaceColumns(qcp::intervals::Columns columns, bool keepGesture)
+{
     const QCPLaneLayout::Batch lanesChangedLast(mLayout);
     const QCPEmissionScope scope; // its slots run before the lanes report, once, what they changed too
-    update();
-    mGesture.reset();
-    mRubberBand.reset();
     const QVector<qint64> selected = selectedIds();
+    struct KeptGesture
+    {
+        Gesture gesture;
+        std::vector<qint64> draggedIds;
+        std::vector<qint64> previewIds;
+    };
+    std::optional<KeptGesture> kept;
+    bool gestureLost = false;
+    if (keepGesture && mGesture)
+    {
+        const int count = rowCount();
+        auto idOf = [&](int row, qint64& id) {
+            if (row < 0 || row >= count)
+                return false;
+            id = mColumns.ids[row];
+            return true;
+        };
+        KeptGesture pending { *mGesture, {}, {} };
+        for (const qcp::intervals::DraggedRow& row : pending.gesture.rows)
+        {
+            qint64 id = 0;
+            if (!idOf(row.row, id))
+            {
+                gestureLost = true;
+                break;
+            }
+            pending.draggedIds.push_back(id);
+        }
+        if (!gestureLost)
+            for (const qcp::intervals::Edit& edit : pending.gesture.preview)
+            {
+                if (edit.row < 0)
+                {
+                    pending.previewIds.push_back(-1);
+                    continue;
+                }
+                qint64 id = 0;
+                if (!idOf(edit.row, id))
+                {
+                    gestureLost = true;
+                    break;
+                }
+                pending.previewIds.push_back(id);
+            }
+        if (!gestureLost)
+            kept = std::move(pending);
+    }
+    update();
+    mRubberBand.reset();
+    if (!keepGesture)
+        mGesture.reset();
+    else if (gestureLost || (mGesture && !kept))
+        mGesture.reset();
     mColumns = std::move(columns);
     mLanes = qcp::intervals::groupByLane(mColumns, mLayout ? mLayout->laneNames().size() : 0);
     updateSubRows();
     markLayersDirty();
     setSelectedRows(rowsWithIds(selected));
+    if (kept)
+    {
+        auto rowOfId = [&](qint64 id) -> int {
+            const auto found = std::ranges::find(mColumns.ids, id);
+            return found == mColumns.ids.end() ? -1 : static_cast<int>(found - mColumns.ids.begin());
+        };
+        bool alive = true;
+        for (std::size_t i = 0; i < kept->gesture.rows.size(); ++i)
+        {
+            const int row = rowOfId(kept->draggedIds[i]);
+            if (row < 0)
+            {
+                alive = false;
+                break;
+            }
+            kept->gesture.rows[i].row = row;
+        }
+        for (std::size_t i = 0; alive && i < kept->gesture.preview.size(); ++i)
+        {
+            if (kept->gesture.preview[i].row < 0)
+                continue;
+            const int row = rowOfId(kept->previewIds[i]);
+            if (row < 0)
+            {
+                alive = false;
+                break;
+            }
+            kept->gesture.preview[i].row = row;
+        }
+        if (alive)
+        {
+            kept->gesture.snapCandidates = snapCandidatesExcluding(kept->gesture.rows);
+            mGesture = std::move(kept->gesture);
+        }
+        else
+            mGesture.reset();
+    }
     emitDataCommitted();
 }
 

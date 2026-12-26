@@ -151,6 +151,27 @@ def test_intervals_are_fed(qapp):
     assert isinstance(in_a_thread(lambda: feed.setData([0.0, 1.0], [1.0])), ValueError)
 
 
+def test_interval_data_calls_reach_the_plottable(qapp):
+    plot = QCustomPlot()
+    intervals = plot.axisRect().intervals([0.0], [1.0], ids=[7])
+
+    feed = intervals.feed()
+
+    def calls():
+        feed.addData([10.0], [11.0], ids=[8])
+        feed.removeDataBefore(5.0)
+        feed.removeDataAfter(20.0)
+        feed.addData([20.0], [21.0], ids=[9])
+        feed.removeData(20.0, 20.0)
+        feed.clearData()
+        feed.addData([10.0], [11.0], ids=[8])
+
+    assert in_a_thread(calls) is None
+    run_queued_calls(qapp)
+    assert intervals.rowCount() == 1
+    assert isinstance(in_a_thread(lambda: feed.addData([5.0], [2.0])), ValueError)
+
+
 def test_a_feed_outlives_its_plottable(qapp):
     bars = NeoQCP.QCPBars()
     feed = bars.feed()

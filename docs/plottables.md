@@ -308,6 +308,8 @@ Lanes are placed in pixels. The value axis does not move them, so you can hide i
 All the columns must have the same length. If the data breaks a rule, `setData()` throws `std::invalid_argument`.
 Create the lanes before you call `setData()`: an interval on a lane the layout does not know is not drawn until that lane is added.
 
+`addData()` appends rows with the same columns and rules, and throws `std::invalid_argument` without changing anything when the new rows break a rule. A row belongs to a key range by its start: `removeDataBefore(key)` drops rows whose start is below `key`, `removeDataAfter(key)` those above it, and `removeData(from, to)` those whose start lies in `[from, to]` (both bounds included). `clearData()` drops every row. Selection and a running drag follow the rows by their id through every data call; when a removal takes a row a drag moves, the drag ends without emitting `intervalsEdited`. The feed has the same calls.
+
 ### Colours, stacking and style
 
 - `setCategoryColors()` gives one colour per category. Categories beyond the list get an automatic colour.

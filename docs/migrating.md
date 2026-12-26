@@ -806,3 +806,6 @@ A plottable built outside a plot keeps one pipeline job, the newest: calling `se
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.
 
 An axis tag is new: `axis->addTag(value, text)` returns a `QCPItemAxisTag` that follows a value on any `QCPAxis` (a colour scale axis too; polar axes are not `QCPAxis`), covers the tick labels, hides out of range or on a non-positive log value, and asks for no margin. It replaces the hand-wired tracer, arrow and text of `examples/axis-tags`; the example keeps working.
+
+
+An intervals timeline has the other plottables' data calls now: `addData(columns)`, `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)` and `clearData()`, also on its feed. A row belongs to a key range by its start; `addData()` throws `std::invalid_argument` on invalid columns and leaves the data as it was. Selection and a running drag follow rows by their id; removing a row a drag moves ends the drag without `intervalsEdited`.

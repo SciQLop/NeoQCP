@@ -414,6 +414,101 @@ def test_a_category_order_outside_the_integers_or_fractional_is_refused(qapp):
     rows.setCategoryOrder([float(INT_TOP - 1)])
 
 
+def test_intervals_add_data_appends_rows_and_keeps_selection(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.laneIndex("a")
+    layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setSelectedRows([1])
+    rows.addData([70.0], [95.0], lane=[1], ids=[102], labels=["new"])
+    assert rows.dataCount() == 3
+    assert rows.selectedIds() == [101]
+
+
+def test_intervals_add_data_rejects_invalid_columns(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0], [40.0])
+    with pytest.raises(ValueError, match="stop must not be before start"):
+        rows.addData([5.0], [2.0])
+    assert rows.dataCount() == 1
+
+
+def test_intervals_remove_data_uses_the_row_start(qapp):
+    plot = QCustomPlot()
+    layout = plot.addLaneLayout()
+    layout.laneIndex("a")
+    layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1], ids=[100, 101],
+                                     laneLayout=layout)
+    rows.setSelectedRows([1])
+    rows.removeDataBefore(20.0)
+    assert rows.dataCount() == 1
+    assert rows.selectedIds() == [101]
+    rows.addData([20.0], [30.0], lane=[0], ids=[102])
+    rows.removeDataAfter(60.0)
+    assert rows.dataCount() == 1
+    rows.addData([20.0], [30.0], lane=[0], ids=[102])
+    rows.removeData(60.0, 60.0)
+    assert rows.dataCount() == 1
+
+
+def test_intervals_remove_data_with_nan_reports_misuse(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1])
+    with pytest.warns(MisuseWarning):
+        rows.removeDataBefore(float("nan"))
+    with pytest.warns(MisuseWarning):
+        rows.removeDataAfter(float("nan"))
+    with pytest.warns(MisuseWarning):
+        rows.removeData(float("nan"), 20.0)
+    assert rows.dataCount() == 2
+
+
+def test_intervals_clear_data_empties_the_timeline(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[0, 1])
+    rows.setSelectedRows([0])
+    rows.clearData()
+    assert rows.dataCount() == 0
+    assert rows.selectedIds() == []
+    rows.clearData()
+    assert rows.dataCount() == 0
+
+
+def test_removing_a_dragged_row_ends_the_drag(qapp):
+    plot = QCustomPlot()
+    layout, rows = editable_bars_on_two_lanes(plot)
+    received = []
+    rows.intervalsEdited.connect(received.append)
+    start = point_on_lane(plot, layout, 0, 25.0)
+    stop = point_on_lane(plot, layout, 0, 35.0)
+    send_mouse(plot, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+    send_mouse(plot, QEvent.Type.MouseMove, stop, Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton)
+    assert rows.gestureActive()
+    rows.removeData(10.0, 40.0)
+    assert not rows.gestureActive()
+    send_mouse(plot, QEvent.Type.MouseButtonRelease, stop, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)
+    assert received == []
+
+
+def test_removing_another_row_keeps_the_drag_on_its_id(qapp):
+    plot = QCustomPlot()
+    layout, rows = editable_bars_on_two_lanes(plot)
+    received = []
+    rows.intervalsEdited.connect(received.append)
+    start = point_on_lane(plot, layout, 1, 65.0)
+    stop = point_on_lane(plot, layout, 1, 75.0)
+    send_mouse(plot, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+    send_mouse(plot, QEvent.Type.MouseMove, stop, Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton)
+    assert rows.gestureActive()
+    rows.removeDataBefore(20.0)
+    assert rows.dataCount() == 1
+    assert rows.gestureActive()
+    send_mouse(plot, QEvent.Type.MouseButtonRelease, stop, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)
+    assert len(received) == 1
+    assert received[0][0].id == 200
+    assert abs(received[0][0].start - 70.0) < 1.0
+
+
 def test_intervals_have_a_legend_row_of_their_own(qapp):
     plot = QCustomPlot()
     rows = plot.axisRect().intervals([0.0], [1.0], name="iv")

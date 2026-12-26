@@ -117,6 +117,27 @@ void TestRowsFeed::everyCallReachesThePlottable_data()
         QCoreApplication::processEvents();
         return qsizetype(intervals->rowCount());
     }) << 1;
+    QTest::newRow("intervals, data calls") << Rows([] {
+        QCustomPlot plot;
+        const auto intervals = plot.axisRect()->add<QCPIntervals>();
+        const QCPIntervalsFeed feed = intervals->feed();
+        onAWorker([&] {
+            feed.setData(oneInterval());
+            auto later = oneInterval();
+            later.start = { 10 };
+            later.stop = { 11 };
+            later.ids = { 8 };
+            feed.addData(std::move(later));
+            feed.removeDataBefore(1);
+            feed.addData(oneInterval());
+            feed.removeDataAfter(5);
+            feed.removeData(0, 0);
+            feed.clearData();
+            feed.addData(oneInterval());
+        });
+        QCoreApplication::processEvents();
+        return qsizetype(intervals->rowCount());
+    }) << 1;
     QTest::newRow("histogram") << Rows([] {
         QCustomPlot plot;
         const auto histogram = onAPlot<QCPHistogram>(plot);
@@ -318,4 +339,24 @@ void TestRowsFeed::invalidIntervalsThrowOnTheCallingThread()
         }
     });
     QVERIFY(threw);
+}
+
+void TestRowsFeed::intervalDataCallsReachThePlottable()
+{
+    QCustomPlot plot;
+    const auto intervals = plot.axisRect()->add<QCPIntervals>();
+    const QCPIntervalsFeed feed = intervals->feed();
+    onAWorker([&] {
+        feed.setData(oneInterval());
+        auto later = oneInterval();
+        later.start = { 10 };
+        later.stop = { 11 };
+        later.ids = { 8 };
+        feed.addData(std::move(later));
+        feed.removeDataBefore(5);
+    });
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QCOMPARE(intervals->columns().start.front(), 10.0);
+    QCOMPARE(intervals->columns().ids.front(), qint64 { 8 });
 }

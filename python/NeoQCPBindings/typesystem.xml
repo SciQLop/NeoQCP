@@ -4424,6 +4424,15 @@
                 %CPPSELF->setData(std::move(*columns));
             </inject-code>
         </add-function>
+        <modify-function signature="addData(qcp::intervals::Columns)" remove="all"/>
+        <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->addData(std::move(*columns));
+            </inject-code>
+        </add-function>
         <add-function signature="laneLayout()const" return-type="QCPLaneLayout*">
             <inject-code class="target" position="beginning">%PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPLaneLayout&gt;(), %CPPSELF->laneLayout().get(), self);</inject-code>
         </add-function>
@@ -4970,6 +4979,15 @@
                 if (!columns)
                     return nullptr;
                 %CPPSELF->setData(std::move(*columns));
+            </inject-code>
+        </add-function>
+        <modify-function signature="addData(qcp::intervals::Columns)const" remove="all"/>
+        <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->addData(std::move(*columns));
             </inject-code>
         </add-function>
     </value-type>

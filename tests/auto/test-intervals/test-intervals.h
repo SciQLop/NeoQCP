@@ -127,6 +127,14 @@ private slots:
     void setDataDropsSelectionOfVanishedIds();
     void setDataSelectionFollowsTheId();
 
+    void addDataAppendsRowsAndKeepsSelection();
+    void addDataRejectsInvalidColumns();
+    void removeDataUsesTheRowStart();
+    void removeDataWithNaNReportsMisuse();
+    void clearDataEmptiesTheTimeline();
+    void removingADraggedRowEndsTheDrag();
+    void removingAnotherRowKeepsTheDragOnItsId();
+
     void clickReachesABarUnderASiblingsEmptySpace();
     void plottableAtPrefersABarOverASiblingsEmptySpace();
     void pressOnASiblingsBarStartsNoCreate();

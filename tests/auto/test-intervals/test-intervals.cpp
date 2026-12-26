@@ -1250,6 +1250,118 @@ void TestIntervals::setDataSelectionFollowsTheId()
     QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
 }
 
+void TestIntervals::addDataAppendsRowsAndKeepsSelection()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    iv->setSelectedRows({ 1 }); // id 101
+    auto more = columns({ 70 }, { 95 }, { 1 });
+    more.ids = { 102 };
+    more.labels = QStringList { "new" };
+    iv->addData(std::move(more));
+    QCOMPARE(iv->rowCount(), 3);
+    QCOMPARE(iv->columns().start, (std::vector<double> { 10, 60, 70 }));
+    QCOMPARE(iv->columns().labels, (QStringList { "", "", "new" }));
+    QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
+}
+
+void TestIntervals::addDataRejectsInvalidColumns()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    auto bad = columns({ 5 }, { 2 }, { 0 });
+    bool threw = false;
+    try
+    {
+        iv->addData(std::move(bad));
+    }
+    catch (const std::invalid_argument&)
+    {
+        threw = true;
+    }
+    QVERIFY(threw);
+    QCOMPARE(iv->rowCount(), 2);
+}
+
+void TestIntervals::removeDataUsesTheRowStart()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    iv->setSelectedRows({ 1 });
+    iv->removeDataBefore(20); // start 10 goes, start 60 stays
+    QCOMPARE(iv->rowCount(), 1);
+    QCOMPARE(iv->columns().start.front(), 60.0);
+    QCOMPARE(iv->selectedIds(), QVector<qint64>({ 101 }));
+    auto another = columns({ 20 }, { 30 }, { 0 });
+    another.ids = { 102 };
+    iv->addData(std::move(another));
+    iv->removeDataAfter(60);
+    QCOMPARE(iv->columns().start.front(), 60.0);
+    QCOMPARE(iv->rowCount(), 1);
+    iv->addData(columns({ 20 }, { 30 }, { 0 }));
+    iv->removeData(60, 60); // both bounds included, start 60 goes
+    QCOMPARE(iv->rowCount(), 1);
+    QCOMPARE(iv->columns().start.front(), 20.0);
+}
+
+void TestIntervals::removeDataWithNaNReportsMisuse()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    test_misuse::Scoped misuse;
+    iv->removeDataBefore(std::nan(""));
+    iv->removeDataAfter(std::nan(""));
+    iv->removeData(std::nan(""), 20);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(3));
+    QCOMPARE(iv->rowCount(), 2);
+}
+
+void TestIntervals::clearDataEmptiesTheTimeline()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    iv->setSelectedRows({ 0 });
+    iv->clearData();
+    QCOMPARE(iv->rowCount(), 0);
+    QVERIFY(iv->selectedIds().isEmpty());
+    iv->clearData(); // already empty: quiet
+    QCOMPARE(iv->rowCount(), 0);
+}
+
+void TestIntervals::removingADraggedRowEndsTheDrag()
+{
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
+    press(mPlot, iv->pixelOf(25, 0)->toPoint());
+    moveTo(mPlot, iv->pixelOf(35, 0)->toPoint());
+    QVERIFY(iv->gestureActive());
+    iv->removeData(10, 40); // removes the row the drag moves
+    QVERIFY(!iv->gestureActive());
+    release(mPlot, iv->pixelOf(35, 0)->toPoint());
+    QCOMPARE(spy.count(), 0);
+}
+
+void TestIntervals::removingAnotherRowKeepsTheDragOnItsId()
+{
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    QSignalSpy spy(iv, &QCPIntervals::intervalsEdited);
+    press(mPlot, iv->pixelOf(65, 1)->toPoint()); // bar B, row 1, id 101
+    moveTo(mPlot, iv->pixelOf(75, 1)->toPoint());
+    QVERIFY(iv->gestureActive());
+    iv->removeDataBefore(20); // removes bar A (row 0); bar B shifts to row 0
+    QCOMPARE(iv->rowCount(), 1);
+    QCOMPARE(iv->columns().ids.front(), qint64 { 101 });
+    QVERIFY(iv->gestureActive());
+    release(mPlot, iv->pixelOf(75, 1)->toPoint());
+    QCOMPARE(spy.count(), 1);
+    const auto edits = spy.at(0).at(0).value<QVector<QCPIntervalEdit>>();
+    QCOMPARE(edits.size(), 1);
+    QCOMPARE(edits[0].id, qint64 { 101 });
+    QVERIFY(qAbs(edits[0].start - 70) < keyTolerance);
+}
+
 namespace {
 //! A second timeline on the same layout with one bar at [60,90] on lane A.
 QCPIntervals* siblingOnLaneA(QCustomPlot* plot, QCPLaneLayout* layout)

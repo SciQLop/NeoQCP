@@ -25,6 +25,11 @@ public:
 
     //! Invalid columns throw std::invalid_argument here, on the calling thread.
     void setData(qcp::intervals::Columns columns) const;
+    void addData(qcp::intervals::Columns columns) const;
+    void removeDataBefore(double key) const;
+    void removeDataAfter(double key) const;
+    void removeData(double from, double to) const;
+    void clearData() const;
 
 private:
     friend class QCPIntervals;
@@ -62,6 +67,15 @@ public:
     ~QCPIntervals() override;
 
     void setData(qcp::intervals::Columns columns);
+    //! Appends rows; throws std::invalid_argument like setData and leaves the rows as they were.
+    void addData(qcp::intervals::Columns columns);
+    //! Removes the rows whose start is below \a key.
+    void removeDataBefore(double key);
+    //! Removes the rows whose start is above \a key.
+    void removeDataAfter(double key);
+    //! Removes the rows whose start lies in [\a from, \a to], both bounds included.
+    void removeData(double from, double to);
+    void clearData();
     //! What a worker thread sends data through (see QCPIntervalsFeed). Called on the plot's thread. It is
     //! not connected when the plottable is already removed.
     [[nodiscard]] QCPIntervalsFeed feed();
@@ -142,6 +156,7 @@ public:
     [[nodiscard]] QVector<qint64> selectedIds() const;
     void setSelectedRows(const QVector<int>& rows);
     [[nodiscard]] QVector<int> rowsWithIds(const QVector<qint64>& ids) const;
+    void replaceColumns(qcp::intervals::Columns columns, bool keepGesture);
     [[nodiscard]] std::optional<QPointF> pixelOf(double key, int lane) const;
 
     void setEditable(bool editable);

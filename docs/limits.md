@@ -72,7 +72,6 @@ See {doc}`plottables`.
 - **A zero-height bar draws no hairline at the base.**
   In the bar style, an empty bin leaves a gap in the baseline on a linear axis.
   A step outline walks along the base through it.
-- **`QCPIntervals` has no `addData()`.** Give it all its bars again with `setData()`.
 
 ## Colormaps
 

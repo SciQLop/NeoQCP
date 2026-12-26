@@ -200,6 +200,32 @@ DOC_SNIPPET(plottables_intervals, 600, 240)
     // [/plottables_intervals]
 }
 
+DOC_CODE(plottables_intervals_data)
+{
+    // [plottables_intervals_data]
+    auto lanes = customPlot->add<QCPLaneLayout>();
+    const int lane = lanes->laneIndex("extra");
+    auto timeline = customPlot->axisRect()->add<QCPIntervals>(lanes);
+    qcp::intervals::Columns rows;
+    rows.start = { 10.0, 40.0 };
+    rows.stop = { 20.0, 50.0 };
+    rows.lane = { lane, lane };
+    rows.category = { 0, 0 };
+    rows.ids = { 1, 2 };
+    timeline->setData(std::move(rows));
+    qcp::intervals::Columns extra;
+    extra.start = { 25.0 };
+    extra.stop = { 35.0 };
+    extra.lane = { lane };
+    extra.category = { 0 };
+    extra.ids = { 3 };
+    timeline->addData(std::move(extra));
+    timeline->removeDataBefore(20.0);
+    timeline->removeDataAfter(45.0);
+    timeline->removeData(25.0, 35.0);
+    // [/plottables_intervals_data]
+}
+
 DOC_SNIPPET(plottables_histogram, 600, 320)
 {
     // [plottables_histogram]
