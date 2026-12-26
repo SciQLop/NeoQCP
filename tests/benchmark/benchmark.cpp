@@ -3388,7 +3388,7 @@ void Benchmark::QCPPlottables_Zoom200()
 void Benchmark::QCPEvents_Record1M()
 {
     const int n = 1000000;
-    std::vector<double> keys(std::size_t(n)), lines(std::size_t(n), 0.0);
+    std::vector<double> keys(static_cast<std::size_t>(n)), lines(static_cast<std::size_t>(n), 0.0);
     for (int i = 0; i < n; ++i)
         keys[std::size_t(i)] = 10.0 * i / n;
     auto* events = mPlot->add<QCPEvents>().get();
@@ -3406,8 +3406,8 @@ void Benchmark::QCPEvents_Record1M()
 void Benchmark::QCPBubbles_Record1M()
 {
     const int n = 1000000;
-    std::vector<double> x(std::size_t(n)), y(std::size_t(n)), sizes(std::size_t(n));
-    std::vector<double> colors(std::size_t(n));
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n)), sizes(static_cast<std::size_t>(n));
+    std::vector<double> colors(static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i)
     {
         x[std::size_t(i)] = 10.0 * i / n;
@@ -3440,7 +3440,7 @@ void Benchmark::QCPHexbin_Bin1M()
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot();
-    auto* hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 50 });
+    auto hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 50 });
     QVERIFY(hexbin);
     QTRY_VERIFY_WITH_TIMEOUT(!hexbin->pipeline().isBusy(), 5000);
     QBENCHMARK
@@ -3453,7 +3453,7 @@ void Benchmark::QCPHexbin_Bin1M()
 void Benchmark::QCPVectorField_Record1M()
 {
     const int n = 1000000;
-    std::vector<double> x(std::size_t(n)), y(std::size_t(n)), u(std::size_t(n)), v(std::size_t(n));
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n)), u(static_cast<std::size_t>(n)), v(static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i)
     {
         x[std::size_t(i)] = 10.0 * i / n;
@@ -3477,9 +3477,9 @@ void Benchmark::QCPVectorField_Record1M()
 void Benchmark::QCPStreamlines_Record1M()
 {
     const int n = 1000;
-    std::vector<double> x(std::size_t(n)), y(std::size_t(n));
-    std::vector<double> u(std::size_t(n) * std::size_t(n));
-    std::vector<double> v(std::size_t(n) * std::size_t(n));
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n));
+    std::vector<double> u(static_cast<std::size_t>(n) * static_cast<std::size_t>(n));
+    std::vector<double> v(static_cast<std::size_t>(n) * static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i)
     {
         x[std::size_t(i)] = 10.0 * i / (n - 1);
