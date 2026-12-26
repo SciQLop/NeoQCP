@@ -368,6 +368,7 @@ private slots:
     // R1: selection as 2.x
     void setSelectionDrawsTheSelectedSegments();
     void theDecoratorPenIsUsed();
+    void aDecoratorStyledBackToDefaultCountsAsUsers();
     void theBracketDecoratorDraws();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();

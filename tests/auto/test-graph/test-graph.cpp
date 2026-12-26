@@ -7657,6 +7657,32 @@ void TestGraph::theDecoratorPenIsUsed()
     QVERIFY2(greenNear(img, pixelOf(mPlot, 2, 2)), "the decorator pen was not used");
 }
 
+void TestGraph::aDecoratorStyledBackToDefaultCountsAsUsers()
+{
+    auto* mg = selectableLines(mPlot);
+    mg->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
+    QVERIFY(!mg->selectionDecorator()->isStyled());
+    mg->selectionDecorator()->setPen(QPen(QColor(80, 80, 255), 2.5));
+    QVERIFY(mg->selectionDecorator()->isStyled());
+
+    QImage img = renderOf(mPlot);
+    QVERIFY2(!greenNear(img, pixelOf(mPlot, 0.5, 1)), "the component selected pen was used");
+    QVERIFY2(!greenNear(img, pixelOf(mPlot, 0.5, 2)), "the component selected pen was used");
+
+    QCPSelectionDecorator fresh;
+    QVERIFY(!fresh.isStyled());
+    mg->selectionDecorator()->copyFrom(&fresh);
+    QVERIFY(!mg->selectionDecorator()->isStyled());
+    img = renderOf(mPlot);
+    QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 1)), "the component selected pen was not used");
+    QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 2)), "the component selected pen was not used");
+
+    QCPSelectionDecoratorBracket bracket;
+    QVERIFY(!bracket.isStyled());
+    bracket.setBracketWidth(10);
+    QVERIFY(bracket.isStyled());
+}
+
 // The bracket decorator draws its brackets at the ends of the selected rows.
 void TestGraph::theBracketDecoratorDraws()
 {

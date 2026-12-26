@@ -73,6 +73,7 @@ QCPSelectionDecoratorBracket::~QCPSelectionDecoratorBracket() { }
 */
 void QCPSelectionDecoratorBracket::setBracketPen(const QPen& pen)
 {
+    mStyled = true;
     mBracketPen = pen;
 }
 
@@ -82,6 +83,7 @@ void QCPSelectionDecoratorBracket::setBracketPen(const QPen& pen)
 */
 void QCPSelectionDecoratorBracket::setBracketBrush(const QBrush& brush)
 {
+    mStyled = true;
     mBracketBrush = brush;
 }
 
@@ -92,6 +94,7 @@ void QCPSelectionDecoratorBracket::setBracketBrush(const QBrush& brush)
 */
 void QCPSelectionDecoratorBracket::setBracketWidth(int width)
 {
+    mStyled = true;
     mBracketWidth = width;
 }
 
@@ -102,6 +105,7 @@ void QCPSelectionDecoratorBracket::setBracketWidth(int width)
 */
 void QCPSelectionDecoratorBracket::setBracketHeight(int height)
 {
+    mStyled = true;
     mBracketHeight = height;
 }
 
@@ -112,6 +116,7 @@ void QCPSelectionDecoratorBracket::setBracketHeight(int height)
 */
 void QCPSelectionDecoratorBracket::setBracketStyle(QCPSelectionDecoratorBracket::BracketStyle style)
 {
+    mStyled = true;
     mBracketStyle = style;
 }
 
@@ -124,6 +129,7 @@ void QCPSelectionDecoratorBracket::setBracketStyle(QCPSelectionDecoratorBracket:
 */
 void QCPSelectionDecoratorBracket::setTangentToData(bool enabled)
 {
+    mStyled = true;
     mTangentToData = enabled;
 }
 
@@ -137,6 +143,7 @@ void QCPSelectionDecoratorBracket::setTangentToData(bool enabled)
 */
 void QCPSelectionDecoratorBracket::setTangentAverage(int pointCount)
 {
+    mStyled = true;
     mTangentAverage = pointCount;
     if (mTangentAverage < 1)
         mTangentAverage = 1;

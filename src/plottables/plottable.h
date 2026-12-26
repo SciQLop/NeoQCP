@@ -86,6 +86,9 @@ public:
         return mUsedScatterProperties;
     }
 
+    //! True once one of the setters was called, even when it was given the default value back.
+    [[nodiscard]] bool isStyled() const { return mStyled; }
+
     // setters:
     void setPen(const QPen& pen);
     void setBrush(const QBrush& brush);
@@ -109,6 +112,7 @@ protected:
     QCPScatterStyle::ScatterProperties mUsedScatterProperties;
     // non-property members:
     QCPPlottable* mPlottable;
+    bool mStyled = false;
 
     // introduced virtual methods:
     [[nodiscard]] virtual bool registerWithPlottable(QCPPlottable* plottable);
@@ -722,6 +726,11 @@ public:
     {
         return this->read(QCPScatterStyle(), [&](const QCPSelectionDecorator& d)
                           { return d.getFinalScatterStyle(unselected); });
+    }
+    [[nodiscard]] bool isStyled() const
+    {
+        return this->read(false,
+                          [](const QCPSelectionDecorator& d) { return d.isStyled(); });
     }
 
     QCPSelectionDecoratorOps setPen(const QPen& pen)

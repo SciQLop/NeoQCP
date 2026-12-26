@@ -106,9 +106,6 @@ See {doc}`interactions`.
 
 See {doc}`styling`.
 
-- **A graph guesses whether you set its selection decorator.**
-  A decorator styled back to exactly the default looks untouched.
-  The graph then draws the selection the 3.0 way, with its own colours.
 
 ## Polar plots
 

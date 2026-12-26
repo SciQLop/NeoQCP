@@ -447,6 +447,7 @@
     <rejection class="QCPSelectionDecorator" field-name="mPlottable"/>
     <rejection class="QCPSelectionDecorator" field-name="mScatterStyle"/>
     <rejection class="QCPSelectionDecorator" field-name="mUsedScatterProperties"/>
+    <rejection class="QCPSelectionDecorator" field-name="mStyled"/>
     <rejection class="QCPScatterStyle" field-name="mBrush"/>
     <rejection class="QCPScatterStyle" field-name="mCustomPath"/>
     <rejection class="QCPScatterStyle" field-name="mPen"/>

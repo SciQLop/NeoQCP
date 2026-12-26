@@ -729,6 +729,25 @@ def test_the_selection_decorator_handle_changes_pen_and_brush(qapp):
     assert line.selectionDecorator().brush().color() == QColor("blue")
 
 
+def test_a_decorator_remembers_it_was_styled_and_copies_the_flag(qapp):
+    from PySide6.QtGui import QPen
+
+    decorator = NeoQCP.QCPSelectionDecorator()
+    assert decorator.isStyled() is False
+    decorator.setPen(QPen(QColor("red")))
+    assert decorator.isStyled() is True
+    copy = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(decorator)
+    assert copy.isStyled() is True
+    fresh = NeoQCP.QCPSelectionDecorator()
+    copy.copyFrom(fresh)
+    assert copy.isStyled() is False
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    assert bracket.isStyled() is False
+    bracket.setBracketWidth(8)
+    assert bracket.isStyled() is True
+
+
 # Label renderers: an axis names the typesetter of its label; None draws plain text.
 
 

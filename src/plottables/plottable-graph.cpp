@@ -3188,12 +3188,7 @@ bool QCPGraph::decoratorIsTheUsers() const
         return false;
     if (typeid(*mSelectionDecorator) != typeid(QCPSelectionDecorator))
         return true;
-    // simplify: a decorator styled back to exactly the default look reads as untouched, and the
-    // components' selected pens draw. Upgrade: a "styled" flag set by the decorator's setters.
-    static const QCPSelectionDecorator pristine;
-    return mSelectionDecorator->pen() != pristine.pen()
-        || mSelectionDecorator->brush() != pristine.brush()
-        || mSelectionDecorator->usedScatterProperties() != pristine.usedScatterProperties();
+    return mSelectionDecorator->isStyled();
 }
 
 QPen QCPGraph::selectedLinePen(const QCPLineComponent& comp) const

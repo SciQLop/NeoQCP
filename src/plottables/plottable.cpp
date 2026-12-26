@@ -89,6 +89,7 @@ QCPSelectionDecorator::~QCPSelectionDecorator() { }
 */
 void QCPSelectionDecorator::setPen(const QPen& pen)
 {
+    mStyled = true;
     mPen = pen;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -99,6 +100,7 @@ void QCPSelectionDecorator::setPen(const QPen& pen)
 */
 void QCPSelectionDecorator::setBrush(const QBrush& brush)
 {
+    mStyled = true;
     mBrush = brush;
     if (mPlottable)
         mPlottable->update();
@@ -114,6 +116,7 @@ void QCPSelectionDecorator::setBrush(const QBrush& brush)
 void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
                                             QCPScatterStyle::ScatterProperties usedProperties)
 {
+    mStyled = true;
     mScatterStyle = scatterStyle;
     setUsedScatterProperties(usedProperties);
     if (mPlottable)
@@ -130,6 +133,7 @@ void QCPSelectionDecorator::setScatterStyle(const QCPScatterStyle& scatterStyle,
 void QCPSelectionDecorator::setUsedScatterProperties(
     const QCPScatterStyle::ScatterProperties& properties)
 {
+    mStyled = true;
     mUsedScatterProperties = properties;
     if (mPlottable)
         mPlottable->update(); // the decorator paints through the plottable, which records its look
@@ -167,6 +171,7 @@ void QCPSelectionDecorator::copyFrom(const QCPSelectionDecorator* other)
     setPen(other->pen());
     setBrush(other->brush());
     setScatterStyle(other->scatterStyle(), other->usedScatterProperties());
+    mStyled = other->isStyled();
 }
 
 /*!
