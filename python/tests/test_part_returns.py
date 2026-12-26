@@ -24,9 +24,9 @@ from NeoQCP import NeoQCPBindings as B
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
 VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
-                 *(f"QCP{name}Data" for name in ("Bars", "Bubbles", "Curve", "ErrorBars", "Events", "Financial", "StatisticalBox", "VectorField", "Violin")),
+                 *(f"QCP{name}Data" for name in ("Bars", "Bubbles", "Curve", "ErrorBars", "Events", "Financial", "PolarBars", "StatisticalBox", "VectorField", "Violin")),
                  *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Bubbles", "Events", "GraphPlottable1D", "Histogram",
-                                                 "Intervals", "PolarGraph", "StackedAreas", "StatisticalBox", "VectorField", "Violin")),
+                                                 "Intervals", "PolarBars", "PolarGraph", "StackedAreas", "StatisticalBox", "VectorField", "Violin")),
                  "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
@@ -275,6 +275,7 @@ COVERED = {
     "addZoomIndicator": (lambda e: e.plot.addZoomIndicator(), B.QCPItemZoomIndicator),
     "statisticalBox": (lambda e: e.rect.statisticalBox(), B.QCPStatisticalBox),
     "histogram2D": (lambda e: e.rect.histogram2D([0.0, 1.0], [0.0, 1.0], keyBins=2, valueBins=2), B.QCPHistogram2D),
+    "bar": (lambda e: polar_area(e).bar([0.0, 90.0], [1.0, 0.5], width=20.0), B.QCPPolarBars),
     "polarGraph": (lambda e: polar_area(e).polarGraph([0.0, 1.0], [1.0, 2.0]), B.QCPPolarGraph),
     "angularAxis": (lambda e: polar_area(e).angularAxis(), B.QCPPolarAxisAngular),
     "radialAxis": (lambda e: polar_area(e).radialAxis(), B.QCPPolarAxisRadial),

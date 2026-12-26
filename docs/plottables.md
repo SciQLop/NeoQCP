@@ -395,6 +395,28 @@ from the rect's colour scale.
 
 Reference: <a href="api/classQCPBubbles.html">QCPBubbles</a>.
 
+## Polar bars: QCPPolarBars
+
+`QCPPolarBars` draws one wedge per row in a polar area, between its base and its radius across an
+angular width.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_polar_bars]
+:end-before: // [/plottables_polar_bars]
+:language: cpp
+:dedent:
+```
+
+![Eighteen polar bars around a disc](images/plottables-polar-bars.png)
+
+- `area->bar(angles, radii, { .width = 0.3, .base = 0 })` makes one bar per angle and radius; the width is in angular axis units.
+- Rows hold `(angle, radius, width, base)`; `setData()` and `addData()` take the four columns or `QCPPolarBarsData` rows.
+- The arcs are polygons in data coordinates with a point at least every two degrees, so a pan or a rotation keeps the recording.
+- A width covering the whole turn draws a ring; a radius below the base draws inward, and a bar outside the radial range is clipped at the disc.
+- Clicks and rectangle selections pick the row whose wedge is hit.
+
+Reference: <a href="api/classQCPPolarBars.html">QCPPolarBars</a>.
+
 ## Violins: QCPViolin
 
 `QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.

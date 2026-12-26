@@ -319,6 +319,26 @@ DOC_SNIPPET(plottables_bubbles, 600, 360)
     // [/plottables_bubbles]
 }
 
+DOC_SNIPPET(plottables_polar_bars, 600, 420)
+{
+    // [plottables_polar_bars]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1.2);
+
+    std::vector<double> angles, radii;
+    for (double angle = 10.0; angle <= 350.0; angle += 20.0)
+    {
+        angles.push_back(angle);
+        radii.push_back(0.35 + 0.55 * std::abs(std::cos(angle * std::numbers::pi / 180.0)));
+    }
+    area->bar(angles, radii, { .width = 16.0, .base = 0.15,
+                               .brush = QColor(31, 119, 180) });
+    area->radialAxis()->setLabel("response");
+    // [/plottables_polar_bars]
+}
+
 DOC_SNIPPET(plottables_violins, 600, 360)
 {
     // [plottables_violins]

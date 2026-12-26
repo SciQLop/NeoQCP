@@ -395,6 +395,38 @@ Try it online
 ```
 :::
 
+:::{grid-item-card} Polar bars
+:img-top: images/gallery-polar-bars.png
+:link: gallery-polar-bars
+:link-type: ref
+:::
+
+(gallery-polar-bars)=
+## Polar bars
+
+A ring of wedges whose radii follow a smooth lobe, built in one call on a polar area.
+
+- `QCPPolarArea::bar()` draws wedges between a radial base and each row's radius ({doc}`plottables`).
+- The wedges are data-space polygons, so panning and rotating the angular axis keep the recording.
+
+![A ring of green wedges around a polar axis](images/gallery-polar-bars.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_polar_bars
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_polar_bars]
+:end-before: // [/gallery_polar_bars]
+:language: cpp
+:dedent:
+```
+:::
+
 (gallery-bubbles)=
 ## Bubbles
 

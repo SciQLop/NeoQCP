@@ -32,8 +32,10 @@
 #include "../handle-ops.h"
 #include "../layoutelements/area.h"
 #include "../plottables/plottable-bubbles.h"
+#include "../plottables/plottable-polarbars.h"
 #include "../data-adapters.h"
 #include <QPointer>
+#include <cmath>
 #include <memory>
 
 class QCustomPlot;
@@ -115,6 +117,35 @@ public:
         }
         else
             plot->setData(keys, values, bubbleSizes);
+        return plot;
+    }
+
+    //! Polar bars at (\a angles, \a radii), each \a options.width angular units wide from its
+    //! \a options.base radius.
+    template <QCPNumberRange A, QCPNumbersOnly R>
+    QCPPolarBarsOps<QCPPolarBars, void> bar(const A& angles, const R& radii,
+                                            const QCPPolarBarOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        const std::vector<double> angleValues = qcp::toDoubles(angles);
+        const std::vector<double> radiusValues = qcp::toDoubles(radii);
+        QCP_CHECK_OR_RETURN(angleValues.size() == radiusValues.size(),
+                            "bars need one radius per angle", { });
+        QCP_CHECK_OR_RETURN(std::isfinite(options.width) && options.width >= 0.0,
+                            "a bar width is finite and not negative", { });
+        QCP_CHECK_OR_RETURN(std::isfinite(options.base), "a bar base must be finite", { });
+        const std::vector<double> widths(angleValues.size(), options.width);
+        const std::vector<double> bases(angleValues.size(), options.base);
+        const qcp::HandleFor<QCPPolarBars> plot = add<QCPPolarBars>();
+        if (!plot)
+            return plot;
+        if (!options.name.isEmpty())
+            plot->setName(options.name);
+        if (options.pen)
+            plot->setPen(*options.pen);
+        if (options.brush)
+            plot->setBrush(*options.brush);
+        plot->setData(angleValues, radiusValues, widths, bases);
         return plot;
     }
 

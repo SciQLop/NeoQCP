@@ -433,6 +433,28 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     // [/gallery_stock_chart]
 }
 
+DOC_SNIPPET(gallery_polar_bars, 640, 480)
+{
+    // [gallery_polar_bars]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1.1);
+
+    std::vector<double> angles, radii, widths;
+    for (double angle = 0.0; angle < 360.0; angle += 15.0)
+    {
+        angles.push_back(angle);
+        radii.push_back(0.25 + 0.75 * std::pow(std::sin((angle + 30.0) * std::numbers::pi / 360.0), 2));
+        widths.push_back(12.0);
+    }
+    area->bar(angles, radii, { .width = 15.0, .base = 0.1,
+                               .brush = QColor(44, 160, 44), .name = "hourly counts" });
+    area->radialAxis()->setLabel("count");
+    customPlot->legend->setVisible(true);
+    // [/gallery_polar_bars]
+}
+
 DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 {
     // [gallery_antenna_pattern]

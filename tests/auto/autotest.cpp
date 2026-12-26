@@ -92,6 +92,7 @@
 #include "test-stacked-areas/test-stacked-areas.h"
 #include "test-events/test-events.h"
 #include "test-bubbles/test-bubbles.h"
+#include "test-polar-bars/test-polar-bars.h"
 #include "test-violin/test-violin.h"
 #include "test-vector-field/test-vector-field.h"
 #include "test-streamlines/test-streamlines.h"
@@ -278,6 +279,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestStackedAreas);
     QCPTEST(TestEvents);
     QCPTEST(TestBubbles);
+    QCPTEST(TestPolarBars);
     QCPTEST(TestViolin);
     QCPTEST(TestVectorField);
     QCPTEST(TestStreamlines);

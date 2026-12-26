@@ -1225,6 +1225,7 @@
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
     <value-type name="QCPEventsData" default-constructor="QCPEventsData()"/>
     <value-type name="QCPBubblesData" default-constructor="QCPBubblesData()"/>
+    <value-type name="QCPPolarBarsData" default-constructor="QCPPolarBarsData()"/>
     <value-type name="QCPViolinData" default-constructor="QCPViolinData()"/>
     <value-type name="QCPVectorFieldData" default-constructor="QCPVectorFieldData()"/>
 
@@ -4574,6 +4575,21 @@
                 %PYARG_0 = createdPartToPython(bubbles, self);
             </inject-code>
         </add-function>
+        <!-- Polar bars: one array per row member, width in angular axis units and a radial base. -->
+        <add-function signature="bar(PyObject@angles@, PyObject@radii@, double@width@ = 0.3, double@base@ = 0.0, QString@name@ = QString())" return-type="QCPPolarBars*">
+            <inject-code class="target" position="beginning">
+                const auto angles = doublesOf(%1, "angles");
+                const auto radii = doublesOf(%2, "radii");
+                if (!angles || !radii || !hasSameLength(*angles, *radii))
+                    return nullptr;
+                QCPPolarBarOptions options;
+                options.width = %3;
+                options.base = %4;
+                options.name = %5;
+                QCPPolarBars* bars = %CPPSELF->bar(*angles, *radii, options).get();
+                %PYARG_0 = createdPartToPython(bars, self);
+            </inject-code>
+        </add-function>
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">
@@ -4583,6 +4599,63 @@
                     return nullptr;
                 QCPPolarGraph* graph = %CPPSELF->add&lt;QCPPolarGraph&gt;(*keys, *values).get();
                 %PYARG_0 = createdPartToPython(graph, self);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPPolarBars" parent-management="yes">
+        <modify-function signature="QCPPolarBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPPolarBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPPolarBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPPolarBarsData">
+            <inject-code class="target" position="beginning">
+                const QCPPolarBarsData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPPolarBarsData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPPolarBarsData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPPolarBarsData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPPolarBarsData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPPolarBarsFeed">
+            <inject-code class="target" position="beginning">
+                const QCPPolarBarsFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPPolarBarsFeed](feed);
             </inject-code>
         </add-function>
     </object-type>
@@ -5243,6 +5316,31 @@
         <add-function signature="addData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPPolarBarsFeed" default-constructor="QCPPolarBarsFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
                     return nullptr;
             </inject-code>
         </add-function>

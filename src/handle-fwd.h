@@ -84,6 +84,8 @@ class QCPPolarAxisRadialOps;
 template <typename T, typename Self = void>
 class QCPPolarGraphOps;
 template <typename T, typename Self = void>
+class QCPPolarBarsOps;
+template <typename T, typename Self = void>
 class QCPPolarGridOps;
 template <typename T, typename Self = void>
 class QCPStackedAreasOps;

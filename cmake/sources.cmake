@@ -114,6 +114,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-histogram.cpp
     src/plottables/plottable-stackedareas.cpp
     src/plottables/plottable-statisticalbox.cpp
+    src/plottables/plottable-polarbars.cpp
     src/plottables/plottable-streamlines.cpp
     src/plottables/plottable-vectorfield.cpp
     src/plottables/plottable-violin.cpp
@@ -221,6 +222,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable-waterfall.h
     src/plottables/plottable-stackedareas.h
     src/plottables/plottable-statisticalbox.h
+    src/plottables/plottable-polarbars.h
     src/plottables/plottable-streamlines.h
     src/plottables/plottable-vectorfield.h
     src/plottables/plottable-violin.h

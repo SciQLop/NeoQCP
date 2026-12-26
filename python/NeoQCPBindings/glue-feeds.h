@@ -12,6 +12,7 @@
 #undef QCPFinancialFeed
 #undef QCPStatisticalBoxFeed
 #undef QCPPolarGraphFeed
+#undef QCPPolarBarsFeed
 #undef QCPErrorBarsFeed
 #undef QCPHistogramFeed
 #undef QCPStackedAreasFeed
@@ -24,6 +25,7 @@ class QCPCurveFeed : public QCPDataFeed {};
 class QCPFinancialFeed : public QCPDataFeed {};
 class QCPStatisticalBoxFeed : public QCPDataFeed {};
 class QCPPolarGraphFeed : public QCPDataFeed {};
+class QCPPolarBarsFeed : public QCPDataFeed {};
 class QCPErrorBarsFeed : public QCPDataFeed {};
 class QCPHistogramFeed : public QCPDataFeed {};
 class QCPStackedAreasFeed : public QCPDataFeed {};

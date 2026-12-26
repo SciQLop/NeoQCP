@@ -10,6 +10,7 @@
 #define QCPFinancialFeed QCPFinancialFeedTemplate
 #define QCPStatisticalBoxFeed QCPStatisticalBoxFeedTemplate
 #define QCPPolarGraphFeed QCPPolarGraphFeedTemplate
+#define QCPPolarBarsFeed QCPPolarBarsFeedTemplate
 #define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
 #define QCPHistogramFeed QCPHistogramFeedTemplate
 #define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
