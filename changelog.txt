@@ -70,7 +70,8 @@ coloured by value through the rect's colour scale; rect->bubbles() and polar are
 one in a call, and QCPLegend::addSizes() adds size rows that follow the mapping.
 
 Event ticks. QCPEvents draws one tick per event on offset lines, merging events that share a pixel
-column of a line; rect->events() takes one array of times per line, offsets and tick length.
+column of a line while keeping selected ticks drawn with the selection decorator during pan and
+zoom reuse; rect->events() takes one array of times per line, offsets and tick length.
 
 Stacked areas. QCPStackedAreas draws one filled area per value column, either stacked from zero or
 centred on zero, with one legend row and one cycle colour per column; rect->stack() makes one in a call.

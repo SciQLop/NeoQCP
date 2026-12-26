@@ -230,6 +230,49 @@ void TestEvents::manyEventsCostThePlotWidth()
     QVERIFY(mEvents->mCore.recordedCommandCount() <= 4 * width + 4);
 }
 
+void TestEvents::selectedEventUsesTheSelectionDecorator()
+{
+    const auto events = eventSample(mPlot->axisRect());
+    QVERIFY(events);
+    mEvents = events.get();
+    mEvents->selectionDecorator()->setPen(QPen(Qt::red, 3.0));
+    mEvents->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
+    mPlot->replot();
+    int selectedTicks = 0;
+    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::Data>(&line->a);
+            QVERIFY(a);
+            if (a->x == 0.2)
+            {
+                ++selectedTicks;
+                QCOMPARE(line->pen.color(), QColor(Qt::red));
+                QCOMPARE(line->pen.width(), 3.0);
+            }
+        }
+    QCOMPARE(selectedTicks, 1);
+}
+
+void TestEvents::selectedEventSharesItsPixelWithAnUnselectedOne()
+{
+    mEvents = mPlot->axisRect()
+                  ->events(std::vector<double> { 0.2, 0.201 },
+                           { .offsets = { 0.0 }, .length = 0.8 })
+                  .get();
+    QVERIFY(mEvents);
+    mEvents->selectionDecorator()->setPen(QPen(Qt::red, 3.0));
+    mEvents->setSelection(QCPDataSelection(QCPDataRange(1, 2)));
+    mPlot->replot();
+    std::vector<QPen> pens;
+    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+            pens.push_back(line->pen);
+    QCOMPARE(pens.size(), std::size_t(2));
+    QCOMPARE(pens[0].color(), mEvents->pen().color());
+    QCOMPARE(pens[1].color(), QColor(Qt::red));
+}
+
 void TestEvents::mismatchedOffsetsAreRefusedAndAddNothing()
 {
     const test_misuse::Scoped misuse;

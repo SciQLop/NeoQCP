@@ -368,6 +368,7 @@ Reference: <a href="api/classQCPStackedAreas.html">QCPStackedAreas</a>.
 - `rect->events(timesPerRow, { .offsets = { 0, 1, 2 }, .length = 0.8 })` takes one array of times per line; an empty `offsets` puts the lines at 0, 1, 2...
 - Rows are `(key, line)`: `setData(keys, lines)` or the row type `QCPEventsData`.
 - More than one event in a pixel column of the same line draws one tick, so a million events cost what the width of the plot costs.
+- Selected events are drawn with the selection decorator pen, over the unselected ticks, with their own pixel bins.
 - The pixel bins need the frame's key window: a zoom records again, a pan keeps the recording.
 - Clicks and rectangle selections pick the event row.
 

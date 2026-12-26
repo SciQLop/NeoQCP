@@ -26,6 +26,8 @@ private slots:
     void aPanKeepsTheRecording();
     void aZoomRecordsAgain();
     void manyEventsCostThePlotWidth();
+    void selectedEventUsesTheSelectionDecorator();
+    void selectedEventSharesItsPixelWithAnUnselectedOne();
     void mismatchedOffsetsAreRefusedAndAddNothing();
     void mismatchedDataIsRefusedAndChangesNothing();
 

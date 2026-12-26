@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 QCPEventsData::QCPEventsData() : key(0), line(0) { }
@@ -157,7 +156,6 @@ void QCPEvents::draw(QCPDrawContext& context) const
     const bool binned = window.keys.size() > 0.0 && window.pixelsPerScale > 0.0;
     const QCPScale scale = binned ? window.scale : QCPScale::linear();
     const double windowLow = binned ? scale.toScale(window.keys.lower) : 0.0;
-    std::unordered_map<double, std::unordered_set<qint64>> seen;
     auto begin = rows.begin();
     auto end = rows.end();
     if (binned)
@@ -165,27 +163,41 @@ void QCPEvents::draw(QCPDrawContext& context) const
         begin = rows.findBegin(window.keys.lower, false);
         end = rows.findEnd(window.keys.upper, false);
     }
-    for (auto it = begin; it != end; ++it)
+    const auto drawPass = [&](bool selectedPass)
     {
-        const QCPEventsData row = *it;
-        if (!std::isfinite(row.key) || !std::isfinite(row.line))
-            continue;
-        if (binned)
+        std::unordered_map<double, qint64> lastColumn;
+        for (auto it = begin; it != end; ++it)
         {
-            const double position = scale.toScale(row.key);
-            if (!std::isfinite(position))
+            const QCPEventsData row = *it;
+            if (!std::isfinite(row.key) || !std::isfinite(row.line))
                 continue;
-            const double column = (position - windowLow) * window.pixelsPerScale;
-            if (column < -1.0)
+            const bool selectedRow = selected() && selection().contains(it.index());
+            if (selectedRow != selectedPass)
                 continue;
-            const qint64 bucket = qint64(std::floor(column));
-            if (!seen[row.line].insert(bucket).second)
-                continue;
+            if (binned)
+            {
+                const double position = scale.toScale(row.key);
+                if (!std::isfinite(position))
+                    continue;
+                const double column = (position - windowLow) * window.pixelsPerScale;
+                if (column < -1.0)
+                    continue;
+                const qint64 bucket = qint64(std::floor(column));
+                const auto found = lastColumn.find(row.line);
+                if (found != lastColumn.end() && found->second == bucket)
+                    continue;
+                lastColumn[row.line] = bucket;
+            }
+            const QPen pen = selectedPass && mSelectionDecorator
+                ? mSelectionDecorator->pen()
+                : mPen;
+            context.setDataIndex(it.index());
+            context.line(QCP::Data { row.key, row.line },
+                         QCP::Data { row.key, row.line + mLength }, pen);
         }
-        context.setDataIndex(it.index());
-        context.line(QCP::Data { row.key, row.line }, QCP::Data { row.key, row.line + mLength },
-                     mPen);
-    }
+    };
+    drawPass(false);
+    drawPass(true);
     context.setDataIndex(-1);
 }
 
