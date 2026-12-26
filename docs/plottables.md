@@ -439,6 +439,29 @@ the polar area's colour bar beside it.
 
 Reference: <a href="api/classQCPPolarColorMap.html">QCPPolarColorMap</a>.
 
+## Hexagonal bins: QCPHexbin
+
+`QCPHexbin` bins scattered `(x, y)` samples into hexagons and colours each bin by its count, or by
+the mean of an optional third column.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_hexbin]
+:end-before: // [/plottables_hexbin]
+:language: cpp
+:dedent:
+```
+
+![Two clusters of points binned into coloured hexagons](images/plottables-hexbin.png)
+
+- `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key range at the axes ranges of the call.
+- `values` colours each bin by the mean of a third column instead of its count.
+- Hexagons are regular on screen for the ranges of the call and then fixed in data coordinates; on a log axis they are regular in the axis' own space.
+- Bins are computed on the pipeline, so a million points cost no GUI thread time; the result is exposed by `pipeline()`.
+- A bin with a count below `minimumCount` is not drawn; colours follow the rect's colour scale.
+- Each hexagon is recorded as a data-space polygon, grouped by the gradient colours it uses.
+
+Reference: <a href="api/classQCPHexbin.html">QCPHexbin</a>.
+
 ## Violins: QCPViolin
 
 `QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.

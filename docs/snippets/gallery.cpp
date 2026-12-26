@@ -481,6 +481,32 @@ DOC_SNIPPET(gallery_polar_heatmap, 640, 480)
     // [/gallery_polar_heatmap]
 }
 
+DOC_SNIPPET(gallery_hexbin, 640, 460)
+{
+    // [gallery_hexbin]
+    std::mt19937 rng(29);
+    std::normal_distribution<double> noise(0.0, 1.0);
+    std::vector<double> x, y, value;
+    for (int cluster = 0; cluster < 4; ++cluster)
+    {
+        const double cx = 2.0 + 2.0 * cluster, cy = 3.0 + 1.5 * (cluster % 2);
+        const int count = 1500 + 400 * cluster;
+        for (int i = 0; i < count; ++i)
+        {
+            x.push_back(cx + 0.6 * noise(rng));
+            y.push_back(cy + 0.6 * noise(rng));
+            value.push_back(10.0 + 5.0 * cluster + 2.0 * noise(rng));
+        }
+    }
+    auto ax = customPlot->axisRect();
+    ax->hexbin(x, y, { .columns = 35, .minimumCount = 3, .values = value,
+                       .gradient = QCPColorGradient::gpPlasma, .name = "mean signal" });
+    ax->xAxis().setLabel("x").setRange(0, 10);
+    ax->yAxis().setLabel("y").setRange(0, 9);
+    customPlot->legend->setVisible(true);
+    // [/gallery_hexbin]
+}
+
 DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 {
     // [gallery_antenna_pattern]

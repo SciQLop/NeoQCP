@@ -2290,6 +2290,24 @@
             <inject-code class="target" position="beginning">%PYARG_0 = colorMapDataToPython(%CPPSELF, self);</inject-code>
         </add-function>
     </object-type>
+    <object-type name="QCPHexbin" parent-management="yes">
+        <modify-function signature="QCPHexbin()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource&gt;)" remove="all"/>
+        <modify-function signature="setDataSource(std::unique_ptr&lt;QCPDataSource&gt;)" remove="all"/>
+        <modify-function signature="dataSource()const" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setHexbinInPlace(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+    </object-type>
     <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
@@ -2928,6 +2946,15 @@
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- Hexagonal bins of scattered points, coloured by count or by the mean of values. -->
+        <add-function signature="hexbin(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr, int@columns@ = 40, int@minimumCount@ = 1, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHexbin*">
+            <inject-code class="target" position="beginning">
+                QCPHexbin* result = hexbinInPlace(*%CPPSELF, %1, %2, %3, %4, %5, %6, %7, %8);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
             </inject-code>
         </add-function>
         <!-- addColorMap(): add<QCPColorMap>(), an empty map. Its cells are set through data(), as in C++. Both axes or
@@ -4634,6 +4661,10 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource2D&gt;)" remove="all"/>
+        <modify-function signature="setDataSource(std::unique_ptr&lt;QCPDataSource2D&gt;)" remove="all"/>
+        <modify-function signature="dataSource()const" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
         <modify-function signature="^setData\(.*$" remove="all"/>
         <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@z@)" return-type="void">
             <inject-code class="target" position="beginning">

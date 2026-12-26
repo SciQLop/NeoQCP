@@ -1,0 +1,592 @@
+/***************************************************************************
+**                                                                        **
+**  NeoQCP                                                                **
+**                                                                        **
+**  This program is free software: you can redistribute it and/or modify  **
+**  it under the terms of the GNU General Public License as published by  **
+**  the Free Software Foundation, either version 3 of the License, or     **
+**  (at your option) any later version.                                   **
+**                                                                        **
+****************************************************************************/
+
+#include "plottable-hexbin.h"
+
+#include "../axis/axis.h"
+#include "../coords.h"
+#include "../core.h"
+#include "../datasource/datasource-ops.h"
+#include "../layoutelements/layoutelement-axisrect.h"
+#include "../misuse.h"
+#include "../painting/draw-context.h"
+
+#include <QPointer>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <unordered_map>
+
+namespace
+{
+struct HexKey
+{
+    int lattice = 0;
+    long long column = 0;
+    long long row = 0;
+    bool operator==(const HexKey&) const = default;
+};
+
+struct HexKeyHash
+{
+    std::size_t operator()(const HexKey& key) const noexcept
+    {
+        std::size_t seed = std::hash<int> { }(key.lattice);
+        seed ^= std::hash<long long> { }(key.column) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+        seed ^= std::hash<long long> { }(key.row) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+        return seed;
+    }
+};
+
+struct Accum
+{
+    qsizetype count = 0;
+    double sum = 0;
+    qsizetype finiteValues = 0;
+};
+} // namespace
+
+QCPHexbin::QCPHexbin() : QCPColorMapped(true), mPipeline(nullptr, this), mRenderer(this)
+{
+    colorMappingChanged();
+    connect(&mPipeline, &QCPHexbinPipeline::finished, this,
+            [this](uint64_t generation)
+            {
+                if (mAutoRescale)
+                {
+                    mAutoRescale = false;
+                    QCPColorMapped::rescaleDataRange(false);
+                }
+                mRenderer.invalidateMapImage();
+                update();
+                const QCPEmissionScope scope;
+                qcpEmit(this, mParentPlot, &QCPHexbin::histogramReady);
+                if (generation >= mDataGeneration && !mDataAnnounced)
+                {
+                    mDataAnnounced = true;
+                    emitDataCommitted();
+                }
+            });
+    connect(&mPipeline, &QCPHexbinPipeline::busyChanged, this,
+            [this](bool) { updateEffectiveBusy(); });
+}
+
+QCPHexbin::~QCPHexbin()
+{
+    beginTeardown(this);
+    closeFeed();
+    beginPartsFreed<QCPHexbin>();
+    mPipeline.retire();
+    mDataSource.reset();
+}
+
+void QCPHexbin::retireParts()
+{
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
+
+QCPRowsFeed<QCPHexbin> QCPHexbin::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPRowsFeed<QCPHexbin>());
+    return { feedChannel(), this };
+}
+
+void QCPHexbin::setData(const QVector<double>& keys, const QVector<double>& values)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    setDataSource(
+        std::make_shared<QCPSoADataSource<QVector<double>, QVector<double>>>(keys, values));
+}
+
+void QCPHexbin::setData(const QVector<double>& keys, const QVector<double>& values,
+                        const QVector<double>& third)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, third),
+                        "keys, values and the third column have different sizes");
+    setDataSource(std::make_shared<QCPSoADataSource<QVector<double>, QVector<double>>>(
+        keys, std::vector<QVector<double>> { values, third }));
+}
+
+void QCPHexbin::setDataSource(std::unique_ptr<QCPDataSource> source)
+{
+    setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
+}
+
+void QCPHexbin::setDataSource(std::shared_ptr<QCPDataSource> source)
+{
+    QCP_CHECK_OR_RETURN(!source || source->columnCount() == 1 || source->columnCount() == 2,
+                        "a hexbin reads x, y and an optional third column", );
+    update();
+    mDataSource = std::move(source);
+    invalidateBoundsCache();
+    installTransform();
+    const QPointer<QCPHexbin> alive(this);
+    mPipeline.setSource(mDataSource);
+    if (!alive)
+        return;
+    mDataGeneration = mPipeline.currentGeneration();
+    mDataAnnounced = false;
+}
+
+QCPDataSourceOps<QCPHexbin, const QCPDataSource> QCPHexbin::dataSource() const
+{
+    return QCPDataSourceOps<QCPHexbin, const QCPDataSource>(
+        const_cast<QCPHexbin*>(this),
+        [](const QCPHexbin& hexbin) -> const QCPDataSource* { return hexbin.mDataSource.get(); });
+}
+
+void QCPHexbin::setColumns(int columns)
+{
+    QCP_CHECK_OR_RETURN(columns > 0, "a hexbin needs at least one column");
+    if (columns == mColumns)
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mColumns = columns;
+    refreshBinning();
+    qcpEmit(this, mParentPlot, &QCPHexbin::columnsChanged, mColumns);
+}
+
+void QCPHexbin::setMinimumCount(int minimumCount)
+{
+    QCP_CHECK_OR_RETURN(minimumCount >= 0, "a hexbin minimum count cannot be negative");
+    if (minimumCount == mMinimumCount)
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mMinimumCount = minimumCount;
+    qcpEmit(this, mParentPlot, &QCPHexbin::minimumCountChanged, mMinimumCount);
+}
+
+QCPHexbin::Layout QCPHexbin::captureLayout() const
+{
+    Layout layout;
+    QCPAxis* key = keyAxisRaw();
+    QCPAxis* value = valueAxisRaw();
+    if (!key || !value)
+        return layout;
+    layout.frame = QCPTransform(key, value);
+    if (!layout.frame.valid())
+        return layout;
+    const QCPRange keyRange = key->range();
+    const QCPRange valueRange = value->range();
+    if (!(keyRange.size() > 0.0) || !(valueRange.size() > 0.0))
+        return layout;
+    layout.swap = key->orientation() == Qt::Vertical;
+    const auto toGrid = [&layout](const QCP::Pixels& pixel)
+    { return layout.swap ? QPointF(pixel.y, pixel.x) : QPointF(pixel.x, pixel.y); };
+    const double valueMid = valueRange.lower + valueRange.size() * 0.5;
+    const QPointF keyStart
+        = toGrid(layout.frame.map(QCP::Data { keyRange.lower, valueMid }));
+    const QPointF keyEnd = toGrid(layout.frame.map(QCP::Data { keyRange.upper, valueMid }));
+    if (!std::isfinite(keyStart.x()) || !std::isfinite(keyStart.y())
+        || !std::isfinite(keyEnd.x()) || !std::isfinite(keyEnd.y()))
+        return layout;
+    const double span = std::hypot(keyEnd.x() - keyStart.x(), keyEnd.y() - keyStart.y());
+    if (!(span > 0.0) || !std::isfinite(span))
+        return layout;
+    layout.width = span / double(mColumns);
+    layout.radius = layout.width / std::sqrt(3.0);
+    layout.heightStep = 3.0 * layout.radius;
+    if (!(layout.radius > 0.0) || !std::isfinite(layout.radius))
+        return layout;
+    layout.x0 = keyStart.x();
+    const double keyMid = keyRange.lower + keyRange.size() * 0.5;
+    layout.y0
+        = toGrid(layout.frame.map(QCP::Data { keyMid, valueRange.lower })).y();
+    layout.valid = std::isfinite(layout.x0) && std::isfinite(layout.y0)
+        && std::isfinite(layout.heightStep);
+    return layout;
+}
+
+std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& source,
+                                                      const Layout& layout)
+{
+    auto grid = std::make_shared<QCPHexbinGrid>();
+    if (!layout.valid || source.empty())
+        return grid;
+    const double width = layout.width;
+    const double height = layout.heightStep;
+    const double radius = layout.radius;
+    const double x0 = layout.x0;
+    const double y0 = layout.y0;
+    const bool hasThird = source.columnCount() >= 2;
+    std::unordered_map<HexKey, Accum, HexKeyHash> accum;
+    const qsizetype rows = source.size();
+    for (qsizetype i = 0; i < rows; ++i)
+    {
+        const double key = source.keyAt(i);
+        const double value = source.valueAt(0, i);
+        if (!std::isfinite(key) || !std::isfinite(value))
+            continue;
+        const QCP::Pixels pixel = layout.frame.map(QCP::Data { key, value });
+        if (!std::isfinite(pixel.x) || !std::isfinite(pixel.y))
+            continue;
+        const double gx = layout.swap ? pixel.y : pixel.x;
+        const double gy = layout.swap ? pixel.x : pixel.y;
+        const long long columnA = std::llround((gx - x0) / width);
+        const long long rowA = std::llround((gy - y0) / height);
+        const double centreAx = x0 + double(columnA) * width;
+        const double centreAy = y0 + double(rowA) * height;
+        const long long columnB = std::llround((gx - x0 - width * 0.5) / width);
+        const long long rowB = std::llround((gy - y0 - height * 0.5) / height);
+        const double centreBx = x0 + (double(columnB) + 0.5) * width;
+        const double centreBy = y0 + (double(rowB) + 0.5) * height;
+        const double distanceA
+            = (gx - centreAx) * (gx - centreAx) + (gy - centreAy) * (gy - centreAy);
+        const double distanceB
+            = (gx - centreBx) * (gx - centreBx) + (gy - centreBy) * (gy - centreBy);
+        HexKey hex;
+        if (distanceA <= distanceB)
+            hex = HexKey { 0, columnA, rowA };
+        else
+            hex = HexKey { 1, columnB, rowB };
+        Accum& cell = accum[hex];
+        ++cell.count;
+        if (hasThird)
+        {
+            const double third = source.valueAt(1, i);
+            if (std::isfinite(third))
+            {
+                cell.sum += third;
+                ++cell.finiteValues;
+            }
+        }
+    }
+    const auto toPixel = [&layout](double gx, double gy)
+    {
+        return layout.swap ? QPointF(gy, gx) : QPointF(gx, gy);
+    };
+    grid->cells.reserve(accum.size());
+    for (const auto& [hex, cell] : accum)
+    {
+        const double centreX = x0 + (hex.lattice == 0 ? double(hex.column) : double(hex.column) + 0.5) * width;
+        const double centreY = y0 + (hex.lattice == 0 ? double(hex.row) : double(hex.row) + 0.5) * height;
+        const QCP::Data centreData = layout.frame.inverse(toPixel(centreX, centreY));
+        if (!std::isfinite(centreData.x) || !std::isfinite(centreData.y))
+            continue;
+        QCPHexbinCell bin;
+        bin.centre = QPointF(centreData.x, centreData.y);
+        bin.count = double(cell.count);
+        bin.value = hasThird
+            ? (cell.finiteValues > 0 ? cell.sum / double(cell.finiteValues)
+                                     : std::numeric_limits<double>::quiet_NaN())
+            : double(cell.count);
+        for (int corner = 0; corner < 6; ++corner)
+        {
+            const double angle = (30.0 + 60.0 * corner) * M_PI / 180.0;
+            const QCP::Data vertex = layout.frame.inverse(
+                toPixel(centreX + radius * std::cos(angle), centreY + radius * std::sin(angle)));
+            if (std::isfinite(vertex.x) && std::isfinite(vertex.y))
+                bin.polygon << QPointF(vertex.x, vertex.y);
+        }
+        if (bin.polygon.size() != 6)
+            continue;
+        if (std::isfinite(bin.value))
+        {
+            if (!grid->found)
+            {
+                grid->lower = grid->upper = bin.value;
+                grid->found = true;
+            }
+            else
+            {
+                grid->lower = std::min(grid->lower, bin.value);
+                grid->upper = std::max(grid->upper, bin.value);
+            }
+        }
+        grid->cells.push_back(std::move(bin));
+    }
+    std::stable_sort(grid->cells.begin(), grid->cells.end(),
+                     [](const QCPHexbinCell& a, const QCPHexbinCell& b)
+                     {
+                         if (a.centre.x() != b.centre.x())
+                             return a.centre.x() < b.centre.x();
+                         return a.centre.y() < b.centre.y();
+                     });
+    return grid;
+}
+
+void QCPHexbin::installTransform()
+{
+    const Layout layout = captureLayout();
+    mLastLayoutValid = layout.valid;
+    mPipeline.setTransform(TransformKind::ViewportIndependent,
+        [layout](const QCPDataSource& source, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPHexbinGrid> { return QCPHexbin::binHexagons(source, layout); });
+}
+
+void QCPHexbin::refreshBinning()
+{
+    installTransform();
+    if (mDataSource)
+        mPipeline.onDataChanged();
+}
+
+void QCPHexbin::followAxisScales()
+{
+    disconnect(mKeyScaleLink);
+    disconnect(mValueScaleLink);
+    if (keyAxisRaw())
+        mKeyScaleLink = connect(keyAxisRaw(), &QCPAxis::scaleChanged, this,
+                                &QCPHexbin::refreshBinning);
+    if (valueAxisRaw())
+        mValueScaleLink = connect(valueAxisRaw(), &QCPAxis::scaleChanged, this,
+                                  &QCPHexbin::refreshBinning);
+}
+
+void QCPHexbin::systemDidChange()
+{
+    followAxisScales();
+    if (mDataSource)
+        refreshBinning();
+    else
+        installTransform();
+}
+
+void QCPHexbin::didLeavePlot()
+{
+    disconnect(mKeyScaleLink);
+    disconnect(mValueScaleLink);
+}
+
+QCPRange QCPHexbin::colorDataBounds(bool& found) const
+{
+    found = false;
+    const auto* grid = mPipeline.result();
+    if (!grid)
+        return {};
+    double lower = std::numeric_limits<double>::infinity();
+    double upper = -std::numeric_limits<double>::infinity();
+    for (const QCPHexbinCell& cell : grid->cells)
+    {
+        if (cell.count < double(mMinimumCount) || !std::isfinite(cell.value))
+            continue;
+        lower = std::min(lower, cell.value);
+        upper = std::max(upper, cell.value);
+    }
+    found = lower <= upper;
+    return found ? QCPRange(lower, upper) : QCPRange();
+}
+
+void QCPHexbin::rescaleDataRange(bool recalc)
+{
+    if (!mPipeline.result() || mPipeline.isBusy())
+    {
+        mAutoRescale = true;
+        return;
+    }
+    mAutoRescale = false;
+    QCPColorMapped::rescaleDataRange(recalc);
+}
+
+void QCPHexbin::colorMappingChanged()
+{
+    mRenderer.setDataScale(dataScale());
+    mRenderer.setDataRange(dataRange());
+    mRenderer.setGradient(gradient());
+    update();
+}
+
+void QCPHexbin::invalidateBoundsCache() const
+{
+    for (auto& row : mBoundsCache)
+        for (auto& entry : row)
+            entry.valid = false;
+}
+
+bool QCPHexbin::cachedBounds(QCPRange& keys, QCPRange& values, bool keyPositiveOnly,
+                             bool valuePositiveOnly) const
+{
+    auto& entry = mBoundsCache[keyPositiveOnly ? 1 : 0][valuePositiveOnly ? 1 : 0];
+    if (!entry.valid)
+    {
+        entry.valid = true;
+        entry.found = false;
+        double keyLow = std::numeric_limits<double>::infinity();
+        double keyHigh = -std::numeric_limits<double>::infinity();
+        double valueLow = keyLow, valueHigh = keyHigh;
+        if (mDataSource)
+        {
+            for (qsizetype i = 0; i < mDataSource->size(); ++i)
+            {
+                const double key = mDataSource->keyAt(i);
+                const double value = mDataSource->valueAt(0, i);
+                if (!std::isfinite(key) || !std::isfinite(value))
+                    continue;
+                if ((keyPositiveOnly && key <= 0.0) || (valuePositiveOnly && value <= 0.0))
+                    continue;
+                keyLow = std::min(keyLow, key);
+                keyHigh = std::max(keyHigh, key);
+                valueLow = std::min(valueLow, value);
+                valueHigh = std::max(valueHigh, value);
+            }
+            entry.found = keyLow <= keyHigh;
+        }
+        entry.keys = entry.found ? QCPRange(keyLow, keyHigh) : QCPRange();
+        entry.values = entry.found ? QCPRange(valueLow, valueHigh) : QCPRange();
+    }
+    keys = entry.keys;
+    values = entry.values;
+    return entry.found;
+}
+
+QCPRange QCPHexbin::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
+{
+    foundRange = false;
+    if (!mDataSource || mDataSource->empty())
+        return {};
+    if (inSignDomain != QCP::sdNegative)
+    {
+        QCPRange keys, values;
+        foundRange = cachedBounds(keys, values, inSignDomain == QCP::sdPositive, false);
+        return foundRange ? keys : QCPRange();
+    }
+    double lower = std::numeric_limits<double>::infinity();
+    double upper = -std::numeric_limits<double>::infinity();
+    for (qsizetype i = 0; i < mDataSource->size(); ++i)
+    {
+        const double key = mDataSource->keyAt(i);
+        const double value = mDataSource->valueAt(0, i);
+        if (!std::isfinite(key) || !std::isfinite(value) || key >= 0.0)
+            continue;
+        lower = std::min(lower, key);
+        upper = std::max(upper, key);
+    }
+    foundRange = lower <= upper;
+    return foundRange ? QCPRange(lower, upper) : QCPRange();
+}
+
+QCPRange QCPHexbin::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
+                                  const QCPRange& inKeyRange) const
+{
+    foundRange = false;
+    if (!mDataSource || mDataSource->empty())
+        return {};
+    const bool restricted = inKeyRange != QCPRange();
+    if (inSignDomain != QCP::sdNegative && !restricted)
+    {
+        QCPRange keys, values;
+        foundRange = cachedBounds(keys, values, false, inSignDomain == QCP::sdPositive);
+        return foundRange ? values : QCPRange();
+    }
+    double lower = std::numeric_limits<double>::infinity();
+    double upper = -std::numeric_limits<double>::infinity();
+    for (qsizetype i = 0; i < mDataSource->size(); ++i)
+    {
+        const double key = mDataSource->keyAt(i);
+        const double value = mDataSource->valueAt(0, i);
+        if (!std::isfinite(key) || !std::isfinite(value))
+            continue;
+        if (restricted && (key < inKeyRange.lower || key > inKeyRange.upper))
+            continue;
+        if (inSignDomain == QCP::sdPositive && value <= 0.0)
+            continue;
+        if (inSignDomain == QCP::sdNegative && value >= 0.0)
+            continue;
+        lower = std::min(lower, value);
+        upper = std::max(upper, value);
+    }
+    foundRange = lower <= upper;
+    return foundRange ? QCPRange(lower, upper) : QCPRange();
+}
+
+bool QCPHexbin::canProduceContent() const
+{
+    return keyAxisRaw() && valueAxisRaw() && mDataSource
+        && (mPipeline.result() != nullptr || mPipeline.isBusy());
+}
+
+bool QCPHexbin::binForExport()
+{
+    if (mPipeline.result() && !mPipeline.isBusy())
+        return true;
+    if (!mPipeline.runSynchronously(ViewportParams {}))
+        return mPipeline.result() != nullptr;
+    mPipeline.supersedeEarlierJobs();
+    if (mAutoRescale)
+    {
+        mAutoRescale = false;
+        QCPColorMapped::rescaleDataRange(false);
+    }
+    if (!mDataAnnounced)
+    {
+        mDataAnnounced = true;
+        const uint64_t generation = mDataGeneration;
+        QMetaObject::invokeMethod(this, [this, generation] {
+            if (mDataAnnounced && mDataGeneration == generation)
+            {
+                const QCPEmissionScope scope;
+                emitDataCommitted();
+            }
+        }, Qt::QueuedConnection);
+    }
+    return true;
+}
+
+void QCPHexbin::draw(QCPDrawContext& context) const
+{
+    if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource)
+        return;
+    auto* self = const_cast<QCPHexbin*>(this);
+    if (!self->mLastLayoutValid)
+    {
+        const Layout layout = self->captureLayout();
+        if (layout.valid)
+        {
+            self->mLastLayoutValid = true;
+            self->refreshBinning();
+            if (!context.exporting())
+                return;
+        }
+        else
+            return;
+    }
+    if (context.exporting() && (!mPipeline.result() || mPipeline.isBusy())
+        && !self->binForExport())
+        return;
+    const QCPHexbinGrid* grid = mPipeline.result();
+    if (!grid)
+        return;
+    struct Drawn
+    {
+        QPolygonF polygon;
+        QRgb colour;
+        QColor fill;
+    };
+    std::vector<Drawn> drawn;
+    drawn.reserve(grid->cells.size());
+    QCPColorGradient gradient = this->gradient();
+    const QCPRange range = dataRange();
+    const QCPScale scale = dataScale();
+    for (const QCPHexbinCell& cell : grid->cells)
+    {
+        if (cell.count < double(mMinimumCount) || !std::isfinite(cell.value))
+            continue;
+        const QRgb colour = gradient.color(cell.value, range, scale);
+        const QColor fill = QColor::fromRgba(qUnpremultiply(colour));
+        if (fill.alpha() == 0)
+            continue;
+        drawn.push_back(Drawn { cell.polygon, colour, fill });
+    }
+    std::stable_sort(drawn.begin(), drawn.end(),
+                     [](const Drawn& a, const Drawn& b) { return a.colour < b.colour; });
+    const QPen pen(Qt::NoPen);
+    for (const Drawn& cell : drawn)
+        context.polygon(cell.polygon, pen, QBrush(cell.fill));
+}
+
+void QCPHexbin::drawLegendIcon(QCPDrawContext& icon) const
+{
+    icon.image(QCP::Data { 0, 0 }, QCP::Data { 1, 1 },
+               const_cast<QCPColormapRenderer&>(mRenderer).gradientImage(32, 18));
+}

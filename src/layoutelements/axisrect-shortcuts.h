@@ -35,6 +35,7 @@
 #include "../plottables/plottable-curve.h"
 #include "../plottables/plottable-events.h"
 #include "../plottables/plottable-financial.h"
+#include "../plottables/plottable-hexbin.h"
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
@@ -1119,6 +1120,48 @@ qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const K& keys, const S& samplesPer
     if (!options.name.isEmpty())
         plot->setName(options.name);
     plot->setData(keyValues, samplesPerKey);
+    return plot;
+}
+
+/*!
+  Hexagonal bins of \a x and \a y, coloured by count or by the mean of \a options.values, with
+  \a options.columns hexagon columns across the key range at the ranges of this call.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y>
+qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(const X& x, const Y& y)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return hexbin(x, y, QCPHexbinOptions { });
+}
+
+template <QCPNumberRange X, QCPNumbersOnly Y>
+qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(const X& x, const Y& y,
+                                               const QCPHexbinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size(), "hexbin needs one y per x", { });
+    QCP_CHECK_OR_RETURN(options.columns > 0, "a hexbin needs at least one column", { });
+    QCP_CHECK_OR_RETURN(options.minimumCount >= 0, "a hexbin minimum count cannot be negative", { });
+    if (options.values)
+        QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                            "each hexbin point needs one value", { });
+    const qcp::HandleFor<QCPHexbin> plot = add<QCPHexbin>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setColumns(options.columns);
+    plot->setMinimumCount(options.minimumCount);
+    if (options.gradient)
+        plot->setGradient(*options.gradient);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    if (options.values)
+        plot->setData(keys, values, *options.values);
+    else
+        plot->setData(keys, values);
+    plot->rescaleDataRange(true);
     return plot;
 }
 

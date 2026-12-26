@@ -78,7 +78,9 @@ struct QCPStackOptions;
 class QCPEvents;
 struct QCPEventsOptions;
 class QCPBubbles;
+class QCPHexbin;
 struct QCPBubbleOptions;
+struct QCPHexbinOptions;
 class QCPViolin;
 struct QCPViolinOptions;
 class QCPVectorField;
@@ -543,6 +545,14 @@ public:
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
     QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
                                             const QCPBubbleOptions& options);
+    // Hexagonal bins of scattered (x, y) samples, coloured by count or by the mean of
+    // options.values. Defined in axisrect-shortcuts.h; the options struct is in
+    // plottable-hexbin.h.
+    template <QCPNumberRange X, QCPNumbersOnly Y>
+    QCPHexbinOps<QCPHexbin, void> hexbin(const X& x, const Y& y);
+    template <QCPNumberRange X, QCPNumbersOnly Y>
+    QCPHexbinOps<QCPHexbin, void> hexbin(const X& x, const Y& y,
+                                         const QCPHexbinOptions& options);
     // Event ticks of one row of times per line: offsets and tick length are options. Defined in
     // axisrect-shortcuts.h.
     template <QCPColumns C>

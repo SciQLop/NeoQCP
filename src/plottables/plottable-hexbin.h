@@ -1,0 +1,258 @@
+/***************************************************************************
+**                                                                        **
+**  NeoQCP                                                                **
+**                                                                        **
+**  This program is free software: you can redistribute it and/or modify  **
+**  it under the terms of the GNU General Public License as published by  **
+**  the Free Software Foundation, either version 3 of the License, or     **
+**  (at your option) any later version.                                   **
+**                                                                        **
+****************************************************************************/
+
+#pragma once
+
+#include "../handle-fwd.h"
+#include "../axis/range.h"
+#include "../data-adapters.h"
+#include "../datasource/async-pipeline.h"
+#include "../datasource/keeper.h"
+#include "../datasource/soa-datasource.h"
+#include "../global.h"
+#include "../handle-ops.h"
+#include "../painting/colormap-renderer.h"
+#include "plottable-colormapped.h"
+#include "../datasource/datasource-ops.h"
+#include "../datasource/rows-feed.h"
+
+#include <QPolygonF>
+#include <QString>
+#include <memory>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+class QCPHexbin;
+
+/*!
+  How QCPAxisRect::hexbin() styles the bins it makes: the number of hexagon columns across the key
+  axis range, the smallest count a bin shows, an optional third column whose mean colours each bin,
+  the name and the axes.
+*/
+struct QCP_LIB_DECL QCPHexbinOptions
+{
+    int columns = 40;
+    int minimumCount = 1;
+    std::optional<std::vector<double>> values = std::nullopt;
+    std::optional<QCPColorGradient> gradient = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+//! One occupied hexagon of a QCPHexbin: its vertices in data coordinates, its centre and its value.
+struct QCP_LIB_DECL QCPHexbinCell
+{
+    QPolygonF polygon;
+    QPointF centre;
+    double value = 0;
+    double count = 0;
+};
+
+//! The result of one hexbin pass: the occupied cells and the value bounds of all of them.
+struct QCP_LIB_DECL QCPHexbinGrid
+{
+    std::vector<QCPHexbinCell> cells;
+    double lower = 0;
+    double upper = 0;
+    bool found = false;
+};
+
+using QCPHexbinPipeline = QCPAsyncPipeline<QCPDataSource, QCPHexbinGrid>;
+
+/*!
+  Hexagonal bins of scattered (key, value) samples, binned on a pipeline. Hexagons are regular on
+  screen for the axis ranges when the bins are made, then fixed in data coordinates; on a log axis
+  they are regular in the axis' own space. Colour is the count of a bin, or the mean of an optional
+  third column, through the rect's colour scale.
+*/
+class QCP_LIB_DECL QCPHexbin : public QCPColorMapped
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(QCPHexbin)
+    /// \cond INCLUDE_QPROPERTIES
+    Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged)
+    Q_PROPERTY(int minimumCount READ minimumCount WRITE setMinimumCount NOTIFY minimumCountChanged)
+    /// \endcond
+    friend class TestHexbin;
+
+public:
+    template <typename T>
+    using OpsFor = QCPHexbinOps<T>;
+
+    QCPHexbin();
+    ~QCPHexbin() override;
+    template <IndexableNumericRange KC, IndexableNumericRange VC>
+    QCPHexbin(KC&& keys, VC&& values) : QCPHexbin()
+    {
+        setData(std::forward<KC>(keys), std::forward<VC>(values));
+    }
+
+    [[nodiscard]] QCPRowsFeed<QCPHexbin> feed();
+    void setData(const QVector<double>& keys, const QVector<double>& values);
+    void setData(const QVector<double>& keys, const QVector<double>& values,
+                 const QVector<double>& third);
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const K& keys, const V& values)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values));
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly T>
+    void setData(const K& keys, const V& values, const T& third)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values),
+                qcp::detail::toContainer<QVector<double>>(third));
+    }
+
+    void setDataSource(std::unique_ptr<QCPDataSource> source);
+    void setDataSource(std::shared_ptr<QCPDataSource> source);
+    [[nodiscard]] QCPDataSourceOps<QCPHexbin, const QCPDataSource> dataSource() const;
+
+    [[nodiscard]] int columns() const { return mColumns; }
+    [[nodiscard]] int minimumCount() const { return mMinimumCount; }
+    void setColumns(int columns);
+    void setMinimumCount(int minimumCount);
+
+    [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
+    void rescaleDataRange(bool recalc = false) override;
+    [[nodiscard]] QCPHexbinPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] const QCPHexbinPipeline& pipeline() const { return mPipeline; }
+    [[nodiscard]] const void* dataSourceIdentity() const override { return mDataSource.get(); }
+    [[nodiscard]] bool resolvesForTheExport() const override { return true; }
+
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
+                                       QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange,
+                                         QCP::SignDomain inSignDomain = QCP::sdBoth,
+                                         const QCPRange& inKeyRange = QCPRange()) const override;
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
+    {
+        return stickyDataRange(side);
+    }
+
+signals:
+    void columnsChanged(int columns);
+    void minimumCountChanged(int minimumCount);
+    void histogramReady();
+
+public Q_SLOTS:
+    //! Captures the current axes ranges and scales and bins again.
+    void refreshBinning();
+
+protected:
+    void draw(QCPDrawContext& context) const override;
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+    void drawLegendIcon(QCPDrawContext& icon) const override;
+    void colorMappingChanged() override;
+    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    void retireParts() override;
+    void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
+    {
+        if (scheduler)
+            mPipeline.setScheduler(scheduler);
+        else
+            mPipeline.deferJobs();
+    }
+    [[nodiscard]] bool canProduceContent() const override;
+    void systemDidChange() override;
+    void didLeavePlot() override;
+
+private:
+    struct Layout
+    {
+        QCPTransform frame;
+        bool swap = false;
+        bool valid = false;
+        double x0 = 0;
+        double y0 = 0;
+        double width = 0;
+        double radius = 0;
+        double heightStep = 0;
+    };
+
+    [[nodiscard]] Layout captureLayout() const;
+    static std::shared_ptr<QCPHexbinGrid> binHexagons(const QCPDataSource& source,
+                                                      const Layout& layout);
+    void installTransform();
+    void followAxisScales();
+    [[nodiscard]] bool binForExport();
+
+    std::shared_ptr<QCPDataSource> mDataSource;
+    int mColumns = 40;
+    int mMinimumCount = 1;
+    QCPHexbinPipeline mPipeline;
+    uint64_t mDataGeneration = 0;
+    bool mDataAnnounced = false;
+    bool mLastLayoutValid = false;
+    bool mAutoRescale = false;
+    QCPColormapRenderer mRenderer;
+    QMetaObject::Connection mKeyScaleLink;
+    QMetaObject::Connection mValueScaleLink;
+
+    struct BoundsCache
+    {
+        bool valid = false;
+        bool found = false;
+        QCPRange keys;
+        QCPRange values;
+    };
+    mutable BoundsCache mBoundsCache[2][2];
+    void invalidateBoundsCache() const;
+    [[nodiscard]] bool cachedBounds(QCPRange& keys, QCPRange& values, bool keyPositiveOnly,
+                                    bool valuePositiveOnly) const;
+};
+
+using QCPHexbinFeed = QCPRowsFeed<QCPHexbin>;
+
+template <typename T, typename Self>
+class QCPHexbinOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPHexbinOps<T>>>
+{
+    using Base = QCPPlottableOps<T, qcp::OpsRet<Self, QCPHexbinOps<T>>>;
+
+public:
+    using Base::Base;
+    using typename Base::Ret;
+
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    Ret setData(const K& keys, const V& values)
+    {
+        return this->apply([&](T& p) { p.setData(keys, values); });
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly C>
+    Ret setData(const K& keys, const V& values, const C& third)
+    {
+        return this->apply([&](T& p) { p.setData(keys, values, third); });
+    }
+    Ret setColumns(int columns)
+    {
+        return this->apply([&](T& p) { p.setColumns(columns); });
+    }
+    Ret setMinimumCount(int minimumCount)
+    {
+        return this->apply([&](T& p) { p.setMinimumCount(minimumCount); });
+    }
+    Ret setGradient(const QCPColorGradient& gradient)
+    {
+        return this->apply([&](T& p) { p.setGradient(gradient); });
+    }
+    Ret setDataRange(const QCPRange& range)
+    {
+        return this->apply([&](T& p) { p.setDataRange(range); });
+    }
+    Ret setDataScale(const QCPScale& scale)
+    {
+        return this->apply([&](T& p) { p.setDataScale(scale); });
+    }
+};

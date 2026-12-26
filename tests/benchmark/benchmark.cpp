@@ -171,6 +171,7 @@ private slots:
     void QCPPlottables_Zoom200();
     void QCPEvents_Record1M();
     void QCPBubbles_Record1M();
+    void QCPHexbin_Bin1M();
     void QCPVectorField_Record1M();
     void QCPStreamlines_Record1M();
 
@@ -3422,6 +3423,28 @@ void Benchmark::QCPBubbles_Record1M()
     {
         bubbles->update();
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPHexbin_Bin1M()
+{
+    const int n = 1000000;
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * double(i % 1009) / 1009.0;
+        y[std::size_t(i)] = 10.0 * double(i % 997) / 997.0;
+    }
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    auto* hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 50 });
+    QVERIFY(hexbin);
+    QTRY_VERIFY_WITH_TIMEOUT(!hexbin->pipeline().isBusy(), 5000);
+    QBENCHMARK
+    {
+        const auto grid = hexbin->pipeline().makeFor(ViewportParams { });
+        QVERIFY(grid);
     }
 }
 

@@ -459,6 +459,38 @@ Try it online
 ```
 :::
 
+:::{grid-item-card} Hexagonal bins
+:img-top: images/gallery-hexbin.png
+:link: gallery-hexbin
+:link-type: ref
+:::
+
+(gallery-hexbin)=
+## Hexagonal bins
+
+Four clusters of scattered points binned into hexagons coloured by the mean of a third column.
+
+- `QCPAxisRect::hexbin()` bins scattered points on the pipeline into hexagons fixed in data coordinates ({doc}`plottables`).
+- `values` colours each bin by the mean third value; `minimumCount` hides bins with too few points.
+
+![Four clusters of coloured hexagons](images/gallery-hexbin.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_hexbin
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_hexbin]
+:end-before: // [/gallery_hexbin]
+:language: cpp
+:dedent:
+```
+:::
+
 (gallery-bubbles)=
 ## Bubbles
 

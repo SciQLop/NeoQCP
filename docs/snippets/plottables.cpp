@@ -364,6 +364,35 @@ DOC_SNIPPET(plottables_polar_colormap, 600, 420)
     // [/plottables_polar_colormap]
 }
 
+DOC_SNIPPET(plottables_hexbin, 600, 360)
+{
+    // [plottables_hexbin]
+    std::mt19937 rng(17);
+    std::normal_distribution<double> a(3.0, 0.8), b(6.0, 0.5), noise(0.0, 0.15);
+    std::vector<double> x(4000), y(4000);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        if (i % 2 == 0)
+        {
+            x[i] = a(rng);
+            y[i] = a(rng);
+        }
+        else
+        {
+            x[i] = b(rng);
+            y[i] = b(rng);
+        }
+        x[i] += noise(rng);
+        y[i] += noise(rng);
+    }
+    auto ax = customPlot->axisRect();
+    ax->hexbin(x, y, { .columns = 40, .minimumCount = 1,
+                       .gradient = QCPColorGradient::gpViridis });
+    ax->xAxis().setLabel("x").setRange(0, 10);
+    ax->yAxis().setLabel("y").setRange(0, 10);
+    // [/plottables_hexbin]
+}
+
 DOC_SNIPPET(plottables_violins, 600, 360)
 {
     // [plottables_violins]

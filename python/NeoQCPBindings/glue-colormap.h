@@ -286,4 +286,76 @@ inline QCPPolarColorMap* polarColorMapInPlace(QCPPolarArea& area, PyObject* angl
     return map.get();
 }
 
+// The source of a hexbin over x, y and an optional third column. Errors set and nullptr returned.
+inline std::shared_ptr<QCPDataSource> hexbinSource(PyObject* x, PyObject* y, PyObject* third)
+{
+    const auto keys = neoqcpColumn(x, "x");
+    if (!keys)
+        return nullptr;
+    const auto values = neoqcpColumn(y, "y");
+    if (!values)
+        return nullptr;
+    std::vector<double> xs = asDoubles(keys->numbers), ys = asDoubles(values->numbers);
+    if (xs.size() != ys.size()) {
+        PyErr_SetString(PyExc_ValueError, "x and y must have equal length");
+        return nullptr;
+    }
+    if (third && third != Py_None) {
+        const auto extras = neoqcpColumn(third, "values");
+        if (!extras)
+            return nullptr;
+        std::vector<double> zs = asDoubles(extras->numbers);
+        if (zs.size() != xs.size()) {
+            PyErr_SetString(PyExc_ValueError, "values must have the same length as x and y");
+            return nullptr;
+        }
+        return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+            std::move(xs), std::vector<std::vector<double>> { std::move(ys), std::move(zs) });
+    }
+    return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+        std::move(xs), std::move(ys));
+}
+
+inline bool setHexbinInPlace(QCPHexbin& hexbin, PyObject* x, PyObject* y, PyObject* third = nullptr)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(hexbin, false);
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return false;
+    hexbin.setDataSource(std::move(source));
+    return true;
+}
+
+inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* third,
+                                int columns, int minimumCount, const QString& name,
+                                QCPAxis* keyAxis, QCPAxis* valueAxis)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    if (columns <= 0) {
+        PyErr_SetString(PyExc_ValueError, "columns must be positive");
+        return nullptr;
+    }
+    if (minimumCount < 0) {
+        PyErr_SetString(PyExc_ValueError, "minimumCount must not be negative");
+        return nullptr;
+    }
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    QCPHexbinOptions options;
+    options.keyAxis = QCPHandle<QCPAxis>(keyAxis);
+    options.valueAxis = QCPHandle<QCPAxis>(valueAxis);
+    const auto plot = rect.add<QCPHexbin>(qcp::detail::keyAxisOf(rect, options),
+                                           qcp::detail::valueAxisOf(rect, options));
+    if (!plot)
+        return nullptr;
+    plot->setColumns(columns);
+    plot->setMinimumCount(minimumCount);
+    if (!name.isEmpty())
+        plot->setName(name);
+    plot->setDataSource(std::move(source));
+    plot->rescaleDataRange(true);
+    return plot.get();
+}
+
 #endif
