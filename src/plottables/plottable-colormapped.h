@@ -25,6 +25,10 @@ public:
     explicit QCPColorMapped(bool transparentNan = false,
                             QCP::Capabilities required = QCP::capRectangular
                                 | QCP::capStraightKey | QCP::capColourScale);
+    explicit QCPColorMapped(QCP::Capabilities required)
+            : QCPColorMapped(false, required)
+    {
+    }
     ~QCPColorMapped() override;
 
     // getters:
@@ -86,6 +90,9 @@ protected:
     //! Called after the gradient, range or data scale changed: repaint, or hand it to a renderer.
     virtual void colorMappingChanged() { update(); }
 
+    //! Sets the data range to \a bounds; bounds of one value come to the middle of the range.
+    void fitDataRange(const QCPRange& bounds);
+
     //! Takes the key axis rect's scale, if it has one, and hands its values to the renderer.
     //! Does nothing once setColorScale() was called. Called at the end of a subclass constructor,
     //! where colorMappingChanged() is the subclass's.
@@ -93,6 +100,10 @@ protected:
     //! Leaves the rect's scale when this plottable follows it; a scale the user picked stays.
     //! For a plottable that stops colouring: a plain line shows no colour bar.
     void leaveRectScale();
+    //! The rect's scale was joined, and filled in what the caller did not choose.
+    virtual void didJoinRectScale() { }
+    //! Tells the scale that showsColorScale() answers something else now.
+    void scaleUseChanged();
     //! Whether the scale attached is one setColorScale() picked, not the rect's.
     [[nodiscard]] bool hasUserColorScale() const;
 
@@ -128,6 +139,8 @@ private:
     friend class QCustomPlot;
     // Its bar shows while one of its users shows the scale.
     friend class QCPAxisRect;
+    friend class QCPPolarArea;
+    friend class QCPColorScaleHost;
     //! Whether this plottable maps anything through its scale now: a rect shows its own scale only
     //! while one of its users does. A curve whose values no longer match its data does not.
     [[nodiscard]] virtual bool showsColorScale() const { return true; }

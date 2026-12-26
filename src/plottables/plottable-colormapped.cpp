@@ -1,6 +1,7 @@
 #include "plottable-colormapped.h"
 #include <QPointer>
 #include <core.h>
+#include <layoutelements/area.h>
 #include <layoutelements/layoutelement-colorscale.h>
 #include <misuse.h>
 
@@ -94,6 +95,12 @@ void QCPColorMapped::leaveRectScale()
         attachColorScale(nullptr);
 }
 
+void QCPColorMapped::scaleUseChanged()
+{
+    if (mColorScale)
+        mColorScale->usersChanged();
+}
+
 bool QCPColorMapped::hasUserColorScale() const
 {
     return mScaleChoice == ScaleChoice::User && namedColorScale();
@@ -136,8 +143,15 @@ void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChose
 void QCPColorMapped::rescaleDataRange(bool)
 {
     bool found = false;
-    const QCPRange range = colorDataBounds(found);
-    if (found && QCPRange::validRange(range))
+    const QCPRange bounds = colorDataBounds(found);
+    if (found)
+        fitDataRange(bounds);
+}
+
+void QCPColorMapped::fitDataRange(const QCPRange& bounds)
+{
+    const QCPRange range = qcp::detail::showableDataRange(bounds, mDataRange, mDataScale);
+    if (QCPRange::validRange(range))
         setDataRange(range);
 }
 
@@ -185,8 +199,9 @@ void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
     QCPPlottable::doSetSystemRaw(system);
     if (!follows || !system || mSystem != system)
         return;
-    // The scale belonged to the rect it left: an area that is not an axis rect has none to give.
-    if (qobject_cast<QCPAxisRect*>(system->area()))
+    // The scale belonged to the area it left: an area with a colour scale gives its own.
+    QCPArea* const area = system ? system->area().get() : nullptr;
+    if (area && area->colorScaleHost()->allowed())
         followKeyAxisRectScale();
     else
         attachColorScale(nullptr);
@@ -206,16 +221,15 @@ void QCPColorMapped::followKeyAxisRectScale()
 {
     if (mScaleChoice != ScaleChoice::Rect)
         return;
-    // A cartesian frame hands out the key axis; a user system on an axis rect has no projection but
-    // still has that rect's colour scale to join. An area that is not an axis rect has none, and
-    // the caller's values then need an explicit scale.
-    QCPAxisRect* rect = keyAxisRaw() ? axisRectOf(keyAxisRaw()) : nullptr;
-    if (!rect && mSystem)
-        rect = qobject_cast<QCPAxisRect*>(mSystem->area());
-    if (!rect || rect->parentPlot() != mParentPlot)
+    // A cartesian frame hands out the key axis; a user system on an area still has that area's
+    // colour scale to join. An area that owns no scale leaves the caller to pick one.
+    QCPArea* area = keyAxisRaw() ? axisRectOf(keyAxisRaw()) : nullptr;
+    if (!area && mSystem)
+        area = mSystem->area().get();
+    if (!area || area->parentPlot().get() != mParentPlot)
         return;
-    const bool madeHere = !rect->mColorScale;
-    const auto scale = rect->colorScale();
+    const bool madeHere = !area->colorScaleHost()->raw();
+    const auto scale = area->ownedColorScale();
     QCPColorScale* const liveScale = scale.read(nullptr, nullptr).live();
     if (!liveScale)
         return;
@@ -237,5 +251,6 @@ void QCPColorMapped::followKeyAxisRectScale()
     attachColorScale(liveScale, true);
     if (!alive)
         return;
+    didJoinRectScale();
     colorMappingChanged();
 }

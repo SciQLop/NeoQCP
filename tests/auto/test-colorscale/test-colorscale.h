@@ -40,6 +40,7 @@ private slots:
     void aBarScaleChangeInstallsItsTickerOnce();
     // A constant map on a symlog data scale keeps its width in the scale's own space.
     void aConstantMapRescalesWithTheLinearRule();
+    void aConstantMapFitsItsOwnRange();
 
     // A scale that joins a layout brings its own rect and axes: they get the plot before the
     // scale's layer change reaches them, so nothing is reported.

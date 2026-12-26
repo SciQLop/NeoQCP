@@ -21,7 +21,7 @@ DOC_SNIPPET(export_png, 600, 360)
 
     QTemporaryDir dir;
     const QString file = dir.filePath("sinc.png");
-    if (!customPlot->savePng(file, QCPExportOptions { .size = QSize(600, 360), .scale = 2.0 })) // 1200 x 720 pixels
+    if (!customPlot->savePng(file, { .size = QSize(600, 360), .scale = 2.0 })) // 1200 x 720 pixels
         qWarning() << "could not write" << file;
     // [/export_png]
 }
@@ -49,7 +49,8 @@ DOC_SNIPPET(export_pdf, 600, 360)
 
     QTemporaryDir dir;
     const QString file = dir.filePath("spectrum.pdf");
-    if (!customPlot->savePdf(file, QCPExportOptions { .size = QSize(600, 360), .exportPen = QCP::epNoCosmetic, .pdfCreator = "my-app", .pdfTitle = "Power spectrum" }))
+    if (!customPlot->savePdf(file, { .size = QSize(600, 360), .exportPen = QCP::epNoCosmetic,
+                                     .pdfCreator = "my-app", .pdfTitle = "Power spectrum" }))
         qWarning() << "could not write" << file;
     // [/export_pdf]
 }
@@ -70,10 +71,11 @@ DOC_CODE(export_formats)
     customPlot->rescaleAxes();
 
     QTemporaryDir dir;
-    const bool ok = customPlot->saveJpg(dir.filePath("steps.jpg"), QCPExportOptions { .size = QSize(600, 360), .scale = 1.0, .quality = 90 })
-        && customPlot->saveBmp(dir.filePath("steps.bmp"), QCPExportOptions { .size = QSize(600, 360) })
-        && customPlot->saveRastered(dir.filePath("steps.ppm"), "PPM", QCPExportOptions { .size = QSize(600, 360), .scale = 1.0 })
-        && customPlot->savePng(dir.filePath("steps-300dpi.png"), QCPExportOptions { .size = QSize(600, 360), .scale = 1.0, .quality = -1, .resolution = 300 });
+    const bool ok = customPlot->saveJpg(dir.filePath("steps.jpg"), { .size = QSize(600, 360), .quality = 90 })
+        && customPlot->saveBmp(dir.filePath("steps.bmp"), { .size = QSize(600, 360) })
+        && customPlot->saveRastered(dir.filePath("steps.ppm"), "PPM", { .size = QSize(600, 360) })
+        && customPlot->savePng(dir.filePath("steps-300dpi.png"),
+                               { .size = QSize(600, 360), .resolution = 300 });
     if (!ok)
         qWarning() << "an image format is missing; see QImageWriter::supportedImageFormats()";
     // [/export_formats]
@@ -91,8 +93,9 @@ DOC_CODE(export_pixmap)
     customPlot->axisRect()->line(t, v);
     customPlot->rescaleAxes();
 
-    const QPixmap thumbnail = customPlot->toPixmap(QCPExportOptions { .size = QSize(300, 180) });    // 300 x 180 pixels
-    QPixmap sharp = customPlot->toPixmap(QCPExportOptions { .size = QSize(300, 180), .scale = 2.0 });         // same layout, 600 x 360 pixels
+    const QPixmap thumbnail = customPlot->toPixmap({ .size = QSize(300, 180) });   // 300 x 180 pixels
+    // the same layout on 600 x 360 pixels
+    QPixmap sharp = customPlot->toPixmap({ .size = QSize(300, 180), .scale = 2.0 });
     sharp.setDevicePixelRatio(2.0);                              // shows at 300 x 180 on HiDPI
     QTemporaryDir dir;
     if (!thumbnail.save(dir.filePath("thumbnail.png")))
@@ -136,7 +139,7 @@ DOC_CODE(export_transparent)
     const QString file = dir.filePath("transparent.png");
     // [export_transparent]
     customPlot->setBackground(Qt::NoBrush);
-    if (!customPlot->savePng(file, QCPExportOptions { .size = QSize(600, 360), .scale = 2.0 }))
+    if (!customPlot->savePng(file, { .size = QSize(600, 360), .scale = 2.0 }))
         qWarning() << "could not write" << file;
     // [/export_transparent]
 }

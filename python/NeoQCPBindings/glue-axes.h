@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include "glue-arguments.h"
 
 // Holds a Python object while a C++ value holds the holder. The last copy to go takes the GIL and drops the
 // reference. Once the interpreter is gone there is nothing left to drop, so the reference is leaked instead.
@@ -23,6 +24,24 @@ inline std::shared_ptr<PyObject> holdPython(PyObject* object)
         Shiboken::GilState gil;
         Py_DECREF(held);
     });
+}
+
+// A list of strings as a Python list.
+inline PyObject* stringsToPython(const QStringList& strings)
+{
+    PyObject* list = PyList_New(strings.size());
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < strings.size(); ++i) {
+        const QByteArray utf8 = strings.at(i).toUtf8();
+        PyObject* item = PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
+        if (!item) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        PyList_SetItem(list, i, item);
+    }
+    return list;
 }
 
 // The ticker a Python object names, shared with an axis. The axis's pointer holds the Python object, so the

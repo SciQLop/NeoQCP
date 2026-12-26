@@ -31,9 +31,17 @@
 #include "../global.h"
 #include "../handle-ops.h"
 #include "../layoutelements/area.h"
+#include "../plottables/plottable-bubbles.h"
+#include "../plottables/plottable-polarbars.h"
+#include "../plottables/plottable-polarcolormap.h"
+#include "../data-adapters.h"
+#include "../coords.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include <QPointer>
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <vector>
 
 class QCustomPlot;
 class QCPPlottable;
@@ -41,6 +49,7 @@ class QCPPolarAxisAngular;
 class QCPPolarAxisRadial;
 class QCPPolarGrid;
 class QCPPolarGraph;
+class QCPColorScale;
 class QCPItemText;
 class QCPItemAnnotation;
 class QCPItemLine;
@@ -63,6 +72,8 @@ class QCP_LIB_DECL QCPPolarArea : public QCPArea
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(double rangeZoomFactor READ rangeZoomFactor WRITE setRangeZoomFactor NOTIFY
                    rangeZoomFactorChanged)
+    Q_PROPERTY(QCP::PixelLength colorScaleGap READ colorScaleGap WRITE setColorScaleGap NOTIFY
+                   colorScaleGapChanged)
     /// \endcond
 
 public:
@@ -93,6 +104,173 @@ public:
 
     // Scans the plot's plottables: out of line, QCustomPlot is incomplete here.
     [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
+
+    //! Bubbles of \a sizes at the polar positions (\a x angle, \a y radius), with colours and
+    //! diameters from \a options when given.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
+                                            const QCPBubbleOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        const std::vector<double> keys = qcp::toDoubles(x);
+        const std::vector<double> values = qcp::toDoubles(y);
+        const std::vector<double> bubbleSizes = qcp::toDoubles(sizes);
+        QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == bubbleSizes.size(),
+                            "bubbles need one value and one size per key", { });
+        if (options.values)
+            QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                                "each bubble needs one colour value", { });
+        const qcp::HandleFor<QCPBubbles> plot = add<QCPBubbles>();
+        if (!plot)
+            return plot;
+        plot->setDiameters(options.diameters.first, options.diameters.second);
+        if (!options.name.isEmpty())
+            plot->setName(options.name);
+        if (options.values)
+        {
+            plot->setData(keys, values, bubbleSizes, *options.values);
+            plot->rescaleDataRange();
+        }
+        else
+            plot->setData(keys, values, bubbleSizes);
+        return plot;
+    }
+
+    //! Polar bars at (\a angles, \a radii), each \a options.width angular units wide from its
+    //! \a options.base radius.
+    template <QCPNumberRange A, QCPNumbersOnly R>
+    QCPPolarBarsOps<QCPPolarBars, void> bar(const A& angles, const R& radii,
+                                            const QCPPolarBarOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        const std::vector<double> angleValues = qcp::toDoubles(angles);
+        const std::vector<double> radiusValues = qcp::toDoubles(radii);
+        QCP_CHECK_OR_RETURN(angleValues.size() == radiusValues.size(),
+                            "bars need one radius per angle", { });
+        QCP_CHECK_OR_RETURN(std::isfinite(options.width) && options.width >= 0.0,
+                            "a bar width is finite and not negative", { });
+        QCP_CHECK_OR_RETURN(std::isfinite(options.base), "a bar base must be finite", { });
+        const std::vector<double> widths(angleValues.size(), options.width);
+        const std::vector<double> bases(angleValues.size(), options.base);
+        const qcp::HandleFor<QCPPolarBars> plot = add<QCPPolarBars>();
+        if (!plot)
+            return plot;
+        if (!options.name.isEmpty())
+            plot->setName(options.name);
+        if (options.pen)
+            plot->setPen(*options.pen);
+        if (options.brush)
+            plot->setBrush(*options.brush);
+        plot->setData(angleValues, radiusValues, widths, bases);
+        return plot;
+    }
+
+    //! A colour map over the grid (\a angles, \a radii, \a z): one z value per angle and radius,
+    //! flattened angle by angle.
+    template <QCPNumberRange A, QCPNumberRange R, QCPNumberRange Z>
+    QCPPolarColorMapOps<QCPPolarColorMap, void> colorMap(const A& angles, const R& radii, const Z& z,
+                                                         const QCPPolarColorMapOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        std::vector<double> keys = qcp::toDoubles(angles);
+        std::vector<double> values = qcp::toDoubles(radii);
+        std::vector<double> numbers = qcp::toDoubles(z);
+        QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
+                            "angles and radii need at least one value each: a colour map is a grid",
+                            { });
+        QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
+                            "z needs one value per grid point: angles.size() * radii.size() values",
+                            { });
+        QCP_CHECK_OR_RETURN(std::ranges::all_of(keys, [](double v) { return std::isfinite(v); })
+                                && std::ranges::all_of(values, [](double v) {
+                                       return std::isfinite(v);
+                                   }),
+                            "angles and radii must be finite", { });
+        if (!std::ranges::is_sorted(keys) || !std::ranges::is_sorted(values))
+        {
+            const qsizetype nx = qsizetype(keys.size());
+            const qsizetype ny = qsizetype(values.size());
+            std::vector<qsizetype> angleOrder(static_cast<std::size_t>(nx));
+            std::vector<qsizetype> radiusOrder(static_cast<std::size_t>(ny));
+            for (qsizetype i = 0; i < nx; ++i)
+                angleOrder[std::size_t(i)] = i;
+            for (qsizetype j = 0; j < ny; ++j)
+                radiusOrder[std::size_t(j)] = j;
+            std::ranges::stable_sort(angleOrder, [&](qsizetype a, qsizetype b) {
+                return keys[std::size_t(a)] < keys[std::size_t(b)];
+            });
+            std::ranges::stable_sort(radiusOrder, [&](qsizetype a, qsizetype b) {
+                return values[std::size_t(a)] < values[std::size_t(b)];
+            });
+            std::vector<double> sortedKeys, sortedValues, sortedNumbers;
+            sortedKeys.reserve(keys.size());
+            sortedValues.reserve(values.size());
+            sortedNumbers.reserve(numbers.size());
+            for (const qsizetype i : angleOrder)
+                sortedKeys.push_back(keys[std::size_t(i)]);
+            for (const qsizetype j : radiusOrder)
+                sortedValues.push_back(values[std::size_t(j)]);
+            for (const qsizetype i : angleOrder)
+                for (const qsizetype j : radiusOrder)
+                    sortedNumbers.push_back(numbers[std::size_t(i * ny + j)]);
+            keys = std::move(sortedKeys);
+            values = std::move(sortedValues);
+            numbers = std::move(sortedNumbers);
+        }
+        const qcp::HandleFor<QCPPolarColorMap> map
+            = add<QCPPolarColorMap>(std::move(keys), std::move(values), std::move(numbers));
+        if (!map)
+            return map;
+        if (!options.colorBar)
+            map->setColorScale(nullptr);
+        map->setGradient(options.gradient);
+        map->setDataScale(options.dataScale);
+        map->setName(options.name);
+        if (options.dataRange)
+            map->setDataRange(*options.dataRange);
+        else
+            map->rescaleDataRange(true);
+        return map;
+    }
+
+    //! The columns form: one column of \a z per angle, each with one value per radius.
+    template <QCPNumberRange A, QCPNumberRange R, QCPColumns Z>
+    QCPPolarColorMapOps<QCPPolarColorMap, void> colorMap(const A& angles, const R& radii, const Z& z,
+                                                         const QCPPolarColorMapOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        std::vector<double> keys = qcp::toDoubles(angles);
+        std::vector<double> values = qcp::toDoubles(radii);
+        std::vector<double> flat;
+        std::size_t rows = 0;
+        bool first = true;
+        for (const auto& column : qcp::columns(z))
+        {
+            const std::vector<double> numbers = qcp::toDoubles(column);
+            QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
+                                "the columns of z are ragged: every one needs the same number of "
+                                "values",
+                                { });
+            rows = first ? numbers.size() : rows;
+            first = false;
+            QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
+                                "each column of z needs one value per radius",
+                                { });
+            flat.insert(flat.end(), numbers.begin(), numbers.end());
+        }
+        QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
+                            "the columns of z are one per angle", { });
+        return colorMap(keys, values, flat, options);
+    }
+
+    //! The colour scale this area owns and places in its margin, made on first call. It is visible
+    //! exactly while a plottable colours through it.
+    [[nodiscard]] QCPColorScaleOps<QCPColorScale> colorScale();
+
+    //! The space between the disc and the colour bar this area places, 8 pixels in a new area.
+    [[nodiscard]] QCP::PixelLength colorScaleGap() const;
+
+    void setColorScaleGap(QCP::PixelLength gap);
 
     // non-property methods:
     //! A text item at \a at, in the area's polar system (a QCP::Data is an angle and a radius),
@@ -155,6 +333,7 @@ public:
 
 signals:
     void rangeZoomFactorChanged(double rangeZoomFactor);
+    void colorScaleGapChanged(QCP::PixelLength gap);
     //! Announces that \a axis has left this area: the contract is QCustomPlot::plottableRemoved's,
     //! with this area as the sender. A polar area announces its own signal rather than reusing
     //! QCPAxisRect::axisRemoved, so that a slot written for a rect's axis keeps its exact type.
@@ -183,6 +362,7 @@ protected:
 
     // The angular axis and one of the radials; any other pair is refused as misuse.
     [[nodiscard]] QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
+    [[nodiscard]] int calculateAutoMargin(QCP::MarginSide side) override;
 
 protected:
     //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.
@@ -224,6 +404,8 @@ private:
     void restoreGestureAntialiasing();
 
     friend class QCustomPlot;
+    friend class QCPColorScale;
+    friend class QCPColorMapped;
     friend class QCPPolarAxisAngular;
     friend class QCPPolarAxisRadial;
     friend class QCPPolarGrid;

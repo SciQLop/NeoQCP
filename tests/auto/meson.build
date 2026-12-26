@@ -101,6 +101,17 @@ test_srcs = [
     'test-zoom-indicator/test-zoom-indicator.cpp',
     'test-axis-tag/test-axis-tag.cpp',
     'test-shortcuts-mpl/test-shortcuts-mpl.cpp',
+    'test-categories/test-categories.cpp',
+    'test-stacked-areas/test-stacked-areas.cpp',
+    'test-events/test-events.cpp',
+    'test-bubbles/test-bubbles.cpp',
+    'test-polar-bars/test-polar-bars.cpp',
+    'test-polar-colormap/test-polar-colormap.cpp',
+    'test-hexbin/test-hexbin.cpp',
+    'test-contour-labels/test-contour-labels.cpp',
+    'test-violin/test-violin.cpp',
+    'test-vector-field/test-vector-field.cpp',
+    'test-streamlines/test-streamlines.cpp',
 ]
 
 test_headers = [
@@ -196,6 +207,17 @@ test_headers = [
     'test-zoom-indicator/test-zoom-indicator.h',
     'test-axis-tag/test-axis-tag.h',
     'test-shortcuts-mpl/test-shortcuts-mpl.h',
+    'test-categories/test-categories.h',
+    'test-stacked-areas/test-stacked-areas.h',
+    'test-events/test-events.h',
+    'test-bubbles/test-bubbles.h',
+    'test-polar-bars/test-polar-bars.h',
+    'test-polar-colormap/test-polar-colormap.h',
+    'test-hexbin/test-hexbin.h',
+    'test-contour-labels/test-contour-labels.h',
+    'test-violin/test-violin.h',
+    'test-vector-field/test-vector-field.h',
+    'test-streamlines/test-streamlines.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)
 

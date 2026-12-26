@@ -75,7 +75,7 @@ DOC_SNIPPET(items_annotation, 600, 360)
         QCP::Data { 0.0, 1.0 },  // the target: the peak's tip
         QCP::Data { 1.2, 0.5 },  // the text: where the label sits
         QStringLiteral("the only peak"),
-        { .connector = QCPConnector::elbow(QCP::Degrees { -90 },QCP::Degrees { 180 }, 5_px), .pen = QPen(Qt::gray),
+        { .connector = QCPConnector::elbow(-90_deg, 180_deg, 5_px), .pen = QPen(Qt::gray),
           .head = QCPLineEnding::esSpikeArrow, .shrink = 3_px,
           .textStyle = { .brush = Qt::white, .padding = QMarginsF(6, 3, 6, 3) } });
     // [/items_annotation]
@@ -84,6 +84,7 @@ DOC_SNIPPET(items_annotation, 600, 360)
 DOC_SNIPPET(items_tracer_bracket, 600, 360)
 {
     // [items_tracer_bracket]
+    using namespace QCP::Literals;
     QVector<double> x(800), y(800);
     for (int i = 0; i < 800; ++i)
     {
@@ -96,7 +97,7 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     ax->yAxis().setRange(-1.3, 1.9);
 
     auto tracer = ax->tracer(graph, 12.5, { .style = QCPItemTracer::tsCircle,
-                                            .size = QCP::PixelLength { 8 },
+                                            .size = 8_px,
                                             .pen = QPen(QColor(214, 39, 40), 2),
                                             .brush = Qt::white })
                       .setInterpolating(true);
@@ -108,7 +109,7 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     auto bracket = customPlot->add<QCPItemBracket>();
     bracket->left->set(QCP::Data { 5, 1.2 });
     bracket->right->set(QCP::Data { 15, 1.2 });
-    bracket->setLength(QCP::PixelLength { 12 });
+    bracket->setLength(12_px);
     auto bracketLabel = customPlot->add<QCPItemText>();
     bracketLabel->position->set(bracket->center + QCP::PixelOffset { 0, -6 });
     bracketLabel->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
@@ -119,11 +120,12 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
 DOC_CODE(items_tracer_curve)
 {
     // [items_tracer_curve]
+    using namespace QCP::Literals;
     auto ax = customPlot->axisRect();
     const QCPHandle<QCPCurve> curve = ax->curve(std::vector<double> { 0, 1, 2 },
                                                 std::vector<double> { 0, 1, 0 },
                                                 std::vector<double> { 0, 1, 0 });
-    auto tracer = ax->tracer(curve, 1.5, { .style = QCPItemTracer::tsCircle, .size = QCP::PixelLength { 8 } });
+    auto tracer = ax->tracer(curve, 1.5, { .style = QCPItemTracer::tsCircle, .size = 8_px });
     tracer->setInterpolating(true);
     tracer->updatePosition();
     // [/items_tracer_curve]
@@ -132,6 +134,7 @@ DOC_CODE(items_tracer_curve)
 DOC_SNIPPET(items_shapes, 600, 360)
 {
     // [items_shapes]
+    using namespace QCP::Literals;
     QVector<double> x(60), y(60);
     for (int i = 0; i < 60; ++i)
     {
@@ -140,7 +143,7 @@ DOC_SNIPPET(items_shapes, 600, 360)
     }
     y[45] += 4; // an outlier at x = 7.5
     auto ax = customPlot->axisRect();
-    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) })
+    ax->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px) })
         .setLineStyle(QCPGraph::lsNone);
     ax->xAxis().setRange(-0.5, 10.5);
     ax->yAxis().setRange(-1, 11);
@@ -163,6 +166,7 @@ DOC_SNIPPET(items_shapes, 600, 360)
 DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
 {
     // [items_rich_text_pixmap]
+    using namespace QCP::Literals;
     QVector<double> x(200), y(200);
     for (int i = 0; i < 200; ++i)
     {
@@ -182,7 +186,7 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
     summary->setPadding(QMargins(8, 6, 8, 6));
     summary->setPen(QPen(Qt::gray));
     summary->setBrush(QColor(255, 255, 255, 230));
-    summary->setCornerRadius(QCP::PixelLength { 4 });
+    summary->setCornerRadius(4_px);
 
     QImage image(48, 48, QImage::Format_ARGB32);
     for (int px = 0; px < 48; ++px)

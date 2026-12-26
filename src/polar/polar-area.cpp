@@ -29,11 +29,14 @@
 #include "polargrid.h"
 #include "radialaxis.h"
 #include <QPainterPath>
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "../coordinate-system-polar.h"
 #include "../core.h"
 #include "../items/item.h"
+#include "../layoutelements/layoutelement-colorscale.h"
 #include "../items/item-tracer.h"
 #include "../layoutelements/axisrect-shortcuts.h"
 #include "../misuse.h"
@@ -76,6 +79,13 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 
     addRadialAxis();
     mGrid->setRadialAxis(radialAxis());
+    colorScaleHost()->setLayerProvider(
+        [this]
+        {
+            QCPLayer* layer = mParentPlot ? mParentPlot->layer(QLatin1String("axes")).get()
+                                          : nullptr;
+            return layer ? layer : layerRaw();
+        });
 }
 
 QCPPolarArea::~QCPPolarArea()
@@ -87,6 +97,8 @@ QCPPolarArea::~QCPPolarArea()
     restoreGestureAntialiasing();
     // Elements leave the inset layout by emitting, so it goes while the plot still delivers.
     destroyInsetLayout();
+
+    colorScaleHost()->destroy();
 
     delete mGrid; // delete grid here instead of via parent ~QObject for better defined deletion
                   // order
@@ -167,6 +179,33 @@ QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> QCPPolarArea::radialAxes() cons
 QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 {
     return QCPPolarGridOps<QCPPolarGrid>(mGrid);
+}
+
+QCPColorScaleOps<QCPColorScale> QCPPolarArea::colorScale()
+{
+    return ownedColorScale();
+}
+
+QCP::PixelLength QCPPolarArea::colorScaleGap() const
+{
+    return colorScaleHost()->gap();
+}
+
+void QCPPolarArea::setColorScaleGap(QCP::PixelLength gap)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(gap.px) && gap.px >= 0.0,
+                        "a colour scale gap is zero or more");
+    if (gap.px == colorScaleHost()->gap().px)
+        return;
+    colorScaleHost()->setGap(gap);
+    markLayoutAppearanceDirty();
+    qcpEmit(this, mParentPlot, &QCPPolarArea::colorScaleGapChanged, this->colorScaleGap());
+}
+
+int QCPPolarArea::calculateAutoMargin(QCP::MarginSide side)
+{
+    // The base function returns the margin in place too: the bar's room would add up on each layout.
+    return colorScaleHost()->margin(side, QCP::getMarginValue(minimumMargins(), side));
 }
 
 /*!
@@ -417,6 +456,7 @@ void QCPPolarArea::leaveThePlot()
 {
     // A drag that ends because the area leaves gives the plot its antialiasing back.
     restoreGestureAntialiasing();
+    colorScaleHost()->leavePlot();
     for (QCPLayerable* part : ownedLayerables())
         if (part)
         {
@@ -444,11 +484,14 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
             if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
                 part->setLayer(current);
     }
+    colorScaleHost()->joinPlot(parentPlot);
 }
 
 /* inherits documentation from base class */
 void QCPPolarArea::updateLayout(UpdatePhase phase)
 {
+    colorScaleHost()->beginLayout(phase);
+
     QCPArea::updateLayout(phase);
 
     switch (phase)
@@ -474,6 +517,8 @@ void QCPPolarArea::updateLayout(UpdatePhase phase)
         default:
             break;
     }
+
+    colorScaleHost()->endLayout(phase);
 }
 
 /* inherits documentation from base class */

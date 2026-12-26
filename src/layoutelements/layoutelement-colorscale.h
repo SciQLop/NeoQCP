@@ -33,12 +33,23 @@
 #include "../handle-fwd.h"
 #include "../layout.h"
 #include "../layoutelements/layoutelement-axisrect.h"
+#include <functional>
 
 class QCPPainter;
 class QCustomPlot;
+class QCPArea;
 class QCPColorMap;
 class QCPColorScale;
 class QCPColorMapped;
+class QCPLayer;
+
+namespace qcp::detail
+{
+//! The data range that shows data between \a bounds: \a bounds, or for data of one value a range as wide
+//! as \a current with the value in its middle.
+[[nodiscard]] QCPRange showableDataRange(const QCPRange& bounds, const QCPRange& current,
+                                         const QCPScale& scale);
+}
 
 class QCPColorScaleAxisRectPrivate : public QCPAxisRect
 {
@@ -53,9 +64,6 @@ protected:
     QImage mGradientImage;
     bool mGradientImageInvalidated;
 
-    // The scale inside a scale must not make a scale of its own.
-    bool mayOwnColorScale() const override { return false; }
-
     // re-using some methods of QCPAxisRect to make them available to friend class QCPColorScale
     using QCPAxisRect::calculateAutoMargin;
     using QCPAxisRect::mouseMoveEvent;
@@ -67,6 +75,44 @@ protected:
     Q_SLOT void axisSelectionChanged();
     Q_SLOT void axisSelectableChanged();
     friend class QCPColorScale;
+};
+
+/*!
+  The colour scale an area owns and places in its margin: creation, the room it needs, its
+  placement, its users' visibility and its leaving and joining the plot, all in one place shared
+  by QCPAxisRect and QCPPolarArea.
+*/
+class QCP_LIB_DECL QCPColorScaleHost
+{
+public:
+    explicit QCPColorScaleHost(QCPArea& owner);
+
+    //! Whether the area places a scale: it named the layer the scale goes on.
+    [[nodiscard]] bool allowed() const { return bool(mLayerProvider); }
+    void setLayerProvider(std::function<QCPLayer*()> provider)
+    {
+        mLayerProvider = std::move(provider);
+    }
+
+    [[nodiscard]] QCPColorScale* ensure();
+    [[nodiscard]] QCPColorScale* used() const;
+    [[nodiscard]] QCPColorScale* raw() const { return mScale.data(); }
+    [[nodiscard]] int extent() const;
+    void place(int topInset = 0);
+    [[nodiscard]] int margin(QCP::MarginSide side, int base) const;
+    [[nodiscard]] QCP::PixelLength gap() const { return mGap; }
+    void setGap(QCP::PixelLength gap) { mGap = gap; }
+    void destroy();
+    void leavePlot();
+    void joinPlot(QCustomPlot* parentPlot);
+    void beginLayout(QCPLayoutElement::UpdatePhase phase);
+    void endLayout(QCPLayoutElement::UpdatePhase phase, int topInset = 0);
+
+private:
+    QCPArea* mOwner = nullptr;
+    QPointer<QCPColorScale> mScale;
+    QCP::PixelLength mGap { 8.0 };
+    std::function<QCPLayer*()> mLayerProvider;
 };
 
 class QCP_LIB_DECL QCPColorScale : public QCPLayoutElement
@@ -154,8 +200,8 @@ protected:
     QPointer<QCPColorScaleAxisRectPrivate> mAxisRect;
     QCPHandle<QCPAxis> mColorAxis;
     QList<QCPColorMapped*> mUsers;
-    // The rect that owns and places this scale, null for a scale the user put in a layout.
-    QPointer<QCPAxisRect> mOwnerRect;
+    // The area that owns and places this scale, null for a scale the user put in a layout.
+    QPointer<QCPLayoutElement> mOwnerRect;
 
     // reimplemented virtual methods:
     virtual void initializeOwnedParts(QCustomPlot* parentPlot) override;
@@ -175,7 +221,9 @@ private:
     void usersChanged();
 
     friend class QCPAxisRect;
+    friend class QCPPolarArea;
     friend class QCPColorScaleAxisRectPrivate;
+    friend class QCPColorScaleHost;
     friend class QCPColorMapped;
 };
 

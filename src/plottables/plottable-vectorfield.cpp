@@ -1,0 +1,441 @@
+#include "plottable-vectorfield.h"
+
+#include "../axis/axis.h"
+#include "../core.h"
+#include "../misuse.h"
+#include "../painting/draw-context.h"
+#include "../selection.h"
+#include "../signal-delivery.h"
+#include "../teardown.h"
+#include "plottable-draw-utils.h"
+
+#include <QBrush>
+#include <QHashFunctions>
+#include <QPainter>
+#include <QPen>
+#include <QPolygonF>
+#include <algorithm>
+#include <cmath>
+#include <span>
+
+QCPVectorFieldData::QCPVectorFieldData() : key(0), value(0), u(0), v(0) { }
+
+QCPVectorFieldData::QCPVectorFieldData(double key, double value, double u, double v)
+        : key(key), value(value), u(u), v(v)
+{
+}
+
+QCPVectorField::QCPVectorField()
+        : QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>()
+{
+}
+
+QCPVectorField::~QCPVectorField()
+{
+    beginTeardown(this);
+    closeFeed();
+}
+
+QCPRowsFeed<QCPVectorField> QCPVectorField::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return { feedChannel(), this };
+}
+
+void QCPVectorField::setData(const QVector<double>& keys, const QVector<double>& values,
+                             const QVector<double>& u, const QVector<double>& v,
+                             bool alreadySorted)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, u, v),
+                        "keys, values, u and v have different sizes");
+    setColumns(keys, { values, u, v }, alreadySorted);
+}
+
+void QCPVectorField::addData(const QVector<double>& keys, const QVector<double>& values,
+                             const QVector<double>& u, const QVector<double>& v,
+                             bool alreadySorted)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, u, v),
+                        "keys, values, u and v have different sizes");
+    addColumns(keys, { values, u, v }, alreadySorted);
+}
+
+void QCPVectorField::addData(double key, double value, double u, double v)
+{
+    addRow(QCPVectorFieldData(key, value, u, v));
+}
+
+void QCPVectorField::setUnitsPerPixel(std::optional<double> unitsPerPixel)
+{
+    const QCPEmissionScope scope;
+    QCP_CHECK_OR_RETURN(!unitsPerPixel
+                            || (std::isfinite(*unitsPerPixel) && *unitsPerPixel > 0.0),
+                        "unitsPerPixel must be finite and positive");
+    if (mUnitsPerPixel == unitsPerPixel)
+        return;
+    mUnitsPerPixel = unitsPerPixel;
+    update();
+    markLegendRows();
+    qcpEmit(this, mParentPlot, &QCPVectorField::unitsPerPixelChanged, mUnitsPerPixel);
+}
+
+void QCPVectorField::setPivot(Pivot pivot)
+{
+    const QCPEmissionScope scope;
+    if (mPivot == pivot)
+        return;
+    mPivot = pivot;
+    update();
+    qcpEmit(this, mParentPlot, &QCPVectorField::pivotChanged, mPivot);
+}
+
+void QCPVectorField::setColorByLength(bool enabled)
+{
+    const QCPEmissionScope scope;
+    if (mColorByLength == enabled)
+        return;
+    mColorByLength = enabled;
+    if (enabled)
+    {
+        followKeyAxisRectScale();
+        rescaleDataRange();
+    }
+    else
+        leaveRectScale();
+    update();
+    qcpEmit(this, mParentPlot, &QCPVectorField::colorByLengthChanged, mColorByLength);
+}
+
+void QCPVectorField::setKeyArrow(double length, const QString& text)
+{
+    const QCPEmissionScope scope;
+    QCP_CHECK_OR_RETURN(std::isfinite(length) && length >= 0.0,
+                        "the key arrow length must be finite and not negative");
+    if (mKeyArrowLength == length && mKeyArrowText == text)
+        return;
+    mKeyArrowLength = length;
+    mKeyArrowText = text;
+    update();
+    markLegendRows();
+    qcpEmit(this, mParentPlot, &QCPVectorField::keyArrowChanged);
+}
+
+void QCPVectorField::rowsChanged()
+{
+    mPlaced.reset();
+    followKeyArrowScale();
+    if (mColorByLength)
+        rescaleDataRange();
+}
+
+void QCPVectorField::systemDidChange()
+{
+    dropAxisLinks();
+    const auto follow = [this](const QCPAxis* axis)
+    {
+        if (!axis)
+            return;
+        mAxisLinks << connect(axis, &QCPAxis::rangeChanged, this,
+                              &QCPVectorField::followKeyArrowScale)
+                   << connect(axis, &QCPAxis::scaleChanged, this,
+                              &QCPVectorField::followKeyArrowScale);
+    };
+    follow(keyAxisRaw());
+    follow(valueAxisRaw());
+    followKeyArrowScale();
+}
+
+void QCPVectorField::didLeavePlot()
+{
+    dropAxisLinks();
+}
+
+void QCPVectorField::dropAxisLinks()
+{
+    for (const QMetaObject::Connection& link : std::exchange(mAxisLinks, { }))
+        disconnect(link);
+}
+
+// The key arrow in the legend is as long as an arrow of the plot: an automatic scale follows the axes.
+void QCPVectorField::followKeyArrowScale()
+{
+    if (!mUnitsPerPixel && mKeyArrowLength > 0.0 && arrowScale() != mKeyArrowScale)
+        markLegendRows();
+}
+
+namespace
+{
+QCP::SignDomain shownSigns(const QCPAxis* axis)
+{
+    if (!axis || !axis->scale().isLog())
+        return QCP::sdBoth;
+    return axis->range().upper < 0 ? QCP::sdNegative : QCP::sdPositive;
+}
+
+bool hasSign(double value, QCP::SignDomain signs)
+{
+    return signs == QCP::sdBoth || (signs == QCP::sdNegative ? value < 0 : value > 0);
+}
+
+double pixelsBetween(const QCPAxis* axis, double lower, double upper)
+{
+    return axis ? std::abs(axis->coordToPixel(upper) - axis->coordToPixel(lower)) : 0.0;
+}
+} // namespace
+
+const QCPVectorField::PlacedRows& QCPVectorField::placedRows() const
+{
+    const QCP::SignDomain keySigns = shownSigns(keyAxisRaw());
+    const QCP::SignDomain valueSigns = shownSigns(valueAxisRaw());
+    if (mPlaced && mPlaced->keySigns == keySigns && mPlaced->valueSigns == valueSigns)
+        return *mPlaced;
+    PlacedRows placed { .keySigns = keySigns, .valueSigns = valueSigns };
+    const Rows rows = currentRows();
+    for (const QCPVectorFieldData& row : rows)
+    {
+        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
+            || !std::isfinite(row.v) || !hasSign(row.key, keySigns) || !hasSign(row.value, valueSigns))
+            continue;
+        const bool first = placed.count == 0;
+        placed.keyMin = first ? row.key : std::min(placed.keyMin, row.key);
+        placed.keyMax = first ? row.key : std::max(placed.keyMax, row.key);
+        placed.valueMin = first ? row.value : std::min(placed.valueMin, row.value);
+        placed.valueMax = first ? row.value : std::max(placed.valueMax, row.value);
+        placed.maxMagnitude = std::max(placed.maxMagnitude, std::hypot(row.u, row.v));
+        ++placed.count;
+    }
+    return mPlaced.emplace(placed);
+}
+
+double QCPVectorField::arrowScale() const
+{
+    if (mUnitsPerPixel)
+        return 1.0 / *mUnitsPerPixel;
+    const PlacedRows& placed = placedRows();
+    if (placed.maxMagnitude <= 0.0)
+        return 0.0;
+    const double width = pixelsBetween(keyAxisRaw(), placed.keyMin, placed.keyMax);
+    const double height = pixelsBetween(valueAxisRaw(), placed.valueMin, placed.valueMax);
+    const double area = width * height;
+    const double meanDistance
+        = area > 0.0 ? std::sqrt(area / double(placed.count)) : std::max(width, height);
+    return meanDistance / placed.maxMagnitude;
+}
+
+quint64 QCPVectorField::dependencyRevision() const
+{
+    // The offsets of an arrow are pixels, so they hold the direction of both axes.
+    const QCPAxis* key = keyAxisRaw();
+    const QCPAxis* value = valueAxisRaw();
+    return qHashMulti(0, QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::dependencyRevision(),
+                      key ? key->pixelOrientation() : 0, value ? value->pixelOrientation() : 0);
+}
+
+QCPRange QCPVectorField::colorDataBounds(bool& found) const
+{
+    found = false;
+    if (!mColorByLength)
+        return QCPRange();
+    double lower = 0, upper = 0;
+    const Rows rows = currentRows();
+    for (const QCPVectorFieldData& row : rows)
+    {
+        if (!std::isfinite(row.u) || !std::isfinite(row.v))
+            continue;
+        const double length = std::hypot(row.u, row.v);
+        if (!found)
+        {
+            lower = upper = length;
+            found = true;
+        }
+        else
+        {
+            lower = std::min(lower, length);
+            upper = std::max(upper, length);
+        }
+    }
+    return found ? QCPRange(lower, upper) : QCPRange();
+}
+
+QCPRange QCPVectorField::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
+{
+    foundRange = false;
+    double lower = 0, upper = 0;
+    const Rows rows = currentRows();
+    for (const QCPVectorFieldData& row : rows)
+    {
+        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
+            || !std::isfinite(row.v))
+            continue;
+        const bool inDomain = inSignDomain == QCP::sdBoth
+            || (inSignDomain == QCP::sdNegative ? row.key < 0 : row.key > 0);
+        if (!inDomain)
+            continue;
+        if (!foundRange)
+        {
+            lower = upper = row.key;
+            foundRange = true;
+        }
+        else
+        {
+            lower = std::min(lower, row.key);
+            upper = std::max(upper, row.key);
+        }
+    }
+    return foundRange ? QCPRange(lower, upper) : QCPRange();
+}
+
+QCPRange QCPVectorField::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
+                                       const QCPRange& inKeyRange) const
+{
+    foundRange = false;
+    const bool restricted = inKeyRange != QCPRange();
+    double lower = 0, upper = 0;
+    const Rows rows = currentRows();
+    for (const QCPVectorFieldData& row : rows)
+    {
+        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
+            || !std::isfinite(row.v))
+            continue;
+        if (restricted && !inKeyRange.contains(row.key))
+            continue;
+        const bool inDomain = inSignDomain == QCP::sdBoth
+            || (inSignDomain == QCP::sdNegative ? row.value < 0 : row.value > 0);
+        if (!inDomain)
+            continue;
+        if (!foundRange)
+        {
+            lower = upper = row.value;
+            foundRange = true;
+        }
+        else
+        {
+            lower = std::min(lower, row.value);
+            upper = std::max(upper, row.value);
+        }
+    }
+    return foundRange ? QCPRange(lower, upper) : QCPRange();
+}
+
+void QCPVectorField::draw(QCPDrawContext& context) const
+{
+    if (!hasRows() || !keyAxisRaw() || !valueAxisRaw())
+        return;
+    const Rows rows = currentRows();
+    const double scale = arrowScale();
+    // The default scale follows both axes: a zoom of either one records again.
+    [[maybe_unused]] const QCPRange values = context.valueWindow();
+    const QCPRange keys = context.keyWindow().widened(std::max(placedRows().maxMagnitude * scale, 2.0));
+    const bool bounded = keys.size() > 0.0;
+    auto begin = bounded ? rows.findBegin(keys.lower, false) : rows.begin();
+    auto end = bounded ? rows.findEnd(keys.upper, false) : rows.end();
+    if (begin == end)
+        return;
+    const QCPAxis* keyAxis = keyAxisRaw();
+    const QCPAxis* valueAxis = valueAxisRaw();
+    const bool keyHorizontal = keyAxis->orientation() == Qt::Horizontal;
+    const bool valueHorizontal = valueAxis->orientation() == Qt::Horizontal;
+    const double keySign = double(keyAxis->pixelOrientation());
+    const double valueSign = double(valueAxis->pixelOrientation());
+    QCPColorGradient gradient = this->gradient();
+    const QCPRange colorRange = dataRange();
+    const QCPScale colorScale = dataScale();
+    auto colorOf = [&](const QCPVectorFieldData& row)
+    {
+        if (!mColorByLength)
+            return mPen.color();
+        return QColor::fromRgba(qUnpremultiply(
+            gradient.color(std::hypot(row.u, row.v), colorRange, colorScale)));
+    };
+    for (auto it = begin; it != end; ++it)
+    {
+        const QCPVectorFieldData row = *it;
+        if (!std::isfinite(row.key) || !std::isfinite(row.value) || !std::isfinite(row.u)
+            || !std::isfinite(row.v))
+            continue;
+        const bool selectedRow = selected() && selection().contains(it.index());
+        QColor color = colorOf(row);
+        QPen pen = mPen;
+        pen.setColor(color);
+        QBrush brush(color);
+        if (selectedRow && mSelectionDecorator)
+        {
+            pen = mSelectionDecorator->pen();
+            if (mSelectionDecorator->brush().style() != Qt::NoBrush)
+                brush = mSelectionDecorator->brush();
+        }
+        const QCP::Data at { row.key, row.value };
+        context.setDataIndex(it.index());
+        double dx = 0.0, dy = 0.0;
+        if (keyHorizontal)
+            dx += row.u * keySign;
+        else
+            dy += row.u * keySign;
+        if (valueHorizontal)
+            dx += row.v * valueSign;
+        else
+            dy += row.v * valueSign;
+        dx *= scale;
+        dy *= scale;
+        const double lengthPx = std::hypot(dx, dy);
+        if ((row.u == 0.0 && row.v == 0.0) || lengthPx <= 0.0)
+        {
+            context.circle(at, QCP::PixelLength { 2.0 }, pen, brush);
+            continue;
+        }
+        QCP::PixelOffset start { 0, 0 };
+        QCP::PixelOffset tip { dx, dy };
+        if (mPivot == Pivot::Middle)
+        {
+            start = { -dx / 2.0, -dy / 2.0 };
+            tip = { dx / 2.0, dy / 2.0 };
+        }
+        else if (mPivot == Pivot::Tip)
+        {
+            start = { -dx, -dy };
+            tip = { 0, 0 };
+        }
+        context.line(at + start, at + tip, pen);
+        const double ux = dx / lengthPx, uy = dy / lengthPx;
+        const double headLength = std::min(8.0, lengthPx * 0.5);
+        const double headWidth = headLength * 0.5;
+        const QCP::PixelOffset base { tip.dx - ux * headLength, tip.dy - uy * headLength };
+        const QCP::PixelOffset left { base.dx - uy * headWidth / 2.0,
+                                      base.dy + ux * headWidth / 2.0 };
+        const QCP::PixelOffset right { base.dx + uy * headWidth / 2.0,
+                                       base.dy - ux * headWidth / 2.0 };
+        const QCP::Position head[3] = { at + tip, at + left, at + right };
+        context.polygon(std::span<const QCP::Position>(head, 3), QPen(Qt::NoPen), brush);
+    }
+    context.setDataIndex(-1);
+}
+
+void QCPVectorField::drawLegendIcon(QCPDrawContext& icon) const
+{
+    icon.painter([this](QCPPainter& painter, const QCPTransform& transform)
+                 { paintLegendIcon(&painter, qcp::unitBoxPixels(transform)); });
+}
+
+void QCPVectorField::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
+{
+    mKeyArrowScale = arrowScale();
+    const double lengthPx = mKeyArrowLength * mKeyArrowScale;
+    const QPointF centre = rect.center();
+    painter->setPen(mPen);
+    painter->setBrush(mPen.color());
+    if (!(lengthPx > 0.0))
+    {
+        painter->drawEllipse(centre, 2.0, 2.0);
+        return;
+    }
+    const QPointF tail(centre.x() - lengthPx / 2.0, centre.y());
+    const QPointF tip(centre.x() + lengthPx / 2.0, centre.y());
+    painter->drawLine(tail, tip);
+    const double headLength = std::min(8.0, lengthPx * 0.5);
+    const double headWidth = headLength * 0.5;
+    const QPointF base(tip.x() - headLength, tip.y());
+    QPolygonF head;
+    head << tip << QPointF(base.x(), base.y() - headWidth / 2.0)
+         << QPointF(base.x(), base.y() + headWidth / 2.0);
+    painter->drawPolygon(head);
+}

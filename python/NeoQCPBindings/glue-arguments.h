@@ -37,6 +37,42 @@ inline std::optional<std::vector<std::vector<double>>> samplesPerKeyOf(PyObject*
     return samples;
 }
 
+// The items of any iterable as a tuple; empty with a TypeError saying `message` for anything else.
+inline Shiboken::AutoDecRef itemsOf(PyObject* object, const char* message)
+{
+    PyObject* items = PySequence_Tuple(object);
+    if (!items && PyErr_ExceptionMatches(PyExc_TypeError))
+        PyErr_SetString(PyExc_TypeError, message);
+    return Shiboken::AutoDecRef(items);
+}
+
+// The strings of a sequence of names; a TypeError for anything else, a single string included.
+inline bool namesOf(PyObject* object, QStringList& out)
+{
+    out.clear();
+    const char* message = "names must be a sequence of strings";
+    if (PyUnicode_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, message);
+        return false;
+    }
+    const auto names = itemsOf(object, message);
+    if (names.isNull())
+        return false;
+    bool strings = true;
+    for (Py_ssize_t i = 0; strings && i < PyTuple_Size(names.object()); ++i) {
+        PyObject* item = PyTuple_GetItem(names.object(), i);
+        Py_ssize_t size = 0;
+        const char* utf8 = PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
+        if (utf8)
+            out.append(QString::fromUtf8(utf8, qsizetype(size)));
+        else
+            strings = false;
+    }
+    if (!strings)
+        PyErr_SetString(PyExc_TypeError, message);
+    return strings;
+}
+
 // Whether two arrays have the same length; otherwise a ValueError is set and false returned.
 inline bool hasSameLength(const std::vector<double>& first, const std::vector<double>& second)
 {
@@ -97,6 +133,28 @@ inline bool penArgument(PyObject* object, std::optional<QPen>& pen)
     QPen converted;
     Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QPen>(), object, &converted);
     pen = converted;
+    return true;
+}
+
+// The two bubble diameters of a call: None keeps the defaults, any sequence of two numbers sets them.
+inline bool bubbleDiametersOf(PyObject* object, std::pair<QCP::PixelLength, QCP::PixelLength>& out)
+{
+    if (!isGiven(object))
+        return true;
+    const auto numbers = itemsOf(object, "diameters must be a pair of numbers");
+    if (numbers.isNull())
+        return false;
+    if (PyTuple_Size(numbers.object()) != 2) {
+        PyErr_SetString(PyExc_ValueError, "diameters needs two numbers");
+        return false;
+    }
+    const double minimum = PyFloat_AsDouble(PyTuple_GetItem(numbers.object(), 0));
+    if (minimum == -1.0 && PyErr_Occurred())
+        return false;
+    const double maximum = PyFloat_AsDouble(PyTuple_GetItem(numbers.object(), 1));
+    if (maximum == -1.0 && PyErr_Occurred())
+        return false;
+    out = { QCP::PixelLength{minimum}, QCP::PixelLength{maximum} };
     return true;
 }
 

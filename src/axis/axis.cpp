@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "axis.h"
+#include "axistickercategory.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1596,6 +1597,25 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
     qcpEmit(this, mParentPlot, &QCPAxis::upperEndingChanged, upperEnding());
 }
 
+QStringList QCPAxis::categories() const
+{
+    const auto categoryTicker = qSharedPointerDynamicCast<QCPAxisTickerCategory>(ticker());
+    return categoryTicker ? categoryTicker->categories() : QStringList { };
+}
+
+void QCPAxis::setCategories(const QStringList& names)
+{
+    setTicker(QSharedPointer<QCPAxisTickerCategory>::create(names));
+    if (!names.isEmpty())
+        setRange(-0.5, double(names.size()) - 0.5);
+}
+
+qsizetype QCPAxis::categoryIndex(const QString& name) const
+{
+    const auto categoryTicker = qSharedPointerDynamicCast<QCPAxisTickerCategory>(ticker());
+    return categoryTicker ? categoryTicker->categoryIndex(name) : -1;
+}
+
 /*!
   Scales the range of this axis to have a certain scale \a ratio to \a otherAxis. The scaling will
   be done around the center of the current axis range.
@@ -2139,6 +2159,9 @@ void QCPAxis::draw(QCPPainter* painter)
     mAxisPainter->tickPositions = tickPositions;
     mAxisPainter->tickLabels = tickLabels;
     mAxisPainter->subTickPositions = subTickPositions;
+    mAxisPainter->numberedTicks = mTicker && mTicker->numberedTicks();
+    mAxisPainter->firstTickIndex
+        = mAxisPainter->numberedTicks && !mTickVector.isEmpty() ? qRound64(mTickVector.first()) : 0;
     // A linked axis keeps its tick marks on the painter path: the grid layer would place them
     // from the axis' own range, which the link overrides.
     mAxisPainter->skipTickDrawing
@@ -2573,6 +2596,61 @@ void QCPAxisPainterPrivate::drawEndings(QCPPainter* painter, const QLineF& baseL
     painter->setAntialiasing(antialiasingBackup);
 }
 
+namespace
+{
+//! The first of the visible ticks, numbered from \a firstTickIndex, whose number is a multiple of
+//! \a stride: a pan then keeps the labels it shows.
+int firstOfStride(qint64 firstTickIndex, int stride)
+{
+    const int past = int(firstTickIndex % stride);
+    return past > 0 ? stride - past : -past;
+}
+
+bool overlapsAtStride(const std::vector<QCPTickLabelSpan>& spans, int first, int stride)
+{
+    QCPTickLabelSpan previous;
+    for (std::size_t i = std::size_t(first); i < spans.size(); i += std::size_t(stride))
+    {
+        if (!spans[i])
+            continue;
+        if (previous && spans[i]->first < previous->second && spans[i]->second > previous->first)
+            return true;
+        previous = spans[i];
+    }
+    return false;
+}
+
+//! The smallest stride whose labels do not overlap; one label is left when none does.
+int labelStride(const std::vector<QCPTickLabelSpan>& spans, qint64 firstTickIndex)
+{
+    int stride = 1;
+    while (stride < int(spans.size())
+           && overlapsAtStride(spans, firstOfStride(firstTickIndex, stride), stride))
+        ++stride;
+    return stride;
+}
+}
+
+std::vector<QCPTickLabelSpan> QCPAxisPainterPrivate::tickLabelSpans(int count)
+{
+    const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
+    std::vector<QCPTickLabelSpan> spans(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        if (tickLabels.at(i).isEmpty())
+            continue;
+        const TickLabelData data = getTickLabelData(tickLabelFont, tickLabels.at(i));
+        const QPointF offset = getTickLabelDrawOffset(data);
+        const double from = tickPositions.at(i)
+            + (horizontal ? offset.x() + data.rotatedTotalBounds.left()
+                          : offset.y() + data.rotatedTotalBounds.top());
+        const double length
+            = horizontal ? data.rotatedTotalBounds.width() : data.rotatedTotalBounds.height();
+        spans[std::size_t(i)] = std::pair { from, from + length };
+    }
+    return spans;
+}
+
 /*! \internal
 
   Draws the tick labels, starting at \a margin, and returns the margin grown by them.
@@ -2597,9 +2675,9 @@ int QCPAxisPainterPrivate::drawTickLabels(QCPPainter* painter, int margin, QSize
         if (tickLabelSide == QCPAxis::lsInside)
             distanceToAxis = -(qMax(tickLengthIn, subTickLengthIn) + tickLabelPadding);
         mLastTickLabelSpan.reset();
-        for (int i = 0; i < maxLabelIndex; ++i)
-            placeTickLabel(painter, tickPositions.at(i), distanceToAxis, tickLabels.at(i),
-                           &tickLabelsSize);
+        const int stride = numberedTicks ? labelStride(tickLabelSpans(maxLabelIndex), firstTickIndex) : 1;
+        for (int i = firstOfStride(firstTickIndex, stride); i < maxLabelIndex; i += stride)
+            placeTickLabel(painter, tickPositions.at(i), distanceToAxis, tickLabels.at(i), &tickLabelsSize);
         if (tickLabelSide == QCPAxis::lsOutside)
             margin += (QCPAxis::orientation(type) == Qt::Horizontal) ? tickLabelsSize.height()
                                                                      : tickLabelsSize.width();

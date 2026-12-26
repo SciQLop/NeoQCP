@@ -26,6 +26,8 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
+using namespace QCP::Literals;
+
 MainWindow::MainWindow(QWidget *parent) :
   QMainWindow(parent),
   ui(new Ui::MainWindow),
@@ -46,8 +48,8 @@ MainWindow::MainWindow(QWidget *parent) :
   // left axis only mirrors inner right axis
   ax->yAxis().linkTo(innerRight);
   auto outerRight = ax->addAxis(QCPAxis::atRight);
-  innerRight->setPadding(QCP::PixelLength { 30 }); // add some padding to have space for tags
-  outerRight->setPadding(QCP::PixelLength { 30 }); // add some padding to have space for tags
+  innerRight->setPadding(30_px); // add some padding to have space for tags
+  outerRight->setPadding(30_px); // add some padding to have space for tags
 
   // create graphs:
   mGraph1 = ax->add<QCPGraph>(ax->xAxis(), innerRight);

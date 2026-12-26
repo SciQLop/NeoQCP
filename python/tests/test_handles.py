@@ -347,7 +347,11 @@ def test_a_click_hands_its_handle_and_data_point(qapp):
     lambda rect: rect.bar([0.0, 1.0], [1.0, 2.0]),
     lambda rect: rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
     lambda rect: rect.statisticalBox(),
-], ids=["curve", "bar", "candlestick", "statisticalBox"])
+    lambda rect: rect.quiver([0.0, 1.0], [0.0, 1.0], [1.0, 1.0], [0.0, 1.0]),
+    lambda rect: rect.violin([0.0], [[1.0, 2.0, 3.0]]),
+    lambda rect: rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0]),
+    lambda rect: rect.events([[0.2, 0.4]]),
+], ids=["curve", "bar", "candlestick", "statisticalBox", "quiver", "violin", "bubbles", "events"])
 def test_a_row_plottable_is_a_plottable(qapp, make):
     plot = NeoQCP.QCustomPlot()
     plottable = make(plot.axisRect())
@@ -365,6 +369,7 @@ def test_a_row_plottable_is_a_plottable(qapp, make):
 def test_a_curve_is_a_line_and_a_polar_graph_a_plottable(qapp):
     assert issubclass(NeoQCP.QCPCurve, NeoQCP.QCPLine)
     assert issubclass(NeoQCP.QCPPolarGraph, NeoQCP.QCPPlottable)
+    assert issubclass(NeoQCP.QCPPolarBars, NeoQCP.QCPPlottable)
 
 
 def test_an_inset_outlives_the_wrapper_of_the_rect_it_was_asked_of(qapp):

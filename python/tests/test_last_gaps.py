@@ -708,6 +708,15 @@ def test_every_plottable_has_system_drawn_data_range_and_select_test():
         "QCPStatisticalBox",
         "QCPPolarGraph",
         "QCPGraphPlottable1D",
+        "QCPBubbles",
+        "QCPEvents",
+        "QCPHexbin",
+        "QCPPolarBars",
+        "QCPPolarColorMap",
+        "QCPStackedAreas",
+        "QCPStreamlines",
+        "QCPVectorField",
+        "QCPViolin",
     ]
     for name in dir(NeoQCP):
         member = getattr(NeoQCP, name)

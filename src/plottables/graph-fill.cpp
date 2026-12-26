@@ -398,6 +398,11 @@ double StepSpace::keyAt(double position) const
     return mScale.isLog() ? mSign * std::pow(10.0, position) : mScale.fromScale(position);
 }
 
+double StepSpace::scaleUnits() const
+{
+    return mScale.isLog() ? mScale.toScale(10.0) - mScale.toScale(1.0) : 1.0;
+}
+
 std::vector<StripPoint> steppedOnScreen(std::vector<StripPoint> rows, Step step,
                                         const StepSpace& space)
 {

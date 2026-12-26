@@ -112,6 +112,7 @@ Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change
 
 `rescaleDataRange(true)` fits the data range to the smallest and largest z of your data, so it works right after `setData()` or `setCell()`.
 `rescaleDataRange()` fits it to the values on screen, which are averages when cells are smaller than a pixel. While the picture is still of older data, it reads your data too.
+If every cell has the same value, the range keeps its width and that value comes to its middle.
 NaN and infinite values are left out.
 
 ## One call: `ax->colorMap`
@@ -163,8 +164,12 @@ same bar, so the first map changes with it. Give the second map a colour scale o
 ![Contour lines with their levels written on them](images/colormaps-contours.png)
 
 - `setContourLevels()` takes explicit levels. `setAutoContourLevels(n)` spreads `n` levels over the data range instead.
-- `setContourPen()` sets the colour. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
-- `setContourLabelEnabled(true)` writes each level on its line, in the pen colour, with a thin halo so the text stays readable over the line.
+- `rect->colorMap(x, y, z, { .contours = { .levels = { 1, 2 } } })` sets levels in the same call; `.contours = { .levels = n }` asks for `n` automatic levels and `.contours = { .levels = true }` for five.
+- `rect->contour(x, y, z, levels)` draws the contours on the grid without the colour map's picture or colour bar.
+- `setContourPen()` sets the colour of the levels without a style. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
+- `setContourStyles({ { .level = 0.2, .pen = thick, .label = "zero" } })` gives a level its own pen and label text; other levels keep the contour pen and the formatted level.
+- `setContourLabelFormat({ .format = 'f', .precision = 1 })` sets how levels are written.
+- `setContourLabelEnabled(true)` places one label per contour piece on its longest straight part, turned along it and never upside down, with the line cut under the label. Labels are text commands: real selectable text in PDF and SVG.
 - Labels of one level are at least 120 pixels apart, and any two labels at least 30 pixels apart.
 - Lines and labels follow log and reversed axes, like the image.
 

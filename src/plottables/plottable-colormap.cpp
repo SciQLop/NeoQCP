@@ -334,6 +334,16 @@ void QCPColorMap::setInterpolate(bool enabled)
     changeResampling(mInterpolate, enabled, &QCPColorMap::interpolateChanged);
 }
 
+void QCPColorMap::setImageVisible(bool visible)
+{
+    if (mImageVisible == visible)
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mImageVisible = visible;
+    qcpEmit(this, mParentPlot, &QCPColorMap::imageVisibleChanged, mImageVisible);
+}
+
 //! A new setting shows now, not on the next pan. Without a source there is no job to run, and
 //! onDataChanged() would bump the pipeline's generation for nothing, leaving isBusy() stuck true.
 void QCPColorMap::resampleAgain()
@@ -537,24 +547,30 @@ void QCPColorMap::draw(QCPDrawContext& context) const
 void QCPColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
                                QCPColormapRenderer& renderer, QCPContourOverlay& contours) const
 {
-    const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
-    if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
-        renderer.updateMapImage(&grid, keyIsVertical);
-    const QImage& image = renderer.mapImage();
-    if (image.isNull())
-        return;
+    if (mImageVisible)
+    {
+        const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
+        if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
+            renderer.updateMapImage(&grid, keyIsVertical);
+        const QImage& image = renderer.mapImage();
+        if (!image.isNull())
+        {
+            const QCPRange keyRange = grid.keyRange();
+            const QCPRange valRange = grid.valueRange();
 
-    const QCPRange keyRange = grid.keyRange();
-    const QCPRange valRange = grid.valueRange();
-
-    // The grid carries its own data corners, so a pan moves the texture and a zoom stretches it:
-    // the picture on a linear and on a log value axis alike. A vertical key axis puts the key
-    // down the screen, so the transposed picture takes its corners with the key on y.
-    const QCP::Data leftTop = keyIsVertical ? QCP::Data { keyRange.upper, valRange.lower }
-                                            : QCP::Data { keyRange.lower, valRange.upper };
-    const QCP::Data rightBottom = keyIsVertical ? QCP::Data { keyRange.lower, valRange.upper }
-                                                : QCP::Data { keyRange.upper, valRange.lower };
-    context.image(leftTop, rightBottom, image, {}, false);
+            // The grid carries its own data corners, so a pan moves the texture and a zoom stretches
+            // it: the picture on a linear and on a log value axis alike. A vertical key axis puts
+            // the key down the screen, so the transposed picture takes its corners with the key on
+            // y.
+            const QCP::Data leftTop = keyIsVertical
+                ? QCP::Data { keyRange.upper, valRange.lower }
+                : QCP::Data { keyRange.lower, valRange.upper };
+            const QCP::Data rightBottom = keyIsVertical
+                ? QCP::Data { keyRange.lower, valRange.upper }
+                : QCP::Data { keyRange.upper, valRange.lower };
+            context.image(leftTop, rightBottom, image, {}, false);
+        }
+    }
     contours.update(&grid, context, dataScale(), keyAxisRaw(), valueAxisRaw());
 }
 
@@ -654,6 +670,36 @@ void QCPColorMap::setContourPen(const QPen& pen)
     qcpEmit(this, mParentPlot, &QCPColorMap::contourPenChanged, contourPen());
 }
 
+void QCPColorMap::setContourStyles(const QVector<QCPContourStyle>& styles)
+{
+    for (const QCPContourStyle& style : styles)
+        QCP_CHECK_OR_RETURN(std::isfinite(style.level),
+                            "contour styles need finite levels");
+    if (styles == contourStyles())
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mContours.setStyles(styles);
+    contoursChanged();
+    qcpEmit(this, mParentPlot, &QCPColorMap::contourStylesChanged);
+}
+
+void QCPColorMap::setContourLabelFormat(const QCPContourLabelFormat& format)
+{
+    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
+                        "contour label precision must be between 0 and 99");
+    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
+                            || format.format == 'g' || format.format == 'G',
+                        "contour label format must be one of e, E, f, g, G");
+    if (format == contourLabelFormat())
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mContours.setLabelFormat(format);
+    contoursChanged();
+    qcpEmit(this, mParentPlot, &QCPColorMap::contourLabelFormatChanged);
+}
+
 void QCPColorMap::setContourLabelEnabled(bool enabled)
 {
     const QCPEmissionScope scope;
@@ -680,7 +726,7 @@ void QCPColorMap::setAutoContourLevels(int count)
 void QCPColorMap::rescaleDataRange(bool recalc)
 {
     bool found = false;
-    const QCPRange range = colorDataBounds(found, recalc);
-    if (found && QCPRange::validRange(range))
-        setDataRange(range);
+    const QCPRange bounds = colorDataBounds(found, recalc);
+    if (found)
+        fitDataRange(bounds);
 }

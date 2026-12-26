@@ -40,6 +40,7 @@ class QCPPainter;
 class QCustomPlot;
 class QCPPlottable;
 class QCPLegend;
+class QCPBubbles;
 
 class QCP_LIB_DECL QCPLegendItem : public QCPLayoutElement
 {
@@ -139,6 +140,7 @@ private:
     Q_DISABLE_COPY_MOVE(QCPLegendItem)
 
     friend class QCPLegend;
+    friend class QCPPlottable;
 };
 
 class QCP_LIB_DECL QCPPlottableLegendItem : public QCPLegendItem
@@ -308,6 +310,9 @@ public:
     [[nodiscard]] bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
     [[nodiscard]] bool hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
     QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
+    //! One row per \a size, a disc drawn by \a bubbles' size mapping and the size as text; rows
+    //! already added for these bubbles are replaced, and the rows follow later mapping changes.
+    void addSizes(const QCPHandle<QCPBubbles>& bubbles, const QVector<double>& sizes);
     Q_INVOKABLE void removeItem(int index);
     void removeItem(const QCPHandle<QCPLegendItem>& item);
     Q_INVOKABLE void clearItems();

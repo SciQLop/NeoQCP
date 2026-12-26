@@ -64,6 +64,8 @@ struct QCP_LIB_DECL QCPDrawnView
     bool selectable = false; //!< whether the base lets the object be selected at all
     //! Whether the painter is an export: the object may resolve what a screen frame waits for.
     bool exporting = false;
+    //! Device pixels per logical pixel of what is drawn: buffer DPR on screen, export scale.
+    double devicePixelRatio = 1.0;
     //! Whether the recording is measured against \a clip: plottables are, and so are items whose
     //! clip area is a path (a polar disc); an item clipped to an axis rect keeps the painter's clip.
     bool clippedToFrame = false;

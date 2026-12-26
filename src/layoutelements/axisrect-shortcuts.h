@@ -8,6 +8,7 @@
 #ifndef QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 #define QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 
+#include <QSharedPointer>
 #include <functional>
 #include <memory>
 #include <numeric>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "../axis/axistickercategory.h"
 #include "../items/item-annotation.h"
 #include "../items/item-ellipse.h"
 #include "../items/item-line.h"
@@ -28,15 +30,44 @@
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-fillbetween.h"
 #include "../plottables/plottable-bars.h"
+#include "../plottables/plottable-bubbles.h"
 #include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-curve.h"
+#include "../plottables/plottable-events.h"
 #include "../plottables/plottable-financial.h"
+#include "../plottables/plottable-hexbin.h"
 #include "../plottables/plottable-histogram.h"
+#include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
+#include "../plottables/plottable-streamlines.h"
+#include "../datasource/soa-datasource-2d.h"
+#include "../plottables/plottable-vectorfield.h"
+#include "../plottables/plottable-violin.h"
 #include "../plottables/box-stats.h"
 #include "../datasource/soa-datasource.h"
 #include "construct.h"
 #include "layoutelement-axisrect.h"
+
+namespace qcp::detail
+{
+//! Draws the contours \a options ask for on \a map; none without levels.
+inline void applyContours(QCPColorMap& map, const QCPContourOptions& options)
+{
+    if (!options.levels.active())
+        return;
+    if (!options.levels.explicitLevels.isEmpty())
+        map.setContourLevels(options.levels.explicitLevels);
+    else
+        map.setAutoContourLevels(options.levels.autoCount);
+    if (options.pen)
+        map.setContourPen(*options.pen);
+    if (!options.styles.isEmpty())
+        map.setContourStyles(options.styles);
+    map.setContourLabelFormat(options.labelFormat);
+    if (options.labels)
+        map.setContourLabelEnabled(true);
+}
+} // namespace qcp::detail
 
 /*!
   How QCPAxisRect::candlestick() styles the candles it makes: their chart style, their width in key
@@ -47,6 +78,18 @@ struct QCPCandlestickOptions
     QCPFinancial::ChartStyle style = QCPFinancial::csCandlestick;
     std::optional<double> width = std::nullopt;
     QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::stack() builds the stacked areas: one name per value column and the baseline
+  they stack on. Names left out fall back to "series N".
+*/
+struct QCPStackOptions
+{
+    QStringList names = { };
+    QCPStackedAreas::Baseline baseline = QCPStackedAreas::Baseline::Zero;
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
 };
@@ -185,6 +228,81 @@ QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const Options& options)
     return options.valueAxis.isUnset() ? rect.yAxis() : options.valueAxis;
 }
 
+// The keys of \a names on \a axis: its category ticker keeps the names, adding the unknown ones at
+// the end. An axis without one takes \a names as its categories.
+inline std::vector<double> categoryKeys(QCPAxis* axis, const QStringList& names)
+{
+    if (!axis)
+    {
+        std::vector<double> keys;
+        keys.reserve(static_cast<std::size_t>(names.size()));
+        for (qsizetype i = 0; i < names.size(); ++i)
+            keys.push_back(double(i));
+        return keys;
+    }
+    QStringList categories = axis->categories();
+    const bool hadCategories
+        = !qSharedPointerDynamicCast<QCPAxisTickerCategory>(axis->ticker()).isNull();
+    bool grown = !hadCategories;
+    for (const QString& name : names)
+        if (!categories.contains(name))
+        {
+            categories.append(name);
+            grown = true;
+        }
+    if (grown)
+        axis->setCategories(categories);
+    std::vector<double> keys;
+    keys.reserve(static_cast<std::size_t>(names.size()));
+    for (const QString& name : names)
+        keys.push_back(double(categories.indexOf(name)));
+    return keys;
+}
+
+
+inline qcp::HandleFor<QCPEvents> eventsFromColumns(QCPAxisRect& rect,
+                                                   const std::vector<std::vector<double>>& rows,
+                                                   const QCPEventsOptions& options)
+{
+    QCP_CHECK_OR_RETURN(options.offsets.empty() || options.offsets.size() == rows.size(),
+                        "events need one offset per row", { });
+    std::size_t count = 0;
+    for (const auto& row : rows)
+        count += row.size();
+    std::vector<double> keys;
+    std::vector<double> lines;
+    keys.reserve(count);
+    lines.reserve(count);
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        const double offset = options.offsets.empty() ? double(row) : options.offsets[row];
+        if (!std::isfinite(offset))
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, "offsets must be finite");
+            return { };
+        }
+        for (double time : rows[row])
+        {
+            if (!std::isfinite(time))
+            {
+                qcp::reportMisuse(Q_FUNC_INFO, "event times must be finite");
+                return { };
+            }
+            keys.push_back(time);
+            lines.push_back(offset);
+        }
+    }
+    const qcp::HandleFor<QCPEvents> events = rect.add<QCPEvents>(
+        keyAxisOf(rect, options), valueAxisOf(rect, options));
+    if (!events)
+        return events;
+    events->setLength(options.length);
+    if (!options.name.isEmpty())
+        events->setName(options.name);
+    events->setData(keys, lines);
+    return events;
+}
+
 struct BoxesOfSamples
 {
     QVector<QCPStatisticalBoxData> boxes;
@@ -255,6 +373,15 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const C& columns,
     return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
                                              qcp::detail::valueAxisOf(*this, options), keys, columns),
                                options);
+}
+
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::line(const QStringList& names, const V& values,
+                                          const QCPLineOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return line(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
 }
 
 inline std::optional<QCPAxisRect::FillFrame>
@@ -410,6 +537,7 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         map->setDataRange(*options.dataRange);
     else
         map->rescaleDataRange(true);
+    qcp::detail::applyContours(*map, options.contours);
     return map;
 }
 
@@ -473,6 +601,56 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
     else
         map->rescaleDataRange(true);
     return map;
+}
+
+/*!
+  Contours of the grid (\a x, \a y, \a z) at \a levels, without the colour map's picture or
+  colour bar.
+*/
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z, QCPNumberRange L>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 const L& levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> levelValues = qcp::toDoubles(levels);
+    QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
+    QCPColorMapOptions options;
+    options.colorBar = false;
+    options.contours = QCPContourOptions { .levels = levelValues };
+    const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
+    if (map)
+        map->setImageVisible(false);
+    return map;
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z, QCPNumberRange L>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 const L& levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> levelValues = qcp::toDoubles(levels);
+    QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
+    QCPColorMapOptions options;
+    options.colorBar = false;
+    options.contours = QCPContourOptions { .levels = levelValues };
+    const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
+    if (map)
+        map->setImageVisible(false);
+    return map;
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 std::initializer_list<double> levels)
+{
+    return contour(x, y, z, std::vector<double>(levels));
+}
+
+template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z& z,
+                                                 std::initializer_list<double> levels)
+{
+    return contour(x, y, z, std::vector<double>(levels));
 }
 
 /*!
@@ -741,6 +919,19 @@ qcp::HandleFor<QCPBars> QCPAxisRect::bar(const K& keys, const V& values, const Q
 }
 
 /*!
+  Bars of \a values at the category \a names, one bar per name at its index on the category axis,
+  styled by \a options. Unknown names are added to the axis at the end.
+*/
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPBars> QCPAxisRect::bar(const QStringList& names, const V& values,
+                                        const QCPBarOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return bar(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
+}
+
+/*!
   Markers of \a values at \a keys, styled by \a options: the graph draws no line, only the
   markers of its scatter style, in the pen \a options names or the graph's own.
 */
@@ -755,6 +946,19 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const K& keys, const V& values,
     if (graph)
         qcp::detail::styleScatter(graph.get(), options);
     return graph;
+}
+
+/*!
+  Markers of \a values at the category \a names, one marker per name at its index on the category
+  axis, styled by \a options. Unknown names are added to the axis at the end.
+*/
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const QStringList& names, const V& values,
+                                             const QCPScatterOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return scatter(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
 }
 
 /*!
@@ -852,6 +1056,19 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const S& s
 }
 
 /*!
+  One box per category \a name from its samples, at the name's index on the category axis.
+  Unknown names are added to the axis at the end.
+*/
+template <std::ranges::forward_range S>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const QStringList& names, const S& samplesPerKey,
+                                                      const QCPBoxOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return boxplot(qcp::detail::categoryKeys(keyAxis.get(), names), samplesPerKey, options);
+}
+
+/*!
   One box per key from the five statistics as they are: the minimum, the lower quartile, the median,
   the upper quartile and the maximum, styled by \a options. Each list needs one value per key.
 */
@@ -870,6 +1087,291 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const MN& 
     if (box)
         qcp::detail::styleBoxes(box.get(), options);
     return box;
+}
+
+/*!
+  Stacked areas of \a columns over \a keys, with the default names and zero baseline:
+  stack(keys, columns, {}).
+*/
+template <QCPNumberRange K, QCPColumns C>
+qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& columns)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return stack(keys, columns, QCPStackOptions { });
+}
+
+/*!
+  Stacked areas of \a columns over \a keys, one area per column, with the names and baseline
+  \a options names.
+*/
+template <QCPNumberRange K, QCPColumns C>
+qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& columns,
+                                                   const QCPStackOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const qcp::HandleFor<QCPStackedAreas> plot = add<QCPStackedAreas>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setData(keys, columns);
+    plot->setNames(options.names);
+    plot->setBaseline(options.baseline);
+    return plot;
+}
+
+/*!
+  Streamlines of the field (\a u, \a v) on the grid \a x x \a y, flat x-major: u[i * y.size() + j]
+  at x[i], y[j]. \a options names the seed density and the axes; mismatched grid sizes are misuse
+  and add nothing.
+*/
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
+qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(const X& x, const Y& y, const U& u,
+                                                        const V& v,
+                                                        const QCPStreamlinesOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> xs = qcp::toDoubles(x);
+    const std::vector<double> ys = qcp::toDoubles(y);
+    const std::vector<double> us = qcp::toDoubles(u);
+    const std::vector<double> vs = qcp::toDoubles(v);
+    QCP_CHECK_OR_RETURN((xs.empty() && ys.empty() && us.empty() && vs.empty())
+                            || (!xs.empty() && !ys.empty()
+                                && us.size() == xs.size() * ys.size()
+                                && vs.size() == xs.size() * ys.size()),
+                        "u and v need one value per grid point: x.size() * y.size()", { });
+    const qcp::HandleFor<QCPStreamlines> plot = add<QCPStreamlines>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDensity(options.density);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setData(xs, ys, us, vs);
+    return plot;
+}
+
+inline qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(
+    std::shared_ptr<const QCPDataSource2D> u, std::shared_ptr<const QCPDataSource2D> v,
+    const QCPStreamlinesOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(u && v, "streamlines need both a u and a v field source", { });
+    QCP_CHECK_OR_RETURN(u->xSize() == v->xSize() && u->ySize() == v->ySize()
+                            && u->yIs2D() == v->yIs2D(),
+                        "u and v need the same grid", { });
+    const qcp::HandleFor<QCPStreamlines> plot = add<QCPStreamlines>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDensity(options.density);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setDataSource(std::move(u), std::move(v));
+    return plot;
+}
+
+/*!
+  A vector field of arrows (\a u, \a v) at (\a x, \a y) with the default scale, pivot and colour:
+  quiver(x, y, u, v, {}).
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(const X& x, const Y& y, const U& u, const W& v)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return quiver(x, y, u, v, QCPVectorFieldOptions { });
+}
+
+/*!
+  A vector field of arrows (\a u, \a v) at (\a x, \a y), scaled and coloured by \a options.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(const X& x, const Y& y, const U& u, const W& v,
+                                                   const QCPVectorFieldOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    const std::vector<double> us = qcp::toDoubles(u);
+    const std::vector<double> vs = qcp::toDoubles(v);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == us.size()
+                            && keys.size() == vs.size(),
+                        "quiver needs one value, one u and one v per key", { });
+    QCP_CHECK_OR_RETURN(std::all_of(keys.begin(), keys.end(),
+                                    [](double key) { return std::isfinite(key); }),
+                        "keys must be finite", { });
+    QCP_CHECK_OR_RETURN(!options.unitsPerPixel
+                            || (std::isfinite(*options.unitsPerPixel) && *options.unitsPerPixel > 0.0),
+                        "unitsPerPixel must be finite and positive", { });
+    const qcp::HandleFor<QCPVectorField> field = add<QCPVectorField>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!field)
+        return field;
+    field->setUnitsPerPixel(options.unitsPerPixel);
+    field->setPivot(options.pivot);
+    field->setColorByLength(options.colorByLength);
+    if (!options.name.isEmpty())
+        field->setName(options.name);
+    field->setData(keys, values, us, vs);
+    if (options.colorByLength)
+        field->rescaleDataRange();
+    return field;
+}
+
+/*!
+  Violins of \a keys from one list of samples per key, styled by \a options. A key without a
+  finite sample gets no violin; mismatched key and sample counts are misuse and add nothing.
+*/
+template <QCPNumberRange K, std::ranges::forward_range S>
+qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const K& keys, const S& samplesPerKey,
+                                              const QCPViolinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keyValues = qcp::toDoubles(keys);
+    QCP_CHECK_OR_RETURN(std::ranges::distance(samplesPerKey) == std::ssize(keyValues),
+                        "violin needs one list of samples per key", { });
+    QCP_CHECK_OR_RETURN(std::all_of(keyValues.begin(), keyValues.end(),
+                                    [](double key) { return std::isfinite(key); }),
+                        "keys must be finite", { });
+    QCP_CHECK_OR_RETURN(std::isfinite(options.width) && options.width >= 0.0,
+                        "a violin width must be finite and not negative", { });
+    QCP_CHECK_OR_RETURN(!options.bandwidth
+                            || (std::isfinite(*options.bandwidth) && *options.bandwidth > 0.0),
+                        "a bandwidth must be finite and positive", { });
+    const qcp::HandleFor<QCPViolin> plot = add<QCPViolin>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setWidth(options.width);
+    plot->setMedian(options.median);
+    plot->setQuartiles(options.quartiles);
+    plot->setBandwidth(options.bandwidth);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setData(keyValues, samplesPerKey);
+    return plot;
+}
+
+/*!
+  Hexagonal bins of \a x and \a y, coloured by count or by the mean of \a options.values, with
+  \a options.columns hexagon columns across the key extent of the data.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y>
+qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(const X& x, const Y& y)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return hexbin(x, y, QCPHexbinOptions { });
+}
+
+template <QCPNumberRange X, QCPNumbersOnly Y>
+qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(const X& x, const Y& y,
+                                               const QCPHexbinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size(), "hexbin needs one y per x", { });
+    QCP_CHECK_OR_RETURN(options.columns > 0, "a hexbin needs at least one column", { });
+    QCP_CHECK_OR_RETURN(options.minimumCount >= 0, "a hexbin minimum count cannot be negative", { });
+    if (options.values)
+        QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                            "each hexbin point needs one value", { });
+    const qcp::HandleFor<QCPHexbin> plot = add<QCPHexbin>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setColumns(options.columns);
+    plot->setMinimumCount(options.minimumCount);
+    if (options.gradient)
+        plot->setGradient(*options.gradient);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    if (options.values)
+        plot->setData(keys, values, *options.values);
+    else
+        plot->setData(keys, values);
+    plot->rescaleDataRange(true);
+    return plot;
+}
+
+/*!
+  One violin per category \a name from its samples, at the name's index on the category axis.
+  Unknown names are added to the axis at the end.
+*/
+template <std::ranges::forward_range S>
+qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const QStringList& names, const S& samplesPerKey,
+                                              const QCPViolinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return violin(qcp::detail::categoryKeys(keyAxis.get(), names), samplesPerKey, options);
+}
+
+/*!
+  Bubbles of \a sizes at (\a x, \a y) with the default colour and diameters:
+  bubbles(x, y, sizes, {}).
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+qcp::HandleFor<QCPBubbles> QCPAxisRect::bubbles(const X& x, const Y& y, const S& sizes)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return bubbles(x, y, sizes, QCPBubbleOptions { });
+}
+
+/*!
+  Bubbles of \a sizes at (\a x, \a y), coloured by \a options.values when given, between
+  \a options.diameters, on the axes \a options names.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+qcp::HandleFor<QCPBubbles> QCPAxisRect::bubbles(const X& x, const Y& y, const S& sizes,
+                                                const QCPBubbleOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    const std::vector<double> bubbleSizes = qcp::toDoubles(sizes);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == bubbleSizes.size(),
+                        "bubbles need one value and one size per key", { });
+    if (options.values)
+        QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                            "each bubble needs one colour value", { });
+    const qcp::HandleFor<QCPBubbles> plot = add<QCPBubbles>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDiameters(options.diameters.first, options.diameters.second);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    if (options.values)
+    {
+        plot->setData(keys, values, bubbleSizes, *options.values);
+        plot->rescaleDataRange();
+    }
+    else
+        plot->setData(keys, values, bubbleSizes);
+    return plot;
+}
+
+/*!
+  Event ticks of one row of times per line, each row on the offset \a options names (0, 1, 2...
+  when no offsets are given), styled by \a options.
+*/
+template <QCPColumns C>
+qcp::HandleFor<QCPEvents> QCPAxisRect::events(const C& timesPerRow, const QCPEventsOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return qcp::detail::eventsFromColumns(*this, qcp::detail::toColumnsOfDoubles(timesPerRow),
+                                          options);
+}
+
+/*!
+  The one-line form of events(): one row of times on the line offset 0 (or options.offsets' first).
+*/
+template <QCPNumbersOnly T>
+qcp::HandleFor<QCPEvents> QCPAxisRect::events(const T& times, const QCPEventsOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    std::vector<std::vector<double>> rows { qcp::toDoubles(times) };
+    return qcp::detail::eventsFromColumns(*this, rows, options);
 }
 
 /*!

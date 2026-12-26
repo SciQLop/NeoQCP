@@ -74,7 +74,7 @@ PATTERNS = (
     r"\bsetIconSize\(\s*[^,()]+?\s*,",
     r"\bset(?:Minimum|Maximum)Size\(\s*[^,()]+?\s*,\s*[^,()]+?\s*\)",
     r"\bset(?:TickLabelPadding|LabelPadding|Padding|Offset|TickLengthIn|TickLengthOut|SubTickLengthIn|SubTickLengthOut|SelectionTolerance|RowSpacing|ColumnSpacing|IconTextPadding|BarWidth|WhiskerWidth|SymbolGap|StackingGap|CornerRadius|BracketWidth|BracketHeight|TooltipCornerRadius|Length|Size)\(\s*-?\d[\d.]*\s*[,)]",
-    r"\bQCPLineEnding\([^;()]*,\s*-?\d",
+    r"\bQCPLineEnding\([^;()]*,\s*-?[\d.]+\s*[,)]",
     r"\bQCPScatterStyle\(\s*[^;()]*,\s*-?\d+(?:\.\d+)?\s*\)",
     r"\bsetComponentErrorBars\(\s*[^;{,\)]+\s*,",
     # Step 8: the removed Ms delays, string number formats, scalar fills/rows and export arguments are 2.x.
@@ -238,6 +238,7 @@ SELF_TEST = (
     ("item.setPadding(QMargins(1, 2, 3, 4));", False),
     ("line.setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));", True),
     ("line.setHead(QCPLineEnding(QCPLineEnding::esDisc, QCP::PixelLength { 14 }));", False),
+    ("line.setHead(QCPLineEnding(QCPLineEnding::esDisc, 12_px, 14_px));", False),
     ("graph.setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));", True),
     ("graph.setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px));", False),
     ("graph.setComponentErrorBars(0, 1, 2, 6.0);", True),
@@ -425,6 +426,14 @@ TEARDOWN_EXCLUDED = (
         "the row QCPGraph joins a legend with: the legend clears it like any other",
     ),
     ("QCPIntervalsLegendItem", "the row QCPIntervals joins a legend with, cleared like any other"),
+    (
+        "QCPStackedAreasLegendItem",
+        "the row QCPStackedAreas joins a legend with, cleared like any other",
+    ),
+    (
+        "QCPBubbleSizeLegendItem",
+        "the size row QCPLegend::addSizes makes: the legend clears it like any other",
+    ),
     (
         "QCPPlottableGroupLegendItem",
         "the row QCPPlottableGroup makes and removes: the QCPPlottableGroup row's slot runs there",

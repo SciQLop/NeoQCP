@@ -318,6 +318,7 @@ private:
     friend class TestHistogramPlottable;
     friend class TestPipeline;
     friend class TestRepaint;
+    friend class TestVectorField;
     friend class QCPDrawnCore;
 };
 
@@ -469,6 +470,7 @@ private:
     friend class QCustomPlot;
     friend class QCPLayer;
     friend class QCPAxisRect;
+    friend class QCPColorScaleHost;
     friend class QCPLegend; // its title is a child layerable, as the rect's
     friend class QCPLayout; // a hand-over drops the decoration an element named as its parent
     friend class QCPArea; // it hands its inset layout a parent plot and itself as parent

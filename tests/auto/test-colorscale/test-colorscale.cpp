@@ -336,6 +336,29 @@ void TestColorScale::setTypeCarriesTheDataScale()
                             .arg(barPixel.name(), lookup(1.0).name())));
 }
 
+// The map's own fit follows the same rule, with and without a scale.
+void TestColorScale::aConstantMapFitsItsOwnRange()
+{
+    for (const bool detached : { false, true })
+    {
+        const auto map = mPlot->axisRect()->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                                                     std::vector<double> { 50, 50, 50, 50 },
+                                                     { .colorBar = !detached });
+        QVERIFY(map);
+        map->rescaleDataRange(true);
+        const QCPRange range = map->dataRange();
+        QCOMPARE((range.lower + range.upper) / 2.0, 50.0);
+        QVERIFY(range.lower < 50.0 && range.upper > 50.0);
+        map->rescaleDataRange(true);
+        QCOMPARE(map->dataRange(), range);
+    }
+    // One that never had a range has no width to keep.
+    QCPColorMap alone;
+    alone.setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 50, 50, 50, 50 });
+    alone.rescaleDataRange(true);
+    QVERIFY(alone.dataRange().lower < 50.0 && alone.dataRange().upper > 50.0);
+}
+
 // A constant map leaves rescaleDataRange() with no data width; the flat-range rule is the linear one
 // on every scale but a log one, symlog included: the width is a distance in key units, and it is
 // centred on the constant. Pinned at c = 0 and either side.

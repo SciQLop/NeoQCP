@@ -71,6 +71,8 @@ public:
     virtual void generate(const QCPRange& range, const QLocale& locale, QChar formatChar,
                           int precision, QVector<double>& ticks, QVector<double>* subTicks,
                           QVector<QString>* tickLabels);
+    //! Whether the ticks are whole indices, so crowded labels thin at a regular step.
+    [[nodiscard]] virtual bool numberedTicks() const { return false; }
 
 protected:
     // property members:

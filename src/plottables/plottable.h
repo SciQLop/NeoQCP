@@ -178,6 +178,9 @@ public:
     // getters:
     [[nodiscard]] QString name() const { return mName; }
 
+    //! The text the legend shows for this plottable: the name, unless a family shows a key there.
+    [[nodiscard]] virtual QString legendText() const { return mName; }
+
     [[nodiscard]] bool antialiasedFill() const { return mAntialiasedFill; }
 
     [[nodiscard]] bool antialiasedScatters() const { return mAntialiasedScatters; }
@@ -377,6 +380,10 @@ public:
     [[nodiscard]] virtual bool hasPendingData() const { return false; }
     [[nodiscard]] virtual bool commitPendingData() { return false; }
 
+    //! An export has laid the plot out and paints next, without an event loop: compute here what a
+    //! job would bring too late. True when the plot has to be laid out again for what it changed.
+    [[nodiscard]] virtual bool prepareExport() { return false; }
+
     // per-plottable overrides (std::optional -- nullopt falls through to theme)
     void setBusyIndicatorSymbol(const QString& symbol);
     void resetBusyIndicatorSymbol();
@@ -527,6 +534,10 @@ protected:
     //! Replays the icon recording. Final, so that a 2.x override fails to compile instead of being
     //! hidden: a plottable draws its icon through drawLegendIcon(QCPDrawContext&).
     virtual void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const final;
+    //! Every legend of the plot, wherever it sits in the layout.
+    [[nodiscard]] QList<QCPLegend*> legendsRaw() const;
+    //! The legend rows that show this plottable draw again: what they show changed.
+    void markLegendRows() const;
     //! Whether the legend icon is drawn with antialiasing. A candle icon looks better without.
     [[nodiscard]] virtual bool legendIconAntialiased() const { return true; }
 
@@ -625,8 +636,6 @@ private:
         mKeyAxis = nullptr;
         mValueAxis = nullptr;
     }
-    //! Marks the legend rows that show \a plottable, raw: a setter marks what a name change moved.
-    static void markLegendRows(QCPLayoutElement* element, QCPPlottable* plottable);
 
     friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
                                              std::function<void(QCPPlottable&)> call,

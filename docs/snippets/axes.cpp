@@ -20,7 +20,7 @@ DOC_SNIPPET(axes_basics, 600, 360)
     ax->line(temperature, depth, { .width = 2_px });
     ax->xAxis().setLabel("temperature [°C]").setRange(0, 25);
     ax->yAxis().setLabel("depth [m]").setRange(0, 600).setRangeReversed(true); // depth grows downward
-    ax->yAxis()->setPadding(QCP::PixelLength { 15 }); // extra blank space left of the label
+    ax->yAxis()->setPadding(15_px); // extra blank space left of the label
     // [/axes_basics]
 }
 
@@ -39,7 +39,7 @@ DOC_SNIPPET(axes_log, 600, 360)
     for (auto axis : { ax->xAxis(), ax->yAxis() })
     {
         axis.setScale(QCPScale::log()).setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-        axis->setNumberFormat(QCP::NumberFormat { 'e', true, false }); // 10^n instead of 1e+03
+        axis->setNumberFormat({ 'e', true, false }); // 10^n instead of 1e+03
         axis->setNumberPrecision(0);
         axis->grid()->setSubGridVisible(true);
     }
@@ -91,7 +91,8 @@ DOC_SNIPPET(axes_tickers, 600, 640)
     customPlot->plotLayout()->clear();   // one axis rect per ticker, stacked
     auto addRow = [customPlot](QSharedPointer<QCPAxisTicker> ticker, const QString& name,
                                double lower, double upper) {
-        auto rect = customPlot->add<QCPAxisRect>(customPlot->plotLayout()->rowCount(), 0, false); // no default axes
+        // no default axes
+        auto rect = customPlot->add<QCPAxisRect>(customPlot->plotLayout()->rowCount(), 0, false);
         rect->setMinimumMargins(QMargins(40, 0, 40, 0));
         auto axis = rect->addAxis(QCPAxis::atBottom);
         return axis.setTicker(ticker).setRange(lower, upper).setLabel(name);
@@ -108,7 +109,7 @@ DOC_SNIPPET(axes_tickers, 600, 640)
 
     auto logAxis = addRow(QSharedPointer<QCPAxisTickerLog>::create(), "QCPAxisTickerLog", 1e-2, 1e4);
     logAxis.setScale(QCPScale::log());
-    logAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
+    logAxis->setNumberFormat({ 'e', true, false });
     logAxis->setNumberPrecision(0);
 
     auto days = QSharedPointer<QCPAxisTickerText>::create();
@@ -224,12 +225,13 @@ DOC_CODE(axes_autoscale)
 DOC_SNIPPET(axes_rescale_margin, 600, 360)
 {
     // [axes_rescale_margin]
+    using namespace QCP::Literals;
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("bin");
     ax->yAxis().setLabel("counts");
     ax->line(QVector<double> { 0, 1, 2, 3, 4, 5, 6 },
              QVector<double> { 2, 5, 3, 7, 4, 9, 10 },
-             { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }) })
+             { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 8_px) })
         .setLineStyle(QCPGraph::lsImpulse);
 
     customPlot->rescaleAxes();                 // 5 % of the span blank on each side
@@ -237,4 +239,15 @@ DOC_SNIPPET(axes_rescale_margin, 600, 360)
     ax->yAxis()->setRescaleMargin(0.1); // ten percent, on this axis only
     ax->yAxis()->rescale();
     // [/axes_rescale_margin]
+}
+
+DOC_SNIPPET(axes_categories, 600, 360)
+{
+    // [axes_categories]
+    auto ax = customPlot->axisRect();
+    ax->bar(QStringList { "apple", "pear" }, std::vector<double> { 4.0, 7.0 });
+    ax->xAxis().setCategories({ "apple", "pear", "fig" });
+    ax->yAxis().setLabel("count");
+    customPlot->legend->setVisible(true);
+    // [/axes_categories]
 }

@@ -412,6 +412,14 @@ public:
     }
 
     void setScaleRatio(const QCPHandle<QCPAxis>& otherAxis, double ratio = 1.0);
+    //! The category names of this axis, empty when its ticker is no category ticker.
+    [[nodiscard]] QStringList categories() const;
+    //! Installs a category ticker with \a names and, when there is at least one, sets the range to
+    //! (-0.5, n - 0.5).
+    void setCategories(const QStringList& names);
+    //! The index of \a name in this axis' categories, -1 when the name is unknown or the ticker is
+    //! no category ticker.
+    [[nodiscard]] qsizetype categoryIndex(const QString& name) const;
 protected:
     [[nodiscard]] bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override;
@@ -625,6 +633,9 @@ private:
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPAxis::AxisTypes)
 
+//! Where a tick label starts and ends along its axis; none for an empty label.
+using QCPTickLabelSpan = std::optional<std::pair<double, double>>;
+
 class QCPAxisPainterPrivate
 {
 public:
@@ -674,6 +685,9 @@ public:
     QVector<double> tickPositions;
     QVector<QString> tickLabels;
     bool skipTickDrawing = false;
+    //! Ticks are category indices and the first one's index: crowded labels thin by index.
+    bool numberedTicks = false;
+    long long firstTickIndex = 0;
 
 protected:
     struct CachedLabel
@@ -719,7 +733,7 @@ protected:
     QFont mCachedMetricsFont;
     QFontMetrics mCachedFontMetrics {QFont()};
     // Along the axis, where the tick label drawn last spans; empty before the first of a draw.
-    std::optional<std::pair<double, double>> mLastTickLabelSpan;
+    QCPTickLabelSpan mLastTickLabelSpan;
 
     [[nodiscard]] QSize axisLabelSize();
     [[nodiscard]] bool overlapsLastTickLabel(double from, double to);
@@ -746,6 +760,7 @@ private:
                    const QVector<double>& positions, int lengthIn, int lengthOut,
                    const QPen& pen);
     void drawEndings(QCPPainter* painter, const QLineF& baseLine);
+    std::vector<QCPTickLabelSpan> tickLabelSpans(int count);
     int drawTickLabels(QCPPainter* painter, int margin, QSize& tickLabelsSize);
     QSize drawAxisLabel(QCPPainter* painter, const QPoint& origin, int margin);
     void updateSelectionBoxes(const QPoint& origin, const QSize& tickLabelsSize,
@@ -792,6 +807,20 @@ public:
     Ret setTicker(const QSharedPointer<QCPAxisTicker>& ticker)
     {
         return this->apply([&](T& a) { a.setTicker(ticker); });
+    }
+    Ret setCategories(const QStringList& names)
+    {
+        return this->apply([&](T& a) { a.setCategories(names); });
+    }
+    [[nodiscard]] QStringList categories() const
+    {
+        T* axis = this->get();
+        return axis ? axis->categories() : QStringList { };
+    }
+    [[nodiscard]] qsizetype categoryIndex(const QString& name) const
+    {
+        T* axis = this->get();
+        return axis ? axis->categoryIndex(name) : -1;
     }
     Ret setTicks(bool show)
     {

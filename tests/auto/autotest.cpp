@@ -89,6 +89,17 @@
 #include "test-zoom-indicator/test-zoom-indicator.h"
 #include "test-axis-tag/test-axis-tag.h"
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
+#include "test-categories/test-categories.h"
+#include "test-stacked-areas/test-stacked-areas.h"
+#include "test-events/test-events.h"
+#include "test-bubbles/test-bubbles.h"
+#include "test-polar-bars/test-polar-bars.h"
+#include "test-polar-colormap/test-polar-colormap.h"
+#include "test-hexbin/test-hexbin.h"
+#include "test-contour-labels/test-contour-labels.h"
+#include "test-violin/test-violin.h"
+#include "test-vector-field/test-vector-field.h"
+#include "test-streamlines/test-streamlines.h"
 
 #include "reference-image.h"
 
@@ -269,6 +280,17 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestZoomIndicator);
     QCPTEST(TestAxisTag);
     QCPTEST(TestShortcutsMpl);
+    QCPTEST(TestCategories);
+    QCPTEST(TestStackedAreas);
+    QCPTEST(TestEvents);
+    QCPTEST(TestBubbles);
+    QCPTEST(TestPolarBars);
+    QCPTEST(TestPolarColorMap);
+    QCPTEST(TestHexbin);
+    QCPTEST(TestContourLabels);
+    QCPTEST(TestViolin);
+    QCPTEST(TestVectorField);
+    QCPTEST(TestStreamlines);
 
     return failures == 0 ? 0 : 1;
 }

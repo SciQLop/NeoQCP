@@ -14,6 +14,7 @@
 #include <vector>
 #include "glue-buffers.h"
 #include "glue-columns.h"
+#include "glue-arguments.h"
 
 // z of a colour map in C order, x-major: z[i * ny + j] belongs to x[i], y[j]. A 2-D array keeps its shape,
 // a flat sequence holds x.size() * y.size() values.
@@ -239,6 +240,29 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
     return normalisedSource(xs, ys, *grid, ys.size());
 }
 
+// The two grids of a stream field, u and v on the same nodes. Nullopt with the error set.
+inline std::optional<std::pair<std::shared_ptr<QCPDataSource2D>, std::shared_ptr<QCPDataSource2D>>>
+streamFieldOf(PyObject* x, PyObject* y, PyObject* u, PyObject* v)
+{
+    auto us = neoqcpSource2D(x, y, u);
+    if (!us && PyErr_Occurred())
+        return std::nullopt;
+    auto vs = neoqcpSource2D(x, y, v);
+    if (!vs && PyErr_Occurred())
+        return std::nullopt;
+    if (!us && !vs) // all empty: clears the field
+        return std::pair { us, vs };
+    if (!us || !vs || us->xSize() != vs->xSize() || us->ySize() != vs->ySize()) {
+        PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
+        return std::nullopt;
+    }
+    if (us->xSize() < 2 || us->ySize() < 2) {
+        PyErr_SetString(PyExc_ValueError, "streamlines need at least two rows and two columns");
+        return std::nullopt;
+    }
+    return std::pair { us, vs };
+}
+
 // Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.
 inline bool setGridInPlace(QCPColorMap& map, PyObject* x, PyObject* y, PyObject* z)
 {
@@ -288,7 +312,360 @@ inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y,
         return nullptr;
     map->setDataSource(std::move(source));
     styleColorMap(*map, options);
+    qcp::detail::applyContours(*map, options.contours);
     return map.get();
+}
+
+// Gives \a map its polar grid from angles, radii and z (see neoqcpSource2D). Errors set and false returned.
+inline bool setPolarGridInPlace(QCPPolarColorMap& map, PyObject* angles, PyObject* radii, PyObject* z)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(map, false);
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    map.setDataSource(std::move(source));
+    return true;
+}
+
+inline bool feedPolarGrid(const QCPPolarColorMapFeed& feed, PyObject* angles, PyObject* radii,
+                          PyObject* z)
+{
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    feed.setDataSource(std::move(source));
+    return true;
+}
+
+// The styling a polar colour map takes from QCPPolarColorMapOptions.
+inline void stylePolarColorMap(QCPPolarColorMap& map, const QCPPolarColorMapOptions& options)
+{
+    if (!options.colorBar)
+        map.setColorScale(nullptr);
+    map.setGradient(options.gradient);
+    map.setDataScale(options.dataScale);
+    map.setName(options.name);
+    if (options.dataRange)
+        map.setDataRange(*options.dataRange);
+    else
+        map.rescaleDataRange(true);
+}
+
+inline QCPPolarColorMap* polarColorMapInPlace(QCPPolarArea& area, PyObject* angles, PyObject* radii,
+                                              PyObject* z, const QCPPolarColorMapOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(area, nullptr);
+    auto source = neoqcpSource2D(angles, radii, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const auto map = area.add<QCPPolarColorMap>();
+    if (!map)
+        return nullptr;
+    map->setDataSource(std::move(source));
+    stylePolarColorMap(*map, options);
+    return map.get();
+}
+
+// The source of a hexbin over x, y and an optional third column. Errors set and nullptr returned.
+inline std::shared_ptr<QCPDataSource> hexbinSource(PyObject* x, PyObject* y, PyObject* third)
+{
+    const auto keys = neoqcpColumn(x, "x");
+    if (!keys)
+        return nullptr;
+    const auto values = neoqcpColumn(y, "y");
+    if (!values)
+        return nullptr;
+    std::vector<double> xs = asDoubles(keys->numbers), ys = asDoubles(values->numbers);
+    if (xs.size() != ys.size()) {
+        PyErr_SetString(PyExc_ValueError, "x and y must have equal length");
+        return nullptr;
+    }
+    if (third && third != Py_None) {
+        const auto extras = neoqcpColumn(third, "values");
+        if (!extras)
+            return nullptr;
+        std::vector<double> zs = asDoubles(extras->numbers);
+        if (zs.size() != xs.size()) {
+            PyErr_SetString(PyExc_ValueError, "values must have the same length as x and y");
+            return nullptr;
+        }
+        return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+            std::move(xs), std::vector<std::vector<double>> { std::move(ys), std::move(zs) });
+    }
+    return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+        std::move(xs), std::move(ys));
+}
+
+inline bool setHexbinInPlace(QCPHexbin& hexbin, PyObject* x, PyObject* y, PyObject* third = nullptr)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(hexbin, false);
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return false;
+    hexbin.setDataSource(std::move(source));
+    return true;
+}
+
+inline bool feedHexbin(const QCPHexbinFeed& feed, PyObject* x, PyObject* y, PyObject* third = nullptr)
+{
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return false;
+    feed.setDataSource(std::move(source));
+    return true;
+}
+
+inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* third,
+                                int columns, int minimumCount, PyObject* gradient,
+                                const QString& name, QCPAxis* keyAxis, QCPAxis* valueAxis)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    if (columns <= 0) {
+        PyErr_SetString(PyExc_ValueError, "columns must be positive");
+        return nullptr;
+    }
+    if (minimumCount < 0) {
+        PyErr_SetString(PyExc_ValueError, "minimumCount must not be negative");
+        return nullptr;
+    }
+    QCPColorGradient colors;
+    if (isGiven(gradient) && !gradientArgument(gradient, colors))
+        return nullptr;
+    auto source = hexbinSource(x, y, third);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    QCPHexbinOptions options;
+    options.keyAxis = QCPHandle<QCPAxis>(keyAxis);
+    options.valueAxis = QCPHandle<QCPAxis>(valueAxis);
+    const auto plot = rect.add<QCPHexbin>(qcp::detail::keyAxisOf(rect, options),
+                                           qcp::detail::valueAxisOf(rect, options));
+    if (!plot)
+        return nullptr;
+    plot->setColumns(columns);
+    plot->setMinimumCount(minimumCount);
+    if (isGiven(gradient))
+        plot->setGradient(colors);
+    if (!name.isEmpty())
+        plot->setName(name);
+    plot->setDataSource(std::move(source));
+    plot->rescaleDataRange(true);
+    return plot.get();
+}
+
+inline bool contoursArgument(PyObject* object, QCPContourOptions& out)
+{
+    if (!isGiven(object))
+        return true;
+    if (PyBool_Check(object)) {
+        out.levels = QCPContourLevels(object == Py_True);
+        return true;
+    }
+    if (PyLong_Check(object)) {
+        const long count = PyLong_AsLong(object);
+        if (count == -1 && PyErr_Occurred())
+            return false;
+        out.levels = QCPContourLevels(static_cast<int>(count));
+        return true;
+    }
+    const auto levels = neoqcpColumn(object, "contours");
+    if (!levels)
+        return false;
+    out.levels = QCPContourLevels(asDoubles(levels->numbers));
+    return true;
+}
+
+inline QCPColorMap* contourInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+                                   PyObject* levels)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    const auto levelColumn = neoqcpColumn(levels, "levels");
+    if (!levelColumn)
+        return nullptr;
+    const std::vector<double> levelValues = asDoubles(levelColumn->numbers);
+    if (levelValues.empty()) {
+        PyErr_SetString(PyExc_ValueError, "contour needs at least one level");
+        return nullptr;
+    }
+    auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const auto map = rect.add<QCPColorMap>();
+    if (!map)
+        return nullptr;
+    map->setDataSource(std::move(source));
+    map->setContourLevels(QVector<double>(levelValues.begin(), levelValues.end()));
+    map->setImageVisible(false);
+    map->setColorScale(nullptr);
+    return map.get();
+}
+
+// A contour style list, one dict per level: {"level": number, "pen": pen or None, "label": str}.
+inline bool contourStylesFromPython(PyObject* object, QVector<QCPContourStyle>& out)
+{
+    out.clear();
+    if (!isGiven(object))
+        return true;
+    const auto readOne = [&](PyObject* item) -> bool {
+        if (!PyDict_Check(item)) {
+            PyErr_SetString(PyExc_TypeError, "each contour style must be a dict");
+            return false;
+        }
+        QCPContourStyle style;
+        PyObject* level = PyDict_GetItemString(item, "level");
+        if (!level || level == Py_None) {
+            PyErr_SetString(PyExc_ValueError, "a contour style needs a level");
+            return false;
+        }
+        style.level = PyFloat_AsDouble(level);
+        if (style.level == -1.0 && PyErr_Occurred())
+            return false;
+        if (PyObject* pen = PyDict_GetItemString(item, "pen"); pen && pen != Py_None) {
+            if (!penArgument(pen, style.pen))
+                return false;
+        }
+        if (PyObject* label = PyDict_GetItemString(item, "label"); label && label != Py_None) {
+            if (!PyUnicode_Check(label)) {
+                PyErr_SetString(PyExc_TypeError, "a contour style label must be a string");
+                return false;
+            }
+            Py_ssize_t size = 0;
+            const char* text = PyUnicode_AsUTF8AndSize(label, &size);
+            if (!text)
+                return false;
+            style.label = QString::fromUtf8(text, int(size));
+        }
+        out.append(style);
+        return true;
+    };
+    if (PyDict_Check(object))
+        return readOne(object);
+    const auto styles = itemsOf(object, "contour styles must be a list of dicts");
+    if (styles.isNull())
+        return false;
+    for (Py_ssize_t i = 0; i < PyTuple_Size(styles.object()); ++i)
+        if (!readOne(PyTuple_GetItem(styles.object(), i)))
+            return false;
+    return true;
+}
+
+inline PyObject* contourStylesToPython(const QVector<QCPContourStyle>& styles)
+{
+    SbkConverter* penConverter = Shiboken::Conversions::getConverter("QPen");
+    PyObject* list = PyList_New(styles.size());
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < styles.size(); ++i) {
+        PyObject* item = PyDict_New();
+        if (!item) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        const QCPContourStyle& style = styles[i];
+        PyObject* level = PyFloat_FromDouble(style.level);
+        if (!level || PyDict_SetItemString(item, "level", level) < 0) {
+            Py_XDECREF(level);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(level);
+        PyObject* pen = nullptr;
+        if (style.pen) {
+            if (!penConverter) {
+                PyErr_SetString(PyExc_RuntimeError, "no converter for QPen");
+                Py_DECREF(item);
+                Py_DECREF(list);
+                return nullptr;
+            }
+            pen = Shiboken::Conversions::copyToPython(penConverter, &*style.pen);
+        } else {
+            Py_INCREF(Py_None);
+            pen = Py_None;
+        }
+        if (!pen || PyDict_SetItemString(item, "pen", pen) < 0) {
+            Py_XDECREF(pen);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(pen);
+        const QByteArray labelText = style.label.toUtf8();
+        PyObject* label = PyUnicode_FromStringAndSize(labelText.constData(), labelText.size());
+        if (!label || PyDict_SetItemString(item, "label", label) < 0) {
+            Py_XDECREF(label);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(label);
+        PyList_SetItem(list, i, item);
+    }
+    return list;
+}
+
+inline bool contourLabelFormatChar(PyObject* object, char& out)
+{
+    if (!PyUnicode_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, "contour label format must be a string");
+        return false;
+    }
+    Py_ssize_t size = 0;
+    const char* text = PyUnicode_AsUTF8AndSize(object, &size);
+    if (!text)
+        return false;
+    if (size != 1) {
+        PyErr_SetString(PyExc_ValueError, "contour label format must be one character");
+        return false;
+    }
+    out = text[0];
+    return true;
+}
+
+inline bool contourLabelFormatFromPython(PyObject* formatObject, PyObject* precisionObject,
+                                         QCPContourLabelFormat& out)
+{
+    out = QCPContourLabelFormat{};
+    if (formatObject && PyDict_Check(formatObject)) {
+        if (PyObject* value = PyDict_GetItemString(formatObject, "format"); isGiven(value)) {
+            if (!contourLabelFormatChar(value, out.format))
+                return false;
+        }
+        if (PyObject* value = PyDict_GetItemString(formatObject, "precision"); isGiven(value)) {
+            const long precision = PyLong_AsLong(value);
+            if (precision == -1 && PyErr_Occurred())
+                return false;
+            out.precision = int(precision);
+        }
+        return true;
+    }
+    if (isGiven(formatObject) && !contourLabelFormatChar(formatObject, out.format))
+        return false;
+    if (isGiven(precisionObject)) {
+        const long precision = PyLong_AsLong(precisionObject);
+        if (precision == -1 && PyErr_Occurred())
+            return false;
+        out.precision = int(precision);
+    }
+    return true;
+}
+
+inline PyObject* contourLabelFormatToPython(const QCPContourLabelFormat& format)
+{
+    PyObject* dict = PyDict_New();
+    if (!dict)
+        return nullptr;
+    PyObject* formatChar = PyUnicode_FromStringAndSize(&format.format, 1);
+    PyObject* precision = PyLong_FromLong(format.precision);
+    if (!formatChar || !precision || PyDict_SetItemString(dict, "format", formatChar) < 0
+        || PyDict_SetItemString(dict, "precision", precision) < 0) {
+        Py_XDECREF(formatChar);
+        Py_XDECREF(precision);
+        Py_DECREF(dict);
+        return nullptr;
+    }
+    Py_DECREF(formatChar);
+    Py_DECREF(precision);
+    return dict;
 }
 
 #endif

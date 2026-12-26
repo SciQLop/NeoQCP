@@ -23,11 +23,11 @@ from NeoQCP import NeoQCPBindings as B
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPGridCell", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
-                 *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Financial", "StatisticalBox")),
-                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "GraphPlottable1D", "Histogram",
-                                                 "Intervals", "PolarGraph", "StatisticalBox")),
-                 "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHexbinFeed", "QCPHistogram1DOps", "QCPPolarColorMapFeed", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPGridCell", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
+                 *(f"QCP{name}Data" for name in ("Bars", "Bubbles", "Curve", "ErrorBars", "Events", "Financial", "PolarBars", "StatisticalBox", "VectorField", "Violin")),
+                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Bubbles", "Events", "GraphPlottable1D", "Histogram",
+                                                 "Intervals", "PolarBars", "PolarGraph", "StackedAreas", "StatisticalBox", "VectorField", "Violin")),
+                 "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
     for name, cls in vars(B).items()
@@ -126,6 +126,19 @@ def intervals_row(e):
     return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPIntervalsLegendItem))
 
 
+def stacked_row(e):
+    e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]], names=["a", "b"])
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPStackedAreasLegendItem))
+
+
+def bubble_size_row(e):
+    bubbles = e.rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0])
+    e.plot.legend().addSizes(bubbles, [1.0, 4.0])
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPBubbleSizeLegendItem))
+
+
 def group_graph_row(e):
     e.rect.line([0.0, 1.0], np.array([[0.0, 1.0], [1.0, 2.0]]), name="two")
     legend = e.plot.legend()
@@ -178,6 +191,8 @@ COVERED = {
     "createAxisRect": (lambda e: e.plot.createAxisRect(), B.QCPAxisRect),
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap),
+    "contour": (lambda e: e.rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [1.5]), B.QCPColorMap),
+    "hexbin": (lambda e: e.rect.hexbin([0.0, 1.0], [0.0, 1.0]), B.QCPHexbin),
     "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),
     "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),
     "selectionDecorator": (lambda e: e.graph.selectionDecorator(), B.QCPSelectionDecorator),
@@ -218,6 +233,14 @@ COVERED = {
     "errorbar": (lambda e: e.rect.errorbar([0.0, 1.0], [1.0, 2.0], [0.5, 0.5]), B.QCPGraph),
     "hist": (lambda e: e.rect.hist([0.1, 0.5, 0.9], bins=2), B.QCPHistogram),
     "boxplot": (lambda e: e.rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]]), B.QCPStatisticalBox),
+    "stack": (lambda e: e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]]), B.QCPStackedAreas),
+    "events": (lambda e: e.rect.events([[0.2, 0.5], [0.3]]), B.QCPEvents),
+    "bubbles": (lambda e: e.rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0]), B.QCPBubbles),
+    "violin": (lambda e: e.rect.violin([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0]]), B.QCPViolin),
+    "quiver": (lambda e: e.rect.quiver([0.0, 1.0], [0.0, 1.0], [1.0, 0.0], [0.0, 1.0]), B.QCPVectorField),
+    "streamlines": (lambda e: e.rect.streamlines([0.0, 1.0], [0.0, 1.0], [1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0]),
+                    B.QCPStreamlines),
+    "stackedAreas": (lambda e: stacked_row(e).stackedAreas(), B.QCPStackedAreas),
     "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
                     B.QCPFinancial),
@@ -277,9 +300,13 @@ COVERED = {
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
 # rect's): the walk sees the name once, so the plot-level ones are called here.
 SAME_NAME_CREATORS = {
+    "QCPPolarArea.bar": (lambda e: polar_area(e).bar([0.0, 90.0], [1.0, 0.5], width=20.0), B.QCPPolarBars),
+    "QCPPolarArea.colorMap": (lambda e: polar_area(e).colorMap([0.0, 180.0], [0.5], [1.0, 2.0]), B.QCPPolarColorMap),
+    "QCPPolarArea.colorScale": (lambda e: polar_area(e).colorScale(), B.QCPColorScale),
     "QCPPolarArea.grid": (lambda e: polar_area(e).grid(), B.QCPPolarGrid),
     "QCPPolarGrid.radialAxis": (lambda e: polar_area(e).grid().radialAxis(), B.QCPPolarAxisRadial),
     "QCPIntervalsLegendItem.intervals": (lambda e: intervals_row(e).intervals(), B.QCPIntervals),
+    "QCPBubbleSizeLegendItem.bubbles": (lambda e: bubble_size_row(e).bubbles(), B.QCPBubbles),
     "QCPPlottableGroup.members": (lambda e: filled_group(e).members(), B.QCPPlottable),
     "QCustomPlot.plottableGroups": (lambda e: (filled_group(e), e.plot.plottableGroups())[1], B.QCPPlottableGroup),
     "QCPAlignmentGroup.elements": (lambda e: aligned(e).elements(), B.QCPLayoutElement),
@@ -323,7 +350,8 @@ def test_unowned_part_return_is_a_group_and_invalid_once_its_members_are_gone(qa
 
 # The polar area (and the layout grid addElement returns) is made in Python and adopted by the plot: it is the plot's,
 # and holding it or one of its parts keeps nothing alive (a link back to the plot would be a cycle the collector cannot see).
-OF_A_PYTHON_MADE_PART = {"QCPPolarArea.grid", "QCPPolarGrid.radialAxis", "addElement", "angularAxis", "polarArea",
+OF_A_PYTHON_MADE_PART = {"QCPPolarArea.bar", "QCPPolarArea.colorMap", "QCPPolarArea.colorScale",
+                         "QCPPolarArea.grid", "QCPPolarGrid.radialAxis", "addElement", "angularAxis", "polarArea",
                          "polarGraph", "radialAxis"}
 
 

@@ -28,13 +28,17 @@
 
 #include "../coords.h"
 #include "../global.h"
+#include "../handle-fwd.h"
 #include "../layout.h"
 #include <QPainterPath>
+#include <memory>
 
 class QCPPainter;
 class QCustomPlot;
 class QCPAxis;
 class QCPAxisBase;
+class QCPColorScale;
+class QCPColorScaleHost;
 class QCPCoordinateSystem;
 
 namespace qcp::detail
@@ -79,6 +83,13 @@ public:
     Qt::AspectRatioMode backgroundScaledMode() const { return mBackgroundScaledMode; }
 
     [[nodiscard]] QCPHandle<QCPLayoutInset> insetLayout() const { return QCPHandle<QCPLayoutInset>(mInsetLayout); }
+
+    //! The colour scale this area owns and places in its margin, created on first call. Empty for an
+    //! area that places none: only axis rects and polar areas do.
+    [[nodiscard]] QCPColorScaleOps<QCPColorScale> ownedColorScale();
+
+    //! The shared owner of the area's colour scale: creation, room, placement and users.
+    [[nodiscard]] QCPColorScaleHost* colorScaleHost() const { return mColorScaleHost.get(); }
 
     //! The index the next plottable added here takes in the theme's colour cycle.
     [[nodiscard]] int nextCycleIndex() const { return mNextCycleIndex; }
@@ -148,6 +159,7 @@ signals:
 
 protected:
     // property members:
+    std::unique_ptr<QCPColorScaleHost> mColorScaleHost;
     QBrush mBackgroundBrush;
     bool mBackgroundSetByUser = false;
     QPixmap mBackgroundPixmap;

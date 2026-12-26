@@ -20,6 +20,8 @@ class QCPBarsGroupOps;
 template <typename T, typename Self = void>
 class QCPBarsOps;
 template <typename T, typename Self = void>
+class QCPBubblesOps;
+template <typename T, typename Self = void>
 class QCPColorMapOps;
 template <typename T, typename Self = void>
 class QCPColorScaleOps;
@@ -27,6 +29,8 @@ template <typename T, typename Self = void>
 class QCPCurveOps;
 template <typename T, typename Self = void>
 class QCPErrorBarsOps;
+template <typename T, typename Self = void>
+class QCPEventsOps;
 template <typename T, typename Self = void>
 class QCPFinancialOps;
 template <typename T, typename Self = void>
@@ -80,11 +84,25 @@ class QCPPolarAxisRadialOps;
 template <typename T, typename Self = void>
 class QCPPolarGraphOps;
 template <typename T, typename Self = void>
+class QCPHexbinOps;
+template <typename T, typename Self = void>
+class QCPPolarBarsOps;
+template <typename T, typename Self = void>
+class QCPPolarColorMapOps;
+template <typename T, typename Self = void>
 class QCPPolarGridOps;
+template <typename T, typename Self = void>
+class QCPStackedAreasOps;
 template <typename T, typename Self = void>
 class QCPStatisticalBoxOps;
 template <typename T, typename Self = void>
+class QCPStreamlinesOps;
+template <typename T, typename Self = void>
 class QCPTextElementOps;
+template <typename T, typename Self = void>
+class QCPVectorFieldOps;
+template <typename T, typename Self = void>
+class QCPViolinOps;
 template <typename T, typename Self = void>
 class QCPWaterfallGraphOps;
 

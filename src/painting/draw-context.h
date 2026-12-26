@@ -92,6 +92,10 @@ struct QCP_LIB_DECL QCPKeyWindow
     double pixelsPerKey = 0.0;
     QCPScale scale { };
     double pixelsPerScale = 0.0;
+
+    //! \a keys with \a pixels more on each side: where the rows lie whose marks, that large on screen,
+    //! reach into the window.
+    [[nodiscard]] QCPRange widened(double pixels) const;
 };
 
 //! The key axis' pixels per data unit, as a magnitude; 0 when the range has no extent.
@@ -214,6 +218,13 @@ public:
     [[nodiscard]] bool exporting() const { return mExporting; }
 
     /*!
+      The device pixels per logical pixel of what this frame draws into: the paint buffer's device
+      pixel ratio on screen, the export scale of the painter for an export. A recording that builds
+      an image at the resolution of what is drawn reads it.
+    */
+    [[nodiscard]] double devicePixelRatio() const;
+
+    /*!
       Names the datum every command recorded after this draws: an index into the object's own data,
       -1 (the default) for none. A hit on such a command reports the index beside the distance, so a
       click lands on one datum instead of the whole object, and a plottable can hand a one-point
@@ -327,7 +338,7 @@ private:
     //! ratio mapping (a cartesian area maps axis ratios, a polar one is asked by its system).
     QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis, const QCPArea* area,
                    const QCPTheme* theme, bool exporting = false, const QRectF& clip = { },
-                   const QCPCoordinateSystem* system = nullptr);
+                   const QCPCoordinateSystem* system = nullptr, double devicePixelRatio = 1.0);
     friend class TestCoords; //!< records a position without going through an item
     friend class TestDrawContext;
     friend class TestRepaint; //!< the GPU replay tests record through the same door
@@ -335,6 +346,7 @@ private:
     friend class QCPDrawnCore; //!< the adapter records an object's draw() into its cache
     friend class QCPGraph; //!< spares zooms, as does the next one
     friend class QCPFillBetween;
+    friend class QCPStackedAreas;
 
     const QCPAxis* mKeyAxis = nullptr;
     const QCPAxis* mValueAxis = nullptr;
@@ -347,6 +359,7 @@ private:
     QRectF mViewport;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
+    double mDevicePixelRatio = 1.0;
     //! From here on the windows are little more than the view when the scale changed since the
     //! recording before: the next frame of a zoom makes the recording again. For a drawing whose cost
     //! follows the window, and that nothing far beside the view reaches into.

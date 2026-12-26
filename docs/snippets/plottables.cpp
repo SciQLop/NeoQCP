@@ -103,6 +103,7 @@ DOC_SNIPPET(plottables_financial, 600, 360)
 DOC_SNIPPET(plottables_error_bars, 600, 360)
 {
     // [plottables_error_bars]
+    using namespace QCP::Literals;
     std::mt19937 rng(3);
     std::normal_distribution<double> noise(0.0, 1.0);
     QVector<double> x(12), y(12), error(12);
@@ -115,7 +116,7 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
     auto points = customPlot->add<QCPGraph>()
         .setData(x, y)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 7 }));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 7_px));
     auto errors = customPlot->add<QCPErrorBars>();
     errors->removeFromLegend();
     errors->setDataPlottable(points);
@@ -131,9 +132,12 @@ DOC_SNIPPET(plottables_statistical_box, 600, 360)
     // [plottables_statistical_box]
     auto boxes = customPlot->add<QCPStatisticalBox>().setBrush(QColor(31, 119, 180, 70));
     //             key  min  Q1   median  Q3   max  outliers
-    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1.1, .lowerQuartile = 1.9, .median = 2.25, .upperQuartile = 2.7, .maximum = 3.4 });
-    boxes->addData(QCPStatisticalBoxData { .key = 2, .minimum = 0.8, .lowerQuartile = 1.5, .median = 1.9, .upperQuartile = 2.3, .maximum = 3.0 }, { 4.1, 4.4 });
-    boxes->addData(QCPStatisticalBoxData { .key = 3, .minimum = 1.6, .lowerQuartile = 2.5, .median = 3.1, .upperQuartile = 3.6, .maximum = 4.6 }, { 0.6 });
+    boxes->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1.1, .lowerQuartile = 1.9,
+                                           .median = 2.25, .upperQuartile = 2.7, .maximum = 3.4 });
+    boxes->addData(QCPStatisticalBoxData { .key = 2, .minimum = 0.8, .lowerQuartile = 1.5,
+                                           .median = 1.9, .upperQuartile = 2.3, .maximum = 3.0 }, { 4.1, 4.4 });
+    boxes->addData(QCPStatisticalBoxData { .key = 3, .minimum = 1.6, .lowerQuartile = 2.5,
+                                           .median = 3.1, .upperQuartile = 3.6, .maximum = 4.6 }, { 0.6 });
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->setTicks({ 1, 2, 3 }, { "sensor A", "sensor B", "sensor C" });
     auto ax = customPlot->axisRect();
@@ -305,4 +309,199 @@ DOC_CODE(plottables_histogram_binned)
     histogram->setBinned({ 0, 1, 2, 4, 8 }, { { 3, 7, 5, 1 }, { 1, 4, 6, 2 } });
     customPlot->rescaleAxes();
     // [/plottables_histogram_binned]
+}
+
+DOC_SNIPPET(plottables_stacked_areas, 600, 360)
+{
+    // [plottables_stacked_areas]
+    const std::vector<double> months { 1, 2, 3, 4, 5, 6 };
+    const std::vector<std::vector<double>> shares { { 40, 38, 35, 30, 26, 22 },
+                                                    { 30, 32, 35, 38, 41, 44 },
+                                                    { 30, 30, 30, 32, 33, 34 } };
+    auto ax = customPlot->axisRect();
+    ax->stack(months, shares, { .names = { "coal", "gas", "clean" } });
+    ax->xAxis().setLabel("month");
+    ax->yAxis().setLabel("share (%)");
+    customPlot->legend->setVisible(true);
+    // [/plottables_stacked_areas]
+}
+
+DOC_SNIPPET(plottables_events, 600, 360)
+{
+    // [plottables_events]
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<double> moment(0.0, 10.0);
+    std::vector<std::vector<double>> bursts(3);
+    for (int line = 0; line < 3; ++line)
+        for (int i = 0; i < 40 + 20 * line; ++i)
+            bursts[std::size_t(line)].push_back(moment(rng));
+    auto ax = customPlot->axisRect();
+    ax->events(bursts, { .offsets = { 0.0, 1.0, 2.0 }, .length = 0.7 });
+    ax->xAxis().setLabel("time [s]");
+    ax->yAxis().setLabel("detector");
+    // [/plottables_events]
+}
+
+DOC_SNIPPET(plottables_bubbles, 600, 360)
+{
+    // [plottables_bubbles]
+    using namespace QCP::Literals;
+    std::mt19937 rng(23);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> x(80), y(80), sizes(80), values(80);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = unit(rng) * 10.0;
+        y[i] = unit(rng) * 10.0;
+        sizes[i] = 1.0 + 99.0 * unit(rng) * unit(rng);
+        values[i] = unit(rng);
+    }
+    auto ax = customPlot->axisRect();
+    auto bubbles = ax->bubbles(x, y, sizes,
+                               { .values = values, .diameters = { 4_px, 40_px } });
+    customPlot->legend->addSizes(bubbles, { 10, 50, 100 });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    customPlot->legend->setVisible(true);
+    // [/plottables_bubbles]
+}
+
+DOC_SNIPPET(plottables_polar_bars, 600, 420)
+{
+    // [plottables_polar_bars]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1.2);
+
+    std::vector<double> angles, radii;
+    for (double angle = 10.0; angle <= 350.0; angle += 20.0)
+    {
+        angles.push_back(angle);
+        radii.push_back(0.35 + 0.55 * std::abs(std::cos(angle * std::numbers::pi / 180.0)));
+    }
+    area->bar(angles, radii, { .width = 16.0, .base = 0.15,
+                               .brush = QColor(31, 119, 180) });
+    area->radialAxis()->setLabel("response");
+    // [/plottables_polar_bars]
+}
+
+DOC_SNIPPET(plottables_polar_colormap, 600, 420)
+{
+    // [plottables_polar_colormap]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1);
+
+    std::vector<double> angles, radii, values;
+    for (int a = 0; a < 360; a += 10)
+        angles.push_back(a);
+    for (int r = 0; r <= 10; ++r)
+        radii.push_back(0.1 * r);
+    for (double angle : angles)
+    {
+        const double theta = angle * std::numbers::pi / 180.0;
+        for (double radius : radii)
+            values.push_back(radius * std::sin(2.0 * theta - radius * 3.0));
+    }
+    area->colorMap(angles, radii, values, { .gradient = QCPColorGradient::gpViridis });
+    area->colorScale().setLabel("amplitude");
+    area->radialAxis()->setLabel("radius");
+    // [/plottables_polar_colormap]
+}
+
+DOC_SNIPPET(plottables_hexbin, 600, 360)
+{
+    // [plottables_hexbin]
+    std::mt19937 rng(17);
+    std::normal_distribution<double> a(3.0, 0.8), b(6.0, 0.5), noise(0.0, 0.15);
+    std::vector<double> x(4000), y(4000);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        if (i % 2 == 0)
+        {
+            x[i] = a(rng);
+            y[i] = a(rng);
+        }
+        else
+        {
+            x[i] = b(rng);
+            y[i] = b(rng);
+        }
+        x[i] += noise(rng);
+        y[i] += noise(rng);
+    }
+    auto ax = customPlot->axisRect();
+    ax->hexbin(x, y, { .columns = 40, .minimumCount = 1,
+                       .gradient = QCPColorGradient::gpViridis });
+    ax->xAxis().setLabel("x").setRange(0, 10);
+    ax->yAxis().setLabel("y").setRange(0, 10);
+    // [/plottables_hexbin]
+}
+
+DOC_SNIPPET(plottables_violins, 600, 360)
+{
+    // [plottables_violins]
+    std::mt19937 rng(19);
+    std::normal_distribution<double> a(2.0, 0.5), b(3.2, 0.9), c(4.0, 0.3);
+    std::vector<double> keys { 0, 1, 2 };
+    std::vector<std::vector<double>> samples(3);
+    for (int i = 0; i < 300; ++i)
+    {
+        samples[0].push_back(a(rng));
+        samples[1].push_back(b(rng));
+        samples[2].push_back(c(rng));
+    }
+    auto ax = customPlot->axisRect();
+    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true });
+    ax->xAxis().setLabel("week");
+    ax->yAxis().setLabel("value");
+    // [/plottables_violins]
+}
+
+DOC_SNIPPET(plottables_quiver, 600, 360)
+{
+    // [plottables_quiver]
+    std::vector<double> x, y, u, v;
+    for (int row = 0; row <= 10; ++row)
+        for (int column = 0; column <= 10; ++column)
+        {
+            const double px = double(row) - 5.0, py = double(column) - 5.0;
+            x.push_back(px);
+            y.push_back(py);
+            u.push_back(-py);
+            v.push_back(px);
+        }
+    auto ax = customPlot->axisRect();
+    ax->quiver(x, y, u, v, { .unitsPerPixel = 0.25,
+                             .pivot = QCPVectorField::Pivot::Middle,
+                             .colorByLength = true });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    // [/plottables_quiver]
+}
+
+DOC_SNIPPET(plottables_streamlines, 600, 360)
+{
+    // [plottables_streamlines]
+    const int n = 40;
+    std::vector<double> x(n), y(n), u, v;
+    for (int i = 0; i < n; ++i)
+    {
+        x[i] = -2.0 + 4.0 * i / (n - 1);
+        y[i] = -2.0 + 4.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            u.push_back(-y[j]);
+            v.push_back(x[i]);
+        }
+    auto ax = customPlot->axisRect();
+    ax->streamlines(x, y, u, v, { .density = 1.5 });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    customPlot->legend->setVisible(true);
+    // [/plottables_streamlines]
 }

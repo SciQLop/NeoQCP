@@ -104,6 +104,8 @@ public:
     //! Where the axis shows \a key, NaN for one a log axis cannot show.
     [[nodiscard]] double position(double key) const;
     [[nodiscard]] double keyAt(double position) const;
+    //! The units of the axis' scale in one unit of position(), which is log10 whatever the base.
+    [[nodiscard]] double scaleUnits() const;
 
 private:
     QCPScale mScale;

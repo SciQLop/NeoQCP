@@ -226,15 +226,15 @@ public drawing API only, as a user would: every one is also a torture test of th
 
 | # | Item | Outcome | Where |
 |---|---|---|---|
-| n1 | Vector field (quiver) and streamlines | project: new plot types | gallery #15 |
-| n2 | Polar spectrogram and polar bars (wedges) | project: new plot types | gallery #22 |
-| n3 | Violin and box plots computed from raw data | project: new plot types | gallery #16, #17 |
-| n4 | Scatter with size by value, and a size legend | project: new plot types | gallery #23 |
-| n5 | Stacked areas | project: new plot types | gallery #21 |
-| n6 | Event (raster) plot | project: new plot types | matplotlib eventplot |
-| n7 | Hexbin | project: new plot types | gallery #18 |
-| n8 | Categorical axis (text keys) | project: new plot types | gallery #6 |
-| n9 | Contour labels and per-level styles | project: new plot types | gallery #13 |
+| n1 | Vector field (quiver) and streamlines | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #15 |
+| n2 | Polar spectrogram and polar bars (wedges) | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #22 |
+| n3 | Violin and box plots computed from raw data | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #16, #17 |
+| n4 | Scatter with size by value, and a size legend | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #23 |
+| n5 | Stacked areas | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #21 |
+| n6 | Event (raster) plot | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | matplotlib eventplot |
+| n7 | Hexbin | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #18 |
+| n8 | Categorical axis (text keys) | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #6 |
+| n9 | Contour labels and per-level styles | **done** (`docs/plans/neoqcp-3/plot-types-rulings.md`) | gallery #13 |
 | n10 | Peak-fit editor: drag peaks, resize widths with handles, live fit and residual panel | milestone 6 target 11 | annotations + linked panels |
 | n11 | **Done 2026-11-16** (`docs/plans/neoqcp-3/n11-rulings.md`). Data-taking calls tested with third-party arrays: xtensor (`xt::xtensor`, `xt::view`), Eigen vectors and blocks, `std::mdspan` rows, Armadillo, a strided view. Each passes `QCPNumberRange` (or fails with a readable error), copies once, keeps the order. Direction (maintainer, 2026-11-15): any data structure is supported without redefining a class, STL-style. A `qcp::numbers` customization point object (like `std::ranges::begin`): a user free function `qcp_numbers(x)` found by argument-dependent lookup, else a plain range; `QCPNumberRange` is defined as "qcp::numbers(x) is valid"; every data call reads through it; contiguous double is read in place; `qcp_columns(m)` for 2D (colour-map z, value columns), and a deleted `qcp_numbers` stops a matrix from being flattened. No traits specialisation, no tag_invoke. Before 6f `colorMap`. Standard: move NeoQCP and SciQLopPlots to C++23 (approved 2026-11-15; manylinux_2_34/2_39 ship GCC 14, enough for zip, ranges::to, expected); `std::mdspan` comes from the Kokkos reference wrap where the standard header is missing (GCC 14), same name and API; first step is a cpp_std=c++23 branch with CI on every platform | maintainer, 2026-11-15 | `QCPNumberRange` (6b), data constructors, `ax->line` |
 

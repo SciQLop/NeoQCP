@@ -121,6 +121,8 @@ See {doc}`coordinate-systems`.
 
 See {doc}`export`.
 
+- **Financial and error-bar legend icons can be misplaced under a scaled, rotated export.**
+  They draw in pixels and assume a plain fit of the icon rect.
 - **Contour labels are a picture in PDF and SVG**, not text.
 
 ## Performance

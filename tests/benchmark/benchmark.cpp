@@ -117,6 +117,7 @@ private slots:
     void QCPGpu_GraphZoom1M();
     void QCPGpu_CloudZoom1M();
     void QCPGpu_GraphColored100kPan();
+    void QCPGpu_StackedAreasPan100k();
     void QCPGpu_CurvePan100k();
     void QCPGpu_Bars10k();
     void QCPGpu_BarsPan10k();
@@ -171,6 +172,13 @@ private slots:
     void QCPPolar_Export10k();
     void QCPPlottables_Pan200();
     void QCPPlottables_Zoom200();
+    void QCPEvents_Record1M();
+    void QCPBubbles_Record1M();
+    void QCPHexbin_Bin1M();
+    void QCPVectorField_Record1M();
+    void QCPStreamlines_Record1M();
+    void QCPViolin_Record1M();
+    void QCPStackedAreas_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -2165,6 +2173,33 @@ void Benchmark::QCPGpu_GraphColored100kPan()
     }
 }
 
+void Benchmark::QCPGpu_StackedAreasPan100k()
+{
+    QWidget host;
+    QCustomPlot* plot = nullptr;
+    if (!makeGpuPlot(host, plot))
+        QSKIP("no QRhi on this platform (qoffscreen)");
+    std::vector<double> keys;
+    std::vector<std::vector<double>> values;
+    fillSineMulti(100000, 100.0, 5, keys, values);
+    for (std::vector<double>& column : values)
+        for (double& value : column)
+            value += 1.2; // all above the baseline
+    QVERIFY(plot->axisRect()->stack(keys, values));
+    plot->xAxis->setRange(20, 60); // 40000 rows in the view: many on each pixel
+    plot->yAxis->setRange(0, 12);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    double left = 20;
+    QBENCHMARK
+    {
+        left += 0.4; // 1 % of the window
+        if (left > 60)
+            left = 20;
+        plot->xAxis->setRange(left, left + 40);
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPGpu_CurvePan100k()
 {
     QWidget host;
@@ -3416,6 +3451,169 @@ void Benchmark::QCPPlottables_Zoom200()
 
 // A scale maps and unmaps per point: 1/log(base) and the symlog slope are cached in the value, so
 // this row measures the two multiplications and the logarithm, not a recomputed constant.
+void Benchmark::QCPEvents_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> keys(static_cast<std::size_t>(n)), lines(static_cast<std::size_t>(n), 0.0);
+    for (int i = 0; i < n; ++i)
+        keys[std::size_t(i)] = 10.0 * i / n;
+    auto* events = mPlot->add<QCPEvents>().get();
+    events->setData(keys, lines);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(-1, 2);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        events->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPBubbles_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n)), sizes(static_cast<std::size_t>(n));
+    std::vector<double> colors(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * i / n;
+        y[std::size_t(i)] = 5.0 * (i % 97) / 97.0;
+        sizes[std::size_t(i)] = 1.0 + double(i % 101);
+        colors[std::size_t(i)] = double(i % 1000);
+    }
+    auto* bubbles = mPlot->add<QCPBubbles>().get();
+    bubbles->setData(x, y, sizes, colors);
+    bubbles->rescaleDataRange();
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 5);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        bubbles->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPHexbin_Bin1M()
+{
+    const int n = 1000000;
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * double(i % 1009) / 1009.0;
+        y[std::size_t(i)] = 10.0 * double(i % 997) / 997.0;
+    }
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    auto hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 50 });
+    QVERIFY(hexbin);
+    QTRY_VERIFY_WITH_TIMEOUT(!hexbin->pipeline().isBusy(), 5000);
+    QBENCHMARK
+    {
+        const auto grid = hexbin->pipeline().makeFor(ViewportParams { });
+        QVERIFY(grid);
+    }
+}
+
+void Benchmark::QCPVectorField_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n)), u(static_cast<std::size_t>(n)), v(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * i / n;
+        y[std::size_t(i)] = 10.0 * (i % 997) / 997.0;
+        u[std::size_t(i)] = std::cos(0.001 * i);
+        v[std::size_t(i)] = std::sin(0.001 * i);
+    }
+    auto* field = mPlot->add<QCPVectorField>().get();
+    field->setData(x, y, u, v);
+    field->setUnitsPerPixel(0.1);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        field->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPStreamlines_Record1M()
+{
+    const int n = 1000;
+    std::vector<double> x(static_cast<std::size_t>(n)), y(static_cast<std::size_t>(n));
+    std::vector<double> u(static_cast<std::size_t>(n) * static_cast<std::size_t>(n));
+    std::vector<double> v(static_cast<std::size_t>(n) * static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * i / (n - 1);
+        y[std::size_t(i)] = 10.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            u[std::size_t(i) * std::size_t(n) + std::size_t(j)] = -y[std::size_t(j)];
+            v[std::size_t(i) * std::size_t(n) + std::size_t(j)] = x[std::size_t(i)];
+        }
+    auto* field = mPlot->add<QCPStreamlines>().get();
+    field->setData(x, y, u, v);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    bool dense = false;
+    QBENCHMARK
+    {
+        dense = !dense;
+        field->setDensity(dense ? 1.5 : 1.6);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPStackedAreas_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> keys(static_cast<std::size_t>(n));
+    std::vector<std::vector<double>> columns(2, std::vector<double>(static_cast<std::size_t>(n)));
+    for (int i = 0; i < n; ++i)
+    {
+        keys[static_cast<std::size_t>(i)] = 10.0 * i / n;
+        columns[0][static_cast<std::size_t>(i)] = 1.0 + std::sin(0.01 * i);
+        columns[1][static_cast<std::size_t>(i)] = 1.0 + std::cos(0.013 * i);
+    }
+    auto* areas = mPlot->add<QCPStackedAreas>().get();
+    areas->setData(keys, columns);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 6);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        areas->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPViolin_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> samples(static_cast<std::size_t>(n));
+    for (int i = 0; i < n; ++i)
+        samples[static_cast<std::size_t>(i)] = std::sin(0.001 * i) + 0.25 * std::cos(0.017 * i);
+    auto* violin = mPlot->add<QCPViolin>().get();
+    violin->setData(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { samples });
+    mPlot->xAxis->setRange(-1, 1);
+    mPlot->yAxis->setRange(-2, 2);
+    mPlot->replot();
+    bool alternate = false;
+    QBENCHMARK
+    {
+        alternate = !alternate;
+        violin->setBandwidth(alternate ? 0.2 : 0.21);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPScale_ToScale1M()
 {
     const QCPScale log = QCPScale::log();

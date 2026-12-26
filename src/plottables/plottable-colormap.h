@@ -60,14 +60,20 @@ class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
     Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
                    contourLevelsChanged)
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
+    Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
+                   NOTIFY contourStylesChanged)
+    Q_PROPERTY(QCPContourLabelFormat contourLabelFormat READ contourLabelFormat WRITE
+                   setContourLabelFormat NOTIFY contourLabelFormatChanged)
     Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
                    contourLabelEnabledChanged)
+    Q_PROPERTY(bool imageVisible READ imageVisible WRITE setImageVisible NOTIFY imageVisibleChanged)
     Q_PROPERTY(
         bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
     Q_PROPERTY(bool interpolate READ interpolate WRITE setInterpolate NOTIFY interpolateChanged)
     /// \endcond
     friend class QCPDataLocator;
     friend class TestColorMap;
+    friend class TestContourLabels;
     friend class TestPipeline;
 
 public:
@@ -150,6 +156,10 @@ public:
     void setInterpolate(bool enabled);
     [[nodiscard]] bool interpolate() const { return mInterpolate; }
 
+    //! Whether the colour picture is drawn: false leaves only the contour overlay on the grid.
+    void setImageVisible(bool visible);
+    [[nodiscard]] bool imageVisible() const { return mImageVisible; }
+
     using QCPColorMapped::colorDataBounds;
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     //! Fits the data range to the values shown, or to all of them with \a recalc. While the picture is
@@ -175,7 +185,15 @@ public:
     void setContourPen(const QPen& pen);
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
 
-    //! Writes each contour's level on it, along the line, in the contour pen's colour.
+    //! Per-level pens and label texts; a level not listed uses contourPen() and the formatted level.
+    void setContourStyles(const QVector<QCPContourStyle>& styles);
+    [[nodiscard]] QVector<QCPContourStyle> contourStyles() const { return mContours.styles(); }
+
+    //! How labels write levels: printf-style format letter and precision.
+    void setContourLabelFormat(const QCPContourLabelFormat& format);
+    [[nodiscard]] QCPContourLabelFormat contourLabelFormat() const { return mContours.labelFormat(); }
+
+    //! Writes each contour's label on it, along the line, in the contour pen's colour.
     void setContourLabelEnabled(bool enabled);
     [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
 
@@ -209,8 +227,11 @@ signals:
     void gapThresholdChanged(double gapThreshold);
     void tightBoundaryChanged(bool tightBoundary);
     void interpolateChanged(bool interpolate);
+    void imageVisibleChanged(bool visible);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
+    void contourStylesChanged();
+    void contourLabelFormatChanged();
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
@@ -263,6 +284,7 @@ private:
     double mGapThreshold = 1.5;
     bool mTightBoundary = false;
     bool mInterpolate = false;
+    bool mImageVisible = true;
     QCPColormapPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
@@ -322,6 +344,10 @@ public:
     {
         return this->apply([&](T& p) { p.setInterpolate(enabled); });
     }
+    Ret setImageVisible(bool visible)
+    {
+        return this->apply([&](T& p) { p.setImageVisible(visible); });
+    }
     Ret setContourLevels(const QVector<double>& levels)
     {
         return this->apply([&](T& p) { p.setContourLevels(levels); });
@@ -333,6 +359,14 @@ public:
     Ret setContourPen(const QPen& pen)
     {
         return this->apply([&](T& p) { p.setContourPen(pen); });
+    }
+    Ret setContourStyles(const QVector<QCPContourStyle>& styles)
+    {
+        return this->apply([&](T& p) { p.setContourStyles(styles); });
+    }
+    Ret setContourLabelFormat(const QCPContourLabelFormat& format)
+    {
+        return this->apply([&](T& p) { p.setContourLabelFormat(format); });
     }
     Ret setContourLabelEnabled(bool enabled)
     {

@@ -987,8 +987,8 @@ void QCustomPlot::applyTheme()
         for (auto* axis : rect->axesRaw())
             applyThemeToAxis(axis);
         // The rect's own scale is outside the layout tree: theme its axis here.
-        if (rect->mColorScale)
-            applyThemeToAxis(rect->mColorScale->axis());
+        if (QCPColorScale* scale = rect->colorScaleHost()->raw())
+            applyThemeToAxis(scale->axis());
         // An inset is opaque in the plot's background colour (the rect it sits on shows through
         // no other way), until the user names a background of its own.
         if (rect->isInset() && !rect->backgroundSetByUser())
@@ -3760,6 +3760,17 @@ bool QCustomPlot::commitEveryPendingSource()
     return committed;
 }
 
+bool QCustomPlot::prepareEveryExport()
+{
+    // A slot of what is computed may remove plottables: walk a snapshot, skip the gone ones.
+    bool changed = false;
+    const QList<QPointer<QCPPlottable>> plottables(mPlottables.cbegin(), mPlottables.cend());
+    for (const auto& plottable : plottables)
+        if (plottable)
+            changed |= plottable->prepareExport();
+    return changed;
+}
+
 void QCustomPlot::takeEveryEdit()
 {
     // A busyChanged slot may remove plottables: walk a snapshot, skip the gone ones.
@@ -5350,6 +5361,12 @@ void QCustomPlot::draw(QCPPainter* painter)
     if (!alive)
         return;
     updateLayout();
+    if (!alive)
+        return;
+    // A plottable that fits its colour range moves the layout: one shaped by the rect prepares again.
+    for (int round = 0; round < 3 && alive && prepareEveryExport(); ++round)
+        if (alive)
+            updateLayout();
     if (!alive)
         return;
     {

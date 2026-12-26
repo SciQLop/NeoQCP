@@ -41,6 +41,7 @@ class QCPLayoutElement;
 class QCustomPlot;
 
 class QCPAlignmentGroup;
+class QCPColorScale;
 
 class QCP_LIB_DECL QCPLayoutElement : public QCPLayerable
 {
@@ -204,6 +205,8 @@ private:
     //! An element no layout holds (a rect's title element) leaves the plot before its free.
     friend void qcp::detail::removeObject(QCPLayoutElement& element);
     friend class QCPPlottable; // walks the layout for the legend rows a name change touches
+    friend class QCPColorScale; // reports user and size changes to the element that owns it
+    friend class QCPColorScaleHost;
 };
 
 class QCP_LIB_DECL QCPLayout : public QCPLayoutElement

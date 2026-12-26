@@ -919,7 +919,7 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
     const QRectF clip = framed && !view.clippedToFrame ? QRectF()
                                                        : QRectF(view.clip).translated(0, -1);
     QCPDrawContext context(view.keyAxis, view.valueAxis, view.area, view.theme, view.exporting,
-                           clip, view.system);
+                           clip, view.system, view.devicePixelRatio);
     context.mKeysZoom = !view.exporting && zoomedSince(view.keyAxis, mState->paintedKeys);
     context.mValuesZoom = !view.exporting && zoomedSince(view.valueAxis, mState->paintedValues);
     const InsideDraw drawing(mInsideDraw);
@@ -1335,6 +1335,17 @@ void QCPDrawnCore::paint(const QCPDrawable& object, QCPPainter& painter, const Q
     // An export resolves what a screen frame waits for: the recording knows which it was made for.
     QCPDrawnView painted = view;
     painted.exporting = painter.isExporting();
+    double pixelRatio = view.plot ? view.plot->bufferDevicePixelRatio() : 1.0;
+    if (painted.exporting)
+    {
+        const QTransform transform = painter.worldTransform();
+        pixelRatio = std::hypot(transform.m11(), transform.m12());
+        if (painter.device())
+            pixelRatio *= painter.device()->devicePixelRatio();
+    }
+    if (!(pixelRatio > 0.0) || !std::isfinite(pixelRatio))
+        pixelRatio = 1.0;
+    painted.devicePixelRatio = pixelRatio;
     // The layer clips every child it draws at clipRect().translated(0, -1), the half pixel
     // QCPPainter's antialiasing shifts it by: the replay sets the same clip, so a fill that ends on
     // the clip's edge lands on the same rows it does on screen.

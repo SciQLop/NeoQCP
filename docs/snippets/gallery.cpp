@@ -68,7 +68,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
+    scaleAxis->setNumberFormat({ 'e', true, false });
     scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
@@ -168,6 +168,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
 DOC_SNIPPET(gallery_orbit, 640, 560)
 {
     // [gallery_orbit]
+    using namespace QCP::Literals;
     // A Keplerian orbit, 1.5 x 12 Earth radii, sampled every minute: the dots bunch
     // up where the spacecraft is slow.
     const double earthRadius = 6371, mu = 398600;   // km, km^3/s^2
@@ -204,7 +205,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     auto hours = customPlot->add<QCPCurve>()
         .setData(hourIndex, hourX, hourY)
         .setLineStyle(QCPCurve::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black,QCP::PixelLength { 6 }));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, 6_px));
 
     auto earth = customPlot->add<QCPItemEllipse>();
     earth->topLeft->set(QCP::Data { -1, 1 });
@@ -272,7 +273,7 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
 
     auto density = customPlot->add<QCPHistogram2D>();
     density->setColorScale(nullptr);   // no colour bar: the marginals sit flush with the map
-    density->setBins(QCP::GridSize { bins, bins });
+    density->setBins({ bins, bins });
     density->setGradient(QCPColorGradient::gpInferno);
     density->setData(std::move(x), std::move(y));
     QObject::connect(&density->pipeline(), &QCPHistogramPipeline::finished, density,
@@ -344,6 +345,10 @@ DOC_SNIPPET(gallery_contours, 640, 500)
     auto map = customPlot->add<QCPColorMap>().setData(std::move(x), std::move(y), std::move(potential));
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
+    map->setContourStyles({ { .level = 0.0, .pen = QPen(QColor(255, 255, 255, 220), 2),
+                              .label = QStringLiteral("zero") } });
+    map->setContourLabelFormat({ .format = 'f', .precision = 1 });
+    map->setContourLabelEnabled(true);
 
     auto ax = customPlot->axisRect();
     ax->colorScale().setLabel("potential");   // the bar in the rect's margin
@@ -433,6 +438,77 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     // [/gallery_stock_chart]
 }
 
+DOC_SNIPPET(gallery_polar_bars, 640, 480)
+{
+    // [gallery_polar_bars]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1.1);
+
+    std::vector<double> angles, radii;
+    for (double angle = 0.0; angle < 360.0; angle += 15.0)
+    {
+        angles.push_back(angle);
+        radii.push_back(0.25 + 0.75 * std::pow(std::sin((angle + 30.0) * std::numbers::pi / 360.0), 2));
+    }
+    area->bar(angles, radii, { .width = 15.0, .base = 0.1, .brush = QColor(44, 160, 44) });
+    area->radialAxis()->setLabel("count");
+    // [/gallery_polar_bars]
+}
+
+DOC_SNIPPET(gallery_polar_heatmap, 640, 480)
+{
+    // [gallery_polar_heatmap]
+    customPlot->plotLayout()->clear();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    area->radialAxis()->setRange(0, 1);
+
+    std::vector<double> angles, radii, values;
+    for (int a = 0; a < 360; a += 6)
+        angles.push_back(a);
+    for (int r = 0; r <= 24; ++r)
+        radii.push_back(r / 24.0);
+    for (double angle : angles)
+    {
+        const double theta = angle * std::numbers::pi / 180.0;
+        for (double radius : radii)
+            values.push_back(std::exp(-((radius - 0.65) / 0.18) * ((radius - 0.65) / 0.18))
+                             * (0.5 + 0.5 * std::cos(3.0 * theta)));
+    }
+    area->colorMap(angles, radii, values, { .gradient = QCPColorGradient::gpViridis });
+    area->colorScale().setLabel("intensity");
+    area->radialAxis()->setLabel("radius");
+    // [/gallery_polar_heatmap]
+}
+
+DOC_SNIPPET(gallery_hexbin, 640, 460)
+{
+    // [gallery_hexbin]
+    std::mt19937 rng(29);
+    std::normal_distribution<double> noise(0.0, 1.0);
+    std::vector<double> x, y, value;
+    for (int cluster = 0; cluster < 4; ++cluster)
+    {
+        const double cx = 2.0 + 2.0 * cluster, cy = 3.0 + 1.5 * (cluster % 2);
+        const int count = 1500 + 400 * cluster;
+        for (int i = 0; i < count; ++i)
+        {
+            x.push_back(cx + 0.6 * noise(rng));
+            y.push_back(cy + 0.6 * noise(rng));
+            value.push_back(10.0 + 5.0 * cluster + 2.0 * noise(rng));
+        }
+    }
+    auto ax = customPlot->axisRect();
+    ax->hexbin(x, y, { .columns = 35, .minimumCount = 3, .values = value,
+                       .gradient = QCPColorGradient::gpPlasma, .name = "mean signal" });
+    ax->xAxis().setLabel("x").setRange(0, 10);
+    ax->yAxis().setLabel("y").setRange(0, 9);
+    customPlot->legend->setVisible(true);
+    // [/gallery_hexbin]
+}
+
 DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 {
     // [gallery_antenna_pattern]
@@ -483,6 +559,7 @@ DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 DOC_SNIPPET(gallery_fit_residuals, 680, 560)
 {
     // [gallery_fit_residuals]
+    using namespace QCP::Literals;
     // Measurements of a damped oscillator, the model, and the residuals in units of sigma.
     auto model = [](double t) { return 4 * std::exp(-t / 6) * std::cos(1.7 * t + 0.3); };
     std::mt19937 rng(13);
@@ -509,7 +586,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     auto points = customPlot->add<QCPGraph>()
         .setData(t, x)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 6 }))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 6_px))
         .setName("measurements");
     auto errors = customPlot->add<QCPErrorBars>();
     errors->setDataPlottable(points);
@@ -528,7 +605,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setData(t, pull)
         .setLineStyle(QCPGraph::lsImpulse)
         .setPen(QPen(QColor(31, 119, 180)))
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 5 }));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5_px));
     residuals->removeFromLegend();
 
     auto ax = customPlot->axisRect(0, 0);
@@ -537,4 +614,139 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     residualRect->xAxis().setLabel(R"($t$ [s])").setRange(0, 16);
     customPlot->legend->setVisible(true);
     // [/gallery_fit_residuals]
+}
+
+DOC_SNIPPET(gallery_categories, 640, 400)
+{
+    // [gallery_categories]
+    auto ax = customPlot->axisRect();
+    ax->bar(QStringList { "Mercury", "Venus", "Earth", "Mars" },
+            std::vector<double> { 0.39, 0.72, 1.0, 1.52 },
+            { .width = 0.7, .name = "semi-major axis" });
+    ax->xAxis().setCategories({ "Mercury", "Venus", "Earth", "Mars" });
+    ax->yAxis().setLabel("AU");
+    customPlot->legend->setVisible(true);
+    // [/gallery_categories]
+}
+
+DOC_SNIPPET(gallery_stacked_areas, 640, 420)
+{
+    // [gallery_stacked_areas]
+    const std::vector<double> decades { 1980, 1990, 2000, 2010, 2020 };
+    const std::vector<std::vector<double>> sources { { 45, 38, 30, 22, 15 },
+                                                     { 25, 28, 30, 31, 32 },
+                                                     { 30, 34, 40, 47, 53 } };
+    auto ax = customPlot->axisRect();
+    ax->stack(decades, sources, { .names = { "coal", "gas", "clean" } });
+    ax->xAxis().setLabel("decade");
+    ax->yAxis().setLabel("share (%)").setRange(0, 110);
+    customPlot->legend->setVisible(true);
+    // [/gallery_stacked_areas]
+}
+
+DOC_SNIPPET(gallery_events, 640, 400)
+{
+    // [gallery_events]
+    std::mt19937 rng(5);
+    std::normal_distribution<double> quiet(2.0, 0.3);
+    std::normal_distribution<double> storm(6.0, 0.8);
+    std::vector<std::vector<double>> triggers(4);
+    for (int line = 0; line < 4; ++line)
+        for (int i = 0; i < 60; ++i)
+            triggers[std::size_t(line)].push_back(line < 2 ? quiet(rng) : storm(rng));
+    auto ax = customPlot->axisRect();
+    ax->events(triggers, { .offsets = { 0.0, 1.0, 2.0, 3.0 }, .length = 0.7 });
+    ax->xAxis().setLabel("time [s]").setRange(0, 9);
+    ax->yAxis().setLabel("trigger");
+    // [/gallery_events]
+}
+
+DOC_SNIPPET(gallery_bubbles, 640, 440)
+{
+    // [gallery_bubbles]
+    using namespace QCP::Literals;
+    std::mt19937 rng(31);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> x(60), y(60), sizes(60), values(60);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = unit(rng) * 12.0;
+        y[i] = unit(rng) * 8.0;
+        sizes[i] = 5.0 + 200.0 * unit(rng) * unit(rng) * unit(rng);
+        values[i] = sizes[i];
+    }
+    auto ax = customPlot->axisRect();
+    auto bubbles = ax->bubbles(x, y, sizes, { .values = values, .diameters = { 5_px, 54_px } });
+    customPlot->legend->addSizes(bubbles, { 10, 50, 200 });
+    ax->xAxis().setLabel("longitude").setRange(0, 12);
+    ax->yAxis().setLabel("latitude").setRange(0, 8);
+    customPlot->legend->setVisible(true);
+    // [/gallery_bubbles]
+}
+
+DOC_SNIPPET(gallery_violins, 640, 420)
+{
+    // [gallery_violins]
+    std::mt19937 rng(41);
+    std::normal_distribution<double> noise(0.0, 1.0);
+    std::vector<double> keys { 0, 1, 2, 3 };
+    std::vector<std::vector<double>> samples(4);
+    for (int k = 0; k < 4; ++k)
+        for (int i = 0; i < 250; ++i)
+            samples[std::size_t(k)].push_back((k + 1) * 1.5 + noise(rng) * (0.3 + 0.2 * k));
+    auto ax = customPlot->axisRect();
+    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true });
+    ax->xAxis().setLabel("group");
+    ax->yAxis().setLabel("response");
+    // [/gallery_violins]
+}
+
+DOC_SNIPPET(gallery_quiver, 640, 440)
+{
+    // [gallery_quiver]
+    std::vector<double> x, y, u, v;
+    for (int row = 0; row <= 14; ++row)
+        for (int column = 0; column <= 14; ++column)
+        {
+            const double px = double(row) - 7.0, py = double(column) - 7.0;
+            const double radius = px * px + py * py + 1.0;
+            x.push_back(px);
+            y.push_back(py);
+            u.push_back(-py / radius * 4.0);
+            v.push_back(px / radius * 4.0);
+        }
+    auto ax = customPlot->axisRect();
+    auto field = ax->quiver(x, y, u, v, { .unitsPerPixel = 0.05,
+                                          .pivot = QCPVectorField::Pivot::Middle,
+                                          .colorByLength = true });
+    field->setKeyArrow(1.0, "1 unit"); // 20 pixels long
+    ax->xAxis().setLabel("x").setRange(-8, 8);
+    ax->yAxis().setLabel("y").setRange(-8, 8);
+    customPlot->legend->setVisible(true);
+    // [/gallery_quiver]
+}
+
+DOC_SNIPPET(gallery_streamlines, 640, 440)
+{
+    // [gallery_streamlines]
+    const int n = 50;
+    std::vector<double> x(n), y(n), u, v;
+    for (int i = 0; i < n; ++i)
+    {
+        x[i] = -3.0 + 6.0 * i / (n - 1);
+        y[i] = -3.0 + 6.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            const double px = x[i], py = y[j];
+            u.push_back(-py + 0.5 * px);
+            v.push_back(px + 0.5 * py);
+        }
+    auto ax = customPlot->axisRect();
+    ax->streamlines(x, y, u, v, { .density = 1.5, .name = "flow" });
+    ax->xAxis().setLabel("x").setRange(-3, 3);
+    ax->yAxis().setLabel("y").setRange(-3, 3);
+    customPlot->legend->setVisible(true);
+    // [/gallery_streamlines]
 }

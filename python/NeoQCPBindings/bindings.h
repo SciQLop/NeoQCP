@@ -10,8 +10,14 @@
 #define QCPFinancialFeed QCPFinancialFeedTemplate
 #define QCPStatisticalBoxFeed QCPStatisticalBoxFeedTemplate
 #define QCPPolarGraphFeed QCPPolarGraphFeedTemplate
+#define QCPPolarBarsFeed QCPPolarBarsFeedTemplate
 #define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
 #define QCPHistogramFeed QCPHistogramFeedTemplate
+#define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
+#define QCPEventsFeed QCPEventsFeedTemplate
+#define QCPBubblesFeed QCPBubblesFeedTemplate
+#define QCPViolinFeed QCPViolinFeedTemplate
+#define QCPVectorFieldFeed QCPVectorFieldFeedTemplate
 // QCPPlottable1D is its own base for the parser (plottable1d.h), without the 1D interface: its subclasses then
 // override nothing.
 #include <QtWidgets>

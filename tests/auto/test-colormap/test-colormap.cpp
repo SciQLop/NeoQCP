@@ -1165,19 +1165,19 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
 
   const auto& labels = hist->lastContourLabels();
   QCOMPARE(labels.size(), 1);
-  // The label sits at the segment's midpoint: average the segment's two endpoints.
+  // The label sits at the line's midpoint and cuts it in two: average the ends of both pieces.
   double key = 0, value = 0;
   int points = 0;
   for (const auto& command : hist->mCore.recordedList().commands)
     if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
       for (const QPointF& candidate : *line->points)
-        if (!std::isnan(candidate.x()) && points < 2)
+        if (!std::isnan(candidate.x()))
         {
           key += candidate.x();
           value += candidate.y();
           ++points;
         }
-  QVERIFY2(points == 2, "the recording holds one contour segment");
+  QVERIFY2(points == 4, "the recording holds one contour segment, cut under its label");
   key /= points;
   value /= points;
   const QPointF linePixel(mPlot->xAxis->coordToPixel(value), mPlot->yAxis->coordToPixel(key));

@@ -33,6 +33,8 @@ Known limits lifted. Breaking: the click signals and the tracer calls, see "One 
   - axis->addTag(value, text) puts an arrow-shaped label over the tick labels, which follows its value.
   - Grid cells span rows and columns, QCPAxisRect at QCPGridCell { .row, .column, .rowSpan, .columnSpan }, and
         setRowHeight()/setColumnWidth() give a row or a column a fixed size.
+  - rescaleDataRange() of a colour map whose cells all have one value puts that value in the middle of the range, as
+        QCPColorScale::rescaleDataRange() does. It used to change nothing.
   - Intervals have addData(), removeData() and clearData(), work on a vertical key axis, and number rows without ids.
   - Click signals carry handles and a QCPDataPoint { row, component }.
   - A polar area makes its items: area->add<QCPItem...>(), text(), annotation(), arrow().
@@ -54,6 +56,75 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
+Streamlines. QCPStreamlines integrates a field on a grid, taken as two 2-D field sources, with RK4
+at a fifth of a seed cell in the normalised grid box; lines start on a density spacing grid and
+integrate both ways from each seed, stop near another line, at a NaN cell or on returning to a cell
+they left before, and carry an arrow head in the middle drawn with pixel offsets. Grids without
+two rows and columns, with mismatched sizes or with y per column are refused by setDataSource(),
+while descending grids are accepted; computed once in data coordinates, a pan and a zoom reuse
+them while the arrow heads turn with a zoom, and rect->streamlines() makes one in a call.
+
+Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
+source through an inverse polar transform, with transparent NaN cells, wrapping angles and per-angle
+radii, cell borders following a log radial axis, hits only on drawn cells inside the disc, device-pixel
+grids for the buffer and export scale, and images kept over the moved disc; screen images built off the
+GUI thread, polar area colorMap() sorts unsorted angles and radii and makes one in a call, and the
+polar area owns the colour scale in its right margin.
+
+Contour shortcuts. QCPColorMap shortcut options take `.contours = { .levels = ... }` (levels, a
+count of automatic levels, or true), and rect->contour(x, y, z, levels) draws contours without the
+colour map's colours.
+
+Contour styles and text labels. QCPColorMap and QCPHistogram2D contours take a per-level pen and
+label text through setContourStyles() and a number format through setContourLabelFormat(); labels
+are text commands on the longest straight part of each contour piece visible in the view, never
+upside down, and the line is cut under them.
+
+Hexagonal bins. QCPHexbin bins scattered (x, y) samples into hexagons on a pipeline: `columns`
+span the key extent of the data, the hexagons are regular in the rect they are first drawn in when
+the axes show all the data, and the bins stay fixed in data coordinates afterwards (regular in axis space on
+log axes). Colour is the count or the mean of an optional third column through the rect's colour
+scale; rect->hexbin() makes one in a call.
+
+Polar bars. QCPPolarBars draws one wedge per row between a radial base and radius across an angular
+width, with arcs recorded as data-space polygons every two degrees, rings for a full turn outlined
+by two circles with no radial seam, and clicks and rectangle selections by row; polar area bar()
+makes one in a call.
+
+Vector fields. QCPVectorField draws arrows (u, v) at (x, y) with one pixel scale for both
+components along the key and value axes, a tail, middle or tip pivot, optional colour by length
+through the rect's colour scale, a key arrow drawn at the plot scale as the legend icon and row,
+dots for zero vectors and nothing for NaN components; different units on the two axes, reversed
+axes and a vertical key axis keep their directions. With no scale given, the longest arrow is
+sqrt(area of the points' pixel box / number of points), taken from all rows so it stays put across
+a pan; rect->quiver() makes one in a call.
+
+Violins. QCPViolin draws one Gaussian kernel density per key as a mirrored body, with Scott's rule
+(n - 1 variance) or a fixed bandwidth, 128 density points, and optional median and quartile marks;
+the violin reaches from the smallest to the largest sample, outliers included; each row keeps its own
+samples so duplicate keys stay separate, samples are binned before the
+Gaussian convolution, a row without samples draws no distribution, and rect->violin() takes one
+list of samples per key.
+
+Bubbles. QCPBubbles draws pixel discs whose area follows their size between a size range's ends,
+coloured by value through the rect's colour scale; rect->bubbles() and polar area bubbles() make
+one in a call, and QCPLegend::addSizes() adds size rows that follow the mapping, sizes, pen and
+rows in every legend showing them, with discs reaching into the view kept when their centre is
+just outside.
+
+Event ticks. QCPEvents draws one tick per event on offset lines, merging events that share a pixel
+column of a line while keeping selected ticks drawn with the selection decorator during pan and
+zoom reuse; rect->events() takes one array of times per line, offsets and tick length.
+
+Stacked areas. QCPStackedAreas draws one filled area per value column, either stacked from zero or
+centred on zero, with one legend row and one cycle colour per column in every legend showing it;
+it records one fillBetween per run of equal look, collapses dense rows to a per-pixel band, draws
+the upper edge with its pen (no pen by default), and rect->stack() makes one in a call.
+
+Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with names at 0, 1, 2...
+and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as
+keys, and unknown names are added to the axis at the end. Huge ranges clamp before casting, and
+crowded category names keep a regular step by category index; other axes keep the older rule.
 Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing, legend, colour-scale and plot spacing, and shape sizes (scatter, tracer, line endings, brackets, error-bar and bar gaps, corner radii, selection brackets) take QCP::PixelLength; the two-number tick-length and layout-size overloads are gone and getters return QCP::PixelLength. Breaking: see "Pixel lengths" in docs/migrating.md.
 
 Angles and widths are typed. Tick-label rotations, text rotations, polar angles and connector angles take QCP::Degrees (`45_deg`); QCPTextStyle::rotation replaces rotationDegrees. Bar and financial widths and bar-group spacing take QCP::Length (axis units, QCP::PixelLength or QCP::RatioLength); WidthType and SpacingType are gone. Breaking: see "Angles and widths" in docs/migrating.md.

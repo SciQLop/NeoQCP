@@ -880,24 +880,29 @@ void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
   legend sits in an axis rect's inset layout, so the walk descends the whole element tree. Raw, so a
   name change pays no handle per legend row (K8).
 */
-void QCPPlottable::markLegendRows(QCPLayoutElement* element, QCPPlottable* plottable)
+QList<QCPLegend*> QCPPlottable::legendsRaw() const
 {
-    if (!element)
-        return;
-    if (auto* legend = qobject_cast<QCPLegend*>(element))
-    {
+    QList<QCPLegend*> legends;
+    if (!mParentPlot)
+        return legends;
+    const QCPLayoutElement* const root = mParentPlot->plotLayout();
+    for (QCPLayoutElement* element : root->elementsRaw(true))
+        if (auto* legend = qobject_cast<QCPLegend*>(element))
+            legends.append(legend);
+    return legends;
+}
+
+void QCPPlottable::markLegendRows() const
+{
+    for (QCPLegend* legend : legendsRaw())
         for (int i = 0; i < legend->itemCount(); ++i)
         {
             QCPLegendItem* item = legend->itemRaw(i);
-            auto* row = qobject_cast<QCPPlottableLegendItem*>(item);
-            if (!row || row->plottableRaw() != plottable)
+            if (!item || item->representedRaw() != this)
                 continue;
             item->update();
             legend->update(); // the row may not carry the legend's layer yet
         }
-    }
-    for (QCPLayoutElement* child : element->elementsRaw(false))
-        markLegendRows(child, plottable);
 }
 
 void QCPPlottable::setName(const QString& name)
@@ -905,8 +910,7 @@ void QCPPlottable::setName(const QString& name)
     const QCPEmissionScope scope;
     if (name == mName)
         return;
-    if (mParentPlot) // an orphan plottable has no legend to mark, but still has a name
-        markLegendRows(mParentPlot->plotLayout(), this);
+    markLegendRows();
     mName = name;
     qcpEmit(this, mParentPlot, &QCPPlottable::nameChanged, this->name());
 }

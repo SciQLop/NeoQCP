@@ -9,6 +9,48 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Streamlines
+:img-top: images/gallery-streamlines.png
+:link: gallery-streamlines
+:link-type: ref
+:::
+
+:::{grid-item-card} Vector field
+:img-top: images/gallery-quiver.png
+:link: gallery-quiver
+:link-type: ref
+:::
+
+:::{grid-item-card} Violins
+:img-top: images/gallery-violins.png
+:link: gallery-violins
+:link-type: ref
+:::
+
+:::{grid-item-card} Bubbles
+:img-top: images/gallery-bubbles.png
+:link: gallery-bubbles
+:link-type: ref
+:::
+
+:::{grid-item-card} Event ticks
+:img-top: images/gallery-events.png
+:link: gallery-events
+:link-type: ref
+:::
+
+:::{grid-item-card} Stacked areas
+:img-top: images/gallery-stacked-areas.png
+:link: gallery-stacked-areas
+:link-type: ref
+:::
+
+:::{grid-item-card} Categories
+:img-top: images/gallery-categories.png
+:link: gallery-categories
+:link-type: ref
+:::
+
 :::{grid-item-card} Space weather
 :img-top: images/gallery-space-weather.png
 :link: gallery-space-weather
@@ -270,6 +312,286 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_fit_residuals]
 :end-before: // [/gallery_fit_residuals]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-categories)=
+## Categories
+
+Bars on an axis labelled with names, at the indices the data hold.
+
+- `QCPAxis::setCategories()` installs a `QCPAxisTickerCategory` with the names ({doc}`axes`).
+- `bar()` takes a list of names as keys and stores each name's index.
+
+![Named bars on a category axis](images/gallery-categories.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_categories
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_categories]
+:end-before: // [/gallery_categories]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-stacked-areas)=
+## Stacked areas
+
+Three energy sources stacked to one hundred percent over five decades.
+
+- `QCPStackedAreas` takes keys and one column per area, with names for the legend ({doc}`plottables`).
+- The default zero baseline stacks the positive columns upward.
+
+![Three stacked areas filling the space under one hundred percent](images/gallery-stacked-areas.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_stacked_areas
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_stacked_areas]
+:end-before: // [/gallery_stacked_areas]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-events)=
+## Event ticks
+
+Trigger times of four detectors, two quiet and two stormy.
+
+- `QCPEvents` draws one tick per event on offset lines, with crowded pixel columns merged ({doc}`plottables`).
+- `rect->events()` takes one array of times per line and the tick length.
+
+![Four lines of event ticks around two bursts](images/gallery-events.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_events
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_events]
+:end-before: // [/gallery_events]
+:language: cpp
+:dedent:
+```
+:::
+
+:::{grid-item-card} Polar bars
+:img-top: images/gallery-polar-bars.png
+:link: gallery-polar-bars
+:link-type: ref
+:::
+
+(gallery-polar-bars)=
+## Polar bars
+
+A ring of wedges whose radii follow a smooth lobe, built in one call on a polar area.
+
+- `QCPPolarArea::bar()` draws wedges between a radial base and each row's radius ({doc}`plottables`).
+- The wedges are data-space polygons, so panning and rotating the angular axis keep the recording.
+
+![A ring of green wedges around a polar axis](images/gallery-polar-bars.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_polar_bars
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_polar_bars]
+:end-before: // [/gallery_polar_bars]
+:language: cpp
+:dedent:
+```
+:::
+
+:::{grid-item-card} Polar heatmap
+:img-top: images/gallery-polar-heatmap.png
+:link: gallery-polar-heatmap
+:link-type: ref
+:::
+
+(gallery-polar-heatmap)=
+## Polar heatmap
+
+An annular lobe pattern mapped across a polar disc, with the colour bar placed by the polar area.
+
+- `QCPPolarArea::colorMap()` colours the disc from an angle-by-radius grid ({doc}`plottables`).
+- The polar area owns the colour scale and places it in its right margin.
+
+![A viridis-coloured ring pattern on a polar disc](images/gallery-polar-heatmap.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_polar_heatmap
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_polar_heatmap]
+:end-before: // [/gallery_polar_heatmap]
+:language: cpp
+:dedent:
+```
+:::
+
+:::{grid-item-card} Hexagonal bins
+:img-top: images/gallery-hexbin.png
+:link: gallery-hexbin
+:link-type: ref
+:::
+
+(gallery-hexbin)=
+## Hexagonal bins
+
+Four clusters of scattered points binned into hexagons coloured by the mean of a third column.
+
+- `QCPAxisRect::hexbin()` bins scattered points on the pipeline into hexagons fixed in data coordinates ({doc}`plottables`).
+- `values` colours each bin by the mean third value; `minimumCount` hides bins with too few points.
+
+![Four clusters of coloured hexagons](images/gallery-hexbin.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_hexbin
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_hexbin]
+:end-before: // [/gallery_hexbin]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-bubbles)=
+## Bubbles
+
+Sixty stations drawn as discs whose areas follow their counts, coloured by the same value, with a
+size legend.
+
+- `QCPBubbles` draws pixel discs sized by a size range and coloured through the rect's colour scale ({doc}`plottables`).
+- `legend->addSizes()` adds rows drawn from the same mapping.
+
+![Discs of several sizes with a size legend](images/gallery-bubbles.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_bubbles
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_bubbles]
+:end-before: // [/gallery_bubbles]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-violins)=
+## Violins
+
+Four groups whose spread grows with their mean.
+
+- `QCPViolin` draws a Gaussian kernel density per key from one list of samples per key ({doc}`plottables`).
+- The median and quartile marks sit inside each body.
+
+![Four violins with median and quartile marks](images/gallery-violins.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_violins
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_violins]
+:end-before: // [/gallery_violins]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-quiver)=
+## Vector field
+
+A vortex on a regular grid, with arrows coloured by their length and a key arrow in the legend.
+
+- `QCPVectorField` draws arrows of `(u, v)` at `(x, y)` with one pixel scale for both components ({doc}`plottables`).
+- `colorByLength` takes the arrow colours from the rect's colour scale, and `setKeyArrow()` labels the legend row.
+
+![Arrows turning around a vortex, coloured by length](images/gallery-quiver.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_quiver
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_quiver]
+:end-before: // [/gallery_quiver]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-streamlines)=
+## Streamlines
+
+Lines following an outward spiral field, seeded on a spacing grid and stopped where one reaches
+another.
+
+- `QCPStreamlines` integrates a grid field with RK4 and draws an arrow head in the middle of each line ({doc}`plottables`).
+- The lines are computed in data coordinates once, so panning and zooming reuse the recording.
+
+![Spiral streamlines with arrow heads](images/gallery-streamlines.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_streamlines
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_streamlines]
+:end-before: // [/gallery_streamlines]
 :language: cpp
 :dedent:
 ```

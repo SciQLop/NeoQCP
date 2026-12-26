@@ -37,7 +37,8 @@ bool plottableBasesAreAtZeroOffset()
 inline bool rowPlottablesAreTheirBase()
 {
     return plottableBasesAreAtZeroOffset<QCPGraphPlottable1D, QCPBars, QCPCurve, QCPFinancial, QCPStatisticalBox,
-                                         QCPPolarGraph>();
+                                         QCPPolarGraph, QCPPolarBars, QCPBubbles, QCPEvents, QCPViolin,
+                                         QCPVectorField>();
 }
 
 #endif

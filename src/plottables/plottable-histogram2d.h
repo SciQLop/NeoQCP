@@ -35,10 +35,15 @@ class QCP_LIB_DECL QCPHistogram2D : public QCPColorMapped
     Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
                    contourLevelsChanged)
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
+    Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
+                   NOTIFY contourStylesChanged)
+    Q_PROPERTY(QCPContourLabelFormat contourLabelFormat READ contourLabelFormat WRITE
+                   setContourLabelFormat NOTIFY contourLabelFormatChanged)
     Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
                    contourLabelEnabledChanged)
     /// \endcond
     friend class TestColorMap;
+    friend class TestContourLabels;
     friend class TestPipeline;
 public:
     template <typename T>
@@ -121,6 +126,10 @@ public:
     [[nodiscard]] int autoContourLevelCount() const { return mContours.autoLevelCount(); }
     void setContourPen(const QPen& pen);
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
+    void setContourStyles(const QVector<QCPContourStyle>& styles);
+    [[nodiscard]] QVector<QCPContourStyle> contourStyles() const { return mContours.styles(); }
+    void setContourLabelFormat(const QCPContourLabelFormat& format);
+    [[nodiscard]] QCPContourLabelFormat contourLabelFormat() const { return mContours.labelFormat(); }
     void setContourLabelEnabled(bool enabled);
     [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
     // Exposed for tests: see QCPColorMap.
@@ -155,6 +164,8 @@ signals:
     void columnNormalizedChanged(bool columnNormalized);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
+    void contourStylesChanged();
+    void contourLabelFormatChanged();
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
@@ -291,6 +302,14 @@ public:
     Ret setContourPen(const QPen& pen)
     {
         return this->apply([&](T& p) { p.setContourPen(pen); });
+    }
+    Ret setContourStyles(const QVector<QCPContourStyle>& styles)
+    {
+        return this->apply([&](T& p) { p.setContourStyles(styles); });
+    }
+    Ret setContourLabelFormat(const QCPContourLabelFormat& format)
+    {
+        return this->apply([&](T& p) { p.setContourLabelFormat(format); });
     }
     Ret setContourLabelEnabled(bool enabled)
     {

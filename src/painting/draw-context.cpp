@@ -508,6 +508,14 @@ QCPDrawFrame qcpMakeFittedFrame(const QCPDataBox& box, const QRectF& rect)
                           rect };
 }
 
+QCPRange QCPKeyWindow::widened(double pixels) const
+{
+    const double span = std::abs(scale.toScale(keys.upper) - scale.toScale(keys.lower));
+    if (!(span > 0.0) || !(pixelsPerScale > 0.0))
+        return keys;
+    return scale.widened(keys, pixels / (pixelsPerScale * span));
+}
+
 double qcpKeyPixelsPerScaleUnit(const QCPAxis* keyAxis)
 {
     if (!keyAxis)
@@ -537,7 +545,8 @@ double qcpKeyPixelsPerUnit(const QCPAxis* keyAxis)
 
 QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
                                const QCPArea* area, const QCPTheme* theme, bool exporting,
-                               const QRectF& clip, const QCPCoordinateSystem* system)
+                               const QRectF& clip, const QCPCoordinateSystem* system,
+                               double devicePixelRatio)
         : mKeyAxis(keyAxis)
         , mValueAxis(valueAxis)
         , mSystem(system)
@@ -549,6 +558,7 @@ QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
                     : clip)
         , mTheme(theme)
         , mExporting(exporting)
+        , mDevicePixelRatio(devicePixelRatio)
 {
     const QCPLayerable* layerable = keyAxis ? static_cast<const QCPLayerable*>(keyAxis)
         : valueAxis ? static_cast<const QCPLayerable*>(valueAxis)
@@ -558,6 +568,12 @@ QCPDrawContext::QCPDrawContext(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
 }
 
 QCPDrawContext::~QCPDrawContext() = default;
+
+double QCPDrawContext::devicePixelRatio() const
+{
+    mList->viewDependent = true;
+    return mDevicePixelRatio;
+}
 
 void QCPDrawContext::setDataIndex(qsizetype index)
 {

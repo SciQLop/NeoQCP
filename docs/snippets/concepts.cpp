@@ -96,6 +96,7 @@ DOC_SNIPPET(concepts_layers, 600, 360)
 DOC_SNIPPET(concepts_coordinates, 600, 360)
 {
     // [concepts_coordinates]
+    using namespace QCP::Literals;
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(0, 10);
     ax->yAxis().setRange(0, 5);
@@ -108,7 +109,7 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     auto marker = customPlot->add<QCPItemTracer>();
     marker->position->set(QCP::Data { 6, 2.5 });
     marker->setStyle(QCPItemTracer::tsCircle);
-    marker->setSize(QCP::PixelLength { 10 });
+    marker->setSize(10_px);
     marker->setPen(QPen(QColor(214, 39, 40), 2));
     auto label = customPlot->add<QCPItemText>();
     label->position->set(marker->position + QCP::PixelOffset { 0, -12 });

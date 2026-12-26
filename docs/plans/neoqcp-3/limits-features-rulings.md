@@ -33,3 +33,5 @@ What follows was decided while the code was written and reviewed.
   that changed the ink of a label.
 - The first Python run found the two binding faults of rulings 9 and 10, both older than this stage, and a flat y per cell refused beside
   a 2-D z.
+- The new bases of the row plottables in Python (ruling 10) had a review of their own. It feared that boxes had lost `setKeyAxis()`: they inherit
+  it, as every plottable does. One change stays on purpose: `curve.setPen(None)` is a `TypeError`. It used to do nothing.

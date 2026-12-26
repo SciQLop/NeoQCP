@@ -46,6 +46,8 @@
 #include <QMessageBox>
 #include <QMetaEnum>
 
+using namespace QCP::Literals;
+
 #ifndef NEOQCP_EXAMPLE_SOURCE_DIR
 #define NEOQCP_EXAMPLE_SOURCE_DIR "."
 #endif
@@ -221,7 +223,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
   auto theory = ax->line(x0, y0, { .pen = QPen(Qt::red, 2, Qt::DashLine), .name = "Theory Curve" });
   auto measurement = ax->line(x1, y1, { .pen = QPen(Qt::blue),
                                         .name = "Measurement",
-                                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 4 }) });
+                                        .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCross, 4_px) });
   measurement->setLineStyle(QCPGraph::lsNone);
 
   auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(measurement).setPen(QPen(QColor(180, 180, 180)));
@@ -235,9 +237,9 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
 
   // setup look of bottom tick labels:
   auto xAxis = ax->xAxis();
-  xAxis->setTickLabelRotation(QCP::Degrees { 30 });
+  xAxis->setTickLabelRotation(30_deg);
   xAxis->ticker()->setTickCount(9);
-  xAxis->setNumberFormat(QCP::NumberFormat { 'e', true, true });
+  xAxis->setNumberFormat({ 'e', true, true });
   xAxis->setNumberPrecision(1);
   xAxis->moveRange(-10);
   // make top right axes clones of bottom left axes. Looks prettier:
@@ -250,7 +252,7 @@ void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
   auto ax = customPlot->axisRect();
   customPlot->legend->setVisible(true);
   customPlot->legend->setFont(QFont("Helvetica", 9));
-  customPlot->legend->setRowSpacing(QCP::PixelLength { -3 });
+  customPlot->legend->setRowSpacing(-3_px);
   QVector<QCPScatterStyle::ScatterShape> shapes;
   shapes << QCPScatterStyle::ssCross;
   shapes << QCPScatterStyle::ssPlus;
@@ -286,14 +288,14 @@ void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
     graph->setLineStyle(QCPGraph::lsLine);
     if (shapes.at(i) != QCPScatterStyle::ssCustom)
     {
-      graph->setScatterStyle(QCPScatterStyle(shapes.at(i),QCP::PixelLength { 10 }));
+      graph->setScatterStyle(QCPScatterStyle(shapes.at(i), 10_px));
     }
     else
     {
       QPainterPath customScatterPath;
       for (int k=0; k<3; ++k)
         customScatterPath.cubicTo(qCos(2*M_PI*k/3.0)*9, qSin(2*M_PI*k/3.0)*9, qCos(2*M_PI*(k+0.9)/3.0)*9, qSin(2*M_PI*(k+0.9)/3.0)*9, 0, 0);
-      graph->setScatterStyle(QCPScatterStyle(customScatterPath, QPen(Qt::black, 0), QColor(40, 70, 255, 50),QCP::PixelLength { 10 }));
+      graph->setScatterStyle(QCPScatterStyle(customScatterPath, QPen(Qt::black, 0), QColor(40, 70, 255, 50), 10_px));
     }
     graph->rescaleAxes(true);
   }
@@ -323,7 +325,7 @@ void MainWindow::setupLineStyleDemo(QCustomPlot *customPlot)
     }
     auto graph = ax->line(x, y, { .pen = pen,
                                   .name = lineNames.at(i - QCPGraph::lsNone),
-                                  .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 5 }) });
+                                  .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5_px) });
     graph->setLineStyle((QCPGraph::LineStyle)i);
     graph->rescaleAxes(true);
   }
@@ -499,7 +501,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))) // fill with texture of specified image
       .setName("Left maxwell function")
       .setLineStyle(QCPGraph::lsLine)
-      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5_px));
 
   // graph 1: key axis bottom, value axis left (those are the default axes), same fill, with error bars
   auto bottomMaxwell = ax->add<QCPGraph>(bottom, left);
@@ -508,7 +510,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg"))))
       .setName("Bottom maxwell function")
       .setLineStyle(QCPGraph::lsStepCenter)
-      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white,QCP::PixelLength { 7 }));
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7_px));
   auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(bottomMaxwell);
   errorBars->removeFromLegend();
   errorBars->setData(y1err);
@@ -530,7 +532,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
       .setPen(QColor(50, 50, 50, 255))
       .setName("Some random data around\na quadratic function")
       .setLineStyle(QCPGraph::lsNone)
-      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 4 }));
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4_px));
 
   top.setVisible(true)
      .setRange(0, 3.0*M_PI)
@@ -541,11 +543,15 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   left.setRange(0, 2.6).setLabel("Left axis label");
   ax->setTitle("Way too many graphs in one plot", QCPTextStyle { .font = QFont("sans", 12, QFont::Bold) });
   // make ticks on bottom axis go outward:
-  bottom->setTickLengthIn(QCP::PixelLength { 0 }); bottom->setTickLengthOut(QCP::PixelLength { 5 });
-  bottom->setSubTickLengthIn(QCP::PixelLength { 0 }); bottom->setSubTickLengthOut(QCP::PixelLength { 3 });
+  bottom->setTickLengthIn(0_px);
+  bottom->setTickLengthOut(5_px);
+  bottom->setSubTickLengthIn(0_px);
+  bottom->setSubTickLengthOut(3_px);
   // make ticks on right axis go inward and outward:
-  right->setTickLengthIn(QCP::PixelLength { 3 }); right->setTickLengthOut(QCP::PixelLength { 3 });
-  right->setSubTickLengthIn(QCP::PixelLength { 1 }); right->setSubTickLengthOut(QCP::PixelLength { 1 });
+  right->setTickLengthIn(3_px);
+  right->setTickLengthOut(3_px);
+  right->setSubTickLengthIn(1_px);
+  right->setSubTickLengthOut(1_px);
 }
 
 void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
@@ -597,7 +603,7 @@ void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
   auto logTicker = QSharedPointer<QCPAxisTickerLog>::create();
   yAxis.setTicker(logTicker);
   rightAxis.setTicker(logTicker);
-  yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false }); // e = exponential, b = beautiful decimal powers
+  yAxis->setNumberFormat({ 'e', true, false }); // e = exponential, b = beautiful decimal powers
   yAxis->setNumberPrecision(0); // makes sure "1*10^4" is displayed only as "10^4"
   xAxis.setRange(0, 19.9);
   yAxis.setRange(1e-2, 1e10);
@@ -707,19 +713,19 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
        .setPen(QPen(QColor(0, 168, 140).lighter(130)))
        .setBrush(QColor(0, 168, 140))
        .setAntialiased(false) // gives more crisp, pixel aligned bar borders
-       .setStackingGap(QCP::PixelLength { 1 });
+       .setStackingGap(1_px);
   auto nuclear = ax->add<QCPBars>(ticks, nuclearData);
   nuclear.setName("Nuclear")
          .setPen(QPen(QColor(250, 170, 20).lighter(150)))
          .setBrush(QColor(250, 170, 20))
          .setAntialiased(false)
-         .setStackingGap(QCP::PixelLength { 1 });
+         .setStackingGap(1_px);
   auto fossil = ax->add<QCPBars>(ticks, fossilData);
   fossil.setName("Fossil fuels")
         .setPen(QPen(QColor(111, 9, 176).lighter(170)))
         .setBrush(QColor(111, 9, 176))
         .setAntialiased(false)
-        .setStackingGap(QCP::PixelLength { 1 });
+        .setStackingGap(1_px);
   // stack bars on top of each other:
   nuclear.moveAbove(fossil);
   regen.moveAbove(nuclear);
@@ -730,8 +736,9 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   xAxis.setTicker(textTicker)
         .setRange(0, 8)
         .setSubTicks(false)
-        .setTickLabelRotation(QCP::Degrees { 60 });
-  xAxis->setTickLengthIn(QCP::PixelLength { 0 }); xAxis->setTickLengthOut(QCP::PixelLength { 4 });
+        .setTickLabelRotation(60_deg);
+  xAxis->setTickLengthIn(0_px);
+  xAxis->setTickLengthOut(4_px);
   xAxis->setBasePen(QPen(Qt::white));
   xAxis->setTickPen(QPen(Qt::white));
   xAxis->grid()->setVisible(true);
@@ -742,7 +749,7 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   // prepare y axis:
   auto yAxis = ax->yAxis();
   yAxis.setRange(0, 12.1);
-  yAxis->setPadding(QCP::PixelLength { 5 }); // a bit more space to the left border
+  yAxis->setPadding(5_px); // a bit more space to the left border
   yAxis->setLabel("Power Consumption in\nKilowatts per Capita (2007)");
   yAxis->setBasePen(QPen(Qt::white));
   yAxis->setTickPen(QPen(Qt::white));
@@ -779,8 +786,9 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
 
   // prepare manual x axis labels:
   auto xAxis = ax->xAxis();
-  xAxis.setSubTicks(false).setTickLabelRotation(QCP::Degrees { 20 });
-  xAxis->setTickLengthIn(QCP::PixelLength { 0 }); xAxis->setTickLengthOut(QCP::PixelLength { 4 });
+  xAxis.setSubTicks(false).setTickLabelRotation(20_deg);
+  xAxis->setTickLengthIn(0_px);
+  xAxis->setTickLengthOut(4_px);
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
   textTicker->addTick(1, "Sample 1");
   textTicker->addTick(2, "Sample 2");
@@ -837,7 +845,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   auto bracket = ax->add<QCPItemBracket>();
   bracket->left->set(QCP::Data { -8, 1.1 });
   bracket->right->set(QCP::Data { 8, 1.1 });
-  bracket->setLength(QCP::PixelLength { 13 });
+  bracket->setLength(13_px);
   
   // add the text label at the top:
   auto wavePacketText = ax->add<QCPItemText>();
@@ -855,7 +863,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   phaseTracer->setStyle(QCPItemTracer::tsCircle);
   phaseTracer->setPen(QPen(Qt::red));
   phaseTracer->setBrush(Qt::red);
-  phaseTracer->setSize(QCP::PixelLength { 7 });
+  phaseTracer->setSize(7_px);
   
   // add label for phase tracer:
   auto phaseTracerText = ax->add<QCPItemText>();
@@ -884,7 +892,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   groupTracer->setStyle(QCPItemTracer::tsCircle);
   groupTracer->setPen(QPen(Qt::green));
   groupTracer->setBrush(Qt::green);
-  groupTracer->setSize(QCP::PixelLength { 7 });
+  groupTracer->setSize(7_px);
   
   // add label for group tracer:
   auto groupTracerText = ax->add<QCPItemText>();
@@ -916,7 +924,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   // add the dispersion arrow label:
   auto dispersionText = ax->add<QCPItemText>();
   dispersionText->position->set(QCP::Data { -6, -0.9 });
-  dispersionText->setRotation(QCP::Degrees { 40 });
+  dispersionText->setRotation(40_deg);
   dispersionText->setText("Dispersion with\nvp < vg");
   dispersionText->setFont(QFont(font().family(), 10));
   
@@ -959,7 +967,7 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   // create and configure plottables:
   auto graph1 = ax->line(x1, y1, { .pen = QPen(QColor(120, 120, 120), 2),
                                    .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black, 1.5),
-                                                                   QBrush(Qt::white),QCP::PixelLength { 9 }) });
+                                                                   QBrush(Qt::white), 9_px) });
 
   auto graph2 = ax->line(x2, y2, { .pen = QPen(Qt::NoPen) });
   ax->fillBetween(graph2, graph1, { .brush = QColor(200, 200, 200, 20) });
@@ -1077,7 +1085,7 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   auto mainGraphCos = wideAxisRect->line(cosKeys, cosValues);
   mainGraphCos->valueAxis()->setRange(-1, 1);
   mainGraphCos->rescaleKeyAxis();
-  mainGraphCos->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::white),QCP::PixelLength { 6 }));
+  mainGraphCos->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::white), 6_px));
   mainGraphCos->setPen(QPen(QColor(120, 120, 120), 2));
   auto mainGraphGauss = wideAxisRect->add<QCPGraph>(wideAxisRect->xAxis(),
                                                     wideAxisRect->axis(QCPAxis::atLeft, 1));
@@ -1156,7 +1164,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   auto volumeAxisRect = customPlot->axisRect(1, 0);
   volumeAxisRect->axis(QCPAxis::atBottom)->setLayer("axes");
   volumeAxisRect->axis(QCPAxis::atBottom)->grid()->setLayer("grid");
-  customPlot->plotLayout()->setRowSpacing(QCP::PixelLength { 0 });
+  customPlot->plotLayout()->setRowSpacing(0_px);
   volumeAxisRect->setAutoMargins(QCP::msLeft|QCP::msRight|QCP::msBottom);
   volumeAxisRect->setMargins(QMargins(0, 0, 0, 0));
   
@@ -1219,7 +1227,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   dateTimeTicker->setDateTimeSpec(Qt::UTC);
   dateTimeTicker->setDateTimeFormat("dd. MMMM");
   volumeAxisRect->axis(QCPAxis::atBottom)->setTicker(dateTimeTicker);
-  volumeAxisRect->axis(QCPAxis::atBottom)->setTickLabelRotation(QCP::Degrees { 15 });
+  volumeAxisRect->axis(QCPAxis::atBottom)->setTickLabelRotation(15_deg);
   ax->xAxis()->setBasePen(Qt::NoPen);
   ax->xAxis()->setTickLabels(false);
   ax->xAxis()->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
@@ -1247,8 +1255,8 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   angularAxis->setTickLabelMode(QCPPolarAxisAngular::lmUpright);
   
   area->radialAxis()->setTickLabelMode(QCPPolarAxisRadial::lmUpright);
-  area->radialAxis()->setTickLabelRotation(QCP::Degrees { 0 });
-  area->radialAxis()->setAngle(QCP::Degrees { 45 });
+  area->radialAxis()->setTickLabelRotation(0_deg);
+  area->radialAxis()->setAngle(45_deg);
   
   area->grid()->setAngularPen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
   area->grid()->setSubGridType(QCPPolarGrid::gtAll);

@@ -338,6 +338,218 @@ The plottable never changes its own data. It emits `intervalsEdited`, `intervalC
 
 Reference: <a href="api/classQCPIntervals.html">QCPIntervals</a>, <a href="api/classQCPLaneLayout.html">QCPLaneLayout</a>.
 
+## Stacked areas: QCPStackedAreas
+
+`QCPStackedAreas` fills one area per column, stacked on a shared baseline.
+It is one row source with N value columns: one legend row and one cycle colour per column.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_stacked_areas]
+:end-before: // [/plottables_stacked_areas]
+:language: cpp
+:dedent:
+```
+
+![Three shares stacked to one hundred percent](images/plottables-stacked-areas.png)
+
+- `setBaseline(QCPStackedAreas::Baseline::Zero)` stacks positive values up and negative values down from zero.
+- `setBaseline(QCPStackedAreas::Baseline::Centered)` centres each key's stack on zero.
+- A NaN value counts as nothing: it adds no height and leaves the stack where it was.
+- `setData()` and `addData()` take `keys` and a list of columns; `removeDataBefore()`, `removeDataAfter()` and `removeData()` drop rows.
+- `columnValueRange()` and `valueAt()` report a column's own values, not the running sums.
+- Each column records one `fillBetween()` per run of equal look (column and selection), not one polygon per segment; dense data (more rows than pixel columns) is reduced to one lowest-low/highest-high band per pixel column.
+- `setPen()` draws the upper edge of each area; its default pen is `NoPen`.
+- The rows are the keys: clicks and rectangle selections pick a key row.
+- Legend rows follow the columns in every legend that shows them, not only the plot's default legend.
+
+Reference: <a href="api/classQCPStackedAreas.html">QCPStackedAreas</a>.
+
+## Event ticks: QCPEvents
+
+`QCPEvents` draws one short tick per event: each row of times sits on a line offset, and a tick runs
+`length` value units up from that line.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_events]
+:end-before: // [/plottables_events]
+:language: cpp
+:dedent:
+```
+
+![Three lines of event ticks](images/plottables-events.png)
+
+- `rect->events(timesPerRow, { .offsets = { 0, 1, 2 }, .length = 0.8 })` takes one array of times per line; an empty `offsets` puts the lines at 0, 1, 2...
+- Rows are `(key, line)`: `setData(keys, lines)` or the row type `QCPEventsData`.
+- More than one event in a pixel column of the same line draws one tick, so a million events cost what the width of the plot costs.
+- Selected events are drawn with the selection decorator pen, over the unselected ticks, with their own pixel bins.
+- The pixel bins need the frame's key window: a zoom records again, a pan keeps the recording.
+- Clicks and rectangle selections pick the event row.
+
+Reference: <a href="api/classQCPEvents.html">QCPEvents</a>.
+
+## Bubbles: QCPBubbles
+
+`QCPBubbles` draws one disc per row, with an area that grows with its size and an optional colour
+from the rect's colour scale.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_bubbles]
+:end-before: // [/plottables_bubbles]
+:language: cpp
+:dedent:
+```
+
+![Bubbles of several sizes coloured by value](images/plottables-bubbles.png)
+
+- `rect->bubbles(x, y, sizes, { .values = colours, .diameters = { 4_px, 40_px } })` takes one key, value, size and optional colour value per disc.
+- The disc's area is linear in its size between the smallest and largest sizes of the data; `setSizeRange()` fixes the ends and `setDiameters()` sets the smallest and largest diameter.
+- Discs are in pixels, so they stay round on a log axis and on a polar area; `area->bubbles()` works the same.
+- Large discs draw first, so small ones stay visible and clickable.
+- `legend->addSizes(bubbles, { 10, 50, 100 })` adds size rows drawn from the same mapping in any legend that shows the bubbles; they follow `setSizeRange()`, `setDiameters()`, the pen and the rows.
+
+Reference: <a href="api/classQCPBubbles.html">QCPBubbles</a>.
+
+## Polar bars: QCPPolarBars
+
+`QCPPolarBars` draws one wedge per row in a polar area, between its base and its radius across an
+angular width.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_polar_bars]
+:end-before: // [/plottables_polar_bars]
+:language: cpp
+:dedent:
+```
+
+![Eighteen polar bars around a disc](images/plottables-polar-bars.png)
+
+- `area->bar(angles, radii, { .width = 0.3, .base = 0 })` makes one bar per angle and radius; the width is in angular axis units.
+- Rows hold `(angle, radius, width, base)`; `setData()` and `addData()` take the four columns or `QCPPolarBarsData` rows.
+- The arcs are polygons in data coordinates with a point at least every two degrees, so a pan or a rotation keeps the recording.
+- A width covering the whole turn draws a ring outlined by its two circles with no radial seam; a radius below the base draws inward, and a bar outside the radial range is clipped at the disc.
+- Clicks and rectangle selections pick the row whose wedge is hit.
+
+Reference: <a href="api/classQCPPolarBars.html">QCPPolarBars</a>.
+
+## Polar colour maps: QCPPolarColorMap
+
+`QCPPolarColorMap` colours a polar disc from a grid of angles and radii, one colour per cell, with
+the polar area's colour bar beside it.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_polar_colormap]
+:end-before: // [/plottables_polar_colormap]
+:language: cpp
+:dedent:
+```
+
+![A colour-mapped disc with a colour bar on the right](images/plottables-polar-colormap.png)
+
+- `area->colorMap(angles, radii, z, { .gradient = QCPColorGradient::gpViridis })` takes one value per angle and radius cell; `z` is flattened angle by angle or passed as a 2-D array. Unsorted or descending angles and radii are sorted by the shortcut; a source given directly, like `QCPColorMap`'s, has finite ascending angle columns and radius rows.
+- Each device pixel of the disc's box looks up its cell through the inverse polar transform; a source with one radius list per angle (`yIs2D`) uses each angle's own radii, and on a log radial axis cell borders sit halfway in log space as for `QCPColorMap`. NaN cells and pixels outside the disc are transparent, and clicks hit only drawn cells inside the disc.
+- Angles wrap: a cell centred on the seam is whole, and a grid covering the full turn has no gap between its last and first angle; the angles may start anywhere.
+- The polar area owns the colour scale in its right margin, exactly as an axis rect does: maps join it on arrival, `rescaleDataRange()` fits every user, and `setColorScale(nullptr)` hides it when unused.
+- Screen images are built on the pipeline off the GUI thread at the buffer's device pixel ratio; exports build their own at the export scale.
+
+Reference: <a href="api/classQCPPolarColorMap.html">QCPPolarColorMap</a>.
+
+## Hexagonal bins: QCPHexbin
+
+`QCPHexbin` bins scattered `(x, y)` samples into hexagons and colours each bin by its count, or by
+the mean of an optional third column.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_hexbin]
+:end-before: // [/plottables_hexbin]
+:language: cpp
+:dedent:
+```
+
+![Two clusters of points binned into coloured hexagons](images/plottables-hexbin.png)
+
+- `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key extent of the data, regular once the axes show all the data, then fixed in data coordinates.
+- `values` colours each bin by the mean of a third column instead of its count.
+- Hexagons are regular once the axes show all the data, then fixed in data coordinates; on a log axis they are regular in the axis' own space.
+- Bins are computed on the pipeline, so a million points cost no GUI thread time; the result is exposed by `pipeline()`.
+- A bin with a count below `minimumCount` is not drawn; colours follow the rect's colour scale.
+- Each hexagon is recorded as a data-space polygon, grouped by the gradient colours it uses.
+
+Reference: <a href="api/classQCPHexbin.html">QCPHexbin</a>.
+
+## Violins: QCPViolin
+
+`QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.
+Each row keeps its finite samples; the summary and the density are computed from them once, binned
+into at least 1024 bins before the Gaussian convolution, and a row without samples draws nothing.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_violins]
+:end-before: // [/plottables_violins]
+:language: cpp
+:dedent:
+```
+
+![Three violins of different spreads](images/plottables-violins.png)
+
+- `rect->violin(keys, samplesPerKey, { .width = 0.8, .bandwidth = {}, .median = true, .quartiles = true })` takes one list of samples per key; a key with no finite sample gets no violin.
+- The density is sampled at 128 points between the smallest and largest finite sample of each key.
+- The bandwidth follows Scott's rule, `sigma * n^(-1/5)` with the `n - 1` sample variance, unless `setBandwidth()` fixes it.
+- Duplicate keys keep their own rows and densities; a row from the row API without samples draws no distribution.
+- `setMedian(false)` and `setQuartiles(false)` hide the marks inside the bodies.
+- A key may be a category name, added to the category axis when unknown; clicks and rectangle selections pick the key row.
+
+Reference: <a href="api/classQCPViolin.html">QCPViolin</a>.
+
+## Vector fields: QCPVectorField
+
+`QCPVectorField` draws one arrow per row at `(key, value)` for the vector `(u, v)`.
+Both components share one pixel scale, so the angle of an arrow on screen is the angle of `(u, v)`.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_quiver]
+:end-before: // [/plottables_quiver]
+:language: cpp
+:dedent:
+```
+
+![A rotating vector field of coloured arrows](images/plottables-quiver.png)
+
+- `rect->quiver(x, y, u, v, { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Middle })` takes one key, value, u and v per arrow.
+- With no `unitsPerPixel`, the longest arrow is as long as the mean on-screen distance between the points, `sqrt(area of their box in pixels / number of points)`, each side using its own axis scale.
+- `u` follows the key axis and `v` the value axis on screen, including a vertical key axis and reversed axes.
+- `pivot` places the data point at the arrow's tail, middle or tip.
+- A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
+- `colorByLength = true` colours the arrows from their length through the rect's colour scale.
+- `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name. The arrow has its true length: take one that fits the icon, or make that wider with `legend->setIconSize()`.
+
+Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
+
+## Streamlines: QCPStreamlines
+
+`QCPStreamlines` integrates the field `(u, v)` on the grid `x × y` and draws lines through it,
+with an arrow head in the middle of each.
+It takes its field as two 2-D sources, the source type of a colour map, one for `u` and one for `v`.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_streamlines]
+:end-before: // [/plottables_streamlines]
+:language: cpp
+:dedent:
+```
+
+![Streamlines turning around a vortex](images/plottables-streamlines.png)
+
+- `rect->streamlines(x, y, u, v, { .density = 1.5 })` takes the grid axes and flat x-major fields: `u[i * y.size() + j]` at `x[i], y[j]`.
+- The field is sampled bilinearly; lines are integrated with RK4 in the normalised grid box, each axis scaled by its own span, at a fixed step of a fifth of a seed cell.
+- Seeds sit on a spacing grid controlled by `density`, and each line is integrated both ways from its seed and joined.
+- A line stops near another line, at the grid edge, at a NaN cell, or when it returns to a cell it left before (its current or just-left cell excepted).
+- The arrow head in the middle is drawn with pixel offsets, so asymmetric axes and zoom keep it unskewed and the same size.
+- Grids with y per column, fewer than two rows or columns, mismatched sizes or a zero span are refused by `setDataSource()` with a misuse message; descending x or y grids are accepted.
+- The cost depends on the density, not on the grid size: the grid is only sampled, never walked.
+- Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse them. A zoom turns the arrow heads.
+
+Reference: <a href="api/classQCPStreamlines.html">QCPStreamlines</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.
