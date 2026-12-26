@@ -40,10 +40,15 @@ void QCPAxisTickerCategory::generate(const QCPRange& range, const QLocale&, QCha
         subTicks->clear();
     if (tickLabels)
         tickLabels->clear();
-    const qsizetype first = std::max<qsizetype>(0, qsizetype(std::ceil(range.lower)));
-    const qsizetype last = std::min<qsizetype>(mNames.size() - 1, qsizetype(std::floor(range.upper)));
-    if (first > last)
+    if (mNames.isEmpty() || std::isnan(range.lower) || std::isnan(range.upper))
         return;
+    const double maxIndex = double(mNames.size() - 1);
+    const double firstValue = std::clamp(std::ceil(range.lower), 0.0, maxIndex);
+    const double lastValue = std::clamp(std::floor(range.upper), -1.0, maxIndex);
+    if (!(firstValue <= lastValue))
+        return;
+    const qsizetype first = qsizetype(firstValue);
+    const qsizetype last = qsizetype(lastValue);
     ticks.reserve(last - first + 1);
     if (tickLabels)
         tickLabels->reserve(last - first + 1);

@@ -2667,8 +2667,51 @@ int QCPAxisPainterPrivate::drawTickLabels(QCPPainter* painter, int margin, QSize
         int distanceToAxis = margin;
         if (tickLabelSide == QCPAxis::lsInside)
             distanceToAxis = -(qMax(tickLengthIn, subTickLengthIn) + tickLabelPadding);
-        mLastTickLabelSpan.reset();
+        const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
+        std::vector<std::pair<double, double>> spans(static_cast<std::size_t>(maxLabelIndex));
+        std::vector<bool> hasSpan(static_cast<std::size_t>(maxLabelIndex), false);
         for (int i = 0; i < maxLabelIndex; ++i)
+        {
+            if (tickLabels.at(i).isEmpty())
+                continue;
+            const TickLabelData data = getTickLabelData(tickLabelFont, tickLabels.at(i));
+            const QPointF offset = getTickLabelDrawOffset(data);
+            const double from = tickPositions.at(i)
+                + (horizontal ? offset.x() + data.rotatedTotalBounds.left()
+                              : offset.y() + data.rotatedTotalBounds.top());
+            const double length = horizontal ? data.rotatedTotalBounds.width()
+                                             : data.rotatedTotalBounds.height();
+            spans[std::size_t(i)] = { from, from + length };
+            hasSpan[std::size_t(i)] = true;
+        }
+        int stride = 1;
+        for (; stride < maxLabelIndex; ++stride)
+        {
+            bool fits = true;
+            int last = -1;
+            for (int i = 0; i < maxLabelIndex; i += stride)
+            {
+                if (!hasSpan[std::size_t(i)])
+                    continue;
+                if (last >= 0)
+                {
+                    const auto& previous = spans[std::size_t(last)];
+                    const auto& current = spans[std::size_t(i)];
+                    if (current.first < previous.second && current.second > previous.first)
+                    {
+                        fits = false;
+                        break;
+                    }
+                }
+                last = i;
+            }
+            if (fits)
+                break;
+        }
+        if (stride > maxLabelIndex)
+            stride = std::max(1, maxLabelIndex);
+        mLastTickLabelSpan.reset();
+        for (int i = 0; i < maxLabelIndex; i += stride)
             placeTickLabel(painter, tickPositions.at(i), distanceToAxis, tickLabels.at(i),
                            &tickLabelsSize);
         if (tickLabelSide == QCPAxis::lsOutside)

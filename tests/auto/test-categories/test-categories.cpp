@@ -2,7 +2,32 @@
 
 #include "qcustomplot.h"
 
+#include <QImage>
+#include <QPainter>
+#include <cmath>
 #include <vector>
+
+namespace
+{
+class RecordingAxisPainter : public QCPAxisPainterPrivate
+{
+public:
+    explicit RecordingAxisPainter(QCustomPlot* plot) : QCPAxisPainterPrivate(plot) { }
+
+    struct Drawn
+    {
+        double position = 0;
+        QString text;
+    };
+    std::vector<Drawn> drawn;
+
+protected:
+    void placeTickLabel(QCPPainter*, double position, int, const QString& text, QSize*) override
+    {
+        drawn.push_back({ position, text });
+    }
+};
+} // namespace
 
 void TestCategories::init()
 {
@@ -124,4 +149,71 @@ void TestCategories::emptyCategoriesKeepTheRange()
     mPlot->xAxis->setCategories({ });
     QVERIFY(mPlot->xAxis->categories().isEmpty());
     QCOMPARE(mPlot->xAxis->range(), QCPRange(0, 10));
+}
+
+void TestCategories::hugeRangesClampBeforeCasting()
+{
+    const auto ticker = QSharedPointer<QCPAxisTickerCategory>::create(
+        QStringList { QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c") });
+    QVector<double> ticks;
+    QVector<QString> labels;
+    ticker->generate(QCPRange(1e300, 1.5e300), QLocale(), QLatin1Char('g'), 6, ticks, nullptr,
+                     &labels);
+    QCOMPARE(ticks, QVector<double>({ 2.0 }));
+    QCOMPARE(labels, QVector<QString>({ QStringLiteral("c") }));
+    ticks.clear();
+    labels.clear();
+    ticker->generate(QCPRange(-1e300, -1e200), QLocale(), QLatin1Char('g'), 6, ticks, nullptr,
+                     &labels);
+    QVERIFY(ticks.isEmpty());
+    QVERIFY(labels.isEmpty());
+    labels.clear();
+    ticker->generate(QCPRange(0.2, 1.8), QLocale(), QLatin1Char('g'), 6, ticks, nullptr, &labels);
+    QCOMPARE(ticks, QVector<double>({ 1.0 }));
+    QCOMPARE(labels, QVector<QString>({ QStringLiteral("b") }));
+}
+
+void TestCategories::crowdedLabelsKeepARegularStep()
+{
+    RecordingAxisPainter painter(mPlot);
+    painter.type = QCPAxis::atBottom;
+    painter.axisRect = QRect(20, 20, 300, 100);
+    painter.viewportRect = QRect(0, 0, 400, 300);
+    painter.offset = 0;
+    painter.tickLabelSide = QCPAxis::lsOutside;
+    painter.tickLabelPadding = 3;
+    painter.tickLabelFont = QFont();
+    painter.tickLabelColor = Qt::black;
+    painter.tickLabelRotation = 0.0;
+    painter.tickLengthIn = 0;
+    painter.tickLengthOut = 4;
+    painter.subTickLengthIn = 0;
+    painter.subTickLengthOut = 0;
+    painter.tickPen = Qt::black;
+    painter.subTickPen = Qt::black;
+    painter.basePen = Qt::black;
+    painter.labelRenderer = &QCPLabelRenderer::defaultRenderer();
+    painter.labelPadding = 0;
+    painter.substituteExponent = false;
+    painter.numberMultiplyCross = false;
+    painter.abbreviateDecimalPowers = false;
+    painter.reversedEndings = false;
+    const QStringList names { QStringLiteral("i"), QStringLiteral("m"), QStringLiteral("W"),
+                              QStringLiteral("l"), QStringLiteral("o") };
+    for (int i = 0; i < 100; ++i)
+    {
+        painter.tickPositions.append(20.0 + 300.0 * i / 99.0);
+        painter.tickLabels.append(names.at(i % names.size()));
+    }
+    QImage image(400, 300, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    QCPPainter qpainter(&image);
+    painter.draw(&qpainter);
+    qpainter.end();
+    QVERIFY(painter.drawn.size() > 1);
+    QVERIFY(painter.drawn.size() < 50);
+    const double step = painter.drawn[1].position - painter.drawn[0].position;
+    QVERIFY(step > 3.0);
+    for (std::size_t i = 1; i < painter.drawn.size(); ++i)
+        QVERIFY(std::abs(painter.drawn[i].position - painter.drawn[i - 1].position - step) < 1e-6);
 }

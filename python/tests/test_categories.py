@@ -52,6 +52,15 @@ def test_line_scatter_boxplot_take_category_names(rect):
     assert box.dataCount() == 2
 
 
+def test_categories_huge_range_is_clamped(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(300, 200)
+    plot.axisRect().xAxis().setCategories(["a", "b", "c"])
+    plot.axisRect().xAxis().setRange(1e300, 1.5e300)
+    plot.replot()
+    assert plot.axisRect().xAxis().categories() == ["a", "b", "c"]
+
+
 def test_unknown_names_are_appended(rect):
     rect.xAxis().setCategories(["apple", "pear"])
     bars = rect.bar(["pear", "fig"], [1.0, 2.0])

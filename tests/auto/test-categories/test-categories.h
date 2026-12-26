@@ -22,6 +22,8 @@ private slots:
     void unknownNamesAreAppended();
     void oneCategoryHasItsRange();
     void emptyCategoriesKeepTheRange();
+    void hugeRangesClampBeforeCasting();
+    void crowdedLabelsKeepARegularStep();
 
 private:
     QCustomPlot* mPlot = nullptr;

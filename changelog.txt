@@ -87,7 +87,8 @@ the upper edge with its pen (no pen by default), and rect->stack() makes one in 
 
 Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with names at 0, 1, 2...
 and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as
-keys, and unknown names are added to the axis at the end.
+keys, and unknown names are added to the axis at the end. Huge ranges clamp before casting, and
+crowded tick labels keep a regular step instead of leaving irregular gaps.
 
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
