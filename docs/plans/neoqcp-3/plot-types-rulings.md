@@ -35,6 +35,8 @@ What follows was decided while the code was written and reviewed.
     hexbin or a coloured vector field left the range as it was, and the value could be beside it.
 18. **Empty arrays clear a stream field**, as they do every other plottable.
 19. **The value range of a row of stacked areas is that of its whole stack**, as it is drawn.
+20. **Only an area that places a colour scale owns one**: axis rects and polar areas name the layer it goes on. A map on an area class of
+    your own has no bar, as before.
 
 ## Reviews
 
@@ -46,3 +48,5 @@ What follows was decided while the code was written and reviewed.
   serious: hexagons moved to a rect without a size stayed blank.
 - The first run of the tests, on 2026-12-26: 36 of them failed, 30 on wrong expectations. The others were real: a polar area lost the
   room of its colour bar again on every layout, and rulings 12, 17, 18 and 19.
+- The first full run and two more reviews found the last faults: ruling 20, a map that never had a range before (it now gets one around
+  its only value), and in Python the contours of `colorMap()`, which were read and not drawn.
