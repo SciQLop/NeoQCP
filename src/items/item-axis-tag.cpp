@@ -67,52 +67,76 @@ double tickLabelAcrossExtent(const QCPAxis& axis, bool vertical)
     return extent;
 }
 
-std::optional<QCP::NumberFormat> numberFormatFromCode(const QString& formatCode)
+QString superscriptNumber(const QString& text)
 {
-    if (formatCode.isEmpty() || formatCode.size() > 3)
-        return std::nullopt;
-    const QChar first = formatCode.at(0);
-    if (!QStringLiteral("eEfgG").contains(first))
-        return std::nullopt;
-    QCP::NumberFormat format;
-    format.format = first.toLatin1();
-    if (formatCode.size() >= 2)
+    static constexpr char16_t superscripts[] { 0x2070, 0x00B9, 0x00B2, 0x00B3, 0x2074,
+                                               0x2075, 0x2076, 0x2077, 0x2078, 0x2079 };
+    QString result;
+    result.reserve(text.size());
+    for (const QChar ch : text)
     {
-        if (formatCode.at(1) == QLatin1Char('b')
-            && (format.format == 'e' || format.format == 'E' || format.format == 'g'
-                || format.format == 'G'))
-            format.beautiful = true;
-        else if (formatCode.at(1) == QLatin1Char('d'))
-            format.beautiful = false;
+        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))
+            result.append(QChar(superscripts[ch.digitValue()]));
+        else if (ch == QLatin1Char('-'))
+            result.append(QChar(0x207B));
+        else if (ch == QLatin1Char('+'))
+            result.append(QChar(0x207A));
         else
-            return std::nullopt;
+            result.append(ch);
     }
-    if (formatCode.size() >= 3)
-    {
-        if (formatCode.at(2) == QLatin1Char('c'))
-            format.multiplyCross = true;
-        else if (formatCode.at(2) == QLatin1Char('d'))
-            format.multiplyCross = false;
-        else
-            return std::nullopt;
-    }
-    return format;
+    return result;
 }
 
-QColor themeBackground(const QCPTheme& theme, const QCustomPlot* plot)
+QString axisStyleLabel(const QString& text, const QCP::NumberFormat& format, bool abbreviate,
+                       const QLocale& locale)
 {
-    QColor color = theme.background();
+    if (!format.beautiful)
+        return text;
+    const qcp::NumberLabelParts parts
+        = qcp::splitNumberLabel(text, QString(locale.exponential()), true, abbreviate,
+                                format.multiplyCross);
+    if (!parts.beautified)
+        return text;
+    return parts.basePart + superscriptNumber(parts.expPart) + parts.suffixPart;
+}
+
+QColor defaultTextColor(const QCPTheme* theme, const QCustomPlot* plot)
+{
+    QColor color = theme ? theme->background() : QColor();
     if (!color.isValid() && plot)
         color = plot->themeBackground();
     return color.isValid() ? color : QColor(Qt::white);
 }
 
-QColor themeForeground(const QCPTheme& theme, const QCustomPlot* plot)
+QBrush defaultBrush(const QCPAxis* axis, const QCPTheme* theme, const QCustomPlot* plot)
 {
-    QColor color = theme.foreground();
+    QColor color = axis ? axis->basePen().color() : QColor();
+    if (!color.isValid() && theme)
+        color = theme->foreground();
     if (!color.isValid() && plot)
         color = plot->themeForeground();
-    return color.isValid() ? color : QColor(Qt::black);
+    return QBrush(color.isValid() ? color : QColor(Qt::black));
+}
+
+QBrush defaultSelectedBrush(const QCPAxis* axis, const QCPTheme* theme, const QCustomPlot* plot)
+{
+    QColor color;
+    if (axis)
+    {
+        color = axis->selectedBasePen().color();
+        if (!color.isValid())
+            color = axis->basePen().color();
+    }
+    if (!color.isValid() && theme)
+        color = theme->selection();
+    if (!color.isValid() && plot)
+        color = plot->themeSelection();
+    return QBrush(color.isValid() ? color : QColor(Qt::blue));
+}
+
+const QCPTheme* plotTheme(const QCustomPlot* plot)
+{
+    return plot ? plot->theme().get() : nullptr;
 }
 } // namespace
 
@@ -194,48 +218,23 @@ QCPHandle<QCPAxis> QCPItemAxisTag::axis() const
 
 QColor QCPItemAxisTag::color() const
 {
-    if (mColor)
-        return *mColor;
-    const QColor themed = mParentPlot ? mParentPlot->themeBackground() : QColor();
-    return themed.isValid() ? themed : QColor(Qt::white);
+    return mColor ? *mColor : defaultTextColor(plotTheme(mParentPlot), mParentPlot);
 }
 
 QColor QCPItemAxisTag::selectedColor() const
 {
-    if (mSelectedColor)
-        return *mSelectedColor;
-    const QColor themed = mParentPlot ? mParentPlot->themeBackground() : QColor();
-    return themed.isValid() ? themed : QColor(Qt::white);
+    return mSelectedColor ? *mSelectedColor : defaultTextColor(plotTheme(mParentPlot), mParentPlot);
 }
 
 QBrush QCPItemAxisTag::brush() const
 {
-    if (mBrush)
-        return *mBrush;
-    const QCPAxis* const axis = targetAxis();
-    QColor color;
-    if (axis)
-        color = axis->basePen().color();
-    if (!color.isValid() && mParentPlot)
-        color = mParentPlot->themeForeground();
-    return QBrush(color.isValid() ? color : QColor(Qt::black));
+    return mBrush ? *mBrush : defaultBrush(targetAxis(), plotTheme(mParentPlot), mParentPlot);
 }
 
 QBrush QCPItemAxisTag::selectedBrush() const
 {
-    if (mSelectedBrush)
-        return *mSelectedBrush;
-    const QCPAxis* const axis = targetAxis();
-    QColor color;
-    if (axis)
-    {
-        color = axis->selectedBasePen().color();
-        if (!color.isValid())
-            color = axis->basePen().color();
-    }
-    if (!color.isValid() && mParentPlot)
-        color = mParentPlot->themeSelection();
-    return QBrush(color.isValid() ? color : QColor(Qt::blue));
+    return mSelectedBrush ? *mSelectedBrush
+                          : defaultSelectedBrush(targetAxis(), plotTheme(mParentPlot), mParentPlot);
 }
 
 void QCPItemAxisTag::setColor(const QColor& color)
@@ -351,17 +350,6 @@ void QCPItemAxisTag::setFormat(const QCP::NumberFormat& format)
     qcpEmit(this, mParentPlot, &QCPItemAxisTag::formatChanged);
 }
 
-void QCPItemAxisTag::setFormat(const QString& formatCode)
-{
-    const std::optional<QCP::NumberFormat> format = numberFormatFromCode(formatCode);
-    if (!format)
-    {
-        qDebug() << Q_FUNC_INFO << "invalid number format code:" << formatCode;
-        return;
-    }
-    setFormat(*format);
-}
-
 void QCPItemAxisTag::applyValueToPosition()
 {
     QCPAxis* const axis = targetAxis();
@@ -378,8 +366,6 @@ bool QCPItemAxisTag::axisShowsValue(const QCPAxis& axis) const
 {
     if (!std::isfinite(mValue))
         return false;
-    if (axis.scale().isLog() && !(mValue > 0.0))
-        return false;
     const QCPRange range = axis.range();
     const double low = qMin(range.lower, range.upper);
     const double high = qMax(range.lower, range.upper);
@@ -392,16 +378,36 @@ QString QCPItemAxisTag::labelFor(const QCPAxis& axis, const QLocale& locale) con
 {
     if (!mText.isEmpty())
         return mText;
+    const bool abbreviate = !axis.scale().isLinear();
     if (mFormat)
-        return locale.toString(mValue, mFormat->format, axis.mNumberPrecision);
+    {
+        const QString raw = locale.toString(mValue, mFormat->format, axis.mNumberPrecision);
+        return axisStyleLabel(raw, *mFormat, abbreviate, locale);
+    }
     if (const QSharedPointer<QCPAxisTicker> ticker = axis.ticker())
     {
-        const QString label
+        const QString raw
             = ticker->getTickLabel(mValue, locale, axis.mNumberFormatChar, axis.mNumberPrecision);
-        if (!label.isEmpty())
-            return label;
+        if (!raw.isEmpty())
+            return axisStyleLabel(
+                raw,
+                QCP::NumberFormat { axis.mNumberFormatChar.toLatin1(), axis.mNumberBeautifulPowers,
+                                    axis.mAxisPainter->numberMultiplyCross },
+                abbreviate, locale);
     }
-    return locale.toString(mValue, axis.mNumberFormatChar.toLatin1(), axis.mNumberPrecision);
+    const QCP::NumberFormat format { axis.mNumberFormatChar.toLatin1(),
+                                     axis.mNumberBeautifulPowers,
+                                     axis.mAxisPainter->numberMultiplyCross };
+    return axisStyleLabel(
+        locale.toString(mValue, format.format, axis.mNumberPrecision), format, abbreviate, locale);
+}
+
+quint64 QCPItemAxisTag::dependencyRevision() const
+{
+    const QCPAxis* const axis = targetAxis();
+    const double labelExtent
+        = axis ? tickLabelAcrossExtent(*axis, axis->orientation() == Qt::Vertical) : 0.0;
+    return qHashMulti(labelExtent, axis, QCPItem::dependencyRevision());
 }
 
 QCP::AnchorOffset QCPItemAxisTag::anchoredAt(QCP::PixelOffset offset) const
@@ -478,7 +484,7 @@ void QCPItemAxisTag::bindToAxis(QCPAxis* axis, QCPAxisRect* rect)
                               return;
                           const QCPRange range = current->range();
                           const double span = qAbs(range.upper - range.lower);
-                          if (!qFuzzyCompare(span + 1.0, mRecordedSpan + 1.0)
+                          if (!qFuzzyCompare(span, mRecordedSpan)
                               || axisShowsValue(*current) != mRecordedVisible)
                               update();
                       });
@@ -543,36 +549,16 @@ void QCPItemAxisTag::draw(QCPDrawContext& context) const
     if (label.isEmpty())
         return;
 
+    const QCPTheme& theme = context.theme();
     const QColor textColor = mSelected ? (mSelectedColor ? *mSelectedColor
-                                                         : themeBackground(context.theme(),
-                                                                           mParentPlot))
+                                                         : defaultTextColor(&theme, mParentPlot))
                                        : (mColor ? *mColor
-                                                 : themeBackground(context.theme(), mParentPlot));
+                                                 : defaultTextColor(&theme, mParentPlot));
     const QPen stroke = mSelected ? mSelectedPen : mPen;
-    QBrush fill;
-    if (mSelected)
-    {
-        if (mSelectedBrush)
-            fill = *mSelectedBrush;
-        else
-        {
-            QColor color = axis->selectedBasePen().color();
-            if (!color.isValid())
-                color = axis->basePen().color();
-            if (!color.isValid())
-                color = themeForeground(context.theme(), mParentPlot);
-            fill = QBrush(color);
-        }
-    }
-    else if (mBrush)
-        fill = *mBrush;
-    else
-    {
-        QColor color = axis->basePen().color();
-        if (!color.isValid())
-            color = themeForeground(context.theme(), mParentPlot);
-        fill = QBrush(color);
-    }
+    const QBrush fill
+        = mSelected ? (mSelectedBrush ? *mSelectedBrush
+                                      : defaultSelectedBrush(axis, &theme, mParentPlot))
+                    : (mBrush ? *mBrush : defaultBrush(axis, &theme, mParentPlot));
 
     QCPTextStyle style;
     style.font = mSelected ? mSelectedFont : mFont;

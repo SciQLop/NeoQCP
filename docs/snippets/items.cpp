@@ -51,7 +51,7 @@ DOC_CODE(items_axis_tag)
     ax->line(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 2, 5, 3, 6 });
     auto tag = ax->yAxis()->addTag(5.0, QStringLiteral("3.2 nT"));
     tag->setValue(3.0);
-    tag->setFormat(QStringLiteral("f"));
+    tag->setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false });
     auto automatic = ax->xAxis()->addTag(3.5);
     Q_UNUSED(automatic)
     // [/items_axis_tag]

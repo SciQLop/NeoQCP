@@ -134,6 +134,23 @@ void TestAxisTag::aTagHidesOutOfRangeAndOnLogNonPositive()
     QVERIFY(countColorNear(image, QColor(200, 0, 0), tag->position->pixelPosition(), 12) > 20);
 }
 
+void TestAxisTag::aNegativeLogAxisShowsNegativeTags()
+{
+    QCustomPlot plot;
+    plot.resize(420, 320);
+    plot.setBackground(Qt::white);
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setScale(QCPScale::log());
+    plot.yAxis->setRange(-100, -1);
+    const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(-10.0, QStringLiteral("neg"));
+    QVERIFY(tag);
+    tag->setBrush(QColor(200, 0, 0));
+    tag->setPen(Qt::NoPen);
+    render(plot);
+    QVERIFY2(recordedText(tag->mCore.recordedList()),
+             "a negative value on a negative log axis drew no tag");
+}
+
 void TestAxisTag::aPanDoesNotRecordTheTagAgain()
 {
     QCustomPlot plot;
@@ -156,6 +173,41 @@ void TestAxisTag::aPanDoesNotRecordTheTagAgain()
     QCOMPARE(tag->mCore.recordingCount(), recordings);
     QVERIFY2(countColorNear(image, QColor(200, 0, 0), after, 12) > 20,
              "the kept recording did not move with the panned axis");
+}
+
+void TestAxisTag::aTinySpanChangeRecordsTheTagAgain()
+{
+    QCustomPlot plot;
+    plot.resize(420, 320);
+    plot.setBackground(Qt::white);
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setTickLabels(false);
+    plot.yAxis->setRange(0, 1e-13);
+    const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(5e-14, QStringLiteral("tag"));
+    QVERIFY(tag);
+    render(plot);
+    const int recordings = tag->mCore.recordingCount();
+    plot.yAxis->setRange(0, 2e-13);
+    render(plot);
+    QVERIFY2(tag->mCore.recordingCount() > recordings,
+             "a change between two spans below 1e-12 kept the recording");
+}
+
+void TestAxisTag::aPanThatWidensTheTickLabelsRecordsTheTagAgain()
+{
+    QCustomPlot plot;
+    plot.resize(420, 320);
+    plot.setBackground(Qt::white);
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 9);
+    const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(5.0, QStringLiteral("t"));
+    QVERIFY(tag);
+    render(plot);
+    const int recordings = tag->mCore.recordingCount();
+    plot.yAxis->setRange(1, 10);
+    render(plot);
+    QVERIFY2(tag->mCore.recordingCount() > recordings,
+             "the wider tick labels did not record the tag again");
 }
 
 void TestAxisTag::aTagGoesWithItsAxis()
@@ -250,11 +302,29 @@ void TestAxisTag::aTagFormatsTheValue()
     plot.yAxis->setNumberPrecision(2);
     const QCPHandle<QCPItemAxisTag> tag = plot.yAxis->addTag(3.14159);
     QVERIFY(tag);
-    tag->setFormat(QStringLiteral("f"));
+    tag->setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false });
     render(plot);
     const qcp::TextCmd* text = recordedText(tag->mCore.recordedList());
     QVERIFY(text);
     QCOMPARE(text->text, QStringLiteral("3.14"));
+
+    tag->setValue(12000.0);
+    tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = true, .multiplyCross = false });
+    render(plot);
+    text = recordedText(tag->mCore.recordedList());
+    QVERIFY(text);
+    const QString dotLabel
+        = QStringLiteral("1.20") + QChar(0x00B7) + QStringLiteral("10") + QChar(0x2074);
+    QCOMPARE(text->text, dotLabel);
+
+    tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = true, .multiplyCross = true });
+    render(plot);
+    text = recordedText(tag->mCore.recordedList());
+    QVERIFY(text);
+    const QString crossLabel
+        = QStringLiteral("1.20") + QChar(0x00D7) + QStringLiteral("10") + QChar(0x2074);
+    QCOMPARE(text->text, crossLabel);
+
     tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = false, .multiplyCross = false });
     render(plot);
     text = recordedText(tag->mCore.recordedList());

@@ -90,10 +90,10 @@ public:
     void setText(const QString& text);
     void setValue(double value);
     void setFormat(const QCP::NumberFormat& format);
-    void setFormat(const QString& formatCode);
 
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
+    [[nodiscard]] quint64 dependencyRevision() const override;
 
     const QCPItemPositionOps position;
 

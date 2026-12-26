@@ -101,4 +101,58 @@ private:
 };
 Q_DECLARE_METATYPE(QSharedPointer<QCPAxisTicker>)
 
+namespace qcp {
+//! A formatted number label split as an axis draws it: base part, superscript exponent, suffix.
+struct NumberLabelParts
+{
+    QString basePart, expPart, suffixPart;
+    bool beautified = false;
+};
+
+//! Splits \a text at the locale's exponential marker when beautiful powers are on.
+[[nodiscard]] inline NumberLabelParts splitNumberLabel(const QString& text, const QString& exponential,
+                                         bool substituteExponent, bool abbreviateDecimalPowers,
+                                         bool multiplyCross)
+{
+    NumberLabelParts result;
+    bool useBeautifulPowers = false;
+    int ePos = -1;
+    int eLast = -1;
+    if (substituteExponent)
+    {
+        ePos = text.indexOf(exponential, 0, Qt::CaseInsensitive);
+        if (ePos > 0 && text.at(ePos - 1).isDigit())
+        {
+            eLast = ePos;
+            while (eLast + 1 < text.size()
+                   && (text.at(eLast + 1) == QLatin1Char('+')
+                       || text.at(eLast + 1) == QLatin1Char('-')
+                       || text.at(eLast + 1).isDigit()))
+                ++eLast;
+            if (eLast > ePos)
+                useBeautifulPowers = true;
+        }
+    }
+    if (useBeautifulPowers)
+    {
+        result.beautified = true;
+        result.basePart = text.left(ePos);
+        result.suffixPart = text.mid(eLast + 1);
+        if (abbreviateDecimalPowers && result.basePart == QLatin1String("1"))
+            result.basePart = QLatin1String("10");
+        else
+            result.basePart += (multiplyCross ? QString(QChar(215)) : QString(QChar(183)))
+                + QLatin1String("10");
+        result.expPart = text.mid(ePos + 1, eLast - ePos);
+        while (result.expPart.length() > 2 && result.expPart.at(1) == QLatin1Char('0'))
+            result.expPart.remove(1, 1);
+        if (!result.expPart.isEmpty() && result.expPart.at(0) == QLatin1Char('+'))
+            result.expPart.remove(0, 1);
+    }
+    else
+        result.basePart = text;
+    return result;
+}
+} // namespace qcp
+
 #endif // QCPAXISTICKER_H
