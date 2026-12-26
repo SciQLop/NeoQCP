@@ -26,7 +26,7 @@
 //! another view of it: free, and good for a worker while this source is edited. Rows are appended
 //! behind the ones a snapshot sees, and removed at the front by moving the first row. Any other
 //! edit takes a new buffer when the present one is shared. Edits and snapshot() are for one thread.
-class QCPGrowableDataSource final : public QCPDataSource
+class QCP_LIB_DECL QCPGrowableDataSource final : public QCPDataSource
 {
 public:
     //! What the last edit did to the rows. The flag \a other means neither of the counts: rows were

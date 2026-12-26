@@ -101,7 +101,7 @@
 // look like a class during moc-run
 namespace QCP
 {
-Q_NAMESPACE // this is how to add the staticMetaObject to namespaces in newer Qt versions
+Q_NAMESPACE_EXPORT(QCP_LIB_DECL) // this is how to add the staticMetaObject to namespaces in newer Qt versions
 
 
     /*!

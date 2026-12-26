@@ -49,7 +49,7 @@
 #include <utility>
 #include <vector>
 
-class QCPPlottableInterface1D
+class QCP_LIB_DECL QCPPlottableInterface1D
 {
 public:
     virtual ~QCPPlottableInterface1D() = default;

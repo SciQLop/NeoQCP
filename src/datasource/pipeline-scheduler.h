@@ -10,7 +10,7 @@
 #include <functional>
 #include <deque>
 
-class QCPPipelineScheduler : public QObject, public QCPTeardown
+class QCP_LIB_DECL QCPPipelineScheduler : public QObject, public QCPTeardown
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPPipelineScheduler)

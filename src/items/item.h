@@ -610,7 +610,7 @@ public:
   The handle of one of an item's anchors: it is not a QObject, so the item that owns it watches it.
   \c anchor.name() is the fluent, refusal-checked read; \c anchor-> is the QCPHandle-style fast path.
 */
-class QCPItemAnchorOps : public QCPPartHandle<QCPItem, QCPItemAnchor>
+class QCP_LIB_DECL QCPItemAnchorOps : public QCPPartHandle<QCPItem, QCPItemAnchor>
 {
 public:
     using Base = QCPPartHandle<QCPItem, QCPItemAnchor>;
@@ -640,7 +640,7 @@ public:
   The handle of one of an item's positions. The setters chain, each one a misuse report and no change
   once the item is gone; the reads answer their default there.
 */
-class QCPItemPositionOps : public QCPPartHandle<QCPItem, QCPItemPosition>
+class QCP_LIB_DECL QCPItemPositionOps : public QCPPartHandle<QCPItem, QCPItemPosition>
 {
 public:
     using Base = QCPPartHandle<QCPItem, QCPItemPosition>;

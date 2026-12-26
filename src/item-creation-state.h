@@ -7,7 +7,7 @@ class QCPAxis;
 class QCPAxisRect;
 class QCPPainter;
 
-class QCPItemCreationState : public QCPLayerable {
+class QCP_LIB_DECL QCPItemCreationState : public QCPLayerable {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPItemCreationState)
 public:

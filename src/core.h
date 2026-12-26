@@ -245,7 +245,7 @@ struct QCP_LIB_DECL QCPDataPoint
     [[nodiscard]] constexpr bool operator==(const QCPDataPoint&) const = default;
 };
 Q_DECLARE_METATYPE(QCPDataPoint)
-QDebug operator<<(QDebug debug, const QCPDataPoint& point);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const QCPDataPoint& point);
 
 namespace qcp
 {

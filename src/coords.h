@@ -203,16 +203,16 @@ struct NumberFormat
     [[nodiscard]] constexpr bool operator==(const NumberFormat&) const = default;
 };
 
-QDebug operator<<(QDebug debug, const PixelLength& value);
-QDebug operator<<(QDebug debug, const RatioLength& value);
-QDebug operator<<(QDebug debug, const Degrees& value);
-QDebug operator<<(QDebug debug, const Length& value);
-QDebug operator<<(QDebug debug, const CellIndex& value);
-QDebug operator<<(QDebug debug, const GridSize& value);
-QDebug operator<<(QDebug debug, const Extent& value);
-QDebug operator<<(QDebug debug, const AxisRatio& value);
-QDebug operator<<(QDebug debug, const PixelOffset& value);
-QDebug operator<<(QDebug debug, const NumberFormat& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const PixelLength& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const RatioLength& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const Degrees& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const Length& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const CellIndex& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const GridSize& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const Extent& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const AxisRatio& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const PixelOffset& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const NumberFormat& value);
 
 //! The handle an AnchorOffset holds on its anchor.
 using AnchorHandle = QCPPartHandle<QCPItem, QCPItemAnchor>;
@@ -256,8 +256,8 @@ struct RatioOffset
     [[nodiscard]] constexpr bool operator==(const RatioOffset&) const = default;
 };
 
-QDebug operator<<(QDebug debug, const ViewportRatio& value);
-QDebug operator<<(QDebug debug, const RatioOffset& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const ViewportRatio& value);
+QCP_LIB_DECL QDebug operator<<(QDebug debug, const RatioOffset& value);
 
 //! Data along the key axis, an axis-rect fraction along the value axis: a vertical span.
 struct DataXRatioY

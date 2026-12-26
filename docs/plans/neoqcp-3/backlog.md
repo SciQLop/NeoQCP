@@ -242,4 +242,4 @@ public drawing API only, as a user would: every one is also a torture test of th
 
 | # | Item | Outcome | Where |
 |---|---|---|---|
-| d1 | MSVC shared build (DLL): not every class is exported yet, so a Windows shared build fails to link. Shared builds are opt-in (`shared` / `NEOQCP_SHARED`) and documented as tested on Linux only; CI builds shared on one Linux leg, static everywhere else. Done when a Windows CI leg builds and tests shared | maintainer, 2026-12-02 | `src/global.h`, `docs/getting-started.md`, `.github/workflows/tests.yml` |
+| d1 | MSVC shared build (DLL): not every class was exported, so a Windows shared build failed to link | maintainer, 2026-12-02 | **fixed**: every class users can reach is exported (`tests/check-exports.py` guards it), a shared build hides the rest on every platform, and links and passes the suite on Linux (2026-12-26). A Windows DLL leg is in CI; its first run is the proof on Windows |
