@@ -174,8 +174,8 @@ See {doc}`performance`.
   per repaint. A layer that holds a slice is also painted again on a pan instead of being shifted.
 - **A pan on a log key axis records the graph again on every frame.**
   On a linear axis a pan only moves the picture.
-- **A scatter-only graph of millions of points has no point cap.**
-  `setScatterMaxPoints` is gone. Thin the markers yourself, or with `setScatterSkip()`.
+- **Translucent markers that share a pixel count once in a graph of more than 50 000 points in reach.**
+  They would add up otherwise. `setAdaptiveSampling(false)` draws every one, as slowly as that is.
 - **A visible colour bar costs about 0.07 ms per pan frame.**
 - **Images in a recording are never culled by the view.** Each one keeps its texture, at most 16.
 - **A recording made again allocates fresh buffers.** A click that selects an item costs a few microseconds more.

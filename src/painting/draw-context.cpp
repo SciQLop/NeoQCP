@@ -600,6 +600,16 @@ const QCPTheme& QCPDrawContext::theme() const
     return mTheme ? *mTheme : fallback;
 }
 
+namespace
+{
+QCPKeyWindow windowAround(const QCPAxis& axis)
+{
+    const QCPScale& scale = axis.scale();
+    return { qcp::algo::lineCacheKeyRange(axis.range(), scale), qcpKeyPixelsPerUnit(&axis), scale,
+             qcpKeyPixelsPerScaleUnit(&axis) };
+}
+}
+
 QCPKeyWindow QCPDrawContext::keyWindow() const
 {
     // A system names the window its frame is drawn for: only it knows what its keys mean. A
@@ -614,12 +624,17 @@ QCPKeyWindow QCPDrawContext::keyWindow() const
     }
     if (!mKeyAxis)
         return { };
-    const QCPScale& scale = mKeyAxis->scale();
-    const QCPKeyWindow window { qcp::algo::lineCacheKeyRange(mKeyAxis->range(), scale),
-                                qcpKeyPixelsPerUnit(mKeyAxis), scale,
-                                qcpKeyPixelsPerScaleUnit(mKeyAxis) };
+    const QCPKeyWindow window = windowAround(*mKeyAxis);
     mList->keyWindow = window;
     return window;
+}
+
+QCPRange QCPDrawContext::valueWindow() const
+{
+    if (!mValueAxis || (mSystem && mSystem->kind() != QCPTransform::Kind::Cartesian))
+        return { };
+    mList->valueWindow = windowAround(*mValueAxis);
+    return mList->valueWindow->keys;
 }
 
 QCPDrawList QCPDrawContext::takeDrawList()

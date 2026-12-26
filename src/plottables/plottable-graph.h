@@ -40,6 +40,11 @@ class QCPPlottableRhiLayer;
 class QCPResampledDataSource;
 
 
+namespace qcp::algo
+{
+struct MarkerCells;
+}
+
 namespace qcp::detail
 {
 //! For an append of \a rows that a feed's channel runs: whether it must wait for a worker's copy, because
@@ -579,11 +584,13 @@ protected:
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
                     const QVector<qsizetype>& dataIdx, QPen pen,
                     double impulseBaseline) const;
-    //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
-    //! empty) in the selected style.
-    void recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
-                       const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
-                       bool indexed, const std::vector<char>& selected, bool allSelected) const;
+    //! The markers of \a column's rows, the selected ones in the selected style and over the others.
+    void recordMarkers(QCPDrawContext& context, int column, bool coloured) const;
+    //! Without a value when each of \a rows gets a marker.
+    [[nodiscard]] std::optional<qcp::algo::MarkerCells> markerCells(const QCPDrawContext& context,
+                                                                    qcp::algo::IndexRange rows) const;
+    [[nodiscard]] qcp::algo::IndexRange rowsInWindow(const QCPDrawContext& context) const;
+    [[nodiscard]] bool hasMarkerIn(int column, qcp::algo::IndexRange rows) const;
     //! Whether the user styled or replaced the selection decorator: then it draws the selection,
     //! not the components' selected pens.
     [[nodiscard]] bool decoratorIsTheUsers() const;

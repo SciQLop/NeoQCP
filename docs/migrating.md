@@ -275,7 +275,7 @@ These patterns need a change:
 | `graph->setComponentFillToGraph(a, other, b, brush)` (a 3.0 preview) | `graph->axisRect()->fillBetween(graph, other, { .brush = brush, .firstComponent = a, .secondComponent = b })`. |
 | `QCPGraph::LineStyle` | The same names: `QCPGraph::lsLine` and the others compile as before. |
 | A graph that drew with `QCPGraph2::setScatterColorValues()` | `setColorValues()` and `setGradient()`. |
-| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. There is no replacement yet. |
+| `QCPGraph2::setScatterMaxPoints()` | Removed with the class. A graph draws one marker where many points share a pixel, so it needs no limit. |
 
 Behaviour that changed:
 

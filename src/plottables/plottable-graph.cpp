@@ -12,6 +12,7 @@
 #include "../painting/painter.h"
 #include "../painting/plottable-rhi-layer.h"
 #include "../painting/rhi-utils.h"
+#include "../datasource/marker-rows.h"
 #include "../painting/scatter-rhi-layer.h"
 #include "../painting/viewport-offset.h"
 #include "../selectiondecorator-bracket.h"
@@ -2752,13 +2753,12 @@ std::vector<char> QCPGraph::selectedVertices(int column, const QCPDataSource& ds
 namespace
 {
 //! The rows of \a data that the selected vertices of \a line stand at, ascending. The vertices of bins have no
-//! \a rows: theirs is the first row that is not before them. Only one vertex in \a step counts.
+//! \a rows: theirs is the first row that is not before them.
 std::vector<qsizetype> rowsOfSelected(const std::vector<QPointF>& line, const std::vector<char>& selected,
-                                      const std::vector<qsizetype>* rows, const QCPDataSource& data,
-                                      std::size_t step = 1)
+                                      const std::vector<qsizetype>* rows, const QCPDataSource& data)
 {
     std::vector<qsizetype> found;
-    for (std::size_t i = 0; i < line.size(); i += step)
+    for (std::size_t i = 0; i < line.size(); ++i)
         if (selected[i] && std::isfinite(line[i].x()) && std::isfinite(line[i].y()))
             found.push_back(rows ? (*rows)[i] : data.findBegin(line[i].x(), /*expandedRange=*/false));
     return found;
@@ -2844,6 +2844,24 @@ double QCPGraph::thinnedPixelsPerScale(const QCPDrawContext& context, const QCPD
     return recorded > 0.0 ? recorded : qcpKeyPixelsPerScaleUnit(keyAxisRaw());
 }
 
+qcp::algo::IndexRange QCPGraph::rowsInWindow(const QCPDrawContext& context) const
+{
+    const QCPRange keys = context.keyWindow().keys;
+    if (!(keys.size() > 0.0))
+        return { 0, mDataSource->size() };
+    return { mDataSource->findBegin(keys.lower), mDataSource->findEnd(keys.upper) };
+}
+
+bool QCPGraph::hasMarkerIn(int column, qcp::algo::IndexRange rows) const
+{
+    const QCPDataSource& data = *mDataSource;
+    for (qsizetype row = qcp::algo::firstMarkedRow(data, rows.begin, mScatterSkip); row < rows.end;
+         row += qsizetype(mScatterSkip) + 1)
+        if (std::isfinite(data.keyAt(row)) && std::isfinite(data.valueAt(column, row)))
+            return true;
+    return false;
+}
+
 std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const QCPDrawContext& context, int column, const QCPDataSource& ds, const std::vector<QPointF>& line,
     const std::vector<qsizetype>& rows, const std::vector<char>& selected) const
@@ -2856,29 +2874,22 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const auto pixelsBetween = [&](qsizetype first, qsizetype last)
     { return qAbs(keyScale.toScale(data.keyAt(last)) - keyScale.toScale(data.keyAt(first))) * pixelsPerScale; };
 
-    const QCPRange keys = context.keyWindow().keys;
-    const qcp::algo::IndexRange shown = keys.size() > 0.0
-        ? qcp::algo::IndexRange { data.findBegin(keys.lower), data.findEnd(keys.upper) }
-        : qcp::algo::IndexRange { 0, data.size() };
+    const qcp::algo::IndexRange shown = rowsInWindow(context);
     const std::vector<qsizetype>* rowsOfLine = isBinned ? nullptr : &rows;
     const std::vector<qsizetype> vertices = rowsOfSelected(line, selected, rowsOfLine, data);
     const bool isSeenAlone
         = comp.lineStyle == lsImpulse || (!comp.scatterStyle.isNone() && mScatterSkip == 0);
     const std::ptrdiff_t enough = isSeenAlone ? 1 : 2;
-    // Without a line, a vertex whose marker is skipped is not seen.
-    const bool someAreHidden = comp.lineStyle == lsNone && mScatterSkip > 0;
-    const std::vector<qsizetype> markers = someAreHidden
-        ? rowsOfSelected(line, selected, rowsOfLine, data, std::size_t(mScatterSkip) + 1)
-        : std::vector<qsizetype>();
-    const auto isSeen = [&](qcp::algo::IndexRange piece, std::ptrdiff_t count)
-    {
-        if (!someAreHidden)
-            return count >= enough;
-        const auto marker = std::lower_bound(markers.begin(), markers.end(), piece.begin);
-        return marker != markers.end() && *marker < piece.end;
-    };
 
     std::vector<qcp::algo::IndexRange> lone;
+    // Without a line, a row whose marker is skipped is not seen.
+    if (comp.lineStyle == lsNone)
+    {
+        for (const qcp::algo::IndexRange& piece : piecesIn(comp.selection, shown, {}))
+            if (!hasMarkerIn(column, piece))
+                lone.push_back(piece);
+        return lone;
+    }
     auto vertex = vertices.begin();
     for (const qcp::algo::IndexRange& cut : piecesIn(comp.selection, shown, rowsAfterBreaks(line, rowsOfLine, data)))
     {
@@ -2888,7 +2899,7 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
         vertex = std::lower_bound(vertex, vertices.end(), piece.begin);
         const auto end = std::lower_bound(vertex, vertices.end(), piece.end);
         // A bin has the values of its rows, selected or not: fewer than two pixels of them are not trusted.
-        const bool isDrawn = isSeen(piece, end - vertex)
+        const bool isDrawn = end - vertex >= enough
             && (!isBinned
                 || (pixelsBetween(piece.begin, piece.end - 1) >= 2.0 && pixelsBetween(piece.begin, *vertex) <= 2.0
                     && pixelsBetween(*(end - 1), piece.end - 1) <= 2.0));
@@ -2916,18 +2927,22 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
             dataIdx.append(row);
     }
     const bool hasMarkers = !comp.scatterStyle.isNone();
+    if (comp.lineStyle == lsNone && mScatterSkip == 0)
+    {
+        if (hasMarkers)
+            recordMarkers(context, column, coloured); // a selected row always has one
+        return;
+    }
 
     // Without the rows a selection cannot be placed: the whole line takes it, as a whole selection
     // does.
     if (comp.selection.isEmpty() || !aligned || mSelectable == QCP::stWhole)
     {
         const bool selected = !comp.selection.isEmpty();
-        // A plain line without markers is the recorded line: it is handed over, not copied.
-        std::vector<QPointF> markerLine = hasMarkers ? line : std::vector<QPointF>();
         recordLine(context, comp.lineStyle, std::move(line), dataIdx,
                    selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
         if (hasMarkers)
-            recordMarkers(context, comp, markerLine, rows, indexed, {}, selected);
+            recordMarkers(context, column, coloured);
         return;
     }
 
@@ -2945,7 +2960,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
                    run.selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
     }
     if (hasMarkers)
-        recordMarkers(context, comp, line, rows, indexed, selected, false);
+        recordMarkers(context, column, coloured);
     recordLoneRows(context, column, lone, coloured, impulseBaseline, thinnedPixelsPerScale(context, ds));
 }
 
@@ -3030,6 +3045,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
         return;
     const QCPLineComponent& comp = component(column);
     const bool hasMarkers = !comp.scatterStyle.isNone();
+    const bool allHaveMarkers = hasMarkers && mScatterSkip == 0;
     const std::vector<PixelRows> pixels
         = pixelsOf(lone, *mDataSource, column, pixelsPerScale, shownKeyScale());
 
@@ -3048,7 +3064,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
         append(strokes, first);
         if (!pixels[i].isOneRow())
             append(strokes, last);
-        if (!hasMarkers && comp.lineStyle != lsImpulse && !standsAlone(pixels, i))
+        if (allHaveMarkers || (!hasMarkers && comp.lineStyle != lsImpulse && !standsAlone(pixels, i)))
             continue;
         append(dots, first);
         if (!pixels[i].isOneRow())
@@ -3125,33 +3141,70 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
     context.polyline(sharedPoints(vertices), colours, pen);
 }
 
-// Markers sit at the data positions, not at the corners a step or an impulse adds.
-void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
-                                  const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
-                                  bool indexed, const std::vector<char>& selected,
-                                  bool allSelected) const
+namespace
 {
-    struct Markers
+//! What \a all holds beside \a taken, which is ascending.
+std::vector<qcp::algo::IndexRange> rowsBeside(const std::vector<qcp::algo::IndexRange>& taken,
+                                              qcp::algo::IndexRange all)
+{
+    std::vector<qcp::algo::IndexRange> rest;
+    for (const qcp::algo::IndexRange& range : taken)
     {
-        std::shared_ptr<std::vector<QPointF>> points = std::make_shared<std::vector<QPointF>>();
-        std::shared_ptr<std::vector<QRgb>> colours = std::make_shared<std::vector<QRgb>>();
-    };
-    Markers normal, chosen;
-    const std::size_t skip = std::size_t(mScatterSkip) + 1;
-    for (std::size_t i = 0; i < line.size(); i += skip)
-    {
-        if (!qIsFinite(line[i].x()) || !qIsFinite(line[i].y()))
-            continue;
-        Markers& markers = (selected.empty() ? allSelected : selected[i] != 0) ? chosen : normal;
-        markers.points->push_back(line[i]);
-        if (indexed)
-            markers.colours->push_back(pointColour(mColor, rows[i]));
+        if (all.begin < range.begin)
+            rest.push_back({ all.begin, range.begin });
+        all.begin = range.end;
     }
-    if (!normal.points->empty())
-        context.markers(normal.points, indexed ? normal.colours : nullptr,
-                        markerStyle(comp.scatterStyle, comp.pen));
-    if (!chosen.points->empty())
-        context.markers(chosen.points, indexed ? chosen.colours : nullptr, selectedMarkerStyle(comp));
+    if (all.begin < all.end)
+        rest.push_back(all);
+    return rest;
+}
+}
+
+// Markers sit at the rows, not at the vertices of the line: many rows have none.
+void QCPGraph::recordMarkers(QCPDrawContext& context, int column, bool coloured) const
+{
+    if (column >= mDataSource->columnCount())
+        return; // the bins on screen are those of the source before
+    const QCPLineComponent& comp = component(column);
+    const qcp::algo::IndexRange shown = rowsInWindow(context);
+    const bool allSelected = mSelectable == QCP::stWhole && !comp.selection.isEmpty();
+    const std::vector<qcp::algo::IndexRange> selected = allSelected
+        ? std::vector { shown }
+        : piecesIn(comp.selection, shown, {});
+    const auto cells = markerCells(context, shown);
+    const auto mark = [&](const std::vector<qcp::algo::IndexRange>& rows, const QCPScatterStyle& style)
+    {
+        auto points = std::make_shared<std::vector<QPointF>>();
+        auto colours = coloured ? std::make_shared<std::vector<QRgb>>() : nullptr;
+        for (const qsizetype row : qcp::algo::rowsToMark(*mDataSource, column, rows, mScatterSkip, cells))
+        {
+            const QPointF point(mDataSource->keyAt(row), mDataSource->valueAt(column, row));
+            if (!qIsFinite(point.x()) || !qIsFinite(point.y()))
+                continue;
+            points->push_back(point);
+            if (coloured)
+                colours->push_back(pointColour(mColor, row));
+        }
+        if (!points->empty())
+            context.markers(points, colours, style);
+    };
+    mark(rowsBeside(selected, shown), markerStyle(comp.scatterStyle, comp.pen));
+    mark(selected, selectedMarkerStyle(comp));
+}
+
+std::optional<qcp::algo::MarkerCells> QCPGraph::markerCells(const QCPDrawContext& context,
+                                                            qcp::algo::IndexRange rows) const
+{
+    if (drawsInDataSpace() || !mAdaptiveSampling
+        || (rows.end - rows.begin) / (qsizetype(mScatterSkip) + 1) <= qcp::algo::kMostMarkersAsTheyAre)
+        return std::nullopt;
+    const QCPAxis& valueAxis = *valueAxisRaw();
+    const qcp::algo::MarkerCells cells { keyAxisRaw()->scale(), qcpKeyPixelsPerScaleUnit(keyAxisRaw()),
+                                         valueAxis.scale(), qcpKeyPixelsPerScaleUnit(&valueAxis),
+                                         context.valueWindow() };
+    const bool hasPixels = cells.pixelsPerKey > 0.0 && cells.pixelsPerValue > 0.0 && cells.values.size() > 0.0
+        && std::isfinite(cells.values.size());
+    return hasPixels ? std::optional(cells) : std::nullopt;
 }
 
 bool QCPGraph::decoratorIsTheUsers() const

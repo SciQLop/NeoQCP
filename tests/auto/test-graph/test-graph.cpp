@@ -29,6 +29,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <set>
 #include <new>
 #include <numeric>
 #include <optional>
@@ -7045,6 +7046,9 @@ void TestGraph::aPanMovesTheLinesItHas()
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
     auto* graph = denseGraphDrawn(mPlot);
+    graph->setComponentPens({ QPen(Qt::red, 2) });
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::blue, Qt::blue, 4));
+    graph->setScatterSkip(9999);
     mPlot->xAxis->setScale(scale);
     mPlot->xAxis->setRange(before);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -7057,6 +7061,13 @@ void TestGraph::aPanMovesTheLinesItHas()
 
     QCOMPARE(graph->mCore.recordingCount(), recordings);
     QCOMPARE(QCPLineExtruder::extruderCallCount(), built);
+    const QImage frame = mPlot->grabFramebuffer();
+    const QRect rect = mPlot->axisRect()->rect();
+    const auto inPixelsOf = [&](const QRect& r)
+    { return QRectF(r.topLeft() * frame.devicePixelRatio(), r.size() * frame.devicePixelRatio()).toRect(); };
+    const QRect cameIntoView = inPixelsOf(rect.adjusted(rect.width() * 9 / 10, 0, -2, 0));
+    QVERIFY2(draws(frame, cameIntoView, isRed), "the lines end before the edge");
+    QVERIFY2(draws(frame, cameIntoView, isBlue), "the markers end before the edge");
 }
 
 // A pan past the window leaves rows the recording was not made over: it must be remade, and the
@@ -8502,4 +8513,175 @@ void TestGraph::setComponentPenToItsThemedPenSticks()
     QVERIFY(mg->component(0).themed);
     mg->setComponentPen(0, mg->component(0).pen);
     QVERIFY2(!mg->component(0).themed, "a pen named here is the component's own, even one it shows");
+}
+
+namespace
+{
+constexpr auto anyStyle = [](const QCPScatterStyle&) { return true; };
+
+//! The points of the recorded markers whose style \a wanted accepts.
+template <typename Wanted>
+std::vector<QPointF> markerPoints(const QCPDrawList& recorded, const Wanted& wanted)
+{
+    std::vector<QPointF> points;
+    for (const qcp::QCPDrawCommand& command : recorded.commands)
+        if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command); markers && wanted(*markers->style))
+            points.insert(points.end(), markers->points->begin(), markers->points->end());
+    return points;
+}
+
+std::vector<QPointF> pointsInView(const QCustomPlot& plot, std::vector<QPointF> points)
+{
+    std::erase_if(points, [&](const QPointF& point)
+                  { return !plot.xAxis->range().contains(point.x()) || !plot.yAxis->range().contains(point.y()); });
+    return points;
+}
+
+std::set<std::pair<int, int>> pixelsOf(const QCustomPlot& plot, const std::vector<QPointF>& points)
+{
+    std::set<std::pair<int, int>> pixels;
+    for (const QPointF& point : points)
+        pixels.insert({ int(plot.xAxis->coordToPixel(point.x())), int(plot.yAxis->coordToPixel(point.y())) });
+    return pixels;
+}
+
+//! Whether each of \a wanted is in \a found or beside one that is: the cells of the markers are not
+//! cut where the pixels are, nor where the view ends.
+bool covers(const std::set<std::pair<int, int>>& found, const std::set<std::pair<int, int>>& wanted)
+{
+    return std::ranges::all_of(wanted, [&](const std::pair<int, int>& pixel)
+    {
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dy = -1; dy <= 1; ++dy)
+                if (found.contains({ pixel.first + dx, pixel.second + dy }))
+                    return true;
+        return false;
+    });
+}
+
+//! Points around the middle of the view, most of them near it: a pixel column has many rows, and few
+//! are its lowest or its highest.
+std::vector<QPointF> cloudOf(int rows)
+{
+    std::mt19937 random(5);
+    std::normal_distribution<double> value(100, 20);
+    std::vector<QPointF> points;
+    for (int i = 0; i < rows; ++i)
+        points.emplace_back(1.0 + 99.0 * i / (rows - 1), std::max(1.0, value(random)));
+    return points;
+}
+
+QCPGraph* cloudGraph(QCustomPlot* plot, const std::vector<QPointF>& points)
+{
+    std::vector<double> keys, values;
+    for (const QPointF& point : points)
+    {
+        keys.push_back(point.x());
+        values.push_back(point.y());
+    }
+    auto* graph = plot->add<QCPGraph>().get();
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
+    graph->setData(std::move(keys), std::move(values));
+    plot->xAxis->setRange(1, 100);
+    plot->yAxis->setRange(1, 200);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    if (!settles(graph))
+        qWarning("cloudGraph: the graph is still busy");
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    return graph;
+}
+}
+
+void TestGraph::aCloudHasAMarkerWhereverItHasRows_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<QCPScale>("scale");
+    QTest::newRow("some rows") << 80'000 << QCPScale();
+    QTest::newRow("many rows") << 300'000 << QCPScale();
+    QTest::newRow("rows for several threads") << 1'500'000 << QCPScale();
+    QTest::newRow("log axes") << 300'000 << QCPScale::log();
+    QTest::newRow("symlog axes") << 300'000 << QCPScale::symlog(10);
+}
+
+void TestGraph::aCloudHasAMarkerWhereverItHasRows()
+{
+    QFETCH(int, rows);
+    QFETCH(QCPScale, scale);
+    mPlot->xAxis->setScale(scale);
+    mPlot->yAxis->setScale(scale);
+    const std::vector<QPointF> points = cloudOf(rows);
+    const auto* graph = cloudGraph(mPlot, points);
+
+    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+    QVERIFY2(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))), "a part of the cloud has no marker");
+    QVERIFY2(marked.size() < std::size_t(rows), "rows that share a pixel have a marker each");
+}
+
+void TestGraph::aCloudKeepsItsMarkersInAPanAndNotInAZoom()
+{
+    const std::vector<QPointF> points = cloudOf(300'000);
+    const auto* graph = cloudGraph(mPlot, points);
+    const int recordings = graph->mCore.recordingCount();
+
+    mPlot->yAxis->setRange(51, 250);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(graph->mCore.recordingCount(), recordings);
+
+    for (const QCPRange& values : { QCPRange(90, 110), QCPRange(20, 40), QCPRange(99, 101) })
+    {
+        mPlot->yAxis->setRange(values);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+        QVERIFY2(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))),
+                 qPrintable(QString("%1 markers from %2 on").arg(marked.size()).arg(values.lower)));
+    }
+}
+
+void TestGraph::eachPixelOfTheSelectedRowsHasASelectedMarker()
+{
+    const std::vector<QPointF> points = cloudOf(300'000);
+    auto* graph = cloudGraph(mPlot, points);
+    graph->setSelectable(QCP::stMultipleDataRanges);
+    graph->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    QCPDataSelection selection;
+    for (qsizetype row = 0; row < 300'000; row += 100)
+        selection.addDataRange(QCPDataRange(row, row + 1));
+    graph->setSelection(selection);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    std::vector<QPointF> selected;
+    for (std::size_t row = 0; row < points.size(); row += 100)
+        selected.push_back(points[row]);
+    const auto isBlue = [](const QCPScatterStyle& style) { return style.pen().color() == QColor(Qt::blue); };
+    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), isBlue);
+    QVERIFY(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, selected))));
+    for (const QPointF& point : marked)
+        QVERIFY(std::ranges::binary_search(selected, point.x(), {}, &QPointF::x));
+}
+
+void TestGraph::theMarkersLeftOutStayTheSameInAPan()
+{
+    std::vector<double> rows(1000);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(rows, rows);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
+    graph->setScatterSkip(6);
+    for (const double lower : { 200.0, 500.0, 503.0 })
+    {
+        mPlot->xAxis->setRange(lower, lower + 10);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+        QVERIFY(!marked.empty());
+        for (const QPointF& point : marked)
+            QCOMPARE(int(point.x()) % 7, 0);
+    }
+}
+
+void TestGraph::fewRowsHaveAMarkerEach()
+{
+    const std::vector<QPointF> points = cloudOf(20'000);
+    const auto* graph = cloudGraph(mPlot, points);
+    QCOMPARE(markerPoints(graph->mCore.recordedList(), anyStyle), points);
 }

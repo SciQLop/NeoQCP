@@ -66,6 +66,8 @@ The shapes include `ssDot`, `ssCross`, `ssPlus`, `ssCircle`, `ssDisc`, `ssSquare
 `ssPixmap` and `ssCustom` draw your own pixmap or `QPainterPath`.
 `setScatterSkip(n)` leaves out `n` markers after each one drawn, which helps on dense data.
 
+A graph can hold millions of points. Where many share a pixel, one marker stands for them, the last one: the picture is the same.
+
 ## Fill under a graph
 
 Give the graph a brush. The area between the line and value 0 is filled.

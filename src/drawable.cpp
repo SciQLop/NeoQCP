@@ -662,6 +662,25 @@ bool QCPDrawnCore::frameTransformMatches(const QCPDrawnView& view, const QCPDraw
     return qcpViewTransform(view) == recorded;
 }
 
+namespace
+{
+// A window promises its range and scale: a pan inside it is a translation.
+bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+{
+    if (!window)
+        return false;
+    if (!axis || !(axis->scale() == window->scale))
+        return true;
+    const double pixelsPerScale = qcpKeyPixelsPerScaleUnit(axis);
+    if (!(pixelsPerScale > 0.0) || !(window->pixelsPerScale > 0.0))
+        return true;
+    if (qAbs(pixelsPerScale / window->pixelsPerScale - 1.0) > 1e-9)
+        return true;
+    const QCPRange shown = axis->range();
+    return shown.lower < window->keys.lower || shown.upper > window->keys.upper;
+}
+}
+
 bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
                                    const QCPDrawFrame* known) const
 {
@@ -677,21 +696,9 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
     // frame - once: the frame's paint and the queries it makes see the recording it built.
     const bool everyFrame = mState->recording.everyFrame
         && (!view.plot || mState->recordedFrame != (view.plot ? view.plot->frameEpoch() : 0));
-    const bool windowStale = mState->recording.keyWindow && [&]
-    {
-        // A key window only promises its key range and scale: a pan inside it is a translation, a
-        // value zoom re-resolves the commands, and anything that changes the key scale remakes it.
-        const QCPKeyWindow& window = *mState->recording.keyWindow;
-        if (!view.keyAxis || !(view.keyAxis->scale() == window.scale))
-            return true;
-        const double pixelsPerScale = qcpKeyPixelsPerScaleUnit(view.keyAxis);
-        if (!(pixelsPerScale > 0.0) || !(window.pixelsPerScale > 0.0))
-            return true;
-        if (qAbs(pixelsPerScale / window.pixelsPerScale - 1.0) > 1e-9)
-            return true;
-        const QCPRange keys = view.keyAxis->range();
-        return keys.lower < window.keys.lower || keys.upper > window.keys.upper;
-    }();
+    // Most recordings only ask for a key window: a value zoom resolves their commands again, no more.
+    const bool windowStale = leftTheWindow(view.keyAxis, mState->recording.keyWindow)
+        || leftTheWindow(view.valueAxis, mState->recording.valueWindow);
     return everyFrame
         || factsAreStale(recorded, mGeneration, epoch, itemsEpoch, object.dependencyRevision(),
                          object.dataSourceIdentity())

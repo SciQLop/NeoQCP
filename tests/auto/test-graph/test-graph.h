@@ -413,6 +413,14 @@ private slots:
     void longComponentListsStopAtTheLastComponent();
     void setComponentPenToItsThemedPenSticks();
 
+    // markers of many rows
+    void aCloudHasAMarkerWhereverItHasRows_data();
+    void aCloudHasAMarkerWhereverItHasRows();
+    void aCloudKeepsItsMarkersInAPanAndNotInAZoom();
+    void eachPixelOfTheSelectedRowsHasASelectedMarker();
+    void theMarkersLeftOutStayTheSameInAPan();
+    void fewRowsHaveAMarkerEach();
+
 private:
     static std::shared_ptr<std::vector<qsizetype>> rowsOfLandedJobs(QCPGraph* graph);
     static QString staleness(const QCPGraph* graph);

@@ -551,6 +551,7 @@ struct QCP_LIB_DECL QCPDrawList
         transformDependent = other.transformDependent;
         everyFrame = other.everyFrame;
         keyWindow = other.keyWindow;
+        valueWindow = other.valueWindow;
         rasterCommands = other.rasterCommands;
         painterOverGpu = other.painterOverGpu;
         hasPainterOnly = other.hasPainterOnly;
@@ -584,6 +585,8 @@ struct QCP_LIB_DECL QCPDrawList
     //! QCPDrawContext::keyWindow): the recording is reused while the view stays inside that window
     //! at the same scale, and translated rather than remade for a pan inside it.
     std::optional<QCPKeyWindow> keyWindow;
+    //! The same for the value axis, when the recording asked for one (see QCPDrawContext::valueWindow).
+    std::optional<QCPKeyWindow> valueWindow;
     //! How many commands the replay has to rasterise (see needsRaster): a raster image is a
     //! scarce resource, and counting here keeps the query off every frame's replay.
     int rasterCommands = 0;

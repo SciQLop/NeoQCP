@@ -287,6 +287,7 @@ def test_path_image_and_queried_members(qapp, tmp_path):
         record["clip"] = context.clip()
         record["theme"] = context.theme()
         record["key_window"] = context.keyWindow()
+        record["value_window"] = context.valueWindow()
         record["exporting"] = context.exporting()
         context.setDataIndex(3)
         context.setPart(2)
@@ -306,6 +307,7 @@ def test_path_image_and_queried_members(qapp, tmp_path):
     assert isinstance(record["clip"], QRectF)
     assert record["theme"] is not None
     assert isinstance(record["key_window"], QCPKeyWindow)
+    assert record["value_window"].lower == pytest.approx(plot.yAxis.range().lower - plot.yAxis.range().size())
     assert isinstance(record["exporting"], bool)
     assert image.pixelColor(110, 105).rgb() == RED.rgb()
     assert _has_ink(image, rect, 6.3, 6.3, radius=1)

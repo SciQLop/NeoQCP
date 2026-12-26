@@ -195,6 +195,16 @@ public:
     [[nodiscard]] QCPKeyWindow keyWindow() const;
 
     /*!
+      The value range this recording stays valid for: the view's, widened by one view height on each
+      side. As with \ref keyWindow, a pan inside it moves the recording, and a pan out of it or
+      another value scale makes it again. For a drawing that leaves out what the view cannot show, such
+      as markers that share a pixel.
+
+      Empty, so unbounded, in a frame that is not cartesian.
+    */
+    [[nodiscard]] QCPRange valueWindow() const;
+
+    /*!
       Whether this frame is an export: a vectorised painter, or one that caches nothing.
 
       An export resolves what a screen frame would wait for. An object that would record nothing

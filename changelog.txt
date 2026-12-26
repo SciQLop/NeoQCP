@@ -14,6 +14,11 @@ Rows are counted in qsizetype. QCPDataRange, QCPDataSelection, click signals and
 row indices as qsizetype, so selections and clicks work past INT_MAX rows; the limit left docs/limits.md.
 Breaking: see "Rows are qsizetype" in docs/migrating.md.
 
+Panning and markers of big graphs. A pan of a big graph showed a blank strip until the redraw after it: the lines on
+screen now reach one view width to each side. The markers of a dense graph were drawn on the lowest and highest point of
+each pixel column only, so a cloud of points lost its inside: every pixel with a point has a marker now. Markers left out by
+setScatterSkip() stay the same ones during a pan. QCPDrawContext::valueWindow() is new, the counterpart of keyWindow().
+
 Clicks near big data. A click finds the nearest row of a dense graph: it looked at the two rows around its key only, and
 missed a line that passes under the pointer when many rows share a pixel. It also follows the shape of step and impulse
 lines. Clicks beside big curves, bars, error bars, boxes and candles look only at the rows near the pointer, and error
