@@ -656,8 +656,8 @@
     <rejection class="QCPItemStraightLine" field-name="mSelectedPen"/>
     <rejection class="QCPItemTracer" field-name="mBrush"/>
     <rejection class="QCPItemTracer" field-name="mComponent"/>
-    <rejection class="QCPItemTracer" field-name="mFollowsGraph"/>
-    <rejection class="QCPItemTracer" field-name="mGraphKey"/>
+    <rejection class="QCPItemTracer" field-name="mFollowsTarget"/>
+    <rejection class="QCPItemTracer" field-name="mKey"/>
     <rejection class="QCPItemTracer" field-name="mInterpolating"/>
     <rejection class="QCPItemTracer" field-name="mPen"/>
     <rejection class="QCPItemTracer" field-name="mSelectedBrush"/>
@@ -3361,7 +3361,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPFinancial_IDX]), candles, self);
             </inject-code>
         </add-function>
-        <!-- The tracer sits on graph at key. -->
+        <!-- The tracer sits on a graph, a curve or a polar graph at key. -->
         <add-function signature="tracer(QCPPlottable*@target@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
@@ -3375,7 +3375,7 @@
                 if (!brushArgument(%6, brush))
                     return nullptr;
                 options.brush = brush.value_or(QBrush());
-                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPGraph>(%1), %2, options).get();
+                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
@@ -4160,7 +4160,7 @@
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
-                options.size = %4;
+                options.size = QCP::PixelLength{%4};
                 std::optional&lt;QPen&gt; pen;
                 if (!penArgument(%5, pen))
                     return nullptr;

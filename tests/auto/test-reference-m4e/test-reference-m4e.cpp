@@ -819,12 +819,13 @@ QImage polarItemsScene()
                 position->setType(QCPItemPosition::ptPlotCoords);
                 position->set(QCP::Data { angle, radius });
             };
-            const auto ratio = [&](const QCPItemPositionOps position, double x, double y)
-            {
-                position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
-                position->setType(QCPItemPosition::ptAxisRectRatio);
-                position->set(QCP::AxisRatio { x, y });
-            };
+            plot.setViewport(QRect(0, 0, 400, 300));
+            plot.replot(); // the disc has its place
+            const QCPRatioTransform disc(area->center(), area->radius(),
+                                         qDegreesToRadians(area->angularAxis()->angle().degrees), 2 * M_PI, false);
+            // Fractions of the turn and of the radius: past the rim there is no data to name.
+            const auto polar = [&](const QCPItemPositionOps position, double turn, double radius)
+            { position->set(disc.map(QCP::AxisRatio { turn, radius })); };
             const auto clip = [&](QCPItem* item)
             {
                 item->setClipArea(QCPHandle<QCPArea>(area));
@@ -838,17 +839,17 @@ QImage polarItemsScene()
             clip(line);
 
             auto ellipse = plot.add<QCPItemEllipse>();
-            ratio(ellipse->topLeft, 0.10, 0.10);
-            ratio(ellipse->bottomRight, 0.55, 1.25); // past the rim: the disc cuts the bottom
+            polar(ellipse->topLeft, 0.10, 0.10);
+            polar(ellipse->bottomRight, 0.55, 1.25); // past the rim: the disc cuts the bottom
             ellipse->setPen(QPen(QColor(44, 160, 44), 2));
             ellipse->setBrush(QBrush(QColor(44, 160, 44, 60)));
             clip(ellipse);
 
-            // A span-like band across the lower half, in area ratios: its corners land outside the
+            // A span-like band across the lower half, past the turn and the rim: its corners land outside the
             // disc, so the clip cuts it with the arc instead of the area rect.
             auto band = plot.add<QCPItemRect>();
-            ratio(band->topLeft, -0.10, 0.85);
-            ratio(band->bottomRight, 1.10, 1.25); // a corner past the rim: cut by the arc
+            polar(band->topLeft, -0.10, 0.85);
+            polar(band->bottomRight, 1.10, 1.25); // a corner past the rim: cut by the arc
             band->setPen(Qt::NoPen);
             band->setBrush(QBrush(QColor(255, 127, 14, 120)));
             clip(band);

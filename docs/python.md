@@ -185,6 +185,8 @@ This program is a complete worker:
 `rect.colorMap(x, y, z, gradient=QCPColorGradient.gpViridis)` makes a `QCPColorMap`. `z` has shape
 `(len(x), len(y))`, x-major, so `z[i, j]` belongs to `x[i]` and `y[j]`. A flat sequence of `len(x) * len(y)` values
 is accepted too.
+One more value in `x` or `y` than cells gives the edges of the cells. A `y` of the shape of `z` gives each
+column its own rows: `x` must then be sorted.
 
 A map can also be filled cell by cell, as in C++:
 

@@ -193,3 +193,28 @@ def test_an_ambiguous_array_shape_names_both_forms(qapp):
     x_edges = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.array([[1.0, 2.0]]), colorBar=False)
     assert x_centres is not None and x_edges is not None
     assert plot.toPixmap(80, 80) is not None
+
+
+def test_rows_that_drift_take_a_y_per_cell(qapp):
+    x = np.arange(4.0)
+    y = np.array([[0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [3.0, 4.0]])
+    z = np.arange(8.0).reshape(4, 2)
+
+    def drawn(x, y, z):
+        plot = QCustomPlot()
+        plot.axisRect().colorMap(x, y, z, colorBar=False)
+        plot.xAxis.setRange(-1, 5)
+        plot.yAxis.setRange(-1, 5)
+        return plot.toPixmap(QCPExportOptions(size=QSize(120, 120))).toImage()
+
+    drifting = drawn(x, y, z)
+    for rows, cells in ((y.ravel(), z.ravel()), (y.ravel(), z), (y, z.ravel()), (np.asfortranarray(y), z)):
+        assert drawn(x, rows, cells) == drifting
+    assert drawn(x, y[0], z) != drifting
+    assert drawn(np.arange(5.0) - 0.5, y, z) == drifting          # the same columns, by their edges
+
+    plot = QCustomPlot()
+    with pytest.raises(ValueError, match="rows of each column"):
+        plot.axisRect().colorMap(x, y.T, z, colorBar=False)
+    with pytest.raises(ValueError, match="sorted"):
+        plot.axisRect().colorMap(x[::-1], y, z, colorBar=False)

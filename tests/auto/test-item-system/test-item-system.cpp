@@ -458,6 +458,24 @@ void TestItemSystem::anUnclippedPolarItemIsNotClipped()
     QVERIFY2(item->selectTest(outside, false) >= 0, "the ink outside the disc does not hit");
 }
 
+void TestItemSystem::aPolarPositionTakesARatioBeforeTheFirstLayout()
+{
+    QCustomPlot plot;
+    auto area = plot.add<QCPPolarArea>(0, 1);
+    QVERIFY(area->rect().isEmpty()); // or this shows nothing
+    auto item = plot.add<QCPItemLine>();
+    item->start->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
+    item->start->setType(QCPItemPosition::ptAxisRectRatio); // a misuse stops the run
+    item->start->set(QCP::AxisRatio { 0.25, 0.75 });
+    plot.replot();
+
+    const QRect rect = area->rect();
+    QVERIFY(!rect.isEmpty());
+    const QPointF pixel = item->start->pixelPosition();
+    QVERIFY2(qAbs(pixel.x() - (rect.left() + 0.25 * rect.width())) < 1.5, qPrintable(QString::number(pixel.x())));
+    QVERIFY2(qAbs(pixel.y() - (rect.top() + 0.75 * rect.height())) < 1.5, qPrintable(QString::number(pixel.y())));
+}
+
 void TestItemSystem::aPolarItemIsHittable()
 {
     QCPPolarArea* area = polarOnly(mPlot);

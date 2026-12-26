@@ -24,6 +24,7 @@ private slots:
     void aPolarAreaTakesItemsAndShortcuts();
     void aPolarItemClipsToTheDisc();
     void anUnclippedPolarItemIsNotClipped();
+    void aPolarPositionTakesARatioBeforeTheFirstLayout();
     void aPolarItemIsHittable();
     void deletingThePolarAreaLeavesItsItemsInert();
     void takeAndAdoptAPolarItem();

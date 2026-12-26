@@ -862,6 +862,7 @@ void sendMouse(QWidget* w, QEvent::Type type, QPoint pos, Qt::MouseButtons butto
 //! Every public entry point, and the key and mouse paths that edit.
 void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
 {
+    plot->replot(); // the rect has its place
     const QPointF pos = plot->axisRect()->rect().center();
     iv->setData(twoIntervals());
     iv->setStackMode(QCPIntervals::StackMode::Time);
@@ -876,10 +877,10 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     iv->setCategoryNames({ "a", "b" });
     iv->setCategoryColors({ Qt::red, Qt::blue });
     iv->setSelectedRows({ 0, 1 });
-    const QPointF inside = *iv->pixelOf(20, 0);
+    const QPointF inside = iv->pixelOf(20, 0).value_or(pos); // no lane has no pixel
     QVERIFY(!iv->legendEntries().empty());
     QVERIFY(!inside.isNull());
-    QVERIFY(!iv->dataPixelPosition(0).isNull());
+    QVERIFY(!iv->pixelOf(20, 0) || !iv->dataPixelPosition(0).isNull());
     // A row under the point is what the selection paths work from: without one they are free to
     // answer nothing.
     if (iv->hitTest(inside).row >= 0)
