@@ -79,9 +79,9 @@ say otherwise.
 | a59 | 4b | No test that marker colours reach the GPU | dev note | - |
 | a60 | 4b | Error-bar caps lopsided on a log key axis | limit → [limits.md#line-and-scatter-graphs](../../limits.md#line-and-scatter-graphs) | graphs.md |
 | a61 | 4b | Gap inside a filled curve puts a NaN vertex in the fill polygon | fixed d0a4a10 | `plottables/plottable-curve.cpp` |
-| a62 | 4b | Clicking near a curve maps every point | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a62 | 4b | Clicking near a curve maps every point | fixed (speed) | speed-rulings.md |
 | a63 | 4b | 1M multigraph zoom 0.69 ms vs 0.61 limit | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
-| a64 | 4b | Big graph blank edges during a pan until the 150 ms settle | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a64 | 4b | Big graph blank edges during a pan until the 150 ms settle | fixed (speed) | speed-rulings.md |
 | a65 | 4b | Data sources still carry the old pixel line API | stale | - |
 | a66 | 5e | No `BINDABLE` storage | limit → [limits.md#api-reference](../../limits.md#api-reference) | api.md |
 | a67 | 5e | Stretch-factor bursts on legend add/remove | fixed 8b0ce9e | `layout.cpp` |
@@ -93,7 +93,7 @@ say otherwise.
 | a73 | 5d | Mixed line widths on HiDPI without the GPU | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a74 | 5d | 19 tests assume device ratio 1 | dev note | - |
 | a75 | 5d | `QCPAlignmentGroup.png` rendered with workspace fonts | dev note | - |
-| a76 | 5c | Pan on a log key axis re-records the graph | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a76 | 5c | Pan on a log key axis re-records the graph | fixed (speed) | speed-rulings.md |
 | a77 | 5c | "User set a decorator" is a heuristic | limit → [limits.md#styling](../../limits.md#styling) | styling.md |
 | a78 | 5c | `QCPGraphComponent` shared with the curve (name) | **fixed** 356dd000 | `QCPLineComponent` |
 | a79 | 5c | MSVC has not seen the component struct order | stale | - |
@@ -103,7 +103,7 @@ say otherwise.
 | a83 | 5c | `setBrush` replaces fills to a constant or between columns | fixed bbd6a3c | `plottables/plottable-graph.cpp` |
 | a84 | 5c | No `QCPGraph::scatterStyle()` getter | stale | `QCPLine::scatterStyle()`, for graphs and curves |
 | a85 | 5c | Selected error bars use the selected pen for all bars | limit → [limits.md#line-and-scatter-graphs](../../limits.md#line-and-scatter-graphs) | graphs.md |
-| a86 | 5c | `setScatterMaxPoints` removed; scatter-only 1M+ unchecked | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
+| a86 | 5c | `setScatterMaxPoints` removed; scatter-only 1M+ unchecked | fixed (speed) | speed-rulings.md |
 | a87 | 5c | Out-of-date architecture pages | fixed bef9d99 | `docs/architecture/` |
 | a88 | 5c | Names kept from the rename (TestMultiGraph, test-multigraph dir, ...) | **fixed** 356dd000 | `tests/auto/` |
 

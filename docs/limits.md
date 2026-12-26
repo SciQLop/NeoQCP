@@ -172,8 +172,6 @@ See {doc}`performance`.
 - **Each painter slice is uploaded again on every frame it is submitted.**
   It is an image of the output at the buffer's device resolution, so a slice on a 4K viewport uploads 4K pixels
   per repaint. A layer that holds a slice is also painted again on a pan instead of being shifted.
-- **A pan on a log key axis records the graph again on every frame.**
-  On a linear axis a pan only moves the picture.
 - **Translucent markers that share a pixel count once in a graph of more than 50 000 points in reach.**
   They would add up otherwise. `setAdaptiveSampling(false)` draws every one, as slowly as that is.
 - **A visible colour bar costs about 0.07 ms per pan frame.**
