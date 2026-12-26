@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Categories
+:img-top: images/gallery-categories.png
+:link: gallery-categories
+:link-type: ref
+:::
+
 :::{grid-item-card} Space weather
 :img-top: images/gallery-space-weather.png
 :link: gallery-space-weather
@@ -270,6 +276,32 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_fit_residuals]
 :end-before: // [/gallery_fit_residuals]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-categories)=
+## Categories
+
+Bars on an axis labelled with names, at the indices the data hold.
+
+- `QCPAxis::setCategories()` installs a `QCPAxisTickerCategory` with the names ({doc}`axes`).
+- `bar()` takes a list of names as keys and stores each name's index.
+
+![Named bars on a category axis](images/gallery-categories.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_categories
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_categories]
+:end-before: // [/gallery_categories]
 :language: cpp
 :dedent:
 ```

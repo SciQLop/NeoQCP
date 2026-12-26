@@ -538,3 +538,16 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     customPlot->legend->setVisible(true);
     // [/gallery_fit_residuals]
 }
+
+DOC_SNIPPET(gallery_categories, 640, 400)
+{
+    // [gallery_categories]
+    auto ax = customPlot->axisRect();
+    ax->bar(QStringList { "Mercury", "Venus", "Earth", "Mars" },
+            std::vector<double> { 0.39, 0.72, 1.0, 1.52 },
+            { .name = "semi-major axis", .width = 0.7 });
+    ax->xAxis().setCategories({ "Mercury", "Venus", "Earth", "Mars" });
+    ax->yAxis().setLabel("AU");
+    customPlot->legend->setVisible(true);
+    // [/gallery_categories]
+}

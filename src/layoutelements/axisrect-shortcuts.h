@@ -8,6 +8,7 @@
 #ifndef QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 #define QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 
+#include <QSharedPointer>
 #include <functional>
 #include <memory>
 #include <numeric>
@@ -15,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "../axis/axistickercategory.h"
 #include "../items/item-annotation.h"
 #include "../items/item-ellipse.h"
 #include "../items/item-line.h"
@@ -155,6 +157,39 @@ QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const Options& options)
     return options.valueAxis.isUnset() ? rect.yAxis() : options.valueAxis;
 }
 
+// The keys of \a names on \a axis: its category ticker keeps the names, adding the unknown ones at
+// the end. An axis without one takes \a names as its categories.
+inline std::vector<double> categoryKeys(QCPAxis* axis, const QStringList& names)
+{
+    if (!axis)
+    {
+        std::vector<double> keys;
+        keys.reserve(static_cast<std::size_t>(names.size()));
+        for (qsizetype i = 0; i < names.size(); ++i)
+            keys.push_back(double(i));
+        return keys;
+    }
+    QStringList categories = axis->categories();
+    const bool hadCategories
+        = !qSharedPointerDynamicCast<QCPAxisTickerCategory>(axis->ticker()).isNull();
+    bool grown = !hadCategories;
+    if (!hadCategories)
+        categories = names;
+    for (const QString& name : names)
+        if (!categories.contains(name))
+        {
+            categories.append(name);
+            grown = true;
+        }
+    if (grown)
+        axis->setCategories(categories);
+    std::vector<double> keys;
+    keys.reserve(static_cast<std::size_t>(names.size()));
+    for (const QString& name : names)
+        keys.push_back(double(categories.indexOf(name)));
+    return keys;
+}
+
 struct BoxesOfSamples
 {
     QVector<QCPStatisticalBoxData> boxes;
@@ -222,6 +257,15 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const C& columns,
     return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
                                              qcp::detail::valueAxisOf(*this, options), keys, columns),
                                options);
+}
+
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::line(const QStringList& names, const V& values,
+                                          const QCPLineOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return line(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
 }
 
 inline std::optional<QCPAxisRect::FillFrame>
@@ -683,6 +727,19 @@ qcp::HandleFor<QCPBars> QCPAxisRect::bar(const K& keys, const V& values, const Q
 }
 
 /*!
+  Bars of \a values at the category \a names, one bar per name at its index on the category axis,
+  styled by \a options. Unknown names are added to the axis at the end.
+*/
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPBars> QCPAxisRect::bar(const QStringList& names, const V& values,
+                                        const QCPBarOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return bar(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
+}
+
+/*!
   Markers of \a values at \a keys, styled by \a options: the graph draws no line, only the
   markers of its scatter style, in the pen \a options names or the graph's own.
 */
@@ -697,6 +754,19 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const K& keys, const V& values,
     if (graph)
         qcp::detail::styleScatter(graph.get(), options);
     return graph;
+}
+
+/*!
+  Markers of \a values at the category \a names, one marker per name at its index on the category
+  axis, styled by \a options. Unknown names are added to the axis at the end.
+*/
+template <QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const QStringList& names, const V& values,
+                                             const QCPScatterOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return scatter(qcp::detail::categoryKeys(keyAxis.get(), names), values, options);
 }
 
 /*!
@@ -791,6 +861,19 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const S& s
     box->setOutliers(made.outlierKeys, made.outlierValues);
     qcp::detail::styleBoxes(box.get(), options);
     return box;
+}
+
+/*!
+  One box per category \a name from its samples, at the name's index on the category axis.
+  Unknown names are added to the axis at the end.
+*/
+template <std::ranges::forward_range S>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const QStringList& names, const S& samplesPerKey,
+                                                      const QCPBoxOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return boxplot(qcp::detail::categoryKeys(keyAxis.get(), names), samplesPerKey, options);
 }
 
 /*!

@@ -76,6 +76,36 @@ std::vector<Row> rowsOf(const NumberColumns& columns)
     return rowsOf<Row>(columns, std::make_index_sequence<qcp::valueColumnsOf<Row> + 1> {});
 }
 
+// A list or tuple of category names. False, with no error set, for anything else.
+inline bool stringListOf(PyObject* object, QStringList& out)
+{
+    out.clear();
+    if (!PyList_Check(object) && !PyTuple_Check(object))
+        return false;
+    const Py_ssize_t size = PySequence_Size(object);
+    if (size <= 0)
+        return false;
+    PyObject* first = PySequence_GetItem(object, 0);
+    const bool strings = first && PyUnicode_Check(first);
+    Py_XDECREF(first);
+    if (!strings)
+        return false;
+    for (Py_ssize_t i = 0; i < size; ++i) {
+        PyObject* item = PySequence_GetItem(object, i);
+        Py_ssize_t size = 0;
+        const char* utf8 = item && PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
+        if (!utf8) {
+            Py_XDECREF(item);
+            if (!PyErr_Occurred())
+                PyErr_SetString(PyExc_TypeError, "category names must be strings");
+            return false;
+        }
+        out.append(QString::fromUtf8(utf8, static_cast<qsizetype>(size)));
+        Py_DECREF(item);
+    }
+    return true;
+}
+
 // \a plottable is the plottable or its feed.
 template <typename Row, typename Plottable>
 bool setRows(Plottable& plottable, std::initializer_list<NamedArgument> arguments, bool alreadySorted)

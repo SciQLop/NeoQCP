@@ -222,6 +222,25 @@ It draws lines across the axis rect at the axis ticks.
 
 The default axes draw their grids on the `grid` layer, below the plottables. {doc}`concepts` explains layers.
 
+## Categories
+
+An axis can label integer positions with names instead of numbers.
+`setCategories()` installs a `QCPAxisTickerCategory` and sets the range to `(-0.5, n - 0.5)` so every name has a slot.
+Labels too tight to fit are left out, so every second or third name is drawn on a narrow axis.
+
+```{literalinclude} snippets/axes.cpp
+:start-after: // [axes_categories]
+:end-before: // [/axes_categories]
+:language: cpp
+:dedent:
+```
+
+![Bars on a category axis](images/axes-categories.png)
+
+`bar()`, `line()`, `scatter()` and `boxplot()` take a `QStringList` of names as keys: each name uses its index in the axis categories, and a name the axis does not know is added at the end.
+`categoryIndex()` reads a name's index, and `categories()` all the names.
+The data store the index, so changing the names later does not move the data.
+
 ## More axes
 
 An axis rect can hold any number of axes on each side.

@@ -27,7 +27,7 @@ VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "
                  *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Financial", "StatisticalBox")),
                  *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "GraphPlottable1D", "Histogram",
                                                  "Intervals", "PolarGraph", "StatisticalBox")),
-                 "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
+                 "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
     for name, cls in vars(B).items()

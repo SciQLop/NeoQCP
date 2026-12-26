@@ -42,6 +42,7 @@ set(NEOQCP_SOURCES
     src/axis/axis-base.cpp
     src/axis/axis.cpp
     src/axis/axisticker.cpp
+    src/axis/axistickercategory.cpp
     src/axis/axistickerdatetime.cpp
     src/axis/axistickerfixed.cpp
     src/axis/axistickerlog.cpp
@@ -123,6 +124,7 @@ set(NEOQCP_MOC_HEADERS
     src/axis/axis-base.h
     src/axis/axis.h
     src/axis/axisticker.h
+    src/axis/axistickercategory.h
     src/axis/axistickerdatetime.h
     src/axis/axistickerfixed.h
     src/axis/axistickerlog.h

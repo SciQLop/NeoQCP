@@ -567,6 +567,7 @@
     <rejection class="QCPAxisTickerSymlog" field-name="mScale"/>
     <rejection class="QCPAxisTickerSymlog" field-name="mTickCount"/>
     <rejection class="QCPAxisTickerSymlog" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerCategory" field-name="mNames"/>
     <rejection class="QCPAxisTickerText" field-name="mSubTickCount"/>
     <rejection class="QCPAxisTickerText" field-name="mTickCount"/>
     <rejection class="QCPAxisTickerText" field-name="mTickOrigin"/>
@@ -1842,6 +1843,24 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
     </object-type>
+    <object-type name="QCPAxisTickerCategory">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-axes.h"/>
+        <modify-function signature="setCategories(const QStringList&amp;)" remove="all"/>
+        <add-function signature="setCategories(PyObject@names@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QStringList names;
+                if (!stringListOf(%1, names))
+                    return nullptr;
+                %CPPSELF->setCategories(names);
+            </inject-code>
+        </add-function>
+        <modify-function signature="categories()const" remove="all"/>
+        <add-function signature="categories()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = stringsToPython(%CPPSELF->categories());</inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPAxisTickerDateTime">
         <inject-code class="native" position="beginning" file="glue-tickers.h"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -2834,16 +2853,6 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="line(PyObject@keys@, PyObject@values@, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
-                const auto keys = neoqcpColumn(%1, "keys");
-                if (!keys)
-                    return nullptr;
-                const auto columns = neoqcpColumns(%2, "values");
-                if (!columns)
-                    return nullptr;
-                if (!hasKeyLength(*keys, *columns)) {
-                    PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
-                    return nullptr;
-                }
                 QCPLineOptions options;
                 if (!penArgument(%3, options.pen))
                     return nullptr;
@@ -2860,10 +2869,29 @@
                     options.keyAxis = QCPHandle&lt;QCPAxis&gt;(%7);
                 if (%8)
                     options.valueAxis = QCPHandle&lt;QCPAxis&gt;(%8);
-                // line() makes the styled graph with no data; setDataInPlace then gives it the columns.
-                QCPGraph* graph = %CPPSELF->line(std::span&lt;const double&gt;(), std::span&lt;const double&gt;(), options);
-                if (graph)
-                    setDataInPlace(*graph, *keys, *columns);
+                QCPGraph* graph = nullptr;
+                QStringList names;
+                if (stringListOf(%1, names)) {
+                    const auto values = doublesOf(%2, "values");
+                    if (!values)
+                        return nullptr;
+                    graph = %CPPSELF->line(names, *values, options).get();
+                } else {
+                    const auto keys = neoqcpColumn(%1, "keys");
+                    if (!keys)
+                        return nullptr;
+                    const auto columns = neoqcpColumns(%2, "values");
+                    if (!columns)
+                        return nullptr;
+                    if (!hasKeyLength(*keys, *columns)) {
+                        PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+                        return nullptr;
+                    }
+                    // line() makes the styled graph with no data; setDataInPlace then gives it the columns.
+                    graph = %CPPSELF->line(std::span&lt;const double&gt;(), std::span&lt;const double&gt;(), options);
+                    if (graph)
+                        setDataInPlace(*graph, *keys, *columns);
+                }
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
@@ -3039,10 +3067,8 @@
              (doublesOf); each options struct is keyword arguments; the item is owned by the plot, through this rect. -->
         <add-function signature="bar(PyObject@keys@, PyObject@values@, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBars*">
             <inject-code class="target" position="beginning">
-                const auto keys = doublesOf(%1, "keys");
-                const auto values = doublesOf(%2, "values");
                 std::optional&lt;double> width;
-                if (!keys || !values || !optionalNumber(%5, width) || !hasSameLength(*keys, *values))
+                if (!optionalNumber(%5, width))
                     return nullptr;
                 QCPBarOptions options;
                 if (!brushArgument(%3, options.brush))
@@ -3053,15 +3079,26 @@
                 options.name = %6;
                 options.keyAxis = axisHandle(%7);
                 options.valueAxis = axisHandle(%8);
-                QCPBars* bars = %CPPSELF->bar(*keys, *values, options).get();
+                const auto values = doublesOf(%2, "values");
+                if (!values)
+                    return nullptr;
+                QCPBars* bars = nullptr;
+                QStringList names;
+                if (stringListOf(%1, names)) {
+                    bars = %CPPSELF->bar(names, *values, options).get();
+                } else {
+                    const auto keys = doublesOf(%1, "keys");
+                    if (!keys || !hasSameLength(*keys, *values))
+                        return nullptr;
+                    bars = %CPPSELF->bar(*keys, *values, options).get();
+                }
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBars_IDX]), bars, self);
             </inject-code>
         </add-function>
         <add-function signature="scatter(PyObject@keys@, PyObject@values@, QCPScatterStyle*@scatterStyle@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
-                const auto keys = doublesOf(%1, "keys");
                 const auto values = doublesOf(%2, "values");
-                if (!keys || !values || !hasSameLength(*keys, *values))
+                if (!values)
                     return nullptr;
                 QCPScatterOptions options;
                 if (%3)
@@ -3071,7 +3108,16 @@
                 options.name = %5;
                 options.keyAxis = axisHandle(%6);
                 options.valueAxis = axisHandle(%7);
-                QCPGraph* graph = %CPPSELF->scatter(*keys, *values, options).get();
+                QCPGraph* graph = nullptr;
+                QStringList names;
+                if (stringListOf(%1, names)) {
+                    graph = %CPPSELF->scatter(names, *values, options).get();
+                } else {
+                    const auto keys = doublesOf(%1, "keys");
+                    if (!keys || !hasSameLength(*keys, *values))
+                        return nullptr;
+                    graph = %CPPSELF->scatter(*keys, *values, options).get();
+                }
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
@@ -3124,10 +3170,9 @@
         <!-- samples holds one array per key: each key's box is drawn from its own samples. -->
         <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStatisticalBox*">
             <inject-code class="target" position="beginning">
-                const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
                 std::optional&lt;double> width;
-                if (!keys || !samples || !optionalNumber(%3, width))
+                if (!samples || !optionalNumber(%3, width))
                     return nullptr;
                 QCPBoxOptions options;
                 options.width = width;
@@ -3138,7 +3183,16 @@
                 options.name = %6;
                 options.keyAxis = axisHandle(%7);
                 options.valueAxis = axisHandle(%8);
-                QCPStatisticalBox* box = %CPPSELF->boxplot(*keys, *samples, options).get();
+                QCPStatisticalBox* box = nullptr;
+                QStringList names;
+                if (stringListOf(%1, names)) {
+                    box = %CPPSELF->boxplot(names, *samples, options).get();
+                } else {
+                    const auto keys = doublesOf(%1, "keys");
+                    if (!keys)
+                        return nullptr;
+                    box = %CPPSELF->boxplot(*keys, *samples, options).get();
+                }
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
@@ -4443,6 +4497,20 @@
         <modify-function signature="drawSubGridLines(QCPPainter*)const" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <!-- Category axes: the names become a list of strings, the setter takes any sequence of strings. -->
+        <modify-function signature="setCategories(const QStringList&amp;)" remove="all"/>
+        <add-function signature="setCategories(PyObject@names@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QStringList names;
+                if (!stringListOf(%1, names))
+                    return nullptr;
+                %CPPSELF->setCategories(names);
+            </inject-code>
+        </add-function>
+        <modify-function signature="categories()const" remove="all"/>
+        <add-function signature="categories()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = stringsToPython(%CPPSELF->categories());</inject-code>
+        </add-function>
         <!-- grid() returns a fluent handle type that is not bound: the add-function hands out the grid. -->
         <modify-function signature="grid()const" remove="all"/>
         <modify-function signature="gridIfExists()const" remove="all"/>

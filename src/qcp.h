@@ -33,6 +33,7 @@
 #  include "axis/latexlabelrenderer.h"
 #endif
 #include "axis/axisticker.h"
+#include "axis/axistickercategory.h"
 #include "axis/axistickerdatetime.h"
 #include "axis/axistickerfixed.h"
 #include "axis/axistickerlog.h"

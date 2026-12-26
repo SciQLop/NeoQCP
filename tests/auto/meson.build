@@ -100,6 +100,7 @@ test_srcs = [
     'test-meta-surface/test-meta-surface.cpp',
     'test-zoom-indicator/test-zoom-indicator.cpp',
     'test-shortcuts-mpl/test-shortcuts-mpl.cpp',
+    'test-categories/test-categories.cpp',
 ]
 
 test_headers = [
@@ -194,6 +195,7 @@ test_headers = [
     'test-meta-surface/test-meta-surface.h',
     'test-zoom-indicator/test-zoom-indicator.h',
     'test-shortcuts-mpl/test-shortcuts-mpl.h',
+    'test-categories/test-categories.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)
 

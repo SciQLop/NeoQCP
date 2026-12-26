@@ -37,6 +37,7 @@
 #include "../scatterstyle.h"
 #include "area.h"
 #include "layoutelement-textelement.h"
+#include <QStringList>
 #include <concepts>
 #include <ranges>
 #include <memory>
@@ -358,6 +359,10 @@ public:
     template <QCPNumberRange K, QCPColumns C>
     QCPGraphOps<QCPGraph, void> line(const K& keys, const C& columns,
                                      const QCPLineOptions& options = { });
+    //! The category form of line(): one point per name, at its index on the category axis.
+    template <QCPNumbersOnly V>
+    QCPGraphOps<QCPGraph, void> line(const QStringList& names, const V& values,
+                                     const QCPLineOptions& options = { });
     // The area between \a first and \a second, in one call: the fill draws under both lines and
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
@@ -427,9 +432,17 @@ public:
     // axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPBarsOps<QCPBars, void> bar(const K& keys, const V& values, const QCPBarOptions& options = { });
+    //! The category form of bar(): one bar per name, at its index on the category axis.
+    template <QCPNumbersOnly V>
+    QCPBarsOps<QCPBars, void> bar(const QStringList& names, const V& values,
+                                  const QCPBarOptions& options = { });
     // Markers of \a values at \a keys, with no line between them. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPGraphOps<QCPGraph, void> scatter(const K& keys, const V& values,
+                                        const QCPScatterOptions& options = { });
+    //! The category form of scatter(): one marker per name, at its index on the category axis.
+    template <QCPNumbersOnly V>
+    QCPGraphOps<QCPGraph, void> scatter(const QStringList& names, const V& values,
                                         const QCPScatterOptions& options = { });
     // Error bars of \a errors either side of \a values, at \a keys: the bars run from value - error
     // to value + error. The bounds form takes the two ends of each bar, \a lower and \a upper, as
@@ -450,6 +463,11 @@ public:
     // form takes the five statistics as they are. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, std::ranges::forward_range S>
     QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const K& keys, const S& samplesPerKey,
+                                                          const QCPBoxOptions& options = { });
+    //! The category form of boxplot(): one box per name, at its index on the category axis.
+    template <std::ranges::forward_range S>
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const QStringList& names,
+                                                          const S& samplesPerKey,
                                                           const QCPBoxOptions& options = { });
     template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
               QCPNumbersOnly UQ, QCPNumbersOnly MX>

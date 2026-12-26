@@ -238,3 +238,14 @@ DOC_SNIPPET(axes_rescale_margin, 600, 360)
     ax->yAxis()->rescale();
     // [/axes_rescale_margin]
 }
+
+DOC_SNIPPET(axes_categories, 600, 360)
+{
+    // [axes_categories]
+    auto ax = customPlot->axisRect();
+    ax->bar(QStringList { "apple", "pear" }, std::vector<double> { 4.0, 7.0 });
+    ax->xAxis().setCategories({ "apple", "pear", "fig" });
+    ax->yAxis().setLabel("count");
+    customPlot->legend->setVisible(true);
+    // [/axes_categories]
+}

@@ -1,0 +1,60 @@
+"""Category axes: names at integer positions, and the shortcuts that take names."""
+
+import numpy as np
+import pytest
+
+import NeoQCP
+
+
+@pytest.fixture
+def rect(qapp):
+    plot = NeoQCP.QCustomPlot()
+    return plot.axisRect()
+
+
+def test_set_categories_installs_a_category_ticker(rect):
+    axis = rect.xAxis()
+    axis.setCategories(["apple", "pear", "fig"])
+    assert isinstance(axis.ticker(), NeoQCP.QCPAxisTickerCategory)
+    assert axis.categories() == ["apple", "pear", "fig"]
+    assert axis.range().lower == -0.5
+    assert axis.range().upper == 2.5
+
+
+def test_category_index_finds_a_name(rect):
+    axis = rect.xAxis()
+    axis.setCategories(["apple", "pear"])
+    assert axis.categoryIndex("pear") == 1
+    assert axis.categoryIndex("fig") == -1
+
+
+def test_ticker_category_labels_indices():
+    ticker = NeoQCP.QCPAxisTickerCategory()
+    ticker.setCategories(["a", "b"])
+    assert ticker.categories() == ["a", "b"]
+    assert ticker.categoryIndex("b") == 1
+    assert ticker.categoryName(0) == "a"
+
+
+def test_bar_takes_category_names(rect):
+    bars = rect.bar(["apple", "pear"], np.array([3.0, 5.0]))
+    assert isinstance(bars, NeoQCP.QCPBars)
+    assert bars.dataCount() == 2
+    assert rect.xAxis().categories() == ["apple", "pear"]
+    assert bars.at(0).key == 0.0
+    assert bars.at(1).key == 1.0
+
+
+def test_line_scatter_boxplot_take_category_names(rect):
+    assert rect.line(["a", "b"], [1.0, 2.0]).dataCount() == 2
+    assert rect.scatter(["a", "b"], np.array([1.0, 2.0])).dataCount() == 2
+    box = rect.boxplot(["a", "b"], [[1.0, 2.0, 3.0], [2.0, 4.0]])
+    assert box.dataCount() == 2
+
+
+def test_unknown_names_are_appended(rect):
+    rect.xAxis().setCategories(["apple", "pear"])
+    bars = rect.bar(["pear", "fig"], [1.0, 2.0])
+    assert rect.xAxis().categories() == ["apple", "pear", "fig"]
+    assert bars.at(0).key == 2.0
+    assert bars.at(1).key == 1.0

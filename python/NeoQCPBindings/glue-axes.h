@@ -25,6 +25,24 @@ inline std::shared_ptr<PyObject> holdPython(PyObject* object)
     });
 }
 
+// A list of strings as a Python list.
+inline PyObject* stringsToPython(const QStringList& strings)
+{
+    PyObject* list = PyList_New(strings.size());
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < strings.size(); ++i) {
+        const QByteArray utf8 = strings.at(i).toUtf8();
+        PyObject* item = PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
+        if (!item) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        PyList_SET_ITEM(list, i, item);
+    }
+    return list;
+}
+
 // The ticker a Python object names, shared with an axis. The axis's pointer holds the Python object, so the
 // ticker lives as long as the axis uses it. Sharing, not copying: a QCPAxisTicker cannot be copied, and the
 // ticker stays the caller's object, so changing it after setTicker changes the axis.

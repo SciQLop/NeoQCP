@@ -88,6 +88,7 @@
 #include "test-waterfall/test-waterfall.h"
 #include "test-zoom-indicator/test-zoom-indicator.h"
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
+#include "test-categories/test-categories.h"
 
 #include "reference-image.h"
 
@@ -267,6 +268,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestMetaSurface);
     QCPTEST(TestZoomIndicator);
     QCPTEST(TestShortcutsMpl);
+    QCPTEST(TestCategories);
 
     return failures == 0 ? 0 : 1;
 }

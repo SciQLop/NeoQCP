@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "axis.h"
+#include "axistickercategory.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1675,6 +1676,25 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
   won't have the desired effect, since the widget dimensions aren't defined yet, and a resizeEvent
   will follow.
 */
+QStringList QCPAxis::categories() const
+{
+    const auto categoryTicker = qSharedPointerCast<QCPAxisTickerCategory>(ticker());
+    return categoryTicker ? categoryTicker->categories() : QStringList { };
+}
+
+void QCPAxis::setCategories(const QStringList& names)
+{
+    setTicker(QSharedPointer<QCPAxisTickerCategory>::create(names));
+    if (!names.isEmpty())
+        setRange(-0.5, double(names.size()) - 0.5);
+}
+
+qsizetype QCPAxis::categoryIndex(const QString& name) const
+{
+    const auto categoryTicker = qSharedPointerCast<QCPAxisTickerCategory>(ticker());
+    return categoryTicker ? categoryTicker->categoryIndex(name) : -1;
+}
+
 void QCPAxis::setScaleRatio(const QCPHandle<QCPAxis>& otherHandle, double ratio)
 {
     const QCPAxis* const otherAxis

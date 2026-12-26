@@ -408,6 +408,14 @@ public:
     }
 
     void setScaleRatio(const QCPHandle<QCPAxis>& otherAxis, double ratio = 1.0);
+    //! The category names of this axis, empty when its ticker is no category ticker.
+    [[nodiscard]] QStringList categories() const;
+    //! Installs a category ticker with \a names and, when there is at least one, sets the range to
+    //! (-0.5, n - 0.5).
+    void setCategories(const QStringList& names);
+    //! The index of \a name in this axis' categories, -1 when the name is unknown or the ticker is
+    //! no category ticker.
+    [[nodiscard]] qsizetype categoryIndex(const QString& name) const;
 protected:
     [[nodiscard]] bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override;
@@ -784,6 +792,20 @@ public:
     Ret setTicker(const QSharedPointer<QCPAxisTicker>& ticker)
     {
         return this->apply([&](T& a) { a.setTicker(ticker); });
+    }
+    Ret setCategories(const QStringList& names)
+    {
+        return this->apply([&](T& a) { a.setCategories(names); });
+    }
+    [[nodiscard]] QStringList categories() const
+    {
+        T* axis = this->get();
+        return axis ? axis->categories() : QStringList { };
+    }
+    [[nodiscard]] qsizetype categoryIndex(const QString& name) const
+    {
+        T* axis = this->get();
+        return axis ? axis->categoryIndex(name) : -1;
     }
     Ret setTicks(bool show)
     {
