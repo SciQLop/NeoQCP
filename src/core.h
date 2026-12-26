@@ -238,7 +238,7 @@ struct QCPHit
 struct QCP_LIB_DECL QCPDataPoint
 {
     qsizetype row = -1;
-    int component = 0;
+    int component = -1;
 
     [[nodiscard]] constexpr bool operator==(const QCPDataPoint&) const = default;
 };

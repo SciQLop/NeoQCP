@@ -317,6 +317,11 @@ def test_deleting_the_plot_releases_the_kept_theme(qapp):
     gc.collect()
     assert theme_ref() is None
 
+def test_a_default_data_point_is_a_miss(qapp):
+    point = NeoQCP.QCPDataPoint()
+    assert (point.row, point.component) == (-1, -1)
+
+
 def test_a_click_hands_its_handle_and_data_point(qapp):
     from PySide6.QtTest import QTest
     plot = NeoQCP.QCustomPlot()

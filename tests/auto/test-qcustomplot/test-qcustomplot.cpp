@@ -378,6 +378,14 @@ void TestQCustomPlot::aDataPointPrintsAndCompares()
   QVERIFY2(text.contains("component=1"), qPrintable(text));
 }
 
+void TestQCustomPlot::aDefaultDataPointIsAMiss()
+{
+  const QCPDataPoint point;
+  QCOMPARE(point, (QCPDataPoint { -1, -1 }));
+  QCOMPARE(point.row, qsizetype(-1));
+  QCOMPARE(point.component, -1);
+}
+
 void TestQCustomPlot::clickSignalsHandHandles()
 {
   layOut(mPlot, QCP::iSelectPlottables);

@@ -21,6 +21,7 @@ private slots:
   void plottableClickReportsTheGraphsDataIndex();
   void plottableAtFillsTheDataPoint();
   void aDataPointPrintsAndCompares();
+  void aDefaultDataPointIsAMiss();
   void clickSignalsHandHandles();
   void clickSlotDeletingTheGraphIsSafe();
   void deselectSlotDeletingTheClickedGraphIsSafe();
