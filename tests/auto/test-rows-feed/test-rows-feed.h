@@ -17,5 +17,6 @@ private slots:
     void aDefaultFeedReportsMisuse();
     void aUsersRowTypeHasAFeed();
     void invalidIntervalsThrowOnTheCallingThread();
+    void addingARowWithAnIdAlreadyPresentReportsMisuseOnThePlotThread();
     void intervalDataCallsReachThePlottable();
 };

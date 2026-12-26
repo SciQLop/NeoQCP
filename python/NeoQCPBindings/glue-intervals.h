@@ -8,7 +8,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -137,16 +136,13 @@ inline bool wholeNumbersIn(PyObject* object, const char* name, WholeRange range,
     return !PyErr_Occurred();
 }
 
-// An integer column of an interval call: the whole numbers of \a object, or \a count defaults (all 0, or 0..count-1
-// when \a ascending).
-inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count, bool ascending, WholeRange range,
+// An integer column of an interval call: the whole numbers of \a object, or \a count zeros.
+inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count, WholeRange range,
                            std::vector<qint64>& out)
 {
     if (isGiven(object))
         return wholeNumbersIn(object, name, range, out);
     out.assign(count, 0);
-    if (ascending)
-        std::iota(out.begin(), out.end(), qint64 { 0 });
     return true;
 }
 
@@ -184,9 +180,10 @@ inline std::optional<qcp::intervals::Columns> intervalColumnsFrom(PyObject* star
     const std::size_t count = starts->size();
     std::vector<qint64> lanes, categories, rowIds;
     qcp::intervals::Columns columns;
-    if (!wholeNumbersOf(lane, "lane", count, false, intRange, lanes)
-        || !wholeNumbersOf(category, "category", count, false, intRange, categories)
-        || !wholeNumbersOf(ids, "ids", count, true, int64Range, rowIds) || !labelsOf(labels, columns.labels))
+    if (!wholeNumbersOf(lane, "lane", count, intRange, lanes)
+        || !wholeNumbersOf(category, "category", count, intRange, categories)
+        || (isGiven(ids) && !wholeNumbersIn(ids, "ids", int64Range, rowIds))
+        || !labelsOf(labels, columns.labels))
         return std::nullopt;
     columns.start = *starts;
     columns.stop = *stops;

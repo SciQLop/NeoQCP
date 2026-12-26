@@ -341,6 +341,28 @@ void TestRowsFeed::invalidIntervalsThrowOnTheCallingThread()
     QVERIFY(threw);
 }
 
+void TestRowsFeed::addingARowWithAnIdAlreadyPresentReportsMisuseOnThePlotThread()
+{
+    QCustomPlot plot;
+    const auto intervals = onAPlot<QCPIntervals>(plot);
+    const QCPIntervalsFeed feed = intervals->feed();
+    const test_misuse::Scoped misuse;
+    onAWorker([&] { feed.setData(oneInterval()); });
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QVERIFY(test_misuse::calls.empty());
+    qcp::intervals::Columns clashing = oneInterval();
+    clashing.start = { 10 };
+    clashing.stop = { 11 };
+    onAWorker([&] { feed.addData(clashing); });
+    QVERIFY(test_misuse::calls.empty());
+    QCoreApplication::processEvents();
+    QCOMPARE(intervals->rowCount(), 1);
+    QCOMPARE(intervals->columns().start.front(), 0.0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(QString::fromStdString(test_misuse::calls[0].what).contains(QStringLiteral("7")));
+}
+
 void TestRowsFeed::intervalDataCallsReachThePlottable()
 {
     QCustomPlot plot;

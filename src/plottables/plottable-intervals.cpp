@@ -6,12 +6,15 @@
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../layoutelements/layoutelement-legend-intervals.h"
 #include "../misuse.h"
+#include <QByteArray>
 #include <QScopedValueRollback>
 #include <QFontMetricsF>
 #include <QSet>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <unordered_set>
 
 // Draws the owning QCPIntervals' bar labels, lane names, selection and preview. It has a layer of
 // its own (see QCPIntervals::labelLayer), which is public API and carries what the plottable's
@@ -253,6 +256,45 @@ void QCPIntervalsFeed::clearData() const
 
 namespace
 {
+constexpr qint64 greatestId = std::numeric_limits<qint64>::max();
+
+bool numberIds(qcp::intervals::Columns& columns, qint64 first)
+{
+    const std::size_t count = columns.start.size();
+    if (count == 0)
+        return true;
+    if (first < 0 || count - 1 > static_cast<std::size_t>(greatestId - first))
+        return false;
+    columns.ids.resize(count);
+    for (std::size_t row = 0; row < count; ++row)
+        columns.ids[row] = first + static_cast<qint64>(row);
+    return true;
+}
+
+std::optional<qint64> firstFreeId(const qcp::intervals::Columns& present)
+{
+    if (present.ids.empty())
+        return qint64 { 0 };
+    const qint64 greatest = *std::ranges::max_element(present.ids);
+    if (greatest < 0)
+        return qint64 { 0 };
+    if (greatest == greatestId)
+        return std::nullopt;
+    return greatest + 1;
+}
+
+std::optional<qint64> firstRepeatedId(const qcp::intervals::Columns& added,
+                                      const qcp::intervals::Columns& present)
+{
+    if (present.ids.empty())
+        return std::nullopt;
+    const std::unordered_set<qint64> presentIds(present.ids.begin(), present.ids.end());
+    for (qint64 id : added.ids)
+        if (presentIds.contains(id))
+            return id;
+    return std::nullopt;
+}
+
 void appendColumns(qcp::intervals::Columns& into, qcp::intervals::Columns&& added)
 {
     if (added.start.empty())
@@ -326,6 +368,8 @@ QCPIntervalsFeed QCPIntervals::feed()
 void QCPIntervals::setData(qcp::intervals::Columns columns)
 {
     throwIfInvalid(columns);
+    const bool numbered = columns.ids.empty() ? numberIds(columns, 0) : true;
+    QCP_CHECK_OR_RETURN(numbered, "numbering the rows would pass the greatest id a qint64 holds");
     replaceColumns(std::move(columns), false);
 }
 
@@ -334,9 +378,22 @@ void QCPIntervals::addData(qcp::intervals::Columns columns)
     throwIfInvalid(columns);
     if (columns.start.empty())
         return;
+    if (columns.ids.empty())
+    {
+        const std::optional<qint64> first = firstFreeId(mColumns);
+        const bool numbered = first && numberIds(columns, *first);
+        QCP_CHECK_OR_RETURN(numbered,
+                            "numbering the rows would pass the greatest id a qint64 holds");
+    }
+    const std::optional<qint64> clash = firstRepeatedId(columns, mColumns);
+    if (clash)
+    {
+        const QByteArray message
+            = QStringLiteral("id %1 is already in the timeline").arg(*clash).toUtf8();
+        QCP_CHECK_OR_RETURN(false, message.constData());
+    }
     qcp::intervals::Columns combined = mColumns;
     appendColumns(combined, std::move(columns));
-    throwIfInvalid(combined);
     replaceColumns(std::move(combined), true);
 }
 

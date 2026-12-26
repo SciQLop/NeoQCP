@@ -23,7 +23,8 @@ class QCP_LIB_DECL QCPIntervalsFeed : public QCPDataFeed
 public:
     QCPIntervalsFeed() = default;
 
-    //! Invalid columns throw std::invalid_argument here, on the calling thread.
+    //! Invalid columns throw std::invalid_argument here, on the calling thread. Empty ids are
+    //! numbered when the call reaches the plot; a clash with a row already there is misuse there.
     void setData(qcp::intervals::Columns columns) const;
     void addData(qcp::intervals::Columns columns) const;
     void removeDataBefore(double key) const;
@@ -67,7 +68,8 @@ public:
     ~QCPIntervals() override;
 
     void setData(qcp::intervals::Columns columns);
-    //! Appends rows; throws std::invalid_argument like setData and leaves the rows as they were.
+    //! Appends rows; throws std::invalid_argument like setData. An id already present in the
+    //! timeline is misuse, reported and ignored. Leaves the rows as they were on either.
     void addData(qcp::intervals::Columns columns);
     //! Removes the rows whose start is below \a key.
     void removeDataBefore(double key);
@@ -415,7 +417,8 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    // Moves the columns in. Invalid columns throw std::invalid_argument, as QCPIntervals::setData does.
+    // Moves the columns in. Invalid columns throw std::invalid_argument, as QCPIntervals::setData does;
+    // empty ids are numbered.
     Ret setData(qcp::intervals::Columns columns)
     {
         return this->apply([&](T& p) { p.setData(std::move(columns)); });

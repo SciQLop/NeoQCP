@@ -129,7 +129,10 @@ private slots:
 
     void addDataAppendsRowsAndKeepsSelection();
     void addDataRejectsInvalidColumns();
+    void addDataWithoutIdsNumbersRows();
     void duplicateIdsAreInvalid();
+    void addDataIdAlreadyPresentReportsMisuse();
+    void addDataNumberingPastTheIdLimitReportsMisuse();
     void verticalLaneNamesHugTheTopEdge();
     void removeDataUsesTheRowStart();
     void removeDataWithNaNReportsMisuse();

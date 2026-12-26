@@ -432,12 +432,37 @@ def test_intervals_duplicate_ids_are_invalid(qapp):
     with pytest.raises(ValueError, match="ids"):
         rows.setData([10.0, 20.0], [40.0, 50.0], ids=[100, 100])
     assert rows.dataCount() == 2
-    with pytest.raises(ValueError, match="ids"):
+    with pytest.warns(MisuseWarning, match="100"):
         rows.addData([70.0], [95.0], ids=[100])
     assert rows.dataCount() == 2
     with pytest.raises(ValueError, match="ids"):
         rows.addData([70.0, 80.0], [95.0, 99.0], ids=[102, 102])
     assert rows.dataCount() == 2
+
+
+def test_intervals_without_ids_are_numbered_across_calls(qapp):
+    rows = QCustomPlot().axisRect().intervals([0.0, 10.0], [5.0, 20.0])
+    rows.setSelectedRows([1])
+    assert rows.selectedIds() == [1]
+    rows.addData([20.0], [30.0])
+    rows.addData([40.0], [50.0])
+    assert rows.dataCount() == 4
+    assert rows.selectedIds() == [1]
+
+    rows = QCustomPlot().axisRect().intervals([0.0, 10.0], [5.0, 20.0], ids=[5, 9])
+    rows.addData([20.0], [30.0])
+    rows.setSelectedRows([2])
+    assert rows.selectedIds() == [10]
+
+
+def test_intervals_add_data_with_an_id_already_present_is_misuse(qapp):
+    rows = QCustomPlot().axisRect().intervals([10.0, 60.0], [40.0, 90.0], ids=[100, 101])
+    with pytest.warns(MisuseWarning, match="100"):
+        rows.addData([70.0], [95.0], ids=[102, 100])
+    assert rows.dataCount() == 2
+    rows.addData([70.0], [95.0], ids=[102])
+    rows.setSelectedRows([2])
+    assert rows.selectedIds() == [102]
 
 
 def test_vertical_lane_names_hug_the_top_edge(qapp):

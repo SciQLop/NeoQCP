@@ -13,6 +13,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QtWidgets/qtestsupport_widgets.h>
+#include <limits>
 #include <numeric>
 
 void TestIntervals::init()
@@ -188,6 +189,9 @@ void TestIntervals::invalidColumnsAreReported()
     auto badLabels = columns({0}, {1}, {0});
     badLabels.labels = QStringList { "a", "b" };
     QVERIFY(invalidColumns(badLabels));
+    auto noIds = columns({0, 1}, {1, 2}, {0, 0});
+    noIds.ids.clear();
+    QVERIFY(!invalidColumns(noIds));
 }
 
 void TestIntervals::groupByLaneSortsEachLane()
@@ -1304,6 +1308,41 @@ void TestIntervals::addDataRejectsInvalidColumns()
     QCOMPARE(iv->rowCount(), 2);
 }
 
+void TestIntervals::addDataWithoutIdsNumbersRows()
+{
+    QCPLaneLayout layout;
+    auto* iv = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
+    auto initial = columns({ 0, 10 }, { 5, 20 }, { 0, 1 });
+    initial.ids.clear();
+    iv->setData(std::move(initial));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { 0, 1 }));
+
+    auto more = columns({ 20 }, { 30 }, { 0 });
+    more.ids.clear();
+    iv->addData(std::move(more));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { 0, 1, 2 }));
+    more = columns({ 40 }, { 50 }, { 1 });
+    more.ids.clear();
+    iv->addData(std::move(more));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { 0, 1, 2, 3 }));
+
+    auto explicitIds = columns({ 0, 10 }, { 5, 20 }, { 0, 1 });
+    explicitIds.ids = { 5, 9 };
+    iv->setData(std::move(explicitIds));
+    more = columns({ 20 }, { 30 }, { 0 });
+    more.ids.clear();
+    iv->addData(std::move(more));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { 5, 9, 10 }));
+
+    auto negativeIds = columns({ 0, 10 }, { 5, 20 }, { 0, 1 });
+    negativeIds.ids = { -5, -2 };
+    iv->setData(std::move(negativeIds));
+    more = columns({ 20 }, { 30 }, { 0 });
+    more.ids.clear();
+    iv->addData(std::move(more));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { -5, -2, 0 }));
+}
+
 void TestIntervals::duplicateIdsAreInvalid()
 {
     QCPLaneLayout layout;
@@ -1315,15 +1354,58 @@ void TestIntervals::duplicateIdsAreInvalid()
     QCOMPARE(iv->columns().ids.front(), qint64 { 100 });
     QCOMPARE(iv->columns().ids.back(), qint64 { 101 });
 
-    auto existing = columns({ 70 }, { 95 }, { 0 });
-    existing.ids = { 100 };
-    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, iv->addData(std::move(existing)));
-    QCOMPARE(iv->rowCount(), 2);
-
     auto repeated = columns({ 70, 80 }, { 95, 99 }, { 0, 1 });
     repeated.ids = { 102, 102 };
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, iv->addData(std::move(repeated)));
     QCOMPARE(iv->rowCount(), 2);
+}
+
+void TestIntervals::addDataIdAlreadyPresentReportsMisuse()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout); // ids 100 and 101
+    test_misuse::Scoped misuse;
+    auto clashing = columns({ 70, 80 }, { 95, 99 }, { 0, 1 });
+    clashing.ids = { 102, 100 };
+    iv->addData(std::move(clashing));
+    QCOMPARE(iv->rowCount(), 2);
+    QCOMPARE(iv->columns().start, (std::vector<double> { 10, 60 }));
+    QCOMPARE(iv->columns().ids, (std::vector<qint64> { 100, 101 }));
+    QCOMPARE(test_misuse::calls.size(), size_t { 1 });
+    const QString what = QString::fromStdString(test_misuse::calls.front().what);
+    QVERIFY(what.contains(QStringLiteral("100")));
+    QVERIFY(!what.contains(QStringLiteral("102")));
+}
+
+void TestIntervals::addDataNumberingPastTheIdLimitReportsMisuse()
+{
+    QCPLaneLayout layout;
+    auto* iv = laidOutTwoBars(mPlot, &layout);
+    {
+        auto nearLimit = columns({ 10 }, { 40 }, { 0 });
+        nearLimit.ids = { std::numeric_limits<qint64>::max() - 2 };
+        iv->setData(std::move(nearLimit));
+        test_misuse::Scoped misuse;
+        auto crossing = columns({ 70, 80, 90 }, { 95, 99, 100 }, { 0, 1, 0 });
+        crossing.ids.clear();
+        iv->addData(std::move(crossing));
+        QCOMPARE(iv->rowCount(), 1);
+        QCOMPARE(iv->columns().ids,
+                 (std::vector<qint64> { std::numeric_limits<qint64>::max() - 2 }));
+        QCOMPARE(test_misuse::calls.size(), size_t { 1 });
+    }
+    {
+        auto highest = columns({ 10 }, { 40 }, { 0 });
+        highest.ids = { std::numeric_limits<qint64>::max() };
+        iv->setData(std::move(highest));
+        test_misuse::Scoped misuse;
+        auto more = columns({ 70 }, { 95 }, { 0 });
+        more.ids.clear();
+        iv->addData(std::move(more));
+        QCOMPARE(iv->rowCount(), 1);
+        QCOMPARE(iv->columns().ids, (std::vector<qint64> { std::numeric_limits<qint64>::max() }));
+        QCOMPARE(test_misuse::calls.size(), size_t { 1 });
+    }
 }
 
 void TestIntervals::verticalLaneNamesHugTheTopEdge()
