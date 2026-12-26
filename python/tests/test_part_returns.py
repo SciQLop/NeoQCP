@@ -279,7 +279,6 @@ COVERED = {
     "addZoomIndicator": (lambda e: e.plot.addZoomIndicator(), B.QCPItemZoomIndicator),
     "statisticalBox": (lambda e: e.rect.statisticalBox(), B.QCPStatisticalBox),
     "histogram2D": (lambda e: e.rect.histogram2D([0.0, 1.0], [0.0, 1.0], keyBins=2, valueBins=2), B.QCPHistogram2D),
-    "bar": (lambda e: polar_area(e).bar([0.0, 90.0], [1.0, 0.5], width=20.0), B.QCPPolarBars),
     "polarGraph": (lambda e: polar_area(e).polarGraph([0.0, 1.0], [1.0, 2.0]), B.QCPPolarGraph),
     "angularAxis": (lambda e: polar_area(e).angularAxis(), B.QCPPolarAxisAngular),
     "radialAxis": (lambda e: polar_area(e).radialAxis(), B.QCPPolarAxisRadial),
@@ -301,6 +300,7 @@ COVERED = {
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
 # rect's): the walk sees the name once, so the plot-level ones are called here.
 SAME_NAME_CREATORS = {
+    "QCPPolarArea.bar": (lambda e: polar_area(e).bar([0.0, 90.0], [1.0, 0.5], width=20.0), B.QCPPolarBars),
     "QCPPolarArea.colorMap": (lambda e: polar_area(e).colorMap([0.0, 180.0], [0.5], [1.0, 2.0]), B.QCPPolarColorMap),
     "QCPPolarArea.colorScale": (lambda e: polar_area(e).colorScale(), B.QCPColorScale),
     "QCPPolarArea.grid": (lambda e: polar_area(e).grid(), B.QCPPolarGrid),
@@ -350,7 +350,8 @@ def test_unowned_part_return_is_a_group_and_invalid_once_its_members_are_gone(qa
 
 # The polar area (and the layout grid addElement returns) is made in Python and adopted by the plot: it is the plot's,
 # and holding it or one of its parts keeps nothing alive (a link back to the plot would be a cycle the collector cannot see).
-OF_A_PYTHON_MADE_PART = {"QCPPolarArea.grid", "QCPPolarGrid.radialAxis", "addElement", "angularAxis", "polarArea",
+OF_A_PYTHON_MADE_PART = {"QCPPolarArea.bar", "QCPPolarArea.colorMap", "QCPPolarArea.colorScale",
+                         "QCPPolarArea.grid", "QCPPolarGrid.radialAxis", "addElement", "angularAxis", "polarArea",
                          "polarGraph", "radialAxis"}
 
 

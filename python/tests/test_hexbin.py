@@ -3,15 +3,15 @@
 import numpy as np
 import pytest
 
-from NeoQCP import QCPHexbin, QCustomPlot
+from NeoQCP import QCPColorGradient, QCPHexbin, QCustomPlot
 from test_data_feed import in_a_thread, run_queued_calls, wait_until
 
 
 @pytest.fixture
 def rect(qapp):
     plot = QCustomPlot()
-    plot.xAxis().setRange(0.0, 10.0)
-    plot.yAxis().setRange(0.0, 10.0)
+    plot.xAxis.setRange(0.0, 10.0)
+    plot.yAxis.setRange(0.0, 10.0)
     return plot.axisRect()
 
 
@@ -54,3 +54,8 @@ def test_hexbin_feed_sends_samples_from_a_thread(rect, qapp):
     bins.rescaleDataRange(True)
     wait_until(qapp, lambda: not bins.busy() and bins.dataRange().upper == 20.0)
     assert bins.dataRange().lower == 10.0
+
+
+def test_hexbin_shortcut_takes_a_gradient(rect):
+    bins = rect.hexbin([1.0, 2.0], [1.0, 2.0], gradient=QCPColorGradient.gpHot)
+    assert bins.gradient() == QCPColorGradient(QCPColorGradient.gpHot)

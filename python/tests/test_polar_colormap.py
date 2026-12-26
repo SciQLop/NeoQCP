@@ -25,8 +25,7 @@ def test_color_map_shortcut_takes_arrays(qapp):
     heat = area.colorMap(angles, radii, z, name="heat")
     assert isinstance(heat, QCPPolarColorMap)
     assert heat.name() == "heat"
-    assert heat.colorScale() is not None
-    assert heat.colorScale() == area.colorScale()
+    assert heat.namedColorScale() is area.colorScale()
     assert heat.dataRange().lower == 0.0
     assert heat.dataRange().upper == 7.0
 
@@ -36,9 +35,9 @@ def test_color_map_set_data_replaces_the_grid(qapp):
     area = polar_area(plot)
     heat = area.colorMap([0.0, 180.0], [0.5], [1.0, 2.0])
     heat.setData(np.array([0.0, 90.0, 180.0, 270.0]), np.array([0.25, 0.75]),
-                 np.full((4, 2), 3.0))
+                 np.arange(8.0).reshape(4, 2))
     heat.rescaleDataRange(True)
-    assert heat.dataRange().upper == 3.0
+    assert heat.dataRange().upper == 7.0
 
 
 def test_color_map_bad_grid_raises(qapp):

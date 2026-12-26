@@ -175,7 +175,7 @@ QCPColorScaleHost::QCPColorScaleHost(QCPArea& owner) : mOwner(&owner) { }
 
 QCPColorScale* QCPColorScaleHost::ensure()
 {
-    if (!mAllowed || !mOwner)
+    if (!allowed() || !mOwner)
         return nullptr;
     QCustomPlot* const plot = mOwner->parentPlotRaw();
     if (!plot || qcp::detail::goingAway(mOwner) || qcp::detail::goingAway(plot))
@@ -186,7 +186,7 @@ QCPColorScale* QCPColorScaleHost::ensure()
         mScale->mOwnerRect = mOwner;
         mScale->setParentLayerable(mOwner);
         mScale->setMinimumMargins(QMargins());
-        QCPLayer* layer = mLayerProvider ? mLayerProvider() : nullptr;
+        QCPLayer* layer = mLayerProvider();
         if (!layer)
             layer = plot->layer(QLatin1String("axes")).get();
         if (!layer)
@@ -743,12 +743,15 @@ QCPRange qcp::detail::showableDataRange(const QCPRange& bounds, const QCPRange& 
     if (QCPRange::validRange(bounds))
         return bounds;
     const double center = (bounds.lower + bounds.upper) * 0.5;
+    const bool usable = QCPRange::validRange(current);
     if (scale.isLog()) // a range is a ratio
     {
-        const double halfRatio = qSqrt(current.upper / current.lower);
+        const double halfRatio = usable && current.lower * current.upper > 0
+            ? qSqrt(current.upper / current.lower)
+            : 10.0;
         return QCPRange(center / halfRatio, center * halfRatio);
     }
-    const double halfWidth = current.size() / 2.0; // in key units, on a symlog scale too
+    const double halfWidth = usable ? current.size() / 2.0 : 1.0; // in key units, on a symlog scale too
     return QCPRange(center - halfWidth, center + halfWidth);
 }
 
@@ -930,7 +933,7 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
         , mParentColorScale(parentColorScale)
         , mGradientImageInvalidated(true)
 {
-    colorScaleHost()->setAllowed(false);
+    colorScaleHost()->setLayerProvider({});
     setParentLayerable(parentColorScale);
     // The bar is the scale's, not the plot's: a scale taken out of the plot keeps it, and a scale
     // that leaves asks it to leave with the rest of what it owns.

@@ -352,6 +352,11 @@ void TestColorScale::aConstantMapFitsItsOwnRange()
         map->rescaleDataRange(true);
         QCOMPARE(map->dataRange(), range);
     }
+    // One that never had a range has no width to keep.
+    QCPColorMap alone;
+    alone.setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 50, 50, 50, 50 });
+    alone.rescaleDataRange(true);
+    QVERIFY(alone.dataRange().lower < 50.0 && alone.dataRange().upper > 50.0);
 }
 
 // A constant map leaves rescaleDataRange() with no data width; the flat-range rule is the linear one

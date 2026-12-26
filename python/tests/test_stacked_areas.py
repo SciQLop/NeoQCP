@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from PySide6.QtGui import QColor, QPen
 
 import NeoQCP
 
@@ -14,13 +15,14 @@ def rect(qapp):
 
 def test_stack_makes_one_area_per_column(rect):
     keys = np.array([0.0, 1.0, 2.0])
-    columns = np.array([[1.0, 2.0, 1.0], [2.0, 1.0, 3.0]])
+    columns = np.array([[1.0, 2.0], [2.0, 1.0], [1.0, 3.0]])  # one row per key
     plot = rect.stack(keys, columns, names=["H", "He"])
     assert isinstance(plot, NeoQCP.QCPStackedAreas)
     assert plot.columnCount() == 2
     assert plot.rowCount() == 3
     assert plot.names() == ["H", "He"]
     assert plot.valueAt(0, 1) == 2.0
+    assert plot.valueAt(1, 2) == 3.0
     assert plot.baseline() == NeoQCP.QCPStackedAreas.Baseline.Zero
 
 
@@ -56,7 +58,7 @@ def test_stack_fixes_columns_and_pen(rect, qapp):
     plot.setData([0.0, 1.0], [[1.0, 2.0], [3.0, 4.0]])
     assert plot.columnCount() == 2
     assert plot.rowCount() == 2
-    plot.setPen(NeoQCP.QPen(NeoQCP.QColor("red")))
+    plot.setPen(QPen(QColor("red")))
     qapp.processEvents()
 
 

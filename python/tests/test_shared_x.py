@@ -37,7 +37,7 @@ def test_line_takes_numpy_lists_and_buffers(qapp):
 @pytest.mark.parametrize("keys, values, error", [
     (np.arange(5.0), np.ones(4), ValueError),            # lengths differ
     (np.arange(4.0), np.ones((2, 2)), ValueError),       # not 1-D
-    (["a", "b"], [1.0, 2.0], TypeError),                 # not numbers
+    (["a", 2.0], [1.0, 2.0], TypeError),                 # neither numbers nor names
 ])
 def test_line_refuses_bad_data(qapp, keys, values, error):
     rect = NeoQCP.QCustomPlot().axisRect()

@@ -65,8 +65,7 @@ def test_unknown_names_are_appended(rect):
     rect.xAxis().setCategories(["apple", "pear"])
     bars = rect.bar(["pear", "fig"], [1.0, 2.0])
     assert rect.xAxis().categories() == ["apple", "pear", "fig"]
-    assert bars.at(0).key == 2.0
-    assert bars.at(1).key == 1.0
+    assert [(row.key, row.value) for row in bars.rows()] == [(1.0, 1.0), (2.0, 2.0)]
 
 
 @pytest.mark.parametrize("names", [[], (), np.array([], dtype=str)])

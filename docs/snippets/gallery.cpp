@@ -452,10 +452,8 @@ DOC_SNIPPET(gallery_polar_bars, 640, 480)
         angles.push_back(angle);
         radii.push_back(0.25 + 0.75 * std::pow(std::sin((angle + 30.0) * std::numbers::pi / 360.0), 2));
     }
-    area->bar(angles, radii, { .width = 15.0, .base = 0.1,
-                               .name = "hourly counts", .brush = QColor(44, 160, 44) });
+    area->bar(angles, radii, { .width = 15.0, .base = 0.1, .brush = QColor(44, 160, 44) });
     area->radialAxis()->setLabel("count");
-    customPlot->legend->setVisible(true);
     // [/gallery_polar_bars]
 }
 

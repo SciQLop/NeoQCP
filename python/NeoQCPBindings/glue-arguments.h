@@ -37,15 +37,30 @@ inline std::optional<std::vector<std::vector<double>>> samplesPerKeyOf(PyObject*
     return samples;
 }
 
+// The items of any iterable as a tuple; empty with a TypeError saying `message` for anything else.
+inline Shiboken::AutoDecRef itemsOf(PyObject* object, const char* message)
+{
+    PyObject* items = PySequence_Tuple(object);
+    if (!items && PyErr_ExceptionMatches(PyExc_TypeError))
+        PyErr_SetString(PyExc_TypeError, message);
+    return Shiboken::AutoDecRef(items);
+}
+
 // The strings of a sequence of names; a TypeError for anything else, a single string included.
 inline bool namesOf(PyObject* object, QStringList& out)
 {
     out.clear();
-    Shiboken::AutoDecRef names(PyUnicode_Check(object) ? nullptr : PySequence_Fast(object, ""));
-    const Py_ssize_t count = names.isNull() ? 0 : PySequence_Fast_GET_SIZE(names.object());
-    bool strings = !names.isNull();
-    for (Py_ssize_t i = 0; strings && i < count; ++i) {
-        PyObject* item = PySequence_Fast_GET_ITEM(names.object(), i);
+    const char* message = "names must be a sequence of strings";
+    if (PyUnicode_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, message);
+        return false;
+    }
+    const auto names = itemsOf(object, message);
+    if (names.isNull())
+        return false;
+    bool strings = true;
+    for (Py_ssize_t i = 0; strings && i < PyTuple_Size(names.object()); ++i) {
+        PyObject* item = PyTuple_GetItem(names.object(), i);
         Py_ssize_t size = 0;
         const char* utf8 = PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
         if (utf8)
@@ -54,7 +69,7 @@ inline bool namesOf(PyObject* object, QStringList& out)
             strings = false;
     }
     if (!strings)
-        PyErr_SetString(PyExc_TypeError, "names must be a sequence of strings");
+        PyErr_SetString(PyExc_TypeError, message);
     return strings;
 }
 
@@ -126,18 +141,17 @@ inline bool bubbleDiametersOf(PyObject* object, std::pair<QCP::PixelLength, QCP:
 {
     if (!isGiven(object))
         return true;
-    Shiboken::AutoDecRef sequence(PySequence_Fast(object, "diameters must be a pair of numbers"));
-    if (sequence.isNull())
+    const auto numbers = itemsOf(object, "diameters must be a pair of numbers");
+    if (numbers.isNull())
         return false;
-    if (PySequence_Fast_GET_SIZE(sequence.object()) != 2) {
+    if (PyTuple_Size(numbers.object()) != 2) {
         PyErr_SetString(PyExc_ValueError, "diameters needs two numbers");
         return false;
     }
-    PyObject** items = PySequence_Fast_ITEMS(sequence.object());
-    const double minimum = PyFloat_AsDouble(items[0]);
+    const double minimum = PyFloat_AsDouble(PyTuple_GetItem(numbers.object(), 0));
     if (minimum == -1.0 && PyErr_Occurred())
         return false;
-    const double maximum = PyFloat_AsDouble(items[1]);
+    const double maximum = PyFloat_AsDouble(PyTuple_GetItem(numbers.object(), 1));
     if (maximum == -1.0 && PyErr_Occurred())
         return false;
     out = { QCP::PixelLength{minimum}, QCP::PixelLength{maximum} };

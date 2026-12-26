@@ -2,6 +2,8 @@
 
 import numpy as np
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 
 from NeoQCP import QCPPolarArea, QCPPolarBars, QCustomPlot
 
@@ -28,6 +30,13 @@ def test_bar_shortcut_takes_arrays(qapp):
     assert bars.at(1).radius == 0.5
     assert bars.at(2).width == 20.0
     assert bars.at(0).base == 0.25
+
+
+def test_bar_shortcut_takes_a_pen_and_a_brush(qapp):
+    plot = QCustomPlot()
+    bars = polar_area(plot).bar([0.0, 90.0], [1.0, 0.5], brush=QColor("green"), pen=Qt.NoPen)
+    assert bars.brush().color() == QColor("green")
+    assert bars.pen().style() == Qt.NoPen
 
 
 def test_bar_data_calls_and_feed(qapp):

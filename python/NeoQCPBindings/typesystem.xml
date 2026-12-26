@@ -327,6 +327,8 @@
     <rejection class="*" function-name="doSetSystemRaw"/>
     <rejection class="*" function-name="systemToAddTo"/>
     <rejection class="*" function-name="systemsRaw"/>
+    <rejection class="*" function-name="representedRaw"/>
+    <rejection class="*" function-name="legendsRaw"/>
     <rejection class="QCPCoordinateSystem" field-name="mArea"/>
     <rejection class="QCPCoordinateSystem" field-name="mKeyAxis"/>
     <rejection class="QCPCoordinateSystem" field-name="mValueAxis"/>
@@ -407,8 +409,6 @@
     <rejection class="QCPPlottableLegendItem" field-name="mSelectedTextColor"/>
     <rejection class="QCPPlottableLegendItem" field-name="mSizeConstraintRect"/>
     <rejection class="QCPPlottableLegendItem" field-name="mTextColor"/>
-    <rejection class="QCPLegendItem" function-name="representedRaw"/>
-    <rejection class="QCPPlottableLegendItem" function-name="representedRaw"/>
     <rejection class="QCPLayoutElement" function-name="elements"/>
     <rejection class="QCPLayout" function-name="elements"/>
     <rejection class="QCPLayout" function-name="elementsRaw"/>
@@ -860,8 +860,6 @@
     <rejection class="QCPPolarGrid" field-name="mRadialZeroLinePen"/>
     <rejection class="QCPPolarGrid" field-name="mSubGridType"/>
     <rejection class="QCPPolarGrid" field-name="mType"/>
-    <rejection class="QCPPlottableGroupLegendItem" function-name="representedRaw"/>
-    <rejection class="QCPIntervalsLegendItem" function-name="representedRaw"/>
     <rejection class="QCPIntervals" field-name="mCallerLayout"/>
     <rejection class="QCPIntervals" field-name="mCategoryColors"/>
     <rejection class="QCPIntervals" field-name="mCategoryNames"/>
@@ -3167,9 +3165,9 @@
             </inject-code>
         </add-function>
         <!-- Hexagonal bins of scattered points, coloured by count or by the mean of values. -->
-        <add-function signature="hexbin(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr, int@columns@ = 40, int@minimumCount@ = 1, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHexbin*">
+        <add-function signature="hexbin(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr, int@columns@ = 40, int@minimumCount@ = 1, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHexbin*">
             <inject-code class="target" position="beginning">
-                QCPHexbin* result = hexbinInPlace(*%CPPSELF, %1, %2, %3, %4, %5, %6, %7, %8);
+                QCPHexbin* result = hexbinInPlace(*%CPPSELF, %1, %2, %3, %4, %5, %6, %7, %8, %9);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = createdPartToPython(result, self);
@@ -3448,24 +3446,17 @@
         <!-- Streamlines: x, y grid axes and two flat x-major fields u and v; density and name as keywords. -->
         <add-function signature="streamlines(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, double@density@ = 1.0, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStreamlines*">
             <inject-code class="target" position="beginning">
-                auto uSource = neoqcpSource2D(%1, %2, %3);
-                if (!uSource)
+                const auto field = streamFieldOf(%1, %2, %3, %4);
+                if (!field)
                     return nullptr;
-                auto vSource = neoqcpSource2D(%1, %2, %4);
-                if (!vSource)
-                    return nullptr;
-                if (uSource-&gt;xSize() != vSource-&gt;xSize() || uSource-&gt;ySize() != vSource-&gt;ySize()) {
-                    PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
-                    return nullptr;
-                }
                 QCPStreamlinesOptions options;
                 options.density = %5;
                 options.name = %6;
                 options.keyAxis = axisHandle(%7);
                 options.valueAxis = axisHandle(%8);
                 QCPStreamlines* lines = %CPPSELF-&gt;streamlines(
-                    std::shared_ptr&lt;const QCPDataSource2D&gt;(uSource),
-                    std::shared_ptr&lt;const QCPDataSource2D&gt;(vSource), options).get();
+                    std::shared_ptr&lt;const QCPDataSource2D&gt;(field-&gt;first),
+                    std::shared_ptr&lt;const QCPDataSource2D&gt;(field-&gt;second), options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStreamlines_IDX]), lines, self);
             </inject-code>
         </add-function>
@@ -4025,29 +4016,11 @@
         <modify-function signature="dataSourceIdentity()const" remove="all"/>
         <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@)" return-type="void">
             <inject-code class="target" position="beginning">
-                auto uSource = neoqcpSource2D(%1, %2, %3);
-                if (!uSource)
+                const auto field = streamFieldOf(%1, %2, %3, %4);
+                if (!field)
                     return nullptr;
-                auto vSource = neoqcpSource2D(%1, %2, %4);
-                if (!vSource)
-                    return nullptr;
-                if (uSource-&gt;xSize() != vSource-&gt;xSize() || uSource-&gt;ySize() != vSource-&gt;ySize()) {
-                    PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
-                    return nullptr;
-                }
-                if (uSource-&gt;xSize() &lt; 2 || uSource-&gt;ySize() &lt; 2) {
-                    PyErr_SetString(PyExc_ValueError, "streamlines need at least two rows and two columns");
-                    return nullptr;
-                }
-                %CPPSELF-&gt;setDataSource(std::shared_ptr&lt;const QCPDataSource2D&gt;(uSource),
-                                       std::shared_ptr&lt;const QCPDataSource2D&gt;(vSource));
+                %CPPSELF-&gt;setDataSource(field-&gt;first, field-&gt;second);
             </inject-code>
-        </add-function>
-        <add-function signature="setDensity(double@density@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF-&gt;setDensity(%1);</inject-code>
-        </add-function>
-        <add-function signature="lineCount()const" return-type="int">
-            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;lineCount());</inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPVectorField" parent-management="yes">
@@ -4798,7 +4771,7 @@
             </inject-code>
         </add-function>
         <!-- Polar bars: one array per row member, width in angular axis units and a radial base. -->
-        <add-function signature="bar(PyObject@angles@, PyObject@radii@, double@width@ = 0.3, double@base@ = 0.0, QString@name@ = QString())" return-type="QCPPolarBars*">
+        <add-function signature="bar(PyObject@angles@, PyObject@radii@, double@width@ = 0.3, double@base@ = 0.0, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString())" return-type="QCPPolarBars*">
             <inject-code class="target" position="beginning">
                 const auto angles = doublesOf(%1, "angles");
                 const auto radii = doublesOf(%2, "radii");
@@ -4807,7 +4780,9 @@
                 QCPPolarBarOptions options;
                 options.width = %3;
                 options.base = %4;
-                options.name = %5;
+                if (!brushArgument(%5, options.brush) || !penArgument(%6, options.pen))
+                    return nullptr;
+                options.name = %7;
                 QCPPolarBars* bars = %CPPSELF->bar(*angles, *radii, options).get();
                 %PYARG_0 = createdPartToPython(bars, self);
             </inject-code>
@@ -5355,6 +5330,7 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
         <modify-function signature="item(int)const" remove="all"/>
         <add-function signature="item(int@index@)const" return-type="QCPLegendItem*">

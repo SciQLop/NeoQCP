@@ -240,6 +240,29 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
     return normalisedSource(xs, ys, *grid, ys.size());
 }
 
+// The two grids of a stream field, u and v on the same nodes. Nullopt with the error set.
+inline std::optional<std::pair<std::shared_ptr<QCPDataSource2D>, std::shared_ptr<QCPDataSource2D>>>
+streamFieldOf(PyObject* x, PyObject* y, PyObject* u, PyObject* v)
+{
+    auto us = neoqcpSource2D(x, y, u);
+    if (!us && PyErr_Occurred())
+        return std::nullopt;
+    auto vs = neoqcpSource2D(x, y, v);
+    if (!vs && PyErr_Occurred())
+        return std::nullopt;
+    if (!us && !vs) // all empty: clears the field
+        return std::pair { us, vs };
+    if (!us || !vs || us->xSize() != vs->xSize() || us->ySize() != vs->ySize()) {
+        PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
+        return std::nullopt;
+    }
+    if (us->xSize() < 2 || us->ySize() < 2) {
+        PyErr_SetString(PyExc_ValueError, "streamlines need at least two rows and two columns");
+        return std::nullopt;
+    }
+    return std::pair { us, vs };
+}
+
 // Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.
 inline bool setGridInPlace(QCPColorMap& map, PyObject* x, PyObject* y, PyObject* z)
 {
@@ -289,6 +312,7 @@ inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y,
         return nullptr;
     map->setDataSource(std::move(source));
     styleColorMap(*map, options);
+    qcp::detail::applyContours(*map, options.contours);
     return map.get();
 }
 
@@ -392,8 +416,8 @@ inline bool feedHexbin(const QCPHexbinFeed& feed, PyObject* x, PyObject* y, PyOb
 }
 
 inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* third,
-                                int columns, int minimumCount, const QString& name,
-                                QCPAxis* keyAxis, QCPAxis* valueAxis)
+                                int columns, int minimumCount, PyObject* gradient,
+                                const QString& name, QCPAxis* keyAxis, QCPAxis* valueAxis)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
     if (columns <= 0) {
@@ -404,6 +428,9 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
         PyErr_SetString(PyExc_ValueError, "minimumCount must not be negative");
         return nullptr;
     }
+    QCPColorGradient colors;
+    if (isGiven(gradient) && !gradientArgument(gradient, colors))
+        return nullptr;
     auto source = hexbinSource(x, y, third);
     if (!source && PyErr_Occurred())
         return nullptr;
@@ -416,6 +443,8 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
         return nullptr;
     plot->setColumns(columns);
     plot->setMinimumCount(minimumCount);
+    if (isGiven(gradient))
+        plot->setGradient(colors);
     if (!name.isEmpty())
         plot->setName(name);
     plot->setDataSource(std::move(source));
@@ -510,13 +539,11 @@ inline bool contourStylesFromPython(PyObject* object, QVector<QCPContourStyle>& 
     };
     if (PyDict_Check(object))
         return readOne(object);
-    Shiboken::AutoDecRef sequence(PySequence_Fast(object, "contour styles must be a list of dicts"));
-    if (sequence.isNull())
+    const auto styles = itemsOf(object, "contour styles must be a list of dicts");
+    if (styles.isNull())
         return false;
-    const Py_ssize_t count = PySequence_Fast_GET_SIZE(sequence.object());
-    PyObject** items = PySequence_Fast_ITEMS(sequence.object());
-    for (Py_ssize_t i = 0; i < count; ++i)
-        if (!readOne(items[i]))
+    for (Py_ssize_t i = 0; i < PyTuple_Size(styles.object()); ++i)
+        if (!readOne(PyTuple_GetItem(styles.object(), i)))
             return false;
     return true;
 }
@@ -571,7 +598,7 @@ inline PyObject* contourStylesToPython(const QVector<QCPContourStyle>& styles)
             return nullptr;
         }
         Py_DECREF(label);
-        PyList_SET_ITEM(list, i, item);
+        PyList_SetItem(list, i, item);
     }
     return list;
 }

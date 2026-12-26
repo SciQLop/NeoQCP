@@ -59,3 +59,10 @@ def test_streamlines_descending_grid_is_accepted(rect):
     px, py = np.meshgrid(xd, yd, indexing="ij")
     lines = rect.streamlines(xd, yd, -py.ravel(), px.ravel())
     assert lines.lineCount() > 0
+
+
+def test_empty_arrays_clear_the_streamlines(rect):
+    lines = rect.streamlines(*vortex(8))
+    assert lines.lineCount() > 0
+    lines.setData([], [], [], [])
+    assert lines.lineCount() == 0

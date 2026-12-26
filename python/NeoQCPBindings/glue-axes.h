@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include "glue-arguments.h"
 
 // Holds a Python object while a C++ value holds the holder. The last copy to go takes the GIL and drops the
 // reference. Once the interpreter is gone there is nothing left to drop, so the reference is leaked instead.
@@ -38,7 +39,7 @@ inline PyObject* stringsToPython(const QStringList& strings)
             Py_DECREF(list);
             return nullptr;
         }
-        PyList_SET_ITEM(list, i, item);
+        PyList_SetItem(list, i, item);
     }
     return list;
 }

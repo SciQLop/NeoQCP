@@ -87,8 +87,8 @@ class QCP_LIB_DECL QCPColorScaleHost
 public:
     explicit QCPColorScaleHost(QCPArea& owner);
 
-    void setAllowed(bool allowed) { mAllowed = allowed; }
-    [[nodiscard]] bool allowed() const { return mAllowed; }
+    //! Whether the area places a scale: it named the layer the scale goes on.
+    [[nodiscard]] bool allowed() const { return bool(mLayerProvider); }
     void setLayerProvider(std::function<QCPLayer*()> provider)
     {
         mLayerProvider = std::move(provider);
@@ -112,7 +112,6 @@ private:
     QCPArea* mOwner = nullptr;
     QPointer<QCPColorScale> mScale;
     QCP::PixelLength mGap { 8.0 };
-    bool mAllowed = true;
     std::function<QCPLayer*()> mLayerProvider;
 };
 

@@ -48,6 +48,27 @@
 #include "construct.h"
 #include "layoutelement-axisrect.h"
 
+namespace qcp::detail
+{
+//! Draws the contours \a options ask for on \a map; none without levels.
+inline void applyContours(QCPColorMap& map, const QCPContourOptions& options)
+{
+    if (!options.levels.active())
+        return;
+    if (!options.levels.explicitLevels.isEmpty())
+        map.setContourLevels(options.levels.explicitLevels);
+    else
+        map.setAutoContourLevels(options.levels.autoCount);
+    if (options.pen)
+        map.setContourPen(*options.pen);
+    if (!options.styles.isEmpty())
+        map.setContourStyles(options.styles);
+    map.setContourLabelFormat(options.labelFormat);
+    if (options.labels)
+        map.setContourLabelEnabled(true);
+}
+} // namespace qcp::detail
+
 /*!
   How QCPAxisRect::candlestick() styles the candles it makes: their chart style, their width in key
   units, and the name. Unset width keeps the candles' own.
@@ -516,20 +537,7 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         map->setDataRange(*options.dataRange);
     else
         map->rescaleDataRange(true);
-    if (options.contours.levels.active())
-    {
-        if (!options.contours.levels.explicitLevels.isEmpty())
-            map->setContourLevels(options.contours.levels.explicitLevels);
-        else
-            map->setAutoContourLevels(options.contours.levels.autoCount);
-        if (options.contours.pen)
-            map->setContourPen(*options.contours.pen);
-        if (!options.contours.styles.isEmpty())
-            map->setContourStyles(options.contours.styles);
-        map->setContourLabelFormat(options.contours.labelFormat);
-        if (options.contours.labels)
-            map->setContourLabelEnabled(true);
-    }
+    qcp::detail::applyContours(*map, options.contours);
     return map;
 }
 

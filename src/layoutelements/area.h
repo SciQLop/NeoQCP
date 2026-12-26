@@ -84,7 +84,8 @@ public:
 
     [[nodiscard]] QCPHandle<QCPLayoutInset> insetLayout() const { return QCPHandle<QCPLayoutInset>(mInsetLayout); }
 
-    //! The colour scale this area owns and places in its margin, created on first call.
+    //! The colour scale this area owns and places in its margin, created on first call. Empty for an
+    //! area that places none: only axis rects and polar areas do.
     [[nodiscard]] QCPColorScaleOps<QCPColorScale> ownedColorScale();
 
     //! The shared owner of the area's colour scale: creation, room, placement and users.

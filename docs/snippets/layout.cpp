@@ -41,14 +41,14 @@ DOC_CODE(layout_grid_spans)
     layout->clear();
     layout->setColumnSpacing(6_px);
     layout->setRowSpacing(6_px);
-    layout->setColumnWidth(0, 220_px);
-    layout->setRowHeight(1, 90_px);
     auto wide = customPlot->add<QCPAxisRect>(
         QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 });
     auto tall = customPlot->add<QCPAxisRect>(
         QCPGridCell { .row = 0, .column = 2, .rowSpan = 2 });
     auto bottom = customPlot->add<QCPAxisRect>(
         QCPGridCell { .row = 1, .column = 0, .columnSpan = 2 });
+    layout->setColumnWidth(0, 220_px);
+    layout->setRowHeight(1, 90_px);
     wide->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 1, 3, 2, 4 });
     tall->line(std::vector<double> { 0, 1, 2 }, std::vector<double> { 4, 2, 3 });
     bottom->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 2, 1, 4, 3 });
