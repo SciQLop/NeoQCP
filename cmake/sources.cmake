@@ -143,7 +143,9 @@ set(NEOQCP_MOC_HEADERS
     src/retire.h
     src/core.h
     src/data-adapters.h
-    src/datacontainer.h
+    src/datasource/rows.h
+    src/datasource/held-rows.h
+    src/datasource/rows-feed.h
     src/global.h
     src/overlay.h
     src/item-creation-state.h

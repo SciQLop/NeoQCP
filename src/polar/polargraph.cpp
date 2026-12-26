@@ -248,6 +248,12 @@ QCPPolarGraph::QCPPolarGraph(QCP::Capabilities required)
     mBrush = Qt::NoBrush;
 }
 
+QCPPolarGraphFeed QCPPolarGraph::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
+}
+
 qcp::HandleFor<QCPPolarAxisAngular> QCPPolarGraph::angularAxis() const
 {
     return qcp::HandleFor<QCPPolarAxisAngular>(
@@ -287,36 +293,23 @@ void QCPPolarGraph::setScatterStyle(const QCPScatterStyle& style)
     qcpEmit(this, mParentPlot, &QCPPolarGraph::scatterStyleChanged, scatterStyle());
 }
 
-void QCPPolarGraph::setData(QSharedPointer<QCPGraphDataContainer> data)
-{
-    mDataContainer = data;
-    update();
-}
-
 void QCPPolarGraph::setData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    mDataContainer->clear();
-    addData(keys, values, alreadySorted);
+    setColumns(keys, { values }, alreadySorted);
 }
 
 void QCPPolarGraph::addData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    const int n = keys.size();
-    QVector<QCPGraphData> points(n);
-    for (int i = 0; i < n; ++i)
-        points[i] = QCPGraphData(keys[i], values[i]);
-    mDataContainer->add(points, alreadySorted);
-    update();
+    addColumns(keys, { values }, alreadySorted);
 }
 
 void QCPPolarGraph::addData(double key, double value)
 {
-    mDataContainer->add(QCPGraphData(key, value));
-    update();
+    addRow(QCPGraphData(key, value));
 }
 
 void QCPPolarGraph::coordsToPixels(double key, double value, double& x, double& y) const
@@ -433,7 +426,7 @@ quint64 QCPPolarGraph::dependencyRevision() const
 
     // The recording is clamped against the radial frame, and its window is the angular range of a
     // non-periodic graph: everything else it reads, through the frame, is the frame's business.
-    quint64 revision = qHashMulti(mDataContainer ? mDataContainer->revision() : quint64(0),
+    quint64 revision = qHashMulti(QCPPlottable1D<QCPGraphData>::dependencyRevision(),
                                   radial->range().lower, radial->range().upper,
                                   radial->scale(), radial->rangeReversed(),
                                   angular->range().size());
@@ -442,16 +435,15 @@ quint64 QCPPolarGraph::dependencyRevision() const
     return revision;
 }
 
-std::pair<QCPGraphDataContainer::const_iterator, QCPGraphDataContainer::const_iterator>
-QCPPolarGraph::window() const
+std::pair<QCPPolarGraph::Rows::const_iterator, QCPPolarGraph::Rows::const_iterator>
+QCPPolarGraph::window(const Rows& rows) const
 {
     if (mPeriodic)
-        return { mDataContainer->constBegin(), mDataContainer->constEnd() };
+        return { rows.begin(), rows.end() };
     const QCPPolarAxisAngular* angular = angularAxis();
     if (!angular)
-        return { mDataContainer->constEnd(), mDataContainer->constEnd() };
-    return { mDataContainer->findBegin(angular->range().lower),
-             mDataContainer->findEnd(angular->range().upper) };
+        return { rows.end(), rows.end() };
+    return { rows.findBegin(angular->range().lower), rows.findEnd(angular->range().upper) };
 }
 
 /*! \internal
@@ -477,20 +469,22 @@ double QCPPolarGraph::selectTest(const QPointF& pos, bool onlySelectable, QVaria
     {
         int nearest = -1;
         double nearestDistance = 0;
-        const auto [begin, end] = window();
+        const Rows rows = currentRows();
+        const auto [begin, end] = window(rows);
         for (auto it = begin; it != end; ++it)
         {
-            const double fraction = frame.polarFraction(it->value);
+            const QCPGraphData data = *it;
+            const double fraction = frame.polarFraction(data.value);
             if (!std::isfinite(fraction) || fraction < 0.0 || fraction > 1.0)
                 continue;
-            const QCP::Pixels pixel = frame.map(QCP::Data { it->key, it->value });
+            const QCP::Pixels pixel = frame.map(QCP::Data { data.key, data.value });
             if (!std::isfinite(pixel.x) || !std::isfinite(pixel.y))
                 continue;
             const double pointDistance
                 = std::hypot(pixel.x - pos.x(), pixel.y - pos.y());
             if (nearest < 0 || pointDistance < nearestDistance)
             {
-                nearest = static_cast<int>(it - mDataContainer->constBegin());
+                nearest = static_cast<int>(it.index());
                 nearestDistance = pointDistance;
             }
         }
@@ -564,30 +558,30 @@ double QCPPolarGraph::visibleDistance(const QPointF& pos, const QCPTransform& fr
 QCPDataSelection QCPPolarGraph::selectTestRect(const QRectF& rect, bool onlySelectable) const
 {
     QCPDataSelection result;
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty() || !system())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows() || !system())
         return result;
 
     const QCPTransform frame = system()->transform();
-    const auto [begin, end] = window();
-    const auto indexOf = [this](QCPGraphDataContainer::const_iterator it)
-    { return static_cast<int>(it - mDataContainer->constBegin()); };
+    const Rows rows = currentRows();
+    const auto [begin, end] = window(rows);
     int segmentBegin = -1;
     for (auto it = begin; it != end; ++it)
     {
-        const QCP::Pixels pixel = frame.map(QCP::Data { it->key, it->value });
-        const double fraction = frame.polarFraction(it->value);
+        const QCPGraphData data = *it;
+        const QCP::Pixels pixel = frame.map(QCP::Data { data.key, data.value });
+        const double fraction = frame.polarFraction(data.value);
         const bool inside = std::isfinite(pixel.x) && std::isfinite(pixel.y) && fraction >= 0.0
             && fraction <= 1.0 && rect.contains(QPointF(pixel.x, pixel.y));
         if (inside && segmentBegin < 0)
-            segmentBegin = indexOf(it);
+            segmentBegin = static_cast<int>(it.index());
         else if (!inside && segmentBegin >= 0)
         {
-            result.addDataRange(QCPDataRange(segmentBegin, indexOf(it)), false);
+            result.addDataRange(QCPDataRange(segmentBegin, static_cast<int>(it.index())), false);
             segmentBegin = -1;
         }
     }
     if (segmentBegin >= 0)
-        result.addDataRange(QCPDataRange(segmentBegin, indexOf(end)), false);
+        result.addDataRange(QCPDataRange(segmentBegin, static_cast<int>(end.index())), false);
     return result;
 }
 
@@ -610,13 +604,13 @@ void QCPPolarGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 */
 QCPRange QCPPolarGraph::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
-    return mDataContainer->keyRange(foundRange, inSignDomain);
+    return currentRows().keyRange(foundRange, inSignDomain);
 }
 
 QCPRange QCPPolarGraph::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
                                       const QCPRange& inKeyRange) const
 {
-    return mDataContainer->valueRange(foundRange, inSignDomain, inKeyRange);
+    return currentRows().valueRange(foundRange, inSignDomain, inKeyRange);
 }
 
 /*! \internal
@@ -652,7 +646,7 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
     QCPPolarArea* area = qobject_cast<QCPPolarArea*>(this->area());
     QCPPolarAxisAngular* angular = angularAxis();
     QCPPolarAxisRadial* radial = radialAxis();
-    if (!area || !angular || !radial || mDataContainer->isEmpty())
+    if (!area || !angular || !radial || !hasRows())
         return;
 
     const double radius = area->radius();
@@ -682,12 +676,13 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
     std::vector<QPointF> markers;
     bool markersSelected = false;
 
-    const auto [begin, end] = window();
+    const Rows rows = currentRows();
+    const auto [begin, end] = window(rows);
     QCPGraphData previous;
     bool previousSelected = false;
     for (auto it = begin; it != end; ++it)
     {
-        const QCPGraphData& data = *it;
+        const QCPGraphData data = *it;
         if (!isDrawn(frame, data))
         {
             flushLine(context, run, style);
@@ -696,7 +691,7 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
         }
         // Only a decorated selection varies the runs: the selection is not asked at all otherwise,
         // which keeps a plain graph's re-record as cheap as it was.
-        const int index = static_cast<int>(it - mDataContainer->constBegin());
+        const int index = static_cast<int>(it.index());
         const bool selected
             = hasSelection && mSelection.contains(QCPDataSelection(QCPDataRange(index, index + 1)));
         const bool isBeyond = drawnFraction(frame, data.value) > 1.0;

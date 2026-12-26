@@ -120,19 +120,40 @@ on ({doc}`limits` has the figures).
 values of different lengths raise `ValueError`. A number too large for a double raises `OverflowError` when it is the
 one key or the one value of a row, and `TypeError` when it is inside a list.
 
+### Rows of the other plottables
+
+Bars, curves, candles, boxes and polar graphs take one array or list per number of a row. They copy it. The rows are
+sorted by key unless you pass `alreadySorted=True`.
+
+```python
+bars.setData([1, 2, 3], [4.0, 2.0, 5.0])
+bars.addData(4, 1.5)                    # one row
+bars.addData([5, 6], [2.0, 3.0])        # a block
+bars.removeDataBefore(2)
+print([(row.key, row.value) for row in bars.rows()], bars.at(0).value)
+```
+
+`setData` and `addData` also take a list of row objects, such as `NeoQCP.QCPFinancialData(key, open, high, low, close)`.
+`rows()` returns such a list, and `at(i)` one row. These are copies: to change a row, set the data again.
+`boxes.addData(...)` takes the outliers of one box as its last argument.
+
+Rows of `QCPErrorBars` and `QCPHistogram` have no key. Both drop their oldest rows with `removeFirst(count)`.
+A histogram takes a 1-D array, or a 2-D one with one column per component, and counts it on a worker.
+`dataCommitted` tells you when the bars are there. Then `histogram.histogram()` has their `edges()` and `heights()`.
+
 ## Data from a worker thread
 
 Only the GUI thread may touch a plot. Call `graph.feed()` on the GUI thread, and give the feed to your worker.
 The worker calls `setData`, `addData`, `removeDataBefore`, `removeDataAfter` or `removeData` on it.
-`histogram.feed()` works the same way for `QCPHistogram2D`, and `cmap.feed()` for `QCPColorMap`, both with `setData`.
+Every other plottable has a `feed()` too, with the data calls the plottable itself has: `bars.feed().addData(key, value)`.
 {doc}`graphs` explains what a feed call does.
 
 What happens to your data differs from C++:
 
-- `addData` copies its data before it returns.
-- `setData` reads a numpy array in place when it can, as described in [Numpy data](#numpy-data), and copies it
-  otherwise.
-- The feed's `addData`, `removeDataBefore`, `removeDataAfter` and `removeData` work after such a `setData` too. For a
+- `addData` copies its data before it returns. So does `setData`, except on the feed of a graph, a colour map or a 2-D
+  histogram: that one reads a numpy array in place when it can, as described in [Numpy data](#numpy-data), and copies
+  it otherwise.
+- A graph's feed still has `addData`, `removeDataBefore`, `removeDataAfter` and `removeData` after such a `setData`. For a
   call through a feed, a worker copies the rows into the graph's own storage, and the call applies when the copy is
   there. A direct call on the graph copies them itself (see [Appending](#appending)).
 
@@ -336,8 +357,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
   `setData` and `addData`, `QCPColorMap.setData` and `rect.colorMap()`. A colour map's
   `data().setCell` is not guarded.
-  To send data from a thread to a graph, a 2-D histogram or a colour map, use its `feed()`. Other plottables
-  have no feed. For everything else, use a Qt signal to hand the work to the GUI thread.
+  To send data from a thread to a plottable, use its `feed()`. For everything else, use a Qt signal to hand the work to
+  the GUI thread.
   Every other NeoQCP call must come from the GUI thread too, as with any Qt widget; nothing checks it.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.

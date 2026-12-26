@@ -126,7 +126,7 @@ A `QCPDataRange` holds a `begin` and an `end` index. Like an iterator range, `en
 A `QCPDataSelection` holds several ranges, kept sorted and merged.
 Selections can be added and subtracted with `+` and `-`, and give their total size with `dataPointCount()`.
 
-For one-dimensional plottables such as `QCPGraph`, `QCPCurve` or `QCPBars`, an index is a position in the data container.
+For one-dimensional plottables such as `QCPGraph`, `QCPCurve` or `QCPBars`, an index is the position of a row, in key order.
 Here the mean of the selected values is drawn as a dashed line:
 
 ```{literalinclude} snippets/interactions.cpp
@@ -139,7 +139,7 @@ Here the mean of the selected values is drawn as a dashed line:
 ![Two selected ranges and their mean](images/interactions-selection-mean.png)
 
 A selection is just indices. It does not follow the plottable if you change the data.
-`QCPDataSelection::intersection()` with the container's `dataRange()` trims a stale selection to the current data.
+`QCPDataSelection::intersection()` with `QCPDataRange(0, plottable->dataCount())` trims a stale selection to the current data.
 
 ### Changing the selected look
 

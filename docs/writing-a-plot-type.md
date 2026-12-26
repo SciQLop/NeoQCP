@@ -17,8 +17,9 @@ with a label. It is a complete plot type in 71 lines that only uses public heade
 
 - `RangeBand` derives from `QCPPlottable`, so it is built without a plot
   (`plot.add<RangeBand>()` places it), appears in the legend and can be selected.
-- A drawn item derives from `QCPItem` instead, and a plottable with a data container from
-  `QCPPlottable1D<MyData>`. The base keeps its data and its ranges, owns the `QCPDrawnCore` that
+- A drawn item derives from `QCPItem` instead, and a plottable whose data is rows from
+  `QCPPlottable1D<MyRow>`. The base brings the data calls, `rows()` to draw from, the row selection and a
+  `feed()` for worker threads. Every base keeps its data and its ranges, owns the `QCPDrawnCore` that
   records and replays, and its `draw(QCPPainter*)` is final: the recording is the only way it draws
   (one exception: the value range ignores its key window, see
   [Ranges](#ranges-hit-tests-and-the-legend-icon)).

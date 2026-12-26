@@ -96,6 +96,11 @@ private slots:
     void fillHasNoBorderWhateverPenThePainterHad();
     void anAlmostTransparentFillStillPaints();
     void anAlmostTransparentFillIsRecorded();
+    void dataCallsAreCounted();
+    void eachDataCallIsAnnouncedOnceItsBarsAreThere();
+    void aRunningJobDoesNotSeeRowsAddedLater();
+    void viewedValuesCannotBeEdited();
+    void aHistogramShownAlreadyBinnedStartsAnew();
 
 private:
     [[nodiscard]] bool repaintFollows(QCPHistogram* h, const std::function<void()>& change);

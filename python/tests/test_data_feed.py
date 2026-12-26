@@ -257,7 +257,7 @@ FIRST_EDITS = pytest.mark.parametrize("edit", [
 
 @FIRST_EDITS
 def test_the_first_append_copies_nothing_on_the_plots_thread(qapp, plot, edit):
-    rows = 3_000_000
+    rows = 8_000_000                                        # the copy must dwarf the noise of a fast machine
 
     def longest_pass():
         graph = viewed_line(qapp, plot, rows)

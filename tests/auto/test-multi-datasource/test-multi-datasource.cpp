@@ -1162,7 +1162,7 @@ void TestMultiDataSource::gapsFollowEveryEdit()
 
 void TestMultiDataSource::equalKeysKeepTheirOrder()
 {
-    // A block goes behind the rows of its key, a single row before them.
+    // Rows of one key stay in the order they came, one by one or as a block.
     Growable source(std::vector<double> { 0.0, 1.0, 1.0, 2.0 }, std::vector<std::vector<double>> { { 0.0, 1.0, 2.0, 3.0 } });
     QVERIFY(source.append({ 1, 1.5 }, { { 10, 11 } }));
     const double value[] = { 20 };
@@ -1170,7 +1170,7 @@ void TestMultiDataSource::equalKeysKeepTheirOrder()
     QVERIFY(source.append({ -1, 0 }, { { 30, 31 } })); // wholly before the first row
     const auto* values = static_cast<const double*>(source.rawColumn(0).data);
     QCOMPARE(std::vector<double>(values, values + source.size()),
-             (std::vector<double> { 30, 31, 0, 20, 1, 2, 10, 11, 3 }));
+             (std::vector<double> { 30, 0, 31, 1, 2, 10, 20, 11, 3 }));
 }
 
 void TestMultiDataSource::blocksMergeLikeAPlainMerge_data()

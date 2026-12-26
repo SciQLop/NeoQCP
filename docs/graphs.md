@@ -183,8 +183,7 @@ begin to end, straight into the graph's own storage: `std::vector`, `QVector`, `
 Those calls are the plottables' data constructors (`add<QCPGraph>(keys, values)`,
 `add<QCPBars>(keys, values)`, ...), `QCPAxisRect::line(keys, values)` (or `line(keys, columns)`, one component per column) and
 `QCPGraph::setData(keys, values)`.
-So does the `setData()` of bars, curve, financial, statistical box and error bars.
-Their `addData()` keeps its `QVector` parameters.
+So do the `setData()` and the `addData()` of bars, curve, financial, statistical box, polar graph and error bars.
 Every one of these calls refuses data of unequal lengths: it reports one misuse and changes nothing.
 
 ```{literalinclude} snippets/graphs.cpp
@@ -545,6 +544,7 @@ The graph does not move its axes by itself: the program fits the key axis each t
 
 `QCPHistogram2D::feed()` and `QCPColorMap::feed()` work the same way, with `setData()`, `viewData()` and `setDataSource()`.
 `QCPGraphFeed` has `setDataSource()` too.
+The other plottables have a `feed()` with their own data calls: see {doc}`plottables`.
 
 A feed is the only part of a plot you may use from another thread.
 Make every other call from the GUI thread. Most of them do not check it.

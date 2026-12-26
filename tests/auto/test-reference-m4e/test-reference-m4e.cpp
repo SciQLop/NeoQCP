@@ -746,7 +746,7 @@ public:
     {
         for (int i = 0; i < dataCount(); ++i)
         {
-            const QCPGraphData& point = at(i);
+            const QCPGraphData point = at(i);
             const QCP::Data tip { point.key, point.value };
             const bool picked = selection().contains(i);
             const QPen stem(pen().color(), picked ? 3.5 : 1.5);
@@ -794,7 +794,7 @@ QImage lollipopScene()
     QCP_CHECK(QTest::qWaitForWindowExposed(&plot),
               "the window never came up");
     plot.replot();
-    const QCPGraphData& fifth = lollipops->at(4);
+    const QCPGraphData fifth = lollipops->at(4);
     const QPoint click(qRound(plot.xAxis->coordToPixel(fifth.key)),
                        qRound(plot.yAxis->coordToPixel(fifth.value)));
     QTest::mouseClick(&plot, Qt::LeftButton, Qt::NoModifier, click);

@@ -8237,12 +8237,15 @@ void TestMultiGraph::aFillBrushWithoutAFillDoesNotDirty()
     QCOMPARE(mg->mCore.generation(), generation);
 }
 
-// M13: 2.x's remove(from, to) removed nothing when from >= to.
-void TestMultiGraph::removeDataWithAnEmptyIntervalRemovesNothing()
+// Both bounds are included, so an interval of one key holds that key.
+void TestMultiGraph::removeDataBetweenEqualKeysRemovesThatKey()
 {
     auto* mg = rampGraph(mPlot, 6);
     mg->removeData(2.0, 2.0);
-    QCOMPARE(mg->dataCount(), 6);
+    QCOMPARE(mg->dataCount(), 5);
+    QCOMPARE(mg->dataSource().keyAt(2), 3.0);
+    mg->removeData(2.0, 2.0); // gone already
+    QCOMPARE(mg->dataCount(), 5);
 }
 
 void TestMultiGraph::componentSetterOutOfRangeReportsOnce()

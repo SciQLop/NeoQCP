@@ -13,7 +13,7 @@ private slots:
 
   void setDataTwiceRedrawsTheNewBars();
   void addDataShowsTheNewBar();
-  void containerEditRedraws();
+  void addedRowRedraws();
 
   void groupedBarsFollowAPan();
   void stackedBarsFollowAPan();

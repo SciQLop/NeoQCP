@@ -2,7 +2,7 @@
 #include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-histogram2d.h"
-#include "feed-channel.h"
+#include "rows-feed.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -19,18 +19,6 @@
 
 namespace qcp::detail
 {
-//! The one way every feed method queues its call. \a where is the feed method the user called: it
-//! names the misuse of a call the plottable refuses, reported on the plot's thread.
-template <class Plottable, class Feed>
-void post(const Feed& feed, std::function<void(Plottable&)> call, std::source_location where)
-{
-    postToPlottable(
-        feed,
-        [call = std::move(call)](QCPPlottable& plottable)
-        { call(static_cast<Plottable&>(plottable)); },
-        where);
-}
-
 //! Queues an append of \a rows, which waits while a big graph has no room for them (see waitForRoom()).
 //! \a append runs once, when the wait is over: it may move its rows away.
 template <class Append>
@@ -45,84 +33,7 @@ void postAppend(const QCPGraphFeed& feed, qsizetype rows, Append append, std::so
         },
         where);
 }
-
-//! A QVector copy shares the buffer of the original, or borrows a raw one, and the caller may go on
-//! writing there: \a numbers gets a buffer of its own, on the calling thread.
-template <class T>
-[[nodiscard]] QVector<T> owned(QVector<T> numbers)
-{
-    numbers.detach();
-    return numbers;
-}
-
-//! \a range as a container a queued call can hold: moved or copied when it owns its numbers, read
-//! into a vector when it only views them.
-template <IndexableNumericRange Range>
-[[nodiscard]] auto owned(Range&& range)
-{
-    using Container = std::remove_cvref_t<Range>;
-    if constexpr (OwnStorage<Container>)
-        return Container(std::forward<Range>(range));
-    else
-    {
-        std::vector<std::ranges::range_value_t<Container>> copy;
-        copy.reserve(static_cast<std::size_t>(std::ranges::distance(range)));
-        std::ranges::copy(range, std::back_inserter(copy));
-        return copy;
-    }
-}
-
-template <class T>
-[[nodiscard]] std::vector<QVector<T>> ownedColumns(std::vector<QVector<T>>&& columns)
-{
-    for (QVector<T>& column : columns)
-        column = owned(std::move(column));
-    return std::move(columns);
-}
-
-template <IndexableNumericRange Column>
-[[nodiscard]] auto ownedColumns(std::vector<Column>&& columns)
-{
-    if constexpr (OwnStorage<Column>)
-        return std::move(columns);
-    else
-    {
-        std::vector<decltype(owned(std::declval<Column&>()))> copies;
-        copies.reserve(columns.size());
-        for (Column& column : columns)
-            copies.push_back(owned(column));
-        return copies;
-    }
-}
 } // namespace qcp::detail
-
-/*!
-  What a worker thread holds to send data to a plottable: a small value, free to copy and to use from
-  any thread. The plottable's \c feed() makes one, on the plot's thread.
-
-  Each call is queued and runs on the plot's thread, in the order the calls were made. Once the
-  plottable is removed or deleted, \ref connected is false and further calls are dropped quietly.
-  A default-constructed feed names no plottable: calling it is a misuse.
-*/
-class QCP_LIB_DECL QCPDataFeed
-{
-public:
-    QCPDataFeed() = default;
-
-    //! Whether calls still reach the plottable. Another thread may remove it right after the answer.
-    [[nodiscard]] bool connected() const;
-
-protected:
-    QCPDataFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPPlottable* plottable);
-
-private:
-    friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
-                                             std::function<void(QCPPlottable&)> call,
-                                             const std::source_location& where);
-
-    std::shared_ptr<qcp::detail::FeedChannel> mChannel; // null: a plottable that was gone already
-    QCPPlottable* mPlottable = nullptr; // only a call the channel runs may dereference it
-};
 
 /*!
   The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each does what the

@@ -1,4 +1,5 @@
 #include "test-errorbar-geometry.h"
+#include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
 #include "plottables/graph-errorbars.h"
 #include "qcustomplot.h"
@@ -283,20 +284,105 @@ void TestErrorBarGeometry::everyStyleSetterReRecords()
               [&] { bars->setSelection(QCPDataSelection(QCPDataRange(0, 1))); });
 }
 
-void TestErrorBarGeometry::anInPlaceEditThroughDataIsDrawn()
+void TestErrorBarGeometry::everyDataCallIsAnnouncedAndDrawn()
 {
     RecordingErrorBars* bars = nullptr;
     auto plot = makeBarsPlot(&bars);
-    const int before = bars->recordings();
-    // The 2.x idiom: the container is mutable, and the caller edits a value in place.
-    (*bars->data())[1].errorPlus = 0.9;
-    plot->replot();
-    QVERIFY2(bars->recordings() == before + 1,
-             "an edit through data() did not remake the recording");
+    const std::vector<double> viewed { 0.1, 0.9, 0.1, 0.1 };
+    const auto draws = [&](const std::function<void()>& change)
+    {
+        const int before = bars->recordings();
+        QSignalSpy committed(bars, &QCPPlottable::dataCommitted);
+        change();
+        plot->replot();
+        return committed.count() == 1 && bars->recordings() == before + 1;
+    };
+    QVERIFY(draws([&] { bars->setData(viewed); }));
+    QVERIFY(draws([&] { bars->setData(viewed, viewed); }));
+    QVERIFY(draws([&] { bars->addData(0.1); }));
+    QVERIFY(draws([&] { bars->addData(QVector<double> { 0.1, 0.2 }); }));
+    QVERIFY(draws([&] { bars->removeFirst(1); }));
+    QVERIFY(draws([&] { bars->viewData(viewed, qcp::unowned); }));
     // The second bar now reaches 0.2 + 0.9, and its whisker is drawn there.
     const QImage image = imageOf(*plot);
     const QPointF end(plot->xAxis->coordToPixel(1.5), plot->yAxis->coordToPixel(1.1));
     QVERIFY2(redPixelsNear(image, end, 3) > 0, "the new error is not drawn");
+}
+
+void TestErrorBarGeometry::errorsReadBack()
+{
+    QCPErrorBars bars;
+    QCOMPARE(bars.at(3).errorPlus, 0.0);
+    bars.setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    bars.addData(7, 8);
+    bars.addData(QVector<double> { 9 });
+    QCOMPARE(bars.dataCount(), 5);
+    QCOMPARE(bars.at(1).errorMinus, 2.0);
+    QCOMPARE(bars.at(3).errorPlus, 8.0);
+    QCOMPARE(bars.at(-1).errorMinus, 1.0); // outside: the nearest one
+    QCOMPARE(bars.at(50).errorMinus, 9.0);
+    // A window that rolls: rows go at the front and come at the end, again and again.
+    for (int i = 0; i < 100; ++i)
+    {
+        bars.removeFirst(2);
+        bars.addData(QVector<double> { double(i), double(i) + 0.5 });
+        QCOMPARE(bars.dataCount(), 5);
+        QCOMPARE(bars.at(4).errorMinus, i + 0.5);
+    }
+    QCOMPARE(bars.at(0).errorMinus, 97.5);
+    bars.removeFirst(50);
+    QCOMPARE(bars.dataCount(), 0);
+    bars.addData(1);
+    QCOMPARE(bars.dataCount(), 1);
+}
+
+void TestErrorBarGeometry::viewedErrorsCannotBeEdited()
+{
+    const test_misuse::Scoped misuse;
+    std::vector<float> minus { 1, 2 }, plus { 3, 4 };
+    QCPErrorBars bars;
+    bars.viewData(minus, plus, qcp::unowned);
+    QCOMPARE(bars.at(1).errorPlus, 4.0);
+    bars.addData(1);
+    bars.removeFirst(1);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    bars.viewData(minus, std::span<const float>(plus).first(1), qcp::unowned);
+    bars.setData(QVector<double> { 1 }, QVector<double> { 1, 2 });
+    bars.setData(QVector<double> {}, QVector<double> { 1, 2 });
+    QCOMPARE(test_misuse::calls.size(), size_t(5));
+    QCOMPARE(bars.dataCount(), 2);
+    bars.setData(QVector<double> { 1 });
+    bars.removeFirst(-1);
+    QCOMPARE(test_misuse::calls.size(), size_t(6));
+    QCOMPARE(bars.dataCount(), 1);
+}
+
+void TestErrorBarGeometry::errorsAheadOfTheirPointsDoNotWidenTheFit()
+{
+    QCustomPlot plot;
+    auto graph = plot.axisRect()->add<QCPGraph>(QVector<double> { 10, 11 }, QVector<double> { 20, 21 });
+    auto bars = plot.axisRect()->add<QCPErrorBars>(QVector<double> { 1, 1, 1, 1 }).setDataPlottable(graph);
+    bool found = false;
+    const QCPPlottable& plottable = *bars.get();
+    QCOMPARE(plottable.getValueRange(found), QCPRange(19, 22));
+    QCOMPARE(plottable.getKeyRange(found), QCPRange(10, 11));
+}
+
+void TestErrorBarGeometry::aLongFirstBarIsHitWhenItsPointIsOutOfView()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.addLayer(QStringLiteral("unused"));
+    auto graph = plot.axisRect()->add<QCPGraph>(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 2, 3 });
+    auto bars = plot.axisRect()->add<QCPErrorBars>(QVector<double> { 50, 0.1, 0.1 }).setDataPlottable(graph);
+    bars->setErrorType(QCPErrorBars::etKeyError);
+    plot.xAxis->setRange(10, 20);
+    plot.yAxis->setRange(0, 4);
+    plot.replot();
+    QVariant details;
+    const QPointF onTheBar(plot.xAxis->coordToPixel(15), plot.yAxis->coordToPixel(1));
+    QVERIFY(qAbs(bars->selectTest(onTheBar, false, &details)) < 1);
+    QCOMPARE(details.value<QCPDataSelection>().dataRange(), QCPDataRange(0, 1));
 }
 
 void TestErrorBarGeometry::aReplotWithoutADataAccessDoesNotReRecord()
@@ -449,7 +535,7 @@ void TestErrorBarGeometry::aCurveRecordsEveryBar()
     QVector<QCPCurveData> points;
     for (int i = 0; i < n; ++i)
         points.append(QCPCurveData(i, -1.0 + 2.0 * i / (n - 1), 0.2));
-    curve->data()->set(points, true);
+    curve->setData(points, true);
     QVERIFY(!curve->sortKeyIsMainKey());
     auto* bars = plot.add<RecordingErrorBars>().get();
     bars->setDataPlottable(QCPHandle<QCPPlottable>(curve));

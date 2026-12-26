@@ -14,7 +14,11 @@ private slots:
     void barsFollowTheirPlottablesData();
     void attachDetachReattach();
     void everyStyleSetterReRecords();
-    void anInPlaceEditThroughDataIsDrawn();
+    void everyDataCallIsAnnouncedAndDrawn();
+    void errorsReadBack();
+    void viewedErrorsCannotBeEdited();
+    void errorsAheadOfTheirPointsDoNotWidenTheFit();
+    void aLongFirstBarIsHitWhenItsPointIsOutOfView();
     void aReplotWithoutADataAccessDoesNotReRecord();
     void swappingThePlottablesAxesReRecords();
     void aSameCountSetDataReRecords();

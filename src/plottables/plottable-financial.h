@@ -28,7 +28,6 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
-#include "../datacontainer.h"
 #include "../global.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable1d.h"
@@ -64,18 +63,6 @@ public:
 };
 
 Q_DECLARE_TYPEINFO(QCPFinancialData, Q_PRIMITIVE_TYPE);
-
-
-/*! \typedef QCPFinancialDataContainer
-
-  Container for storing \ref QCPFinancialData points. The data is stored sorted by \a key.
-
-  This template instantiation is the container in which QCPFinancial holds its data. For details
-  about the generic container, see the documentation of the class template \ref QCPDataContainer.
-
-  \see QCPFinancialData, QCPFinancial::setData
-*/
-using QCPFinancialDataContainer = QCPDataContainer<QCPFinancialData>;
 
 class QCP_LIB_DECL QCPFinancial : public QCPPlottable1D<QCPFinancialData>
 {
@@ -139,9 +126,11 @@ public:
     }
     virtual ~QCPFinancial() override;
 
-    // getters:
-    [[nodiscard]] QSharedPointer<QCPFinancialDataContainer> data() const { return mDataContainer; }
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPFinancial> feed();
 
+    // getters:
     [[nodiscard]] ChartStyle chartStyle() const { return mChartStyle; }
 
     [[nodiscard]] double width() const { return mWidth; }
@@ -159,7 +148,7 @@ public:
     [[nodiscard]] QPen penNegative() const { return mPenNegative; }
 
     // setters:
-    void setData(QSharedPointer<QCPFinancialDataContainer> data);
+    using QCPPlottable1D<QCPFinancialData>::setData;
     void setData(const QVector<double>& keys, const QVector<double>& open,
                  const QVector<double>& high, const QVector<double>& low,
                  const QVector<double>& close, bool alreadySorted = false);
@@ -185,9 +174,21 @@ public:
     void setPenNegative(const QPen& pen);
 
     // non-property methods:
+    using QCPPlottable1D<QCPFinancialData>::addData;
     void addData(const QVector<double>& keys, const QVector<double>& open,
                  const QVector<double>& high, const QVector<double>& low,
                  const QVector<double>& close, bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
+              QCPNumbersOnly C>
+    void addData(const K& keys, const O& open, const H& high, const L& low, const C& close,
+                 bool alreadySorted = false)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(open),
+                qcp::detail::toContainer<QVector<double>>(high),
+                qcp::detail::toContainer<QVector<double>>(low),
+                qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
+    }
     void addData(double key, double open, double high, double low, double close);
 
     // reimplemented virtual methods:
@@ -201,7 +202,7 @@ public:
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
     // static methods:
-    [[nodiscard]] static QCPFinancialDataContainer timeSeriesToOhlc(const QVector<double>& time,
+    [[nodiscard]] static QVector<QCPFinancialData> timeSeriesToOhlc(const QVector<double>& time,
                                                       const QVector<double>& value,
                                                       double timeBinSize, double timeBinOffset = 0);
 
@@ -235,21 +236,20 @@ protected:
     // non-virtual methods:
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, bool selected) const;
     [[nodiscard]] double getPixelWidth(double key, double keyPixel) const;
-    [[nodiscard]] double ohlcSelectTest(const QPointF& pos,
-                          const QCPFinancialDataContainer::const_iterator& begin,
-                          const QCPFinancialDataContainer::const_iterator& end,
-                          QCPFinancialDataContainer::const_iterator& closestDataPoint) const;
-    [[nodiscard]] double candlestickSelectTest(const QPointF& pos,
-                                 const QCPFinancialDataContainer::const_iterator& begin,
-                                 const QCPFinancialDataContainer::const_iterator& end,
-                                 QCPFinancialDataContainer::const_iterator& closestDataPoint) const;
-    void getVisibleDataBounds(QCPFinancialDataContainer::const_iterator& begin,
-                              QCPFinancialDataContainer::const_iterator& end) const;
-    [[nodiscard]] QRectF selectionHitBox(QCPFinancialDataContainer::const_iterator it) const;
+    //! Both test the rows \a visible, and set \a closest to the nearest one.
+    [[nodiscard]] double ohlcSelectTest(const QPointF& pos, const Rows& rows,
+                                        const QCPDataRange& visible, int& closest) const;
+    [[nodiscard]] double candlestickSelectTest(const QPointF& pos, const Rows& rows,
+                                               const QCPDataRange& visible, int& closest) const;
+    [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
+    [[nodiscard]] QRectF selectionHitBox(const QCPFinancialData& candle) const;
 
     friend class QCustomPlot;
     friend class QCPLegend;
 };
+
+//! Sends data to a \ref QCPFinancial from any thread.
+using QCPFinancialFeed = QCPRowsFeed<QCPFinancial>;
 
 // The fluent handle of a financial plottable; see QCPPlottableOps for the subclass contract.
 template <typename T, typename Self>
@@ -261,10 +261,6 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(QSharedPointer<QCPFinancialDataContainer> data)
-    {
-        return this->apply([&](T& p) { p.setData(std::move(data)); });
-    }
     Ret setData(const QVector<double>& keys, const QVector<double>& open, const QVector<double>& high,
             const QVector<double>& low, const QVector<double>& close, bool alreadySorted = false)
     {

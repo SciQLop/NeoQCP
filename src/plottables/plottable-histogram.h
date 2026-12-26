@@ -1,8 +1,11 @@
 #pragma once
 #include "../handle-fwd.h"
 #include "plottable.h"
+#include <data-adapters.h>
 #include <datasource/async-pipeline.h>
+#include <datasource/held-rows.h>
 #include <datasource/histogram-binner-1d.h>
+#include <datasource/rows-feed.h>
 #include <drawable.h>
 #include <QColor>
 #include <QPen>
@@ -40,6 +43,66 @@ public:
 
     QCPHistogram();
     ~QCPHistogram() override;
+
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPHistogram> feed();
+
+    // The values to count. A NaN is counted nowhere. The new bars come in the background; then
+    // histogramReady() and dataCommitted() are sent. Calls that come faster than the bars share one
+    // dataCommitted(): it says that the bars show all the values given so far.
+    //! One histogram per column; the columns have the same size.
+    void setData(std::vector<std::vector<double>> columns);
+    void setData(const QVector<double>& values);
+    template <QCPNumbersOnly V>
+    void setData(const V& values)
+    {
+        std::vector<std::vector<double>> column;
+        column.push_back(qcp::toDoubles(values));
+        setData(std::move(column));
+    }
+    template <QCPColumns C>
+    void setData(const C& columns)
+    {
+        setData(qcp::detail::toColumnsOfDoubles(columns));
+    }
+
+    //! More values, of a histogram that has its own: values given by setDataSource() or viewData() can be
+    //! replaced, not edited.
+    void addData(double value);
+    void addData(const QVector<double>& values);
+    //! More values for each column.
+    void addData(std::vector<QVector<double>> columns);
+    template <QCPNumbersOnly V>
+    void addData(const V& values)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(values));
+    }
+    template <QCPColumns C>
+    void addData(const C& columns)
+    {
+        std::vector<QVector<double>> copies;
+        for (const std::vector<double>& column : qcp::detail::toColumnsOfDoubles(columns))
+            copies.emplace_back(column.begin(), column.end());
+        addData(std::move(copies));
+    }
+    //! Forgets the oldest \a count values of each column.
+    void removeFirst(qsizetype count);
+
+    //! Counts the caller's own array, or one array per column, without a copy. They must stay still until
+    //! the \a keeper is let go.
+    template <typename V>
+        requires qcp::detail::ViewableArray<V>
+    void viewData(V&& values, qcp::Keeper keeper)
+    {
+        viewData(std::vector { qcp::detail::viewOf(values) }, std::move(keeper));
+    }
+    template <typename V>
+    void viewData(std::vector<std::span<const V>> columns, qcp::Keeper keeper)
+    {
+        if (mRows.viewColumns(std::move(columns), std::move(keeper)))
+            countRows();
+    }
 
     void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
     //! Bars with the given edges; heights[c] has edges.size() - 1 entries for every column.
@@ -111,7 +174,11 @@ protected:
 private:
     void followKeyAxis();
     QMetaObject::Connection mKeyScaleLink;
-    std::shared_ptr<QCPMultiDataSource> mDataSource;
+    qcp::detail::CountedRows mRows;
+    //! What the binning reads: the rows as they were at the latest data call. Null without data.
+    std::shared_ptr<const QCPMultiDataSource> mDataSource;
+    uint64_t mDataGeneration = 0;
+    bool mDataAnnounced = true;
     std::shared_ptr<qcp::algo::Histogram1D> mResult;
     std::optional<QCPRange> mFixedRange, mAutoRange;
     int mBins = 64;
@@ -142,6 +209,8 @@ private:
     void storeResult(std::shared_ptr<qcp::algo::Histogram1D> result);
     void takeResult(std::shared_ptr<qcp::algo::Histogram1D> result);
     void clearResult();
+    void countRows();
+    void announceData();
     void rememberEdges();
     void requestReplot();
 
@@ -155,6 +224,9 @@ private:
     [[nodiscard]] static bool absentHeight(double height, bool log);
 };
 
+//! Sends data to a \ref QCPHistogram from any thread.
+using QCPHistogramFeed = QCPRowsFeed<QCPHistogram>;
+
 // The fluent handle of a QCPHistogram; see QCPPlottableOps for the subclass contract.
 template <typename T, typename Self>
 class QCPHistogramOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPHistogramOps<T>>>
@@ -165,6 +237,13 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
+    //! The values, or columns of values, as QCPHistogram::setData() takes them.
+    template <typename D>
+        requires QCPNumberRange<D> || QCPColumns<D>
+    Ret setData(const D& data)
+    {
+        return this->apply([&](T& o) { o.setData(data); });
+    }
     Ret setDataSource(std::shared_ptr<QCPMultiDataSource> source)
     {
         return this->apply([&](T& o) { o.setDataSource(std::move(source)); });

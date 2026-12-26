@@ -519,26 +519,23 @@ void TestAutoscale::aHistogram2DRefitsOnNewData()
     verifyRange(plot.xAxis->range(), 0.0, 40.0);
 }
 
-void TestAutoscale::aSwappedContainerRefits()
+void TestAutoscale::aSwappedSourceRefits()
 {
     QCustomPlot plot;
     prepare(plot);
     QCPCurve* curve = plot.axisRect()->add<QCPCurve>().get();
 
-    // Two containers filled the same number of times sit at the same revision: only their
-    // identity tells the fit that the data it read is gone.
     const auto filled = [](double to) {
-        auto container = QSharedPointer<QCPCurveDataContainer>::create();
-        container->add(QVector<QCPCurveData> { QCPCurveData(0, 0, 0), QCPCurveData(1, to / 2, to / 2),
-                                               QCPCurveData(2, to, to) });
-        return container;
+        return std::make_shared<QCPGrowableMultiDataSource>(
+            std::vector<double> { 0, 1, 2 },
+            std::vector<std::vector<double>> { { 0, to / 2, to }, { 0, to / 2, to } });
     };
 
-    curve->setData(filled(4.0));
+    curve->setDataSource(filled(4.0));
     plot.replot();
     verifyRange(plot.xAxis->range(), -0.2, 4.2);
 
-    curve->setData(filled(40.0));
+    curve->setDataSource(filled(40.0));
     plot.replot();
     verifyRange(plot.xAxis->range(), -2.0, 42.0);
 }

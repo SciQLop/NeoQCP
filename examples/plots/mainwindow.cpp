@@ -662,9 +662,9 @@ void MainWindow::setupParametricCurveDemo(QCustomPlot *customPlot)
     dataDeltoid[i] = QCPCurveData(i, 2*qCos(2*theta)+qCos(1*theta)+2*qSin(theta), 2*qSin(2*theta)-qSin(1*theta));
   }
   // pass the data to the curves; we know t (i in loop above) is ascending, so set alreadySorted=true (saves an extra internal sort):
-  fermatSpiral1->data()->set(dataSpiral1, true);
-  fermatSpiral2->data()->set(dataSpiral2, true);
-  deltoidRadial->data()->set(dataDeltoid, true);
+  fermatSpiral1->setData(dataSpiral1, true);
+  fermatSpiral2->setData(dataSpiral2, true);
+  deltoidRadial->setData(dataDeltoid, true);
   // color the curves:
   fermatSpiral1.setPen(QPen(Qt::blue)).setBrush(QBrush(QColor(0, 0, 255, 20)));
   fermatSpiral2.setPen(QPen(QColor(255, 120, 0))).setBrush(QBrush(QColor(255, 120, 0, 30)));
@@ -1188,7 +1188,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   auto candlesticks = ax->add<QCPFinancial>();
   candlesticks->setName("Candlestick");
   candlesticks->setChartStyle(QCPFinancial::csCandlestick);
-  candlesticks->data()->set(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
+  candlesticks->setData(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
   candlesticks->setWidth(binSize*0.9);
   candlesticks->setTwoColored(true);
   candlesticks->setBrushPositive(QColor(245, 245, 245));
@@ -1200,7 +1200,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   auto ohlc = ax->add<QCPFinancial>();
   ohlc->setName("OHLC");
   ohlc->setChartStyle(QCPFinancial::csOhlc);
-  ohlc->data()->set(QCPFinancial::timeSeriesToOhlc(time, value2, binSize/3.0, startTime)); // divide binSize by 3 just to make the ohlc bars a bit denser
+  ohlc->setData(QCPFinancial::timeSeriesToOhlc(time, value2, binSize/3.0, startTime)); // divide binSize by 3 just to make the ohlc bars a bit denser
   ohlc->setWidth(binSize*0.2);
   ohlc->setTwoColored(true);
   

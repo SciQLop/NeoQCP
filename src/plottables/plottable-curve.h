@@ -28,7 +28,6 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
-#include "../datacontainer.h"
 #include "../drawable.h"
 #include "../global.h"
 #include "plottable-line.h"
@@ -60,18 +59,6 @@ public:
 
 Q_DECLARE_TYPEINFO(QCPCurveData, Q_PRIMITIVE_TYPE);
 
-
-/*! \typedef QCPCurveDataContainer
-
-  Container for storing \ref QCPCurveData points. The data is stored sorted by \a t, so the \a
-  sortKey() (returning \a t) is different from \a mainKey() (returning \a key).
-
-  This template instantiation is the container in which QCPCurve holds its data. For details about
-  the generic container, see the documentation of the class template \ref QCPDataContainer.
-
-  \see QCPCurveData, QCPCurve::setData
-*/
-using QCPCurveDataContainer = QCPDataContainer<QCPCurveData>;
 
 /*!
   A parametric curve: its points are ordered by \a t, which is not necessarily the key axis, so the
@@ -117,13 +104,15 @@ public:
     }
     ~QCPCurve() override;
 
-    // getters:
-    [[nodiscard]] QSharedPointer<QCPCurveDataContainer> data() const { return mDataContainer; }
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPCurve> feed();
 
+    // getters:
     [[nodiscard]] QCPScatterStyle scatterStyle() const { return component(0).scatterStyle; }
 
     // setters:
-    void setData(QSharedPointer<QCPCurveDataContainer> data);
+    using QCPPlottable1D<QCPCurveData, QCPLine>::setData;
     void setData(const QVector<double>& t, const QVector<double>& keys,
                  const QVector<double>& values, bool alreadySorted = false);
     void setData(const QVector<double>& keys, const QVector<double>& values);
@@ -145,9 +134,23 @@ public:
     void setPen(const QPen& pen) override;
 
     // non-property methods:
+    using QCPPlottable1D<QCPCurveData, QCPLine>::addData;
     void addData(const QVector<double>& t, const QVector<double>& keys,
                  const QVector<double>& values, bool alreadySorted = false);
+    template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
+    void addData(const T& t, const K& keys, const V& values, bool alreadySorted = false)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(t),
+                qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
     void addData(const QVector<double>& keys, const QVector<double>& values);
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void addData(const K& keys, const V& values)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values));
+    }
     void addData(double t, double key, double value);
     void addData(double key, double value);
 
@@ -162,7 +165,7 @@ public:
 
 protected:
     // reimplemented virtual methods:
-    //! One value per data point, in container order: the curve has no key window to colour.
+    //! One value per data point, in the order of the rows: the curve has no key window to colour.
     [[nodiscard]] std::optional<qsizetype> colorValueCount() const override;
     //! A plain line or none: a step or an impulse needs vertices the curve does not have.
     [[nodiscard]] bool acceptsLineStyle(LineStyle style) const override;
@@ -177,18 +180,21 @@ protected:
                     bool coloured) const;
     void recordMarkers(QCPDrawContext& context, const QCPDataRange& range,
                        const QCPScatterStyle& style, bool coloured) const;
-    [[nodiscard]] double pointDistance(const QPointF& pixelPoint,
-                         QCPCurveDataContainer::const_iterator& closestData) const;
+    //! \a closest is set to the nearest data point.
+    [[nodiscard]] double pointDistance(const QPointF& pixelPoint, qsizetype& closest) const;
     //! The graph's rule: data of another size clears the colour values and leaves the rect's scale.
-    void dropColoursOfAnotherSize();
+    void rowsChanged() override;
 
     friend class QCustomPlot;
     friend class QCPLegend;
 
 private:
-    //! Read at every layout pass: data() edits the container behind every setter's back.
     [[nodiscard]] bool showsColorScale() const override;
+    [[nodiscard]] double nextT() const;
 };
+
+//! Sends data to a \ref QCPCurve from any thread.
+using QCPCurveFeed = QCPRowsFeed<QCPCurve>;
 Q_DECLARE_METATYPE(QCPCurve::LineStyle)
 
 // The fluent handle of a curve; see QCPPlottableOps for the subclass contract.
@@ -200,11 +206,6 @@ class QCPCurveOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPCurveOps<T>>>
 public:
     using Base::Base;
     using typename Base::Ret;
-
-    Ret setData(QSharedPointer<QCPCurveDataContainer> data)
-    {
-        return this->apply([&](T& p) { p.setData(std::move(data)); });
-    }
 
     Ret setData(const QVector<double>& t, const QVector<double>& keys,
                 const QVector<double>& values, bool alreadySorted = false)

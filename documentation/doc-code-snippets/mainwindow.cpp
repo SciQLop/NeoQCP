@@ -209,7 +209,7 @@ void MainWindow::snippetQCPFinancial()
   
   //! [qcpfinancial-creation-2]
   newFinancial->setName("Stock prices");
-  newFinancial->data()->set(QCPFinancial::timeSeriesToOhlc(time, price, 3600*24));
+  newFinancial->setData(QCPFinancial::timeSeriesToOhlc(time, price, 3600*24));
   newFinancial->setChartStyle(QCPFinancial::csCandlestick);
   //! [qcpfinancial-creation-2]
 }
@@ -227,71 +227,6 @@ void MainWindow::snippetQCPAxisTickers()
   colorScale->setDataScale(QCPScale::log());
   colorScale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
   //! [qcpaxisticker-log-colorscale]
-}
-
-void MainWindow::snippetQCPCurveDataSharing()
-{
-  auto curve1 = customPlot->add<QCPCurve>();
-  auto curve2 = customPlot->add<QCPCurve>();
-  //! [qcpcurve-datasharing-1]
-  curve2->setData(curve1->data()); // curve1 and curve2 now share data container
-  //! [qcpcurve-datasharing-1]
-  
-  //! [qcpcurve-datasharing-2]
-  curve2->data()->set(*curve1->data()); // curve2 now has copy of curve1's data in its container
-  //! [qcpcurve-datasharing-2]
-}
-
-void MainWindow::snippetQCPBarsDataSharing()
-{
-  auto bars1 = customPlot->add<QCPBars>();
-  auto bars2 = customPlot->add<QCPBars>();
-  //! [qcpbars-datasharing-1]
-  bars2->setData(bars1->data()); // bars1 and bars2 now share data container
-  //! [qcpbars-datasharing-1]
-  
-  //! [qcpbars-datasharing-2]
-  bars2->data()->set(*bars1->data()); // bars2 now has copy of bars1's data in its container
-  //! [qcpbars-datasharing-2]
-}
-
-void MainWindow::snippetQCPStatisticalBoxDataSharing()
-{
-  auto statBox1 = customPlot->add<QCPStatisticalBox>();
-  auto statBox2 = customPlot->add<QCPStatisticalBox>();
-  //! [qcpstatisticalbox-datasharing-1]
-  statBox2->setData(statBox1->data()); // statBox1 and statBox2 now share data container
-  //! [qcpstatisticalbox-datasharing-1]
-  
-  //! [qcpstatisticalbox-datasharing-2]
-  statBox2->data()->set(*statBox1->data()); // statBox2 now has copy of statBox1's data in its container
-  //! [qcpstatisticalbox-datasharing-2]
-}
-
-void MainWindow::snippetQCPFinancialDataSharing()
-{
-  auto financial1 = customPlot->add<QCPFinancial>();
-  auto financial2 = customPlot->add<QCPFinancial>();
-  //! [qcpfinancial-datasharing-1]
-  financial2->setData(financial1->data()); // financial1 and financial2 now share data container
-  //! [qcpfinancial-datasharing-1]
-  
-  //! [qcpfinancial-datasharing-2]
-  financial2->data()->set(*financial1->data()); // financial2 now has copy of financial1's data in its container
-  //! [qcpfinancial-datasharing-2]
-}
-
-void MainWindow::snippetQCPErrorBarsDataSharing()
-{
-  auto errorBars1 = customPlot->add<QCPErrorBars>();
-  auto errorBars2 = customPlot->add<QCPErrorBars>();
-  //! [qcperrorbars-datasharing-1]
-  errorBars2->setData(errorBars1->data()); // errorBars1 and errorBars2 now share data container
-  //! [qcperrorbars-datasharing-1]
-  
-  //! [qcperrorbars-datasharing-2]
-  *errorBars2->data() = *errorBars1->data(); // errorBars2 now has copy of errorBars1's data in its container
-  //! [qcperrorbars-datasharing-2]
 }
 
 void MainWindow::snippetQCPDataSelectionIterating()

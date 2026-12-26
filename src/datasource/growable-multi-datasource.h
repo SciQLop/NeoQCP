@@ -177,7 +177,7 @@ public:
 
     //! Appends rows. The column count must match an existing source (an empty one takes any).
     //! A block appended with alreadySorted = false is sorted first; keys below the last one merge
-    //! in order. False and no change when the shape does not match or a key is not finite.
+    //! in order. Rows of one key stay in the order they came. False and no change when the shape does not match or a key is not finite.
     [[nodiscard]] bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
                 bool alreadySorted = false)
     {
@@ -207,7 +207,7 @@ public:
         if (alreadySorted || std::is_sorted(keys.begin(), keys.end()))
         {
             addRows(keys, [&](int c) { return columns[static_cast<std::size_t>(c)].constData(); },
-                    static_cast<int>(columns.size()), OnEqualKeys::OldFirst);
+                    static_cast<int>(columns.size()));
             return true;
         }
         std::vector<double> sortedKeys(keys.begin(), keys.end());
@@ -217,7 +217,7 @@ public:
             sortedColumns.emplace_back(column.begin(), column.end());
         sortBlocks(sortedKeys, sortedColumns);
         addRows(sortedKeys, [&](int c) { return sortedColumns[static_cast<std::size_t>(c)].data(); },
-                static_cast<int>(sortedColumns.size()), OnEqualKeys::OldFirst);
+                static_cast<int>(sortedColumns.size()));
         return true;
     }
 
@@ -234,7 +234,7 @@ public:
         if (columnCount() > 0 && static_cast<int>(values.size()) != columnCount())
             return false;
         addRows(std::span<const double>(&key, 1), [&](int c) { return values.data() + c; },
-                static_cast<int>(values.size()), OnEqualKeys::NewFirst);
+                static_cast<int>(values.size()));
         return true;
     }
 
@@ -257,11 +257,11 @@ public:
         return eraseRows(upperIndex(key), size());
     }
 
-    //! Removes the rows with \a from <= key <= \a to (2.x's remove: nothing when \a from >= \a to).
+    //! Removes the rows with \a from <= key <= \a to (the key itself when both are equal).
     //! False when none is.
     [[nodiscard]] bool removeBetween(double from, double to)
     {
-        if (!(from < to))
+        if (!(from <= to))
             return false;
         return eraseRows(lowerIndex(from), upperIndex(to));
     }
@@ -348,8 +348,6 @@ private:
     friend class QCPGraph; // for movesOnTheSpot()
     friend class TestMultiGraph;
 
-    enum class OnEqualKeys { OldFirst, NewFirst };
-
     //! Whether so few values are moved by the edit that finds no room, not ahead by a worker.
     [[nodiscard]] static bool movesOnTheSpot(qsizetype rows, int columns)
     {
@@ -434,8 +432,7 @@ private:
 
     //! Adds a sorted block. \a valuesOf gives the new values of each of the \a columns.
     template <typename ValuesOf>
-    void addRows(std::span<const double> newKeys, const ValuesOf& valuesOf, int columns,
-                 OnEqualKeys onEqualKeys)
+    void addRows(std::span<const double> newKeys, const ValuesOf& valuesOf, int columns)
     {
         if (columnCount() != columns) // the first rows of a source without columns
             mBuffer = std::make_shared<qcp::RowBuffer>(columns + 1, 0);
@@ -447,8 +444,7 @@ private:
         if (behind)
             appendBehind(added, rowsFor);
         else
-            insertInOrder(newKeys, rowsFor,
-                          newKeys.back() <= keys().front() ? OnEqualKeys::NewFirst : onEqualKeys);
+            insertInOrder(newKeys, rowsFor);
         mCount += added;
         edited(behind ? RowsEdit { .added = added } : RowsEdit { .other = true });
     }
@@ -467,10 +463,9 @@ private:
     }
 
     template <typename RowsFor>
-    void insertInOrder(std::span<const double> newKeys, const RowsFor& rowsFor,
-                       OnEqualKeys onEqualKeys)
+    void insertInOrder(std::span<const double> newKeys, const RowsFor& rowsFor)
     {
-        const std::vector<qsizetype> oldRowsBefore = countOldRowsBefore(newKeys, onEqualKeys);
+        const std::vector<qsizetype> oldRowsBefore = countOldRowsBefore(newKeys);
         const auto added = static_cast<qsizetype>(newKeys.size());
         if (room() >= added && !rowsAreShared())
         {
@@ -493,9 +488,8 @@ private:
         mFirst = 0;
     }
 
-    //! For each new key, how many of the present rows come before it.
-    [[nodiscard]] std::vector<qsizetype> countOldRowsBefore(std::span<const double> newKeys,
-                                                            OnEqualKeys onEqualKeys) const
+    //! For each new key, how many of the present rows come before it: its equals do.
+    [[nodiscard]] std::vector<qsizetype> countOldRowsBefore(std::span<const double> newKeys) const
     {
         std::vector<qsizetype> counts;
         counts.reserve(newKeys.size());
@@ -503,11 +497,7 @@ private:
         for (const double newKey : newKeys)
         {
             count += countWhile(keys().subspan(static_cast<std::size_t>(count)),
-                                [&](double key)
-                                {
-                                    return onEqualKeys == OnEqualKeys::NewFirst ? key < newKey
-                                                                                : key <= newKey;
-                                });
+                                [&](double key) { return key <= newKey; });
             counts.push_back(count);
         }
         return counts;
@@ -586,7 +576,8 @@ private:
         for (const double key : keys)
             order.push_back({ key, order.size() });
         std::sort(order.begin(), order.end(),
-                  [](const KeyedRow& a, const KeyedRow& b) { return a.key < b.key; });
+                  [](const KeyedRow& a, const KeyedRow& b)
+                  { return a.key < b.key || (a.key == b.key && a.row < b.row); });
         std::ranges::transform(order, keys.begin(), &KeyedRow::key);
         for (auto& column : columns)
         {

@@ -16,7 +16,7 @@ private slots:
     void anArrayMapRefitsOnNewData();
     void aHistogramRefitsOnNewData();
     void aHistogram2DRefitsOnNewData();
-    void aSwappedContainerRefits();
+    void aSwappedSourceRefits();
     void aPolarRescaleStopsTheFit();
     void aPolarRescaleSkipsHiddenGraphs();
     void anEchoingSlotFreezesTheFit();

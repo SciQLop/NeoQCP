@@ -28,6 +28,7 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
+#include "../datasource/held-rows.h"
 #include "../global.h"
 #include "../painting/painter.h"
 #include "plottable1d.h"
@@ -47,23 +48,6 @@ public:
 
 Q_DECLARE_TYPEINFO(QCPErrorBarsData, Q_PRIMITIVE_TYPE);
 
-
-/*! \typedef QCPErrorBarsDataContainer
-
-  Container for storing \ref QCPErrorBarsData points. It is a typedef for <tt>QVector<\ref
-  QCPErrorBarsData></tt>.
-
-  This is the container in which \ref QCPErrorBars holds its data. Unlike most other data
-  containers for plottables, it is not based on \ref QCPDataContainer. This is because the error
-  bars plottable is special in that it doesn't store its own key and value coordinate per error
-  bar. It adopts the key and value from the plottable to which the error bars shall be applied
-  (\ref QCPErrorBars::setDataPlottable). So the stored \ref QCPErrorBarsData doesn't need a
-  sortable key, but merely an index (as \c QVector provides), which maps one-to-one to the indices
-  of the other plottable's data.
-
-  \see QCPErrorBarsData, QCPErrorBars::setData
-*/
-using QCPErrorBarsDataContainer = QVector<QCPErrorBarsData>;
 
 class QCP_LIB_DECL QCPErrorBars : public QCPPlottable, public QCPPlottableInterface1D
 {
@@ -112,15 +96,14 @@ public:
     }
     virtual ~QCPErrorBars() override;
 
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPErrorBars> feed();
+
     // getters:
-    //! The data container. Handing it out gives the caller a mutable container, which it may edit
-    //! in place: assume it did, as QCPDataContainer does for a mutable iterator, so the next
-    //! recording is remade.
-    [[nodiscard]] QSharedPointer<QCPErrorBarsDataContainer> data() const
-    {
-        ++mDataAccess;
-        return mDataContainer;
-    }
+    //! The errors of the data point at \a index. An index outside asks its nearest row, and error bars
+    //! without data answer zeros.
+    [[nodiscard]] QCPErrorBarsData at(qsizetype index) const;
 
     [[nodiscard]] qcp::HandleFor<QCPPlottable> dataPlottable() const
     {
@@ -134,7 +117,6 @@ public:
     [[nodiscard]] double symbolGap() const { return mSymbolGap; }
 
     // setters:
-    void setData(QSharedPointer<QCPErrorBarsDataContainer> data);
     void setData(const QVector<double>& error);
     void setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus);
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
@@ -149,6 +131,22 @@ public:
         setData(qcp::detail::toContainer<QVector<double>>(errorMinus),
                 qcp::detail::toContainer<QVector<double>>(errorPlus));
     }
+    //! Shows the caller's own errors, without a copy: one array for both sides, or one per side, then
+    //! the qcp::Keeper that owns them. They must stay still until the keeper is let go.
+    template <typename Error>
+        requires qcp::detail::ViewableArray<Error>
+    void viewData(Error&& error, qcp::Keeper keeper)
+    {
+        viewData(error, error, std::move(keeper));
+    }
+    template <typename Minus, typename Plus>
+        requires (qcp::detail::areColumnsThenKeeper<2, Minus, Plus, qcp::Keeper>())
+    void viewData(Minus&& errorMinus, Plus&& errorPlus, qcp::Keeper keeper)
+    {
+        if (mRows.viewColumns(std::vector { qcp::detail::viewOf(errorMinus), qcp::detail::viewOf(errorPlus) },
+                              std::move(keeper)))
+            announceData();
+    }
     void setDataPlottable(const QCPHandle<QCPPlottable>& plottable);
     void setErrorType(ErrorType type);
     void setWhiskerWidth(double pixels);
@@ -156,9 +154,23 @@ public:
 
     // non-property methods:
     void addData(const QVector<double>& error);
+    template <QCPNumbersOnly E>
+    void addData(const E& error)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(error));
+    }
     void addData(const QVector<double>& errorMinus, const QVector<double>& errorPlus);
+    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
+    void addData(const EM& errorMinus, const EP& errorPlus)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(errorMinus),
+                qcp::detail::toContainer<QVector<double>>(errorPlus));
+    }
     void addData(double error);
     void addData(double errorMinus, double errorPlus);
+    //! Removes the errors of the first \a count data points: what a rolling window needs when the data
+    //! plottable lost its oldest points.
+    void removeFirst(qsizetype count);
 
     // virtual methods of 1d plottable interface:
     [[nodiscard]] virtual qsizetype dataCount() const override;
@@ -177,7 +189,7 @@ public:
     [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
-    //! The error bars' own data: the container they are read from.
+    //! The error bars' own data: the source they are read from.
     [[nodiscard]] const void* dataSourceIdentity() const override;
 
     //! The bars depend on the plottable they are attached to: its identity, its data and its axes.
@@ -193,12 +205,9 @@ protected:
     virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
 
     // property members:
-    QSharedPointer<QCPErrorBarsDataContainer> mDataContainer;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
 
-    //! How often data() handed the container out: a caller may have changed it in place.
-    mutable quint64 mDataAccess = 0;
     //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
     //! takes a handle and refuses a dead one.
     void setDataPlottableRaw(QCPPlottable* plottable)
@@ -227,13 +236,9 @@ protected:
     // non-virtual methods:
     //! Drops the data plottable and the dependents registration that came with it.
     void detachDataPlottable();
-    void getErrorBarLines(QCPErrorBarsDataContainer::const_iterator it, QVector<QLineF>& backbones,
-                          QVector<QLineF>& whiskers) const;
-    void getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterator& begin,
-                              QCPErrorBarsDataContainer::const_iterator& end,
-                              const QCPDataRange& rangeRestriction) const;
-    [[nodiscard]] double pointDistance(const QPointF& pixelPoint,
-                         QCPErrorBarsDataContainer::const_iterator& closestData) const;
+    void getErrorBarLines(qsizetype index, QVector<QLineF>& backbones, QVector<QLineF>& whiskers) const;
+    [[nodiscard]] QCPDataRange visibleBars() const;
+    [[nodiscard]] double pointDistance(const QPointF& pixelPoint, int& closestBar) const;
     // helpers:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
                          QList<QCPDataRange>& unselectedSegments) const;
@@ -241,11 +246,20 @@ protected:
                         bool selected) const;
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, const QPen& pen) const;
     [[nodiscard]] bool errorBarVisible(qsizetype index) const;
+    //! How many bars have a data point: the errors may be ahead of the data plottable, or behind it.
+    [[nodiscard]] qsizetype barCount() const;
+    void announceData();
     [[nodiscard]] bool rectIntersectsLine(const QRectF& pixelRect, const QLineF& line) const;
 
     friend class QCustomPlot;
     friend class QCPLegend;
+
+private:
+    qcp::detail::CountedRows mRows; // columns: minus, plus
 };
+
+//! Sends data to a \ref QCPErrorBars from any thread.
+using QCPErrorBarsFeed = QCPRowsFeed<QCPErrorBars>;
 
 // The fluent handle of a QCPErrorBars; see QCPPlottableOps for the subclass contract.
 template <typename T, typename Self>
@@ -257,10 +271,6 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(QSharedPointer<QCPErrorBarsDataContainer> data)
-    {
-        return this->apply([&](T& o) { o.setData(std::move(data)); });
-    }
     Ret setData(const QVector<double>& error)
     {
         return this->apply([&](T& o) { o.setData(error); });

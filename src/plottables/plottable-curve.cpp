@@ -36,6 +36,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <span>
 #include <typeinfo>
 #include <vector>
@@ -83,11 +84,7 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(std::vector<QPointF> po
   \li \a key: coordinate on the key axis of this curve point (this is the \a mainKey)
   \li \a value: coordinate on the value axis of this curve point (this is the \a mainValue)
 
-  The container for storing multiple data points is \ref QCPCurveDataContainer. It is a typedef for
-  \ref QCPDataContainer with \ref QCPCurveData as the DataType template parameter. See the
-  documentation there for an explanation regarding the data type's generic methods.
-
-  \see QCPCurveDataContainer
+  \see qcp::RowOfNumbers
 */
 
 /* start documentation of inline functions */
@@ -96,8 +93,7 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(std::vector<QPointF> po
 
   Returns the \a t member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static QCPCurveData QCPCurveData::fromSortKey(double sortKey)
@@ -105,8 +101,7 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(std::vector<QPointF> po
   Returns a data point with the specified \a sortKey (assigned to the data point's \a t member).
   All other members are set to zero.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static static bool QCPCurveData::sortKeyIsMainKey()
@@ -114,32 +109,28 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(std::vector<QPointF> po
   Since the member \a key is the data point key coordinate and the member \a t is the data ordering
   parameter, this method returns false.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPCurveData::mainKey() const
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPCurveData::mainValue() const
 
   Returns the \a value member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn QCPRange QCPCurveData::valueRange() const
 
   Returns a QCPRange with both lower and upper boundary set to \a value of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /* end documentation of inline functions */
@@ -168,9 +159,8 @@ QCPCurveData::QCPCurveData(double t, double key, double value) : t(t), key(key),
   coordinate \a t, which defines the order of the points described by the other two coordinates \a
   x and \a y.
 
-  To plot data, assign it with the \ref setData or \ref addData functions. Alternatively, you can
-  also access and modify the curve's data via the \ref data method, which returns a pointer to the
-  internal \ref QCPCurveDataContainer.
+  To plot data, assign it with the \ref setData or \ref addData functions. \ref at and \ref rows
+  read it back.
 
   Gaps in the curve can be created by adding data points with NaN as key and value
   (<tt>qQNaN()</tt> or <tt>std::numeric_limits<double>::quiet_NaN()</tt>) in between the two data
@@ -193,17 +183,6 @@ QCPCurveData::QCPCurveData(double t, double key, double value) : t(t), key(key),
   QCustomPlot::removePlottable() instead. The newly created plottable can be modified, e.g.:
   \snippet documentation/doc-code-snippets/mainwindow.cpp qcpcurve-creation-2
 */
-
-/* start of documentation of inline functions */
-
-/*! \fn QSharedPointer<QCPCurveDataContainer> QCPCurve::data() const
-
-  Returns a shared pointer to the internal data storage of type \ref QCPCurveDataContainer. You may
-  use it to directly manipulate the data, which may be more convenient and faster than using the
-  regular \ref setData or \ref addData methods.
-*/
-
-/* end of documentation of inline functions */
 
 /*!
   Constructs a curve which uses \a keyAxis as its key axis ("x") and \a valueAxis as its value
@@ -238,35 +217,16 @@ QCPCurve::QCPCurve()
 
 QCPCurve::~QCPCurve() { }
 
-/*! \overload
-
-  Replaces the current data container with the provided \a data container.
-
-  Since a QSharedPointer is used, multiple QCPCurves may share the same data container safely.
-  Modifying the data in the container will then affect all curves that share the container. Sharing
-  can be achieved by simply exchanging the data containers wrapped in shared pointers:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpcurve-datasharing-1
-
-  If you do not wish to share containers, but create a copy from an existing container, rather use
-  the \ref QCPDataContainer<DataType>::set method on the curve's data container directly:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpcurve-datasharing-2
-
-  \see addData
-*/
-void QCPCurve::setData(QSharedPointer<QCPCurveDataContainer> data)
+QCPCurveFeed QCPCurve::feed()
 {
-    if (mDataContainer == data)
-        return;
-    update();
-    mDataContainer = data;
-    dropColoursOfAnotherSize();
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
 }
 
 /*! \overload
 
-  Replaces the current data with the provided points in \a t, \a keys and \a values. The provided
-  vectors should have equal length. Else, the number of added points will be the size of the
-  smallest vector.
+  Replaces the current data with the provided points in \a t, \a keys and \a values. Vectors
+  of different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a t in ascending order, you can
   set \a alreadySorted to true, to improve performance by saving a sorting run.
@@ -278,15 +238,13 @@ void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
                         "ts, keys and values have different sizes");
-    mDataContainer->clear();
-    addData(t, keys, values, alreadySorted);
+    setColumns(t, { keys, values }, alreadySorted);
 }
 
 /*! \overload
 
-  Replaces the current data with the provided points in \a keys and \a values. The provided vectors
-  should have equal length. Else, the number of added points will be the size of the smallest
-  vector.
+  Replaces the current data with the provided points in \a keys and \a values. Vectors of
+  different lengths are refused.
 
   The t parameter of each data point will be set to the integer index of the respective key/value
   pair.
@@ -296,8 +254,9 @@ void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
 void QCPCurve::setData(const QVector<double>& keys, const QVector<double>& values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    mDataContainer->clear();
-    addData(keys, values);
+    QVector<double> t(keys.size());
+    std::iota(t.begin(), t.end(), 0.0);
+    setColumns(t, { keys, values }, true);
 }
 
 /*! \overload
@@ -315,87 +274,42 @@ void QCPCurve::setPen(const QPen& pen)
 
 /*! \overload
 
-  Adds the provided points in \a t, \a keys and \a values to the current data. The provided vectors
-  should have equal length. Else, the number of added points will be the size of the smallest
-  vector.
+  Adds the provided points in \a t, \a keys and \a values to the current data. Vectors of
+  different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPCurve::addData(const QVector<double>& t, const QVector<double>& keys,
                        const QVector<double>& values, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
                         "ts, keys and values have different sizes");
-    const int n = t.size();
-    QVector<QCPCurveData> tempData(n);
-    QVector<QCPCurveData>::iterator it = tempData.begin();
-    const QVector<QCPCurveData>::iterator itEnd = tempData.end();
-    int i = 0;
-    while (it != itEnd)
-    {
-        it->t = t[i];
-        it->key = keys[i];
-        it->value = values[i];
-        ++it;
-        ++i;
-    }
-    mDataContainer->add(
-        tempData, alreadySorted); // don't modify tempData beyond this to prevent copy on write
-    dropColoursOfAnotherSize();
+    addColumns(t, { keys, values }, alreadySorted);
 }
 
 /*! \overload
 
-  Adds the provided points in \a keys and \a values to the current data. The provided vectors
-  should have equal length. Else, the number of added points will be the size of the smallest
-  vector.
+  Adds the provided points in \a keys and \a values to the current data. Vectors of
+  different lengths are refused.
 
   The t parameter of each data point will be set to the integer index of the respective key/value
   pair.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPCurve::addData(const QVector<double>& keys, const QVector<double>& values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    const int n = keys.size();
-    double tStart;
-    if (!mDataContainer->isEmpty())
-        tStart = (mDataContainer->constEnd() - 1)->t + 1.0;
-    else
-        tStart = 0;
-    QVector<QCPCurveData> tempData(n);
-    QVector<QCPCurveData>::iterator it = tempData.begin();
-    const QVector<QCPCurveData>::iterator itEnd = tempData.end();
-    int i = 0;
-    while (it != itEnd)
-    {
-        it->t = tStart + i;
-        it->key = keys[i];
-        it->value = values[i];
-        ++it;
-        ++i;
-    }
-    mDataContainer->add(tempData,
-                        true); // don't modify tempData beyond this to prevent copy on write
-    dropColoursOfAnotherSize();
+    QVector<double> t(keys.size());
+    std::iota(t.begin(), t.end(), nextT());
+    addColumns(t, { keys, values }, true);
 }
 
 /*! \overload
   Adds the provided data point as \a t, \a key and \a value to the current data.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPCurve::addData(double t, double key, double value)
 {
-    mDataContainer->add(QCPCurveData(t, key, value));
-    dropColoursOfAnotherSize();
+    addRow(QCPCurveData(t, key, value));
 }
 
 /*! \overload
@@ -404,22 +318,21 @@ void QCPCurve::addData(double t, double key, double value)
 
   The t parameter is generated automatically by increments of 1 for each point, starting at the
   highest t of previously existing data or 0, if the curve data is empty.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPCurve::addData(double key, double value)
 {
-    if (!mDataContainer->isEmpty())
-        mDataContainer->add(QCPCurveData((mDataContainer->constEnd() - 1)->t + 1.0, key, value));
-    else
-        mDataContainer->add(QCPCurveData(0.0, key, value));
-    dropColoursOfAnotherSize();
+    addRow(QCPCurveData(nextT(), key, value));
 }
 
-void QCPCurve::dropColoursOfAnotherSize()
+// The t of a point that is given none: one after the last.
+double QCPCurve::nextT() const
 {
-    if (mColor.hasValues() && mColor.size() != mDataContainer->size())
+    return hasRows() ? at(dataCount() - 1).t + 1.0 : 0.0;
+}
+
+void QCPCurve::rowsChanged()
+{
+    if (mColor.hasValues() && mColor.size() != dataCount())
         clearColorValues();
 }
 
@@ -433,7 +346,7 @@ void QCPCurve::dropColoursOfAnotherSize()
 */
 double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const
 {
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return -1;
     if (!mSystem)
         return -1;
@@ -441,11 +354,11 @@ double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
     if (mSystem->contains(pos)
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
-        QCPCurveDataContainer::const_iterator closestDataPoint = mDataContainer->constEnd();
-        double result = pointDistance(pos, closestDataPoint);
+        qsizetype closest = dataCount();
+        double result = pointDistance(pos, closest);
         if (details)
         {
-            int pointIndex = int(closestDataPoint - mDataContainer->constBegin());
+            const int pointIndex = int(closest);
             details->setValue(QCPDataSelection(QCPDataRange(pointIndex, pointIndex + 1)));
         }
         return result;
@@ -457,25 +370,24 @@ double QCPCurve::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
 /* inherits documentation from base class */
 QCPRange QCPCurve::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
-    return mDataContainer->keyRange(foundRange, inSignDomain);
+    return currentRows().keyRange(foundRange, inSignDomain);
 }
 
 /* inherits documentation from base class */
 QCPRange QCPCurve::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
                                  const QCPRange& inKeyRange) const
 {
-    return mDataContainer->valueRange(foundRange, inSignDomain, inKeyRange);
+    return currentRows().valueRange(foundRange, inSignDomain, inKeyRange);
 }
 
 std::optional<qsizetype> QCPCurve::colorValueCount() const
 {
-    return mDataContainer->isEmpty() ? std::nullopt
-                                     : std::optional<qsizetype>(mDataContainer->size());
+    return hasRows() ? std::optional<qsizetype>(dataCount()) : std::nullopt;
 }
 
 bool QCPCurve::showsColorScale() const
 {
-    return mColor.hasValues() && mColor.size() == mDataContainer->size();
+    return mColor.hasValues() && mColor.size() == dataCount();
 }
 
 bool QCPCurve::acceptsLineStyle(LineStyle style) const
@@ -490,7 +402,7 @@ bool QCPCurve::acceptsLineStyle(LineStyle style) const
 /* inherits documentation from base class */
 void QCPCurve::draw(QCPDrawContext& context) const
 {
-    if (!mSystem || mDataContainer->isEmpty())
+    if (!mSystem || !hasRows())
         return;
     const QCPGraphComponent& comp = component(0);
     if (!comp.visible)
@@ -528,10 +440,11 @@ void QCPCurve::recordFill(QCPDrawContext& context) const
             context.polygon(polygon, QPen(Qt::NoPen), mBrush);
         polygon.clear();
     };
-    for (auto it = mDataContainer->constBegin(); it != mDataContainer->constEnd(); ++it)
+    const Rows rows = currentRows();
+    for (const QCPCurveData point : rows)
     {
-        if (std::isfinite(it->key) && std::isfinite(it->value))
-            polygon.push_back(QCP::Data { it->key, it->value });
+        if (std::isfinite(point.key) && std::isfinite(point.value))
+            polygon.push_back(QCP::Data { point.key, point.value });
         else
             flush();
     }
@@ -578,6 +491,7 @@ void QCPCurve::recordLine(QCPDrawContext& context, const QCPDataRange& range, co
     if (component(0).lineStyle == lsNone || range.size() < 2)
         return;
 
+    const Rows rows = currentRows();
     std::vector<QPointF> points;
     points.reserve(static_cast<std::size_t>(range.size()));
     QVector<int> indices;
@@ -585,7 +499,7 @@ void QCPCurve::recordLine(QCPDrawContext& context, const QCPDataRange& range, co
         indices.reserve(range.size());
     for (int index = range.begin(); index < range.end(); ++index)
     {
-        const QCPCurveData& point = *(mDataContainer->constBegin() + index);
+        const QCPCurveData point = rows[index];
         points.emplace_back(point.key, point.value);
         if (coloured)
             indices.append(index);
@@ -608,11 +522,12 @@ void QCPCurve::recordMarkers(QCPDrawContext& context, const QCPDataRange& range,
     if (remainder != 0)
         first += skip - remainder;
 
+    const Rows rows = currentRows();
     auto points = std::make_shared<std::vector<QPointF>>();
     auto colours = std::make_shared<std::vector<QRgb>>();
     for (int index = first; index < range.end(); index += skip)
     {
-        const QCPCurveData& point = *(mDataContainer->constBegin() + index);
+        const QCPCurveData point = rows[index];
         if (!qIsFinite(point.key) || !qIsFinite(point.value))
             continue;
         points->emplace_back(point.key, point.value);
@@ -666,42 +581,44 @@ void QCPCurve::drawLegendIcon(QCPDrawContext& icon) const
 
 /*!
   Returns the distance in pixels from \a pixelPoint to the curve: the nearest data point, or the
-  nearest segment between two finite points. Sets \a closestData to the nearest data point, since
+  nearest segment between two finite points. Sets \a closest to the nearest data point, since
   the distance to the curve line is also taken into account.
 
   If either the curve has no data or if the line style is \ref lsNone and the scatter style's shape
   is \ref QCPScatterStyle::ssNone (i.e. there is no visual representation of the curve), returns
   -1.0.
 */
-double QCPCurve::pointDistance(const QPointF& pixelPoint,
-                               QCPCurveDataContainer::const_iterator& closestData) const
+double QCPCurve::pointDistance(const QPointF& pixelPoint, qsizetype& closest) const
 {
-    closestData = mDataContainer->constEnd();
-    if (mDataContainer->isEmpty())
+    const Rows rows = currentRows();
+    closest = rows.size();
+    if (rows.isEmpty())
         return -1.0;
     if (component(0).lineStyle == lsNone && component(0).scatterStyle.isNone())
         return -1.0;
 
     double minDistSqr = (std::numeric_limits<double>::max)();
-    const int count = mDataContainer->size();
+    const int count = int(rows.size());
     QVector<QPointF> pixels(count);
     if (mSystem && !keyAxisRaw())
     {
         // One batch map, not one transform per point (C-6): a user system may build its mapping on
         // every ask, and a hit test is O(n) anyway.
         QVector<QPointF> data(count);
-        int i = 0;
-        for (QCPCurveDataContainer::const_iterator it = mDataContainer->constBegin();
-             it != mDataContainer->constEnd(); ++it, ++i)
-            data[i] = QPointF(it->key, it->value);
+        for (int i = 0; i < count; ++i)
+        {
+            const QCPCurveData point = rows[i];
+            data[i] = QPointF(point.key, point.value);
+        }
         mSystem->transform().map(std::span<const QPointF>(data), std::span<QPointF>(pixels));
     }
     else
     {
-        int i = 0;
-        for (QCPCurveDataContainer::const_iterator it = mDataContainer->constBegin();
-             it != mDataContainer->constEnd(); ++it, ++i)
-            pixels[i] = coordsToPixels(it->key, it->value);
+        for (int i = 0; i < count; ++i)
+        {
+            const QCPCurveData point = rows[i];
+            pixels[i] = coordsToPixels(point.key, point.value);
+        }
     }
     for (int i = 0; i < pixels.size(); ++i)
     {
@@ -712,7 +629,7 @@ double QCPCurve::pointDistance(const QPointF& pixelPoint,
         if (currentDistSqr < minDistSqr)
         {
             minDistSqr = currentDistSqr;
-            closestData = mDataContainer->constBegin() + i;
+            closest = i;
         }
     }
 

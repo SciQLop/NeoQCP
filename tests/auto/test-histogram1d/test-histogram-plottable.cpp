@@ -123,6 +123,15 @@ struct EdgeLog
     }
 };
 
+//! How many values each column counted.
+std::vector<double> counts(QCPHistogram* h)
+{
+    std::vector<double> sums;
+    for (const auto& column : h->histogram().heights())
+        sums.push_back(std::accumulate(column.begin(), column.end(), 0.0));
+    return sums;
+}
+
 bool settle(QCPHistogram* h)
 {
     QTest::qWait(50);
@@ -1367,4 +1376,95 @@ void TestHistogramPlottable::anAlmostTransparentFillIsRecorded()
     QVERIFY(batch);
     QCOMPARE(batch->brush.color().alpha(), 1);
     QCOMPARE(int(batch->boxes->aKey.size()), 2);
+}
+
+void TestHistogramPlottable::dataCallsAreCounted()
+{
+    auto* h = mPlot->add<QCPHistogram>().get();
+    const auto countsAre = [&](const std::vector<double>& expected)
+    { return settle(h) && counts(h) == expected; };
+    h->setData(QVector<double> { 1, 2, 3 });
+    QVERIFY(countsAre({ 3 }));
+    h->addData(4);
+    h->addData(std::vector<float> { 5, 6 });
+    QVERIFY(countsAre({ 6 }));
+    h->removeFirst(2);
+    QVERIFY(countsAre({ 4 }));
+    h->setData(std::vector<std::vector<double>> { { 1, 2 }, { 3, 4 } });
+    h->addData(std::vector<std::vector<double>> { { 1 }, { 3 } });
+    QVERIFY(countsAre({ 3, 3 }));
+    h->removeFirst(100);
+    QVERIFY(settle(h));
+    QVERIFY(!h->histogram());
+
+    gRefusals = 0;
+    qcp::setMisuseHandler(countRefusal);
+    const auto restore = qScopeGuard([] { qcp::setMisuseHandler(nullptr); });
+    h->setData(std::vector<std::vector<double>> { { 1, 2 }, { 3 } });
+    h->setData(std::vector<std::vector<double>> { { 1, 2 }, { 3, 4 } });
+    h->addData(1); // two columns
+    h->addData(std::vector<std::vector<double>> { {}, { 3 } });
+    h->removeFirst(-1);
+    QCOMPARE(gRefusals, 4);
+    QVERIFY(countsAre({ 2, 2 }));
+}
+
+void TestHistogramPlottable::eachDataCallIsAnnouncedOnceItsBarsAreThere()
+{
+    auto* h = mPlot->add<QCPHistogram>().get();
+    QList<qsizetype> announced;
+    connect(h, &QCPPlottable::dataCommitted, h, [&] { announced << qsizetype(counts(h).at(0)); });
+    h->setData(QVector<double> { 1, 2, 3 });
+    QVERIFY(announced.isEmpty());
+    QVERIFY(settle(h));
+    h->addData(4);
+    QVERIFY(settle(h));
+    h->setBins(7); // the same data
+    QVERIFY(settle(h));
+    QCOMPARE(announced, (QList<qsizetype> { 3, 4 }));
+    h->setBinned({ 0, 1, 2 }, { { 5, 5 } });
+    QCOMPARE(announced, (QList<qsizetype> { 3, 4, 10 }));
+    h->setDataSource(nullptr);
+    QVERIFY(settle(h));
+    QCOMPARE(announced.size(), 3);
+}
+
+// Under the thread sanitizer this is the test of the rows a worker reads while more are added.
+void TestHistogramPlottable::aRunningJobDoesNotSeeRowsAddedLater()
+{
+    auto* h = mPlot->add<QCPHistogram>().get();
+    h->setData(std::vector<double>(200'000, 1.0));
+    for (int i = 0; i < 50; ++i)
+    {
+        h->addData(std::vector<double>(1'000, 2.0));
+        h->removeFirst(500);
+        QCoreApplication::processEvents();
+    }
+    QVERIFY(settle(h));
+    QCOMPARE(counts(h), std::vector<double> { 225'000 });
+}
+
+void TestHistogramPlottable::viewedValuesCannotBeEdited()
+{
+    auto* h = mPlot->add<QCPHistogram>().get();
+    const std::vector<float> values { 1, 2, 3 };
+    h->viewData(values, qcp::unowned);
+    QVERIFY(settle(h));
+    QCOMPARE(counts(h), std::vector<double> { 3 });
+    gRefusals = 0;
+    qcp::setMisuseHandler(countRefusal);
+    const auto restore = qScopeGuard([] { qcp::setMisuseHandler(nullptr); });
+    h->addData(4);
+    h->removeFirst(1);
+    QCOMPARE(gRefusals, 2);
+}
+
+void TestHistogramPlottable::aHistogramShownAlreadyBinnedStartsAnew()
+{
+    auto* h = mPlot->add<QCPHistogram>().get();
+    h->setData(std::vector<double> { 1, 2, 3 });
+    h->setBinned({ 0, 1, 2 }, { { 5, 5 } });
+    h->addData(1);
+    QVERIFY(settle(h));
+    QCOMPARE(counts(h), std::vector<double> { 1 });
 }

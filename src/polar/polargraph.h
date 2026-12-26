@@ -95,14 +95,16 @@ public:
                 qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
     }
 
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPPolarGraph> feed();
+
     // getters:
     [[nodiscard]] bool periodic() const { return mPeriodic; }
 
     [[nodiscard]] qcp::HandleFor<QCPPolarAxisAngular> angularAxis() const;
 
     [[nodiscard]] qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const;
-
-    [[nodiscard]] QSharedPointer<QCPGraphDataContainer> data() const { return mDataContainer; }
 
     [[nodiscard]] LineStyle lineStyle() const { return mLineStyle; }
 
@@ -112,13 +114,26 @@ public:
     void setPeriodic(bool enabled);
     void setLineStyle(LineStyle ls);
     void setScatterStyle(const QCPScatterStyle& style);
-    void setData(QSharedPointer<QCPGraphDataContainer> data);
+    using QCPPlottable1D<QCPGraphData>::setData;
     void setData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const K& keys, const V& values, bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
 
     // non-property methods:
+    using QCPPlottable1D<QCPGraphData>::addData;
     void addData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void addData(const K& keys, const V& values, bool alreadySorted = false)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
     void addData(double key, double value);
     void coordsToPixels(double key, double value, double& x, double& y) const;
     [[nodiscard]] const QPointF coordsToPixels(double key, double value) const;
@@ -147,10 +162,8 @@ signals:
 
 protected:
     void doSetSystemRaw(QCPCoordinateSystem* system) override;
-    // The keys the recording holds: 2.1's window (the whole container for a periodic graph).
-    [[nodiscard]] std::pair<QCPGraphDataContainer::const_iterator,
-                            QCPGraphDataContainer::const_iterator>
-    window() const;
+    // The rows the recording holds: 2.1's window (all of them for a periodic graph).
+    [[nodiscard]] std::pair<Rows::const_iterator, Rows::const_iterator> window(const Rows& rows) const;
     [[nodiscard]] double visibleDistance(const QPointF& pos, const QCPTransform& frame) const;
 
     // property members:
@@ -160,6 +173,9 @@ protected:
 
     friend class TestPolar;
 };
+
+//! Sends data to a \ref QCPPolarGraph from any thread.
+using QCPPolarGraphFeed = QCPRowsFeed<QCPPolarGraph>;
 
 // The handle of QCPPolarGraph: what add<T>() returns for it.
 template <typename T, typename Self>

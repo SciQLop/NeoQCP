@@ -389,7 +389,7 @@ void TestBuilder::addEveryPlottable_data()
         [](QCustomPlot& p)
         {
             auto f = p.add<QCPFinancial>(kKeys, kValues, kValues, kValues, kValues).setTwoColored(false);
-            return f->data()->size() == 3 && !f->twoColored();
+            return f->dataCount() == 3 && !f->twoColored();
         });
     row("histogram2d",
         [](QCustomPlot& p)
@@ -1167,7 +1167,7 @@ void TestBuilder::addPolar()
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues).setName("p");
     QVERIFY(graph);
     QCOMPARE(graph->name(), QString("p"));
-    QCOMPARE(graph->data()->size(), 3);
+    QCOMPARE(graph->dataCount(), 3);
     QCOMPARE(plot.legend->itemCount(), 1);
     settle(plot);
     QVERIFY(plot.toPixmap(400, 300).toImage() != withoutGraph);

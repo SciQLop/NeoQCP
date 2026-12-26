@@ -12,7 +12,6 @@
 #pragma once
 
 #include "../axis/range.h"
-#include "../datacontainer.h"
 #include "../global.h"
 
 /*! \class QCPGraphData
@@ -23,11 +22,7 @@
   sortKey)
   \li \a value: coordinate on the value axis of this data point (this is the \a mainValue)
 
-  The container for storing multiple data points is \ref QCPGraphDataContainer. It is a typedef for
-  \ref QCPDataContainer with \ref QCPGraphData as the DataType template parameter. See the
-  documentation there for an explanation regarding the data type's generic methods.
-
-  \see QCPGraphDataContainer
+  \see qcp::RowOfNumbers
 */
 class QCP_LIB_DECL QCPGraphData
 {
@@ -58,16 +53,14 @@ Q_DECLARE_TYPEINFO(QCPGraphData, Q_PRIMITIVE_TYPE);
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static QCPGraphData QCPGraphData::fromSortKey(double sortKey)
 
   Returns a data point with the specified \a sortKey. All other members are set to zero.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static static bool QCPGraphData::sortKeyIsMainKey()
@@ -75,43 +68,28 @@ Q_DECLARE_TYPEINFO(QCPGraphData, Q_PRIMITIVE_TYPE);
   Since the member \a key is both the data point key coordinate and the data ordering parameter,
   this method returns true.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPGraphData::mainKey() const
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPGraphData::mainValue() const
 
   Returns the \a value member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn QCPRange QCPGraphData::valueRange() const
 
   Returns a QCPRange with both lower and upper boundary set to \a value of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /* end documentation of inline functions */
-
-/*! \typedef QCPGraphDataContainer
-
-  Container for storing \ref QCPGraphData points. The data is stored sorted by \a key.
-
-  This template instantiation is the container in which QCPPolarGraph holds its data. For details
-  about the generic container, see the documentation of the class template \ref QCPDataContainer.
-
-  \see QCPGraphData
-*/
-using QCPGraphDataContainer = QCPDataContainer<QCPGraphData>;

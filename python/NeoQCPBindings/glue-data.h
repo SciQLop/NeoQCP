@@ -5,6 +5,7 @@
 
 #include "glue-buffers.h"
 #include "glue-columns.h"
+#include "glue-rows.h"
 #include "glue-colormap.h"
 #include "glue-positions.h"
 #include "glue-arguments.h"

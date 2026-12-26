@@ -200,7 +200,8 @@ public:
     void removeDataBefore(double key);
     //! Removes the rows whose key is above \a key.
     void removeDataAfter(double key);
-    //! Removes the rows whose key lies in [\a fromKey, \a toKey], both bounds included (2.x).
+    //! Removes the rows whose key lies in [\a fromKey, \a toKey], both bounds included: twice the same key
+    //! removes the rows at that key.
     void removeData(double fromKey, double toKey);
 
     // Convenience: non-owning spans (column-major / Fortran-order)

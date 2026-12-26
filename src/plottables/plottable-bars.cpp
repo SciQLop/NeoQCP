@@ -454,11 +454,7 @@ double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
   \li \a key: coordinate on the key axis of this bar (this is the \a mainKey and the \a sortKey)
   \li \a value: height coordinate on the value axis of this bar (this is the \a mainValue)
 
-  The container for storing multiple data points is \ref QCPBarsDataContainer. It is a typedef for
-  \ref QCPDataContainer with \ref QCPBarsData as the DataType template parameter. See the
-  documentation there for an explanation regarding the data type's generic methods.
-
-  \see QCPBarsDataContainer
+  \see qcp::RowOfNumbers
 */
 
 /* start documentation of inline functions */
@@ -467,16 +463,14 @@ double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static QCPBarsData QCPBarsData::fromSortKey(double sortKey)
 
   Returns a data point with the specified \a sortKey. All other members are set to zero.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static static bool QCPBarsData::sortKeyIsMainKey()
@@ -484,32 +478,28 @@ double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
   Since the member \a key is both the data point key coordinate and the data ordering parameter,
   this method returns true.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPBarsData::mainKey() const
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPBarsData::mainValue() const
 
   Returns the \a value member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn QCPRange QCPBarsData::valueRange() const
 
   Returns a QCPRange with both lower and upper boundary set to \a value of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /* end documentation of inline functions */
@@ -595,13 +585,6 @@ QCPBarsData::QCPBarsData(double key, double value) : key(key), value(value) { }
 
 /* start of documentation of inline functions */
 
-/*! \fn QSharedPointer<QCPBarsDataContainer> QCPBars::data() const
-
-  Returns a shared pointer to the internal data storage of type \ref QCPBarsDataContainer. You may
-  use it to directly manipulate the data, which may be more convenient and faster than using the
-  regular \ref setData or \ref addData methods.
-*/
-
 /*! \fn QCPBars *QCPBars::barBelow() const
   Returns the bars plottable that is directly below this bars plottable.
   If there is no such plottable, returns \c nullptr.
@@ -647,40 +630,22 @@ QCPBars::QCPBars()
 QCPBars::~QCPBars()
 {
     beginTeardown(this);
+    closeFeed(); // an event loop a slot opens below must not feed a half-destroyed plottable
     setBarsGroup(nullptr);
     if (mBarBelow || mBarAbove)
         connectBars(mBarBelow.data(), mBarAbove.data()); // take this bar out of any stacking
 }
 
-/*! \overload
-
-  Replaces the current data container with the provided \a data container.
-
-  Since a QSharedPointer is used, multiple QCPBars may share the same data container safely.
-  Modifying the data in the container will then affect all bars that share the container. Sharing
-  can be achieved by simply exchanging the data containers wrapped in shared pointers:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpbars-datasharing-1
-
-  If you do not wish to share containers, but create a copy from an existing container, rather use
-  the \ref QCPDataContainer<DataType>::set method on the bar's data container directly:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpbars-datasharing-2
-
-  \see addData
-*/
-void QCPBars::setData(QSharedPointer<QCPBarsDataContainer> data)
+QCPBarsFeed QCPBars::feed()
 {
-    if (mDataContainer == data)
-        return;
-    update();
-    mDataContainer = data;
-    notifyGroupRevision();
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
 }
 
 /*! \overload
 
-  Replaces the current data with the provided points in \a keys and \a values. The provided
-  vectors should have equal length. Else, the number of added points will be the size of the
-  smallest vector.
+  Replaces the current data with the provided points in \a keys and \a values. Vectors
+  of different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
@@ -691,9 +656,7 @@ void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values
                       bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    mDataContainer->clear();
-    addData(keys, values, alreadySorted);
-    notifyGroupRevision();
+    setColumns(keys, { values }, alreadySorted);
 }
 
 /*!
@@ -816,47 +779,25 @@ void QCPBars::setStackingGap(double pixels)
 
 /*! \overload
 
-  Adds the provided points in \a keys and \a values to the current data. The provided vectors
-  should have equal length. Else, the number of added points will be the size of the smallest
-  vector.
+  Adds the provided points in \a keys and \a values to the current data. Vectors of
+  different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPBars::addData(const QVector<double>& keys, const QVector<double>& values,
                       bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    const int n = keys.size();
-    QVector<QCPBarsData> tempData(n);
-    QVector<QCPBarsData>::iterator it = tempData.begin();
-    const QVector<QCPBarsData>::iterator itEnd = tempData.end();
-    int i = 0;
-    while (it != itEnd)
-    {
-        it->key = keys[i];
-        it->value = values[i];
-        ++it;
-        ++i;
-    }
-    mDataContainer->add(
-        tempData, alreadySorted); // don't modify tempData beyond this to prevent copy on write
-    notifyGroupRevision();
+    addColumns(keys, { values }, alreadySorted);
 }
 
 /*! \overload
   Adds the provided data point as \a key and \a value to the current data.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPBars::addData(double key, double value)
 {
-    mDataContainer->add(QCPBarsData(key, value));
-    notifyGroupRevision();
+    addRow(QCPBarsData(key, value));
 }
 
 /*! \internal
@@ -971,20 +912,18 @@ void QCPBars::moveRelativeTo(QCPBars* bars, bool above)
 QCPDataSelection QCPBars::selectTestRect(const QRectF& rect, bool onlySelectable) const
 {
     QCPDataSelection result;
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return result;
     if (!keyAxisRaw() || !valueAxisRaw())
         return result;
 
-    QCPBarsDataContainer::const_iterator visibleBegin, visibleEnd;
-    getVisibleDataBounds(visibleBegin, visibleEnd);
-
-    for (QCPBarsDataContainer::const_iterator it = visibleBegin; it != visibleEnd; ++it)
+    const Rows rows = currentRows();
+    const QCPDataRange visible = visibleRows(rows);
+    for (int i = visible.begin(); i < visible.end(); ++i)
     {
-        if (rect.intersects(getBarRect(it->key, it->value)))
-            result.addDataRange(QCPDataRange(int(it - mDataContainer->constBegin()),
-                                             int(it - mDataContainer->constBegin() + 1)),
-                                false);
+        const QCPBarsData bar = rows[i];
+        if (rect.intersects(getBarRect(bar.key, bar.value)))
+            result.addDataRange(QCPDataRange(i, i + 1), false);
     }
     result.simplify();
     return result;
@@ -1000,22 +939,20 @@ QCPDataSelection QCPBars::selectTestRect(const QRectF& rect, bool onlySelectable
 */
 std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
 {
-    if (mDataContainer->isEmpty() || !keyAxisRaw() || !valueAxisRaw())
+    if (!hasRows() || !keyAxisRaw() || !valueAxisRaw())
         return std::nullopt;
     // A bar is hit inside its rect and nowhere else: its rect is what the user sees, and the
     // selection tolerance does not grow it. The axis rect check is the adapter's.
     const QPointF pos(at.x, at.y);
-    QCPBarsDataContainer::const_iterator visibleBegin, visibleEnd;
-    getVisibleDataBounds(visibleBegin, visibleEnd);
-    for (QCPBarsDataContainer::const_iterator it = visibleBegin; it != visibleEnd; ++it)
+    const Rows rows = currentRows();
+    const QCPDataRange visible = visibleRows(rows);
+    for (int i = visible.begin(); i < visible.end(); ++i)
     {
-        if (getBarRect(it->key, it->value).contains(pos))
+        const QCPBarsData bar = rows[i];
+        if (getBarRect(bar.key, bar.value).contains(pos))
         {
             if (details)
-            {
-                const int pointIndex = int(it - mDataContainer->constBegin());
-                details->setValue(QCPDataSelection(QCPDataRange(pointIndex, pointIndex + 1)));
-            }
+                details->setValue(QCPDataSelection(QCPDataRange(i, i + 1)));
             return mParentPlot->selectionTolerance() * 0.99;
         }
     }
@@ -1035,7 +972,7 @@ QCPRange QCPBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) co
     better fit, he should call the corresponding axis rescale multiple times in a row.
     */
     QCPRange range;
-    range = mDataContainer->keyRange(foundRange, inSignDomain);
+    range = currentRows().keyRange(foundRange, inSignDomain);
 
     // determine exact range of bars by including bar width and barsgroup offset:
     if (foundRange && keyAxisRaw())
@@ -1065,23 +1002,21 @@ QCPRange QCPBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) co
 QCPRange QCPBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
                                 const QCPRange& inKeyRange) const
 {
-    // Note: can't simply use mDataContainer->valueRange here because we need to
+    // Note: can't simply use Rows::valueRange here because we need to
     // take into account bar base value and possible stacking of multiple bars
     QCPRange range;
     range.lower = mBaseValue;
     range.upper = mBaseValue;
     bool haveLower = true; // set to true, because baseValue should always be visible in bar charts
     bool haveUpper = true; // set to true, because baseValue should always be visible in bar charts
-    QCPBarsDataContainer::const_iterator itBegin = mDataContainer->constBegin();
-    QCPBarsDataContainer::const_iterator itEnd = mDataContainer->constEnd();
-    if (inKeyRange != QCPRange())
+    const Rows rows = currentRows();
+    const bool restricted = inKeyRange != QCPRange();
+    const auto begin = restricted ? rows.findBegin(inKeyRange.lower, false) : rows.begin();
+    const auto end = restricted ? rows.findEnd(inKeyRange.upper, false) : rows.end();
+    for (auto it = begin; it != end; ++it)
     {
-        itBegin = mDataContainer->findBegin(inKeyRange.lower, false);
-        itEnd = mDataContainer->findEnd(inKeyRange.upper, false);
-    }
-    for (QCPBarsDataContainer::const_iterator it = itBegin; it != itEnd; ++it)
-    {
-        const double current = it->value + getStackedBaseValue(it->key, it->value >= 0);
+        const QCPBarsData bar = *it;
+        const double current = bar.value + getStackedBaseValue(bar.key, bar.value >= 0);
         if (qIsNaN(current))
             continue;
         if (inSignDomain == QCP::sdBoth || (inSignDomain == QCP::sdNegative && current < 0)
@@ -1107,31 +1042,21 @@ QCPRange QCPBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
 /* inherits documentation from base class */
 QPointF QCPBars::dataPixelPosition(qsizetype index) const
 {
-    if (index >= 0 && index < static_cast<qsizetype>(mDataContainer->size()))
-    {
-        QCPAxis* keyAxis = keyAxisRaw();
-        QCPAxis* valueAxis = valueAxisRaw();
-        if (!keyAxis || !valueAxis)
-        {
-            return {};
-        }
-
-        const QCPDataContainer<QCPBarsData>::const_iterator it
-            = mDataContainer->constBegin() + index;
-        const double valuePixel
-            = valueAxis->coordToPixel(getStackedBaseValue(it->key, it->value >= 0) + it->value);
-        const double keyPixel = keyAxis->coordToPixel(it->key)
-            + (mBarsGroup ? mBarsGroup->keyPixelOffset(this, it->key) : 0);
-        if (keyAxis->orientation() == Qt::Horizontal)
-            return { keyPixel, valuePixel };
-        else
-            return { valuePixel, keyPixel };
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "Index out of bounds" << index;
+    if (!holdsRow(index))
         return {};
-    }
+    QCPAxis* keyAxis = keyAxisRaw();
+    QCPAxis* valueAxis = valueAxisRaw();
+    if (!keyAxis || !valueAxis)
+        return {};
+
+    const QCPBarsData bar = at(index);
+    const double valuePixel
+        = valueAxis->coordToPixel(getStackedBaseValue(bar.key, bar.value >= 0) + bar.value);
+    const double keyPixel = keyAxis->coordToPixel(bar.key)
+        + (mBarsGroup ? mBarsGroup->keyPixelOffset(this, bar.key) : 0);
+    if (keyAxis->orientation() == Qt::Horizontal)
+        return { keyPixel, valuePixel };
+    return { valuePixel, keyPixel };
 }
 
 /* inherits documentation from base class */
@@ -1139,7 +1064,7 @@ void QCPBars::draw(QCPDrawContext& context) const
 {
     if (!keyAxisRaw() || !valueAxisRaw())
         return;
-    if (mDataContainer->isEmpty())
+    if (!hasRows())
         return;
 
     // Every bar is recorded, visible or not: the recording outlives the visible range, and a
@@ -1176,7 +1101,7 @@ void QCPBars::draw(QCPDrawContext& context) const
 
 /*! \internal
 
-  Records \a segments of the data container in order, each bar with the pen and brush its segment
+  Records \a segments of the data in order, each bar with the pen and brush its segment
   draws with: the selection decorator's for a selected one.
 */
 void QCPBars::recordSegments(QCPDrawContext& context, const QList<QCPDataRange>& segments,
@@ -1184,13 +1109,13 @@ void QCPBars::recordSegments(QCPDrawContext& context, const QList<QCPDataRange>&
 {
     const QPen pen = selected && mSelectionDecorator ? mSelectionDecorator->pen() : mPen;
     const QBrush brush = selected && mSelectionDecorator ? mSelectionDecorator->brush() : mBrush;
+    const Rows rows = currentRows();
     for (const QCPDataRange& segment : segments)
-    {
-        auto it = mDataContainer->constBegin() + segment.begin();
-        const auto end = it + segment.size();
-        for (; it != end; ++it)
-            recordBar(context, it->key, it->value, pen, brush);
-    }
+        for (int i = segment.begin(); i < segment.end(); ++i)
+        {
+            const QCPBarsData bar = rows[i];
+            recordBar(context, bar.key, bar.value, pen, brush);
+        }
 }
 
 /*! \internal
@@ -1269,45 +1194,27 @@ void QCPBars::drawLegendIcon(QCPDrawContext& icon) const
 
 /*!  \internal
 
-  called by \ref draw to determine which data (key) range is visible at the current key axis range
-  setting, so only that needs to be processed. It also takes into account the bar width.
-
-  \a begin returns an iterator to the lowest data point that needs to be taken into account when
-  plotting. Note that in order to get a clean plot all the way to the edge of the axis rect, \a
-  lower may still be just outside the visible range.
-
-  \a end returns an iterator one higher than the highest visible data point. Same as before, \a end
-  may also lie just outside of the visible range.
-
-  if the plottable contains no data, both \a begin and \a end point to constEnd.
+  The rows whose bars reach into the visible key range. The first and the last may lie just outside,
+  so that the bars run to the edge of the axis rect. Empty without a key axis.
 */
-void QCPBars::getVisibleDataBounds(QCPBarsDataContainer::const_iterator& begin,
-                                   QCPBarsDataContainer::const_iterator& end) const
+QCPDataRange QCPBars::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw())
-    {
-        begin = mDataContainer->constEnd();
-        end = mDataContainer->constEnd();
-        return;
-    }
-    if (mDataContainer->isEmpty())
-    {
-        begin = mDataContainer->constEnd();
-        end = mDataContainer->constEnd();
-        return;
-    }
+    if (!keyAxisRaw() || rows.isEmpty())
+        return {};
 
     const QCPAxis* const keyAxis = keyAxisRaw();
     const QCPRange range = keyAxis->range();
-    begin = mDataContainer->findBegin(range.lower);
-    end = mDataContainer->findEnd(range.upper);
+    int begin = int(rows.findBegin(range.lower).index());
+    int end = int(rows.findEnd(range.upper).index());
     // Progress along the key axis: pixels that grow with the key, whichever way the axis runs.
     const int sign = keyAxis->pixelOrientation();
     const bool horizontal = keyAxis->orientation() == Qt::Horizontal;
     // The edge of a bar that faces the visible range: the furthest one below the range, the
     // nearest one above it.
-    const auto nearEdge = [&](const QRectF& bar, bool fromUpperBound)
+    const auto nearEdge = [&](int row, bool fromUpperBound)
     {
+        const QCPBarsData data = rows[row];
+        const QRectF bar = getBarRect(data.key, data.value);
         const double first = sign * (horizontal ? bar.left() : bar.top());
         const double second = sign * (horizontal ? bar.right() : bar.bottom());
         return fromUpperBound ? qMin(first, second) : qMax(first, second);
@@ -1317,21 +1224,12 @@ void QCPBars::getVisibleDataBounds(QCPBarsDataContainer::const_iterator& begin,
 
     // walk down from the first data point inside the range, keeping every bar that still reaches
     // into it:
-    QCPBarsDataContainer::const_iterator it = begin;
-    while (it != mDataContainer->constBegin())
-    {
-        --it;
-        if (nearEdge(getBarRect(it->key, it->value), false) < lowerBound)
-            break;
-        begin = it;
-    }
+    while (begin > 0 && !(nearEdge(begin - 1, false) < lowerBound))
+        --begin;
     // walk up from one past the last data point inside the range, likewise:
-    for (it = end; it != mDataContainer->constEnd(); ++it)
-    {
-        if (nearEdge(getBarRect(it->key, it->value), true) > upperBound)
-            break;
-        end = it + 1;
-    }
+    while (end < rows.size() && !(nearEdge(end, true) > upperBound))
+        ++end;
+    return { begin, end };
 }
 
 /*! \internal
@@ -1449,18 +1347,14 @@ double QCPBars::getStackedBaseValue(double key, bool positive) const
                    : 1e-14); // should be safe even when changed to use float at some point
         if (key == 0)
             epsilon = (sizeof(key) == 4 ? 1e-6 : 1e-14);
-        QCPBarsDataContainer::const_iterator it
-            = mBarBelow.data()->mDataContainer->findBegin(key - epsilon);
-        QCPBarsDataContainer::const_iterator itEnd
-            = mBarBelow.data()->mDataContainer->findEnd(key + epsilon);
-        while (it != itEnd)
+        const QCPBars& below = *mBarBelow;
+        const qsizetype end = below.findEnd(key + epsilon);
+        for (qsizetype i = below.findBegin(key - epsilon); i < end; ++i)
         {
-            if (it->key > key - epsilon && it->key < key + epsilon)
-            {
-                if ((positive && it->value > max) || (!positive && it->value < max))
-                    max = it->value;
-            }
-            ++it;
+            const QCPBarsData bar = below.at(i);
+            if (bar.key > key - epsilon && bar.key < key + epsilon
+                && ((positive && bar.value > max) || (!positive && bar.value < max)))
+                max = bar.value;
         }
         // recurse down the bar-stack to find the total height:
         return max + mBarBelow.data()->getStackedBaseValue(key, positive);

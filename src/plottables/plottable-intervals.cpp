@@ -202,12 +202,32 @@ void QCPIntervals::followLaneLayout()
     });
 }
 
-void QCPIntervals::setData(qcp::intervals::Columns columns)
+static void throwIfInvalid(const qcp::intervals::Columns& columns)
 {
-    update();
     if (auto error = qcp::intervals::invalidColumns(columns))
         throw std::invalid_argument(*error);
+}
+
+void QCPIntervalsFeed::setData(qcp::intervals::Columns columns) const
+{
+    throwIfInvalid(columns);
+    qcp::detail::post<QCPIntervals>(
+        *this, [held = std::move(columns)](QCPIntervals& intervals) mutable { intervals.setData(std::move(held)); },
+        std::source_location::current());
+}
+
+QCPIntervalsFeed QCPIntervals::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return QCPIntervalsFeed(feedChannel(), this);
+}
+
+void QCPIntervals::setData(qcp::intervals::Columns columns)
+{
+    throwIfInvalid(columns);
     const QCPLaneLayout::Batch lanesChangedLast(mLayout);
+    const QCPEmissionScope scope; // its slots run before the lanes report, once, what they changed too
+    update();
     mGesture.reset();
     mRubberBand.reset();
     const QVector<qint64> selected = selectedIds();
@@ -216,6 +236,7 @@ void QCPIntervals::setData(qcp::intervals::Columns columns)
     updateSubRows();
     markLayersDirty();
     setSelectedRows(rowsWithIds(selected));
+    emitDataCommitted();
 }
 
 QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
@@ -232,6 +253,7 @@ QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 QCPIntervals::~QCPIntervals()
 {
     beginTeardown(this);
+    closeFeed();
     delete mLabelLayer; // the plot owns it, so leaving does not take it
     // The layer's deletion reaches a slot, which may delete the plot: a layout the plot owned went
     // with it (see QCPLayerable::forgetGonePlot), and mLayout is guarded.

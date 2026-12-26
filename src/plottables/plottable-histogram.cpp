@@ -119,12 +119,19 @@ void QCPHistogram::followKeyAxis()
 QCPHistogram::~QCPHistogram()
 {
     beginTeardown(this);
+    closeFeed();
     // The bins and the data source are the parts this level hands out, freed inside this body -
     // before its own members (the pipeline and the renderer) and before the base class's report:
     // declare them gone first.
     beginPartsFreed<QCPHistogram>();
     mResult.reset();
     mDataSource.reset();
+}
+
+QCPHistogramFeed QCPHistogram::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
 }
 
 QCPScale QCPHistogram::keyScale() const
@@ -190,6 +197,7 @@ void QCPHistogram::onPipelineFinished(uint64_t generation)
 {
     if (generation < mAcceptedGeneration)
         return;
+    const QCPEmissionScope scope; // a slot may delete this histogram: it runs once we are done
     mResetForScale.reset();
     auto result = pipelineResult();
     // A job started before the key scale changed: its bins mean nothing in the new scale.
@@ -204,6 +212,14 @@ void QCPHistogram::onPipelineFinished(uint64_t generation)
         return;
     }
     takeResult(std::move(result));
+    if (generation >= mDataGeneration && !mDataAnnounced)
+        announceData();
+}
+
+void QCPHistogram::announceData()
+{
+    mDataAnnounced = true;
+    emitDataCommitted();
 }
 
 std::shared_ptr<Histogram1D> QCPHistogram::pipelineResult() const
@@ -222,15 +238,67 @@ QCPHistogram1DOps QCPHistogram::histogram() const
                              });
 }
 
+void QCPHistogram::setData(std::vector<std::vector<double>> columns)
+{
+    if (mRows.setColumns(std::move(columns)))
+        countRows();
+}
+
+void QCPHistogram::setData(const QVector<double>& values)
+{
+    setData(qcp::detail::copiesOf({ values }));
+}
+
+void QCPHistogram::addData(double value)
+{
+    if (mRows.addRow(std::span(&value, 1)))
+        countRows();
+}
+
+void QCPHistogram::addData(const QVector<double>& values)
+{
+    addData(std::vector { values });
+}
+
+void QCPHistogram::addData(std::vector<QVector<double>> columns)
+{
+    if (mRows.addColumns(std::move(columns)))
+        countRows();
+}
+
+void QCPHistogram::removeFirst(qsizetype count)
+{
+    if (mRows.removeFirst(count))
+        countRows();
+}
+
 void QCPHistogram::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
 {
+    const bool none = !source;
+    mRows.show(std::move(source));
+    if (!none)
+        return countRows();
     update();
-    mDataSource = std::move(source);
+    mDataSource.reset();
+    mDataAnnounced = true; // there is nothing to announce
+    const QPointer<QCPHistogram> alive(this);
+    mPipeline.setSource(nullptr);
+    if (alive)
+        clearResult();
+}
+
+// A worker reads the rows while more may be added here, hence the lasting ones.
+void QCPHistogram::countRows()
+{
+    update();
+    mDataSource = mRows.lasting();
+    mDataAnnounced = false;
     reserveCycleSlots(cycleSlots()); // a column draws its own colour: take them before a neighbour joins
+    const QCPEmissionScope scope;
     const QPointer<QCPHistogram> alive(this);
     mPipeline.setSource(mDataSource);
-    if (alive && !mDataSource)
-        clearResult();
+    if (alive)
+        mDataGeneration = mPipeline.currentGeneration();
 }
 
 // No job runs for a null source, so nothing would replace the old bars; one still running for
@@ -248,9 +316,11 @@ void QCPHistogram::setBinned(std::vector<double> edges, std::vector<std::vector<
         qWarning() << "QCPHistogram::setBinned: every column needs edges.size() - 1 heights, ignored";
         return;
     }
+    mRows.show(nullptr);
     mDataSource.reset();
     mAutoRange.reset();
     installTransform();
+    const QCPEmissionScope scope;
     update(); // before the pipeline signals below: a slot may delete this histogram
     const QPointer<QCPHistogram> alive(this);
     mPipeline.setSource(nullptr);
@@ -260,6 +330,7 @@ void QCPHistogram::setBinned(std::vector<double> edges, std::vector<std::vector<
     const std::size_t columns = heights.size();
     takeResult(std::make_shared<Histogram1D>(
         Histogram1D { std::move(edges), std::move(heights), std::vector<int>(columns, 0), keyScale() }));
+    announceData();
 }
 
 void QCPHistogram::setBins(int bins)

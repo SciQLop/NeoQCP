@@ -1537,7 +1537,7 @@ void TestColorByScalar::aCurveGivenDataOfAnotherSizeDropsItsColours()
 
 // data() hands out the container, which no setter sees: the rect decides whether its bar shows from
 // what the curve can colour now, so values for another size show no bar.
-void TestColorByScalar::aCurveEditedThroughItsContainerHidesTheBar()
+void TestColorByScalar::aCurveWithMoreRowsThanColoursHidesTheBar()
 {
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
@@ -1546,11 +1546,11 @@ void TestColorByScalar::aCurveEditedThroughItsContainerHidesTheBar()
     mPlot->replot();
     QVERIFY(scale->visible());
 
-    curve->data()->add(QCPCurveData(3, 3, 1));
+    curve->addData(QCPCurveData(3, 3, 1));
     mPlot->replot();
     QVERIFY2(!scale->visible(), "the bar stayed for a curve drawn uncoloured");
 
-    curve->data()->removeAfter(2.5);
+    curve->setColorValues(std::vector<double> { 0, 1, 2, 3 });
     mPlot->replot();
     QVERIFY2(scale->visible(), "the bar did not come back with a matching size");
 }

@@ -1271,7 +1271,7 @@ void TestPolar::deletingTheRadialAxisLeavesTheGraphInert()
     test_misuse::calls.clear(); // drawing an inert graph reports it once: that is the inert rule
 
     // Inert, not deleted: the data is still there and the plot still draws.
-    QCOMPARE(graph->data()->size(), 2);
+    QCOMPARE(graph->dataCount(), 2);
     delete area; // a layout element unregisters itself: remove() would delete it
     settle(plot);
 }
@@ -1320,7 +1320,7 @@ void TestPolar::deletingTheAreaDoesNotDeleteTheGraph()
     QCOMPARE(plot.plottableCount(), 1);
     settle(plot);
     test_misuse::calls.clear(); // drawing a graph without a system reports it once
-    QCOMPARE(graph->data()->size(), 2);
+    QCOMPARE(graph->dataCount(), 2);
 }
 
 void TestPolar::backgroundStaysInsideTheDisc()

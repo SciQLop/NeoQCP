@@ -33,11 +33,6 @@ public slots:
   void snippetQCPStatisticalBox();
   void snippetQCPFinancial();
   void snippetQCPAxisTickers();
-  void snippetQCPCurveDataSharing();
-  void snippetQCPBarsDataSharing();
-  void snippetQCPStatisticalBoxDataSharing();
-  void snippetQCPFinancialDataSharing();
-  void snippetQCPErrorBarsDataSharing();
   void snippetQCPDataSelectionIterating();
   void snippetQCPDataSelectionPointAtPos();
   

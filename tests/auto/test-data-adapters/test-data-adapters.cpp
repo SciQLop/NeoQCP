@@ -779,22 +779,22 @@ void TestDataAdapters::everyPlottableSetDataTakesRanges()
     QCPFinancial financial;
     financial.setData(stdVector, span, view, stdVector, span);
     QCOMPARE(financial.dataCount(), 3);
-    QCOMPARE(financial.data()->at(2)->open, 6.0);
-    QCOMPARE(financial.data()->at(2)->high, 9.0);
+    QCOMPARE(financial.at(2).open, 6.0);
+    QCOMPARE(financial.at(2).high, 9.0);
 
     QCPStatisticalBox box;
     box.setData(stdVector, span, view, stdVector, span, view);
     QCOMPARE(box.dataCount(), 3);
-    QCOMPARE(box.data()->at(1)->median, 2.0);
-    QCOMPARE(box.data()->at(1)->maximum, 8.0);
+    QCOMPARE(box.at(1).median, 2.0);
+    QCOMPARE(box.at(1).maximum, 8.0);
 
     QCPErrorBars errors;
     errors.setData(span);
     QCOMPARE(errors.dataCount(), 3);
-    QCOMPARE(errors.data()->at(2).errorMinus, 6.0);
+    QCOMPARE(errors.at(2).errorMinus, 6.0);
     errors.setData(view, stdVector);
-    QCOMPARE(errors.data()->at(2).errorMinus, 9.0);
-    QCOMPARE(errors.data()->at(2).errorPlus, 3.0);
+    QCOMPARE(errors.at(2).errorMinus, 9.0);
+    QCOMPARE(errors.at(2).errorPlus, 3.0);
 }
 
 void TestDataAdapters::mismatchedLengthsAreReportedAndChangeNothing()
@@ -867,13 +867,13 @@ void TestDataAdapters::fluentSetDataTakesRanges()
     QCOMPARE(curve->dataCount(), 3);
 
     auto financial = plot.add<QCPFinancial>().setData(stdVector, span, view, stdVector, span);
-    QCOMPARE(financial->data()->at(2)->high, 9.0);
+    QCOMPARE(financial->at(2).high, 9.0);
 
     auto box = plot.add<QCPStatisticalBox>().setData(stdVector, span, view, stdVector, span, view);
-    QCOMPARE(box->data()->at(1)->maximum, 8.0);
+    QCOMPARE(box->at(1).maximum, 8.0);
 
     auto errors = plot.add<QCPErrorBars>().setData(span);
-    QCOMPARE(errors->data()->at(2).errorMinus, 6.0);
+    QCOMPARE(errors->at(2).errorMinus, 6.0);
     errors.setData(view, stdVector);
-    QCOMPARE(errors->data()->at(2).errorMinus, 9.0);
+    QCOMPARE(errors->at(2).errorMinus, 9.0);
 }

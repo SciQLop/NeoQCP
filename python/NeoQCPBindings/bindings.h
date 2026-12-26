@@ -3,6 +3,16 @@
 #ifndef NEOQCP_BINDINGS_H
 #define NEOQCP_BINDINGS_H
 
+#ifdef QCP_SHIBOKEN_GENERATOR
+// Out of the way of the plain classes of glue-feeds.h.
+#define QCPBarsFeed QCPBarsFeedTemplate
+#define QCPCurveFeed QCPCurveFeedTemplate
+#define QCPFinancialFeed QCPFinancialFeedTemplate
+#define QCPStatisticalBoxFeed QCPStatisticalBoxFeedTemplate
+#define QCPPolarGraphFeed QCPPolarGraphFeedTemplate
+#define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
+#define QCPHistogramFeed QCPHistogramFeedTemplate
+#endif
 #include <qcustomplot.h>
 
 // The owned-object conversions (glue.h) every wrapper uses: parts cross to Python through them.
@@ -12,6 +22,8 @@
 #include "glue-data.h"
 // The binding-side QCPGraphPlottable1D subclass (add-functions cannot attach to a typedef-type).
 #include "glue-plottables.h"
+// The feeds that are names of a template in C++, as classes for shiboken.
+#include "glue-feeds.h"
 #include "glue-draw.h"
 
 // The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.

@@ -197,14 +197,13 @@ class ArcPlottable : public QCPPlottable1D<QCPGraphData>
 public:
     ArcPlottable() : QCPPlottable1D<QCPGraphData>(QCP::Capabilities()) { }
 
-    void setArc(QVector<QCPGraphData> points) { mDataContainer->set(points); }
-
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
     void draw(QCPDrawContext& context) const override
     {
         std::vector<QPointF> arc;
-        for (const QCPGraphData& point : *mDataContainer)
+        const Rows rows = currentRows();
+        for (const QCPGraphData point : rows)
             arc.emplace_back(point.key, point.value);
         context.polyline(std::make_shared<const std::vector<QPointF>>(std::move(arc)),
                          QPen(Qt::black, 3));
@@ -837,7 +836,7 @@ void TestCoordinateSystem::aRecordingPlottableWithNoNeedsJoinsPolar()
     // asked for in angle coordinates, as a plottable reads them.
     const auto angleCoord = [area](double degrees)
     { return area->angularAxis()->angleRadToCoord(degrees / 180.0 * M_PI); };
-    arc->setArc(QVector<QCPGraphData> { { angleCoord(40), 0.5 }, { angleCoord(50), 0.5 } });
+    arc->setData(QVector<QCPGraphData> { { angleCoord(40), 0.5 }, { angleCoord(50), 0.5 } });
     settle(plot);
 
     // The pixels are the ones the axes themselves give that polar coordinate.
@@ -1110,7 +1109,7 @@ void TestCoordinateSystem::aBracketDecorationNeedsAKeyAxis()
     QCustomPlot plot;
     QCPPolarArea* area = polarArea(plot);
     auto* arc = area->add<ArcPlottable>().get();
-    arc->setArc(QVector<QCPGraphData> { { 0, 0.5 }, { 90, 0.5 } });
+    arc->setData(QVector<QCPGraphData> { { 0, 0.5 }, { 90, 0.5 } });
     auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
     QCPSelectionDecoratorBracket* drawn = bracket.get();
     arc->setSelectionDecorator(std::move(bracket));

@@ -85,7 +85,7 @@ Reference: <a href="api/classQCPBars.html">QCPBars</a>, <a href="api/classQCPBar
 - `csOhlc`: a vertical line from low to high, with a tick to the left for the open and to the right for the close.
 
 You can give the four values directly, with `setData(keys, open, high, low, close)`.
-Or you can bin a plain time series: `timeSeriesToOhlc(time, value, binSize)` returns a container of OHLC data.
+Or you can bin a plain time series: `timeSeriesToOhlc(time, value, binSize)` returns the candles, for `setData()`.
 Bins are centred on multiples of `binSize` (shifted by an optional offset). Each bin's key is its centre.
 
 ```{literalinclude} snippets/plottables.cpp
@@ -123,6 +123,8 @@ Both must be in the same plot: when either one is taken out with `take()`, the e
 - Error `i` belongs to data point `i` of the data plottable. For a `QCPGraph`, that is the order after sorting by key.
 - `setData(error)` gives a symmetric error. `setData(errorMinus, errorPlus)` gives one below and one above.
 - `setErrorType(etValueError)`, the default, draws errors along the value axis. `etKeyError` draws them along the key axis. For both, use two `QCPErrorBars`.
+- `addData()` appends errors, for the points that were appended. `removeFirst(n)` drops the errors of the first `n` points, when a rolling window dropped the points.
+- `viewData(errorMinus, errorPlus, keeper)` reads your own arrays without a copy.
 - `setWhiskerWidth()` sets the width of the end caps in pixels, 9 by default.
 - `setSymbolGap()` leaves a gap around the data point, 10 pixels by default, so the bar does not cross the marker.
 - `rescaleAxes()` takes the error bars into account.
@@ -157,9 +159,8 @@ Reference: <a href="api/classQCPStatisticalBox.html">QCPStatisticalBox</a>.
 ## Histograms: QCPHistogram
 
 `QCPHistogram` counts values into bins and draws one bar per bin.
-It reads a multi-column data source, the same kind a `QCPGraph` uses (see {doc}`graphs`).
-Each column gets its own histogram, and all columns share the same bins.
-The keys of the source are not used: only the values are counted.
+`setData(values)` counts one list of values.
+`setData(columns)` takes several: each column gets its own histogram, and all columns share the same bins.
 
 ```{literalinclude} snippets/plottables.cpp
 :start-after: // [plottables_histogram]
@@ -176,7 +177,10 @@ The bins lie along the key axis, and the bar heights along the value axis.
 - By default the bins cover the data, from its smallest to its largest value. They are fixed on the first data. Later data can only widen them, never shrink them, so the bars do not jump around as data streams in. `resetEdges()` forgets them, and the next data sets them again.
 - `setFixedRange(range)` gives the bins a fixed range instead. Values outside it are not counted. `setFixedRange(std::nullopt)` goes back to automatic bins.
 - NaN and infinite values are skipped.
-- `histogramReady` is emitted after every new result.
+- `addData()` counts more values. `removeFirst(n)` forgets the oldest `n` of each column.
+- `viewData(values, keeper)` counts your own array without a copy. `setDataSource()` takes the same kind of source a `QCPGraph` uses (see {doc}`graphs`); its keys are not used.
+- `histogramReady` is emitted after every new result, and `dataCommitted` once the bars show all the values given so far. Calls in quick succession share one.
+- Every change counts all the values again, on a worker thread. Send streamed values in blocks rather than one by one.
 
 `setNormalization()` says what a bar's height means:
 
@@ -225,7 +229,7 @@ It takes the bin edges, in increasing order, and one list of heights per column.
 - `setBinned()` replaces the data source, and the normalization does not apply to these heights.
 
 Binning runs on a worker thread, like the resampling of the zero-copy plottables ({doc}`performance`).
-Right after `setDataSource()` there are no bars yet. That is why the examples rescale the axes on `histogramReady`.
+Right after `setData()` there are no bars yet. That is why the examples rescale the axes on `histogramReady`.
 `histogram()` returns the bins and heights on screen, or an empty handle before the first result.
 A histogram cannot be selected with the mouse yet.
 
@@ -323,3 +327,16 @@ The plottable never changes its own data. It emits `intervalsEdited`, `intervalC
 {doc}`interactions` covers mouse handling in general.
 
 Reference: <a href="api/classQCPIntervals.html">QCPIntervals</a>, <a href="api/classQCPLaneLayout.html">QCPLaneLayout</a>.
+
+## Data calls they share
+
+`QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.
+Rows with the same key stay in the order they came.
+A key that is not finite is a misuse: the call reports it and changes nothing.
+
+- `setData()` and `addData()` take one array per member of the row, or a list of rows (`QCPBarsData`, `QCPCurveData`...).
+- `removeDataBefore(key)`, `removeDataAfter(key)` and `removeData(from, to)` drop rows.
+- `at(i)` is one row and `rows()` all of them, as a range you can loop over. It stays what it was when the plottable gets other data.
+- `viewData(keys, values, keeper)` shows your own arrays without a copy. They must be sorted, and stay still while they are shown.
+- `setDataSource(source)` shows a source that several plottables may share. Rows that are viewed or shared can be replaced, not edited.
+- `feed()` gives what a worker thread sends data through, with the same calls. `QCPErrorBars`, `QCPHistogram` and `QCPIntervals` have one too. {doc}`graphs` explains feeds.

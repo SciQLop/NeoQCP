@@ -86,9 +86,7 @@ See {doc}`plottables`.
   With one column the box is empty and outlined; with several it is lightly filled.
 - **`QCPIntervals::pixelOf()` returns -1 as y before the first layout, and 0 as x without a key axis.**
   Neither is reported. Replot once before asking for pixels.
-- **Removing data at a NaN key does nothing on the classic containers.**
-  `data()->remove(NaN)`, `removeBefore(NaN)` and `removeAfter(NaN)` on a curve, bars or financial chart remove nothing.
-  They give no warning, as in 2.x. A graph reports the same call as a misuse.
+- **`QCPIntervals` has no `addData()`.** Give it all its bars again with `setData()`.
 
 ## Colormaps
 

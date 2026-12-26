@@ -402,7 +402,7 @@ private slots:
     void theTwoXPropertiesAnswer();
     void aGraphIsSelectableBeyondTheRectWhenAsked();
     void aFillBrushWithoutAFillDoesNotDirty();
-    void removeDataWithAnEmptyIntervalRemovesNothing();
+    void removeDataBetweenEqualKeysRemovesThatKey();
     void componentSetterOutOfRangeReportsOnce();
     void longComponentListsStopAtTheLastComponent();
     void setComponentPenToItsThemedPenSticks();

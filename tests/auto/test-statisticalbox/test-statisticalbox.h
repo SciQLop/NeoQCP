@@ -9,6 +9,7 @@ private slots:
     void recordedBoxesMatchTheirReferences_data();
     void everyStyleSetterReRecords();
     void anUnstyledOutlierMarkerTakesTheBoxPen();
+    void boxesAtOneKeyDrawTheirOutliersOnce();
     void theLegendIconIsRecorded();
     void theLegendIconKeepsTheAntialiasingSetting();
 };

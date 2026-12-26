@@ -728,10 +728,9 @@ void MainWindow::genQCPStatisticalBox()
   QCPStatisticalBox *statistical = customPlot->add<QCPStatisticalBox>().get();
   statistical->addData(-1, -1.2, -0.35, 0.1, 0.4, 1.1);
   statistical->addData(0, -1.4, -0.7, -0.1, 0.34, 0.9);
-  statistical->addData(1, -0.6, -0.2, 0.15, 0.6, 1.2);
+  statistical->addData(1, -0.6, -0.2, 0.15, 0.6, 1.2, {-0.9, -1, 1.35, 1.4, 1.1});
   statistical->setBrush(QColor(0, 0, 255, 20));
   
-  (statistical->data()->begin()+2)->outliers << -0.9 << -1 << 1.35 << 1.4 << 1.1;
   statistical->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue, 5));
   
   customPlot->xAxis->setRange(-3, 3);
@@ -819,7 +818,7 @@ void MainWindow::genQCPFinancial()
   // create candlestick chart:
   QCPFinancial *candlesticks = customPlot->add<QCPFinancial>().get();
   candlesticks->setChartStyle(QCPFinancial::csCandlestick);
-  candlesticks->data()->set(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
+  candlesticks->setData(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
   candlesticks->setWidth(binSize*0.9);
   candlesticks->setTwoColored(true);
   candlesticks->setBrushPositive(QColor(245, 245, 245));
@@ -830,7 +829,7 @@ void MainWindow::genQCPFinancial()
   // create ohlc chart:
   QCPFinancial *ohlc = customPlot->add<QCPFinancial>().get();
   ohlc->setChartStyle(QCPFinancial::csOhlc);
-  ohlc->data()->set(QCPFinancial::timeSeriesToOhlc(time, value2, binSize, startTime));
+  ohlc->setData(QCPFinancial::timeSeriesToOhlc(time, value2, binSize, startTime));
   ohlc->setWidth(binSize*0.75);
   ohlc->setTwoColored(true);
 

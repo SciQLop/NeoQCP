@@ -80,7 +80,7 @@ private slots:
     void anExportHasTheColoursSetWhileTheSummaryIsLate();
     void newDataAfterUncolouringStopsTheOriginRequest();
     void aCurveGivenDataOfAnotherSizeDropsItsColours();
-    void aCurveEditedThroughItsContainerHidesTheBar();
+    void aCurveWithMoreRowsThanColoursHidesTheBar();
     // The scale choice (the rect's, the user's, none) survives every automatic path.
     void anOptOutBeforeColourValuesSticks();
     void anOptOutSurvivesUncolouring();

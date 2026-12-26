@@ -394,10 +394,7 @@ public:
 
     void setPoints(const QVector<double>& keys, const QVector<double>& values)
     {
-        mDataContainer->clear();
-        for (int i = 0; i < qMin(int(keys.size()), int(values.size())); ++i)
-            mDataContainer->add(QCPGraphData(keys.at(i), values.at(i)));
-        update();
+        setColumns(keys, { values }, false);
     }
 
     void draw(QCPDrawContext& context) const override

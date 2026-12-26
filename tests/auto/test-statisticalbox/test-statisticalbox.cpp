@@ -2,7 +2,9 @@
 #include "painting/draw-commands.h"
 #include "reference-image.h"
 #include <QImage>
+#include <algorithm>
 #include <functional>
+#include <variant>
 
 namespace
 {
@@ -18,6 +20,12 @@ public:
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
     [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
+
+    [[nodiscard]] int recordedMarkers() const
+    {
+        return int(std::ranges::count_if(mCore.recordedList().commands, [](const auto& command)
+                                         { return std::holds_alternative<qcp::MarkersCmd>(command); }));
+    }
 
     [[nodiscard]] const QCPDrawList& iconList() const { return mCore.iconRecordedList(); }
 };
@@ -95,7 +103,7 @@ RecordingBox* makeBoxPlot(QCustomPlot& plot)
     box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
     box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
     box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
-    box->data()->begin()[0].outliers = QVector<double> { 0.6, 9.2 };
+    box->setOutliers(QVector<double> { 0.8, 0.8 }, QVector<double> { 0.6, 9.2 });
     box->setWidth(0.5);
     box->setWhiskerWidth(0.3);
     plot.replot();
@@ -174,6 +182,26 @@ void TestStatisticalBox::anUnstyledOutlierMarkerTakesTheBoxPen()
 
 // The legend row paints the icon from a recording of its own, boxed by the unit square, and not
 // from the chart's data: the icon is drawn even with no data at all.
+// Even when only one of them is selected: the two then draw apart.
+void TestStatisticalBox::boxesAtOneKeyDrawTheirOutliersOnce()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(0, 2);
+    plot.yAxis->setRange(0, 10);
+    const auto boxes = plot.axisRect()->add<RecordingBox>();
+    boxes->setSelectable(QCP::stMultipleDataRanges);
+    boxes->addData(1, 1, 2, 3, 4, 5, { 8 });
+    boxes->addData(1, 2, 3, 4, 5, 6);
+    const auto markersWith = [&](const QCPDataSelection& selection) {
+        boxes->setSelection(selection);
+        plot.replot();
+        return boxes->recordedMarkers();
+    };
+    QCOMPARE(markersWith(QCPDataSelection()), 1);
+    QCOMPARE(markersWith(QCPDataSelection(QCPDataRange(0, 1))), 1);
+    QCOMPARE(markersWith(QCPDataSelection(QCPDataRange(1, 2))), 1);
+}
+
 void TestStatisticalBox::theLegendIconIsRecorded()
 {
     QCustomPlot plot;

@@ -552,9 +552,9 @@ bool QCPDataSelection::contains(int dataIndex) const
   Returns a data selection containing the points which are both in this data selection and in the
   data range \a other.
 
-  A common use case is to limit an unknown data selection to the valid range of a data container,
-  using \ref QCPDataContainer::dataRange as \a other. One can then safely iterate over the returned
-  data selection without exceeding the data container's bounds.
+  A common use case is to limit an unknown data selection to the rows a plottable has, with
+  <tt>QCPDataRange(0, plottable->dataCount())</tt> as \a other. One can then safely iterate over the
+  returned data selection.
 */
 QCPDataSelection QCPDataSelection::intersection(const QCPDataRange& other) const
 {

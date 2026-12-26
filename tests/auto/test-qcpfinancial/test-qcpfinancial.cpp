@@ -19,7 +19,7 @@ void TestQCPFinancial::cleanup()
 
 void TestQCPFinancial::dataManipulation()
 {
-  QVERIFY(mFinancial->data()->isEmpty());
+  QVERIFY(mFinancial->dataCount() == 0);
   
   QVector<double> key, open, high, low, close;
   key << -1 << 1 << -2 << 2;
@@ -29,92 +29,92 @@ void TestQCPFinancial::dataManipulation()
   close << 12 << 14 << 16 << 18;
   
   mFinancial->setData(key, open, high, low, close);
-  QCOMPARE(mFinancial->data()->size(), 4);
+  QCOMPARE(mFinancial->dataCount(), 4);
   // data should be sorted by key:
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, -1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->key, 1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->key, 2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->open, 15.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->open, 11.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->open, 13.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->open, 17.0);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->high, 24.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->high, 20.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->high, 22.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->high, 26.0);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->low, 14.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->low, 10.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->low, 12.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->low, 16.0);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->close, 16.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->close, 12.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->close, 14.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->close, 18.0);
+  QCOMPARE(mFinancial->at(0).key, -2.0);
+  QCOMPARE(mFinancial->at(1).key, -1.0);
+  QCOMPARE(mFinancial->at(2).key, 1.0);
+  QCOMPARE(mFinancial->at(3).key, 2.0);
+  QCOMPARE(mFinancial->at(0).open, 15.0);
+  QCOMPARE(mFinancial->at(1).open, 11.0);
+  QCOMPARE(mFinancial->at(2).open, 13.0);
+  QCOMPARE(mFinancial->at(3).open, 17.0);
+  QCOMPARE(mFinancial->at(0).high, 24.0);
+  QCOMPARE(mFinancial->at(1).high, 20.0);
+  QCOMPARE(mFinancial->at(2).high, 22.0);
+  QCOMPARE(mFinancial->at(3).high, 26.0);
+  QCOMPARE(mFinancial->at(0).low, 14.0);
+  QCOMPARE(mFinancial->at(1).low, 10.0);
+  QCOMPARE(mFinancial->at(2).low, 12.0);
+  QCOMPARE(mFinancial->at(3).low, 16.0);
+  QCOMPARE(mFinancial->at(0).close, 16.0);
+  QCOMPARE(mFinancial->at(1).close, 12.0);
+  QCOMPARE(mFinancial->at(2).close, 14.0);
+  QCOMPARE(mFinancial->at(3).close, 18.0);
 
   // map key should be identical to data key:
   for (int i=0; i<4; ++i)
-    QCOMPARE((mFinancial->data()->constBegin()+i)->key, (mFinancial->data()->constBegin()+i)->key);
+    QCOMPARE(mFinancial->at(i).key, mFinancial->at(i).key);
   
   // data removal:
-  mFinancial->data()->removeBefore(0);
-  QCOMPARE(mFinancial->data()->size(), 2);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, 1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, 2.0);
+  mFinancial->removeDataBefore(0);
+  QCOMPARE(mFinancial->dataCount(), 2);
+  QCOMPARE(mFinancial->at(0).key, 1.0);
+  QCOMPARE(mFinancial->at(1).key, 2.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->removeAfter(0);
-  QCOMPARE(mFinancial->data()->size(), 2);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, -1.0);
+  mFinancial->removeDataAfter(0);
+  QCOMPARE(mFinancial->dataCount(), 2);
+  QCOMPARE(mFinancial->at(0).key, -2.0);
+  QCOMPARE(mFinancial->at(1).key, -1.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->remove(-1.1, -0.9);
-  QCOMPARE(mFinancial->data()->size(), 3);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, 1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->key, 2.0);
+  mFinancial->removeData(-1.1, -0.9);
+  QCOMPARE(mFinancial->dataCount(), 3);
+  QCOMPARE(mFinancial->at(0).key, -2.0);
+  QCOMPARE(mFinancial->at(1).key, 1.0);
+  QCOMPARE(mFinancial->at(2).key, 2.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->remove(-2.1, -1.9);
-  QCOMPARE(mFinancial->data()->size(), 3);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, 1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->key, 2.0);
+  mFinancial->removeData(-2.1, -1.9);
+  QCOMPARE(mFinancial->dataCount(), 3);
+  QCOMPARE(mFinancial->at(0).key, -1.0);
+  QCOMPARE(mFinancial->at(1).key, 1.0);
+  QCOMPARE(mFinancial->at(2).key, 2.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->remove(1.9, 2.1);
-  QCOMPARE(mFinancial->data()->size(), 3);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, -1.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->key, 1.0);
+  mFinancial->removeData(1.9, 2.1);
+  QCOMPARE(mFinancial->dataCount(), 3);
+  QCOMPARE(mFinancial->at(0).key, -2.0);
+  QCOMPARE(mFinancial->at(1).key, -1.0);
+  QCOMPARE(mFinancial->at(2).key, 1.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->remove(-1.1, 1.1);
-  QCOMPARE(mFinancial->data()->size(), 2);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->key, -2.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->key, 2.0);
+  mFinancial->removeData(-1.1, 1.1);
+  QCOMPARE(mFinancial->dataCount(), 2);
+  QCOMPARE(mFinancial->at(0).key, -2.0);
+  QCOMPARE(mFinancial->at(1).key, 2.0);
   
   mFinancial->setData(key, open, high, low, close);
-  mFinancial->data()->clear();
-  QCOMPARE(mFinancial->data()->size(), 0);
+  mFinancial->setDataSource(nullptr);
+  QCOMPARE(mFinancial->dataCount(), 0);
   
   // add single data points:
   mFinancial->addData(5, 19, 28, 18, 20);
-  QCOMPARE(mFinancial->data()->size(), 1);
+  QCOMPARE(mFinancial->dataCount(), 1);
   mFinancial->addData(4, 21, 30, 20, 22);
-  QCOMPARE(mFinancial->data()->size(), 2);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->open, 21.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->open, 19.0);
+  QCOMPARE(mFinancial->dataCount(), 2);
+  QCOMPARE(mFinancial->at(0).open, 21.0);
+  QCOMPARE(mFinancial->at(1).open, 19.0);
   
   mFinancial->setData(key, open, high, low, close);
   mFinancial->addData(3, 19, 28, 18, 20);
-  QCOMPARE(mFinancial->data()->size(), 5);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->open, 15.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->open, 11.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->open, 13.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->open, 17.0);
-  QCOMPARE((mFinancial->data()->constBegin()+4)->open, 19.0);
+  QCOMPARE(mFinancial->dataCount(), 5);
+  QCOMPARE(mFinancial->at(0).open, 15.0);
+  QCOMPARE(mFinancial->at(1).open, 11.0);
+  QCOMPARE(mFinancial->at(2).open, 13.0);
+  QCOMPARE(mFinancial->at(3).open, 17.0);
+  QCOMPARE(mFinancial->at(4).open, 19.0);
   
   mFinancial->setData(key, open, high, low, close);
   mFinancial->addData(QVector<double>() << 3 << 4 << 5,
@@ -122,47 +122,42 @@ void TestQCPFinancial::dataManipulation()
                       QVector<double>() << 28 << 30 << 32,
                       QVector<double>() << 18 << 20 << 22,
                       QVector<double>() << 20 << 22 << 24);
-  QCOMPARE(mFinancial->data()->size(), 7);
-  QCOMPARE((mFinancial->data()->constBegin()+0)->open, 15.0);
-  QCOMPARE((mFinancial->data()->constBegin()+1)->open, 11.0);
-  QCOMPARE((mFinancial->data()->constBegin()+2)->open, 13.0);
-  QCOMPARE((mFinancial->data()->constBegin()+3)->open, 17.0);
-  QCOMPARE((mFinancial->data()->constBegin()+4)->open, 19.0);
-  QCOMPARE((mFinancial->data()->constBegin()+5)->open, 21.0);
-  QCOMPARE((mFinancial->data()->constBegin()+6)->open, 23.0);
+  QCOMPARE(mFinancial->dataCount(), 7);
+  QCOMPARE(mFinancial->at(0).open, 15.0);
+  QCOMPARE(mFinancial->at(1).open, 11.0);
+  QCOMPARE(mFinancial->at(2).open, 13.0);
+  QCOMPARE(mFinancial->at(3).open, 17.0);
+  QCOMPARE(mFinancial->at(4).open, 19.0);
+  QCOMPARE(mFinancial->at(5).open, 21.0);
+  QCOMPARE(mFinancial->at(6).open, 23.0);
 }
 
 void TestQCPFinancial::dataSharing()
 {
   QCPFinancial *financial2 = mPlot->add<QCPFinancial>().get();
   
-  QSharedPointer<QCPFinancialDataContainer> data = financial2->data();
-  mFinancial->setData(data); // now shares data with financial2
+  auto data = std::make_shared<QCPGrowableMultiDataSource>(
+      std::vector<double> { -1, 1, -2, 2 },
+      std::vector<std::vector<double>> {
+          { 11, 13, 15, 17 }, { 20, 22, 24, 26 }, { 10, 12, 14, 16 }, { 12, 14, 16, 18 } });
+  mFinancial->setDataSource(data);
+  financial2->setDataSource(data);
   
-  QVector<double> key, open, high, low, close;
-  key << -1 << 1 << -2 << 2;
-  open << 11 << 13 << 15 << 17;
-  high << 20 << 22 << 24 << 26;
-  low << 10 << 12 << 14 << 16;
-  close << 12 << 14 << 16 << 18;
-  financial2->setData(key, open, high, low, close);
-  
-  QCOMPARE(mFinancial->data()->size(), 4);
-  QCOMPARE(financial2->data()->size(), 4);
-  data->add(QCPFinancialData(4, 19, 28, 18, 20)); // modify from outside
-  QCOMPARE(mFinancial->data()->size(), 5);
-  QCOMPARE(financial2->data()->size(), 5);
-  data.clear(); // clear external reference, internals should live on
+  QCOMPARE(mFinancial->dataCount(), 4);
+  QCOMPARE(financial2->dataCount(), 4);
+  QVERIFY(data->append(4, std::vector<double> { 19, 28, 18, 20 })); // modify from outside
+  QCOMPARE(mFinancial->dataCount(), 5);
+  QCOMPARE(financial2->dataCount(), 5);
+  data.reset(); // clear external reference, internals should live on
   QVERIFY(!data);
-  QCOMPARE(mFinancial->data()->size(), 5);
-  QCOMPARE(financial2->data()->size(), 5);
+  QCOMPARE(mFinancial->dataCount(), 5);
+  QCOMPARE(financial2->dataCount(), 5);
   
   // decouple data again:
-  mFinancial->setData(QSharedPointer<QCPFinancialDataContainer>(new QCPFinancialDataContainer));
+  mFinancial->setDataSource(nullptr);
   mFinancial->addData(1, 1, 6, 0, 3);
-  financial2->addData(4, 1, 6, 0, 3);
-  QCOMPARE(mFinancial->data()->size(), 1);
-  QCOMPARE(financial2->data()->size(), 6);
+  QCOMPARE(mFinancial->dataCount(), 1);
+  QCOMPARE(financial2->dataCount(), 5);
 }
 
 

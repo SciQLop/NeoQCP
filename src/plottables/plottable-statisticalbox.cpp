@@ -71,15 +71,9 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
   \li \a maximum: the position of the upper whisker, typically the maximum measurement of the
   sample that's not considered an outlier.
 
-  \li \a outliers: a QVector of outlier values that will be drawn as scatter points at the \a key
-  coordinate of this data point (see \ref QCPStatisticalBox::setOutlierStyle)
+  Outliers are points of their own, see \ref QCPStatisticalBox::setOutliers.
 
-  The container for storing multiple data points is \ref QCPStatisticalBoxDataContainer. It is a
-  typedef for \ref QCPDataContainer with \ref QCPStatisticalBoxData as the DataType template
-  parameter. See the documentation there for an explanation regarding the data type's generic
-  methods.
-
-  \see QCPStatisticalBoxDataContainer
+  \see qcp::RowOfNumbers
 */
 
 /* start documentation of inline functions */
@@ -88,16 +82,14 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static QCPStatisticalBoxData QCPStatisticalBoxData::fromSortKey(double sortKey)
 
   Returns a data point with the specified \a sortKey. All other members are set to zero.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static static bool QCPStatisticalBoxData::sortKeyIsMainKey()
@@ -105,33 +97,29 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
   Since the member \a key is both the data point key coordinate and the data ordering parameter,
   this method returns true.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPStatisticalBoxData::mainKey() const
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPStatisticalBoxData::mainValue() const
 
   Returns the \a median member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn QCPRange QCPStatisticalBoxData::valueRange() const
 
   Returns a QCPRange spanning from the \a minimum to the \a maximum member of this statistical box
-  data point, possibly further expanded by outliers.
+  data point. The outliers are not part of it.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /* end documentation of inline functions */
@@ -146,18 +134,16 @@ QCPStatisticalBoxData::QCPStatisticalBoxData()
 
 /*!
   Constructs a data point with the specified \a key, \a minimum, \a lowerQuartile, \a median, \a
-  upperQuartile, \a maximum and optionally a number of \a outliers.
+  upperQuartile and \a maximum.
 */
 QCPStatisticalBoxData::QCPStatisticalBoxData(double key, double minimum, double lowerQuartile,
-                                             double median, double upperQuartile, double maximum,
-                                             const QVector<double>& outliers)
+                                             double median, double upperQuartile, double maximum)
         : key(key)
         , minimum(minimum)
         , lowerQuartile(lowerQuartile)
         , median(median)
         , upperQuartile(upperQuartile)
         , maximum(maximum)
-        , outliers(outliers)
 {
 }
 
@@ -170,15 +156,11 @@ QCPStatisticalBoxData::QCPStatisticalBoxData(double key, double minimum, double 
 
   \image html QCPStatisticalBox.png
 
-  To plot data, assign it with the \ref setData or \ref addData functions. Alternatively, you can
-  also access and modify the data via the \ref data method, which returns a pointer to the internal
-  \ref QCPStatisticalBoxDataContainer.
+  To plot data, assign it with the \ref setData or \ref addData functions. \ref at and \ref rows
+  read it back.
 
-  Additionally each data point can itself have a list of outliers, drawn as scatter points at the
-  key coordinate of the respective statistical box data point. They can either be set by using the
-  respective \ref addData(double,double,double,double,double,double,const QVector<double>&)
-  "addData" method or accessing the individual data points through \ref data, and setting the
-  <tt>QVector<double> outliers</tt> of the data points directly.
+  A box can have outliers, drawn as scatter points at its key: give them to \ref setOutliers, or with
+  the box to \ref addData(double,double,double,double,double,double,const QVector<double>&) "addData".
 
   \section qcpstatisticalbox-appearance Changing the appearance
 
@@ -255,17 +237,6 @@ QCPStatisticalBoxData::QCPStatisticalBoxData(double key, double minimum, double 
   signals.
 */
 
-/* start documentation of inline functions */
-
-/*! \fn QSharedPointer<QCPStatisticalBoxDataContainer> QCPStatisticalBox::data() const
-
-  Returns a shared pointer to the internal data storage of type \ref
-  QCPStatisticalBoxDataContainer. You may use it to directly manipulate the data, which may be more
-  convenient and faster than using the regular \ref setData or \ref addData methods.
-*/
-
-/* end documentation of inline functions */
-
 /*!
   Constructs a statistical box which uses \a keyAxis as its key axis ("x") and \a valueAxis as its
   value axis ("y"). \a keyAxis and \a valueAxis must reside in the same QCustomPlot instance and
@@ -290,35 +261,23 @@ QCPStatisticalBox::QCPStatisticalBox()
     setBrush(Qt::NoBrush);
 }
 
-/*! \overload
-
-  Replaces the current data container with the provided \a data container.
-
-  Since a QSharedPointer is used, multiple QCPStatisticalBoxes may share the same data container
-  safely. Modifying the data in the container will then affect all statistical boxes that share the
-  container. Sharing can be achieved by simply exchanging the data containers wrapped in shared
-  pointers:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpstatisticalbox-datasharing-1
-
-  If you do not wish to share containers, but create a copy from an existing container, rather use
-  the \ref QCPDataContainer<DataType>::set method on the statistical box data container directly:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpstatisticalbox-datasharing-2
-
-  \see addData
-*/
-void QCPStatisticalBox::setData(QSharedPointer<QCPStatisticalBoxDataContainer> data)
+QCPStatisticalBox::~QCPStatisticalBox()
 {
-    if (mDataContainer == data)
-        return;
-    update();
-    mDataContainer = data;
+    beginTeardown(this);
+    closeFeed(); // before the outliers go
+}
+
+QCPStatisticalBoxFeed QCPStatisticalBox::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
 }
 
 /*! \overload
 
   Replaces the current data with the provided points in \a keys, \a minimum, \a lowerQuartile, \a
-  median, \a upperQuartile and \a maximum. The provided vectors should have equal length. Else, the
-  number of added points will be the size of the smallest vector.
+  median, \a upperQuartile and \a maximum. Vectors of different lengths are refused.
+  The outliers go with the boxes they belonged to.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
@@ -333,8 +292,34 @@ void QCPStatisticalBox::setData(const QVector<double>& keys, const QVector<doubl
     QCP_CHECK_OR_RETURN(
         qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
         "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
-    mDataContainer->clear();
-    addData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted);
+    setColumns(keys, { minimum, lowerQuartile, median, upperQuartile, maximum }, alreadySorted);
+}
+
+void QCPStatisticalBox::setOutliers(const QVector<double>& keys, const QVector<double>& values)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    auto outliers = std::make_shared<QCPGrowableMultiDataSource>();
+    if (!outliers->append(keys, { values }))
+        return; // refused and reported
+    mOutliers = std::move(outliers);
+    update();
+    emitDataCommitted();
+}
+
+QVector<double> QCPStatisticalBox::outliers(double key) const
+{
+    const Outliers all = outlierRows();
+    QVector<double> values;
+    const auto end = all.findEnd(key, false);
+    for (auto it = all.findBegin(key, false); it != end; ++it)
+        values.append(it->value);
+    return values;
+}
+
+void QCPStatisticalBox::rowsRemoved(double from, double to)
+{
+    // False when no outlier was there: nothing to do.
+    [[maybe_unused]] const bool removed = mOutliers->removeBetween(from, to);
 }
 
 /*!
@@ -459,14 +444,10 @@ void QCPStatisticalBox::setOutlierStyle(const QCPScatterStyle& style)
 /*! \overload
 
   Adds the provided points in \a keys, \a minimum, \a lowerQuartile, \a median, \a upperQuartile and
-  \a maximum to the current data. The provided vectors should have equal length. Else, the number
-  of added points will be the size of the smallest vector.
+  \a maximum to the current data. Vectors of different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 */
 void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<double>& minimum,
                                 const QVector<double>& lowerQuartile, const QVector<double>& median,
@@ -476,40 +457,24 @@ void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<doubl
     QCP_CHECK_OR_RETURN(
         qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
         "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
-    const int n = keys.size();
-    QVector<QCPStatisticalBoxData> tempData(n);
-    QVector<QCPStatisticalBoxData>::iterator it = tempData.begin();
-    const QVector<QCPStatisticalBoxData>::iterator itEnd = tempData.end();
-    int i = 0;
-    while (it != itEnd)
-    {
-        it->key = keys[i];
-        it->minimum = minimum[i];
-        it->lowerQuartile = lowerQuartile[i];
-        it->median = median[i];
-        it->upperQuartile = upperQuartile[i];
-        it->maximum = maximum[i];
-        ++it;
-        ++i;
-    }
-    mDataContainer->add(
-        tempData, alreadySorted); // don't modify tempData beyond this to prevent copy on write
+    addColumns(keys, { minimum, lowerQuartile, median, upperQuartile, maximum }, alreadySorted);
 }
 
 /*! \overload
 
   Adds the provided data point as \a key, \a minimum, \a lowerQuartile, \a median, \a upperQuartile
-  and \a maximum to the current data.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
+  and \a maximum to the current data, with its \a outliers.
 */
 void QCPStatisticalBox::addData(double key, double minimum, double lowerQuartile, double median,
                                 double upperQuartile, double maximum,
                                 const QVector<double>& outliers)
 {
-    mDataContainer->add(QCPStatisticalBoxData(key, minimum, lowerQuartile, median, upperQuartile,
-                                              maximum, outliers));
+    const QCPEmissionScope scope; // the box and its outliers are one change
+    if (!addRow(QCPStatisticalBoxData(key, minimum, lowerQuartile, median, upperQuartile, maximum)))
+        return;
+    [[maybe_unused]] const bool taken
+        = mOutliers->append(QVector<double>(outliers.size(), key), { outliers });
+    Q_ASSERT(taken); // the row was, with the same key
 }
 
 /*!
@@ -518,21 +483,16 @@ void QCPStatisticalBox::addData(double key, double minimum, double lowerQuartile
 QCPDataSelection QCPStatisticalBox::selectTestRect(const QRectF& rect, bool onlySelectable) const
 {
     QCPDataSelection result;
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return result;
     if (!keyAxisRaw() || !valueAxisRaw())
         return result;
 
-    QCPStatisticalBoxDataContainer::const_iterator visibleBegin, visibleEnd;
-    getVisibleDataBounds(visibleBegin, visibleEnd);
-
-    for (QCPStatisticalBoxDataContainer::const_iterator it = visibleBegin; it != visibleEnd; ++it)
-    {
-        if (rect.intersects(getQuartileBox(it)))
-            result.addDataRange(QCPDataRange(int(it - mDataContainer->constBegin()),
-                                             int(it - mDataContainer->constBegin() + 1)),
-                                false);
-    }
+    const Rows rows = currentRows();
+    const QCPDataRange visible = visibleRows(rows);
+    for (int i = visible.begin(); i < visible.end(); ++i)
+        if (rect.intersects(getQuartileBox(rows[i])))
+            result.addDataRange(QCPDataRange(i, i + 1), false);
     result.simplify();
     return result;
 }
@@ -548,7 +508,7 @@ QCPDataSelection QCPStatisticalBox::selectTestRect(const QRectF& rect, bool only
 double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
                                      [[maybe_unused]] QVariant* details) const
 {
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return -1;
     if (!keyAxisRaw() || !valueAxisRaw())
         return -1;
@@ -556,45 +516,30 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
     if (axisRectOf(keyAxisRaw())->rect().contains(pos.toPoint())
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
-        // get visible data range:
-        QCPStatisticalBoxDataContainer::const_iterator visibleBegin, visibleEnd;
-        QCPStatisticalBoxDataContainer::const_iterator closestDataPoint
-            = mDataContainer->constEnd();
-        getVisibleDataBounds(visibleBegin, visibleEnd);
+        const Rows rows = currentRows();
+        const QCPDataRange visible = visibleRows(rows);
+        int closest = int(rows.size());
         double minDistSqr = (std::numeric_limits<double>::max)();
-        for (QCPStatisticalBoxDataContainer::const_iterator it = visibleBegin; it != visibleEnd;
-             ++it)
+        const auto consider = [&](int row, double distSqr)
         {
-            if (getQuartileBox(it).contains(pos)) // quartile box
+            if (distSqr < minDistSqr)
             {
-                double currentDistSqr = mParentPlot->selectionTolerance() * 0.99
-                    * mParentPlot->selectionTolerance() * 0.99;
-                if (currentDistSqr < minDistSqr)
-                {
-                    minDistSqr = currentDistSqr;
-                    closestDataPoint = it;
-                }
+                minDistSqr = distSqr;
+                closest = row;
             }
-            else // whiskers
-            {
-                const QVector<QLineF> whiskerBackbones = getWhiskerBackboneLines(it);
-                const QCPVector2D posVec(pos);
-                for (const QLineF& backbone : whiskerBackbones)
-                {
-                    double currentDistSqr = posVec.distanceSquaredToLine(backbone);
-                    if (currentDistSqr < minDistSqr)
-                    {
-                        minDistSqr = currentDistSqr;
-                        closestDataPoint = it;
-                    }
-                }
-            }
+        };
+        const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
+        for (int i = visible.begin(); i < visible.end(); ++i)
+        {
+            const QCPStatisticalBoxData box = rows[i];
+            if (getQuartileBox(box).contains(pos))
+                consider(i, inBoxDist * inBoxDist);
+            else
+                for (const QLineF& backbone : getWhiskerBackboneLines(box))
+                    consider(i, QCPVector2D(pos).distanceSquaredToLine(backbone));
         }
         if (details)
-        {
-            int pointIndex = int(closestDataPoint - mDataContainer->constBegin());
-            details->setValue(QCPDataSelection(QCPDataRange(pointIndex, pointIndex + 1)));
-        }
+            details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return qSqrt(minDistSqr);
     }
     return -1;
@@ -603,7 +548,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
 /* inherits documentation from base class */
 QCPRange QCPStatisticalBox::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
-    QCPRange range = mDataContainer->keyRange(foundRange, inSignDomain);
+    QCPRange range = currentRows().keyRange(foundRange, inSignDomain);
     // determine exact range by including width of bars/flags:
     if (foundRange)
     {
@@ -615,17 +560,40 @@ QCPRange QCPStatisticalBox::getKeyRange(bool& foundRange, QCP::SignDomain inSign
     return range;
 }
 
+QCPRange QCPStatisticalBox::dataValueRange(qsizetype index) const
+{
+    QCPRange range = QCPPlottable1D::dataValueRange(index);
+    if (index >= 0 && index < dataCount())
+        for (const double outlier : outliers(at(index).key))
+            range.expand(outlier);
+    return range;
+}
+
 /* inherits documentation from base class */
 QCPRange QCPStatisticalBox::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
                                           const QCPRange& inKeyRange) const
 {
-    return mDataContainer->valueRange(foundRange, inSignDomain, inKeyRange);
+    const Rows rows = currentRows();
+    const QCPRange boxes = rows.valueRange(foundRange, inSignDomain, inKeyRange);
+    bool foundOutliers = false;
+    const QCPRange outliers = outlierRows().valueRange(
+        foundOutliers, inSignDomain, inKeyRange,
+        [&rows](const QCPGraphData& outlier)
+        {
+            const auto box = rows.findBegin(outlier.key, false);
+            return box != rows.end() && box->key == outlier.key;
+        });
+    if (!foundOutliers)
+        return boxes;
+    const QCPRange both = foundRange ? boxes.expanded(outliers) : outliers;
+    foundRange = true;
+    return both;
 }
 
 /* inherits documentation from base class */
 void QCPStatisticalBox::draw(QCPDrawContext& context) const
 {
-    if (mDataContainer->isEmpty())
+    if (!hasRows())
         return;
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
@@ -664,9 +632,25 @@ void QCPStatisticalBox::drawLegendIcon(QCPDrawContext& icon) const
     icon.rect(QCP::AxisRatio { 0.165, 0.165 }, QCP::AxisRatio { 0.835, 0.835 }, mPen, mBrush);
 }
 
+static bool isDrawable(const QCPStatisticalBoxData& box)
+{
+    return qIsFinite(box.key) && qIsFinite(box.minimum) && qIsFinite(box.lowerQuartile)
+        && qIsFinite(box.median) && qIsFinite(box.upperQuartile) && qIsFinite(box.maximum);
+}
+
+//! Boxes at one key share the outliers there: the first box that is drawn draws them.
+static bool drawsItsOutliers(const QCPPlottable1D<QCPStatisticalBoxData>::Rows& rows, qsizetype index)
+{
+    const double key = rows.begin()[index].key;
+    for (qsizetype i = index - 1; i >= 0 && rows.begin()[i].key == key; --i)
+        if (isDrawable(rows.begin()[i]))
+            return false;
+    return true;
+}
+
 /*! \internal
 
-  Records one segment of the data container, with the pen and brush its boxes draw with: the
+  Records one segment of the data, with the pen and brush its boxes draw with: the
   selection decorator's for a selected segment.
 
   Only the boxes whose bars touch the key window are recorded: the window reaches one view width
@@ -678,9 +662,10 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
     // A box straddles its key by half its width, so the window grows by that much in keys.
     const QCPKeyWindow window = context.keyWindow();
     const double margin = qMax(mWidth, mWhiskerWidth) * 0.5;
-    auto begin = mDataContainer->findBegin(window.keys.lower - margin);
-    auto end = mDataContainer->findEnd(window.keys.upper + margin);
-    mDataContainer->limitIteratorsToDataRange(begin, end, segment);
+    const Rows rows = currentRows();
+    auto begin = rows.findBegin(window.keys.lower - margin);
+    auto end = rows.findEnd(window.keys.upper + margin);
+    rows.limitIteratorsToDataRange(begin, end, segment);
     if (begin == end)
         return;
 
@@ -699,10 +684,8 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
     std::vector<QPointF> outliers;
     for (auto it = begin; it != end; ++it)
     {
-        const QCPStatisticalBoxData& entry = *it;
-        if (!qIsFinite(entry.key) || !qIsFinite(entry.minimum) || !qIsFinite(entry.lowerQuartile)
-            || !qIsFinite(entry.median) || !qIsFinite(entry.upperQuartile)
-            || !qIsFinite(entry.maximum))
+        const QCPStatisticalBoxData entry = *it;
+        if (!isDrawable(entry))
             continue;
         const double half = mWidth * 0.5;
         // The quartile box, filled with the box's brush and stroked with its pen.
@@ -725,11 +708,11 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
         whiskerBars.push_back(QCP::Data { entry.key - whiskerHalf, entry.maximum });
         whiskerBars.push_back(QCP::Data { entry.key + whiskerHalf, entry.maximum });
         whiskerBars.push_back(QCP::Data { kNan, kNan });
-        for (double outlier : entry.outliers)
-        {
+        if (!drawsItsOutliers(rows, it.index()))
+            continue;
+        for (const double outlier : this->outliers(entry.key))
             if (qIsFinite(outlier))
                 outliers.emplace_back(entry.key, outlier);
-        }
     }
     if (!medians.empty())
         context.polyline(std::span<const QCP::Position>(medians), mMedianPen);
@@ -744,66 +727,48 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
 
 /*!  \internal
 
-  called by \ref draw to determine which data (key) range is visible at the current key axis range
-  setting, so only that needs to be processed. It also takes into account the bar width.
-
-  \a begin returns an iterator to the lowest data point that needs to be taken into account when
-  plotting. Note that in order to get a clean plot all the way to the edge of the axis rect, \a
-  lower may still be just outside the visible range.
-
-  \a end returns an iterator one higher than the highest visible data point. Same as before, \a end
-  may also lie just outside of the visible range.
-
-  if the plottable contains no data, both \a begin and \a end point to constEnd.
+  The rows whose boxes reach into the visible key range. The first and the last may lie just outside.
+  Empty without a key axis.
 */
-void QCPStatisticalBox::getVisibleDataBounds(
-    QCPStatisticalBoxDataContainer::const_iterator& begin,
-    QCPStatisticalBoxDataContainer::const_iterator& end) const
+QCPDataRange QCPStatisticalBox::visibleRows(const Rows& rows) const
 {
     if (!keyAxisRaw())
-    {
-        begin = mDataContainer->constEnd();
-        end = mDataContainer->constEnd();
-        return;
-    }
-    begin = mDataContainer->findBegin(
-        keyAxisRaw()->range().lower
-        - mWidth * 0.5); // subtract half width of box to include partially visible data points
-    end = mDataContainer->findEnd(
-        keyAxisRaw()->range().upper
-        + mWidth * 0.5); // add half width of box to include partially visible data points
+        return {};
+    const QCPRange keys = keyAxisRaw()->range();
+    return { int(rows.findBegin(keys.lower - mWidth * 0.5).index()),
+             int(rows.findEnd(keys.upper + mWidth * 0.5).index()) };
 }
 
 /*!  \internal
 
   Returns the box in plot coordinates (keys in x, values in y of the returned rect) that covers the
-  value range from the lower to the upper quartile, of the data given by \a it.
+  value range from the lower to the upper quartile, of \a box.
 
   \see getWhiskerBackboneLines, QCPStatisticalBox::draw
 */
-QRectF QCPStatisticalBox::getQuartileBox(QCPStatisticalBoxDataContainer::const_iterator it) const
+QRectF QCPStatisticalBox::getQuartileBox(const QCPStatisticalBoxData& box) const
 {
     QRectF result;
-    result.setTopLeft(coordsToPixels(it->key - mWidth * 0.5, it->upperQuartile));
-    result.setBottomRight(coordsToPixels(it->key + mWidth * 0.5, it->lowerQuartile));
+    result.setTopLeft(coordsToPixels(box.key - mWidth * 0.5, box.upperQuartile));
+    result.setBottomRight(coordsToPixels(box.key + mWidth * 0.5, box.lowerQuartile));
     return result;
 }
 
 /*!  \internal
 
   Returns the whisker backbones (keys in x, values in y of the returned lines) that cover the value
-  range from the minimum to the lower quartile, and from the upper quartile to the maximum of the
-  data given by \a it.
+  range from the minimum to the lower quartile, and from the upper quartile to the maximum of \a
+  box.
 
   \see getQuartileBox, QCPStatisticalBox::draw
 */
 QVector<QLineF>
-QCPStatisticalBox::getWhiskerBackboneLines(QCPStatisticalBoxDataContainer::const_iterator it) const
+QCPStatisticalBox::getWhiskerBackboneLines(const QCPStatisticalBoxData& box) const
 {
     QVector<QLineF> result(2);
-    result[0].setPoints(coordsToPixels(it->key, it->lowerQuartile),
-                        coordsToPixels(it->key, it->minimum)); // min backbone
-    result[1].setPoints(coordsToPixels(it->key, it->upperQuartile),
-                        coordsToPixels(it->key, it->maximum)); // max backbone
+    result[0].setPoints(coordsToPixels(box.key, box.lowerQuartile),
+                        coordsToPixels(box.key, box.minimum)); // min backbone
+    result[1].setPoints(coordsToPixels(box.key, box.upperQuartile),
+                        coordsToPixels(box.key, box.maximum)); // max backbone
     return result;
 }

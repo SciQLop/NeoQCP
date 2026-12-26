@@ -371,7 +371,7 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
         price.append(p);
     }
     auto candles = customPlot->add<QCPFinancial>();
-    candles->data()->set(QCPFinancial::timeSeriesToOhlc(time, price, day, start));
+    candles->setData(QCPFinancial::timeSeriesToOhlc(time, price, day, start));
     candles->setChartStyle(QCPFinancial::csCandlestick);
     candles->setWidth(0.7 * day);
     candles->setTwoColored(true);
@@ -385,7 +385,8 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     std::lognormal_distribution<double> volume(0.0, 0.4);
     double sum = 0;
     int i = 0;
-    for (auto it = candles->data()->constBegin(); it != candles->data()->constEnd(); ++it, ++i)
+    const auto rows = candles->rows();
+    for (auto it = rows.begin(); it != rows.end(); ++it, ++i)
     {
         sum += it->close;
         if (i >= 20)

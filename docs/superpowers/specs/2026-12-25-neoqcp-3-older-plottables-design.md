@@ -62,8 +62,10 @@ Non-goals: thinning big curves or bars on worker threads (speed work); a source 
 
 `D` stays the row type (`QCPBarsData`, `QCPFinancialData`, a user's own). Its rule: a trivially copyable struct whose
 members are doubles, the sort key first. Its other functions stay (`sortKey`, `mainKey`, `mainValue`, `valueRange`,
-`fromSortKey`, `sortKeyIsMainKey`). The number of columns is `sizeof(D) / sizeof(double) - 1`: nothing to declare. A
-`static_assert` names the rule. The members' order is checked once per type, with `fromSortKey()`.
+`fromSortKey`, `sortKeyIsMainKey`). The number of columns is `sizeof(D) / sizeof(double) - 1`: nothing to declare. The
+concept `qcp::RowOfNumbers` names the rule. `D{...}` must take one double per member: braces refuse a narrowing, so a
+float or an int among the members does not compile. That the sort key is first is checked once per type, with
+`fromSortKey()`.
 
 `qcp::Rows<D>` reads rows from a source: `size()`, `operator[](i)` gives a `D` by value, `findBegin`, `findEnd`, and random
 access iterators. It takes the raw columns once, so a loop does not pay a virtual call per number.
@@ -78,7 +80,6 @@ void removeDataAfter(double sortKey);
 void removeData(double from, double to);
 void viewData(std::span<const K> keys, std::span<const V>... columns, qcp::Keeper keeper);
 void setDataSource(std::shared_ptr<QCPMultiDataSource> source);      // one column per member after the first
-QCPMultiDataSourceOps<QCPMultiDataSource> dataSource() const;
 D at(qsizetype index) const;                                         // by value
 qcp::Rows<D> rows() const;
 ```
@@ -89,8 +90,12 @@ qcp::Rows<D> rows() const;
   and change nothing, as on a graph.
 - A key that is not finite is refused with one misuse report, as on a graph. (The container took it, and lost rows
   later.) Removing at NaN is reported too: that limit goes.
-- Every data call emits `dataCommitted()`, marks the layer and bumps the revision the recording is keyed on.
-- Equal keys keep the order they came in, as today.
+- There is no `dataSource()` getter: `rows()` reads the rows, and a caller who shares a source already holds it.
+- A subclass that keeps something beside the rows is told by two virtual calls: `rowsChanged()` (a curve drops colours of
+  another size, bars tell their group) and `rowsRemoved(from, to)` (a box drops outliers).
+- Every data call emits `dataCommitted()` (a histogram once its bars are there, so calls in quick succession share one), marks the layer and bumps the revision the recording is keyed on.
+- Equal keys keep the order they came in. A single row used to go before its equals, on a graph too: a stream with
+  repeated timestamps came out reversed, and each such row moved others. It goes behind them now.
 
 ### Boxes and outliers
 
@@ -104,12 +109,15 @@ QVector<double> far = box->outliers(3);  // of the box at key 3
 ```
 
 `setData()` clears the outliers (as today: the container was replaced). The removals remove them too. An outlier without a
-box is not drawn and does not count in the ranges.
+box is not drawn and does not count in the ranges; one that has a box does. The key must be the box's, exactly. Several
+boxes at one key share their outliers, which are drawn once, with the look of the first of those boxes: they were drawn at
+the same place before. An outlier that is not finite is kept and not drawn.
 
 ### Error bars
 
-Row i belongs to row i of the data plottable; there is no key to sort by. The errors move to a source of two columns whose
-key is the row number.
+Row i belongs to row i of the data plottable; there is no key to sort by. The errors move to a source of two columns. A
+source wants a key, so theirs counts the rows that ever came. That key is never read: error bars find their rows by
+index, as today, and take the place on the key axis from the data plottable.
 
 ```cpp
 errors->setData(minus, plus);
@@ -122,7 +130,8 @@ double up = errors->at(4).errorPlus;
 ### Histogram
 
 `QCPHistogram` gains the graph's data calls: `setData(values)`, `setData(columns)`, `addData(values)`,
-`viewData(...)`, `feed()`. A histogram counts values and has no key: the source's key is the row number.
+`viewData(...)`, `feed()`. A histogram counts values and has no key: the source's key counts the rows, and
+nobody reads it. A view gets its keys from an `iota` range, which holds no memory.
 `setDataSource()` stays.
 
 ### Feeds
@@ -146,14 +155,22 @@ Same names. `setData()` copies arrays for these plottables. `at()` gives the row
 
 ## Order of the work
 
-1. `qcp::Rows`, `QCPPlottable1D` on a source, and the five built-in types with it (one commit cannot build without them).
-2. Boxes: outliers as points. Error bars.
+1. `qcp::Rows`, `QCPPlottable1D` on a source, the five built-in types with it, and the outliers (one commit cannot build
+   without them). The tests, snippets, examples and the Python glue that used the container.
+2. Error bars.
 3. Feeds; histogram data calls; intervals feed.
-4. One source interface and the renames.
-5. Python, examples, docs, migration page, limits.
+4. One source interface and the renames, in the bindings too.
+5. Python (the new calls on each class, the row types), docs, migration page, limits.
 
 Each step ends green. Pictures must not change: this is storage, not drawing. The benches of bars, curve and hit tests stay
 within noise, or the cost is written down.
+
+## From the review of this design
+
+A second model read it against the code. Taken: the outliers and the users of the container belong to step 1; the row rule
+let floats through; the `dataSource()` getter could not compile for these types; error bars must not look rows up by their
+key; what outliers do at a shared key. Not taken: keeping two source interfaces, and plain vectors for error bars and
+histograms. Both would leave a second set of names, and those two types without views or feeds.
 
 ## Risks
 

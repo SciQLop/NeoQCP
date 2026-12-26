@@ -20,7 +20,8 @@
 #include "test-data-feed/test-data-feed.h"
 #include "test-data-locator/test-data-locator.h"
 #include "test-data-swap/test-data-swap.h"
-#include "test-datacontainer/test-datacontainer.h"
+#include "test-rows/test-rows.h"
+#include "test-rows-feed/test-rows-feed.h"
 #include "test-datasource/test-datasource.h"
 #include "test-datasource2d/test-datasource2d.h"
 #include "test-draw-context/test-draw-context.h"
@@ -188,7 +189,8 @@ int main(int argc, char** argv)
     QCPTEST(TestQCPLegend);
     QCPTEST(TestQCPAxisRect);
     QCPTEST(TestTickLabelCache);
-    QCPTEST(TestDatacontainer);
+    QCPTEST(TestRows);
+    QCPTEST(TestRowsFeed);
     QCPTEST(TestLineExtruder);
     QCPTEST(TestDataSource);
     QCPTEST(TestDataSource2D);

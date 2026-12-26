@@ -2436,7 +2436,9 @@ void TestColorMap::cellsAndArraysGiveTheSamePicture()
             }
             const QImage expected = fromArrays.plot.toPixmap(400, 400, 1).toImage();
             QCOMPARE(fromCells.plot.toPixmap(400, 400, 1).toImage(), expected);
-            QVERIFY(expected != QImage(expected.size(), expected.format()));
+            QImage oneColour = expected;
+            oneColour.fill(expected.pixelColor(0, 0));
+            QVERIFY(expected != oneColour);
         }
 }
 

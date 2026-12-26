@@ -27,7 +27,9 @@
 #define QCP_PLOTTABLE1D_H
 
 #include "core.h"
-#include "datacontainer.h"
+#include "datasource/held-rows.h"
+#include "datasource/rows.h"
+#include "datasource/rows-feed.h"
 #include "global.h"
 #include "misuse.h"
 #include "painting/painter.h"
@@ -35,9 +37,16 @@
 #include "plottable.h"
 
 #include <algorithm>
+#include <bit>
+#include <cmath>
 #include <concepts>
+#include <limits>
+#include <memory>
 #include <ranges>
 #include <span>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 class QCPPlottableInterface1D
@@ -64,16 +73,63 @@ class QCPPlottable1D
                                          // included below)
 {
     // No Q_OBJECT macro due to template class
+    static_assert(qcp::RowOfNumbers<DataType>,
+                  "a row of QCPPlottable1D is a struct of doubles, the sort key first, with the functions "
+                  "of qcp::RowOfNumbers: keep text, colours and other types beside the plottable, by row");
 
 public:
+    using Rows = qcp::Rows<DataType>;
+
     explicit QCPPlottable1D(QCP::Capabilities required = QCP::capRectangular | QCP::capStraightKey);
     //! One data point per (key, value) pair, sorted by key: the constructor form of setData(), so
     //! that add<T>(keys, values) needs no setData() call. A user type inherits it with
     //! using QCPPlottable1D<D>::QCPPlottable1D;
     template <QCPNumberRange K, QCPNumbersOnly V>
-        requires std::constructible_from<DataType, double, double>
-    QCPPlottable1D(const K& keys, const V& values);
+    QCPPlottable1D(const K& keys, const V& values)
+        requires (qcp::valueColumnsOf<DataType> == 1);
     virtual ~QCPPlottable1D() override;
+
+    // The rows. Each call shows at the next replot, which it queues, and sends dataCommitted(). A sort
+    // key that is not finite is a misuse and changes nothing.
+    //! Replaces the rows. They are sorted by their sort key unless \a alreadySorted.
+    template <std::ranges::input_range R>
+        requires std::same_as<std::ranges::range_value_t<R>, DataType>
+    void setData(const R& rows, bool alreadySorted = false);
+    //! Adds rows, each where its sort key belongs. Like the removals, it needs rows that this
+    //! plottable owns: after viewData() or setDataSource() it is a misuse and changes nothing.
+    template <std::ranges::input_range R>
+        requires std::same_as<std::ranges::range_value_t<R>, DataType>
+    void addData(const R& rows, bool alreadySorted = false);
+    void addData(const DataType& row);
+    //! Removes the rows whose sort key is below \a sortKey: a rolling window.
+    void removeDataBefore(double sortKey);
+    //! Removes the rows whose sort key is above \a sortKey.
+    void removeDataAfter(double sortKey);
+    //! Removes the rows whose sort key lies in [\a from, \a to], both bounds included: twice the same
+    //! key removes the rows at that key.
+    void removeData(double from, double to);
+    //! Shows the caller's own arrays, without a copy: the sort keys, in order, then one array per other
+    //! member of the row (all of one type), then the qcp::Keeper that owns them, as in
+    //! <tt>curve->viewData(t, x, y, keeper)</tt>. They must stay still until the keeper is let go.
+    template <typename Keys, typename... ColumnsThenKeeper>
+        requires qcp::detail::ViewableArray<Keys>
+                 && (qcp::detail::areColumnsThenKeeper<qcp::valueColumnsOf<DataType>, ColumnsThenKeeper...>())
+    void viewData(Keys&& sortKeys, ColumnsThenKeeper&&... columnsThenKeeper);
+    //! Shows the rows of \a source, which has one value column per member after the sort key. Null
+    //! removes them all.
+    void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
+
+    /*!
+      The row at \a index, in the order of the sort keys. An index outside asks its nearest row, and
+      a plottable without rows answers a default one.
+    */
+    [[nodiscard]] DataType at(qsizetype index) const;
+    //! All rows, to iterate over. They stay as they are now, whatever happens to the plottable; rows of
+    //! viewData() or setDataSource() only as long as their owner leaves them alone.
+    [[nodiscard]] Rows rows() const;
+    //! What a worker thread sends rows through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPPlottable1D> feed();
 
     // virtual methods of 1d plottable interface:
     [[nodiscard]] virtual qsizetype dataCount() const override;
@@ -88,51 +144,62 @@ public:
     [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const override;
     [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
-    //! The data container the recording was made from: a new pointer makes the recording stale.
-    [[nodiscard]] const void* dataSourceIdentity() const override { return mDataContainer.get(); }
+    //! The source the recording was made from: a new pointer makes the recording stale.
+    [[nodiscard]] const void* dataSourceIdentity() const override { return mRows.source().get(); }
 
-    //! The container's revision: a setter that only fills it still makes the recording stale.
-    [[nodiscard]] quint64 dependencyRevision() const override { return mDataContainer->revision(); }
-
-
-    /*!
-      The datum at \a index, in key order. An index the container does not have asks its nearest
-      datum, and one on a plottable holding no data at all answers a default one: a hit names an
-      index the recording had, so neither happens on that path, and neither can read outside the
-      container.
-    */
-    [[nodiscard]] const DataType& at(qsizetype index) const
-    {
-        static const DataType none { };
-        if (mDataContainer->isEmpty())
-            return none;
-        // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
-        const qsizetype last = static_cast<qsizetype>(mDataContainer->size()) - 1;
-        const qsizetype clamped = index < 0 ? 0 : (index > last ? last : index);
-        return *(mDataContainer->constBegin() + clamped);
-    }
+    //! Bumped by every data call: an edit in place makes the recording stale too.
+    [[nodiscard]] quint64 dependencyRevision() const override { return mRows.revision(); }
 
 protected:
     //! The 1D interface raw (R52): the part is this plottable, which outlives every use of it.
     virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
 
-    // property members:
-    QSharedPointer<QCPDataContainer<DataType>> mDataContainer;
-
     // helpers for subclasses:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
                          QList<QCPDataRange>& unselectedSegments) const;
 
-    [[nodiscard]] const DataType* dataAt(qsizetype index) const
+    //! The rows as they are, for a read that ends before the next edit: cheaper than \ref rows().
+    [[nodiscard]] Rows currentRows() const { return Rows(mRows.source()); }
+    [[nodiscard]] bool hasRows() const { return mRows.size() > 0; }
+    //! Whether there is a row at \a index; one that is not there is noted in the debug output.
+    [[nodiscard]] bool holdsRow(qsizetype index) const
     {
-        if (index >= 0 && index < static_cast<qsizetype>(mDataContainer->size()))
-            return &*(mDataContainer->constBegin() + index);
+        if (index >= 0 && index < mRows.size())
+            return true;
         qDebug() << Q_FUNC_INFO << "Index out of bounds" << index;
-        return nullptr;
+        return false;
     }
+
+    // What the setData() and addData() with named columns call. The columns are the members of the row
+    // after the sort key, in order. False when the rows are refused, which is reported.
+    bool setColumns(const QVector<double>& sortKeys, const std::vector<QVector<double>>& columns,
+                    bool alreadySorted);
+    bool setColumns(std::vector<double> sortKeys, std::vector<std::vector<double>> columns,
+                    bool alreadySorted);
+    bool addColumns(const QVector<double>& sortKeys, std::vector<QVector<double>> columns,
+                    bool alreadySorted);
+    bool addRow(const DataType& row);
+    //! Runs after every change of the rows, before anybody is told.
+    virtual void rowsChanged() { }
+    //! Runs before rowsChanged() when rows went, for a subclass that keeps more than the rows: those
+    //! whose sort key lies in [\a from, \a to], which is everything when the rows were replaced.
+    virtual void rowsRemoved(double /*from*/, double /*to*/) { }
+    using Base::beginTeardown;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPlottable1D)
+
+    using Growable = QCPGrowableMultiDataSource;
+
+    void announceNewRows();
+    template <typename Edit>
+    bool edit(Edit&& change);
+    template <typename Removal>
+    void remove(double from, double to, Removal&& removal);
+    void announceRows();
+    [[nodiscard]] static qcp::RowNumbers<DataType> numbersOf(const DataType& row);
+
+    qcp::detail::HeldRows mRows;
 };
 
 // include implementation in header since it is a class template:
@@ -154,7 +221,7 @@ private:
   If your plottable doesn't derive from \ref QCPPlottable1D but still wants to provide a 1d
   interface (e.g. like \ref QCPErrorBars does), you should inherit from both \ref
   QCPPlottable and \ref QCPPlottableInterface1D and accordingly reimplement the pure
-  virtual methods of the 1d interface, matching your data container. Also, reimplement \ref
+  virtual methods of the 1d interface. Also, reimplement \ref
   QCPPlottable::interface1D to return the \c this pointer.
 
   If you have a \ref QCPPlottable pointer, you can check whether it implements this
@@ -189,36 +256,32 @@ private:
 
   Returns the main key of the data point at the given \a index.
 
-  What the main key is, is defined by the plottable's data type. See the \ref
-  qcpdatacontainer-datatype "QCPDataContainer DataType" documentation for details about this naming
-  convention.
+  What the main key is, is defined by the plottable's data type. See \ref
+  qcp::RowOfNumbers.
 */
 
 /*! \fn virtual double QCPPlottableInterface1D::dataSortKey(int index) const = 0
 
   Returns the sort key of the data point at the given \a index.
 
-  What the sort key is, is defined by the plottable's data type. See the \ref
-  qcpdatacontainer-datatype "QCPDataContainer DataType" documentation for details about this naming
-  convention.
+  What the sort key is, is defined by the plottable's data type. See \ref
+  qcp::RowOfNumbers.
 */
 
 /*! \fn virtual double QCPPlottableInterface1D::dataMainValue(int index) const = 0
 
   Returns the main value of the data point at the given \a index.
 
-  What the main value is, is defined by the plottable's data type. See the \ref
-  qcpdatacontainer-datatype "QCPDataContainer DataType" documentation for details about this naming
-  convention.
+  What the main value is, is defined by the plottable's data type. See \ref
+  qcp::RowOfNumbers.
 */
 
 /*! \fn virtual QCPRange QCPPlottableInterface1D::dataValueRange(int index) const = 0
 
   Returns the value range of the data point at the given \a index.
 
-  What the value range is, is defined by the plottable's data type. See the \ref
-  qcpdatacontainer-datatype "QCPDataContainer DataType" documentation for details about this naming
-  convention.
+  What the value range is, is defined by the plottable's data type. See \ref
+  qcp::RowOfNumbers.
 */
 
 /*! \fn virtual QPointF QCPPlottableInterface1D::dataPixelPosition(int index) const = 0
@@ -236,9 +299,8 @@ private:
 
   Returns whether the sort key (\ref dataSortKey) is identical to the main key (\ref dataMainKey).
 
-  What the sort and main keys are, is defined by the plottable's data type. See the \ref
-  qcpdatacontainer-datatype "QCPDataContainer DataType" documentation for details about this naming
-  convention.
+  What the sort and main keys are, is defined by the plottable's data type. See \ref
+  qcp::RowOfNumbers.
 */
 
 /*! \fn virtual int QCPPlottableInterface1D::findBegin(double sortKey, bool expandedRange) const = 0
@@ -252,10 +314,10 @@ private:
 
   If \a expandedRange is true but there are no data points below \a sortKey, 0 is returned.
 
-  If the container is empty, returns 0 (in that case, \ref findEnd will also return 0, so a loop
+  If there are no data, returns 0 (in that case, \ref findEnd will also return 0, so a loop
   using these methods will not iterate over the index 0).
 
-  \see findEnd, QCPDataContainer::findBegin
+  \see findEnd
 */
 
 /*! \fn virtual int QCPPlottableInterface1D::findEnd(double sortKey, bool expandedRange) const = 0
@@ -270,9 +332,9 @@ private:
   If \a expandedRange is true but there are no data points above \a sortKey, the index just above
   the highest data point is returned.
 
-  If the container is empty, returns 0.
+  If there are no data, returns 0.
 
-  \see findBegin, QCPDataContainer::findEnd
+  \see findBegin
 */
 
 /* end documentation of pure virtual functions */
@@ -287,13 +349,13 @@ private:
 
   This template class derives from \ref QCPPlottable and from the abstract interface \ref
   QCPPlottableInterface1D. It serves as a base class for all one-dimensional data (i.e. data with
-  one key dimension) held in a QCPDataContainer, such as \ref QCPCurve and \ref QCPBars.
+  one key dimension), such as \ref QCPCurve and \ref QCPBars.
 
   The template parameter \a DataType is the type of the data points of this plottable (e.g. \ref
-  QCPCurveData or \ref QCPBarsData). The main purpose of this base class is to provide the member
-  \a mDataContainer (a shared pointer to a \ref QCPDataContainer "QCPDataContainer<DataType>") and
-  implement the according virtual methods of the \ref QCPPlottableInterface1D, such that most
-  subclassed plottables don't need to worry about this anymore.
+  QCPCurveData or \ref QCPBarsData): a struct of doubles, the sort key first (\ref
+  qcp::RowOfNumbers). The base keeps one column of numbers per member, takes the user's data calls,
+  and implements the according virtual methods of the \ref QCPPlottableInterface1D. A subclass reads
+  its data as rows, with \ref currentRows while it draws and \ref at for a single one.
 
   Further, it provides a convenience method for retrieving selected/unselected data segments via
   \ref getDataSegments. This is useful when subclasses implement their \ref draw method and need to
@@ -311,49 +373,250 @@ private:
 /* end documentation of inline functions */
 
 /*!
-  Forwards \a required to the \ref QCPPlottable::QCPPlottable "QCPPlottable" constructor and
-  allocates the \a mDataContainer.
+  Forwards \a required to the \ref QCPPlottable::QCPPlottable "QCPPlottable" constructor.
 */
 template <class DataType, class Base>
 QCPPlottable1D<DataType, Base>::QCPPlottable1D(QCP::Capabilities required)
-        : Base(required), mDataContainer(new QCPDataContainer<DataType>)
+        : Base(required)
 {
 }
 
 /*!
-  Fills the data container with one \c DataType per (key, value) pair, sorted by key.
+  One \c DataType per (key, value) pair, sorted by key.
 
-  The two ranges are read in step. A length mismatch is misuse: it is reported and the container
-  stays empty, as setData() refuses it. This is the constructor form of setData(), for the
-  plottables whose data type is made of a key and a value.
+  A length mismatch is misuse: it is reported and there are no data, as setData() refuses it. This is
+  the constructor form of setData(), for the plottables whose data type is a key and a value.
 */
 template <class DataType, class Base>
 template <QCPNumberRange K, QCPNumbersOnly V>
-    requires std::constructible_from<DataType, double, double>
 QCPPlottable1D<DataType, Base>::QCPPlottable1D(const K& keys, const V& values)
+    requires (qcp::valueColumnsOf<DataType> == 1)
         : QCPPlottable1D()
 {
-    // Not const: a view such as std::views::filter iterates a non-const object only.
-    auto keyRange = qcp::numbers(keys);
-    auto valueRange = qcp::numbers(values);
-    QVector<DataType> data;
-    if constexpr (std::ranges::sized_range<decltype(keyRange)>
-                  && std::ranges::sized_range<decltype(valueRange)>)
-        data.reserve(static_cast<qsizetype>(std::min<std::size_t>(
-            std::ranges::size(keyRange), std::ranges::size(valueRange))));
-    auto key = std::ranges::begin(keyRange);
-    auto value = std::ranges::begin(valueRange);
-    const auto keyEnd = std::ranges::end(keyRange);
-    const auto valueEnd = std::ranges::end(valueRange);
-    for (; key != keyEnd && value != valueEnd; ++key, ++value)
-        data.append(DataType(double(*key), double(*value)));
-    QCP_CHECK_OR_RETURN(key == keyEnd && value == valueEnd, "keys and values have different sizes");
-    mDataContainer->set(data, false);
+    std::vector<double> sortKeys = qcp::toDoubles(keys);
+    std::vector<double> column = qcp::toDoubles(values);
+    QCP_CHECK_OR_RETURN(qcp::sameSize(sortKeys, column), "keys and values have different sizes");
+    std::vector<std::vector<double>> columns;
+    columns.push_back(std::move(column));
+    setColumns(std::move(sortKeys), std::move(columns), false);
 }
 
 template <class DataType, class Base>
 QCPPlottable1D<DataType, Base>::~QCPPlottable1D()
 {
+    beginTeardown(this);
+    this->closeFeed(); // an event loop a slot opens below must not feed what is left of the plottable
+}
+
+template <class DataType, class Base>
+QCPRowsFeed<QCPPlottable1D<DataType, Base>> QCPPlottable1D<DataType, Base>::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { this->feedChannel(), this };
+}
+
+template <class DataType, class Base>
+qcp::RowNumbers<DataType> QCPPlottable1D<DataType, Base>::numbersOf(const DataType& row)
+{
+    static const bool sortKeyIsFirst
+        = std::bit_cast<qcp::RowNumbers<DataType>>(DataType::fromSortKey(1.0))[0] == 1.0;
+    QCP_CHECK(sortKeyIsFirst, "the sort key must be the first member of the row type");
+    return std::bit_cast<qcp::RowNumbers<DataType>>(row);
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::announceNewRows()
+{
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    rowsRemoved(-infinity, infinity);
+    announceRows();
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::announceRows()
+{
+    const QCPEmissionScope scope;
+    rowsChanged();
+    this->update();
+    this->emitDataCommitted();
+}
+
+template <class DataType, class Base>
+template <typename Edit>
+bool QCPPlottable1D<DataType, Base>::edit(Edit&& change)
+{
+    if (!mRows.edit(change))
+        return false;
+    announceRows();
+    return true;
+}
+
+template <class DataType, class Base>
+template <typename Removal>
+void QCPPlottable1D<DataType, Base>::remove(double from, double to, Removal&& removal)
+{
+    edit(
+        [&](Growable& rows)
+        {
+            if (!removal(rows))
+                return false;
+            rowsRemoved(from, to);
+            return true;
+        });
+}
+
+template <class DataType, class Base>
+bool QCPPlottable1D<DataType, Base>::setColumns(std::vector<double> sortKeys,
+                                                std::vector<std::vector<double>> columns,
+                                                bool alreadySorted)
+{
+    QCP_CHECK_OR_RETURN(columns.size() == std::size_t(qcp::valueColumnsOf<DataType>),
+                        "the rows need one array for each number of the row type", false);
+    if (!mRows.own(std::move(sortKeys), std::move(columns), alreadySorted))
+        return false;
+    announceNewRows();
+    return true;
+}
+
+template <class DataType, class Base>
+bool QCPPlottable1D<DataType, Base>::setColumns(const QVector<double>& sortKeys,
+                                                const std::vector<QVector<double>>& columns,
+                                                bool alreadySorted)
+{
+    return setColumns(std::vector<double>(sortKeys.begin(), sortKeys.end()),
+                      qcp::detail::copiesOf(columns), alreadySorted);
+}
+
+template <class DataType, class Base>
+bool QCPPlottable1D<DataType, Base>::addColumns(const QVector<double>& sortKeys,
+                                                std::vector<QVector<double>> columns,
+                                                bool alreadySorted)
+{
+    return edit([&](Growable& rows)
+                { return rows.append(sortKeys, std::move(columns), alreadySorted); });
+}
+
+template <class DataType, class Base>
+bool QCPPlottable1D<DataType, Base>::addRow(const DataType& row)
+{
+    const auto numbers = numbersOf(row);
+    return edit([&](Growable& rows) { return rows.append(numbers[0], std::span(numbers).subspan(1)); });
+}
+
+template <class DataType, class Base>
+template <std::ranges::input_range R>
+    requires std::same_as<std::ranges::range_value_t<R>, DataType>
+void QCPPlottable1D<DataType, Base>::setData(const R& rows, bool alreadySorted)
+{
+    std::vector<double> sortKeys;
+    std::vector<std::vector<double>> columns(qcp::valueColumnsOf<DataType>);
+    for (const DataType& row : rows)
+    {
+        const auto numbers = numbersOf(row);
+        sortKeys.push_back(numbers[0]);
+        for (std::size_t c = 0; c < columns.size(); ++c)
+            columns[c].push_back(numbers[c + 1]);
+    }
+    setColumns(std::move(sortKeys), std::move(columns), alreadySorted);
+}
+
+template <class DataType, class Base>
+template <std::ranges::input_range R>
+    requires std::same_as<std::ranges::range_value_t<R>, DataType>
+void QCPPlottable1D<DataType, Base>::addData(const R& rows, bool alreadySorted)
+{
+    QVector<double> sortKeys;
+    std::vector<QVector<double>> columns(qcp::valueColumnsOf<DataType>);
+    for (const DataType& row : rows)
+    {
+        const auto numbers = numbersOf(row);
+        sortKeys.append(numbers[0]);
+        for (std::size_t c = 0; c < columns.size(); ++c)
+            columns[c].append(numbers[c + 1]);
+    }
+    addColumns(sortKeys, std::move(columns), alreadySorted);
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::addData(const DataType& row)
+{
+    addRow(row);
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::removeDataBefore(double sortKey)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(sortKey), "a NaN key bounds no rows: nothing to remove");
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    remove(-infinity, std::nextafter(sortKey, -infinity),
+           [&](Growable& rows) { return rows.removeBefore(sortKey); });
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::removeDataAfter(double sortKey)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(sortKey), "a NaN key bounds no rows: nothing to remove");
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    remove(std::nextafter(sortKey, infinity), infinity,
+           [&](Growable& rows) { return rows.removeAfter(sortKey); });
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::removeData(double from, double to)
+{
+    QCP_CHECK_OR_RETURN(!std::isnan(from) && !std::isnan(to),
+                        "a NaN key bounds no rows: nothing to remove");
+    remove(from, to, [&](Growable& rows) { return rows.removeBetween(from, to); });
+}
+
+template <class DataType, class Base>
+template <typename Keys, typename... ColumnsThenKeeper>
+    requires qcp::detail::ViewableArray<Keys>
+             && (qcp::detail::areColumnsThenKeeper<qcp::valueColumnsOf<DataType>, ColumnsThenKeeper...>())
+void QCPPlottable1D<DataType, Base>::viewData(Keys&& sortKeys, ColumnsThenKeeper&&... columnsThenKeeper)
+{
+    const auto keys = qcp::detail::viewOf(sortKeys);
+    const auto arguments = std::forward_as_tuple(columnsThenKeeper...);
+    auto columns = [&]<std::size_t... Column>(std::index_sequence<Column...>)
+    {
+        return std::vector { qcp::detail::viewOf(std::get<Column>(arguments))... };
+    }(std::make_index_sequence<sizeof...(ColumnsThenKeeper) - 1> {});
+    QCP_CHECK_OR_RETURN(std::ranges::all_of(columns, [&](const auto& column)
+                                            { return column.size() == keys.size(); }),
+                        "the sort keys and a column have different sizes");
+    using Source = QCPSoAMultiDataSource<std::remove_const_t<decltype(keys)>,
+                                         typename decltype(columns)::value_type>;
+    setDataSource(std::make_shared<Source>(
+        keys, std::move(columns), qcp::Keeper(std::get<sizeof...(ColumnsThenKeeper) - 1>(arguments))));
+}
+
+template <class DataType, class Base>
+void QCPPlottable1D<DataType, Base>::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+{
+    QCP_CHECK_OR_RETURN(!source || source->columnCount() == qcp::valueColumnsOf<DataType>,
+                        "the source needs one value column per member of the row after the sort key");
+    mRows.show(std::move(source));
+    announceNewRows();
+}
+
+template <class DataType, class Base>
+DataType QCPPlottable1D<DataType, Base>::at(qsizetype index) const
+{
+    const qsizetype count = mRows.size();
+    if (count == 0)
+        return DataType {};
+    const qsizetype i = std::clamp(index, qsizetype{0}, count - 1);
+    qcp::RowNumbers<DataType> numbers;
+    numbers[0] = mRows.source()->keyAt(i);
+    for (int c = 0; c < qcp::valueColumnsOf<DataType>; ++c)
+        numbers[static_cast<std::size_t>(c) + 1] = mRows.source()->valueAt(c, i);
+    return std::bit_cast<DataType>(numbers);
+}
+
+template <class DataType, class Base>
+typename QCPPlottable1D<DataType, Base>::Rows QCPPlottable1D<DataType, Base>::rows() const
+{
+    return Rows(mRows.lasting());
 }
 
 /*!
@@ -362,7 +625,7 @@ QCPPlottable1D<DataType, Base>::~QCPPlottable1D()
 template <class DataType, class Base>
 qsizetype QCPPlottable1D<DataType, Base>::dataCount() const
 {
-    return mDataContainer->size();
+    return mRows.size();
 }
 
 /*!
@@ -371,8 +634,7 @@ qsizetype QCPPlottable1D<DataType, Base>::dataCount() const
 template <class DataType, class Base>
 double QCPPlottable1D<DataType, Base>::dataMainKey(qsizetype index) const
 {
-    if (auto* d = dataAt(index)) return d->mainKey();
-    return 0;
+    return holdsRow(index) ? at(index).mainKey() : 0;
 }
 
 /*!
@@ -381,8 +643,7 @@ double QCPPlottable1D<DataType, Base>::dataMainKey(qsizetype index) const
 template <class DataType, class Base>
 double QCPPlottable1D<DataType, Base>::dataSortKey(qsizetype index) const
 {
-    if (auto* d = dataAt(index)) return d->sortKey();
-    return 0;
+    return holdsRow(index) ? at(index).sortKey() : 0;
 }
 
 /*!
@@ -391,8 +652,7 @@ double QCPPlottable1D<DataType, Base>::dataSortKey(qsizetype index) const
 template <class DataType, class Base>
 double QCPPlottable1D<DataType, Base>::dataMainValue(qsizetype index) const
 {
-    if (auto* d = dataAt(index)) return d->mainValue();
-    return 0;
+    return holdsRow(index) ? at(index).mainValue() : 0;
 }
 
 /*!
@@ -401,8 +661,7 @@ double QCPPlottable1D<DataType, Base>::dataMainValue(qsizetype index) const
 template <class DataType, class Base>
 QCPRange QCPPlottable1D<DataType, Base>::dataValueRange(qsizetype index) const
 {
-    if (auto* d = dataAt(index)) return d->valueRange();
-    return QCPRange(0, 0);
+    return holdsRow(index) ? at(index).valueRange() : QCPRange(0, 0);
 }
 
 /*!
@@ -411,8 +670,10 @@ QCPRange QCPPlottable1D<DataType, Base>::dataValueRange(qsizetype index) const
 template <class DataType, class Base>
 QPointF QCPPlottable1D<DataType, Base>::dataPixelPosition(qsizetype index) const
 {
-    if (auto* d = dataAt(index)) return this->coordsToPixels(d->mainKey(), d->mainValue());
-    return QPointF();
+    if (!holdsRow(index))
+        return QPointF();
+    const DataType row = at(index);
+    return this->coordsToPixels(row.mainKey(), row.mainValue());
 }
 
 /*!
@@ -436,7 +697,7 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
                                                                   bool onlySelectable) const
 {
     QCPDataSelection result;
-    if ((onlySelectable && this->mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && this->mSelectable == QCP::stNone) || !hasRows())
         return result;
     if (!this->mSystem)
         return result;
@@ -446,8 +707,9 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
         // map the whole container once and keep the points whose pixel falls in the rect.
         // simplify: every call maps every point; J-6's box query is the upgrade that narrows the
         // candidates in data space.
-        const auto begin = mDataContainer->constBegin();
-        const int count = int(mDataContainer->constEnd() - begin);
+        const Rows rows = currentRows();
+        const auto begin = rows.begin();
+        const int count = int(rows.size());
         const std::size_t size = static_cast<std::size_t>(count);
         std::vector<QPointF> data(size);
         std::vector<QPointF> pixels(size);
@@ -480,13 +742,14 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
         key1,
         key2); // QCPRange normalizes internally so we don't have to care about whether key1 < key2
     QCPRange valueRange(value1, value2);
-    auto begin = mDataContainer->constBegin();
-    auto end = mDataContainer->constEnd();
+    const Rows rows = currentRows();
+    auto begin = rows.begin();
+    auto end = rows.end();
     if (DataType::sortKeyIsMainKey()) // we can assume that data is sorted by main key, so can
                                       // reduce the searched key interval:
     {
-        begin = mDataContainer->findBegin(keyRange.lower, false);
-        end = mDataContainer->findEnd(keyRange.upper, false);
+        begin = rows.findBegin(keyRange.lower, false);
+        end = rows.findEnd(keyRange.upper, false);
     }
     if (begin == end)
         return result;
@@ -494,9 +757,9 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
     int currentSegmentBegin = -1;
     for (auto it = begin; it != end; ++it)
     {
-        const bool inRect = valueRange.contains(it->mainValue())
-                            && keyRange.contains(it->mainKey());
-        const int idx = int(it - mDataContainer->constBegin());
+        const DataType row = *it;
+        const bool inRect = valueRange.contains(row.mainValue()) && keyRange.contains(row.mainKey());
+        const int idx = int(it.index());
         if (currentSegmentBegin == -1 && inRect)
             currentSegmentBegin = idx;
         else if (currentSegmentBegin != -1 && !inRect)
@@ -508,7 +771,7 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
     // process potential last segment:
     if (currentSegmentBegin != -1)
         result.addDataRange(
-            QCPDataRange(currentSegmentBegin, int(end - mDataContainer->constBegin())), false);
+            QCPDataRange(currentSegmentBegin, int(end.index())), false);
 
     result.simplify();
     return result;
@@ -520,8 +783,7 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
 template <class DataType, class Base>
 qsizetype QCPPlottable1D<DataType, Base>::findBegin(double sortKey, bool expandedRange) const
 {
-    return static_cast<qsizetype>(
-        mDataContainer->findBegin(sortKey, expandedRange) - mDataContainer->constBegin());
+    return mRows.source()->findBegin(sortKey, expandedRange);
 }
 
 /*!
@@ -530,8 +792,7 @@ qsizetype QCPPlottable1D<DataType, Base>::findBegin(double sortKey, bool expande
 template <class DataType, class Base>
 qsizetype QCPPlottable1D<DataType, Base>::findEnd(double sortKey, bool expandedRange) const
 {
-    return static_cast<qsizetype>(
-        mDataContainer->findEnd(sortKey, expandedRange) - mDataContainer->constBegin());
+    return mRows.source()->findEnd(sortKey, expandedRange);
 }
 
 /*!

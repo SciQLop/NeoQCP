@@ -64,9 +64,9 @@ bool QCPDataLocator::locateCurve(const QPointF& pixelPos)
         return false;
 
     int index = sel.dataRange(0).begin();
-    auto it = curve->data()->at(index);
-    mKey = it->key;
-    mValue = it->value;
+    const QCPCurveData point = curve->at(index);
+    mKey = point.key;
+    mValue = point.value;
     mDataIndex = index;
     mHitPlottable = mPlottable;
     mValid = true;
@@ -147,7 +147,6 @@ bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle,
     const auto read = plottableHandle.read(nullptr, "the plottable handle is dead");
     if (read.refused())
         return false;
-    QCPPlottable* const plottable = read.live();
     mValid = false;
     mKey = 0;
     mValue = 0;

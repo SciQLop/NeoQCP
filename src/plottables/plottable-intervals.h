@@ -3,6 +3,7 @@
 #include "plottable.h"
 #include "plottable1d.h"
 #include "intervals-algo.h"
+#include "../datasource/rows-feed.h"
 #include "lane-layout.h"
 #include <QKeyEvent>
 #include <QPointer>
@@ -15,6 +16,23 @@ struct QCPIntervalEdit
     int lane;
 };
 Q_DECLARE_METATYPE(QCPIntervalEdit)
+
+//! Sends intervals to a \ref QCPIntervals from any thread.
+class QCP_LIB_DECL QCPIntervalsFeed : public QCPDataFeed
+{
+public:
+    QCPIntervalsFeed() = default;
+
+    //! Invalid columns throw std::invalid_argument here, on the calling thread.
+    void setData(qcp::intervals::Columns columns) const;
+
+private:
+    friend class QCPIntervals;
+    QCPIntervalsFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPPlottable* plottable)
+            : QCPDataFeed(std::move(channel), plottable)
+    {
+    }
+};
 
 class QCP_LIB_DECL QCPIntervals : public QCPPlottable, public QCPPlottableInterface1D
 {
@@ -44,6 +62,9 @@ public:
     ~QCPIntervals() override;
 
     void setData(qcp::intervals::Columns columns);
+    //! What a worker thread sends data through (see QCPIntervalsFeed). Called on the plot's thread. It is
+    //! not connected when the plottable is already removed.
+    [[nodiscard]] QCPIntervalsFeed feed();
     [[nodiscard]] const qcp::intervals::Columns& columns() const { return mColumns; }
     [[nodiscard]] int rowCount() const { return static_cast<int>(mColumns.start.size()); }
     [[nodiscard]] QCPHandle<QCPLaneLayout> laneLayout() const

@@ -29,7 +29,6 @@
 #include "../teardown.h"
 #include "../handle-fwd.h"
 #include "../axis/range.h"
-#include "../datacontainer.h"
 #include "../drawable.h"
 #include "../global.h"
 #include "../plottables/plottable1d.h"
@@ -168,18 +167,6 @@ public:
 
 Q_DECLARE_TYPEINFO(QCPBarsData, Q_PRIMITIVE_TYPE);
 
-
-/*! \typedef QCPBarsDataContainer
-
-  Container for storing \ref QCPBarsData points. The data is stored sorted by \a key.
-
-  This template instantiation is the container in which QCPBars holds its data. For details about
-  the generic container, see the documentation of the class template \ref QCPDataContainer.
-
-  \see QCPBarsData, QCPBars::setData
-*/
-using QCPBarsDataContainer = QCPDataContainer<QCPBarsData>;
-
 class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
 {
     Q_OBJECT
@@ -222,6 +209,10 @@ public:
     }
     virtual ~QCPBars() override;
 
+    //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
+    //! connected when the plottable is already removed.
+    [[nodiscard]] QCPRowsFeed<QCPBars> feed();
+
     // getters:
     [[nodiscard]] double width() const { return mWidth; }
 
@@ -237,10 +228,8 @@ public:
 
     [[nodiscard]] QCPBarsOps<QCPBars> barAbove() const;
 
-    [[nodiscard]] QSharedPointer<QCPBarsDataContainer> data() const { return mDataContainer; }
-
     // setters:
-    void setData(QSharedPointer<QCPBarsDataContainer> data);
+    using QCPPlottable1D<QCPBarsData>::setData;
     void setData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
     //! The range form of setData(): a std::vector, a span or a view, read once.
@@ -258,8 +247,15 @@ public:
     void setStackingGap(double pixels);
 
     // non-property methods:
+    using QCPPlottable1D<QCPBarsData>::addData;
     void addData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void addData(const K& keys, const V& values, bool alreadySorted = false)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
     void addData(double key, double value);
     void moveBelow(const QCPHandle<QCPBars>& bars);
     void moveAbove(const QCPHandle<QCPBars>& bars);
@@ -311,14 +307,14 @@ protected:
                    const QBrush& brush) const;
     //! Whether this bar's geometry is only expressible in pixels, and so reads the transform.
     [[nodiscard]] bool hasPixelGeometry() const;
-    void getVisibleDataBounds(QCPBarsDataContainer::const_iterator& begin,
-                              QCPBarsDataContainer::const_iterator& end) const;
+    [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
     [[nodiscard]] QRectF getBarRect(double key, double value) const;
     void getPixelWidth(double key, double& lower, double& upper) const;
     [[nodiscard]] double getStackedBaseValue(double key, bool positive) const;
     static void connectBars(QCPBars* lower, QCPBars* upper);
     //! Tells the group a member moved something the others are positioned by.
     void notifyGroupRevision();
+    void rowsChanged() override { notifyGroupRevision(); }
 
 private:
     // K8: the per-bar paths inside a group and the error bars read the stack raw.
@@ -338,6 +334,9 @@ private:
     friend class QCPBarsGroup;
 };
 
+//! Sends data to a \ref QCPBars from any thread.
+using QCPBarsFeed = QCPRowsFeed<QCPBars>;
+
 // The fluent handle of a bar plottable; see QCPPlottableOps for the subclass contract.
 template <typename T, typename Self>
 class QCPBarsOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPBarsOps<T>>>
@@ -348,10 +347,6 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(QSharedPointer<QCPBarsDataContainer> data)
-    {
-        return this->apply([&](T& p) { p.setData(std::move(data)); });
-    }
     Ret setData(const QVector<double>& keys, const QVector<double>& values, bool alreadySorted = false)
     {
         return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });

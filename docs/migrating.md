@@ -148,7 +148,7 @@ Most changes are confined to the new classes. A few touch existing code.
 - **The first axis rect is the top-level one.** `axisRects()` lists the main layout's rects row after row, then nested rects breadth-first; upstream walked depth-first. With a hand-nested layout (a rect in a sub-grid at (0, 0), another rect at (1, 0)), `axisRect(0)`, the order of `axisRects()` and the rect `plot.add<...>()` puts a new plottable in are now the top-level rect at (1, 0), not the nested one.
 - **A grid takes its sides.** `setAxisRectGrid()` aligns every column's left and right sides and every row's top and bottom sides through `QCPAlignmentGroup`s, whether the axes are shared or not. A rect that was in another alignment group keeps only the sides the grid does not use: the grid's group takes it out of the old one on those sides. A cross-plot group over a column or row (SciQLopPlots' `VPlotsAlign`, for example) therefore stops aligning the rects of a grid it no longer belongs to.
 
-The classic plottables (`QCPCurve`, `QCPBars`, `QCPFinancial`, ...) keep their data model and behaviour. Their solid lines are drawn by the GPU now; dashed lines and scatters still use `QPainter`. `QCPGraph` and `QCPColorMap` are not classic any more: see "One graph" and "One colour map" below.
+The classic plottables (`QCPCurve`, `QCPBars`, `QCPFinancial`, ...) keep their look, and their `setData()` and `addData()`. The container behind them is gone: see "The data container" below. Their solid lines are drawn by the GPU now; dashed lines and scatters still use `QPainter`. `QCPGraph` and `QCPColorMap` are not classic any more: see "One graph" and "One colour map" below.
 
 The behaviours below belong to the new plottables only. Code that keeps using the classic ones is not affected.
 
@@ -287,7 +287,7 @@ Behaviour that changed:
 - **Logarithmic value axis.** A fill to a value the axis cannot place, and the baseline of impulses, go to the range bound nearer zero.
 - **Brushes.** `setBrush()` fills every column without a fill down to zero, and recolours the fills to a constant. A fill between two lines is a `QCPFillBetween` with its own brush: `setBrush()` on either graph leaves it alone.
 - **Fills between lines.** A fill between two lines or two components is a plottable of its own, made by `axisRect()->fillBetween()`. It stays when a line is deleted, drawing nothing until `setLines()` names live lines again. A fill is not tinted by its line's selection: 2.x drew the selected part of a channel fill with the owner's selection brush, and a `QCPFillBetween` keeps its own brush over the whole band.
-- **Removing points.** `removeData(from, to)` removes nothing when `from >= to`, as 2.x.
+- **Removing points.** `removeData(from, to)` includes both bounds, so `removeData(key, key)` removes the points at that key. 2.x removed nothing when both were equal.
 - **Equal values.** `setPen()` with the pen the graph already has does not repaint.
 - **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
 - **Edits from Python of a shared source.** C++ code can give a graph a growable source of its own with `setDataSource()`. When Python then calls `addData()` or removes rows on that graph, the graph copies the rows and edits its copy. It was refused before. Rows that the C++ code adds to its source later do not show on that graph any more. In C++, such an edit is still refused.
@@ -329,7 +329,7 @@ If you used `QCPColorMap2`:
 
 Only the GUI thread may touch a plot. Make `setData()`, `addData()` and every other call on a graph from the GUI
 thread. Only some overloads refuse a wrong thread: the others do not check it.
-A worker sends its data through the `feed()` of a graph, a 2D histogram or a colour map instead: each call is queued and runs on the
+A worker sends its data through the `feed()` of the plottable instead: each call is queued and runs on the
 GUI thread. {doc}`graphs` explains it.
 
 ## Non-owning data takes a keeper
@@ -466,6 +466,27 @@ Plot-wide settings:
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 
 ## Base classes drop "Abstract"
+
+### The data container
+
+`QCPDataContainer` and its aliases (`QCPCurveDataContainer`, `QCPBarsDataContainer`...) are gone, with the `data()` that handed it out.
+Curves, bars, candles, box plots, polar graphs and your own `QCPPlottable1D<D>` read their rows from a data source, as a graph does.
+
+| Before | What to write |
+|---|---|
+| `bars->data()->add(rows)`, `data()->set(rows)` | `bars->addData(rows)`, `bars->setData(rows)` |
+| `data()->removeBefore(key)`, `removeAfter(key)`, `remove(from, to)`, `remove(key)` | `removeDataBefore(key)`, `removeDataAfter(key)`, `removeData(from, to)`, `removeData(key, key)` |
+| `data()->clear()` | `setData()` with empty arrays |
+| `data()->at(i)`, a loop from `constBegin()` to `constEnd()` | `at(i)`, by value, and `for (const QCPBarsData& row : bars->rows())` |
+| `data()->findBegin(key)`, `size()`, `keyRange()`, `valueRange()` | the same calls on `rows()`; `findBegin()` and `dataCount()` are on the plottable too |
+| `data()->begin()`, to change rows in place | read `rows()`, change a copy and give it to `setData()` |
+| `setData(other->data())`, to share the data | `setDataSource(source)` with one source on both plottables, or `setData(other->rows())` for a copy |
+| `errorBars->data()`, `setData(QSharedPointer<QCPErrorBarsDataContainer>)` | `at(i)`, `dataCount()`, `setData(errorMinus, errorPlus)`, `addData()` and `removeFirst(n)` |
+| `QCPStatisticalBoxData::outliers` | `box->outliers(key)`, and the last argument of `addData()` |
+
+- **Keys must be finite.** A row with a NaN or infinite sort key is a misuse: the call reports it and changes nothing. The other values may still be NaN.
+- **Equal keys.** Rows with the same key keep the order they came in, also when they come in several calls. In 2.x a row added alone went before the ones with its key.
+- **Row types.** The row of your own plot type needs one constructor that takes its numbers as `double`, sort key first. All of them are stored as `double`.
 
 The base classes of the 3.0 line lose the word. No alias is kept: rename the name in your code.
 

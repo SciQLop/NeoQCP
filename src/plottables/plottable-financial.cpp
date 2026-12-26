@@ -84,6 +84,14 @@ void paintIconHalf(QCPPainter* painter, const QRectF& rect, const QBrush& brush,
                                               << rect.topRight().toPoint() << corner.toPoint()));
     strokes(painter, rect);
 }
+
+QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double key, double value)
+{
+    const double keyPixel = keyAxis.coordToPixel(key);
+    const double valuePixel = valueAxis.coordToPixel(value);
+    return keyAxis.orientation() == Qt::Horizontal ? QCPVector2D(keyPixel, valuePixel)
+                                                   : QCPVector2D(valuePixel, keyPixel);
+}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -101,11 +109,7 @@ void paintIconHalf(QCPPainter* painter, const QRectF& rect, const QBrush& brush,
   \li \a low: The low/minimum value at the data point
   \li \a close: The closing value at the data point
 
-  The container for storing multiple data points is \ref QCPFinancialDataContainer. It is a typedef
-  for \ref QCPDataContainer with \ref QCPFinancialData as the DataType template parameter. See the
-  documentation there for an explanation regarding the data type's generic methods.
-
-  \see QCPFinancialDataContainer
+  \see qcp::RowOfNumbers
 */
 
 /* start documentation of inline functions */
@@ -114,16 +118,14 @@ void paintIconHalf(QCPPainter* painter, const QRectF& rect, const QBrush& brush,
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static QCPFinancialData QCPFinancialData::fromSortKey(double sortKey)
 
   Returns a data point with the specified \a sortKey. All other members are set to zero.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn static static bool QCPFinancialData::sortKeyIsMainKey()
@@ -131,32 +133,28 @@ void paintIconHalf(QCPPainter* painter, const QRectF& rect, const QBrush& brush,
   Since the member \a key is both the data point key coordinate and the data ordering parameter,
   this method returns true.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPFinancialData::mainKey() const
 
   Returns the \a key member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn double QCPFinancialData::mainValue() const
 
   Returns the \a open member of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /*! \fn QCPRange QCPFinancialData::valueRange() const
 
   Returns a QCPRange spanning from the \a low to the \a high value of this data point.
 
-  For a general explanation of what this method is good for in the context of the data container,
-  see the documentation of \ref QCPDataContainer.
+  See \ref qcp::RowOfNumbers for what a plottable reads through it.
 */
 
 /* end documentation of inline functions */
@@ -275,17 +273,6 @@ QCPFinancialData::QCPFinancialData(double key, double open, double high, double 
   signals.
 */
 
-/* start of documentation of inline functions */
-
-/*! \fn QCPFinancialDataContainer *QCPFinancial::data() const
-
-  Returns a pointer to the internal data storage of type \ref QCPFinancialDataContainer. You may
-  use it to directly manipulate the data, which may be more convenient and faster than using the
-  regular \ref setData or \ref addData methods, in certain situations.
-*/
-
-/* end of documentation of inline functions */
-
 /*!
   Constructs a financial chart which uses \a keyAxis as its key axis ("x") and \a valueAxis as its
   value axis ("y"). \a keyAxis and \a valueAxis must reside in the same QCustomPlot instance and not
@@ -312,34 +299,16 @@ QCPFinancial::QCPFinancial()
 
 QCPFinancial::~QCPFinancial() { }
 
-/*! \overload
-
-  Replaces the current data container with the provided \a data container.
-
-  Since a QSharedPointer is used, multiple QCPFinancials may share the same data container safely.
-  Modifying the data in the container will then affect all financials that share the container.
-  Sharing can be achieved by simply exchanging the data containers wrapped in shared pointers:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpfinancial-datasharing-1
-
-  If you do not wish to share containers, but create a copy from an existing container, rather use
-  the \ref QCPDataContainer<DataType>::set method on the financial's data container directly:
-  \snippet documentation/doc-code-snippets/mainwindow.cpp qcpfinancial-datasharing-2
-
-  \see addData, timeSeriesToOhlc
-*/
-void QCPFinancial::setData(QSharedPointer<QCPFinancialDataContainer> data)
+QCPFinancialFeed QCPFinancial::feed()
 {
-    if (mDataContainer == data)
-        return;
-    update();
-    mDataContainer = data;
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    return { feedChannel(), this };
 }
 
 /*! \overload
 
   Replaces the current data with the provided points in \a keys, \a open, \a high, \a low and \a
-  close. The provided vectors should have equal length. Else, the number of added points will be
-  the size of the smallest vector.
+  close. Vectors of different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
@@ -352,8 +321,7 @@ void QCPFinancial::setData(const QVector<double>& keys, const QVector<double>& o
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
                         "keys, open, high, low, close have different sizes");
-    mDataContainer->clear();
-    addData(keys, open, high, low, close, alreadySorted);
+    setColumns(keys, { open, high, low, close }, alreadySorted);
 }
 
 /*!
@@ -500,14 +468,10 @@ void QCPFinancial::setPenNegative(const QPen& pen)
 /*! \overload
 
   Adds the provided points in \a keys, \a open, \a high, \a low and \a close to the current data.
-  The provided vectors should have equal length. Else, the number of added points will be the size
-  of the smallest vector.
+  Vectors of different lengths are refused.
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
-
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
 
   \see timeSeriesToOhlc
 */
@@ -517,23 +481,7 @@ void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& o
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
                         "keys, open, high, low, close have different sizes");
-    const int n = keys.size();
-    QVector<QCPFinancialData> tempData(n);
-    QVector<QCPFinancialData>::iterator it = tempData.begin();
-    const QVector<QCPFinancialData>::iterator itEnd = tempData.end();
-    int i = 0;
-    while (it != itEnd)
-    {
-        it->key = keys[i];
-        it->open = open[i];
-        it->high = high[i];
-        it->low = low[i];
-        it->close = close[i];
-        ++it;
-        ++i;
-    }
-    mDataContainer->add(
-        tempData, alreadySorted); // don't modify tempData beyond this to prevent copy on write
+    addColumns(keys, { open, high, low, close }, alreadySorted);
 }
 
 /*! \overload
@@ -541,14 +489,11 @@ void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& o
   Adds the provided data point as \a key, \a open, \a high, \a low and \a close to the current
   data.
 
-  Alternatively, you can also access and modify the data directly via the \ref data method, which
-  returns a pointer to the internal data container.
-
   \see timeSeriesToOhlc
 */
 void QCPFinancial::addData(double key, double open, double high, double low, double close)
 {
-    mDataContainer->add(QCPFinancialData(key, open, high, low, close));
+    addRow(QCPFinancialData(key, open, high, low, close));
 }
 
 /*!
@@ -557,21 +502,16 @@ void QCPFinancial::addData(double key, double open, double high, double low, dou
 QCPDataSelection QCPFinancial::selectTestRect(const QRectF& rect, bool onlySelectable) const
 {
     QCPDataSelection result;
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return result;
     if (!keyAxisRaw() || !valueAxisRaw())
         return result;
 
-    QCPFinancialDataContainer::const_iterator visibleBegin, visibleEnd;
-    getVisibleDataBounds(visibleBegin, visibleEnd);
-
-    for (QCPFinancialDataContainer::const_iterator it = visibleBegin; it != visibleEnd; ++it)
-    {
-        if (rect.intersects(selectionHitBox(it)))
-            result.addDataRange(QCPDataRange(int(it - mDataContainer->constBegin()),
-                                             int(it - mDataContainer->constBegin() + 1)),
-                                false);
-    }
+    const Rows rows = currentRows();
+    const QCPDataRange visible = visibleRows(rows);
+    for (int i = visible.begin(); i < visible.end(); ++i)
+        if (rect.intersects(selectionHitBox(rows[i])))
+            result.addDataRange(QCPDataRange(i, i + 1), false);
     result.simplify();
     return result;
 }
@@ -587,7 +527,7 @@ QCPDataSelection QCPFinancial::selectTestRect(const QRectF& rect, bool onlySelec
 double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
                                 [[maybe_unused]] QVariant* details) const
 {
-    if ((onlySelectable && mSelectable == QCP::stNone) || mDataContainer->isEmpty())
+    if ((onlySelectable && mSelectable == QCP::stNone) || !hasRows())
         return -1;
     if (!keyAxisRaw() || !valueAxisRaw())
         return -1;
@@ -595,26 +535,22 @@ double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
     if (axisRectOf(keyAxisRaw())->rect().contains(pos.toPoint())
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
-        // get visible data range:
-        QCPFinancialDataContainer::const_iterator visibleBegin, visibleEnd;
-        QCPFinancialDataContainer::const_iterator closestDataPoint = mDataContainer->constEnd();
-        getVisibleDataBounds(visibleBegin, visibleEnd);
+        const Rows rows = currentRows();
+        const QCPDataRange visible = visibleRows(rows);
+        int closest = int(rows.size());
         // perform select test according to configured style:
         double result = -1;
         switch (mChartStyle)
         {
             case QCPFinancial::csOhlc:
-                result = ohlcSelectTest(pos, visibleBegin, visibleEnd, closestDataPoint);
+                result = ohlcSelectTest(pos, rows, visible, closest);
                 break;
             case QCPFinancial::csCandlestick:
-                result = candlestickSelectTest(pos, visibleBegin, visibleEnd, closestDataPoint);
+                result = candlestickSelectTest(pos, rows, visible, closest);
                 break;
         }
         if (details)
-        {
-            int pointIndex = int(closestDataPoint - mDataContainer->constBegin());
-            details->setValue(QCPDataSelection(QCPDataRange(pointIndex, pointIndex + 1)));
-        }
+            details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return result;
     }
 
@@ -624,7 +560,7 @@ double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
 /* inherits documentation from base class */
 QCPRange QCPFinancial::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
-    QCPRange range = mDataContainer->keyRange(foundRange, inSignDomain);
+    QCPRange range = currentRows().keyRange(foundRange, inSignDomain);
     // determine exact range by including width of bars/flags:
     if (foundRange)
     {
@@ -640,13 +576,12 @@ QCPRange QCPFinancial::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomai
 QCPRange QCPFinancial::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
                                      const QCPRange& inKeyRange) const
 {
-    return mDataContainer->valueRange(foundRange, inSignDomain, inKeyRange);
+    return currentRows().valueRange(foundRange, inSignDomain, inKeyRange);
 }
 
 /*!
   A convenience function that converts time series data (\a value against \a time) to OHLC binned
-  data points. The return value can then be passed on to \ref QCPFinancialDataContainer::set(const
-  QCPFinancialDataContainer&).
+  data points. The return value can then be passed on to \ref setData.
 
   The size of the bins can be controlled with \a timeBinSize in the same units as \a time is given.
   For example, if the unit of \a time is seconds and single OHLC/Candlesticks should span an hour
@@ -657,18 +592,18 @@ QCPRange QCPFinancial::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
   It merely defines the mathematical offset/phase of the bins that will be used to process the
   data.
 
-  \a time and \a value of different sizes are misuse: one report, and an empty container.
+  \a time and \a value of different sizes are misuse: one report, and no data points.
 */
-QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double>& time,
+QVector<QCPFinancialData> QCPFinancial::timeSeriesToOhlc(const QVector<double>& time,
                                                          const QVector<double>& value,
                                                          double timeBinSize, double timeBinOffset)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(time, value), "time and value have different sizes",
-                        QCPFinancialDataContainer());
-    QCPFinancialDataContainer data;
+                        QVector<QCPFinancialData>());
+    QVector<QCPFinancialData> data;
     const int count = time.size();
     if (count == 0)
-        return QCPFinancialDataContainer();
+        return data;
 
     QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
     int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
@@ -685,7 +620,7 @@ QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
             {
                 currentBinData.close = value.at(i);
                 currentBinData.key = timeBinOffset + (index)*timeBinSize;
-                data.add(currentBinData);
+                data.append(currentBinData);
             }
         }
         else // data point not anymore in current bin, set close of old and open of new bin, and add
@@ -694,7 +629,7 @@ QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
             // finalize current bin:
             currentBinData.close = value.at(i - 1);
             currentBinData.key = timeBinOffset + (index - 1) * timeBinSize;
-            data.add(currentBinData);
+            data.append(currentBinData);
             // start next bin:
             currentBinIndex = index;
             currentBinData.open = value.at(i);
@@ -711,7 +646,7 @@ void QCPFinancial::draw(QCPDrawContext& context) const
 {
     if (!keyAxisRaw() || !valueAxisRaw())
         return;
-    if (mDataContainer->isEmpty())
+    if (!hasRows())
         return;
 
     // Selected entries go last, as they always did, with the decorator's look baked in.
@@ -773,7 +708,7 @@ void QCPFinancial::paintLegendIcon(QCPPainter* painter, const QRectF& rect) cons
 
 /*! \internal
 
-  Records one segment of the data container, with the pen and brush its entries draw with: the
+  Records one segment of the data, with the pen and brush its entries draw with: the
   selection decorator's for a selected segment.
 
   Only the entries whose bars touch the key window are recorded: the window reaches one view width
@@ -804,14 +739,15 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     const double margin = dataSpace
         ? mWidth * 0.5
         : (window.pixelsPerKey > 0 ? halfPixel / window.pixelsPerKey : 0.0);
-    auto begin = mDataContainer->constBegin();
-    auto end = mDataContainer->constEnd();
+    const Rows rows = currentRows();
+    auto begin = rows.begin();
+    auto end = rows.end();
     if (!logKey)
     {
-        begin = mDataContainer->findBegin(window.keys.lower - margin);
-        end = mDataContainer->findEnd(window.keys.upper + margin);
+        begin = rows.findBegin(window.keys.lower - margin);
+        end = rows.findEnd(window.keys.upper + margin);
     }
-    mDataContainer->limitIteratorsToDataRange(begin, end, segment);
+    rows.limitIteratorsToDataRange(begin, end, segment);
     if (begin == end)
         return;
     // A point of the chart, in the space the width type allows.
@@ -865,7 +801,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     {
         for (auto it = begin; it != end; ++it)
         {
-            const QCPFinancialData& entry = *it;
+            const QCPFinancialData entry = *it;
             if (!isDrawn(entry))
                 continue;
             // The wick is two segments, ending where the body starts: it does not run behind it.
@@ -886,7 +822,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     std::vector<QCP::Position> lines[2];
     for (auto it = begin; it != end; ++it)
     {
-        const QCPFinancialData& entry = *it;
+        const QCPFinancialData entry = *it;
         if (!isDrawn(entry))
             continue;
         const double half = halfOf(entry.key);
@@ -960,56 +896,31 @@ double QCPFinancial::getPixelWidth(double key, double keyPixel) const
 /*! \internal
 
   This method is a helper function for \ref selectTest. It is used to test for selection when the
-  chart style is \ref csOhlc. It only tests against the data points between \a begin and \a end.
+  chart style is \ref csOhlc. It only tests the rows \a visible.
 
   Like \ref selectTest, this method returns the shortest distance of \a pos to the graphical
-  representation of the plottable, and \a closestDataPoint will point to the respective data point.
+  representation of the plottable, and \a closest will be the respective row.
 */
-double
-QCPFinancial::ohlcSelectTest(const QPointF& pos,
-                             const QCPFinancialDataContainer::const_iterator& begin,
-                             const QCPFinancialDataContainer::const_iterator& end,
-                             QCPFinancialDataContainer::const_iterator& closestDataPoint) const
+double QCPFinancial::ohlcSelectTest(const QPointF& pos, const Rows& rows,
+                                    const QCPDataRange& visible, int& closest) const
 {
-    closestDataPoint = mDataContainer->constEnd();
+    closest = int(rows.size());
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
     if (!keyAxis || !valueAxis)
-    {
         return -1;
-    }
 
     double minDistSqr = (std::numeric_limits<double>::max)();
-    if (keyAxis->orientation() == Qt::Horizontal)
+    for (int i = visible.begin(); i < visible.end(); ++i)
     {
-        for (QCPFinancialDataContainer::const_iterator it = begin; it != end; ++it)
+        const QCPFinancialData candle = rows[i];
+        const double backboneDistSqr = QCPVector2D(pos).distanceSquaredToLine(
+            axisPixel(*keyAxis, *valueAxis, candle.key, candle.high),
+            axisPixel(*keyAxis, *valueAxis, candle.key, candle.low));
+        if (backboneDistSqr < minDistSqr)
         {
-            double keyPixel = keyAxis->coordToPixel(it->key);
-            // calculate distance to backbone:
-            double currentDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                QCPVector2D(keyPixel, valueAxis->coordToPixel(it->high)),
-                QCPVector2D(keyPixel, valueAxis->coordToPixel(it->low)));
-            if (currentDistSqr < minDistSqr)
-            {
-                minDistSqr = currentDistSqr;
-                closestDataPoint = it;
-            }
-        }
-    }
-    else // keyAxis->orientation() == Qt::Vertical
-    {
-        for (QCPFinancialDataContainer::const_iterator it = begin; it != end; ++it)
-        {
-            double keyPixel = keyAxis->coordToPixel(it->key);
-            // calculate distance to backbone:
-            double currentDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                QCPVector2D(valueAxis->coordToPixel(it->high), keyPixel),
-                QCPVector2D(valueAxis->coordToPixel(it->low), keyPixel));
-            if (currentDistSqr < minDistSqr)
-            {
-                minDistSqr = currentDistSqr;
-                closestDataPoint = it;
-            }
+            minDistSqr = backboneDistSqr;
+            closest = i;
         }
     }
     return qSqrt(minDistSqr);
@@ -1018,94 +929,47 @@ QCPFinancial::ohlcSelectTest(const QPointF& pos,
 /*! \internal
 
   This method is a helper function for \ref selectTest. It is used to test for selection when the
-  chart style is \ref csCandlestick. It only tests against the data points between \a begin and \a
-  end.
+  chart style is \ref csCandlestick. It only tests the rows \a visible.
 
   Like \ref selectTest, this method returns the shortest distance of \a pos to the graphical
-  representation of the plottable, and \a closestDataPoint will point to the respective data point.
+  representation of the plottable, and \a closest will be the respective row.
 */
-double QCPFinancial::candlestickSelectTest(
-    const QPointF& pos, const QCPFinancialDataContainer::const_iterator& begin,
-    const QCPFinancialDataContainer::const_iterator& end,
-    QCPFinancialDataContainer::const_iterator& closestDataPoint) const
+double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
+                                           const QCPDataRange& visible, int& closest) const
 {
-    closestDataPoint = mDataContainer->constEnd();
+    closest = int(rows.size());
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
     if (!keyAxis || !valueAxis)
-    {
         return -1;
-    }
+
+    double posKey, posValue;
+    pixelsToCoords(pos, posKey, posValue);
+    const double inBoxDist = mParentPlot->selectionTolerance() * 0.99;
+    const auto distSqr = [&](const QCPFinancialData& candle)
+    {
+        const bool isInBox
+            = QCPRange(candle.key - mWidth * 0.5, candle.key + mWidth * 0.5).contains(posKey)
+            && QCPRange(candle.close, candle.open).contains(posValue);
+        if (isInBox)
+            return inBoxDist * inBoxDist;
+        const auto pixel = [&](double value)
+        { return axisPixel(*keyAxis, *valueAxis, candle.key, value); };
+        const double highLine = QCPVector2D(pos).distanceSquaredToLine(
+            pixel(candle.high), pixel(qMax(candle.open, candle.close)));
+        const double lowLine = QCPVector2D(pos).distanceSquaredToLine(
+            pixel(candle.low), pixel(qMin(candle.open, candle.close)));
+        return qMin(highLine, lowLine);
+    };
 
     double minDistSqr = (std::numeric_limits<double>::max)();
-    if (keyAxis->orientation() == Qt::Horizontal)
+    for (int i = visible.begin(); i < visible.end(); ++i)
     {
-        for (QCPFinancialDataContainer::const_iterator it = begin; it != end; ++it)
+        const double currentDistSqr = distSqr(rows[i]);
+        if (currentDistSqr < minDistSqr)
         {
-            double currentDistSqr;
-            // determine whether pos is in open-close-box:
-            QCPRange boxKeyRange(it->key - mWidth * 0.5, it->key + mWidth * 0.5);
-            QCPRange boxValueRange(it->close, it->open);
-            double posKey, posValue;
-            pixelsToCoords(pos, posKey, posValue);
-            if (boxKeyRange.contains(posKey)
-                && boxValueRange.contains(posValue)) // is in open-close-box
-            {
-                currentDistSqr = mParentPlot->selectionTolerance() * 0.99
-                    * mParentPlot->selectionTolerance() * 0.99;
-            }
-            else
-            {
-                // calculate distance to high/low lines:
-                double keyPixel = keyAxis->coordToPixel(it->key);
-                double highLineDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                    QCPVector2D(keyPixel, valueAxis->coordToPixel(it->high)),
-                    QCPVector2D(keyPixel, valueAxis->coordToPixel(qMax(it->open, it->close))));
-                double lowLineDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                    QCPVector2D(keyPixel, valueAxis->coordToPixel(it->low)),
-                    QCPVector2D(keyPixel, valueAxis->coordToPixel(qMin(it->open, it->close))));
-                currentDistSqr = qMin(highLineDistSqr, lowLineDistSqr);
-            }
-            if (currentDistSqr < minDistSqr)
-            {
-                minDistSqr = currentDistSqr;
-                closestDataPoint = it;
-            }
-        }
-    }
-    else // keyAxis->orientation() == Qt::Vertical
-    {
-        for (QCPFinancialDataContainer::const_iterator it = begin; it != end; ++it)
-        {
-            double currentDistSqr;
-            // determine whether pos is in open-close-box:
-            QCPRange boxKeyRange(it->key - mWidth * 0.5, it->key + mWidth * 0.5);
-            QCPRange boxValueRange(it->close, it->open);
-            double posKey, posValue;
-            pixelsToCoords(pos, posKey, posValue);
-            if (boxKeyRange.contains(posKey)
-                && boxValueRange.contains(posValue)) // is in open-close-box
-            {
-                currentDistSqr = mParentPlot->selectionTolerance() * 0.99
-                    * mParentPlot->selectionTolerance() * 0.99;
-            }
-            else
-            {
-                // calculate distance to high/low lines:
-                double keyPixel = keyAxis->coordToPixel(it->key);
-                double highLineDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                    QCPVector2D(valueAxis->coordToPixel(it->high), keyPixel),
-                    QCPVector2D(valueAxis->coordToPixel(qMax(it->open, it->close)), keyPixel));
-                double lowLineDistSqr = QCPVector2D(pos).distanceSquaredToLine(
-                    QCPVector2D(valueAxis->coordToPixel(it->low), keyPixel),
-                    QCPVector2D(valueAxis->coordToPixel(qMin(it->open, it->close)), keyPixel));
-                currentDistSqr = qMin(highLineDistSqr, lowLineDistSqr);
-            }
-            if (currentDistSqr < minDistSqr)
-            {
-                minDistSqr = currentDistSqr;
-                closestDataPoint = it;
-            }
+            minDistSqr = currentDistSqr;
+            closest = i;
         }
     }
     return qSqrt(minDistSqr);
@@ -1113,42 +977,24 @@ double QCPFinancial::candlestickSelectTest(
 
 /*! \internal
 
-  called by the drawing methods to determine which data (key) range is visible at the current key
-  axis range setting, so only that needs to be processed.
-
-  \a begin returns an iterator to the lowest data point that needs to be taken into account when
-  plotting. Note that in order to get a clean plot all the way to the edge of the axis rect, \a
-  begin may still be just outside the visible range.
-
-  \a end returns the iterator just above the highest data point that needs to be taken into
-  account. Same as before, \a end may also lie just outside of the visible range
-
-  if the plottable contains no data, both \a begin and \a end point to \c constEnd.
+  The rows whose candles reach into the visible key range. The first and the last may lie just
+  outside. Empty without a key axis.
 */
-void QCPFinancial::getVisibleDataBounds(QCPFinancialDataContainer::const_iterator& begin,
-                                        QCPFinancialDataContainer::const_iterator& end) const
+QCPDataRange QCPFinancial::visibleRows(const Rows& rows) const
 {
     if (!keyAxisRaw())
-    {
-        begin = mDataContainer->constEnd();
-        end = mDataContainer->constEnd();
-        return;
-    }
-    begin = mDataContainer->findBegin(keyAxisRaw()->range().lower
-                                      - mWidth * 0.5); // subtract half width of ohlc/candlestick to
-                                                       // include partially visible data points
-    end = mDataContainer->findEnd(
-        keyAxisRaw()->range().upper
-        + mWidth
-            * 0.5); // add half width of ohlc/candlestick to include partially visible data points
+        return {};
+    const QCPRange keys = keyAxisRaw()->range();
+    return { int(rows.findBegin(keys.lower - mWidth * 0.5).index()),
+             int(rows.findEnd(keys.upper + mWidth * 0.5).index()) };
 }
 
 /*!  \internal
 
   Returns the hit box in pixel coordinates that will be used for data selection with the selection
-  rect (\ref selectTestRect), of the data point given by \a it.
+  rect (\ref selectTestRect), of \a candle.
 */
-QRectF QCPFinancial::selectionHitBox(QCPFinancialDataContainer::const_iterator it) const
+QRectF QCPFinancial::selectionHitBox(const QCPFinancialData& candle) const
 {
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();
@@ -1157,10 +1003,10 @@ QRectF QCPFinancial::selectionHitBox(QCPFinancialDataContainer::const_iterator i
         return {};
     }
 
-    double keyPixel = keyAxis->coordToPixel(it->key);
-    double highPixel = valueAxis->coordToPixel(it->high);
-    double lowPixel = valueAxis->coordToPixel(it->low);
-    double keyWidthPixels = keyPixel - keyAxis->coordToPixel(it->key - mWidth * 0.5);
+    double keyPixel = keyAxis->coordToPixel(candle.key);
+    double highPixel = valueAxis->coordToPixel(candle.high);
+    double lowPixel = valueAxis->coordToPixel(candle.low);
+    double keyWidthPixels = keyPixel - keyAxis->coordToPixel(candle.key - mWidth * 0.5);
     if (keyAxis->orientation() == Qt::Horizontal)
         return QRectF(keyPixel - keyWidthPixels, highPixel, keyWidthPixels * 2,
                       lowPixel - highPixel)

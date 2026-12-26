@@ -21,9 +21,9 @@ bool waitForHistogram(QCPHistogram* histogram)
 }
 
 // The median and the outliers of the box at key index \a index.
-const QCPStatisticalBoxData& boxAt(const QCPHandle<QCPStatisticalBox>& box, int index)
+QCPStatisticalBoxData boxAt(const QCPHandle<QCPStatisticalBox>& box, int index)
 {
-    return *box->data()->at(index);
+    return box->at(index);
 }
 } // namespace
 
@@ -47,7 +47,7 @@ void TestShortcutsMpl::barKeepsDataAndOptions()
                                               { .brush = QBrush(Qt::red), .width = 0.5,
                                                 .name = QStringLiteral("bars") });
     QVERIFY(bars);
-    QCOMPARE(bars->data()->size(), 3);
+    QCOMPARE(bars->dataCount(), 3);
     QCOMPARE(bars->brush().color(), QColor(Qt::red));
     QCOMPARE(bars->width(), 0.5);
     QCOMPARE(bars->name(), QStringLiteral("bars"));
@@ -195,11 +195,11 @@ void TestShortcutsMpl::boxplotComputesQuartilesAndOutliers()
                                                            std::vector<std::vector<double>> { { 1, 2, 3, 4, 100 } },
                                                            { .width = 0.4 });
     QVERIFY(box);
-    QCOMPARE(box->data()->size(), 1);
+    QCOMPARE(box->dataCount(), 1);
     QCOMPARE(boxAt(box, 0).median, 3.0);
     QCOMPARE(boxAt(box, 0).minimum, 1.0);
     QCOMPARE(boxAt(box, 0).maximum, 4.0);
-    QCOMPARE(boxAt(box, 0).outliers, QVector<double> { 100.0 });
+    QCOMPARE(box->outliers(0), QVector<double> { 100.0 });
     QCOMPARE(box->width(), 0.4);
 }
 
@@ -209,7 +209,7 @@ void TestShortcutsMpl::boxplotLeavesOutKeysWithoutFiniteSamples()
     const QCPHandle<QCPStatisticalBox> box = rect->boxplot(std::vector<double> { 0, 1, 2 },
                                                            std::vector<std::vector<double>> { {}, { kNaN }, { 5 } });
     QVERIFY(box);
-    QCOMPARE(box->data()->size(), 1);
+    QCOMPARE(box->dataCount(), 1);
     QCOMPARE(boxAt(box, 0).key, 2.0);
     QCOMPARE(boxAt(box, 0).median, 5.0);
 }
@@ -262,7 +262,7 @@ void TestShortcutsMpl::candlestickKeepsStyleAndWidth()
     QVERIFY(candles);
     QCOMPARE(candles->chartStyle(), QCPFinancial::csOhlc);
     QCOMPARE(candles->width(), 0.3);
-    QCOMPARE(candles->data()->size(), 2);
+    QCOMPARE(candles->dataCount(), 2);
 }
 
 void TestShortcutsMpl::candlestickWithoutOptionsDraws()
@@ -271,7 +271,7 @@ void TestShortcutsMpl::candlestickWithoutOptionsDraws()
     const std::vector<double> xs { 0, 1 }, ys { 1, 2 };
     const QCPHandle<QCPFinancial> candles = rect->candlestick(xs, ys, ys, ys, ys);
     QVERIFY(candles);
-    QCOMPARE(candles->data()->size(), 2);
+    QCOMPARE(candles->dataCount(), 2);
     QCOMPARE(candles->chartStyle(), QCPFinancial::csCandlestick);
     mPlot->rescaleAxes();
     mPlot->replot();

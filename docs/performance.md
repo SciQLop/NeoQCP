@@ -216,7 +216,7 @@ When several parts of your code each want a replot, use `replot(QCustomPlot::rpQ
 | Values to bin into a 1-D histogram | `QCPHistogram` |
 
 `QCPGraph` is already zero-copy: hand it moved containers, or a view with `viewData()`, and it reads them in place. A `QVector<double>` is copied once.
-The classic plottables copy your data into a container of `double`, and do all their work on the GUI thread. They are fine up to some tens of thousands of points. {doc}`graphs` shows the `QCPGraph` calls.
+The classic plottables (curves, bars, candles, box plots, error bars) copy your data as `double`, or read it in place with `viewData()`. They do all their work on the GUI thread. They are fine up to some tens of thousands of points. {doc}`graphs` shows the `QCPGraph` calls.
 
 ### Keep the plottable layer clean
 

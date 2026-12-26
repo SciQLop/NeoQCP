@@ -580,7 +580,6 @@
     <rejection class="QCPBarsGroup" field-name="mRevision"/>
     <rejection class="QCPBarsGroup" field-name="mSpacing"/>
     <rejection class="QCPBarsGroup" field-name="mSpacingType"/>
-    <rejection class="QCPErrorBars" field-name="mDataAccess"/>
     <rejection class="QCPErrorBars" field-name="mErrorType"/>
     <rejection class="QCPErrorBars" field-name="mSymbolGap"/>
     <rejection class="QCPErrorBars" field-name="mWhiskerWidth"/>
@@ -1217,6 +1216,41 @@
 
     <!-- QCPGraphData: one sample of a graph; its two public fields are the value. -->
     <value-type name="QCPGraphData" default-constructor="QCPGraphData()"/>
+    <!-- The rows of the other one-dimensional plottables. -->
+    <value-type name="QCPBarsData" default-constructor="QCPBarsData()"/>
+    <value-type name="QCPCurveData" default-constructor="QCPCurveData()"/>
+    <value-type name="QCPFinancialData" default-constructor="QCPFinancialData()"/>
+    <value-type name="QCPStatisticalBoxData" default-constructor="QCPStatisticalBoxData()"/>
+    <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
+
+    <!-- The bins a histogram draws (QCPHistogram.histogram()): lists of numbers, copies like the C++ ones. -->
+    <value-type name="QCPHistogram1DOps" default-constructor="QCPHistogram1DOps()">
+        <modify-function signature="edges()const" remove="all"/>
+        <modify-function signature="heights()const" remove="all"/>
+        <modify-function signature="counted()const" remove="all"/>
+        <add-function signature="edges()const" return-type="QList&lt;double&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;edges();
+                const QList&lt;double&gt; edges(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;double&gt;](edges);
+            </inject-code>
+        </add-function>
+        <add-function signature="heights()const" return-type="QList&lt;QList&lt;double&gt; &gt;">
+            <inject-code class="target" position="beginning">
+                QList&lt;QList&lt;double&gt; &gt; heights;
+                for (const auto&amp; column : %CPPSELF-&gt;heights())
+                    heights.append(QList&lt;double&gt;(column.begin(), column.end()));
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QList&lt;double&gt; &gt;](heights);
+            </inject-code>
+        </add-function>
+        <add-function signature="counted()const" return-type="QList&lt;int&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;counted();
+                const QList&lt;int&gt; counted(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;int&gt;](counted);
+            </inject-code>
+        </add-function>
+    </value-type>
 
     <!-- QCPKeyWindow: the key range and scale a recording stays valid for. Its fields are public. -->
     <value-type name="QCPKeyWindow" default-constructor="QCPKeyWindow()">
@@ -2348,6 +2382,46 @@
         <add-function signature="findEnd(double@sortKey@, bool@expandedRange@ = true)const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;findEnd(%1, %2));</inject-code>
         </add-function>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPGraphData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPGraphData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPGraphData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPGraphPlottable1DFeed">
+            <inject-code class="target" position="beginning">
+                const QCPGraphPlottable1DFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGraphPlottable1DFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
 
     <!-- Part returns: raw pointers and lists convert through their part type's converter (installed by
@@ -3247,11 +3321,11 @@
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <enum-type name="ErrorType" python-type="IntEnum"/>
-        <modify-function signature="setData(QSharedPointer&lt;QCPErrorBarsDataContainer&gt;)" remove="all"/>
         <!-- The raw plottable setter: setDataPlottable takes the handle, and attachTo sets it. -->
         <modify-function signature="setDataPlottableRaw(QCPPlottable*)" remove="all"/>
-        <modify-function signature="setData(const QVector&lt;double&gt;&amp;)" remove="all"/>
-        <modify-function signature="setData(const QVector&lt;double&gt;&amp;,const QVector&lt;double&gt;&amp;)" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
         <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,const QPen&amp;)const" remove="all"/>
         <!-- attachTo(plottable, errorType): error bars in the plottable's axis rect, for that plottable, owned by the plot. -->
@@ -3287,9 +3361,32 @@
                 %CPPSELF->setData(*minus, *plus);
             </inject-code>
         </add-function>
+        <add-function signature="addData(PyObject@error@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "error" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPErrorBarsFeed">
+            <inject-code class="target" position="beginning">
+                const QCPErrorBarsFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPErrorBarsFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPBars" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
@@ -3320,9 +3417,60 @@
         <modify-function signature="setBarsGroup(const QCPHandle&lt;QCPBarsGroup&gt;&amp;)">
             <modify-argument index="1"><reference-count action="set" variable-name="barsGroup"/></modify-argument>
         </modify-function>
+        <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPBarsData">
+            <inject-code class="target" position="beginning">
+                const QCPBarsData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPBarsData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPBarsData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPBarsData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPBarsData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPBarsFeed">
+            <inject-code class="target" position="beginning">
+                const QCPBarsFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPBarsFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPHistogram" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPHistogram()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="Style" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -3331,6 +3479,31 @@
         <modify-function signature="recordBars(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
         <modify-function signature="recordStep(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
         <modify-function signature="baseValue(QCPDrawContext&amp;)const" remove="all"/>
+        <!-- setData takes one array, a 2-D array or a list of arrays: one histogram per column. addData takes one more
+             value too, for a histogram of one column. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = appendedColumns(%1, "values");
+                if (!columns || !haveOneLength(*columns))
+                    return nullptr;
+                %CPPSELF-&gt;setData(copiesOf(*columns));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addValues(*%CPPSELF, %1))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPHistogramFeed">
+            <inject-code class="target" position="beginning">
+                const QCPHistogramFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPHistogramFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPStatisticalBox" parent-management="yes">
         <modify-function signature="QCPStatisticalBox()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -3377,20 +3550,6 @@
                     %CPPSELF->setBrush(*brush);
             </inject-code>
         </add-function>
-        <!-- addData takes the quartiles as numbers; the outliers are an optional array (the vector overload is not bound). -->
-        <modify-function signature="addData(double,double,double,double,double,double,const QVector&lt;double&gt;&amp;)" remove="all"/>
-        <add-function signature="addData(double@key@, double@minimum@, double@lowerQuartile@, double@median@, double@upperQuartile@, double@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning">
-                QVector&lt;double&gt; outliers;
-                if (isGiven(%7)) {
-                    const auto values = doublesOf(%7, "outliers");
-                    if (!values)
-                        return nullptr;
-                    outliers = QVector&lt;double&gt;(values->begin(), values->end());
-                }
-                %CPPSELF->addData(%1, %2, %3, %4, %5, %6, outliers);
-            </inject-code>
-        </add-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
              QCPPlottable members are named here. -->
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
@@ -3408,9 +3567,60 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
+        <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPStatisticalBoxData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addBoxes(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPStatisticalBoxData">
+            <inject-code class="target" position="beginning">
+                const QCPStatisticalBoxData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPStatisticalBoxData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPStatisticalBoxData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPStatisticalBoxData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPStatisticalBoxFeed">
+            <inject-code class="target" position="beginning">
+                const QCPStatisticalBoxFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPCurve" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPCurve()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
@@ -3440,9 +3650,76 @@
         <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool,bool)const" remove="all"/>
         <modify-function signature="recordLine(QCPDrawContext&amp;,const QCPDataRange&amp;,const QPen&amp;,bool)const" remove="all"/>
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPDataRange&amp;,const QCPScatterStyle&amp;,bool)const" remove="all"/>
+        <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = columnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;setData(columns-&gt;at(0), columns-&gt;at(1));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPCurveData">
+            <inject-code class="target" position="beginning">
+                const QCPCurveData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPCurveData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPCurveData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPCurveData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPCurveData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPCurveFeed">
+            <inject-code class="target" position="beginning">
+                const QCPCurveFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPCurveFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPFinancial" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPFinancial()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
@@ -3473,6 +3750,56 @@
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
         <enum-type name="WidthType" python-type="IntEnum"/>
+        <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPFinancialData">
+            <inject-code class="target" position="beginning">
+                const QCPFinancialData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPFinancialData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPFinancialData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPFinancialData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPFinancialData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPFinancialFeed">
+            <inject-code class="target" position="beginning">
+                const QCPFinancialFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPFinancialFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPItemTracer" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -3687,6 +4014,56 @@
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <!-- The rows: one array per member, one number per member for a single row, or a list of row objects. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPGraphData">
+            <inject-code class="target" position="beginning">
+                const QCPGraphData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGraphData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPGraphData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPGraphData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPGraphData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPPolarGraphFeed">
+            <inject-code class="target" position="beginning">
+                const QCPPolarGraphFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPPolarGraphFeed](feed);
+            </inject-code>
+        </add-function>
     </object-type>
     <!-- The polar area's grid: the area makes it, grid() hands it out. -->
     <object-type name="QCPPolarGrid" parent-management="yes">
@@ -4124,6 +4501,282 @@
                 if (!keys || !values || !hasSameLength(*keys, *values))
                     return nullptr;
                 %CPPSELF->setData(std::move(*keys), std::move(*values));
+            </inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPBarsFeed" default-constructor="QCPBarsFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPCurveFeed" default-constructor="QCPCurveFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = columnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;setData(columns-&gt;at(0), columns-&gt;at(1));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPFinancialFeed" default-constructor="QCPFinancialFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPStatisticalBoxFeed" default-constructor="QCPStatisticalBoxFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPStatisticalBoxData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addBoxes(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPPolarGraphFeed" default-constructor="QCPPolarGraphFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPGraphPlottable1DFeed" default-constructor="QCPGraphPlottable1DFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPErrorBarsFeed" default-constructor="QCPErrorBarsFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@error@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto error = doublesOf(%1, "error");
+                if (!error)
+                    return nullptr;
+                %CPPSELF->setData(*error);
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto minus = doublesOf(%1, "errorMinus");
+                const auto plus = doublesOf(%2, "errorPlus");
+                if (!minus || !plus)
+                    return nullptr;
+                %CPPSELF->setData(*minus, *plus);
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@error@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "error" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+            </inject-code>
+        </add-function>
+        <add-function signature="removeFirst(int@count@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeFirst(%1);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPHistogramFeed" default-constructor="QCPHistogramFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto columns = appendedColumns(%1, "values");
+                if (!columns || !haveOneLength(*columns))
+                    return nullptr;
+                %CPPSELF-&gt;setData(copiesOf(*columns));
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addValues(*%CPPSELF, %1))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="removeFirst(int@count@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeFirst(%1);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPIntervalsFeed" default-constructor="QCPIntervalsFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="setData(qcp::intervals::Columns)const" remove="all"/>
+        <add-function signature="setData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->setData(std::move(*columns));
             </inject-code>
         </add-function>
     </value-type>

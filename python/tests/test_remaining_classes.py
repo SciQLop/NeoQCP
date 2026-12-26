@@ -256,9 +256,15 @@ def test_empty_arrays_make_an_empty_histogram_and_polar_graph(qapp):
     assert polar_graph_of([], []).dataCount() == 0
 
 
-def test_polar_graph_with_non_finite_numbers_draws_quietly(qapp, recwarn):
+def test_polar_graph_refuses_a_non_finite_angle(qapp):
     plot = QCustomPlot()
-    graph = polar_area_of(plot).polarGraph([0.0, np.nan, 90.0, np.inf], [1.0, 2.0, np.nan, 4.0])
+    with pytest.warns(MisuseWarning, match="finite"):
+        polar_area_of(plot).polarGraph([0.0, np.nan], [1.0, 2.0])
+
+
+def test_polar_graph_with_non_finite_values_draws_quietly(qapp, recwarn):
+    plot = QCustomPlot()
+    graph = polar_area_of(plot).polarGraph([0.0, 45.0, 90.0, 135.0], [1.0, np.inf, np.nan, 4.0])
     assert graph.dataCount() == 4
     plot.resize(200, 200)
     plot.replot()
@@ -339,15 +345,6 @@ def test_a_box_with_non_finite_quartiles_is_stored_quietly(qapp, recwarn, quarti
     box = plot.axisRect().statisticalBox()
     box.addData(1.0, 0.0, *quartiles, 4.0)
     plot.resize(300, 200)
-    plot.replot()
-    assert box.dataCount() == 1
-    assert len(recwarn) == 0
-
-
-def test_a_box_at_a_non_finite_key_is_stored_quietly(qapp, recwarn):
-    plot = QCustomPlot()
-    box = plot.axisRect().statisticalBox()
-    box.addData(float("nan"), 0.0, 1.0, 2.0, 3.0, 4.0)
     plot.replot()
     assert box.dataCount() == 1
     assert len(recwarn) == 0

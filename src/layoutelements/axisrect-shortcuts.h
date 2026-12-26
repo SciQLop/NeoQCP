@@ -155,41 +155,35 @@ QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const Options& options)
     return options.valueAxis.isUnset() ? rect.yAxis() : options.valueAxis;
 }
 
-// The samples as a multi data source: one value column, keyed by position.
-inline std::shared_ptr<QCPMultiDataSource> samplesSource(std::vector<double> samples)
+struct BoxesOfSamples
 {
-    std::vector<double> positions(samples.size());
-    std::iota(positions.begin(), positions.end(), 0.0);
-    return std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
-        std::move(positions), std::vector<std::vector<double>> { std::move(samples) });
-}
+    QVector<QCPStatisticalBoxData> boxes;
+    QVector<double> outlierKeys, outlierValues;
+};
 
 // One box per key that has a finite sample; a key without one gets no box.
 template <std::ranges::forward_range S>
-QVector<QCPStatisticalBoxData> boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
+BoxesOfSamples boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
 {
-    QVector<QCPStatisticalBoxData> boxes;
+    BoxesOfSamples made;
     std::size_t index = 0;
     for (const auto& samples : samplesPerKey)
     {
+        const double key = keys[index++];
         const std::optional<qcp::stats::BoxStats> stats
             = qcp::stats::boxStats(qcp::toDoubles(samples));
-        if (stats)
-            boxes.append(QCPStatisticalBoxData(keys[index], stats->minimum, stats->lowerQuartile,
-                                               stats->median, stats->upperQuartile, stats->maximum,
-                                               QVector<double>(stats->outliers.begin(),
-                                                               stats->outliers.end())));
-        ++index;
+        if (!stats)
+            continue;
+        made.boxes.append(QCPStatisticalBoxData(key, stats->minimum, stats->lowerQuartile,
+                                                stats->median, stats->upperQuartile,
+                                                stats->maximum));
+        for (const double outlier : stats->outliers)
+        {
+            made.outlierKeys.append(key);
+            made.outlierValues.append(outlier);
+        }
     }
-    return boxes;
-}
-
-inline QSharedPointer<QCPStatisticalBoxDataContainer>
-boxContainer(const QVector<QCPStatisticalBoxData>& boxes)
-{
-    auto container = QSharedPointer<QCPStatisticalBoxDataContainer>::create();
-    container->set(boxes);
-    return container;
+    return made;
 }
 } // namespace qcp::detail
 
@@ -766,9 +760,8 @@ qcp::HandleFor<QCPHistogram> QCPAxisRect::hist(const S& samples, const QCPHistOp
     if (!histogram)
         return histogram;
     histogram->setBins(options.bins);
-    const std::vector<double> values = qcp::stats::finiteValues(qcp::toDoubles(samples));
-    if (!values.empty())
-        histogram->setDataSource(qcp::detail::samplesSource(values));
+    if (std::vector<double> values = qcp::stats::finiteValues(qcp::toDoubles(samples)); !values.empty())
+        histogram->setData(values);
     qcp::detail::styleHist(histogram.get(), options);
     return histogram;
 }
@@ -793,7 +786,9 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const S& s
                                  qcp::detail::valueAxisOf(*this, options));
     if (!box)
         return box;
-    box->setData(qcp::detail::boxContainer(qcp::detail::boxesOf(keyValues, samplesPerKey)));
+    const qcp::detail::BoxesOfSamples made = qcp::detail::boxesOf(keyValues, samplesPerKey);
+    box->setData(made.boxes);
+    box->setOutliers(made.outlierKeys, made.outlierValues);
     qcp::detail::styleBoxes(box.get(), options);
     return box;
 }
