@@ -66,6 +66,7 @@ private slots:
     void polarAxisPartsAreClickable();
     void angularTickLabelInkIsHittable();
     void rotatedRadialTickLabelInkIsHittable();
+    void aRotatedRadialTickLabelCornerIsNotHit();
     void radialDragAndWheelWork();
     void angularWheelZoomRequeuesTheRepaint();
     void theAngularAxisRefusesALogScale();

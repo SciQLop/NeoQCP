@@ -139,8 +139,8 @@ int QCPLabelPainterPrivate::cacheSize() const
     return mLabelCache.maxCost();
 }
 
-QRectF QCPLabelPainterPrivate::drawTickLabel(QCPPainter* painter, const QPointF& tickPos,
-                                           const QString& text)
+QPolygonF QCPLabelPainterPrivate::drawTickLabel(QCPPainter* painter, const QPointF& tickPos,
+                                                const QString& text)
 {
     double realRotation = mRotation;
 
@@ -271,15 +271,27 @@ QByteArray QCPLabelPainterPrivate::generateLabelParameterHash() const
   superscripted powers, the font is temporarily made smaller by a fixed factor (see \ref
   getTickLabelData).
 */
-QRectF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, const QFont& font,
-                                                  const QColor& color, const QPointF& pos,
-                                                  AnchorSide side, double rotation,
-                                                  const QString& text)
+namespace
+{
+QPolygonF labelShape(const QTransform& transform, const QRect& bounds)
+{
+    const QRectF rect(bounds);
+    QPolygonF shape;
+    shape << transform.map(rect.topLeft()) << transform.map(rect.topRight())
+          << transform.map(rect.bottomRight()) << transform.map(rect.bottomLeft());
+    return shape;
+}
+} // namespace
+
+QPolygonF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, const QFont& font,
+                                                       const QColor& color, const QPointF& pos,
+                                                       AnchorSide side, double rotation,
+                                                       const QString& text)
 {
     // warning: if you change anything here, also adapt getMaxTickLabelSize() accordingly!
     if (text.isEmpty())
         return {};
-    QRectF drawn;
+    QPolygonF drawn;
 
     if (mParentPlot->plottingHints().testFlag(QCP::phCacheLabels)
         && !painter->modes().testFlag(QCPPainter::pmNoCaching)) // label caching enabled
@@ -312,9 +324,7 @@ QRectF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, const Q
         if (!labelClippedByBorder)
         {
             painter->drawPixmap(pos + cachedLabel->offset, cachedLabel->pixmap);
-            drawn = QRectF(pos + cachedLabel->offset,
-                           QSizeF(cachedLabel->pixmap.size())
-                               / mParentPlot->bufferDevicePixelRatio());
+            drawn = cachedLabel->shape.translated(pos);
         }
         mLabelCache.insert(QString::fromUtf8(key), cachedLabel);
     }
@@ -340,7 +350,7 @@ QRectF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, const Q
         if (!labelClippedByBorder)
         {
             drawText(painter, pos, labelData);
-            drawn = QRectF(labelData.rotatedTotalBounds).translated(pos);
+            drawn = labelShape(labelData.transform, labelData.totalBounds).translated(pos);
         }
     }
     return drawn;
@@ -634,6 +644,7 @@ QCPLabelPainterPrivate::createCachedLabel(const LabelData& labelData) const
     // pos+offset to make the label anchor appear at pos. We use rotatedTotalBounds.topLeft()
     // because rotatedTotalBounds is in a coordinate system where the label anchor is at (0, 0)
     result->offset = labelData.rotatedTotalBounds.topLeft();
+    result->shape = labelShape(labelData.transform, labelData.totalBounds);
     QCPPainter cachePainter(&result->pixmap);
     drawText(&cachePainter, -result->offset, labelData);
     return result;

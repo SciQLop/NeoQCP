@@ -113,8 +113,6 @@ See {doc}`polar`.
 
 - **A rubber-band selection selects through the whole disc**, not only the part under the band.
 - **`rescaleAxes()` also moves the radial axes of polar plottables with data.**
-- **A rotated radial tick label's click box is its upright bounding box.**
-  A click in an empty corner of that box still hits the label.
 
 ## Coordinate systems
 

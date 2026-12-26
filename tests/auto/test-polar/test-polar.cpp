@@ -1676,6 +1676,36 @@ void TestPolar::rotatedRadialTickLabelInkIsHittable()
     QVERIFY2(missed.empty(), qPrintable(describe(missed, ink.size())));
 }
 
+void TestPolar::aRotatedRadialTickLabelCornerIsNotHit()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    QCPPolarAxisRadial* radial = area->radialAxis();
+    radial->setRange(0, 1000);
+    radial->setTickLabelRotation(45);
+    auto ticker = QSharedPointer<QCPAxisTickerText>::create();
+    ticker->addTick(500, QStringLiteral("MMMMMMMM"));
+    radial->setTicker(ticker);
+    area->angularAxis()->setTickLabels(false);
+    settle(plot);
+    const std::vector<QPoint> ink = labelInk(plot, radial);
+    QVERIFY(!ink.empty());
+    int left = ink.front().x(), right = left, top = ink.front().y(), bottom = top;
+    for (const QPoint& point : ink)
+    {
+        left = qMin(left, point.x());
+        right = qMax(right, point.x());
+        top = qMin(top, point.y());
+        bottom = qMax(bottom, point.y());
+    }
+    const QPointF corner(left, top);
+    QVERIFY2(std::find(ink.begin(), ink.end(), QPoint(left, top)) == ink.end(),
+             "the corner carries ink");
+    QVERIFY2(partAt(radial, corner) != QCPAxisBase::spTickLabels,
+             "an empty corner of the upright bounding box hits the rotated label");
+}
+
+
 void TestPolar::aPolarGraphReportsMismatchedLengths()
 {
     QCustomPlot plot;
