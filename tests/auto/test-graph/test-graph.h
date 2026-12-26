@@ -326,6 +326,7 @@ private slots:
     void aPanMovesTheLinesItHas_data();
     void aPanMovesTheLinesItHas();
     void aZoomPreparesOnlyTheView();
+    void aZoomKeepsTheErrorBarsBesideTheView();
     void panPastTheWindowRecordsFreshLines();
     void theSettleAfterAPanRecordsAgain();
     void logKeyAxisLinesMatchTheData();

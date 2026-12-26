@@ -227,13 +227,13 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
 
     // Asked before the lines' bins are: those are made for the present range, so a band that finds
     // nothing in them is empty for that range only.
+    context.spareZooms();
     const QCPKeyWindow window = context.keyWindow();
     // What the lines themselves draw from, and only the window the view reads: one row outside
     // each side is where the band reaches the edge. A pan inside a binned range then costs the
     // window, not the whole data set.
-    const qcp::algo::BinnedKeys keys = qcp::algo::keysToBin(window.keys, keyBase->range());
-    const auto firstSource = first->drawnSource(context.exporting(), keys);
-    const auto secondSource = second->drawnSource(context.exporting(), keys);
+    const auto firstSource = first->drawnSource(context.exporting(), context.keyReach());
+    const auto secondSource = second->drawnSource(context.exporting(), context.keyReach());
     if (!firstSource || !secondSource)
         return;
     const std::optional<Interval> shared = sharedKeys(*firstSource, *secondSource);

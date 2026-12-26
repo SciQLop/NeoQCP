@@ -178,8 +178,7 @@ public:
       The key range this recording stays valid for, and the scale it was recorded at.
 
       \a keys is the view's key range widened by one view width on each side, the window the
-      resampler's line cache already uses. While the user zooms it is the view's own: a recording
-      that the next frame makes again does not pay for a pan. A recording that keeps its geometry in data space stays
+      resampler's line cache already uses. A recording that keeps its geometry in data space stays
       valid, and is translated rather than remade, while the view pans inside that window; it is
       remade once the view leaves the window or \a pixelsPerKey changes (a zoom or a resize).
       Reading this does not count as reading the transform: the recording still moves with the
@@ -334,6 +333,8 @@ private:
     friend class TestRepaint; //!< the GPU replay tests record through the same door
     friend class Benchmark; //!< records through the same door to time the replay
     friend class QCPDrawnCore; //!< the adapter records an object's draw() into its cache
+    friend class QCPGraph; //!< spares zooms, as does the next one
+    friend class QCPFillBetween;
 
     const QCPAxis* mKeyAxis = nullptr;
     const QCPAxis* mValueAxis = nullptr;
@@ -346,8 +347,14 @@ private:
     QRectF mViewport;
     const QCPTheme* mTheme = nullptr;
     bool mExporting = false;
-    //! The scale changed since the recording before: the next frame may well change it again, so the
-    //! windows are the view alone.
+    //! From here on the windows are little more than the view when the scale changed since the
+    //! recording before: the next frame of a zoom makes the recording again. For a drawing whose cost
+    //! follows the window, and that nothing far beside the view reaches into.
+    void spareZooms() { mSparesZooms = true; }
+    [[nodiscard]] double reach(bool zooms) const;
+    //! How far keyWindow() goes beside the view, in view widths.
+    [[nodiscard]] double keyReach() const { return reach(mKeysZoom); }
+    bool mSparesZooms = false;
     bool mKeysZoom = false;
     bool mValuesZoom = false;
 };

@@ -15,8 +15,9 @@ entries in `docs/limits.md`.
 
 1. **The bins of the screen cover the line cache's window**, one view width on each side, and an export bins its view only.
    The bins are as wide as before, so such a frame has three times as many and costs twice as much on a million points.
-   **A zoom does not pay that**: a frame whose scale differs from the one before records the view alone, for every kind
-   of plot. The first pan after it, or the pause 150 ms later, makes the wide window once.
+   **A zoom does not pay that**: in a frame whose scale differs from the one before, a graph and a band prepare the view and
+   an eighth of it on each side. The first pan after it, or the pause 150 ms later, makes the wide window once. The
+   other plots keep the wide window: nothing records them after a pause, so a long key error bar would stay cut.
 2. **A band between two lines sees the rows beside the view too**, as a line does. A band whose lines meet only beside
    the view is recorded, and moves in with the pan.
 3. **A dense band is kept over a pan.** It was made again on each frame. Its bins are pixels, so a zoom still makes it again.

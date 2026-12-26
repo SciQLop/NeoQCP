@@ -3093,12 +3093,12 @@ void TestPipeline::multiGraphL2RebuildDeferredToDraw()
 
     // Change viewport — L2 should NOT be rebuilt yet
     mPlot->xAxis->setRange(0, N / 2);
-    QVERIFY(!g->binsFitTheView(qcp::algo::BinnedKeys::View));
+    QVERIFY(!g->binsFitTheView(0.0));
     QCOMPARE(g->mL2Result, oldL2); // still the old L2
 
     // Now replot — draw() should rebuild L2
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
+    QVERIFY(g->binsFitTheView(0.0));
     QVERIFY(g->mL2Result);
     QVERIFY(g->mL2Result != oldL2); // rebuilt with new viewport
 }
@@ -3131,12 +3131,12 @@ void TestPipeline::multiGraphL2CoalescesMultipleViewportChanges()
     }
 
     // L2 should still be the old one — not yet rebuilt
-    QVERIFY(!g->binsFitTheView(qcp::algo::BinnedKeys::View));
+    QVERIFY(!g->binsFitTheView(0.0));
     QCOMPARE(g->mL2Result, oldL2);
 
     // Single replot rebuilds L2 once with the final viewport
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
+    QVERIFY(g->binsFitTheView(0.0));
     QVERIFY(g->mL2Result != oldL2);
 }
 
@@ -3165,7 +3165,7 @@ void TestPipeline::multiGraphL2DirtyAfterL1Ready()
     // After L1 delivery: L1 cache exists, and the queued replot should have built L2
     QVERIFY(g->mL1Cache);
     QVERIFY(g->mL2Result);
-    QVERIFY(g->binsFitTheView(qcp::algo::BinnedKeys::View));
+    QVERIFY(g->binsFitTheView(0.0));
 }
 
 // --- Histogram binner tests ---
@@ -5254,6 +5254,10 @@ void TestPipeline::lineCacheCoversADecadeEachSideOnLogKeys()
     const QCPRange lin = qcp::algo::lineCacheKeyRange(QCPRange(1, 10), false);
     QCOMPARE(lin.lower, -8.0);
     QCOMPARE(lin.upper, 19.0);
+    const QCPRange narrow = qcp::algo::lineCacheKeyRange(QCPRange(1, 100), true, 0.5);
+    QCOMPARE(narrow.lower, 0.1);
+    QCOMPARE(narrow.upper, 1000.0);
+    QCOMPARE(qcp::algo::lineCacheKeyRange(QCPRange(1, 9), QCPScale(), 0.125), QCPRange(0, 10));
 }
 
 // Below the resampling threshold a data change replots at once, so beforeReplot slots run inside

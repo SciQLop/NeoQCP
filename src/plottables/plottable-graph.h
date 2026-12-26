@@ -390,8 +390,8 @@ protected:
     // The displayed rows. A subclass may ask for them every frame, so the pointer stays raw.
     [[nodiscard]] const QCPDataSource* dataSourceRaw() const { return mDataSource.get(); }
     // An export draws the edited rows where the screen still shows the bins from before the edit.
-    //! With \a keys, bins that serve the pans around the view as well, or the view only.
-    [[nodiscard]] std::shared_ptr<const QCPDataSource> drawnSource(bool exporting, qcp::algo::BinnedKeys keys) const;
+    //! Bins go \a beside view widths past each side of the view.
+    [[nodiscard]] std::shared_ptr<const QCPDataSource> drawnSource(bool exporting, double beside) const;
 
     friend class QCPFillBetween;
     friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
@@ -415,7 +415,7 @@ protected:
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable std::shared_ptr<QCPDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
-    mutable qcp::algo::BinnedKeys mBinnedKeys = qcp::algo::BinnedKeys::View;
+    mutable double mBinnedBeside = 0.0;
     //! What a frame draws: the rows, or bins of them made for the view.
     struct DrawnRows
     {
@@ -614,18 +614,18 @@ protected:
                   qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
-    [[nodiscard]] DrawnRows drawnRows(bool exporting, qcp::algo::BinnedKeys keys) const;
+    [[nodiscard]] DrawnRows drawnRows(bool exporting, double beside) const;
     [[nodiscard]] DrawnRows exportedRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryOfTheShownRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryForExport() const;
     //! Without a source when the view holds so few rows that they are drawn themselves.
     [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view,
-                                   qcp::algo::BinnedKeys keys) const;
+                                   double beside) const;
     void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary);
     //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
     [[nodiscard]] ViewportParams viewToBin() const;
-    [[nodiscard]] bool binsFitTheView(qcp::algo::BinnedKeys keys) const;
-    void fitBinsToTheView(qcp::algo::BinnedKeys keys) const;
+    [[nodiscard]] bool binsFitTheView(double beside) const;
+    void fitBinsToTheView(double beside) const;
     void onViewportChanged();
     void redrawMovedLines();
     void onKeyScaleChanged();

@@ -513,7 +513,8 @@ inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning&
 
 } // namespace detail
 
-// The four bins per pixel \a keys are drawn from, and the nearest rows outside them when an edge has none.
+// The four bins per pixel that the view and \a beside view widths on each side are drawn from, and the
+// nearest rows outside them when an edge has none.
 // nullptr when the raw rows are few enough to draw directly, or the axis cannot show the view, or the
 // source lost rows since the summary was made: its owner has not said so yet.
 //
@@ -523,19 +524,18 @@ inline std::shared_ptr<QCPResampledDataSource> resampleL2Multi(
     const RowSummary& summary,
     const ViewportParams& vp,
     const QCPDataSource& raw,
-    BinnedKeys keys = BinnedKeys::View)
+    double beside = 0.0)
 {
     PROFILE_HERE_N("resampleL2Multi");
     if (summary.slotCount() == 0 || summary.columns.empty() || raw.size() < summary.rowCount
         || fewEnoughToDrawRaw(raw, vp))
         return nullptr;
-    const bool pans = keys == BinnedKeys::LineCache;
-    const KeyBinning binning(vp.keyRange, l2BinCount(vp), vp.keyScale, pans ? 1 : 0);
+    const KeyBinning binning(vp.keyRange, l2BinCount(vp), vp.keyScale, beside);
     if (!(binning.width() > 0))
         return nullptr;
     return std::make_shared<QCPResampledDataSource>(
         orderColumnsByTrend(detail::binView(
-            summary, binning, pans ? lineCacheKeyRange(vp.keyRange, vp.keyScale) : vp.keyRange, raw)));
+            summary, binning, lineCacheKeyRange(vp.keyRange, vp.keyScale, beside), raw)));
 }
 
 } // namespace qcp::algo

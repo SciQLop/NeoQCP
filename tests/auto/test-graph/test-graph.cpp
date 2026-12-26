@@ -2715,7 +2715,7 @@ void TestGraph::anExportShowsTheChangedValuesAtOnce()
     QVERIFY(mg);
     const auto highest = [&]
     {
-        const auto rows = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
+        const auto rows = mg->drawnSource(true, 0.0);
         bool found = false;
         return rows->valueRange(0, found).upper;
     };
@@ -2832,7 +2832,7 @@ void TestGraph::anExportUsesTheSummaryOfNewerRows()
     if (staged)
         QVERIFY(mg->commitPendingData());
     QCOMPARE(staleness(mg), QString());
-    const auto exported = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
+    const auto exported = mg->drawnSource(true, 0.0);
     QVERIFY(exported);
     QVERIFY(!mg->mExport.summary);
 }
@@ -3405,13 +3405,13 @@ void TestGraph::anExportMakesItsBinsOnce()
         insertRow(mg);
     QCOMPARE(mg->summaryIsComplete(), !waitsForAJob);
 
-    auto bins = mg->drawnSource(true, qcp::algo::BinnedKeys::View);
+    auto bins = mg->drawnSource(true, 0.0);
     QVERIFY(bins->size() < kResampledRows / 10);
-    QCOMPARE(mg->drawnSource(true, qcp::algo::BinnedKeys::View), bins);
+    QCOMPARE(mg->drawnSource(true, 0.0), bins);
 
     const auto areNew = [&]
     {
-        const auto before = std::exchange(bins, mg->drawnSource(true, qcp::algo::BinnedKeys::View));
+        const auto before = std::exchange(bins, mg->drawnSource(true, 0.0));
         return bins != before && bins->size() < kResampledRows / 10;
     };
     mPlot->xAxis->setRange(0, 3 * kResampledRows);
@@ -3425,7 +3425,7 @@ void TestGraph::anExportMakesItsBinsOnce()
     mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0));
     QVERIFY(areNew());
     mg->setGapThreshold(7);
-    QCOMPARE(mg->drawnSource(true, qcp::algo::BinnedKeys::View)->gapThreshold(), 7.0);
+    QCOMPARE(mg->drawnSource(true, 0.0)->gapThreshold(), 7.0);
 }
 
 void TestGraph::rawRowsThatLeftAreNotDrawnAgain_data()
@@ -7080,8 +7080,8 @@ void TestGraph::aZoomPreparesOnlyTheView()
 
     mPlot->xAxis->setRange(200'000, 250'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(recordedKeys(), QCPRange(200'000, 250'000));
-    QVERIFY2(binnedKeys().size() < 51'000, "the zoom binned rows it does not show");
+    QCOMPARE(recordedKeys(), QCPRange(193'750, 256'250));
+    QVERIFY2(binnedKeys().size() < 63'500, "the zoom binned rows it does not show");
 
     mPlot->xAxis->setRange(210'000, 260'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -7090,9 +7090,28 @@ void TestGraph::aZoomPreparesOnlyTheView()
 
     mPlot->xAxis->setRange(200'000, 225'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(recordedKeys(), QCPRange(200'000, 225'000));
+    QCOMPARE(recordedKeys(), QCPRange(196'875, 228'125));
     QTRY_COMPARE_WITH_TIMEOUT((mPlot->replot(QCustomPlot::rpImmediateRefresh), recordedKeys()),
                               QCPRange(175'000, 250'000), 5000);
+}
+
+// Nothing records them again after the zoom, so a long bar from beside the view would stay away.
+void TestGraph::aZoomKeepsTheErrorBarsBesideTheView()
+{
+    auto points = mPlot->add<QCPGraph>();
+    points->setData(QVector<double> { 2, 3, 3.5, 7 }, QVector<double> { 1, 1, 1, 1 });
+    auto* bars = mPlot->add<QCPErrorBars>().get();
+    bars->setDataPlottable(points);
+    bars->setErrorType(QCPErrorBars::etKeyError);
+    bars->setData(QVector<double> { 5, 0, 0, 0 });
+    mPlot->yAxis->setRange(0, 2);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    mPlot->xAxis->setRange(4, 6);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QVERIFY(bars->selectTest(QPointF(mPlot->xAxis->coordToPixel(5), mPlot->yAxis->coordToPixel(1)), false) >= 0);
 }
 
 // A pan past the window leaves rows the recording was not made over: it must be remade, and the
