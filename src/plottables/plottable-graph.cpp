@@ -3478,8 +3478,8 @@ errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
 }
 } // namespace
 
-// Sparse bars are one command: the replay draws every stem and cap. Dense bars are the band they
-// were, a fillBetween at the bars' colour, alpha 64.
+// Sparse bars are one command per selection state: the replay draws every stem and cap. Dense bars
+// are the band they were, a fillBetween at the bars' colour, alpha 64, split at the selection.
 void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                                     bool rawRows, qsizetype begin, qsizetype end) const
 {
@@ -3491,27 +3491,60 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         if (!dataSpace)
             context.noteTransformDependency(); // the caps are a pixel width and the fit is a pixel question
         const std::vector<qcp::errorbars::Bar> bars = errorBarRows(spec, ds, begin, end);
+        const QCPLineComponent& comp = mComponents[spec.value];
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
         // log axis stop at the axis edge.
         if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx)))
         {
-            const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, begin, end));
-            if (!upper)
+            const auto recordBand = [&](qsizetype first, qsizetype last, bool selected)
+            {
+                const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, first, last));
+                if (!upper)
+                    return;
+                QColor color = selected ? comp.selectedPen.color() : errorBarPen(spec).color();
+                color.setAlpha(64);
+                context.fillBetween(upper, lower, QBrush(color));
+            };
+            if (comp.selection.isEmpty())
+            {
+                recordBand(begin, end, false);
                 continue;
-            QColor color = errorBarPen(spec).color();
-            color.setAlpha(64);
-            context.fillBetween(upper, lower, QBrush(color));
+            }
+            qsizetype first = begin;
+            while (first < end)
+            {
+                const bool selected = rowIsSelected(spec.value, ds, first);
+                qsizetype last = first + 1;
+                while (last < end && rowIsSelected(spec.value, ds, last) == selected)
+                    ++last;
+                recordBand(first, std::min(last + 1, end), selected);
+                first = last;
+            }
             continue;
         }
-        auto [centres, ends] = errorBarCentresAndEnds(bars);
-        if (centres.empty())
+        const auto recordBars = [&](std::vector<qcp::errorbars::Bar> group, const QPen& pen)
+        {
+            auto [centres, ends] = errorBarCentresAndEnds(group);
+            if (centres.empty())
+                return;
+            context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
+                              std::make_shared<const std::vector<QPointF>>(std::move(ends)),
+                              /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
+        };
+        if (comp.selection.isEmpty())
+        {
+            recordBars(bars, errorBarPen(spec));
             continue;
-        const QCPLineComponent& comp = mComponents[spec.value];
-        const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
-        context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
-                          std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                          /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
+        }
+        std::vector<qcp::errorbars::Bar> plain, selected;
+        for (std::size_t k = 0; k < bars.size(); ++k)
+        {
+            const qsizetype row = begin + static_cast<qsizetype>(k);
+            (rowIsSelected(spec.value, ds, row) ? selected : plain).push_back(bars[k]);
+        }
+        recordBars(std::move(plain), errorBarPen(spec));
+        recordBars(std::move(selected), comp.selectedPen);
     }
 }
 

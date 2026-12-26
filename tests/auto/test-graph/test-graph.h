@@ -253,6 +253,8 @@ private slots:
     void errorBoundsBelowZeroOnALogAxisReachTheEdge();
     void errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline();
     void selectedErrorBarsUseTheSelectedPen();
+    void onlySelectedErrorBarsTakeTheSelectedPen();
+    void selectedRowsOfADenseErrorBandKeepTheirColours();
     void dashedErrorBarsAreDrawn();
     void errorBarsAreDroppedWhenABoundColumnDisappears();
     void anEmptySourceKeepsFillsAndErrorBars();

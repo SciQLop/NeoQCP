@@ -5825,6 +5825,34 @@ void TestGraph::selectedErrorBarsUseTheSelectedPen()
 
 // The bars are a polyline like any other: a dashed pen takes the GPU dash pipeline, and a pen the
 // GPU cannot fill is rasterised. Neither may leave a gap where the bars should be.
+void TestGraph::onlySelectedErrorBarsTakeTheSelectedPen()
+{
+    auto* mg = errorBarGraph(mPlot, 5, 1.0);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(1, 2)));
+    mPlot->xAxis->setRange(-0.5, 4.5);
+    mPlot->yAxis->setRange(0, 10);
+    const QImage img = renderOf(mPlot);
+    const QPoint selectedBar(int(mPlot->xAxis->coordToPixel(1)), int(mPlot->yAxis->coordToPixel(4)));
+    const QPoint plainBar(int(mPlot->xAxis->coordToPixel(3)), int(mPlot->yAxis->coordToPixel(4)));
+    QVERIFY2(blueNear(img, selectedBar), qPrintable(img.pixelColor(selectedBar).name()));
+    QVERIFY2(redNear(img, plainBar), qPrintable(img.pixelColor(plainBar).name()));
+}
+
+void TestGraph::selectedRowsOfADenseErrorBandKeepTheirColours()
+{
+    auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 1000)));
+    mPlot->xAxis->setRange(0, 20);
+    mPlot->yAxis->setRange(0, 10);
+    const QImage img = renderOf(mPlot);
+    const QColor selected = img.pixelColor(pixelOf(mPlot, 5.0, 5.0));
+    const QColor plain = img.pixelColor(pixelOf(mPlot, 15.0, 5.0));
+    QVERIFY2(selected.blue() > selected.red() + 30, qPrintable(selected.name()));
+    QVERIFY2(plain.red() > plain.blue() + 30, qPrintable(plain.name()));
+}
+
 void TestGraph::dashedErrorBarsAreDrawn()
 {
     if (!showWithRhi(mPlot))

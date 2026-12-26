@@ -30,9 +30,6 @@ See {doc}`graphs`.
 
 See {doc}`graphs`.
 
-- **Selected error bars all use the selected pen.**
-  With part of a graph selected, every error bar of that component looks selected.
-  The line and the markers show the selection correctly.
 - **A column named "Component 0" by hand counts as unnamed.**
   A one-column graph's legend row then shows the graph's name instead.
   Workaround: pick any other name.
