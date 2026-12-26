@@ -7,6 +7,7 @@
 #include "item-creation-state.h"
 #include <QBindable>
 #include <QProperty>
+#include <chrono>
 #include <memory>
 
 // The spike (milestone 5e, Task 1): three plain properties, an axis label, a plottable pen and an
@@ -809,6 +810,13 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
                                { return QCPRange(v.lower + 1, v.upper + 2); }),
         differentFor<QCP::PixelLength>([](const QCP::PixelLength& v, QObject*)
                                        { return QCP::PixelLength { v.px + 1.0 }; }),
+        differentFor<QCP::Degrees>([](const QCP::Degrees& v, QObject*)
+                                   { return QCP::Degrees { v.degrees + 1.0 }; }),
+        differentFor<QCP::Length>(
+            [](const QCP::Length& v, QObject*)
+            { return v == QCP::Length(0.25) ? QCP::Length(0.5) : QCP::Length(0.25); }),
+        differentFor<std::chrono::milliseconds>([](const std::chrono::milliseconds& v, QObject*)
+                                                { return v + std::chrono::milliseconds(1); }),
         differentFor<QCPLineEnding>(
             [](const QCPLineEnding& v, QObject*)
             {
@@ -900,8 +908,9 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
                 path.addEllipse(QRectF(-2, -2, 4, 4));
                 return path;
             }),
-        differentFor<QList<int>>([](const QList<int>& v, QObject*)
-                                 { return v.isEmpty() ? QList<int> { 0 } : QList<int> { }; }),
+        differentFor<QList<qsizetype>>(
+            [](const QList<qsizetype>& v, QObject*)
+            { return v.isEmpty() ? QList<qsizetype> { 0 } : QList<qsizetype> { }; }),
         differentFor<QCPCoordinateSystem*>(
             [](QCPCoordinateSystem* const& v, QObject* object) -> QCPCoordinateSystem*
             {
@@ -3117,12 +3126,12 @@ const QVector<InvokableRow>& invokables()
         { &QCustomPlot::staticMetaObject, "removeItem(int)" },
         { &QCustomPlot::staticMetaObject, "clearItems()" },
         { &QCustomPlot::staticMetaObject,
-          "savePdf(QString, QCPExportOptions)" },
+          "savePdf(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
-          "savePng(QString, QCPExportOptions)" },
+          "savePng(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
-          "saveJpg(QString, QCPExportOptions)" },
-        { &QCustomPlot::staticMetaObject, "saveBmp(QString, QCPExportOptions)" },
+          "saveJpg(QString,QCPExportOptions)" },
+        { &QCustomPlot::staticMetaObject, "saveBmp(QString,QCPExportOptions)" },
         { &QCPLayout::staticMetaObject, "simplify()" },
         { &QCPLayout::staticMetaObject, "removeAt(int)" },
         { &QCPLayout::staticMetaObject, "clear()" },
