@@ -3503,7 +3503,8 @@ errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
 } // namespace
 
 // Sparse bars are one command per selection state: the replay draws every stem and cap. Dense bars
-// are the band they were, a fillBetween at the bars' colour, alpha 64, split at the selection.
+// are the band they were, a fillBetween at the bars' colour, alpha 64, one for the selected rows and
+// one for the others, their runs joined with breakBefore.
 void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                                     bool rawRows, qsizetype begin, qsizetype end) const
 {
@@ -3521,20 +3522,36 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         // log axis stop at the axis edge.
         if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx)))
         {
-            const auto recordBand = [&](qsizetype first, qsizetype last, bool selected)
+            const auto bandBrush = [](QColor color)
             {
-                const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, first, last));
+                color.setAlpha(64);
+                return QBrush(color);
+            };
+            const auto recordBand = [&](std::span<const qcp::fill::StripPoint> rows,
+                                        const QBrush& brush)
+            {
+                const auto [upper, lower] = qcp::fill::fillSeries(rows);
                 if (!upper)
                     return;
-                QColor color = selected ? comp.selectedPen.color() : errorBarPen(spec).color();
-                color.setAlpha(64);
-                context.fillBetween(upper, lower, QBrush(color));
+                context.fillBetween(upper, lower, brush);
             };
             if (comp.selection.isEmpty())
             {
-                recordBand(begin, end, false);
+                const std::vector<qcp::fill::StripPoint> rows = errorBandRows(spec, ds, begin, end);
+                recordBand(rows, bandBrush(errorBarPen(spec).color()));
                 continue;
             }
+            std::vector<qcp::fill::StripPoint> plainRows, selectedRows;
+            const auto appendBand = [&](std::vector<qcp::fill::StripPoint>& into, qsizetype first,
+                                        qsizetype last)
+            {
+                std::vector<qcp::fill::StripPoint> rows = errorBandRows(spec, ds, first, last);
+                if (rows.empty())
+                    return;
+                if (!into.empty())
+                    rows.front().breakBefore = true;
+                into.insert(into.end(), rows.begin(), rows.end());
+            };
             qsizetype first = begin;
             while (first < end)
             {
@@ -3542,9 +3559,11 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                 qsizetype last = first + 1;
                 while (last < end && rowIsSelected(spec.value, ds, last) == selected)
                     ++last;
-                recordBand(first, std::min(last + 1, end), selected);
+                appendBand(selected ? selectedRows : plainRows, first, std::min(last + 1, end));
                 first = last;
             }
+            recordBand(plainRows, bandBrush(errorBarPen(spec).color()));
+            recordBand(selectedRows, bandBrush(comp.selectedPen.color()));
             continue;
         }
         const auto recordBars = [&](std::vector<qcp::errorbars::Bar> group, const QPen& pen)

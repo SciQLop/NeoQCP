@@ -2772,9 +2772,11 @@ void TestQCPAxisRect::colorMapTakesCellEdges()
         = ar->colorMap(std::vector<double> { 5 }, std::vector<double> { 0, 1 },
                        std::vector<double> { 1, 2 }, { .colorBar = false });
     qcp::setMisuseHandler(previous);
-    QVERIFY2(!loneCentre, "one centre alone makes no map");
+    QVERIFY2(loneCentre, "one centre alone is accepted and installed");
     QCOMPARE(gMisuses, 1);
     QVERIFY2(gLastMisuse.contains("edge"), gLastMisuse.constData());
+    QVERIFY(loneCentre->dataSource() != nullptr);
+    QCOMPARE(loneCentre->dataSource()->xSize(), qsizetype(1));
 }
 
 void TestQCPAxisRect::anAmbiguousColorMapNamesBothForms()

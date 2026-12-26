@@ -252,7 +252,7 @@ QCPFinancial::QCPFinancial()
         , mPenPositive(QPen(QColor(40, 150, 0)))
         , mPenNegative(QPen(QColor(170, 5, 5)))
 {
-    mSelectionDecorator->setBrush(QBrush(QColor(160, 160, 255)));
+    setDefaultSelectedBrush(QBrush(QColor(160, 160, 255)));
 }
 
 QCPFinancial::~QCPFinancial() { }

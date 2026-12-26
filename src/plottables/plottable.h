@@ -410,6 +410,8 @@ protected:
     void setSystemRaw(QCPCoordinateSystem* system);
     //! What a family does with the frame, once the base class answered for both ends going away.
     virtual void doSetSystemRaw(QCPCoordinateSystem* system);
+    //! Gives the fresh selection decorator a brush of its own without marking it styled.
+    void setDefaultSelectedBrush(const QBrush& brush);
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
     //! Stops the busy debounce, which would otherwise fire on a retired plottable and ask for a

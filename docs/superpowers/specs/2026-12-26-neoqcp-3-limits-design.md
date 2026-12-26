@@ -16,7 +16,7 @@ once, without an old name beside it; Python gets the same names; a test fails be
 | L4 | The legend icon of a step histogram is a box | A step-shaped line across the icon, filled below when the histogram is |
 | L5 | `QCPIntervals::pixelOf()` answers -1 or 0 when it does not know | `std::optional<QPointF>`, empty then |
 | L8 | Colour map cells are linear on a log axis with a negative range | The spacing uses the sign of the range |
-| L9 | One row or one column of arrays draws nothing | `colorMap(x, y, z)` and `setData()` take cell edges too: n + 1 numbers for n cells. Centres stay n numbers. One centre alone is a misuse with a message that names the edges |
+| L9 | One row or one column of arrays draws nothing | `colorMap(x, y, z)` and `setData()` take cell edges too: n + 1 numbers for n cells. Centres stay n numbers. One centre along an axis is accepted and installed, with one warning that names the edges |
 | L11 | The crosshair of an unclipped tracer stops at the axis rect | It spans the widget |
 | L12 | A graph guesses whether its decorator was styled | The decorator remembers that a setter was called: `isStyled()` |
 | L19 | A handle's hash changes when its object dies | Already fixed: the entry goes |
@@ -106,8 +106,9 @@ A first, then B to H, one commit per letter or per row of A. The click signals a
 **A.** L4: "filled" means what the histogram draws: a step histogram of several columns. L8: a range that crosses zero stays
 linear; a log colour scale with a negative range is in scope too. L9: when x and y have the same length k and there are
 k (k - 1) flat values, two readings fit: a misuse whose message names the 2-D form (Python) and the columns form (C++), no
-silent choice. L20: both polar axes. L21: the icons of candles were drawn without antialiasing and must stay so: no picture
-moves.
+silent choice. **Correction of L9 (second review):** one centre along an axis is not refused, since a window of data may
+hold one spectrum; it is accepted and installed, with one warning carrying the message that names the edges. L20: both
+polar axes. L21: the icons of candles were drawn without antialiasing and must stay so: no picture moves.
 
 **B.** Already done in the code. Only the entry goes.
 

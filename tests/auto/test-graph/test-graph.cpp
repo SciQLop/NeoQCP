@@ -5895,6 +5895,30 @@ void TestGraph::selectedRowsOfADenseErrorBandKeepTheirColours()
     QVERIFY2(plain.red() > plain.blue() + 30, qPrintable(plain.name()));
 }
 
+void TestGraph::anAlternatingDenseErrorBandRecordsTwoFills()
+{
+    auto* mg = errorBarGraph(mPlot, 2000, 0.01);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
+    QCPDataSelection selection;
+    for (qsizetype row = 0; row < 2000; row += 2)
+        selection.addDataRange(QCPDataRange(row, row + 1), false);
+    selection.simplify();
+    mg->setComponentSelection(0, selection);
+    mPlot->xAxis->setRange(0, 20);
+    mPlot->yAxis->setRange(0, 10);
+    renderOf(mPlot);
+    int fills = 0;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    {
+        const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command);
+        if (!fill)
+            continue;
+        ++fills;
+        QCOMPARE(fill->brush.color().alpha(), 64);
+    }
+    QCOMPARE(fills, 2);
+}
+
 void TestGraph::dashedErrorBarsAreDrawn()
 {
     if (!showWithRhi(mPlot))
@@ -7707,6 +7731,29 @@ void TestGraph::aDecoratorStyledBackToDefaultCountsAsUsers()
     QVERIFY(!bracket.isStyled());
     bracket.setBracketWidth(10);
     QVERIFY(bracket.isStyled());
+}
+
+void TestGraph::freshDecoratorsStayUnstyled()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    auto* curve = mPlot->add<QCPCurve>().get();
+    auto* bars = mPlot->add<QCPBars>().get();
+    auto* candles = mPlot->add<QCPFinancial>().get();
+    const auto unstyled = [&]
+    {
+        QVERIFY(!graph->selectionDecorator()->isStyled());
+        QVERIFY(!curve->selectionDecorator()->isStyled());
+        QVERIFY(!bars->selectionDecorator()->isStyled());
+        QVERIFY(!candles->selectionDecorator()->isStyled());
+    };
+    unstyled();
+    QCOMPARE(bars->selectionDecorator()->brush().color(), QColor(160, 160, 255));
+    const auto theme = QCPTheme::dark(mPlot);
+    mPlot->setTheme(theme);
+    unstyled();
+    QCPSelectionDecorator fresh;
+    graph->selectionDecorator()->copyFrom(&fresh);
+    unstyled();
 }
 
 // The bracket decorator draws its brackets at the ends of the selected rows.

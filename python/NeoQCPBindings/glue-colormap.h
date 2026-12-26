@@ -183,22 +183,19 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
         }
         shape = { columns, rows, nx == static_cast<std::size_t>(columns + 1),
                   ny == static_cast<std::size_t>(rows + 1) };
-        if ((shape.columns == 1 && !shape.xEdges) || (shape.rows == 1 && !shape.yEdges)) {
-            PyErr_SetString(PyExc_ValueError, qcp::algo2d::kSingleCentreGridMessage);
-            return nullptr;
-        }
+        if ((shape.columns == 1 && !shape.xEdges) || (shape.rows == 1 && !shape.yEdges))
+            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
     } else {
         const auto resolved = qcp::algo2d::gridShape(static_cast<qsizetype>(nx), static_cast<qsizetype>(ny),
                                                      static_cast<qsizetype>(sizeOf(grid->values)));
-        if (resolved.status == qcp::algo2d::GridShapeStatus::SingleCentre) {
-            PyErr_SetString(PyExc_ValueError, qcp::algo2d::kSingleCentreGridMessage);
-            return nullptr;
-        }
+        if (resolved.status == qcp::algo2d::GridShapeStatus::SingleCentre)
+            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
         if (resolved.status == qcp::algo2d::GridShapeStatus::Ambiguous) {
             PyErr_SetString(PyExc_ValueError, qcp::algo2d::kAmbiguousGridMessage);
             return nullptr;
         }
-        if (resolved.status != qcp::algo2d::GridShapeStatus::Ok) {
+        if (resolved.status != qcp::algo2d::GridShapeStatus::Ok
+            && resolved.status != qcp::algo2d::GridShapeStatus::SingleCentre) {
             PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
             return nullptr;
         }

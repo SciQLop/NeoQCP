@@ -108,10 +108,7 @@ public:
             static_cast<qsizetype>(std::ranges::size(x)), static_cast<qsizetype>(std::ranges::size(y)),
             static_cast<qsizetype>(std::ranges::size(z)));
         if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-            return;
-        }
+            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
         if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
         {
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
@@ -142,10 +139,7 @@ public:
         }
         const qcp::algo2d::GridShapeResult shape = qcp::algo2d::gridShape(nx, ny, nz);
         if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-            return;
-        }
+            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
         if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
         {
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);
@@ -173,10 +167,7 @@ public:
             static_cast<qsizetype>(x.size()), static_cast<qsizetype>(y.size()),
             static_cast<qsizetype>(z.size()));
         if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-        {
-            qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
-            return;
-        }
+            qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
         if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
         {
             qcp::reportMisuse(Q_FUNC_INFO, qcp::algo2d::kAmbiguousGridMessage);

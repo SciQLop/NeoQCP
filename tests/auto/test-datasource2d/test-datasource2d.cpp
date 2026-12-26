@@ -1916,7 +1916,7 @@ void TestDataSource2D::arrayGridsTakeCellEdges()
     QTRY_VERIFY_WITH_TIMEOUT(!viewed->pipeline().isBusy(), 5000);
 }
 
-void TestDataSource2D::aSingleCentreArrayIsMisuse()
+void TestDataSource2D::aSingleCentreAlongAnAxisIsAcceptedWithAWarning()
 {
     auto* cm = mPlot->add<QCPColorMap>().get();
     const test_misuse::Scoped misuses;
@@ -1925,7 +1925,19 @@ void TestDataSource2D::aSingleCentreArrayIsMisuse()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY2(test_misuse::calls[0].what.find("edge") != std::string::npos,
              test_misuse::calls[0].what.c_str());
-    QVERIFY(cm->dataSource() == nullptr);
+    QVERIFY(cm->dataSource() != nullptr);
+    QCOMPARE(cm->dataSource()->xSize(), qsizetype(1));
+    QCOMPARE(cm->dataSource()->ySize(), qsizetype(2));
+    QCOMPARE(cm->dataSource()->xAt(0), 5.0);
+
+    cm->setData(std::vector<double> { 5 }, std::vector<double> { 7 },
+                std::vector<double> { 1 });
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(test_misuse::calls[1].what.find("edge") != std::string::npos,
+             test_misuse::calls[1].what.c_str());
+    QVERIFY(cm->dataSource() != nullptr);
+    QCOMPARE(cm->dataSource()->xSize(), qsizetype(1));
+    QCOMPARE(cm->dataSource()->ySize(), qsizetype(1));
 }
 
 void TestDataSource2D::anAmbiguousArrayShapeIsMisuse()

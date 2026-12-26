@@ -392,10 +392,7 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         static_cast<qsizetype>(keys.size()), static_cast<qsizetype>(values.size()),
         static_cast<qsizetype>(numbers.size()));
     if (shape.status == qcp::algo2d::GridShapeStatus::SingleCentre)
-    {
-        QCP_CHECK_OR_RETURN(false, qcp::algo2d::kSingleCentreGridMessage,
-                            qcp::HandleFor<QCPColorMap> { });
-    }
+        qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
     if (shape.status == qcp::algo2d::GridShapeStatus::Ambiguous)
     {
         QCP_CHECK_OR_RETURN(false, qcp::algo2d::kAmbiguousGridMessage,
@@ -466,9 +463,8 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
                         qcp::HandleFor<QCPColorMap> { });
     const bool xEdges = keys.size() == columns + 1;
     const bool yEdges = values.size() == rows + 1;
-    QCP_CHECK_OR_RETURN(!((columns == 1 && !xEdges) || (rows == 1 && !yEdges)),
-                        qcp::algo2d::kSingleCentreGridMessage,
-                        qcp::HandleFor<QCPColorMap> { });
+    if ((columns == 1 && !xEdges) || (rows == 1 && !yEdges))
+        qcp::reportWarning(Q_FUNC_INFO, qcp::algo2d::kSingleCentreGridMessage);
     const qcp::HandleFor<QCPColorMap> map = add<QCPColorMap>();
     if (!map)
         return map;

@@ -748,6 +748,21 @@ def test_a_decorator_remembers_it_was_styled_and_copies_the_flag(qapp):
     assert bracket.isStyled() is True
 
 
+def test_fresh_decorators_stay_unstyled(qapp):
+    from PySide6.QtGui import QColor
+
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    plottables = (rect.line([0.0, 1.0], [0.0, 1.0]),
+                  rect.curve([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+                  rect.bar([0.0, 1.0], [1.0, 2.0]),
+                  rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+    assert plottables[2].selectionDecorator().brush().color() == QColor(160, 160, 255)
+    plot.setTheme(NeoQCP.QCPTheme.dark(plot))
+    assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
+
+
 # Label renderers: an axis names the typesetter of its label; None draws plain text.
 
 

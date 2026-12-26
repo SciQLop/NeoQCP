@@ -8,7 +8,7 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent
 
-from NeoQCP import QCPColorGradient, QCPColorMap, QCPColorMapData, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot
+from NeoQCP import QCPColorGradient, QCPColorMap, QCPColorMapData, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot, MisuseWarning
 
 
 def run_deferred_deletes():
@@ -137,13 +137,16 @@ def test_arrays_take_the_cell_edges(qapp):
     assert plot.toPixmap(80, 80) is not None
 
 
-def test_a_single_centre_alone_names_the_edges(qapp):
+def test_a_single_centre_along_an_axis_is_accepted_with_a_warning(qapp):
     plot = QCustomPlot()
     colour_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.ones((2, 2)), colorBar=False)
-    with pytest.raises(ValueError, match="edge"):
+    with pytest.warns(MisuseWarning, match="edge"):
         colour_map.setData([5.0], [0.0, 1.0], [1.0, 2.0])
-    with pytest.raises(ValueError, match="edge"):
-        plot.axisRect().colorMap([5.0], [0.0, 1.0], [1.0, 2.0], colorBar=False)
+    colour_map.rescaleDataRange(True)
+    assert (colour_map.dataRange().lower, colour_map.dataRange().upper) == (1.0, 2.0)
+    with pytest.warns(MisuseWarning, match="edge"):
+        second = plot.axisRect().colorMap([5.0], [0.0, 1.0], [1.0, 2.0], colorBar=False)
+    assert second is not None
 
 
 def test_an_edit_shows_in_the_export_that_follows(qapp):

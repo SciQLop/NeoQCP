@@ -29,7 +29,8 @@ struct GridShapeResult
 };
 
 //! The cell shape x, y and z describe: an axis with n values lists the centres of n cells, and
-//! one with n + 1 values their edges. A single centre has no width, so it needs its edges.
+//! one with n + 1 values their edges. A single centre along an axis is accepted, with a warning
+//! that names the edges: it has no width to draw with.
 [[nodiscard]] inline GridShapeResult gridShape(qsizetype xCount, qsizetype yCount, qsizetype zCount)
 {
     if (xCount == 0 && yCount == 0 && zCount == 0)
@@ -40,6 +41,7 @@ struct GridShapeResult
         && zCount / xCount == xCount - 1)
         return { GridShapeStatus::Ambiguous, {} };
     bool singleCentre = false;
+    GridShape singleCentreShape;
     for (const bool xEdges : { false, true })
     {
         const qsizetype columns = xCount - (xEdges ? 1 : 0);
@@ -54,13 +56,16 @@ struct GridShapeResult
                 continue;
             if ((columns == 1 && !xEdges) || (rows == 1 && !yEdges))
             {
+                if (!singleCentre)
+                    singleCentreShape = { columns, rows, xEdges, yEdges };
                 singleCentre = true;
                 continue;
             }
             return { GridShapeStatus::Ok, { columns, rows, xEdges, yEdges } };
         }
     }
-    return { singleCentre ? GridShapeStatus::SingleCentre : GridShapeStatus::Mismatch, {} };
+    return { singleCentre ? GridShapeStatus::SingleCentre : GridShapeStatus::Mismatch,
+             singleCentre ? singleCentreShape : GridShape {} };
 }
 
 inline constexpr const char* kSingleCentreGridMessage

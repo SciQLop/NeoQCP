@@ -168,10 +168,13 @@ QCPSelectionDecorator::getFinalScatterStyle(const QCPScatterStyle& unselectedSty
 */
 void QCPSelectionDecorator::copyFrom(const QCPSelectionDecorator* other)
 {
-    setPen(other->pen());
-    setBrush(other->brush());
-    setScatterStyle(other->scatterStyle(), other->usedScatterProperties());
-    mStyled = other->isStyled();
+    mPen = other->mPen;
+    mBrush = other->mBrush;
+    mScatterStyle = other->mScatterStyle;
+    mUsedScatterProperties = other->mUsedScatterProperties;
+    mStyled = other->mStyled;
+    if (mPlottable)
+        mPlottable->update();
 }
 
 /*!
@@ -1341,6 +1344,12 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 
   The currently set decorator can be accessed via \ref selectionDecorator.
 */
+void QCPPlottable::setDefaultSelectedBrush(const QBrush& brush)
+{
+    if (mSelectionDecorator)
+        mSelectionDecorator->mBrush = brush;
+}
+
 void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
     const QCPEmissionScope scope;

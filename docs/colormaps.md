@@ -26,7 +26,7 @@ The data layout is:
 - `x` has one value per column, or one value per cell edge (`nx + 1` values, for uneven cells). It must be sorted.
 - `y` has either one value per row, one value per cell edge (`ny + 1` values), or one value per cell for channels that drift from column to column.
 - `z` has `nx * ny` values, column after column: `z[i * ny + j]` is column `i`, row `j`.
-- Shapes that do not fit are rejected with a warning. The map then stays empty. A single centre alone has no cell width: give its two edges instead (`nx + 1` numbers for `nx` cells). When `x` and `y` have the same length `k` and `z` has `k * (k - 1)` values, either axis could be the cell edges: pass the 2-D array form in Python, or the columns form in C++, to say which, or the map is refused with a message naming both.
+- Shapes that do not fit are rejected with a warning. The map then stays empty. One centre along an axis is accepted and installed, with a warning: it has no cell width, so give its edges (`nx + 1` numbers for `nx` cells) to draw it. When `x` and `y` have the same length `k` and `z` has `k * (k - 1)` values, either axis could be the cell edges: pass the 2-D array form in Python, or the columns form in C++, to say which, or the map is refused with a message naming both.
 
 There are two ways to hand the arrays over:
 
@@ -76,7 +76,7 @@ So the picture goes half a cell beyond the outer centres. `setTightBoundary(true
 
 `rescaleAxes()` fits the axes to the centres. Zoom out a little to see the outer cells whole.
 
-A single column or row of cells fills the range you set for it. Arrays with one column or one row need the cell edges (two values for one cell); a lone centre is refused, because it has no width.
+A single column or row of cells fills the range you set for it. Arrays with one column or one row draw with the cell edges (two values for one cell); a lone centre is accepted and installed with a warning naming the edges, because it has no width to draw with.
 
 ## Gaps stay blank
 

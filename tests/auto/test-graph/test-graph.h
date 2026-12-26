@@ -257,6 +257,7 @@ private slots:
     void selectedErrorBarsUseTheSelectedPen();
     void onlySelectedErrorBarsTakeTheSelectedPen();
     void selectedRowsOfADenseErrorBandKeepTheirColours();
+    void anAlternatingDenseErrorBandRecordsTwoFills();
     void dashedErrorBarsAreDrawn();
     void errorBarsAreDroppedWhenABoundColumnDisappears();
     void anEmptySourceKeepsFillsAndErrorBars();
@@ -370,6 +371,7 @@ private slots:
     void setSelectionDrawsTheSelectedSegments();
     void theDecoratorPenIsUsed();
     void aDecoratorStyledBackToDefaultCountsAsUsers();
+    void freshDecoratorsStayUnstyled();
     void theBracketDecoratorDraws();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();

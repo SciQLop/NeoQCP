@@ -17,6 +17,10 @@ using MisuseHandler = void (*)(const char* where, const char* what);
 QCP_LIB_DECL MisuseHandler setMisuseHandler(MisuseHandler handler);
 QCP_LIB_DECL void reportMisuse(const char* where, const char* what);
 
+// Reports something accepted with a warning: the default handler only warns (never aborts), and a
+// custom misuse handler hears it as it hears a misuse.
+QCP_LIB_DECL void reportWarning(const char* where, const char* what);
+
 // Converts a size or extent to the int a drawing part takes. A size larger than
 // INT_MAX cannot be drawn by that part: it is reported as a misuse (named \a where) and nullopt returned.
 [[nodiscard]] QCP_LIB_DECL std::optional<int> checkedInt(qsizetype n, const char* where);
