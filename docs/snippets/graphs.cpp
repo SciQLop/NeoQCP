@@ -16,6 +16,7 @@
 DOC_SNIPPET(graphs_line_styles, 600, 400)
 {
     // [graphs_line_styles]
+    using namespace QCP::Literals;
     QVector<double> x(15), y(15);
     for (int i = 0; i < 15; ++i)
     {
@@ -37,7 +38,7 @@ DOC_SNIPPET(graphs_line_styles, 600, 400)
         ax->line(x, shifted,
                  { .pen = QPen(colors[s], 1.5),
                    .name = styles[s].second,
-                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 5 }) })
+                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5_px) })
             .setLineStyle(styles[s].first);
     }
     ax->xAxis().setRange(-0.5, 20);
@@ -49,6 +50,7 @@ DOC_SNIPPET(graphs_line_styles, 600, 400)
 DOC_SNIPPET(graphs_scatter, 600, 360)
 {
     // [graphs_scatter]
+    using namespace QCP::Literals;
     std::mt19937 rng(1);
     std::normal_distribution<double> noise(0.0, 0.15);
     QVector<double> x(60), measured(60), modelX(300), model(300);
@@ -66,7 +68,7 @@ DOC_SNIPPET(graphs_scatter, 600, 360)
     ax->line(x, measured,
              { .name = "measurement",
                .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(31, 119, 180),
-                                               QColor(31, 119, 180, 60),QCP::PixelLength { 7 }) })
+                                               QColor(31, 119, 180, 60), 7_px) })
         .setLineStyle(QCPGraph::lsNone);
     ax->line(modelX, model, { .pen = QPen(QColor(214, 39, 40), 2), .name = "model" });
     customPlot->legend->setVisible(true);
@@ -95,6 +97,7 @@ DOC_SNIPPET(graphs_fill_under, 600, 360)
 DOC_SNIPPET(graphs_channel_fill, 600, 360)
 {
     // [graphs_channel_fill]
+    using namespace QCP::Literals;
     QVector<double> t(200), mean(200), upper(200), lower(200);
     for (int i = 0; i < 200; ++i)
     {
@@ -120,14 +123,15 @@ DOC_SNIPPET(graphs_channel_fill, 600, 360)
 DOC_CODE(fill_between_lines)
 {
     // [fill_between_lines]
+    using namespace QCP::Literals;
     const std::vector<double> keys { 0.0, 1.0, 2.0, 3.0 };
     auto ax = customPlot->axisRect();
     auto first = ax->line(keys, std::vector<double> { 0.8, 0.8, 0.2, 0.2 },
                           { .pen = QPen(QColor(31, 119, 180), 1.5, Qt::DashLine),
-                            .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) });
+                            .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px) });
     auto second = ax->line(keys, std::vector<double> { 0.0, 0.0, 1.0, 1.0 },
                            { .pen = QPen(QColor(255, 127, 14), 1.5, Qt::DashLine),
-                             .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }) });
+                             .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px) });
     ax->fillBetween(first, second,
                     { .brush = QColor(44, 160, 44, 76), // first line above second
                       .belowBrush = QColor(214, 39, 40, 76) });
@@ -221,6 +225,7 @@ DOC_SNIPPET(graphs_shared, 600, 420)
 DOC_SNIPPET(graphs_scatter_color, 600, 360)
 {
     // [graphs_scatter_color]
+    using namespace QCP::Literals;
     const int n = 1500;
     std::vector<double> t(n), v(n);
     std::vector<double> color(n);
@@ -236,7 +241,7 @@ DOC_SNIPPET(graphs_scatter_color, 600, 360)
     customPlot->add<QCPGraph>()
         .setData(t, v)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5_px))
         .setColorValues(std::move(color))
         .setGradient(QCPColorGradient::gpViridis);
     // [/graphs_scatter_color]
@@ -326,6 +331,7 @@ DOC_SNIPPET(graphs_component_band, 600, 300)
 DOC_SNIPPET(graphs_error_bars, 600, 300)
 {
     // [graphs_error_bars]
+    using namespace QCP::Literals;
     const int n = 25;
     std::vector<double> x(n);
     std::vector<std::vector<double>> columns(3, std::vector<double>(n));   // value, lower, upper
@@ -343,8 +349,9 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
         .setData(std::move(x), std::move(columns))
         .setComponentNames({ "measured", "lower", "upper" })
         .setComponentLineStyle(0, QCPGraph::lsNone);
-    measured->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    measured->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });   // also takes "lower" and "upper" out of the legend
+    measured->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px));
+    // also takes "lower" and "upper" out of the legend
+    measured->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);
     auto ax = customPlot->axisRect();

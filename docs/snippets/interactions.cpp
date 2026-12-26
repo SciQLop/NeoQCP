@@ -82,6 +82,7 @@ DOC_SNIPPET(interactions_select, 600, 360)
 DOC_SNIPPET(interactions_selection_types, 600, 360)
 {
     // [interactions_selection_types]
+    using namespace QCP::Literals;
     QVector<double> x(60), y(60);
     for (int i = 0; i < 60; ++i)
     {
@@ -89,16 +90,16 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
         y[i] = 10 * std::sin(i / 6.0);
     }
     auto graph = customPlot->axisRect()
-                     ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 5 }) })
+                     ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5_px) })
                      .setSelectable(QCP::stDataRange);
 
     auto decorator = std::make_unique<QCPSelectionDecoratorBracket>();
     decorator->setPen(QPen(QColor(214, 39, 40), 2.5));
-    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40),QCP::PixelLength { 7 }),
+    decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 7_px),
                                QCPScatterStyle::spPen | QCPScatterStyle::spShape
                                    | QCPScatterStyle::spSize);
     decorator->setBracketPen(QPen(Qt::black, 1.5));
-    decorator->setBracketHeight(QCP::PixelLength { 30 });
+    decorator->setBracketHeight(30_px);
     decorator->setTangentToData(true);
     graph->setSelectionDecorator(std::move(decorator)); // the graph owns it now
 
@@ -136,6 +137,7 @@ DOC_SNIPPET(interactions_selection_mean, 600, 360)
 DOC_SNIPPET(interactions_selection_rect, 600, 360)
 {
     // [interactions_selection_rect]
+    using namespace QCP::Literals;
     const int n = 300;
     QVector<double> x(n), y(n);
     for (int i = 0; i < n; ++i)
@@ -146,11 +148,11 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     auto cloud = customPlot->axisRect()
                      ->line(x, y,
                             { .scatterStyle
-                              = QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 5 }) })
+                              = QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5_px) })
                      .setLineStyle(QCPGraph::lsNone);
     cloud.setSelectable(QCP::stMultipleDataRanges);
     cloud->selectionDecorator()->setScatterStyle(
-        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40),QCP::PixelLength { 5 }), QCPScatterStyle::spPen);
+        QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 5_px), QCPScatterStyle::spPen);
 
     customPlot->setInteraction(QCP::iSelectPlottables, true);
     customPlot->setInteraction(QCP::iMultiSelect, true);
@@ -174,6 +176,7 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
 DOC_SNIPPET(interactions_data_locator, 600, 360)
 {
     // [interactions_data_locator]
+    using namespace QCP::Literals;
     QVector<double> t(300), v(300);
     for (int i = 0; i < 300; ++i)
     {
@@ -188,7 +191,7 @@ DOC_SNIPPET(interactions_data_locator, 600, 360)
         auto tracer = customPlot->add<QCPItemTracer>();
         tracer->position->set(QCP::Data { locator.key(), locator.value() });
         tracer->setStyle(QCPItemTracer::tsCircle);
-        tracer->setSize(QCP::PixelLength { 9 });
+        tracer->setSize(9_px);
         tracer->setPen(QPen(QColor(214, 39, 40), 2));
         auto label = customPlot->add<QCPItemText>();
         label->position->set(QCP::Data { locator.key(), locator.value() });

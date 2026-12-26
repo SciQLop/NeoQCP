@@ -68,7 +68,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
+    scaleAxis->setNumberFormat({ 'e', true, false });
     scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
@@ -168,6 +168,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
 DOC_SNIPPET(gallery_orbit, 640, 560)
 {
     // [gallery_orbit]
+    using namespace QCP::Literals;
     // A Keplerian orbit, 1.5 x 12 Earth radii, sampled every minute: the dots bunch
     // up where the spacecraft is slow.
     const double earthRadius = 6371, mu = 398600;   // km, km^3/s^2
@@ -204,7 +205,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     auto hours = customPlot->add<QCPCurve>()
         .setData(hourIndex, hourX, hourY)
         .setLineStyle(QCPCurve::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black,QCP::PixelLength { 6 }));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, 6_px));
 
     auto earth = customPlot->add<QCPItemEllipse>();
     earth->topLeft->set(QCP::Data { -1, 1 });
@@ -272,7 +273,7 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
 
     auto density = customPlot->add<QCPHistogram2D>();
     density->setColorScale(nullptr);   // no colour bar: the marginals sit flush with the map
-    density->setBins(QCP::GridSize { bins, bins });
+    density->setBins({ bins, bins });
     density->setGradient(QCPColorGradient::gpInferno);
     density->setData(std::move(x), std::move(y));
     QObject::connect(&density->pipeline(), &QCPHistogramPipeline::finished, density,
@@ -560,6 +561,7 @@ DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
 DOC_SNIPPET(gallery_fit_residuals, 680, 560)
 {
     // [gallery_fit_residuals]
+    using namespace QCP::Literals;
     // Measurements of a damped oscillator, the model, and the residuals in units of sigma.
     auto model = [](double t) { return 4 * std::exp(-t / 6) * std::cos(1.7 * t + 0.3); };
     std::mt19937 rng(13);
@@ -586,7 +588,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     auto points = customPlot->add<QCPGraph>()
         .setData(t, x)
         .setLineStyle(QCPGraph::lsNone)
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 6 }))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 6_px))
         .setName("measurements");
     auto errors = customPlot->add<QCPErrorBars>();
     errors->setDataPlottable(points);
@@ -605,7 +607,7 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setData(t, pull)
         .setLineStyle(QCPGraph::lsImpulse)
         .setPen(QPen(QColor(31, 119, 180)))
-        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180),QCP::PixelLength { 5 }));
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5_px));
     residuals->removeFromLegend();
 
     auto ax = customPlot->axisRect(0, 0);

@@ -73,6 +73,7 @@ DOC_SNIPPET(styling_pens_brushes, 600, 360)
 DOC_SNIPPET(styling_scatter_gallery, 600, 360)
 {
     // [styling_scatter_gallery]
+    using namespace QCP::Literals;
     using SS = QCPScatterStyle;
     const QList<SS::ScatterShape> shapes { SS::ssDot,          SS::ssCross,        SS::ssPlus,
                                            SS::ssCircle,       SS::ssDisc,         SS::ssSquare,
@@ -97,7 +98,7 @@ DOC_SNIPPET(styling_scatter_gallery, 600, 360)
         const double y = 2.6 - i / 5;
         ax->line(QVector<double> { x }, QVector<double> { y },
                  { .scatterStyle = QCPScatterStyle(shapes[i], QPen(QColor(31, 119, 180), 1.5),
-                                                   QBrush(QColor(31, 119, 180, 70)),QCP::PixelLength { 18 }) })
+                                                   QBrush(QColor(31, 119, 180, 70)), 18_px) })
             .setLineStyle(QCPGraph::lsNone);
         auto label = customPlot->add<QCPItemText>();
         label->position->set(QCP::Data { x, y - 0.3 });
@@ -109,6 +110,7 @@ DOC_SNIPPET(styling_scatter_gallery, 600, 360)
 DOC_SNIPPET(styling_line_endings, 600, 360)
 {
     // [styling_line_endings]
+    using namespace QCP::Literals;
     using LE = QCPLineEnding;
     const QList<LE::EndingStyle> styles { LE::esNone,    LE::esFlatArrow, LE::esSpikeArrow,
                                           LE::esLineArrow, LE::esDisc,    LE::esSquare,
@@ -132,7 +134,7 @@ DOC_SNIPPET(styling_line_endings, 600, 360)
         line->start->set(QCP::Data { 1.5, y });
         line->end->set(QCP::Data { 6, y });
         line->setPen(QPen(QColor(60, 60, 60), 1.5));
-        line->setHead(QCPLineEnding(styles[i],QCP::PixelLength { 12 },QCP::PixelLength { 14 }));
+        line->setHead(QCPLineEnding(styles[i], 12_px, 14_px));
         auto label = customPlot->add<QCPItemText>();
         label->position->set(QCP::Data { 6.5, y });
         label->setPositionAlignment(Qt::AlignLeft | Qt::AlignVCenter);

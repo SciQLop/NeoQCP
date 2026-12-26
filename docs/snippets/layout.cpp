@@ -68,7 +68,8 @@ DOC_CODE(layout_inset)
 {
     // [layout_inset]
     auto main = customPlot->axisRect();
-    auto inset = main->addInset(QCP::AxisRatio{0.5, 0.03}, QCP::AxisRatio{0.97, 0.5}); // corners of main's data rect
+    // the corners of the inset, in main's data rect
+    auto inset = main->addInset(QCP::AxisRatio { 0.5, 0.03 }, QCP::AxisRatio { 0.97, 0.5 });
     inset->line(std::vector<double> { 0, 1, 2 }, std::vector<double> { 1, 3, 2 });
     inset->xAxis()->setRange(0, 2);
     // [/layout_inset]
@@ -79,7 +80,8 @@ DOC_CODE(layout_zoom_indicator)
     // [layout_zoom_indicator]
     auto main = customPlot->axisRect();
     main->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0.2, 1.4, 1.1, 2.0 });
-    auto inset = main->addInset(QCP::AxisRatio{0.55, 0.05}, QCP::AxisRatio{0.97, 0.47}); // corners of main's data rect
+    // the corners of the inset, in main's data rect
+    auto inset = main->addInset(QCP::AxisRatio { 0.55, 0.05 }, QCP::AxisRatio { 0.97, 0.47 });
     inset->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0.2, 1.4, 1.1, 2.0 });
     inset->xAxis()->setRange(0.5, 2.5); // the part of the data the inset zooms on
     inset->yAxis()->setRange(0.8, 1.6);
@@ -141,6 +143,7 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
 DOC_SNIPPET(layout_axis_rects, 720, 520)
 {
     // [layout_axis_rects]
+    using namespace QCP::Literals;
     QCPAxisRect* top = customPlot->axisRect();
     const auto bottomRow = customPlot->plotLayout()
                                ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
@@ -152,7 +155,7 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
         = bottomRow->addElement(0, 1, std::make_unique<QCPAxisRect>(customPlot))
               .as<QCPAxisRect>();
     customPlot->plotLayout()->setRowStretchFactor(0, 2); // top row twice as tall
-    bottomRow->setColumnSpacing(QCP::PixelLength { 10 });
+    bottomRow->setColumnSpacing(10_px);
 
     auto plotIn = [customPlot](QCPAxisRect* rect, double frequency, const QColor& color)
     {
@@ -212,18 +215,14 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
 {
     // [layout_color_scale]
     auto colorMap = customPlot->add<QCPColorMap>();
-    colorMap->data()->setSize(QCP::GridSize { 200, 200 });
-    colorMap->data()->setRange(QCP::Extent { QCPRange(-4, 4), QCPRange(-4, 4) });
+    colorMap->data()->setSize({ 200, 200 });
+    colorMap->data()->setRange({ QCPRange(-4, 4), QCPRange(-4, 4) });
     for (int ix = 0; ix < 200; ++ix)
         for (int iy = 0; iy < 200; ++iy)
         {
-            double x, y;
-            {
-    const QCP::Data qcpCoord = colorMap->data()->cellToCoord(QCP::CellIndex { ix, iy });
-    x = qcpCoord.x;
-    y = qcpCoord.y;
-}
-            colorMap->data()->setCell(QCP::CellIndex { ix, iy }, std::sin(x) * std::cos(y) * std::exp(-(x * x + y * y) / 16));
+            const auto [x, y] = colorMap->data()->cellToCoord({ ix, iy });
+            colorMap->data()->setCell({ ix, iy }, std::sin(x) * std::cos(y)
+                                                      * std::exp(-(x * x + y * y) / 16));
         }
 
     // right of the axis rect

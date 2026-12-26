@@ -47,13 +47,14 @@ DOC_CODE(polar_items)
 DOC_SNIPPET(polar_radians, 600, 420)
 {
     // [polar_radians]
+    using namespace QCP::Literals;
     customPlot->plotLayout()->clear();
     auto area = customPlot->add<QCPPolarArea>(0, 0);
     area->radialAxis()->setRange(0, 1);
     auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
     ticker->setTickCount(8);
     auto angleAxis = area->angularAxis();
-    angleAxis->setAngle(QCP::Degrees { 0 });                  // 0 on the right ...
+    angleAxis->setAngle(0_deg);                  // 0 on the right ...
     angleAxis->setRangeReversed(true);       // ... and counter-clockwise, as in mathematics
     angleAxis->setTicker(ticker);
     angleAxis->setRange(0, 2 * std::numbers::pi);

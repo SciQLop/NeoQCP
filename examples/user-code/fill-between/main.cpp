@@ -10,6 +10,8 @@
 
 #include "run.h"
 
+using namespace QCP::Literals;
+
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
@@ -23,9 +25,9 @@ int main(int argc, char** argv)
     const QColor c0(31, 119, 180), c1(255, 127, 14);
     auto ax = plot.axisRect();
     auto first = ax->line(x, y1, { .pen = QPen(c0, 1.5, Qt::DashLine),
-                                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c0,QCP::PixelLength { 7 }) });
+                                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c0, 7_px) });
     auto second = ax->line(x, y2, { .pen = QPen(c1, 1.5, Qt::DashLine),
-                                    .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c1,QCP::PixelLength { 7 }) });
+                                    .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c1, 7_px) });
     ax->fillBetween(first, second, { .brush = QColor(44, 160, 44, 76), .belowBrush = QColor(214, 39, 40, 76) });
     ax->setTitle("interpolation=True");
 
