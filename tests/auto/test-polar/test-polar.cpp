@@ -1907,3 +1907,19 @@ void TestPolar::aTracerFollowsAPolarGraph()
     tracer->updatePosition();
     QCOMPARE(tracer->position->coords(), QPointF(45.0, 1.5));
 }
+
+void TestPolar::aTracerInterpolatesEpochSecondKeysCloserThanAMillisecond()
+{
+    QCustomPlot plot;
+    QCPPolarArea* area = polarArea(plot);
+    const double first = 1.7e9;
+    const double second = first + 0.0005;
+    const double middle = first + 0.00025;
+    const QCPHandle<QCPPolarGraph> graph
+        = area->add<QCPPolarGraph>(QVector<double> { first, second }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<QCPItemTracer> tracer = area->tracer(graph, middle);
+    QVERIFY(tracer);
+    tracer->setInterpolating(true);
+    tracer->updatePosition();
+    QCOMPARE(tracer->position->coords(), QPointF(middle, 0.5));
+}

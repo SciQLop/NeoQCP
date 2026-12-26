@@ -912,6 +912,32 @@ void TestItemRecording::aTracerFollowsInterpolation()
     QCOMPARE(redPixelsNear(image, markerAt(1.0, 0.2), 8), 0);
 }
 
+void TestItemRecording::aTracerInterpolatesEpochSecondKeysCloserThanAMillisecond()
+{
+    QCustomPlot plot;
+    preparePlot(plot);
+    const double first = 1.7e9;
+    const double second = first + 0.0005;
+    const double middle = first + 0.00025;
+    auto* graph = plot.add<QCPGraph>().get();
+    graph->setData(QVector<double> { first, second }, QVector<double> { 0.0, 1.0 });
+    auto tracer = plot.add<QCPItemTracer>();
+    tracer->follow(QCPHandle<QCPGraph>(graph));
+    tracer->setInterpolating(true);
+    tracer->setKey(middle);
+    tracer->updatePosition();
+    QCOMPARE(tracer->position->coords(), QPointF(middle, 0.5));
+
+    auto* curve = plot.add<QCPCurve>().get();
+    curve->addData(first, first, 0.0);
+    curve->addData(second, second, 1.0);
+    tracer->follow(QCPHandle<QCPCurve>(curve));
+    tracer->setKey(middle);
+    tracer->updatePosition();
+    QVERIFY(qAbs(tracer->position->coords().x() - middle) < 1e-6);
+    QCOMPARE(tracer->position->coords().y(), 0.5);
+}
+
 void TestItemRecording::theTracerFollowsAMultiGraphComponent()
 {
     QCustomPlot plot;

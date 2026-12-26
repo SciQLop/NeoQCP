@@ -643,14 +643,50 @@ std::optional<QCPDataBox> QCPPlottable::drawnDataRange() const
 }
 
 //! The pixel distance from \a at to the recording, or none when it missed.
-std::optional<QCP::Data> QCPPlottable::followedPoint(double, int, bool) const
-{
-    return std::nullopt;
-}
-
 std::optional<double> QCPPlottable::hitTest(QCP::Pixels at, QVariant* details) const
 {
     return mCore.hitTest(*this, at, details, view());
+}
+
+namespace qcp::detail
+{
+std::optional<FollowedRows> followedRows(const QCPPlottableInterface1D& data, double key,
+                                         bool interpolating)
+{
+    const qsizetype count = data.dataCount();
+    if (count <= 0)
+        return std::nullopt;
+    if (count == 1)
+        return FollowedRows { 0, 0, 0.0 };
+    const double firstKey = data.dataSortKey(0);
+    const double lastKey = data.dataSortKey(count - 1);
+    if (key <= firstKey)
+        return FollowedRows { 0, 0, 0.0 };
+    if (key >= lastKey)
+        return FollowedRows { count - 1, count - 1, 0.0 };
+    qsizetype previous = data.findBegin(key);
+    if (previous < 0)
+        previous = 0;
+    const qsizetype next = qMin(previous + 1, count - 1);
+    if (next == previous)
+        return FollowedRows { previous, previous, 0.0 };
+    const double previousKey = data.dataSortKey(previous);
+    const double nextKey = data.dataSortKey(next);
+    if (interpolating)
+    {
+        const double fraction
+            = nextKey > previousKey ? (key - previousKey) / (nextKey - previousKey) : 0.0;
+        return FollowedRows { previous, next, fraction };
+    }
+    if (key < (previousKey + nextKey) * 0.5)
+        return FollowedRows { previous, previous, 0.0 };
+    return FollowedRows { next, next, 0.0 };
+}
+} // namespace qcp::detail
+
+std::optional<QCP::Data> QCPPlottable::followedPoint(double, int, bool) const
+{
+    return std::nullopt;
 }
 
 /*!

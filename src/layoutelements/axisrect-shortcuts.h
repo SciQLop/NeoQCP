@@ -140,6 +140,35 @@ inline void styleCandles(QCPFinancial* candles, const QCPCandlestickOptions& opt
         candles->setName(options.name);
 }
 
+inline void styleText(QCPItemText* item, const QCPTextStyle& style)
+{
+    item->setFont(style.font);
+    if (style.color.isValid())
+        item->setColor(style.color);
+    item->setPen(style.pen);
+    item->setBrush(style.brush);
+    item->setPositionAlignment(style.alignment);
+    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
+    item->setRotation(style.rotationDegrees);
+    item->setPadding(style.padding.toMargins());
+    item->setMathText(style.mathText);
+}
+
+inline void styleAnnotation(QCPItemAnnotation* item, const QCPAnnotationOptions& options)
+{
+    item->setConnector(options.connector);
+    item->setPen(options.pen);
+    item->setHead(options.head);
+    item->setShrink(options.shrink);
+    item->setTextStyle(options.textStyle);
+}
+
+inline void styleArrow(QCPItemLine* item, const QCPArrowOptions& options)
+{
+    item->setPen(options.pen);
+    item->setHead(options.head);
+}
+
 // The axis a plottable is drawn on: the one its options name, or the rect's default when they name
 // none. isUnset() tells an empty handle from a dead one, so a dead axis still reaches add() and is
 // refused there.
@@ -476,17 +505,7 @@ inline qcp::HandleFor<QCPItemText> QCPAxisRect::text(QCP::Position at, const QSt
         return item;
     item->setPosition(at);
     item->setText(text);
-
-    item->setFont(style.font);
-    if (style.color.isValid())
-        item->setColor(style.color);
-    item->setPen(style.pen);
-    item->setBrush(style.brush);
-    item->setPositionAlignment(style.alignment);
-    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
-    item->setRotation(style.rotationDegrees);
-    item->setPadding(style.padding.toMargins());
-    item->setMathText(style.mathText);
+    qcp::detail::styleText(item.get(), style);
     return item;
 }
 
@@ -510,11 +529,7 @@ QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& t
     item->position->set(at);
     item->target->set(target);
     item->setText(text);
-    item->setConnector(options.connector);
-    item->setPen(options.pen);
-    item->setHead(options.head);
-    item->setShrink(options.shrink);
-    item->setTextStyle(options.textStyle);
+    qcp::detail::styleAnnotation(item.get(), options);
     return item;
 }
 
@@ -661,8 +676,7 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
         return item;
     item->start->set(from);
     item->end->set(to);
-    item->setPen(options.pen);
-    item->setHead(options.head);
+    qcp::detail::styleArrow(item.get(), options);
     return item;
 }
 
@@ -677,6 +691,17 @@ struct QCPTracerOptions
     QPen pen = { };
     QBrush brush = { };
 };
+
+namespace qcp::detail
+{
+inline void styleTracer(QCPItemTracer* item, const QCPTracerOptions& options)
+{
+    item->setStyle(options.style);
+    item->setSize(options.size);
+    item->setPen(options.pen);
+    item->setBrush(options.brush);
+}
+} // namespace qcp::detail
 
 /*!
   A tracer that follows \a target at \a key, styled by \a options. The target must be a QCPGraph, a
@@ -707,10 +732,7 @@ inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPPlot
         return item;
     item->follow(targetHandle);
     item->setKey(key);
-    item->setStyle(options.style);
-    item->setSize(options.size);
-    item->setPen(options.pen);
-    item->setBrush(options.brush);
+    qcp::detail::styleTracer(item.get(), options);
     return item;
 }
 

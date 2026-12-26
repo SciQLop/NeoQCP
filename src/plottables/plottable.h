@@ -64,6 +64,19 @@ class FeedChannel;
 //! never reads that plottable: it may be gone already.
 QCP_LIB_DECL void postToPlottable(const QCPDataFeed& feed, std::function<void(QCPPlottable&)> call,
                                   const std::source_location& where);
+
+//! The two rows around a followed key, and how far the key lies between them: 0 on a row.
+struct FollowedRows
+{
+    qsizetype previous = 0;
+    qsizetype next = 0;
+    double fraction = 0.0;
+};
+
+//! The rows of \a data around \a key, and the fraction between them, for a tracer. Behind the
+//! ends, or without \a interpolating, both name the nearest row. None when \a data has no rows.
+[[nodiscard]] QCP_LIB_DECL std::optional<FollowedRows> followedRows(
+    const QCPPlottableInterface1D& data, double key, bool interpolating);
 } // namespace qcp::detail
 
 class QCP_LIB_DECL QCPSelectionDecorator

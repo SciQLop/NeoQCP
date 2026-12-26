@@ -1962,37 +1962,16 @@ std::optional<QCP::Data> QCPGraph::followedPoint(double key, int column, bool in
     if (!data || column < 0 || column >= followedColumns()
         || (componentCount() > 0 && column >= componentCount()))
         return std::nullopt;
-    const qsizetype count = data->dataCount();
-    if (count <= 0)
+    const std::optional<qcp::detail::FollowedRows> rows
+        = qcp::detail::followedRows(*data, key, interpolating);
+    if (!rows)
         return std::nullopt;
-    if (count == 1)
-        return QCP::Data { data->dataSortKey(0), componentValueAt(column, 0) };
-    const double firstKey = data->dataSortKey(0);
-    const double lastKey = data->dataSortKey(count - 1);
-    if (key <= firstKey)
-        return QCP::Data { firstKey, componentValueAt(column, 0) };
-    if (key >= lastKey)
-        return QCP::Data { lastKey, componentValueAt(column, count - 1) };
-    qsizetype previous = data->findBegin(key);
-    if (previous < 0)
-        previous = 0;
-    const qsizetype next = previous + 1;
-    if (next >= count)
-        return QCP::Data { lastKey, componentValueAt(column, count - 1) };
-    const double previousKey = data->dataSortKey(previous);
-    const double nextKey = data->dataSortKey(next);
-    const double previousValue = componentValueAt(column, previous);
-    const double nextValue = componentValueAt(column, next);
-    if (interpolating)
-    {
-        double slope = 0;
-        if (!qFuzzyCompare(nextKey, previousKey))
-            slope = (nextValue - previousValue) / (nextKey - previousKey);
-        return QCP::Data { key, (key - previousKey) * slope + previousValue };
-    }
-    if (key < (previousKey + nextKey) * 0.5)
-        return QCP::Data { previousKey, previousValue };
-    return QCP::Data { nextKey, nextValue };
+    if (rows->previous == rows->next)
+        return QCP::Data { data->dataSortKey(rows->previous),
+                           componentValueAt(column, rows->previous) };
+    const double previousValue = componentValueAt(column, rows->previous);
+    const double nextValue = componentValueAt(column, rows->next);
+    return QCP::Data { key, previousValue + (nextValue - previousValue) * rows->fraction };
 }
 
 double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const

@@ -45,12 +45,12 @@
 
   The tracer can be connected with a component of a QCPGraph via \ref follow. Then it will automatically adopt
   the coordinate axes of the graph and update its \a position to be on the graph's data. This means
-  the key stays controllable via \ref followKey, but the value will follow the graph data. If a
+  the key stays controllable via \ref setKey, but the value will follow the graph data. If a
   graph is connected, note that setting the coordinates of the tracer item directly via \a
   position will have no effect because they will be overriden in the next redraw (this is when the
   coordinate update happens).
 
-  If the specified key in \ref followKey is outside the key bounds of the graph, the tracer will
+  If the specified key in \ref setKey is outside the key bounds of the graph, the tracer will
   stay at the corresponding end of the graph.
 
   With \ref setInterpolating you may specify whether the tracer may only stay exactly on data
@@ -355,12 +355,12 @@ void QCPItemTracer::setKey(double key)
   Sets whether the value of the graph's data points shall be interpolated, when positioning the
   tracer.
 
-  If \a enabled is set to false and a key is given with \ref followKey, the tracer is placed on
+  If \a enabled is set to false and a key is given with \ref setKey, the tracer is placed on
   the data point of the graph which is closest to the key, but which is not necessarily exactly
   there. If \a enabled is true, the tracer will be positioned exactly at the specified key, and
   the appropriate value will be interpolated from the graph's data points linearly.
 
-  \see follow, followKey
+  \see follow, setKey
 */
 void QCPItemTracer::setInterpolating(bool enabled)
 {
@@ -517,11 +517,11 @@ quint64 QCPItemTracer::dependencyRevision() const
 
 /*!
   If the tracer is connected with a graph (\ref follow), this function updates the tracer's \a
-  position to reside on the graph data, depending on the configured key (\ref followKey).
+  position to reside on the graph data, depending on the configured key (\ref setKey).
 
   It is called automatically on every redraw and normally doesn't need to be called manually. One
   exception is when you want to read the tracer coordinates via \a position and are not sure that
-  the graph's data (or the tracer key with \ref followKey) hasn't changed since the last redraw.
+  the graph's data (or the tracer key with \ref setKey) hasn't changed since the last redraw.
   In that situation, call this function before accessing \a position, to make sure you don't get
   out-of-date coordinates.
 

@@ -710,8 +710,7 @@ QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPl
                                                           double key,
                                                           const QCPTracerOptions& options)
 {
-    QCustomPlot* const plot = parentPlot().get();
-    QCP_CHECK_OR_RETURN(plot, "the polar area is not in a plot", { });
+    QCP_CHECK_OR_RETURN(parentPlot(), "the polar area is not in a plot", { });
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
     QCPPlottable* const target
         = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
@@ -721,16 +720,12 @@ QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPl
                         "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
     QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
                         "the tracer's target must be on this polar area", { });
-    const qcp::HandleFor<QCPItemTracer> item = plot->add<QCPItemTracer>();
+    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
     if (!item)
         return item;
     item->follow(targetHandle);
     item->setKey(key);
-    item->setClipArea(QCPHandle<QCPArea>(this));
-    item->setStyle(options.style);
-    item->setSize(options.size);
-    item->setPen(options.pen);
-    item->setBrush(options.brush);
+    qcp::detail::styleTracer(item.get(), options);
     return item;
 }
 
@@ -742,16 +737,7 @@ QCPItemTextOps<QCPItemText, void> QCPPolarArea::text(QCP::Position at, const QSt
         return item;
     item->setPosition(at);
     item->setText(text);
-    item->setFont(style.font);
-    if (style.color.isValid())
-        item->setColor(style.color);
-    item->setPen(style.pen);
-    item->setBrush(style.brush);
-    item->setPositionAlignment(style.alignment);
-    item->setTextAlignment(static_cast<Qt::Alignment>(style.textFlags));
-    item->setRotation(style.rotationDegrees);
-    item->setPadding(style.padding.toMargins());
-    item->setMathText(style.mathText);
+    qcp::detail::styleText(item.get(), style);
     return item;
 }
 
@@ -765,11 +751,7 @@ QCPPolarArea::annotation(QCP::Position target, QCP::Position at, const QString& 
     item->position->set(at);
     item->target->set(target);
     item->setText(text);
-    item->setConnector(options.connector);
-    item->setPen(options.pen);
-    item->setHead(options.head);
-    item->setShrink(options.shrink);
-    item->setTextStyle(options.textStyle);
+    qcp::detail::styleAnnotation(item.get(), options);
     return item;
 }
 
@@ -781,7 +763,6 @@ QCPItemLineOps<QCPItemLine, void> QCPPolarArea::arrow(QCP::Position from, QCP::P
         return item;
     item->start->set(from);
     item->end->set(to);
-    item->setPen(options.pen);
-    item->setHead(options.head);
+    qcp::detail::styleArrow(item.get(), options);
     return item;
 }

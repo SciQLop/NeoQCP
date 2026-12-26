@@ -92,6 +92,21 @@ def test_tracer_follows_a_curve_and_a_graph(rect):
     assert tracer.target() is graph
 
 
+def test_a_tracer_interpolates_epoch_second_keys_closer_than_a_millisecond(qapp):
+    first = 1.7e9
+    second = first + 0.0005
+    middle = first + 0.00025
+    plot = QCustomPlot()
+    rect = plot.axisRect()
+    graph = rect.line([first, second], [0.0, 1.0])
+    tracer = rect.tracer(graph, middle, style=QCPItemTracer.tsNone)
+    tracer.setInterpolating(True)
+    plot.replot()
+    coords = tracer.position.coords()
+    assert coords.x() == pytest.approx(middle)
+    assert coords.y() == pytest.approx(0.5)
+
+
 def test_tracer_refuses_a_target_it_cannot_follow(rect):
     bars = rect.bar([0.0, 1.0], [1.0, 2.0])
     with pytest.warns(NeoQCP.MisuseWarning, match="QCPGraph"):
