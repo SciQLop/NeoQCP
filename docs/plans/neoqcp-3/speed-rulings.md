@@ -45,14 +45,15 @@ Coder workspace (GCC 16, Qt 6.12.0, software OpenGL), `debugoptimized`, median o
 
 | Benchmark | Before | After |
 |---|---|---|
-| Click beside 100 000 error bars, all in view | 27 ms | 0.94 ms |
-| Click beside 100 000 bars, all in view | 14 ms | 0.57 ms |
-| Click beside a curve of 100 000 points, all in view | 6.4 ms | 0.13 ms |
-| Click beside a graph of a million points | - | 0.50 ms |
-| Frame of a pan, a million points | 0.56 ms | 0.61 ms |
-| Frame of a pan, 100 000 coloured points | 0.87 ms | 0.85 ms |
+| Click beside 100 000 error bars, all in view | 33 ms | 0.78 ms |
+| Click beside 100 000 bars, all in view | 14 ms | 0.58 ms |
+| Click beside a curve of 100 000 points, all in view | 6.3 ms | 0.13 ms |
+| Click beside a graph of a million points | - | 0.53 ms |
+| Frame of a pan, a million points | 0.57 ms | 0.57 ms |
+| Frame of a pan, 100 000 coloured points | 0.86 ms | 0.84 ms |
 | Frame of a zoom, a million points | 1.7 ms | 1.8 ms |
 | Bins of a million points for a new view | 1.4 to 1.8 ms | 1.4 to 1.9 ms |
-| First frame of a zoom on a cloud of a million markers | - | 260 ms |
+| Frame of a zoom on a cloud of a million markers | - | 16 ms |
 
-The cloud makes one marker per pixel anew at each scale, from all the rows in view. A pan keeps them.
+The cloud makes one marker per pixel anew at each scale, from all the rows in view, so every frame of a zoom costs that. A pan
+keeps them. Without a display (QPainter alone) the painting of the markers makes it 260 ms.
