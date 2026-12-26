@@ -440,7 +440,7 @@ NeoQCP = build_target('NeoQCP',
            cpp_args: cpp_args + library_compile_args,
            dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
            install: true,
-           extra_files: [neoqcp_moc_headers, 'src/handle-ops.h', 'src/construct.h', 'src/layoutelements/axisrect-shortcuts.h', 'src/plottables/graph-fill.h', 'src/datasource/histogram-binner-1d.h', 'src/plottables/graph-errorbars.h', 'src/plottables/plottable-geometry-utils.h', 'src/Profiling.hpp', 'src/painting/paintbuffer-rhi.h', 'src/painting/plottable-rhi-layer.h', 'src/painting/raster-fallback.h', 'src/painting/grid-rhi-layer.h', 'src/painting/scatter-rhi-layer.h']
+           extra_files: [neoqcp_moc_headers, 'src/handle-ops.h', 'src/construct.h', 'src/layoutelements/axisrect-shortcuts.h', 'src/plottables/graph-fill.h', 'src/plottables/nearest-row.h', 'src/plottables/row-boxes.h', 'src/datasource/histogram-binner-1d.h', 'src/plottables/graph-errorbars.h', 'src/plottables/plottable-geometry-utils.h', 'src/Profiling.hpp', 'src/painting/paintbuffer-rhi.h', 'src/painting/plottable-rhi-layer.h', 'src/painting/raster-fallback.h', 'src/painting/grid-rhi-layer.h', 'src/painting/scatter-rhi-layer.h']
            )
 
 

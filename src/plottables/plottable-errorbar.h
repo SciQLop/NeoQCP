@@ -239,6 +239,12 @@ protected:
     void detachDataPlottable();
     void getErrorBarLines(qsizetype index, QVector<QLineF>& backbones, QVector<QLineF>& whiskers) const;
     [[nodiscard]] QCPDataRange visibleBars() const;
+    //! The bars from the first to the last one that reaches into \a keys.
+    [[nodiscard]] QCPDataRange barsReaching(const QCPRange& keys) const;
+    //! The keys the bar covers, its whiskers included; none for a bar without a place.
+    [[nodiscard]] std::optional<QCPRange> keysOf(qsizetype index) const;
+    //! The longest error, in keys: how far a horizontal bar can reach from its data point.
+    [[nodiscard]] double longestError() const;
     [[nodiscard]] double pointDistance(const QPointF& pixelPoint, qsizetype& closestBar) const;
     // helpers:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
@@ -246,7 +252,7 @@ protected:
     void recordSegments(QCPDrawContext& context, const QList<QCPDataRange>& segments,
                         bool selected) const;
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, const QPen& pen) const;
-    [[nodiscard]] bool errorBarVisible(qsizetype index) const;
+    [[nodiscard]] bool reachesInto(qsizetype index, const QCPRange& keys) const;
     //! How many bars have a data point: the errors may be ahead of the data plottable, or behind it.
     [[nodiscard]] qsizetype barCount() const;
     void announceData();
@@ -257,6 +263,12 @@ protected:
 
 private:
     qcp::detail::CountedRows mRows; // columns: minus, plus
+    struct LongestError
+    {
+        quint64 revision = 0; //!< of the rows it was found in
+        double length = 0;
+    };
+    mutable std::optional<LongestError> mLongestError;
 };
 
 //! Sends data to a \ref QCPErrorBars from any thread.

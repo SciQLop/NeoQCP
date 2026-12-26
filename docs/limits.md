@@ -158,8 +158,6 @@ See {doc}`export`.
 
 See {doc}`performance`.
 
-- **Clicking or hovering near a big graph or curve maps every point.**
-  A hover over a million-point graph pays that on each mouse move.
 - **A user system has no culling and no thinning.**
   Every point is mapped on every repaint, and every click scans every recorded shape.
 - **A big graph shows blank edges during a pan**, until the redraw 150 ms after the pan stops.

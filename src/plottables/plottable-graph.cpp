@@ -16,6 +16,7 @@
 #include "../painting/viewport-offset.h"
 #include "../selectiondecorator-bracket.h"
 #include "../vector2d.h"
+#include "nearest-row.h"
 #include "plottable-draw-utils.h"
 #include "plottable-l1-cache.h"
 #include "plottable-linestyle.h"
@@ -2308,55 +2309,38 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
     return qSqrt(best.distSqr);
 }
 
-// The nearest data point of any visible component, in pixels: the point itself, or the segment
-// that runs past it. Sets \a details to its component, row, key and value on a hit.
+// The nearest row of any visible component, in pixels, or the line that runs past it. Sets \a details to
+// its component, row, key and value on a hit. Many rows can share a pixel of the key axis, so the row
+// with the nearest key can be far from the click: every row around the click counts.
 std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* details) const
 {
     if (drawsInDataSpace())
         return nearestMappedPoint(pos, details);
-    // Keys are sorted — binary search for the nearest key, then check
-    // each component at that index.  O(log N + C) instead of O(C × M).
-    const QCPDataSource* ds = mDataSource.get();
-    const qsizetype n = ds->size();
-
-    double posKey, dummy;
-    pixelsToCoords(pos, posKey, dummy);
-
-    // findEnd gives the first index > posKey; the nearest key is either
-    // that index or the one before it.
-    const qsizetype idx = ds->findEnd(posKey, /*expandedRange=*/false);
-    const qsizetype lo = qMax(qsizetype{ 0 }, idx - 1);
-    const qsizetype hi = qMin(idx, n - 1);
+    const QCPDataSource& source = *mDataSource;
+    const auto [lower, upper] = keysAround(pos);
+    const qcp::algo::IndexRange rows { source.findBegin(lower), source.findEnd(upper) };
+    const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
+    double key, value;
+    pixelsToCoords(pos, key, value);
+    const qcp::NearestRowSearch search(pos, source, rows, source.findBegin(key, false),
+                                       summaryIsComplete() ? mL1Cache.get() : nullptr, keyIsVertical,
+                                       [this](double k, double v) { return coordsToPixels(k, v); });
 
     NearestHit best;
-    const int nComponents = qMin(mComponents.size(), ds->columnCount());
-    for (qsizetype i = lo; i <= hi; ++i) {
-        double k = ds->keyAt(i);
-        for (int c = 0; c < nComponents; ++c) {
-            if (!mComponents[c].visible) continue;
-            const double v = ds->valueAt(c, i);
-            updateNearest(best, QCPVector2D(coordsToPixels(k, v) - pos).lengthSquared(), i, c);
-        }
-    }
-
-    // Also check distance to line segments between lo and hi for each component
-    if (lo < hi) {
-        for (int c = 0; c < nComponents; ++c) {
-            if (!mComponents[c].visible || mComponents[c].lineStyle == lsNone) continue;
-            QPointF pLo = coordsToPixels(ds->keyAt(lo), ds->valueAt(c, lo));
-            QPointF pHi = coordsToPixels(ds->keyAt(hi), ds->valueAt(c, hi));
-            double lineDistSqr = QCPVector2D(pos).distanceSquaredToLine(pLo, pHi);
-            if (lineDistSqr < best.distSqr) {
-                const bool nearerLo = QCPVector2D(pLo - pos).lengthSquared()
-                                      <= QCPVector2D(pHi - pos).lengthSquared();
-                updateNearest(best, lineDistSqr, nearerLo ? lo : hi, c);
-            }
-        }
+    const double baseline = dataSpaceBaseline();
+    const int nComponents = qMin(mComponents.size(), source.columnCount());
+    for (int c = 0; c < nComponents; ++c)
+    {
+        if (!mComponents[c].visible)
+            continue;
+        const qcp::NearestRow found = search.in({ c, mComponents[c].lineStyle, baseline });
+        if (found.row >= 0)
+            updateNearest(best, found.distanceSqr(), found.row, c);
     }
 
     if (best.index < 0)
         return std::nullopt;
-    setHitDetails(details, best, *ds);
+    setHitDetails(details, best, source);
     return qSqrt(best.distSqr);
 }
 

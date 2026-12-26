@@ -225,6 +225,8 @@ protected:
     [[nodiscard]] double candlestickSelectTest(const QPointF& pos, const Rows& rows,
                                                const QCPDataRange& visible, qsizetype& closest) const;
     [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
+    //! The rows whose shape reaches into \a keys.
+    [[nodiscard]] QCPDataRange rowsReaching(const Rows& rows, const QCPRange& keys) const;
     [[nodiscard]] QRectF selectionHitBox(const QCPFinancialData& candle) const;
 
     friend class QCustomPlot;

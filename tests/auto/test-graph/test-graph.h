@@ -180,6 +180,10 @@ private slots:
     // Selection
     void selectTestFindsClosestComponent();
     void selectTestReturnsComponentInDetails();
+    void aClickFindsTheNearestRowOfADenseLine_data();
+    void aClickFindsTheNearestRowOfADenseLine();
+    void aClickHitsTheLineAsItsStyleDrawsIt_data();
+    void aClickHitsTheLineAsItsStyleDrawsIt();
     void selectTestRectDoesNotMutateState();
     void selectTestRectPerComponent();
     void aSourceLargerThanIntMaxSelectsAndHitsRows();

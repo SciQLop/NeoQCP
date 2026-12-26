@@ -379,6 +379,9 @@ signals:
     void dataCommitted();
 
 protected:
+    //! The keys within the selection tolerance of \a pos: a click further than that from a row misses it.
+    //! Asks for a key axis.
+    [[nodiscard]] QCPRange keysAround(const QPointF& pos) const;
     //! Sends dataCommitted() through the plot's emission scope.
     void emitDataCommitted();
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.

@@ -145,6 +145,7 @@ private slots:
     void QCPBars_Click100k();
     void QCPCurve_Pan100k();
     void QCPCurve_Click100k();
+    void QCPGraph_Click1M();
     void QCPErrorBars_Click100k();
     void QCPItemText_Zoom1k();
 
@@ -2537,6 +2538,15 @@ void Benchmark::QCPCurve_Click100k()
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setData(manyKeys(100000), manyValues(100000));
     clickBeside(*mPlot, *curve);
+}
+
+void Benchmark::QCPGraph_Click1M()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(manyKeys(1'000'000), manyValues(1'000'000));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());
+    clickBeside(*mPlot, *graph);
 }
 
 void Benchmark::QCPErrorBars_Click100k()

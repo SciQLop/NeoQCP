@@ -216,6 +216,8 @@ protected:
     // non-virtual methods:
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, bool selected) const;
     [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
+    //! The rows whose shape reaches into \a keys.
+    [[nodiscard]] QCPDataRange rowsReaching(const Rows& rows, const QCPRange& keys) const;
     [[nodiscard]] QRectF getQuartileBox(const QCPStatisticalBoxData& box) const;
     [[nodiscard]] QVector<QLineF> getWhiskerBackboneLines(const QCPStatisticalBoxData& box) const;
     void rowsRemoved(double from, double to) override;

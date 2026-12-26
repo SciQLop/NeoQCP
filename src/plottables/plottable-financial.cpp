@@ -525,19 +525,21 @@ double QCPFinancial::selectTest(const QPointF& pos, bool onlySelectable,
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
         const Rows rows = currentRows();
-        const QCPDataRange visible = visibleRows(rows);
+        const QCPDataRange near = rowsReaching(rows, keysAround(pos));
         qsizetype closest = rows.size();
         // perform select test according to configured style:
         double result = -1;
         switch (mChartStyle)
         {
             case QCPFinancial::csOhlc:
-                result = ohlcSelectTest(pos, rows, visible, closest);
+                result = ohlcSelectTest(pos, rows, near, closest);
                 break;
             case QCPFinancial::csCandlestick:
-                result = candlestickSelectTest(pos, rows, visible, closest);
+                result = candlestickSelectTest(pos, rows, near, closest);
                 break;
         }
+        if (closest == rows.size())
+            return -1;
         if (details)
             details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return result;
@@ -971,9 +973,11 @@ double QCPFinancial::candlestickSelectTest(const QPointF& pos, const Rows& rows,
 */
 QCPDataRange QCPFinancial::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw())
-        return {};
-    const QCPRange keys = keyAxisRaw()->range();
+    return keyAxisRaw() ? rowsReaching(rows, keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPFinancial::rowsReaching(const Rows& rows, const QCPRange& keys) const
+{
     return { rows.findBegin(keys.lower - mWidth * 0.5).index(),
              rows.findEnd(keys.upper + mWidth * 0.5).index() };
 }

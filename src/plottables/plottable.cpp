@@ -1398,6 +1398,15 @@ QPointF QCPPlottable::coordsToPixels(double key, double value) const
         return QPointF(valueAxis->coordToPixel(value), keyAxis->coordToPixel(key));
 }
 
+QCPRange QCPPlottable::keysAround(const QPointF& pos) const
+{
+    const QCPAxis* axis = keyAxisRaw();
+    const double at = axis->orientation() == Qt::Horizontal ? pos.x() : pos.y();
+    const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
+    const double one = axis->pixelToCoord(at - tolerance), other = axis->pixelToCoord(at + tolerance);
+    return { qMin(one, other), qMax(one, other) };
+}
+
 /*!
   Convenience function for transforming a x/y pixel pair on the QCustomPlot surface to plot
   coordinates, taking the orientations of the axes associated with this plottable into account (e.g.

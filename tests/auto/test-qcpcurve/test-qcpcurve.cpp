@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <random>
 #include <set>
 #include <vector>
 
@@ -521,4 +522,64 @@ void TestQCPCurve::noSetterIsIgnored()
   plot.replot(QCustomPlot::rpImmediateRefresh);
   const QImage after = renderOf(&plot);
   QVERIFY2(before != after, qPrintable(setter + QStringLiteral(" changed nothing it draws")));
+}
+
+// Against the distance to each row and each segment, one by one: a click skips the rows whose box is far away.
+void TestQCPCurve::aClickFindsTheNearestRowOfALongCurve()
+{
+  std::mt19937 random(11);
+  std::normal_distribution<double> step(0, 0.2);
+  std::vector<double> t(20'000), keys(t.size()), values(t.size());
+  double key = 0, value = 0;
+  for (std::size_t i = 0; i < t.size(); ++i)
+  {
+    t[i] = double(i);
+    key = std::clamp(key + step(random), -10.0, 10.0);
+    value = std::clamp(value + step(random), -10.0, 10.0);
+    keys[i] = key;
+    values[i] = i % 1000 < 100 ? qQNaN() : value;
+  }
+  mCurve->setData(t, keys, values);
+  mPlot->xAxis->setRange(-8, 12);
+  mPlot->yAxis->setRange(-12, 8);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  std::vector<QPointF> pixels;
+  for (std::size_t i = 0; i < t.size(); ++i)
+    pixels.push_back(mCurve->coordsToPixels(keys[i], values[i]));
+
+  const QRect rect = mPlot->axisRect()->rect();
+  for (int click = 0; click < 200; ++click)
+  {
+    const QPointF pos(rect.left() + random() % rect.width(), rect.top() + random() % rect.height());
+    double rowSqr = std::numeric_limits<double>::max(), lineSqr = rowSqr;
+    for (std::size_t i = 0; i < pixels.size(); ++i)
+    {
+      const double toRow = QCPVector2D(pixels[i] - pos).lengthSquared();
+      if (toRow < rowSqr)
+        rowSqr = toRow;
+      const double toLine = i + 1 < pixels.size()
+          ? QCPVector2D(pos).distanceSquaredToLine(pixels[i], pixels[i + 1]) : qQNaN();
+      if (toLine < lineSqr)
+        lineSqr = toLine;
+    }
+    QVariant details;
+    const double found = mCurve->selectTest(pos, false, &details);
+    QVERIFY2(qAbs(found - std::sqrt(std::min(rowSqr, lineSqr))) < 1e-6, qPrintable(QString::number(found)));
+    const qsizetype row = details.value<QCPDataSelection>().dataRange(0).begin();
+    QVERIFY(qAbs(QCPVector2D(pixels[std::size_t(row)] - pos).lengthSquared() - rowSqr) < 1e-6);
+  }
+}
+
+void TestQCPCurve::aClickFollowsAnEditOfTheRows()
+{
+  mCurve->setData(std::vector<double> { 0, 1 }, std::vector<double> { 1, 2 }, std::vector<double> { 1, 1 });
+  mPlot->xAxis->setRange(0, 10);
+  mPlot->yAxis->setRange(0, 10);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  const QPointF far = mCurve->coordsToPixels(9, 9);
+  QVERIFY(mCurve->selectTest(far, false) > mPlot->selectionTolerance());
+
+  mCurve->addData(2, 9, 9);
+
+  QVERIFY(mCurve->selectTest(far, false) < 0.01);
 }

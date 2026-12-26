@@ -14,6 +14,11 @@ Rows are counted in qsizetype. QCPDataRange, QCPDataSelection, click signals and
 row indices as qsizetype, so selections and clicks work past INT_MAX rows; the limit left docs/limits.md.
 Breaking: see "Rows are qsizetype" in docs/migrating.md.
 
+Clicks near big data. A click finds the nearest row of a dense graph: it looked at the two rows around its key only, and
+missed a line that passes under the pointer when many rows share a pixel. It also follows the shape of step and impulse
+lines. Clicks beside big curves, bars, error bars, boxes and candles look only at the rows near the pointer, and error
+bars no longer scan every row for each frame.
+
 Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and their setters copy the
 shown theme into the plot's own theme first, so a stylesheet or setter on one plot leaves the other plots
 sharing that theme unchanged. Breaking: see "Theme shortcuts copy a shared theme" in docs/migrating.md.

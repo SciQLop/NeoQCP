@@ -27,6 +27,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <random>
 #include <new>
 #include <numeric>
 #include <optional>
@@ -4186,6 +4187,121 @@ void TestGraph::selectTestReturnsComponentInDetails()
     QVERIFY(map.contains("dataIndex"));
     QCOMPARE(map["componentIndex"].toInt(), 0);
     QCOMPARE(map["dataIndex"].toInt(), 1);
+}
+
+void TestGraph::aClickFindsTheNearestRowOfADenseLine_data()
+{
+    QTest::addColumn<int>("rowCount");
+    QTest::addColumn<bool>("keyIsVertical");
+    QTest::addColumn<bool>("isLog");
+    QTest::newRow("a few rows per pixel") << 5'000 << false << false;
+    QTest::newRow("hundreds, with a summary") << 300'000 << false << false;
+    QTest::newRow("a vertical key axis") << 300'000 << true << false;
+    QTest::newRow("log axes") << 300'000 << false << true;
+}
+
+// Against the distance to each row and each segment, one by one. With hundreds of rows per pixel, the two rows
+// around the key of the click are often far from it, while the line passes right under the pointer.
+void TestGraph::aClickFindsTheNearestRowOfADenseLine()
+{
+    QFETCH(int, rowCount);
+    QFETCH(bool, keyIsVertical);
+    QFETCH(bool, isLog);
+    std::mt19937 random(7);
+    std::vector<double> keys(rowCount), values(rowCount);
+    for (int i = 0; i < rowCount; ++i)
+    {
+        keys[i] = 1 + i;
+        // Mostly quiet, with rare spikes and a hole.
+        const bool isSpike = random() % 997 == 0;
+        values[i] = i % 5000 < 40 ? qQNaN() : (isSpike ? 40.0 + random() % 50 : 10.0 + 0.01 * (random() % 100));
+    }
+    QCPAxis* keyAxis = keyIsVertical ? mPlot->yAxis : mPlot->xAxis;
+    QCPAxis* valueAxis = keyIsVertical ? mPlot->xAxis : mPlot->yAxis;
+    auto graph = mPlot->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis),
+                                                  keys, values);
+    for (QCPAxis* axis : { keyAxis, valueAxis })
+        axis->setScale(isLog ? QCPScale::log() : QCPScale::linear());
+    keyAxis->setRange(1, rowCount);
+    valueAxis->setRange(1, 100);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());
+
+    std::vector<QPointF> pixels(rowCount);
+    for (int i = 0; i < rowCount; ++i)
+        pixels[i] = graph->dataPixelPosition(i);
+    const QRect rect = mPlot->axisRect()->rect();
+    const double tolerance = mPlot->selectionTolerance();
+    int hits = 0;
+    for (int click = 0; click < 60; ++click)
+    {
+        // Half of the clicks are near a row, so near a spike too.
+        const QPointF near = pixels[random() % rowCount];
+        const QPointF pos = click % 2 == 0 && qIsFinite(near.x()) && qIsFinite(near.y())
+            ? near + QPointF(int(random() % 9) - 4, int(random() % 9) - 4)
+            : QPointF(rect.left() + random() % rect.width(), rect.top() + random() % rect.height());
+        if (!rect.contains(pos.toPoint()))
+            continue;
+        double nearestSqr = std::numeric_limits<double>::max(), nearestRowSqr = nearestSqr;
+        for (int i = 0; i < rowCount; ++i)
+        {
+            const double rowSqr = QCPVector2D(pixels[i] - pos).lengthSquared();
+            if (rowSqr < nearestRowSqr)
+                nearestRowSqr = rowSqr;
+            if (i + 1 < rowCount)
+            {
+                const double lineSqr = QCPVector2D(pos).distanceSquaredToLine(pixels[i], pixels[i + 1]);
+                if (lineSqr < nearestSqr)
+                    nearestSqr = lineSqr;
+            }
+        }
+        nearestSqr = std::min(nearestSqr, nearestRowSqr);
+        QVariant details;
+        const double found = graph->selectTest(pos, false, &details);
+        if (nearestSqr >= tolerance * tolerance)
+        {
+            QVERIFY2(found < 0 || found >= tolerance, qPrintable(QString::number(found)));
+            continue;
+        }
+        ++hits;
+        QVERIFY2(qAbs(found - std::sqrt(nearestSqr)) < 1e-6,
+                 qPrintable(QStringLiteral("%1 instead of %2").arg(found).arg(std::sqrt(nearestSqr))));
+        if (nearestRowSqr < tolerance * tolerance)
+        {
+            const qsizetype row = details.toMap().value("dataIndex").toLongLong();
+            QVERIFY(qAbs(QCPVector2D(pixels[row] - pos).lengthSquared() - nearestRowSqr) < 1e-6);
+        }
+    }
+    QVERIFY(hits > 20);
+}
+
+void TestGraph::aClickHitsTheLineAsItsStyleDrawsIt_data()
+{
+    QTest::addColumn<QCPGraph::LineStyle>("style");
+    QTest::addColumn<double>("key");
+    QTest::addColumn<double>("value");
+    QTest::newRow("step left") << QCPGraph::lsStepLeft << 1.9 << 2.0;
+    QTest::newRow("step right") << QCPGraph::lsStepRight << 1.1 << 8.0;
+    QTest::newRow("step centre, before") << QCPGraph::lsStepCenter << 1.4 << 2.0;
+    QTest::newRow("step centre, riser") << QCPGraph::lsStepCenter << 1.5 << 7.0;
+    QTest::newRow("impulse") << QCPGraph::lsImpulse << 2.0 << 3.0;
+}
+
+// The straight line between the two rows is far from all of these places.
+void TestGraph::aClickHitsTheLineAsItsStyleDrawsIt()
+{
+    QFETCH(QCPGraph::LineStyle, style);
+    QFETCH(double, key);
+    QFETCH(double, value);
+    auto graph = mPlot->axisRect()->line(std::vector<double> { 1, 2 }, std::vector<double> { 2, 8 });
+    graph->setLineStyle(style);
+    mPlot->xAxis->setRange(0, 3);
+    mPlot->yAxis->setRange(-1, 10);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const double distance = graph->selectTest(graph->coordsToPixels(key, value), false);
+
+    QVERIFY2(distance >= 0 && distance < 0.01, qPrintable(QString::number(distance)));
 }
 
 void TestGraph::selectTestRectDoesNotMutateState()

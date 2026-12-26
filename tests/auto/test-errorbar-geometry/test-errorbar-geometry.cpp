@@ -4,6 +4,7 @@
 #include "plottables/graph-errorbars.h"
 #include "qcustomplot.h"
 #include "reference-image.h"
+#include <numeric>
 #include <QImage>
 #include <cmath>
 #include <functional>
@@ -383,6 +384,68 @@ void TestErrorBarGeometry::aLongFirstBarIsHitWhenItsPointIsOutOfView()
     const QPointF onTheBar(plot.xAxis->coordToPixel(15), plot.yAxis->coordToPixel(1));
     QVERIFY(qAbs(bars->selectTest(onTheBar, false, &details)) < 1);
     QCOMPARE(details.value<QCPDataSelection>().dataRange(), QCPDataRange(0, 1));
+}
+
+// The bars beside the view are walked until none can reach it, whatever the lengths of the ones between.
+void TestErrorBarGeometry::aLongBarAmongShortOnesIsHitFarFromItsPoint()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    std::vector<double> keys(1000), values(1000), errors(1000, 0.1);
+    for (int i = 0; i < 1000; ++i)
+    {
+        keys[i] = i;
+        values[i] = i == 5 || i == 995 ? 8 : 2;
+    }
+    errors[5] = errors[995] = 700;
+    auto graph = plot.axisRect()->line(keys, values);
+    auto bars = plot.add<QCPErrorBars>();
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
+    bars->setErrorType(QCPErrorBars::etKeyError);
+    bars->setData(errors);
+    plot.yAxis->setRange(0, 10);
+
+    for (const auto& [lower, row] : { std::pair { 640.0, 5 }, std::pair { 310.0, 995 } })
+    {
+        plot.xAxis->setRange(lower, lower + 10);
+        plot.replot(QCustomPlot::rpImmediateRefresh);
+        QVariant details;
+        const double distance = bars->selectTest(bars->coordsToPixels(lower + 5, 8), false, &details);
+        QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
+        QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(row, row + 1)));
+    }
+}
+
+// A group moves its bars, and their error bars with them, by pixels: far more rows than one here.
+void TestErrorBarGeometry::theErrorBarsOfGroupedBarsAreHitWhereTheyAre()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    std::vector<double> keys(200), values(200, 5);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    auto group = plot.add<QCPBarsGroup>();
+    QCPErrorBars* errors = nullptr;
+    for (int member = 0; member < 2; ++member)
+    {
+        auto bars = plot.axisRect()->bar(keys, values);
+        bars->setWidthType(QCPBars::wtAbsolute);
+        bars->setWidth(60);
+        group->append(QCPHandle<QCPBars>(bars));
+        auto added = plot.add<QCPErrorBars>();
+        added->setDataPlottable(QCPHandle<QCPPlottable>(bars));
+        added->setData(std::vector<double>(200, 1));
+        errors = added.get();
+    }
+    plot.xAxis->setRange(0, 200);
+    plot.yAxis->setRange(0, 10);
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+
+    const QPointF centre = errors->interface1D()->dataPixelPosition(100);
+    QVERIFY(qAbs(centre.x() - plot.xAxis->coordToPixel(100)) > 20);
+    QVariant details;
+    const double distance = errors->selectTest(centre - QPointF(0, 10), false, &details);
+    QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
+    QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(100, 101)));
 }
 
 void TestErrorBarGeometry::aReplotWithoutADataAccessDoesNotReRecord()

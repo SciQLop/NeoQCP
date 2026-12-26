@@ -500,7 +500,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
         const Rows rows = currentRows();
-        const QCPDataRange visible = visibleRows(rows);
+        const QCPDataRange near = rowsReaching(rows, keysAround(pos));
         qsizetype closest = rows.size();
         double minDistSqr = (std::numeric_limits<double>::max)();
         const auto consider = [&](qsizetype row, double distSqr)
@@ -512,7 +512,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
             }
         };
         const double inBoxDist = mParentPlot->selectionTolerance().px * 0.99;
-        for (qsizetype i = visible.begin(); i < visible.end(); ++i)
+        for (qsizetype i = near.begin(); i < near.end(); ++i)
         {
             const QCPStatisticalBoxData box = rows[i];
             if (getQuartileBox(box).contains(pos))
@@ -521,6 +521,8 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
                 for (const QLineF& backbone : getWhiskerBackboneLines(box))
                     consider(i, QCPVector2D(pos).distanceSquaredToLine(backbone));
         }
+        if (closest == rows.size())
+            return -1;
         if (details)
             details->setValue(QCPDataSelection(QCPDataRange(closest, closest + 1)));
         return qSqrt(minDistSqr);
@@ -715,9 +717,11 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
 */
 QCPDataRange QCPStatisticalBox::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw())
-        return {};
-    const QCPRange keys = keyAxisRaw()->range();
+    return keyAxisRaw() ? rowsReaching(rows, keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPStatisticalBox::rowsReaching(const Rows& rows, const QCPRange& keys) const
+{
     return { rows.findBegin(keys.lower - mWidth * 0.5).index(),
              rows.findEnd(keys.upper + mWidth * 0.5).index() };
 }

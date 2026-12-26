@@ -941,8 +941,8 @@ std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
     // selection tolerance does not grow it. The axis rect check is the adapter's.
     const QPointF pos(at.x, at.y);
     const Rows rows = currentRows();
-    const QCPDataRange visible = visibleRows(rows);
-    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
+    const QCPDataRange near = rowsReaching(rows, keysAround(pos));
+    for (qsizetype i = near.begin(); i < near.end(); ++i)
     {
         const QCPBarsData bar = rows[i];
         if (getBarRect(bar.key, bar.value).contains(pos))
@@ -1195,11 +1195,15 @@ void QCPBars::drawLegendIcon(QCPDrawContext& icon) const
 */
 QCPDataRange QCPBars::visibleRows(const Rows& rows) const
 {
-    if (!keyAxisRaw() || rows.isEmpty())
+    return keyAxisRaw() ? rowsReaching(rows, keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPBars::rowsReaching(const Rows& rows, const QCPRange& range) const
+{
+    if (rows.isEmpty())
         return {};
 
     const QCPAxis* const keyAxis = keyAxisRaw();
-    const QCPRange range = keyAxis->range();
     qsizetype begin = rows.findBegin(range.lower).index();
     qsizetype end = rows.findEnd(range.upper).index();
     // Progress along the key axis: pixels that grow with the key, whichever way the axis runs.

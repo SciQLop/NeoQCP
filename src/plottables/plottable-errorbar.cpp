@@ -892,35 +892,60 @@ void QCPErrorBars::getErrorBarLines(qsizetype index, QVector<QLineF>& backbones,
   The bars that may reach into the visible part of the key axis; empty without axes or a data
   plottable.
 
-  Since error bars with type \ref etKeyError may extend to arbitrarily positive and negative key
-  coordinates relative to their data point key, this method checks all outer error bars whether
-  they truly don't reach into the visible portion of the axis rect, by calling \ref
-  errorBarVisible. On the other hand error bars with type \ref etValueError that are associated
-  with data plottables whose sort key is the main key (see \ref qcp::RowOfNumbers) can be handled
-  very efficiently by finding the visible range of error bars through binary search (\ref
-  QCPPlottableInterface1D::findBegin and \ref QCPPlottableInterface1D::findEnd).
-
   If the plottable's sort key is not the main key, no contiguous range can be found, and this method
   returns all bars.
 */
 QCPDataRange QCPErrorBars::visibleBars() const
 {
+    return keyAxisRaw() && valueAxisRaw() ? barsReaching(keyAxisRaw()->range()) : QCPDataRange();
+}
+
+QCPDataRange QCPErrorBars::barsReaching(const QCPRange& keys) const
+{
     const qsizetype count = barCount();
-    if (count == 0 || !keyAxisRaw() || !valueAxisRaw())
+    if (count == 0)
         return {};
     const QCPPlottableInterface1D* data = mDataPlottable->doInterface1D();
     if (!data->sortKeyIsMainKey())
         return { 0, count };
 
-    qsizetype begin = qMin(data->findBegin(keyAxisRaw()->range().lower), count);
-    qsizetype end = qMin(data->findEnd(keyAxisRaw()->range().upper), count);
-    for (qsizetype i = qMin(begin, count - 1); i >= 0; --i)
-        if (errorBarVisible(i))
+    // The bars follow each other along the key axis. So the first one that cannot reach the keys ends the
+    // walk, whatever its own error is. A bar without a place says nothing about the next ones.
+    const double reach = mErrorType == etKeyError ? longestError() : 0.0;
+    const auto canReachFromBelow = [&](qsizetype index)
+    {
+        const std::optional<QCPRange> bar = keysOf(index);
+        return !bar || bar->lower + 2 * reach > keys.lower;
+    };
+    const auto canReachFromAbove = [&](qsizetype index)
+    {
+        const std::optional<QCPRange> bar = keysOf(index);
+        return !bar || bar->upper - 2 * reach < keys.upper;
+    };
+    qsizetype begin = qMin(data->findBegin(keys.lower), count);
+    qsizetype end = qMin(data->findEnd(keys.upper), count);
+    for (qsizetype i = qMin(begin, count - 1); i >= 0 && canReachFromBelow(i); --i)
+        if (reachesInto(i, keys))
             begin = i;
-    for (qsizetype i = end; i < count; ++i)
-        if (errorBarVisible(i))
+    for (qsizetype i = end; i < count && canReachFromAbove(i); ++i)
+        if (reachesInto(i, keys))
             end = i + 1;
     return { begin, end };
+}
+
+double QCPErrorBars::longestError() const
+{
+    if (!mLongestError || mLongestError->revision != mRows.revision())
+    {
+        double longest = 0;
+        for (qsizetype i = 0; i < mRows.size(); ++i)
+        {
+            const auto [minus, plus] = at(i);
+            longest = std::fmax(longest, std::fmax(qAbs(minus), qAbs(plus))); // leaves NaN out
+        }
+        mLongestError = { mRows.revision(), longest };
+    }
+    return mLongestError->length;
 }
 
 /*! \internal
@@ -940,12 +965,12 @@ double QCPErrorBars::pointDistance(const QPointF& pixelPoint, qsizetype& closest
         return -1.0;
     }
 
-    const QCPDataRange visible = visibleBars();
+    const QCPDataRange near = barsReaching(keysAround(pixelPoint));
 
     // The whiskers count: they are drawn, so a click on one must select the bar.
     double minDistSqr = (std::numeric_limits<double>::max)();
     QVector<QLineF> backbones, whiskers;
-    for (qsizetype i = visible.begin(); i < visible.end(); ++i)
+    for (qsizetype i = near.begin(); i < near.end(); ++i)
     {
         backbones.clear();
         whiskers.clear();
@@ -995,39 +1020,35 @@ void QCPErrorBars::getDataSegments(QList<QCPDataRange>& selectedSegments,
     }
 }
 
-/*! \internal
-
-  Returns whether the error bar at the specified \a index is visible within the current key axis
-  range.
-
-  This method assumes for performance reasons without checking that the key axis, the value axis,
-  and the data plottable (\ref setDataPlottable) are not \c nullptr and that \a index is within
-  valid bounds of this \ref QCPErrorBars instance and the bounds of the data plottable.
-*/
-bool QCPErrorBars::errorBarVisible(qsizetype index) const
+bool QCPErrorBars::reachesInto(qsizetype index, const QCPRange& keys) const
 {
-    QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
+    const std::optional<QCPRange> bar = keysOf(index);
+    return bar && bar->upper > keys.lower && bar->lower < keys.upper;
+}
+
+std::optional<QCPRange> QCPErrorBars::keysOf(qsizetype index) const
+{
+    const QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
     const double centerKeyPixel
         = keyAxisRaw()->orientation() == Qt::Horizontal ? centerPixel.x() : centerPixel.y();
     if (qIsNaN(centerKeyPixel))
-        return false;
+        return std::nullopt;
 
-    double keyMin, keyMax;
+    QCPRange keys;
     if (mErrorType == etKeyError)
     {
         const double centerKey = keyAxisRaw()->pixelToCoord(centerKeyPixel);
         const auto [errorMinus, errorPlus] = at(index);
-        keyMax = centerKey + (qIsNaN(errorPlus) ? 0 : errorPlus);
-        keyMin = centerKey - (qIsNaN(errorMinus) ? 0 : errorMinus);
+        keys.upper = centerKey + (qIsNaN(errorPlus) ? 0 : errorPlus);
+        keys.lower = centerKey - (qIsNaN(errorMinus) ? 0 : errorMinus);
     }
     else // mErrorType == etValueError
     {
-        keyMax = keyAxisRaw()->pixelToCoord(centerKeyPixel
-                                        + mWhiskerWidth * 0.5 * keyAxisRaw()->pixelOrientation());
-        keyMin = keyAxisRaw()->pixelToCoord(centerKeyPixel
-                                        - mWhiskerWidth * 0.5 * keyAxisRaw()->pixelOrientation());
+        const double halfWhisker = mWhiskerWidth * 0.5 * keyAxisRaw()->pixelOrientation();
+        keys.upper = keyAxisRaw()->pixelToCoord(centerKeyPixel + halfWhisker);
+        keys.lower = keyAxisRaw()->pixelToCoord(centerKeyPixel - halfWhisker);
     }
-    return ((keyMax > keyAxisRaw()->range().lower) && (keyMin < keyAxisRaw()->range().upper));
+    return keys;
 }
 
 /*! \internal

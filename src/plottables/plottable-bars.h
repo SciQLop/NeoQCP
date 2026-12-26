@@ -278,6 +278,8 @@ protected:
     //! Whether this bar's geometry is only expressible in pixels, and so reads the transform.
     [[nodiscard]] bool hasPixelGeometry() const;
     [[nodiscard]] QCPDataRange visibleRows(const Rows& rows) const;
+    //! The rows whose bar reaches into \a range.
+    [[nodiscard]] QCPDataRange rowsReaching(const Rows& rows, const QCPRange& range) const;
     [[nodiscard]] QRectF getBarRect(double key, double value) const;
     void getPixelWidth(double key, double& lower, double& upper) const;
     [[nodiscard]] double getStackedBaseValue(double key, bool positive) const;
