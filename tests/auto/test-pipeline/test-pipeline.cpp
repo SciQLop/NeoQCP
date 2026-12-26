@@ -5243,6 +5243,14 @@ void TestPipeline::lineCacheCoversADecadeEachSideOnLogKeys()
     const QCPRange log = qcp::algo::lineCacheKeyRange(QCPRange(1, 10), true);
     QCOMPARE(log.lower, 0.1);
     QCOMPARE(log.upper, 100.0);
+    for (const QCPRange& wide : { QCPRange(1e-250, 1), QCPRange(1, 1e200), QCPRange(1e-250, 1e200),
+                                  QCPRange(-1, -1e-250), QCPRange(-1e200, -1) })
+    {
+        const QCPRange window = qcp::algo::lineCacheKeyRange(wide, true);
+        QVERIFY(std::isfinite(window.lower) && std::isfinite(window.upper));
+        QVERIFY(window.lower * window.upper > 0);
+        QVERIFY(window.lower <= wide.lower && window.upper >= wide.upper);
+    }
     const QCPRange lin = qcp::algo::lineCacheKeyRange(QCPRange(1, 10), false);
     QCOMPARE(lin.lower, -8.0);
     QCOMPARE(lin.upper, 19.0);

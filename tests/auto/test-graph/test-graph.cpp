@@ -8638,6 +8638,20 @@ void TestGraph::aCloudKeepsItsMarkersInAPanAndNotInAZoom()
     }
 }
 
+void TestGraph::aCloudIsDrawnOnTheWidestLogAxes()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setScale(QCPScale::log());
+    const auto* graph = cloudGraph(mPlot, cloudOf(100'000));
+    for (const QCPRange& range : { QCPRange(1e-250, 1000), QCPRange(1, 1e200), QCPRange(1e-250, 1e200) })
+    {
+        mPlot->xAxis->setRange(range);
+        mPlot->yAxis->setRange(range);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(!markerPoints(graph->mCore.recordedList(), anyStyle).empty());
+    }
+}
+
 void TestGraph::eachPixelOfTheSelectedRowsHasASelectedMarker()
 {
     const std::vector<QPointF> points = cloudOf(300'000);

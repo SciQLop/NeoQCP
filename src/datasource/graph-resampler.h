@@ -174,18 +174,20 @@ enum class BinnedKeys { View, LineCache };
 
 // The keys a graph's line cache covers: one view width on each side, so a GPU-translated pan
 // does not expose uncovered edges before the lines are rebuilt. On a log axis a width is a
-// ratio, so [1, 10] covers [0.1, 100], and [-10, -1] covers [-100, -0.1].
+// ratio, so [1, 10] covers [0.1, 100], and [-10, -1] covers [-100, -0.1]. It ends where the
+// numbers end: a log axis can show more than half of them.
 inline QCPRange lineCacheKeyRange(const QCPRange& view, bool logScale)
 {
+    constexpr double least = std::numeric_limits<double>::min(), most = std::numeric_limits<double>::max();
     if (logScale && view.lower > 0)
     {
         const double ratio = view.upper / view.lower;
-        return {view.lower / ratio, view.upper * ratio};
+        return {std::max(view.lower / ratio, least), std::min(view.upper * ratio, most)};
     }
     if (logScale && view.upper < 0)
     {
         const double ratio = view.lower / view.upper;
-        return {view.lower * ratio, view.upper / ratio};
+        return {std::max(view.lower * ratio, -most), std::min(view.upper / ratio, -least)};
     }
     return {view.lower - view.size(), view.upper + view.size()};
 }
@@ -198,7 +200,9 @@ inline QCPRange lineCacheKeyRange(const QCPRange& view, const QCPScale& scale)
         return lineCacheKeyRange(view, scale.isLog());
     const double lower = scale.toScale(view.lower);
     const double span = scale.toScale(view.upper) - lower;
-    return {scale.fromScale(lower - span), scale.fromScale(scale.toScale(view.upper) + span)};
+    constexpr double most = std::numeric_limits<double>::max();
+    return {std::max(scale.fromScale(lower - span), -most),
+            std::min(scale.fromScale(scale.toScale(view.upper) + span), most)};
 }
 
 inline int l2BinCount(const ViewportParams& vp)
