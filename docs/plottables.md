@@ -466,7 +466,8 @@ Reference: <a href="api/classQCPHexbin.html">QCPHexbin</a>.
 ## Violins: QCPViolin
 
 `QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.
-Each row holds the samples' five-number summary, not the samples themselves.
+Each row keeps its finite samples; the summary and the density are computed from them once, binned
+into at least 1024 bins before the Gaussian convolution, and a row without samples draws nothing.
 
 ```{literalinclude} snippets/plottables.cpp
 :start-after: // [plottables_violins]
@@ -479,7 +480,8 @@ Each row holds the samples' five-number summary, not the samples themselves.
 
 - `rect->violin(keys, samplesPerKey, { .width = 0.8, .bandwidth = {}, .median = true, .quartiles = true })` takes one list of samples per key; a key with no finite sample gets no violin.
 - The density is sampled at 128 points between the smallest and largest finite sample of each key.
-- The bandwidth follows Scott's rule unless `setBandwidth()` fixes it.
+- The bandwidth follows Scott's rule, `sigma * n^(-1/5)` with the `n - 1` sample variance, unless `setBandwidth()` fixes it.
+- Duplicate keys keep their own rows and densities; a row from the row API without samples draws no distribution.
 - `setMedian(false)` and `setQuartiles(false)` hide the marks inside the bodies.
 - A key may be a category name, added to the category axis when unknown; clicks and rectangle selections pick the key row.
 

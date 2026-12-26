@@ -13,6 +13,10 @@ private slots:
     void cleanup();
 
     void rowsHoldTheSamplesSummary();
+    void duplicateKeysKeepTheirOwnDensities();
+    void rowWithoutSamplesDrawsNoDistribution();
+    void binnedDensityMatchesTheDirectSum();
+    void scottBandwidthUsesNMinusOneVariance();
     void recordedBodyHasDensityPoints();
     void marksFollowTheOptions();
     void bandwidthChangesTheDensity();

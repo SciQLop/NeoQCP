@@ -174,6 +174,7 @@ private slots:
     void QCPHexbin_Bin1M();
     void QCPVectorField_Record1M();
     void QCPStreamlines_Record1M();
+    void QCPViolin_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -3499,6 +3500,26 @@ void Benchmark::QCPStreamlines_Record1M()
     {
         dense = !dense;
         field->setDensity(dense ? 1.5 : 1.6);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPViolin_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> samples(std::size_t(n));
+    for (int i = 0; i < n; ++i)
+        samples[std::size_t(i)] = std::sin(0.001 * i) + 0.25 * std::cos(0.017 * i);
+    auto* violin = mPlot->add<QCPViolin>().get();
+    violin->setData(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { samples });
+    mPlot->xAxis->setRange(-1, 1);
+    mPlot->yAxis->setRange(-2, 2);
+    mPlot->replot();
+    bool alternate = false;
+    QBENCHMARK
+    {
+        alternate = !alternate;
+        violin->setBandwidth(alternate ? 0.2 : 0.21);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
 }

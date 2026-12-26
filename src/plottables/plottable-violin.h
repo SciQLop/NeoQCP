@@ -7,7 +7,6 @@
 #include "plottable1d.h"
 
 #include <QVector>
-#include <map>
 #include <optional>
 #include <vector>
 
@@ -38,9 +37,10 @@ Q_DECLARE_TYPEINFO(QCPViolinData, Q_PRIMITIVE_TYPE);
 /*!
   Violins: one Gaussian kernel density per key, drawn as a symmetric filled body of \ref width key
   units. The bandwidth follows Scott's rule unless \ref setBandwidth fixes it; the density is
-  sampled at 128 points between the smallest and largest finite sample. A row holds the samples'
-  five-number summary, not the samples. Median and quartile marks are drawn inside the body when
-  enabled.
+  sampled at 128 points between the smallest and largest finite sample. Each row keeps its finite
+  samples beside the numeric row columns; the five-number summary and the density are computed from
+  them when rows arrive or the bandwidth changes. A row with no samples draws nothing. Median and
+  quartile marks are drawn inside the body when enabled.
 */
 class QCP_LIB_DECL QCPViolin : public QCPPlottable1D<QCPViolinData>
 {
@@ -126,7 +126,7 @@ signals:
 protected:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    void rowsRemoved(double from, double to) override;
+    void rowsChanged() override;
 
 private:
     friend class TestViolin;
@@ -136,23 +136,28 @@ private:
         double maximum = 0;
         std::vector<double> offsets;
     };
+    struct RowSamples
+    {
+        double key = 0;
+        QVector<double> values;
+    };
 
-    [[nodiscard]] Density densityOf(const QCPViolinData& row) const;
-    [[nodiscard]] bool prepareRows(const std::vector<double>& keys,
+    [[nodiscard]] bool collectRows(const std::vector<double>& keys,
                                    const std::vector<std::vector<double>>& samplesPerKey,
                                    std::vector<QCPViolinData>& rows,
-                                   std::map<double, Density>& densities,
-                                   std::map<double, std::vector<double>>& samples) const;
-    void recomputeDensities();
-    static Density makeDensity(double minimum, double maximum, double bandwidth,
-                               const std::vector<double>& samples);
+                                   std::vector<RowSamples>& samples) const;
+    [[nodiscard]] static double scottBandwidth(const QVector<double>& samples);
+    [[nodiscard]] static Density makeDensity(double minimum, double maximum, double bandwidth,
+                                             const QVector<double>& samples);
+    void syncSamplesToRows();
+    void rebuildDensities();
 
     double mWidth = 0.8;
     bool mMedian = true;
     bool mQuartiles = true;
     std::optional<double> mBandwidth;
-    std::map<double, Density> mDensities;
-    std::map<double, std::vector<double>> mSamples;
+    std::vector<Density> mDensities;
+    std::vector<RowSamples> mRowSamples;
 };
 
 using QCPViolinFeed = QCPRowsFeed<QCPViolin>;

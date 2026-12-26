@@ -15,8 +15,6 @@
 
 namespace
 {
-constexpr double kLimits = 1e300;
-
 double gaussian(double x, double mean, double bandwidth)
 {
     const double z = (x - mean) / bandwidth;
@@ -57,25 +55,60 @@ QCPRowsFeed<QCPViolin> QCPViolin::feed()
     return { feedChannel(), this };
 }
 
+double QCPViolin::scottBandwidth(const QVector<double>& samples)
+{
+    const qsizetype count = samples.size();
+    if (count < 2)
+        return 0.0;
+    double mean = 0.0;
+    for (double value : samples)
+        mean += value;
+    mean /= double(count);
+    double squared = 0.0;
+    for (double value : samples)
+        squared += (value - mean) * (value - mean);
+    const double variance = squared / double(count - 1);
+    if (!(variance > 0.0))
+        return 0.0;
+    return std::sqrt(variance) * std::pow(double(count), -0.2);
+}
+
 QCPViolin::Density QCPViolin::makeDensity(double minimum, double maximum, double bandwidth,
-                                          const std::vector<double>& samples)
+                                          const QVector<double>& samples)
 {
     Density density;
     density.minimum = minimum;
     density.maximum = maximum;
-    density.offsets.resize(kDensityPoints);
-    if (samples.empty())
+    if (samples.isEmpty())
         return density;
     if (!(bandwidth > 0.0) || !std::isfinite(bandwidth))
         bandwidth = 1.0;
-    double peak = 0.0;
+    density.offsets.resize(kDensityPoints);
     const double span = maximum - minimum;
+    if (!(span > 0.0))
+    {
+        density.offsets.assign(kDensityPoints, 1.0);
+        return density;
+    }
+    const qint64 bins = std::min<qint64>(
+        65536, std::max<qint64>(1024, qint64(std::ceil(8.0 * span / bandwidth))));
+    const double binWidth = span / double(bins);
+    std::vector<double> counts(std::size_t(bins), 0.0);
+    for (double sample : samples)
+    {
+        const double position = (sample - minimum) / span * double(bins);
+        const qint64 index = std::clamp<qint64>(qint64(std::floor(position)), 0, bins - 1);
+        counts[std::size_t(index)] += 1.0;
+    }
+    double peak = 0.0;
     for (int i = 0; i < kDensityPoints; ++i)
     {
         const double value = minimum + span * i / double(kDensityPoints - 1);
         double sum = 0.0;
-        for (double sample : samples)
-            sum += gaussian(value, sample, bandwidth);
+        for (std::size_t bin = 0; bin < counts.size(); ++bin)
+            if (counts[bin] > 0.0)
+                sum += counts[bin] * gaussian(value, minimum + (double(bin) + 0.5) * binWidth,
+                                              bandwidth);
         density.offsets[std::size_t(i)] = sum;
         peak = std::max(peak, sum);
     }
@@ -85,10 +118,10 @@ QCPViolin::Density QCPViolin::makeDensity(double minimum, double maximum, double
     return density;
 }
 
-bool QCPViolin::prepareRows(const std::vector<double>& keys,
+bool QCPViolin::collectRows(const std::vector<double>& keys,
                             const std::vector<std::vector<double>>& samplesPerKey,
-                            std::vector<QCPViolinData>& rows, std::map<double, Density>& densities,
-                            std::map<double, std::vector<double>>& samples) const
+                            std::vector<QCPViolinData>& rows,
+                            std::vector<RowSamples>& samples) const
 {
     QCP_CHECK_OR_RETURN(keys.size() == samplesPerKey.size(),
                         "violins need one sample list per key", false);
@@ -97,7 +130,7 @@ bool QCPViolin::prepareRows(const std::vector<double>& keys,
                         "keys must be finite", false);
     for (std::size_t index = 0; index < keys.size(); ++index)
     {
-        std::vector<double> finite = qcp::stats::finiteValues(samplesPerKey[index]);
+        const std::vector<double> finite = qcp::stats::finiteValues(samplesPerKey[index]);
         if (finite.empty())
             continue;
         const std::optional<qcp::stats::BoxStats> stats = qcp::stats::boxStats(finite);
@@ -106,94 +139,81 @@ bool QCPViolin::prepareRows(const std::vector<double>& keys,
         const double key = keys[index];
         rows.push_back(QCPViolinData(key, stats->minimum, stats->lowerQuartile, stats->median,
                                      stats->upperQuartile, stats->maximum));
-        double bandwidth = 0.0;
-        if (mBandwidth)
-            bandwidth = *mBandwidth;
-        else
-        {
-            double mean = 0.0;
-            for (double value : finite)
-                mean += value;
-            mean /= double(finite.size());
-            double variance = 0.0;
-            for (double value : finite)
-                variance += (value - mean) * (value - mean);
-            variance /= double(finite.size());
-            bandwidth = 1.06 * std::sqrt(variance) * std::pow(double(finite.size()), -0.2);
-        }
-        densities[key] = makeDensity(stats->minimum, stats->maximum, bandwidth, finite);
-        samples[key] = std::move(finite);
+        samples.push_back(RowSamples { key, QVector<double>(finite.begin(), finite.end()) });
     }
     return true;
 }
 
-QCPViolin::Density QCPViolin::densityOf(const QCPViolinData& row) const
+void QCPViolin::syncSamplesToRows()
 {
-    if (const auto it = mDensities.find(row.key); it != mDensities.end())
-        return it->second;
-    Density density;
-    density.minimum = row.minimum;
-    density.maximum = row.maximum;
-    density.offsets.resize(kDensityPoints);
-    double sigma = (row.upperQuartile - row.lowerQuartile) / 1.349;
-    if (!(sigma > 0.0))
-        sigma = (row.maximum - row.minimum) / 4.0;
-    if (!(sigma > 0.0))
-        sigma = 1.0;
-    const double span = row.maximum - row.minimum;
-    double peak = 0.0;
-    for (int i = 0; i < kDensityPoints; ++i)
+    const Rows rows = currentRows();
+    std::vector<RowSamples> aligned;
+    aligned.reserve(std::size_t(rows.size()));
+    std::size_t source = 0;
+    for (auto it = rows.begin(); it != rows.end(); ++it)
     {
-        const double value = row.minimum + span * i / double(kDensityPoints - 1);
-        const double sum = gaussian(value, row.median, sigma);
-        density.offsets[std::size_t(i)] = sum;
-        peak = std::max(peak, sum);
+        const double key = it->key;
+        while (source < mRowSamples.size() && mRowSamples[source].key < key)
+            ++source;
+        if (source < mRowSamples.size() && mRowSamples[source].key == key)
+        {
+            aligned.push_back(std::move(mRowSamples[source]));
+            ++source;
+        }
+        else
+            aligned.push_back(RowSamples { key, { } });
     }
-    if (peak > 0.0)
-        for (double& offset : density.offsets)
-            offset /= peak;
-    return density;
+    mRowSamples = std::move(aligned);
 }
 
-void QCPViolin::recomputeDensities()
+void QCPViolin::rebuildDensities()
 {
+    syncSamplesToRows();
     mDensities.clear();
     const Rows rows = currentRows();
-    for (const QCPViolinData& row : rows)
+    mDensities.reserve(std::size_t(rows.size()));
+    std::size_t index = 0;
+    for (auto it = rows.begin(); it != rows.end(); ++it, ++index)
     {
-        const auto it = mSamples.find(row.key);
-        if (it == mSamples.end())
-            continue;
-        double bandwidth = 0.0;
-        if (mBandwidth)
-            bandwidth = *mBandwidth;
-        else
+        const QCPViolinData& row = *it;
+        const QVector<double>& samples = mRowSamples[index].values;
+        Density density;
+        if (!samples.isEmpty() && std::isfinite(row.minimum) && std::isfinite(row.maximum))
         {
-            double mean = 0.0;
-            for (double value : it->second)
-                mean += value;
-            mean /= double(it->second.size());
-            double variance = 0.0;
-            for (double value : it->second)
-                variance += (value - mean) * (value - mean);
-            variance /= double(it->second.size());
-            bandwidth = 1.06 * std::sqrt(variance) * std::pow(double(it->second.size()), -0.2);
+            const double bandwidth = mBandwidth ? *mBandwidth : scottBandwidth(samples);
+            density = makeDensity(row.minimum, row.maximum, bandwidth, samples);
         }
-        mDensities[row.key] = makeDensity(row.minimum, row.maximum, bandwidth, it->second);
+        mDensities.push_back(std::move(density));
     }
+}
+
+void QCPViolin::rowsChanged()
+{
+    rebuildDensities();
 }
 
 void QCPViolin::setData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey)
 {
     std::vector<QCPViolinData> rows;
-    std::map<double, Density> densities;
-    std::map<double, std::vector<double>> samples;
-    QCP_CHECK_OR_RETURN(prepareRows(keys, samplesPerKey, rows, densities, samples),
-                        "the data was refused", );
-    QCPPlottable1D<QCPViolinData>::setData(rows);
-    mDensities = std::move(densities);
-    mSamples = std::move(samples);
-    update();
+    std::vector<RowSamples> samples;
+    if (!collectRows(keys, samplesPerKey, rows, samples))
+        return;
+    std::vector<std::size_t> order(rows.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t a, std::size_t b) { return rows[a].key < rows[b].key; });
+    std::vector<QCPViolinData> sortedRows;
+    std::vector<RowSamples> sortedSamples;
+    sortedRows.reserve(rows.size());
+    sortedSamples.reserve(samples.size());
+    for (std::size_t i : order)
+    {
+        sortedRows.push_back(rows[i]);
+        sortedSamples.push_back(samples[i]);
+    }
+    mRowSamples = std::move(sortedSamples);
+    QCPPlottable1D<QCPViolinData>::setData(sortedRows, true);
 }
 
 void QCPViolin::setData(const QVector<double>& keys,
@@ -208,17 +228,51 @@ void QCPViolin::setData(const QVector<double>& keys,
 
 void QCPViolin::addData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey)
 {
-    std::vector<QCPViolinData> rows;
-    std::map<double, Density> densities;
-    std::map<double, std::vector<double>> samples;
-    QCP_CHECK_OR_RETURN(prepareRows(keys, samplesPerKey, rows, densities, samples),
-                        "the data was refused", );
-    QCPPlottable1D<QCPViolinData>::addData(rows);
-    for (auto& [key, density] : densities)
-        mDensities[key] = std::move(density);
-    for (auto& [key, values] : samples)
-        mSamples[key] = std::move(values);
-    update();
+    std::vector<QCPViolinData> addedRows;
+    std::vector<RowSamples> addedSamples;
+    if (!collectRows(keys, samplesPerKey, addedRows, addedSamples))
+        return;
+    std::vector<std::size_t> order(addedRows.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](std::size_t a, std::size_t b) { return addedRows[a].key < addedRows[b].key; });
+    std::vector<QCPViolinData> sortedAddedRows;
+    std::vector<RowSamples> sortedAddedSamples;
+    for (std::size_t i : order)
+    {
+        sortedAddedRows.push_back(addedRows[i]);
+        sortedAddedSamples.push_back(addedSamples[i]);
+    }
+    std::vector<QCPViolinData> oldRows;
+    const Rows rows = currentRows();
+    oldRows.reserve(std::size_t(rows.size()));
+    for (const QCPViolinData& row : rows)
+        oldRows.push_back(row);
+    std::vector<QCPViolinData> allRows;
+    std::vector<RowSamples> allSamples;
+    allRows.reserve(oldRows.size() + sortedAddedRows.size());
+    allSamples.reserve(mRowSamples.size() + sortedAddedSamples.size());
+    std::size_t old = 0, added = 0;
+    while (old < oldRows.size() || added < sortedAddedRows.size())
+    {
+        if (added >= sortedAddedRows.size()
+            || (old < oldRows.size() && oldRows[old].key <= sortedAddedRows[added].key))
+        {
+            allRows.push_back(oldRows[old]);
+            if (old < mRowSamples.size())
+                allSamples.push_back(mRowSamples[old]);
+            ++old;
+        }
+        else
+        {
+            allRows.push_back(sortedAddedRows[added]);
+            allSamples.push_back(sortedAddedSamples[added]);
+            ++added;
+        }
+    }
+    mRowSamples = std::move(allSamples);
+    QCPPlottable1D<QCPViolinData>::setData(allRows, true);
 }
 
 void QCPViolin::addData(const QVector<double>& keys,
@@ -233,9 +287,9 @@ void QCPViolin::addData(const QVector<double>& keys,
 
 std::vector<double> QCPViolin::densityAt(qsizetype index) const
 {
-    if (index < 0 || index >= dataCount())
+    if (index < 0 || index >= dataCount() || std::size_t(index) >= mDensities.size())
         return { };
-    return densityOf(at(index)).offsets;
+    return mDensities[std::size_t(index)].offsets;
 }
 
 void QCPViolin::setWidth(double width)
@@ -277,22 +331,8 @@ void QCPViolin::setBandwidth(std::optional<double> bandwidth)
     if (mBandwidth == bandwidth)
         return;
     mBandwidth = bandwidth;
-    recomputeDensities();
+    rebuildDensities();
     update();
-}
-
-void QCPViolin::rowsRemoved(double from, double to)
-{
-    if (from <= -kLimits && to >= kLimits)
-    {
-        mDensities.clear();
-        mSamples.clear();
-        return;
-    }
-    for (auto it = mDensities.lower_bound(from); it != mDensities.end() && it->first <= to;)
-        it = mDensities.erase(it);
-    for (auto it = mSamples.lower_bound(from); it != mSamples.end() && it->first <= to;)
-        it = mSamples.erase(it);
 }
 
 QCPDataSelection QCPViolin::selectTestRect(const QRectF& rect, bool onlySelectable) const
@@ -370,12 +410,16 @@ void QCPViolin::draw(QCPDrawContext& context) const
         const QCPViolinData row = *it;
         if (!std::isfinite(row.key) || !std::isfinite(row.minimum) || !std::isfinite(row.maximum))
             continue;
-        const Density density = densityOf(row);
+        const std::size_t rowIndex = std::size_t(it.index());
+        if (rowIndex >= mDensities.size() || mDensities[rowIndex].offsets.empty())
+            continue;
+        const Density& density = mDensities[rowIndex];
         const double half = mWidth * 0.5;
         const double span = density.maximum - density.minimum;
         std::vector<QCP::Position> points;
         points.reserve(std::size_t(2 * kDensityPoints));
         for (int i = 0; i < kDensityPoints; ++i)
+
         {
             const double value = density.minimum + span * i / double(kDensityPoints - 1);
             const double offset = density.offsets[std::size_t(i)] * half;

@@ -58,7 +58,9 @@ rect->violin(keys, samplesPerKey, { .width = 0.8, .bandwidth = {}, .median = tru
 ```
 
 `QCPViolin`: one density per key, Gaussian kernel, Scott's rule unless a bandwidth is given, 128 points between the smallest and
-largest sample. Rows hold the samples' summary, not the samples. Box plots from samples exist: `boxplot(keys, samplesPerKey)`.
+largest sample. Each row keeps its finite samples; the five-number summary and the density are computed from them when rows
+arrive or the bandwidth changes, so duplicate keys keep their own densities and a row without samples draws no distribution.
+Samples are binned before the Gaussian convolution. Box plots from samples exist: `boxplot(keys, samplesPerKey)`.
 
 ### Bubbles (n4)
 

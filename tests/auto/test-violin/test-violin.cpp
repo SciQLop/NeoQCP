@@ -21,6 +21,33 @@ QCPHandle<QCPViolin> violinSample(QCPAxisRect* rect)
                         { .width = 0.8, .median = true, .quartiles = true,
                           .name = QStringLiteral("spread") });
 }
+
+std::vector<double> directDensity(const std::vector<double>& samples, double bandwidth)
+{
+    double minimum = samples.front(), maximum = samples.front();
+    for (double sample : samples)
+    {
+        minimum = std::min(minimum, sample);
+        maximum = std::max(maximum, sample);
+    }
+    std::vector<double> values(QCPViolin::kDensityPoints);
+    double peak = 0.0;
+    for (int i = 0; i < QCPViolin::kDensityPoints; ++i)
+    {
+        const double x = minimum + (maximum - minimum) * i / double(QCPViolin::kDensityPoints - 1);
+        double sum = 0.0;
+        for (double sample : samples)
+        {
+            const double z = (x - sample) / bandwidth;
+            sum += std::exp(-0.5 * z * z);
+        }
+        values[std::size_t(i)] = sum;
+        peak = std::max(peak, sum);
+    }
+    for (double& value : values)
+        value /= peak;
+    return values;
+}
 } // namespace
 
 void TestViolin::init()
@@ -50,6 +77,88 @@ void TestViolin::rowsHoldTheSamplesSummary()
     QCOMPARE(first.median, 3.0);
     QCOMPARE(first.maximum, 5.0);
     QCOMPARE(mViolin->at(1).median, 12.0);
+}
+
+void TestViolin::duplicateKeysKeepTheirOwnDensities()
+{
+    mViolin = mPlot->axisRect()
+                  ->violin(std::vector<double> { 0.0, 0.0 },
+                           std::vector<std::vector<double>> { { 1.0, 2.0, 3.0 },
+                                                              { 10.0, 12.0, 14.0 } })
+                  .get();
+    QVERIFY(mViolin);
+    QCOMPARE(mViolin->dataCount(), 2);
+    const std::vector<double> first = mViolin->densityAt(0);
+    const std::vector<double> second = mViolin->densityAt(1);
+    QVERIFY(first != second);
+    mViolin->addData(std::vector<double> { 0.0 },
+                     std::vector<std::vector<double>> { { 100.0, 102.0, 104.0 } });
+    QCOMPARE(mViolin->dataCount(), 3);
+    QVERIFY(mViolin->densityAt(0) != mViolin->densityAt(1));
+    QVERIFY(mViolin->densityAt(0) != mViolin->densityAt(2));
+    QVERIFY(mViolin->densityAt(1) != mViolin->densityAt(2));
+    mViolin->setData(std::vector<double> { 1.0, 1.0 },
+                     std::vector<std::vector<double>> { { 1.0, 2.0 }, { 9.0, 10.0 } });
+    QCOMPARE(mViolin->dataCount(), 2);
+    QVERIFY(mViolin->densityAt(0) != mViolin->densityAt(1));
+}
+
+void TestViolin::rowWithoutSamplesDrawsNoDistribution()
+{
+    mViolin = mPlot->axisRect()->add<QCPViolin>().get();
+    QVERIFY(mViolin);
+    const QVector<QCPViolinData> rows { QCPViolinData(0.0, 1.0, 2.0, 3.0, 4.0, 5.0) };
+    mViolin->setData(rows);
+    QCOMPARE(mViolin->dataCount(), 1);
+    QVERIFY(mViolin->densityAt(0).empty());
+    mPlot->replot();
+    int shapes = 0;
+    for (const qcp::QCPDrawCommand& command : mViolin->mCore.recordedList().commands)
+        shapes += std::holds_alternative<qcp::PolygonCmd>(command)
+            || std::holds_alternative<qcp::LineCmd>(command);
+    QCOMPARE(shapes, 0);
+}
+
+void TestViolin::binnedDensityMatchesTheDirectSum()
+{
+    std::vector<double> samples;
+    samples.reserve(400);
+    for (int i = 0; i < 400; ++i)
+        samples.push_back(std::sin(double(i) * 0.37) + 0.2 * std::cos(double(i) * 1.13));
+    mViolin = mPlot->axisRect()
+                  ->violin(std::vector<double> { 0.0 },
+                           std::vector<std::vector<double>> { samples })
+                  .get();
+    QVERIFY(mViolin);
+    double mean = 0.0;
+    for (double sample : samples)
+        mean += sample;
+    mean /= double(samples.size());
+    double squared = 0.0;
+    for (double sample : samples)
+        squared += (sample - mean) * (sample - mean);
+    const double bandwidth = std::sqrt(squared / double(samples.size() - 1))
+        * std::pow(double(samples.size()), -0.2);
+    const std::vector<double> expected = directDensity(samples, bandwidth);
+    const std::vector<double> actual = mViolin->densityAt(0);
+    QCOMPARE(actual.size(), expected.size());
+    for (std::size_t i = 0; i < actual.size(); ++i)
+        QVERIFY(std::abs(actual[i] - expected[i]) < 0.01);
+}
+
+void TestViolin::scottBandwidthUsesNMinusOneVariance()
+{
+    const std::vector<double> samples { 1.0, 2.0, 3.0, 4.0, 5.0 };
+    mViolin = mPlot->axisRect()
+                  ->violin(std::vector<double> { 0.0 },
+                           std::vector<std::vector<double>> { samples })
+                  .get();
+    QVERIFY(mViolin);
+    const double bandwidth = std::sqrt(2.5) * std::pow(5.0, -0.2);
+    const std::vector<double> expected = directDensity(samples, bandwidth);
+    const std::vector<double> actual = mViolin->densityAt(0);
+    for (std::size_t i = 0; i < actual.size(); ++i)
+        QVERIFY(std::abs(actual[i] - expected[i]) < 0.01);
 }
 
 void TestViolin::recordedBodyHasDensityPoints()

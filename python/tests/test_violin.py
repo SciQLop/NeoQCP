@@ -1,4 +1,4 @@
-"""Violins: one Gaussian density per key, rows holding the samples' summary."""
+"""Violins: one Gaussian density per key, computed from the row's samples."""
 
 import numpy as np
 import pytest
@@ -61,6 +61,16 @@ def test_violin_data_calls_and_feed(rect, qapp):
         qapp.processEvents()
     assert violin.dataCount() == 1
     assert violin.at(0).median == 4.0
+
+
+def test_violin_duplicate_keys_keep_their_densities(rect):
+    violin = rect.violin([0.0, 0.0], [[1.0, 2.0, 3.0], [10.0, 12.0, 14.0]])
+    assert violin.dataCount() == 2
+    assert violin.densityAt(0) != violin.densityAt(1)
+    violin.addData([0.0], [[100.0, 102.0, 104.0]])
+    assert violin.dataCount() == 3
+    assert violin.densityAt(2) != violin.densityAt(0)
+    assert violin.densityAt(2) != violin.densityAt(1)
 
 
 def test_violin_bad_sample_count_raises(rect):

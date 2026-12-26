@@ -62,8 +62,10 @@ sqrt(area of the points' pixel box / number of points), taken from all rows so i
 a pan; rect->quiver() makes one in a call.
 
 Violins. QCPViolin draws one Gaussian kernel density per key as a mirrored body, with Scott's rule
-or a fixed bandwidth, 128 density points, and optional median and quartile marks; rows hold the
-five-number summary, and rect->violin() takes one list of samples per key.
+(n - 1 variance) or a fixed bandwidth, 128 density points, and optional median and quartile marks;
+each row keeps its own samples so duplicate keys stay separate, samples are binned before the
+Gaussian convolution, a row without samples draws no distribution, and rect->violin() takes one
+list of samples per key.
 
 Bubbles. QCPBubbles draws pixel discs whose area follows their size between a size range's ends,
 coloured by value through the rect's colour scale; rect->bubbles() and polar area bubbles() make
