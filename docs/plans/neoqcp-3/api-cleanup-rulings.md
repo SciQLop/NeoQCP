@@ -19,6 +19,8 @@ Project 4, first stage. `53032c99..` the commit that adds this file. Design:
    `docs/migrating.md` has a row for it.
 7. **Python writes `None_` for an enum value called `None`** (`QCPItemSpan.HitPart.None_`): `None` is a keyword there.
 8. **`float(length)` works in Python** through a slot the module fills at import: shiboken does not map `__float__`.
+9. **Durations are whole milliseconds in Python**, not `timedelta`: PySide converts `std::chrono::milliseconds` already, and a
+   second converter for the same type would change its own calls (`QTimer`) in the user's program.
 
 ## Reviews
 

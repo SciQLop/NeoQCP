@@ -25,6 +25,9 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
   `QCPLineOptions` the same way.
+- A plain number goes where C++ takes a value with a unit: `axis.setPadding(5)` is `axis.setPadding(QCP.PixelLength(5))`, and
+  `item.setRotation(45)` is in degrees. Reading gives the value type, and `float(axis.padding())` the number.
+  A delay is a whole number of milliseconds, both ways: `graph.setBusyShowDelay(300)`.
 - Colours and pens go where C++ takes a `QColor` or `QBrush`: a `QColor` is accepted for a brush.
 - PySide's `from __feature__ import snake_case, true_property` is opt-in, as for any PySide6 class. With it,
   `plot.axis_rect().x_axis()` works and `Q_PROPERTY` values read and write as attributes. Without it, the C++ spelling

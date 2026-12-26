@@ -124,7 +124,6 @@ def test_parts_go_to_the_plot_only_through_paths_that_keep_them(plot):
 
 
 def test_export_options_and_millisecond_durations(plot):
-    from datetime import timedelta
     options = QCPExportOptions(size=QSize(240, 160), scale=2.0, quality=80, resolution=300,
                               resolutionUnit=QCP.ResolutionUnit.ruDotsPerInch,
                               exportPen=QCP.ExportPen.epNoCosmetic, pdfCreator="app", pdfTitle="title")
@@ -136,8 +135,6 @@ def test_export_options_and_millisecond_durations(plot):
     assert options.exportPen == QCP.ExportPen.epNoCosmetic
     assert options.pdfCreator == "app"
     assert options.pdfTitle == "title"
-    assert plot.dataSwapDebounce() == timedelta(milliseconds=200)
+    assert plot.dataSwapDebounce() == 200
     plot.setDataSwapDebounce(7)
-    assert plot.dataSwapDebounce() == timedelta(milliseconds=7)
-    plot.setDataSwapDebounce(timedelta(milliseconds=9))
-    assert plot.dataSwapDebounce() == timedelta(milliseconds=9)
+    assert plot.dataSwapDebounce() == 7

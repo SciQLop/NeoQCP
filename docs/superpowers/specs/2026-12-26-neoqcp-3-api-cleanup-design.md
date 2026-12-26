@@ -23,8 +23,8 @@ Enums of one class share a prefix with another class' enums.
 5. **The typed call replaces the bare one**, in the class and in its `*Ops`. No twin, no forwarder.
 6. **Python takes a plain number where the type has one number in it.** `axis.setPadding(5)` and
    `axis.setPadding(QCP.PixelLength(5))` do the same. The function name and the docs give the unit. Reading gives the
-   value type, and `float(length)` works. Durations: a number of milliseconds or a `datetime.timedelta`; reading gives
-   a `timedelta`.
+   value type, and `float(length)` works. Durations are whole numbers of milliseconds, both ways, as
+   in PySide (`QTimer.setInterval()`).
 7. No behaviour change in a typing step. No picture moves.
 
 ## What changes against the November plan

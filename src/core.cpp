@@ -4161,7 +4161,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
     if (!alive)
         return false;
     int newWidth, newHeight;
-    if (options.size.width() == 0 || options.size.height() == 0)
+    if (options.size.isEmpty())
     {
         newWidth = this->width();
         newHeight = this->height();
@@ -6120,7 +6120,7 @@ QPixmap QCustomPlot::toPixmap(const QCPExportOptions& options)
     // Temporarily mutates mViewport for export. Safe because single-threaded and mReplotting
     // prevents recursive replot. Viewport is restored before returning.
     int newWidth, newHeight;
-    if (options.size.width() == 0 || options.size.height() == 0)
+    if (options.size.isEmpty())
     {
         newWidth = this->width();
         newHeight = this->height();

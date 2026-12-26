@@ -993,16 +993,6 @@
         </add-function>
     </value-type>
 
-    <!-- std::chrono::milliseconds: Python passes milliseconds as a number or a datetime.timedelta and reads a timedelta. -->
-    <primitive-type name="std::chrono::milliseconds" target-lang-api-name="PyObject">
-        <conversion-rule>
-            <native-to-target>return millisecondsToPython(%in);</native-to-target>
-            <target-to-native>
-                <add-conversion type="PyObject" check="isPythonMilliseconds(%in)">%out = millisecondsFromPython(%in);</add-conversion>
-            </target-to-native>
-        </conversion-rule>
-    </primitive-type>
-
     <!-- QCPExportOptions: the arguments of toPixmap() and save*(). Its fields are the export settings, and its
          constructor takes them as keywords with the C++ defaults. -->
     <value-type name="QCPExportOptions" default-constructor="QCPExportOptions()">
