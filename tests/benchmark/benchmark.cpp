@@ -54,6 +54,8 @@ private slots:
     void QCPItems_Replot10k();
     void QCPItems_Add10k();
     void QCPItems_Clear10k();
+    void QCPGraphs_Clear1000();
+    void QCPGraph_AppendAndFit10M();
     void QCPItems_DeleteEach10k();
     void QCPItems_RemoveEach10k();
     void QObject_DeleteEachChild10k();
@@ -658,6 +660,39 @@ void Benchmark::QCPItems_Add10k()
     QBENCHMARK_ONCE
     {
         addLineItems(mPlot, 10000, 100);
+    }
+}
+
+void Benchmark::QCPGraphs_Clear1000()
+{
+    const QVector<double> xy { 0, 1, 2 };
+    for (int i = 0; i < 1000; ++i)
+        mPlot->add<QCPGraph>(xy, xy);
+    QBENCHMARK_ONCE
+    {
+        mPlot->clearPlottables();
+    }
+}
+
+// The value axis fits all the rows after each append, the view shows the last ones.
+void Benchmark::QCPGraph_AppendAndFit10M()
+{
+    constexpr int rows = 10'000'000, batch = 100;
+    auto* graph = mPlot->add<QCPGraph>().get();
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    graph->setData(std::move(keys), std::vector<double>(rows, 0.5), true);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 60'000);
+    mPlot->axisRect()->xAxis()->setRange(rows - 1000, rows);
+    QVector<double> batchKeys(batch);
+    const QVector<double> batchValues(batch, 0.5);
+    double next = rows;
+    QBENCHMARK
+    {
+        std::iota(batchKeys.begin(), batchKeys.end(), next);
+        next += batch;
+        graph->addData(batchKeys, batchValues, true);
+        mPlot->replot();
     }
 }
 

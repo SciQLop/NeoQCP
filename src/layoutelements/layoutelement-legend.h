@@ -428,6 +428,46 @@ public:
     {
         return this->apply([&](T& p) { p.setIconTextPadding(padding); });
     }
+    Ret setIconBorderPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setIconBorderPen(pen); });
+    }
+    Ret setSelectableParts(const QCPLegend::SelectableParts& selectableParts)
+    {
+        return this->apply([&](T& o) { o.setSelectableParts(selectableParts); });
+    }
+    Ret setSelectedParts(const QCPLegend::SelectableParts& selectedParts)
+    {
+        return this->apply([&](T& o) { o.setSelectedParts(selectedParts); });
+    }
+    Ret setSelectedBorderPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedBorderPen(pen); });
+    }
+    Ret setSelectedIconBorderPen(const QPen& pen)
+    {
+        return this->apply([&](T& o) { o.setSelectedIconBorderPen(pen); });
+    }
+    Ret setSelectedBrush(const QBrush& brush)
+    {
+        return this->apply([&](T& o) { o.setSelectedBrush(brush); });
+    }
+    Ret setSelectedFont(const QFont& font)
+    {
+        return this->apply([&](T& o) { o.setSelectedFont(font); });
+    }
+    Ret setSelectedTextColor(const QColor& color)
+    {
+        return this->apply([&](T& o) { o.setSelectedTextColor(color); });
+    }
+    Ret setTitle(const QString& title)
+    {
+        return this->apply([&](T& o) { o.setTitle(title); });
+    }
+    Ret setTitle(const QString& title, const QCPTextStyle& style)
+    {
+        return this->apply([&](T& o) { o.setTitle(title, style); });
+    }
 };
 
 #endif // QCP_LAYOUTELEMENT_LEGEND_H

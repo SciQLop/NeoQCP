@@ -45,6 +45,9 @@ private slots:
   void aTitleAfterAnApplicationFontChangeStaysScaled();
   void aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce();
   void aTitleTravelsWithATakenLegend();
+  void aHiddenLegendIsNotLaidOut();
+  void aRearrangedRowStaysSelectedWithoutASignal();
+  void theRowsMoveUpWhenOneLeaves();
   
 private:
   QCustomPlot *mPlot;

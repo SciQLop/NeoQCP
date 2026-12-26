@@ -1797,7 +1797,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
 
 //! The next top left cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
 //! \a columnSpan columns, with every cell of the rectangle free.
-QPoint QCPLayoutGrid::nextFreeCell(int rowSpan, int columnSpan)
+//! The search starts at \a from: no cell before it may be free.
+QPoint QCPLayoutGrid::nextFreeCell(int rowSpan, int columnSpan, QPoint from)
 {
     const auto free = [this, rowSpan, columnSpan](int row, int column)
     {
@@ -1807,35 +1808,63 @@ QPoint QCPLayoutGrid::nextFreeCell(int rowSpan, int columnSpan)
                     return false;
         return true;
     };
-    int rowIndex = 0;
-    int colIndex = 0;
+    int rowIndex = from.x();
+    int colIndex = from.y();
     if (mFillOrder == foColumnsFirst)
     {
         const int wrapWidth = mWrap > 0 ? qMax(mWrap, columnSpan) : 0;
-        while (!free(rowIndex, colIndex))
+        const auto isPastTheWrap = [&] { return wrapWidth > 0 && colIndex + columnSpan > wrapWidth; };
+        while (isPastTheWrap() || !free(rowIndex, colIndex))
         {
-            ++colIndex;
-            if (wrapWidth > 0 && colIndex + columnSpan > wrapWidth)
-            {
-                colIndex = 0;
-                ++rowIndex;
-            }
+            const bool wraps = isPastTheWrap();
+            colIndex = wraps ? 0 : colIndex + 1;
+            rowIndex += wraps ? 1 : 0;
         }
     }
     else
     {
         const int wrapHeight = mWrap > 0 ? qMax(mWrap, rowSpan) : 0;
-        while (!free(rowIndex, colIndex))
+        const auto isPastTheWrap = [&] { return wrapHeight > 0 && rowIndex + rowSpan > wrapHeight; };
+        while (isPastTheWrap() || !free(rowIndex, colIndex))
         {
-            ++rowIndex;
-            if (wrapHeight > 0 && rowIndex + rowSpan > wrapHeight)
-            {
-                rowIndex = 0;
-                ++colIndex;
-            }
+            const bool wraps = isPastTheWrap();
+            rowIndex = wraps ? 0 : rowIndex + 1;
+            colIndex += wraps ? 1 : 0;
         }
     }
     return QPoint(rowIndex, colIndex);
+}
+
+//! Lays the present \a elements out again, in this order, with the fill order and the wrap. They stay
+//! in the layout: only their cells change.
+void QCPLayoutGrid::fillCells(const QList<QCPLayoutElement*>& elements)
+{
+    const QHash<QCPLayoutElement*, QCPGridCell> spans = std::exchange(mSpans, {});
+    mElements.clear();
+    mColumnStretchFactors.clear();
+    mRowStretchFactors.clear();
+    mColumnWidths.clear();
+    mRowHeights.clear();
+    QPoint firstFree;
+    for (QCPLayoutElement* const element : elements)
+    {
+        firstFree = nextFreeCell(1, 1, firstFree);
+        QCPGridCell cell = spans.value(element);
+        const QPoint origin = nextFreeCell(cell.rowSpan, cell.columnSpan, firstFree);
+        cell.row = origin.x();
+        cell.column = origin.y();
+        occupy(cell, element);
+    }
+}
+
+//! Puts \a element in \a cell and grows the grid to hold it.
+void QCPLayoutGrid::occupy(const QCPGridCell& cell, QCPLayoutElement* element)
+{
+    expandTo(cell.row + cell.rowSpan, cell.column + cell.columnSpan);
+    for (int row = cell.row; row < cell.row + cell.rowSpan; ++row)
+        for (int column = cell.column; column < cell.column + cell.columnSpan; ++column)
+            mElements[row][column] = element;
+    mSpans.insert(element, cell);
 }
 
 bool QCPLayoutGrid::overlapsOther(const QCPGridCell& cell,
@@ -1852,8 +1881,7 @@ bool QCPLayoutGrid::overlapsOther(const QCPGridCell& cell,
     return false;
 }
 
-//! Puts \a element in \a cell without asking whether it may move: the move forms have asked, and
-//! the rearranging grid re-places elements it has just released. The handle is built before the
+//! Puts \a element in \a cell without asking whether it may move: the move forms have asked. The handle is built before the
 //! scope closes: a slot the growth runs may delete the element, and the caller must not read it raw.
 QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(QCPGridCell cell,
                                                         QCPLayoutElement* element)
@@ -1861,11 +1889,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(QCPGridCell cell,
     // Growing the grid signals its stretch factors: the slots run once the element is in.
     const QCPEmissionScope scope;
     leavePreviousLayout(element);
-    expandTo(cell.row + cell.rowSpan, cell.column + cell.columnSpan);
-    for (int row = cell.row; row < cell.row + cell.rowSpan; ++row)
-        for (int column = cell.column; column < cell.column + cell.columnSpan; ++column)
-            mElements[row][column] = element;
-    mSpans.insert(element, cell);
+    occupy(cell, element);
     adoptElement(element);
     return QCPHandle<QCPLayoutElement>(element);
 }
@@ -2134,37 +2158,14 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     const QList<std::optional<QCP::PixelLength>> columnWidths = mColumnWidths;
     const QList<std::optional<QCP::PixelLength>> rowHeights = mRowHeights;
     mRearranging = rearrange;
-    // if rearranging, take all elements via linear index of old fill order:
-    const int elCount = elementCount();
-    QVector<QPair<QPointer<QCPLayoutElement>, QCPGridCell>> tempElements;
+    QList<QCPLayoutElement*> elements;
     if (rearrange)
-    {
-        tempElements.reserve(elCount);
-        for (int i = 0; i < elCount; ++i)
-        {
-            QCPLayoutElement* const element = elementAtRaw(i);
-            if (!element)
-                continue;
-            const QCPGridCell cell = cellOf(element);
-            if (release(element))
-                tempElements.append({ element, cell });
-        }
-        simplify();
-    }
-    // change fill order as requested:
+        elements = elementsRaw(false); // in the old order, empty cells too
+    elements.removeAll(nullptr);
     mFillOrder = order;
-    // if rearranging, re-insert via linear index according to new fill order:
     if (rearrange)
     {
-        for (const auto& [tempElement, cell] : std::as_const(tempElements))
-            if (tempElement)
-            {
-                const QPoint origin = nextFreeCell(cell.rowSpan, cell.columnSpan);
-                QCPGridCell target = cell;
-                target.row = origin.x();
-                target.column = origin.y();
-                placeElement(target, tempElement.data());
-            }
+        fillCells(elements);
         for (int i = 0; i < columnCount() && i < columnWidths.size(); ++i)
             mColumnWidths[i] = columnWidths.at(i);
         for (int i = 0; i < rowCount() && i < rowHeights.size(); ++i)
@@ -2197,19 +2198,15 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
 void QCPLayoutGrid::expandTo(int newRowCount, int newColumnCount)
 {
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
-    // add rows as necessary:
+    const int newColCount = qMax(columnCount(), newColumnCount);
+    if (newColCount > columnCount())
+        for (QList<QCPLayoutElement*>& row : mElements)
+            row.resize(newColCount, nullptr);
     while (rowCount() < newRowCount)
     {
-        mElements.append(QList<QCPLayoutElement*>());
+        mElements.append(QList<QCPLayoutElement*>(newColCount, nullptr));
         mRowStretchFactors.append(1);
         mRowHeights.append(std::nullopt);
-    }
-    // go through rows and expand columns as necessary:
-    int newColCount = qMax(columnCount(), newColumnCount);
-    for (int i = 0; i < rowCount(); ++i)
-    {
-        while (mElements.at(i).size() < newColCount)
-            mElements[i].append(nullptr);
     }
     while (mColumnStretchFactors.size() < newColCount)
         mColumnStretchFactors.append(1);
@@ -2378,6 +2375,13 @@ void QCPLayoutGrid::indexToRowCol(int index, int& row, int& column) const
             break;
         }
     }
+}
+
+/* inherits documentation from base class */
+int QCPLayoutGrid::indexOf(const QCPLayoutElement* element) const
+{
+    const auto cell = mSpans.constFind(const_cast<QCPLayoutElement*>(element)); // looked up, never read
+    return cell == mSpans.cend() ? -1 : rowColToIndex(cell->row, cell->column);
 }
 
 /* inherits documentation from base class */
@@ -3010,6 +3014,8 @@ void QCPLayoutInset::layoutChildren()
         if (!el || (elements.constData() != mElements.constData() && !mElements.contains(el)))
             continue;
         if (qcp::detail::goingAway(el) || el->layout().get() != this)
+            continue;
+        if (!el->visible()) // it takes no room, and a hidden legend of a thousand graphs takes time
             continue;
         QRect insetRect;
         QSize finalMinSize = getFinalMinimumOuterSize(el);

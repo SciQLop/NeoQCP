@@ -280,7 +280,7 @@ protected:
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }
     //! The cell \a element sits in, or -1.
-    [[nodiscard]] int indexOf(const QCPLayoutElement* element) const;
+    [[nodiscard]] virtual int indexOf(const QCPLayoutElement* element) const;
 
     // non-virtual methods:
     void sizeConstraintsChanged() const;
@@ -460,6 +460,7 @@ signals:
     void wrapChanged(int wrap);
 
 protected:
+    [[nodiscard]] int indexOf(const QCPLayoutElement* element) const override;
     [[nodiscard]] virtual QCPLayoutElement* elementAtRaw(int index) const override;
     [[nodiscard]] virtual QCPLayoutElement* detachAt(int index) override;
 
@@ -483,7 +484,9 @@ private:
     [[nodiscard]] QCPGridCell cellOf(QCPLayoutElement* element) const;
     //! The next cell the fill order and the wrap give for a rectangle of \a rowSpan rows and
     //! \a columnSpan columns, without an element in it.
-    [[nodiscard]] QPoint nextFreeCell(int rowSpan = 1, int columnSpan = 1);
+    [[nodiscard]] QPoint nextFreeCell(int rowSpan = 1, int columnSpan = 1, QPoint from = {});
+    void fillCells(const QList<QCPLayoutElement*>& elements);
+    void occupy(const QCPGridCell& cell, QCPLayoutElement* element);
     //! Whether any element other than \a exceptEl covers a cell of \a cell.
     [[nodiscard]] bool overlapsOther(const QCPGridCell& cell,
                                      const QCPLayoutElement* exceptEl) const;

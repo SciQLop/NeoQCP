@@ -793,3 +793,73 @@ void TestQCPLegend::aTitleTravelsWithATakenLegend()
   QCOMPARE(title->parentPlot().get(), &other);
   QCOMPARE(title->layer().get(), other.layer(QStringLiteral("legend")).get());
 }
+
+namespace
+{
+class CountingRow : public QCPLegendItem
+{
+public:
+  CountingRow(QCPLegend* legend, int& asked) : QCPLegendItem(legend), mAsked(asked) { }
+
+protected:
+  void draw(QCPPainter*) override { }
+  QSize minimumOuterSizeHint() const override
+  {
+    ++mAsked;
+    return { 40, 12 };
+  }
+
+private:
+  int& mAsked;
+};
+}
+
+void TestQCPLegend::aHiddenLegendIsNotLaidOut()
+{
+  int asked = 0;
+  mPlot->legend->addItem(std::make_unique<CountingRow>(mPlot->legend.get(), asked));
+  mPlot->legend->setVisible(false);
+  mPlot->replot();
+  QCOMPARE(asked, 0);
+  mPlot->legend->setVisible(true);
+  mPlot->replot();
+  QVERIFY(asked > 0);
+  QCOMPARE(mPlot->legend->item(0)->outerRect().size(), QSize(40, 12));
+}
+
+void TestQCPLegend::aRearrangedRowStaysSelectedWithoutASignal()
+{
+  for (int i = 0; i < 3; ++i)
+    mPlot->addGraph();
+  const auto row = mPlot->legend->item(1);
+  row->setSelected(true);
+  QSignalSpy selections(mPlot->legend.get(), &QCPLegend::selectionChanged);
+  QSignalSpy layers(row.get(), &QCPLayerable::layerChanged);
+  mPlot->removePlottable(0);
+  QCOMPARE(mPlot->legend->item(0), row);
+  mPlot->legend->setFillOrder(QCPLayoutGrid::foColumnsFirst, true);
+  QVERIFY(row->selected());
+  QCOMPARE(row->layout().get(), static_cast<QCPLayout*>(mPlot->legend.get()));
+  QCOMPARE(selections.count(), 0);
+  QCOMPARE(layers.count(), 0);
+}
+
+void TestQCPLegend::theRowsMoveUpWhenOneLeaves()
+{
+  for (int i = 0; i < 5; ++i)
+    mPlot->addGraph()->setName(QString::number(i));
+  const auto names = [this]
+  {
+    QStringList result;
+    for (int row = 0; row < mPlot->legend->rowCount(); ++row)
+      result << mPlot->legend->item(row).as<QCPPlottableLegendItem>()->plottable()->name();
+    return result;
+  };
+  mPlot->removePlottable(2);
+  QCOMPARE(names(), QStringList({ "0", "1", "3", "4" }));
+  mPlot->legend->setWrap(2);
+  mPlot->removePlottable(0);
+  QCOMPARE(mPlot->legend->rowCount(), 2);
+  QCOMPARE(mPlot->legend->columnCount(), 2);
+  QVERIFY(!mPlot->legend->hasElement(1, 1));
+}

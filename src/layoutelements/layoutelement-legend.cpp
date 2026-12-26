@@ -1405,6 +1405,8 @@ void QCPLegend::styleTitle()
 
 void QCPLegend::updateLayout(UpdatePhase phase)
 {
+    if (!visible()) // it has a row for each plottable too: laid out once it shows
+        return;
     if (mTitle && phase == upMargins)
         styleTitle();
     QCPLayoutGrid::updateLayout(phase);

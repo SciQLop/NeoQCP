@@ -1402,9 +1402,6 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   row("grid-add", false, true, "adopt");
   row("inset-add", false, true, "adopt");
 
-  // Re-wrapping and re-ordering release and re-place the selected row from inside the legend.
-  row("rewrap", false, false, "source");
-  row("fill-order", false, false, "source");
   row("legend-addItem", false, false, "plot");
 
   // A second trigger family: the slot sits on the destination's own emission, not on the release.
@@ -1434,8 +1431,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   const bool insetDoor = door.startsWith(QStringLiteral("inset"));
   const bool legendDoor = door == QStringLiteral("legend-addItem");
   const bool removalDoor = door == QStringLiteral("remove-at") || door == QStringLiteral("remove")
-      || door == QStringLiteral("take") || door == QStringLiteral("clear")
-      || door == QStringLiteral("rewrap") || door == QStringLiteral("fill-order");
+      || door == QStringLiteral("take") || door == QStringLiteral("clear");
 
   auto plotlessLegend = std::make_unique<QCPLegend>();
   QCPLegend *source = plotlessLegend.get();
@@ -1448,13 +1444,11 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   }
   QVERIFY(source);
 
-  // The row that moves, and a filler so a re-wrap has something to keep.
+  // The row that moves, and a second one, so a removal has something to keep.
   auto item = std::make_unique<QCPPlottableLegendItem>(source, graph);
   QCPLegendItem *const row = item.get();
   QVERIFY(source->addItem(std::move(item)));
-  auto fillerItem = std::make_unique<QCPPlottableLegendItem>(source, other);
-  QCPLegendItem *const filler = fillerItem.get();
-  QVERIFY(source->addItem(std::move(fillerItem)));
+  QVERIFY(source->addItem(std::make_unique<QCPPlottableLegendItem>(source, other)));
   row->setSelected(true);
   QVERIFY(source->selectedParts().testFlag(QCPLegend::spItems));
 
@@ -1601,19 +1595,6 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
     else if (door == QStringLiteral("legend-addItem"))
       handed = static_cast<QCPLegend *>(destination)
                    ->addItem(std::unique_ptr<QCPLegendItem>(row));
-    else if (door == QStringLiteral("rewrap"))
-    {
-      source->removeItem(QCPHandle<QCPLegendItem>(filler));
-      removed = !sourceGuard || !sourceGuard->hasItemWithPlottable(QCPHandle<QCPPlottable>(other));
-    }
-    else if (door == QStringLiteral("fill-order"))
-    {
-      source->setFillOrder(source->fillOrder() == QCPLayoutGrid::foRowsFirst
-                               ? QCPLayoutGrid::foColumnsFirst
-                               : QCPLayoutGrid::foRowsFirst,
-                           true);
-      removed = true;
-    }
     else if (door == QStringLiteral("remove-at"))
     {
       source->removeItem(0);
@@ -1657,7 +1638,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   if (door == QStringLiteral("grid-move-next"))
     QVERIFY2(placedWhenTheSlotRan, "the slot ran before the moved row reached its cell");
   if (door == QStringLiteral("remove-at") || door == QStringLiteral("remove")
-      || door == QStringLiteral("clear") || door == QStringLiteral("rewrap"))
+      || door == QStringLiteral("clear"))
     QVERIFY2(removed, "the removal did not take the row out of the legend it named");
   const bool handedToTheTest = bool(taken);
   if (taken)
