@@ -4306,11 +4306,16 @@ void TestGraph::aSourceLargerThanIntMaxSelectsAndHitsRows()
     QCOMPARE(stored.typeId(), int(QMetaType::LongLong));
     QCOMPARE(stored.toLongLong(), qlonglong(target));
 
-    qsizetype clicked = -1;
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
     connect(mPlot, &QCustomPlot::plottableClick, mPlot,
-            [&clicked](QCPPlottable*, qsizetype index, QMouseEvent*) { clicked = index; });
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                clicked = plottable;
+                point = at;
+            });
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
-    QCOMPARE(clicked, target);
+    QCOMPARE(clicked.get(), static_cast<QCPPlottable*>(graph));
+    QCOMPARE(point, (QCPDataPoint { target, 0 }));
 }
 
 void TestGraph::selectEventRectSelection()
@@ -5378,6 +5383,27 @@ void TestGraph::legendSkipsComponentsOutOfTheLegend()
     const int rh = gi->rowHeight();
     QCOMPARE(gi->minimumOuterSizeHint().height(),
              rh * 3 + gi->margins().top() + gi->margins().bottom());
+}
+
+void TestGraph::aClickNamesTheComponent()
+{
+    auto* mg = threeColumnGraph(mPlot);
+    mPlot->xAxis->setRange(0, 4);
+    mPlot->yAxis->setRange(-1, 5);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCPHandle<QCPPlottable> clicked;
+    QCPDataPoint point;
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot,
+            [&](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint at, QMouseEvent*) {
+                clicked = plottable;
+                point = at;
+            });
+    QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier,
+                      pixelOf(mPlot, 2.0, 3.0)); // component 2, row 1
+    QVERIFY2(clicked, "the click missed the graph");
+    QCOMPARE(clicked.get(), static_cast<QCPPlottable*>(mg));
+    QCOMPARE(point.row, qsizetype(1));
+    QCOMPARE(point.component, 2);
 }
 
 void TestGraph::legendClickMapsRowsToInLegendComponents()

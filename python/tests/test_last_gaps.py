@@ -662,28 +662,30 @@ def test_a_select_test_distance_too_big_keeps_its_overflow_error(qapp):
     assert isinstance(reports[0], OverflowError)
 
 
-def test_plottable_at_gives_the_plottable_and_its_data_index(qapp):
+def test_plottable_at_gives_the_plottable_and_its_data_point(qapp):
     plot, area, line = _line_plot()
     pixel = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(0.0))
-    hit, data_index = plot.plottableAt(pixel, False)
+    hit, point = plot.plottableAt(pixel, False)
     assert hit is line
-    assert data_index == 2
+    assert (point.row, point.component) == (2, 0)
 
 
-def test_plottable_at_on_empty_space_gives_none_and_minus_one(qapp):
+def test_plottable_at_on_empty_space_gives_none_and_minus_one_row(qapp):
     plot, area, _ = _line_plot()
     empty = QPointF(area.xAxis().coordToPixel(3.0), area.yAxis().coordToPixel(0.5))
-    assert plot.plottableAt(empty, False) == (None, -1)
+    hit, point = plot.plottableAt(empty, False)
+    assert hit is None and (point.row, point.component) == (-1, -1)
 
 
 def test_plottable_at_only_selectable_skips_an_unselectable_graph(qapp):
     plot, area, line = _line_plot()
     line.setSelectable(QCP.SelectionType.stNone)
     pixel = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(0.0))
-    assert plot.plottableAt(pixel, True) == (None, -1)
-    hit, data_index = plot.plottableAt(pixel, False)
+    hit, point = plot.plottableAt(pixel, True)
+    assert hit is None and (point.row, point.component) == (-1, -1)
+    hit, point = plot.plottableAt(pixel, False)
     assert hit is line
-    assert data_index == 2
+    assert (point.row, point.component) == (2, 0)
 
 
 def test_every_plottable_has_system_drawn_data_range_and_select_test():

@@ -322,7 +322,8 @@ with `None` and `-1` on a miss.
 
 ```python
 distance, details = line.selectTest(QPointF(x, y), False)
-plottable, data_index = plot.plottableAt(QPointF(x, y))
+plottable, point = plot.plottableAt(QPointF(x, y))
+plot.plottableClick.connect(lambda plottable, point, event: print(plottable, point.row, point.component))
 ```
 
 `plot.itemAt(pixel)` returns the item at the pixel, or `None`. A Python `selectTest` override may return a number or a

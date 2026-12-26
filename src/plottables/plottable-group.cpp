@@ -69,9 +69,9 @@ QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& nam
 {
     const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
     connect(mParentPlot, &QCustomPlot::legendDoubleClick, this,
-            [this](QCPLegend*, QCPLegendItem* item, QMouseEvent*)
+            [this](const QCPHandle<QCPLegend>&, const QCPHandle<QCPLegendItem>& item, QMouseEvent*)
             {
-                if (item && item == mLegendRow)
+                if (item && item.get() == mLegendRow)
                     qcpEmit(this, mParentPlot, &QCPPlottableGroup::doubleClicked);
             });
 }

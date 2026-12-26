@@ -500,8 +500,10 @@ Row indices, counts of points and hit details are `qsizetype`, so selections and
 |---|---|
 | `QCPDataRange` constructors, getters, setters and `adjusted()` take and return `int` | `qsizetype` |
 | `QCPDataSelection::dataPointCount()`, `dataRangeCount()`, `dataRange()`, `contains()` use `int` | `qsizetype` |
-| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `qsizetype dataIndex` |
-| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `qsizetype* dataIndex` |
+| `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `(const QCPHandle<QCPPlottable>&, QCPDataPoint point, QMouseEvent*)` |
+| `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `QCPDataPoint* point` |
+| `QCustomPlot::itemClick/itemDoubleClick(QCPItem*, event)`, `axisClick/axisDoubleClick(QCPAxis*, ...)`, `legendClick/legendDoubleClick(QCPLegend*, QCPLegendItem*, event)` | the first objects are `QCPHandle` handles; the legend item is a `QCPHandle<QCPLegendItem>`, empty on the legend frame |
+| `QCPPlottable *plottable` from a click signal, then `plottable->...` | still works through the handle, and a queued slot sees a deleted object as an empty handle |
 | Graph hit details store `dataIndex` as `int` | `qlonglong` (read with `toLongLong()` or `qcp::hitDataIndex()`) |
 
 

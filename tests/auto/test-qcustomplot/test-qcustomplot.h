@@ -19,6 +19,9 @@ private slots:
   void dateTimeTicker_extremeZoomOutNoCrash();
   void escapeCancelsTheSelectionRect();
   void plottableClickReportsTheGraphsDataIndex();
+  void plottableAtFillsTheDataPoint();
+  void aDataPointPrintsAndCompares();
+  void clickSignalsHandHandles();
   void clickSlotDeletingTheGraphIsSafe();
   void deselectSlotDeletingTheClickedGraphIsSafe();
   void rectDeselectSlotDeletingACandidateIsSafe();

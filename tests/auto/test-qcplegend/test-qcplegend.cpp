@@ -244,6 +244,28 @@ void TestQCPLegend::clickAwayDeletingTheLegendFromAnItemDeselectionIsSafe()
   QCOMPARE(mPlot->legend, nullptr);
 }
 
+void TestQCPLegend::aClickOnTheLegendFrameHasNoItem()
+{
+  QVERIFY(mPlot->addGraph());
+  mPlot->resize(400, 300);
+  mPlot->replot();
+  QCPHandle<QCPLegend> clickedLegend;
+  QCPHandle<QCPLegendItem> clickedItem;
+  bool ran = false;
+  connect(mPlot, &QCustomPlot::legendClick, mPlot,
+          [&](const QCPHandle<QCPLegend>& legend, const QCPHandle<QCPLegendItem>& item,
+              QMouseEvent*) {
+            clickedLegend = legend;
+            clickedItem = item;
+            ran = true;
+          });
+  const QPoint inFrame = mPlot->legend->outerRect().bottomRight() - QPoint(2, 2);
+  QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, inFrame);
+  QVERIFY(ran);
+  QCOMPARE(clickedLegend.get(), static_cast<QCPLegend*>(mPlot->legend.get()));
+  QVERIFY2(!clickedItem, "a frame click named a legend item");
+}
+
 // A row made for one legend and put into another as a plain element belongs to the one it sits in:
 // deleting the first must not leave it drawing through a null legend.
 void TestQCPLegend::aRowAddedAsAnElementBelongsToItsNewLegend()

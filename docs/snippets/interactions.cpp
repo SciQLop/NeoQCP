@@ -252,8 +252,14 @@ DOC_CODE(interactions_signals)
                      { qDebug() << "x now spans" << range.lower << range.upper; });
 
     QObject::connect(customPlot, &QCustomPlot::plottableClick,
-                     [](QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent*)
-                     { qDebug() << plottable->name() << "clicked at point" << dataIndex; });
+                     [](const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point, QMouseEvent*)
+                     {
+                         qDebug() << plottable->name() << "clicked at row" << point.row
+                                  << "component" << point.component;
+                     });
+    QCPDataPoint hit;
+    if (customPlot->plottableAt(QPointF(120, 80), false, &hit))
+        qDebug() << "hit row" << hit.row << "component" << hit.component;
 
     QObject::connect(customPlot, &QCustomPlot::selectionChangedByUser,
                      [customPlot]

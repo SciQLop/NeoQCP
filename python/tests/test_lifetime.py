@@ -555,8 +555,8 @@ def test_a_slot_keeps_a_wheel_event_raises_once_the_signal_is_done(qapp):
 def test_a_slot_keeps_a_click_signal_event_raises_once_the_signal_is_done(qapp):
     plot, pixel = shown_plot_with_a_line()
     kept = []
-    plot.plottableClick.connect(lambda plottable, index, event: kept.append(event))
-    plot.plottableDoubleClick.connect(lambda plottable, index, event: kept.append(event))
+    plot.plottableClick.connect(lambda plottable, point, event: kept.append(event))
+    plot.plottableDoubleClick.connect(lambda plottable, point, event: kept.append(event))
     QTest.mouseClick(plot, LEFT, NO_MODIFIER, pixel)
     QTest.mouseDClick(plot, LEFT, NO_MODIFIER, pixel)
     assert_every_kept_event_is_dead(kept, 2)

@@ -207,8 +207,8 @@ A Qt event filter sees the press first:
 `QCustomPlot` re-emits the raw mouse events, then more specific ones:
 
 - `mousePress`, `mouseMove`, `mouseRelease`, `mouseDoubleClick`, `mouseWheel`: every event, passed as is. They arrive once the plot has handled the event, before Qt goes on with it, so a slot may delete the plot, preferably with `deleteLater()`. `event->ignore()` in a slot passes a mouse event or wheel on to the parent widget only if you clear `Qt::WA_NoMousePropagation`, which the plot sets by default, as in 2.x. The click signals below arrive the same way.
-- `plottableClick(plottable, dataIndex, event)` and `plottableDoubleClick`: `dataIndex` is the data point that was hit.
-- `axisClick(axis, part, event)`, `legendClick(legend, item, event)`, `itemClick(item, event)` and their double-click versions.
+- `plottableClick(plottable, point, event)` and `plottableDoubleClick`: `plottable` is a handle and `point` is a `QCPDataPoint` with the `row` and `component` that were hit. A click that hit no row gives row -1 and component -1; a plottable with one column uses component 0.
+- `axisClick(axis, part, event)`, `legendClick(legend, item, event)`, `itemClick(item, event)` and their double-click versions: the objects arrive as handles, and `legendClick` gives an empty item on the legend frame itself.
 - `selectionChangedByUser()`: a click or a selection rect changed what is selected. It is not emitted for changes made from code.
 - `beforeReplot()`, `afterLayout()` and `afterReplot()`: around each replot.
 
@@ -275,7 +275,7 @@ NeoQCP turns on mouse tracking, so `mouseMove` arrives even with no button press
 
 `QCPDataLocator` is not a `QObject`. The lambda owns it through a shared pointer, so it lives as long as the connection.
 
-To find which plottable is under the cursor in the first place, use `customPlot->plottableAt(pos, onlySelectable, &dataIndex)`.
+To find which plottable is under the cursor in the first place, use `customPlot->plottableAt(pos, onlySelectable, &point)`, where `point` is a `QCPDataPoint`.
 
 ## The busy indicator
 

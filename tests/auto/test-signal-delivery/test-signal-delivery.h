@@ -28,6 +28,7 @@ private slots:
     void replotFromReplotSignalIsIgnored();
     void pendingSignalsDieWithThePlot();
     void slotDeletesPlotOnClick();
+    void aQueuedClickHandsAnEmptyHandleForADeletedGraph();
     void slotsRunBeforeEventReturns();
     void wheelIgnoredInSlotReachesParent();
     void nestedEventDeliversWhenItReturns();

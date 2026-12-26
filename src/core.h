@@ -233,6 +233,30 @@ struct QCPHit
     QVariant details;
 };
 
+//! The data point a click hit: the row and the component (column) it belongs to. A miss has
+//! row -1 and component -1; a plottable with one column answers component 0.
+struct QCP_LIB_DECL QCPDataPoint
+{
+    qsizetype row = -1;
+    int component = 0;
+
+    [[nodiscard]] constexpr bool operator==(const QCPDataPoint&) const = default;
+};
+Q_DECLARE_METATYPE(QCPDataPoint)
+QDebug operator<<(QDebug debug, const QCPDataPoint& point);
+
+namespace qcp
+{
+//! The data point a hit's \a details name: its row and its component, {-1, -1} when it names none.
+[[nodiscard]] inline QCPDataPoint dataPointFromDetails(const QVariant& details)
+{
+    const auto row = hitDataIndex(details);
+    if (!row || *row < 0)
+        return { -1, -1 };
+    return { *row, details.toMap().value(QStringLiteral("componentIndex"), 0).toInt() };
+}
+} // namespace qcp
+
 //! What unlisting a plottable left behind: the group it was in, and its legend row, detached but
 //! not deleted. The caller owns the row and deletes it in its own delete pass, where a slot the
 //! deletion runs can be answered (see QCustomPlot::deletePlottables).
@@ -606,9 +630,9 @@ public:
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
     [[nodiscard]] qcp::HandleFor<PlottableType>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, QCPDataPoint* point = nullptr) const;
     [[nodiscard]] qcp::HandleFor<QCPPlottable>
-    plottableAt(const QPointF& pos, bool onlySelectable = false, qsizetype* dataIndex = nullptr) const;
+    plottableAt(const QPointF& pos, bool onlySelectable = false, QCPDataPoint* point = nullptr) const;
     [[nodiscard]] bool hasPlottable(const QCPHandle<QCPPlottable>& plottable) const;
 
     // Creates a T the plot owns and returns its fluent handle (qcp::HandleFor<T>). What args mean
@@ -774,14 +798,20 @@ signals:
     void multiSelectModifierChanged(Qt::KeyboardModifier multiSelectModifier);
     void themeChanged();
 
-    void plottableClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
-    void plottableDoubleClick(QCPPlottable* plottable, qsizetype dataIndex, QMouseEvent* event);
-    void itemClick(QCPItem* item, QMouseEvent* event);
-    void itemDoubleClick(QCPItem* item, QMouseEvent* event);
-    void axisClick(QCPAxis* axis, QCPAxis::SelectablePart part, QMouseEvent* event);
-    void axisDoubleClick(QCPAxis* axis, QCPAxis::SelectablePart part, QMouseEvent* event);
-    void legendClick(QCPLegend* legend, QCPLegendItem* item, QMouseEvent* event);
-    void legendDoubleClick(QCPLegend* legend, QCPLegendItem* item, QMouseEvent* event);
+    void plottableClick(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point,
+                        QMouseEvent* event);
+    void plottableDoubleClick(const QCPHandle<QCPPlottable>& plottable, QCPDataPoint point,
+                              QMouseEvent* event);
+    void itemClick(const QCPHandle<QCPItem>& item, QMouseEvent* event);
+    void itemDoubleClick(const QCPHandle<QCPItem>& item, QMouseEvent* event);
+    void axisClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part,
+                   QMouseEvent* event);
+    void axisDoubleClick(const QCPHandle<QCPAxis>& axis, QCPAxis::SelectablePart part,
+                         QMouseEvent* event);
+    void legendClick(const QCPHandle<QCPLegend>& legend, const QCPHandle<QCPLegendItem>& item,
+                     QMouseEvent* event);
+    void legendDoubleClick(const QCPHandle<QCPLegend>& legend,
+                           const QCPHandle<QCPLegendItem>& item, QMouseEvent* event);
 
     void selectionChangedByUser();
     void beforeReplot();
@@ -1059,10 +1089,12 @@ protected:
     // The signal each kind of clicked object reports, for a single click or for a double click.
     struct ClickSignals
     {
-        void (QCustomPlot::*plottable)(QCPPlottable*, qsizetype, QMouseEvent*);
-        void (QCustomPlot::*axis)(QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*);
-        void (QCustomPlot::*item)(QCPItem*, QMouseEvent*);
-        void (QCustomPlot::*legend)(QCPLegend*, QCPLegendItem*, QMouseEvent*);
+        void (QCustomPlot::*plottable)(const QCPHandle<QCPPlottable>&, QCPDataPoint,
+                                       QMouseEvent*);
+        void (QCustomPlot::*axis)(const QCPHandle<QCPAxis>&, QCPAxis::SelectablePart, QMouseEvent*);
+        void (QCustomPlot::*item)(const QCPHandle<QCPItem>&, QMouseEvent*);
+        void (QCustomPlot::*legend)(const QCPHandle<QCPLegend>&,
+                                    const QCPHandle<QCPLegendItem>&, QMouseEvent*);
     };
     void emitClickSignal(QMouseEvent* event);
     void emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& details, QMouseEvent* event);
@@ -1469,7 +1501,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 */
 template <class PlottableType>
 qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
-                                                       qsizetype* dataIndex) const
+                                                       QCPDataPoint* point) const
 {
     PlottableType* resultPlottable = nullptr;
     QVariant resultDetails;
@@ -1493,7 +1525,7 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
         {
             QVariant details;
             double currentDistance
-                = currentPlottable->selectTest(pos, false, dataIndex ? &details : nullptr);
+                = currentPlottable->selectTest(pos, false, point ? &details : nullptr);
             if (currentDistance >= 0 && currentDistance < resultDistance)
             {
                 resultPlottable = currentPlottable;
@@ -1503,11 +1535,8 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
         }
     }
 
-    if (resultPlottable && dataIndex)
-    {
-        if (const auto index = qcp::hitDataIndex(resultDetails))
-            *dataIndex = *index;
-    }
+    if (point)
+        *point = resultPlottable ? qcp::dataPointFromDetails(resultDetails) : QCPDataPoint { -1, -1 };
     return qcp::HandleFor<PlottableType>(resultPlottable);
 }
 

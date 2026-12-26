@@ -183,6 +183,7 @@ private slots:
     void selectTestRectDoesNotMutateState();
     void selectTestRectPerComponent();
     void aSourceLargerThanIntMaxSelectsAndHitsRows();
+    void aClickNamesTheComponent();
     void selectEventSingleComponent();
     void selectEventRectSelection();
     void selectEventAdditive();

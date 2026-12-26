@@ -97,6 +97,12 @@
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
                 installHandleConverter&lt;QCPBarsGroup&gt;();
+                // Signal arguments: a handle arrives as its part (or None), and a signal emitted from Python takes the part.
+                installSignalHandleConverter&lt;QCPPlottable&gt;("QCPHandle&lt;QCPPlottable&gt;");
+                installSignalHandleConverter&lt;QCPItem&gt;("QCPHandle&lt;QCPItem&gt;");
+                installSignalHandleConverter&lt;QCPAxis&gt;("QCPHandle&lt;QCPAxis&gt;");
+                installSignalHandleConverter&lt;QCPLegend&gt;("QCPHandle&lt;QCPLegend&gt;");
+                installSignalHandleConverter&lt;QCPLegendItem&gt;("QCPHandle&lt;QCPLegendItem&gt;");
                 // A plot Python owns is not deleted inside its own event (glue.h).
                 Shiboken::ObjectType::setDestructorFunction(Shiboken::SbkType&lt;QCustomPlot&gt;(),
                                                             &amp;deleteOutsideEvents&lt;QCustomPlot&gt;);
@@ -861,6 +867,13 @@
     <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
     <value-type name="QCPRange"/>
 
+    <!-- QCPDataPoint: the row and component a click hit. Public fields; a missed hit has -1, -1. -->
+    <value-type name="QCPDataPoint" default-constructor="QCPDataPoint()">
+        <add-function signature="QCPDataPoint()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPDataPoint;</inject-code>
+        </add-function>
+    </value-type>
+
     <!-- QCPIntervalEdit and QCPLaneBand: plain records with public fields. The first is what QCPIntervals.intervalsEdited
          delivers (a list of them), the second what QCPLaneLayout.laneBand returns. -->
     <value-type name="QCPIntervalEdit"/>
@@ -1429,7 +1442,7 @@
     <!-- QCPHandle&lt;T>: non-owning handle, the QObject parent owns the pointee. Explicit
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
-        instantiations="QCPAxis,QCPLayer,QCPBarsGroup"/>
+        instantiations="QCPAxis,QCPPlottable,QCPItem,QCPLegend,QCPLegendItem,QCPLayer,QCPBarsGroup"/>
     <!-- A part handle returned by value: the conversion hands Python the part itself. -->
     <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject" target-lang-name="NeoQCPBindings.QCPAxis">
         <conversion-rule>
@@ -2471,14 +2484,14 @@
         <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
-        <!-- plottableAt/itemAt return (part or None, data index): the non-template overloads take a local
-             data-index out-argument through glue.h's converters. -->
-        <modify-function signature="plottableAt(const QPointF&amp;,bool,qsizetype*)const" remove="all"/>
+        <!-- plottableAt/itemAt return (part or None, QCPDataPoint): the non-template overloads take a local
+             data point out-argument through glue.h's converters. -->
+        <modify-function signature="plottableAt(const QPointF&amp;,bool,QCPDataPoint*)const" remove="all"/>
         <add-function signature="plottableAt(QPointF@pos@, bool@onlySelectable@ = false)" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                qsizetype dataIndex = -1;
-                const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;dataIndex).get();
-                %PYARG_0 = hitPartAndIndexToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), dataIndex);
+                QCPDataPoint point;
+                const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;point).get();
+                %PYARG_0 = hitPartAndPointToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), point);
             </inject-code>
         </add-function>
         <modify-function signature="itemAt(const QPointF&amp;,bool)const" remove="all"/>

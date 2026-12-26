@@ -610,7 +610,7 @@ void TestQCPLayout::aTakenAxisDoesNotClick()
   QCPAxisRect* rect = mPlot->axisRect().get();
   int clicks = 0;
   connect(mPlot, &QCustomPlot::axisClick, this,
-          [&clicks](QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*) { ++clicks; });
+          [&clicks](const QCPHandle<QCPAxis>&, QCPAxis::SelectablePart, QMouseEvent*) { ++clicks; });
   const QPoint onAxis(rect->rect().center().x(), rect->rect().bottom());
 
   QTest::mousePress(mPlot, Qt::LeftButton, Qt::NoModifier, onAxis);

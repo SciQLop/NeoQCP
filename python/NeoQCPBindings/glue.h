@@ -273,23 +273,29 @@ inline double selectTestOverrideFromPython(PyObject *callable, const QPointF &po
     return distance;
 }
 
-inline PyObject *hitPartAndIndexToPython(PyObject *part, qsizetype index)
+inline PyObject *hitPartAndPointToPython(PyObject *part, const QCPDataPoint &point)
 {
     if (!part)
         return nullptr;
-    PyObject *pyIndex = PyLong_FromLongLong(index);
-    if (!pyIndex) {
+    SbkConverter *converter = Shiboken::Conversions::getConverter("QCPDataPoint");
+    if (!converter) {
+        Py_DECREF(part);
+        PyErr_SetString(PyExc_RuntimeError, "no converter for QCPDataPoint");
+        return nullptr;
+    }
+    PyObject *pyPoint = Shiboken::Conversions::copyToPython(converter, &point);
+    if (!pyPoint) {
         Py_DECREF(part);
         return nullptr;
     }
     PyObject *result = PyTuple_New(2);
     if (!result) {
         Py_DECREF(part);
-        Py_DECREF(pyIndex);
+        Py_DECREF(pyPoint);
         return nullptr;
     }
     PyTuple_SetItem(result, 0, part);
-    PyTuple_SetItem(result, 1, pyIndex);
+    PyTuple_SetItem(result, 1, pyPoint);
     return result;
 }
 
@@ -788,6 +794,29 @@ template <typename Part>
 void installHandleConverter()
 {
     Shiboken::Conversions::addPythonToCppValueConversion(Shiboken::SbkType<QCPHandle<Part>>(), &partToHandle<Part>,
+                                                         &partIsHandleSource<Part>);
+}
+
+// A handle a signal carries arrives in Python as the part itself (None when it is dead), and a
+// signal emitted from Python takes the part for it. Only a transient argument: the C++ slot gets
+// a handle of its own, which cannot read the object once it is gone.
+template <typename Part>
+PyObject *handlePartToPython(const void *cppIn)
+{
+    const auto *handle = static_cast<const QCPHandle<Part> *>(cppIn);
+    Part *part = handle ? handle->get() : nullptr;
+    if (!part)
+        Py_RETURN_NONE;
+    return partPointerToPython<Part>(part);
+}
+
+template <typename Part>
+void installSignalHandleConverter(const char *name)
+{
+    SbkConverter *converter =
+        Shiboken::Conversions::createConverter(Shiboken::SbkType<Part>(), &handlePartToPython<Part>);
+    Shiboken::Conversions::registerConverterName(converter, name);
+    Shiboken::Conversions::addPythonToCppValueConversion(converter, &partToHandle<Part>,
                                                          &partIsHandleSource<Part>);
 }
 
