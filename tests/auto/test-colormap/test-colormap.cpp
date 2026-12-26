@@ -2300,6 +2300,55 @@ void TestColorMap::rowsFromTheTopDownAreWholeToo()
     QVERIFY(!cells.isDrawn(1, 2.55));
 }
 
+void TestColorMap::negativeLogAxesSpaceCellsGeometrically()
+{
+    const auto picture = [](bool negativeKey)
+    {
+        QCustomPlot plot;
+        plot.resize(400, 400);
+        plot.axisRect()->setAutoMargins(QCP::msNone);
+        plot.axisRect()->setMargins(QMargins(0, 0, 0, 0));
+        for (QCPAxis* axis : { plot.xAxis, plot.yAxis })
+        {
+            axis->setVisible(false);
+            axis->grid()->setVisible(false);
+        }
+        QCPAxis* logAxis = negativeKey ? plot.xAxis : plot.yAxis;
+        QCPAxis* linearAxis = negativeKey ? plot.yAxis : plot.xAxis;
+        logAxis->setScale(QCPScale::log());
+        logAxis->setRange(-1000, -1);
+        linearAxis->setRange(0, 1);
+        auto* map = plot.axisRect()
+                        ->add<QCPColorMap>(QCPHandle<QCPAxis>(plot.xAxis),
+                                           QCPHandle<QCPAxis>(plot.yAxis))
+                        .get();
+        const std::vector<double> keys { -1000, -100, -10 };
+        const std::vector<double> values { 0.5, 1.5 };
+        std::vector<double> cells;
+        for (std::size_t column = 0; column < keys.size(); ++column)
+            for (std::size_t row = 0; row < values.size(); ++row)
+                cells.push_back(negativeKey ? double(column) : double(row));
+        if (negativeKey)
+            map->setData(keys, values, cells);
+        else
+            map->setData(values, keys, cells);
+        map->setColorScale(nullptr);
+        map->setGradient(QCPColorGradient::gpGrayscale);
+        map->setDataRange(QCPRange(0, 2));
+        plot.replot();
+        const QImage image = plot.toPixmap(400, 400, 1).toImage();
+        const double value = negativeKey ? -200.0 : 1.0;
+        const double key = negativeKey ? 1.0 : -200.0;
+        const QPoint pixel(qRound(plot.xAxis->coordToPixel(key)),
+                           qRound(plot.yAxis->coordToPixel(value)));
+        return image.pixelColor(pixel);
+    };
+    const QColor keyColour = picture(true);
+    QVERIFY2(keyColour.red() > 80, qPrintable(keyColour.name()));
+    const QColor valueColour = picture(false);
+    QVERIFY2(valueColour.red() > 80, qPrintable(valueColour.name()));
+}
+
 void TestColorMap::tightBoundaryIsAProperty()
 {
     NineCells cells(QCPScale::linear());

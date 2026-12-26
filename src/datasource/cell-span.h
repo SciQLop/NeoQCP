@@ -16,11 +16,12 @@ namespace qcp::algo2d {
 //! The space in which a cell's borders lie halfway between two centres.
 enum class AxisSpace { Linear, Log, Scale };
 
-//! An axis with a log scale places cells linearly where it shows no positive coordinate.
-[[nodiscard]] inline AxisSpace axisSpace(const QCPScale& scale, double lowestVisible)
+//! A log axis spaces its cells geometrically on either side of zero; a range crossing zero
+//! stays linear.
+[[nodiscard]] inline AxisSpace axisSpace(const QCPScale& scale, const QCPRange& visible)
 {
     if (scale.isLog())
-        return lowestVisible > 0 ? AxisSpace::Log : AxisSpace::Linear;
+        return (visible.lower > 0 || visible.upper < 0) ? AxisSpace::Log : AxisSpace::Linear;
     return scale.isSymlog() ? AxisSpace::Scale : AxisSpace::Linear;
 }
 
@@ -41,12 +42,17 @@ constexpr double kNoNeighbour = std::numeric_limits<double>::quiet_NaN();
 {
     if (space == AxisSpace::Log)
     {
-        if (!(value > 0.0))
+        if (!std::isfinite(value) || value == 0.0)
             return { kNoNeighbour, kNoNeighbour };
-        const bool hasBelow = previous > 0.0;
-        const bool hasAbove = next > 0.0;
-        double below = hasBelow ? std::sqrt(previous * value) : 0.0;
-        double above = hasAbove ? std::sqrt(value * next) : 0.0;
+        const double sign = value < 0.0 ? -1.0 : 1.0;
+        const auto sameSide = [&](double other)
+        { return std::isfinite(other) && other != 0.0 && (other < 0.0) == (value < 0.0); };
+        const bool hasBelow = sameSide(previous);
+        const bool hasAbove = sameSide(next);
+        const auto middle = [&](double a, double b)
+        { return sign * std::sqrt(std::abs(a) * std::abs(b)); };
+        double below = hasBelow ? middle(previous, value) : 0.0;
+        double above = hasAbove ? middle(value, next) : 0.0;
         if (!hasBelow) below = hasAbove ? value * value / above : value;
         if (!hasAbove) above = hasBelow ? value * value / below : value;
         return { std::min(below, above), std::max(below, above) };

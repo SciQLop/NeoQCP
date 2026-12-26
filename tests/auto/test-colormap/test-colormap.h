@@ -87,6 +87,7 @@ private slots:
   void driftingChannelsKeepTheirOuterRows();
   void rowsFromTheTopDownAreWholeToo();
   void tightBoundaryIsAProperty();
+  void negativeLogAxesSpaceCellsGeometrically();
   void aMapThinnerThanAPixelIsStillDrawn();
   void smoothingChangesThePicture();
   void cellAlphaShowsTheBackground();

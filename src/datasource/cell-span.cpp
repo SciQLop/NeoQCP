@@ -15,7 +15,7 @@ CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout
     if (const QCPRange lone = source.loneColumn(); source.xSize() == 1 && lone.size() > 0)
         return { lone.lower, lone.upper };
     const CellAxis& axis = layout.keys;
-    return cellSpan(axisSpace(axis.scale, axis.visible.lower), axis.scale,
+    return cellSpan(axisSpace(axis.scale, axis.visible), axis.scale,
                     joinsNext(source, i - 1, layout.keys, layout.gapThreshold) ? source.xAt(i - 1) : kNoNeighbour,
                     source.xAt(i),
                     joinsNext(source, i, layout.keys, layout.gapThreshold) ? source.xAt(i + 1) : kNoNeighbour);
@@ -27,27 +27,31 @@ CellSpan rowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row,
     if (const QCPRange lone = source.loneRow(); source.ySize() == 1 && lone.size() > 0)
         return { lone.lower, lone.upper };
     const CellAxis& axis = layout.values;
-    return cellSpan(axisSpace(axis.scale, axis.visible.lower), axis.scale,
+    return cellSpan(axisSpace(axis.scale, axis.visible), axis.scale,
                     row > 0 ? source.yAt(column, row - 1) : kNoNeighbour, source.yAt(column, row),
                     row + 1 < source.ySize() ? source.yAt(column, row + 1) : kNoNeighbour);
 }
 
 bool isLogHere(const CellAxis& axis)
 {
-    return axisSpace(axis.scale, axis.visible.lower) == AxisSpace::Log;
+    return axisSpace(axis.scale, axis.visible) == AxisSpace::Log;
 }
 
 QCP::SignDomain drawnSigns(const CellAxis& axis)
 {
-    return isLogHere(axis) ? QCP::sdPositive : QCP::sdBoth;
+    if (!isLogHere(axis))
+        return QCP::sdBoth;
+    return axis.visible.upper < 0 ? QCP::sdNegative : QCP::sdPositive;
 }
 
 qsizetype firstDrawnColumn(const QCPDataSource2D& source, const CellAxis& axis)
 {
     if (!isLogHere(axis))
         return 0;
-    qsizetype first = std::max(qsizetype { 0 }, source.findXBegin(0));
-    while (first < source.xSize() && !(source.xAt(first) > 0))
+    const bool positive = drawnSigns(axis) == QCP::sdPositive;
+    qsizetype first = positive ? std::max(qsizetype { 0 }, source.findXBegin(0)) : 0;
+    while (first < source.xSize()
+           && !(positive ? source.xAt(first) > 0 : source.xAt(first) < 0))
         ++first;
     return first;
 }
@@ -59,7 +63,7 @@ struct OuterRows
 };
 
 template <typename YAt>
-OuterRows outerRows(const YAt& yAt, qsizetype rows, bool positiveOnly)
+OuterRows outerRows(const YAt& yAt, qsizetype rows, QCP::SignDomain domain)
 {
     OuterRows outer;
     double lowest = std::numeric_limits<double>::infinity();
@@ -67,7 +71,9 @@ OuterRows outerRows(const YAt& yAt, qsizetype rows, bool positiveOnly)
     for (qsizetype j = 0; j < rows; ++j)
     {
         const double y = yAt(j);
-        if (!std::isfinite(y) || (positiveOnly && y <= 0))
+        const bool wrongSide = (domain == QCP::sdPositive && y <= 0)
+            || (domain == QCP::sdNegative && y >= 0);
+        if (!std::isfinite(y) || wrongSide)
             continue;
         if (y < lowest)
         {
@@ -113,7 +119,7 @@ bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellAxis& keys,
         return false;
     const ColumnStep step { columnAt(source, i - 1), source.xAt(i), source.xAt(i + 1),
                             columnAt(source, i + 2) };
-    return !isGap(step, axisSpace(keys.scale, keys.visible.lower), keys.scale, gapThreshold);
+    return !isGap(step, axisSpace(keys.scale, keys.visible), keys.scale, gapThreshold);
 }
 
 std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellLayout& layout)
@@ -145,7 +151,7 @@ std::optional<QCPRange> rowsExtent(const QCPDataSource2D& source, const CellLayo
         return found ? std::optional(centres) : std::nullopt;
     }
     const qsizetype rows = source.ySize();
-    const bool positiveOnly = isLogHere(layout.values);
+    const QCP::SignDomain signs = drawnSigns(layout.values);
     const qsizetype distinctColumns = source.yIs2D() ? source.xSize() : std::min(source.xSize(), qsizetype { 1 });
     double lower = std::numeric_limits<double>::infinity();
     double upper = -std::numeric_limits<double>::infinity();
@@ -154,7 +160,7 @@ std::optional<QCPRange> rowsExtent(const QCPDataSource2D& source, const CellLayo
         for (qsizetype i = 0; i < distinctColumns; ++i)
         {
             const OuterRows outer
-                = outerRows([&](qsizetype j) { return yAt(i, j); }, rows, positiveOnly);
+                = outerRows([&](qsizetype j) { return yAt(i, j); }, rows, signs);
             if (outer.lowest < 0)
                 continue;
             lower = std::min(lower, rowSpan(source, i, outer.lowest, layout).lower);

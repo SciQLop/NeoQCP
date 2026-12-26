@@ -1617,10 +1617,9 @@ void TestDataSource2D::unevenCellsMeetHalfway()
         }
 }
 
-// A log axis over a range that is not positive falls back to a linear grid (generateRange), and the
-// columns must be measured in that same space: geometric midpoints on a negative key make no sense,
-// and the NaN they produced sent every column to the first bin.
-void TestDataSource2D::resampleLogKeyAxisFallsBackOnANonPositiveRange()
+// A log axis with a negative range spaces its grid and its cells geometrically on the negative
+// side of zero, using the sign of the range.
+void TestDataSource2D::resampleLogKeyAxisSpacesANegativeRangeGeometrically()
 {
     const QCPScale logScale = QCPScale::log();
     const std::vector<double> x { -1000.0, -100.0, -10.0, -1.0 };
@@ -1634,13 +1633,11 @@ void TestDataSource2D::resampleLogKeyAxisFallsBackOnANonPositiveRange()
     std::unique_ptr<QCPColorMapData> grid(qcp::algo2d::resample(src, 0, 4, QCPRange(-1000, -1),
         QCPRange(0, 1), 4, 2, { .xScale = logScale, .gapThreshold = 0.0, .forceSerial = true }));
     QVERIFY(grid);
-    // The bins end at -833.5, -500.5 and -167.5, and the columns meet at -550, -55 and -5.5.
+    // Four log-spaced bins land on the four source columns, whose edges are geometric midpoints.
     QCOMPARE(grid->cell(0, 0), -1000.0);
-    QCOMPARE(grid->cell(1, 0), (-1000.0 - 100.0) / 2);
-    QCOMPARE(grid->cell(2, 0), -100.0);
-    QVERIFY2(qAbs(grid->cell(3, 0) - (-111.0 / 3.0)) < 1e-9,
-             qPrintable(QString("the last bin holds %1, not the mean of -100, -10 and -1")
-                            .arg(grid->cell(3, 0))));
+    QCOMPARE(grid->cell(1, 0), -100.0);
+    QCOMPARE(grid->cell(2, 0), -10.0);
+    QCOMPARE(grid->cell(3, 0), -1.0);
 }
 
 // A sample at or below zero on a positive log key axis has no bin: it must be dropped, not folded

@@ -28,12 +28,14 @@ std::vector<double> generateRange(double start, double end, int n, const QCPScal
     }
     // Log10 rather than QCPScale::toScale: a log axis keeps the exact arithmetic it has always
     // had, or its reference pictures move.
-    if (scale.isLog() && start > 0 && end > 0)
+    const bool logRange = (start > 0 && end > 0) || (start < 0 && end < 0);
+    if (scale.isLog() && logRange)
     {
-        double logStart = std::log10(start);
-        double step = (std::log10(end) - logStart) / (n - 1);
+        const double sign = start < 0 ? -1.0 : 1.0;
+        const double logStart = std::log10(std::abs(start));
+        const double step = (std::log10(std::abs(end)) - logStart) / (n - 1);
         for (int i = 0; i < n; ++i)
-            range[i] = std::pow(10.0, logStart + i * step);
+            range[i] = sign * std::pow(10.0, logStart + i * step);
     }
     else if (scale.isSymlog())
     {
@@ -59,14 +61,20 @@ std::vector<double> generateBinEdges(const std::vector<double>& centers, const Q
     int n = static_cast<int>(centers.size());
     std::vector<double> edges(n + 1);
     if (n == 0) return edges;
-    const bool log = scale.isLog() && centers.front() > 0 && centers.back() > 0;
+    const bool allPositive = centers.front() > 0 && centers.back() > 0;
+    const bool allNegative = centers.front() < 0 && centers.back() < 0;
+    const bool log = scale.isLog() && (allPositive || allNegative);
+    const double logSign = allNegative ? -1.0 : 1.0;
+    const auto magnitude = [](double value) { return std::abs(value); };
     const bool symlog = !log && scale.isSymlog();
     if (n == 1)
     {
         if (log)
         {
-            edges[0] = centers[0] / std::sqrt(10.0);
-            edges[1] = centers[0] * std::sqrt(10.0);
+            const double near = magnitude(centers[0]) / std::sqrt(10.0);
+            const double far = magnitude(centers[0]) * std::sqrt(10.0);
+            edges[0] = allNegative ? -far : near;
+            edges[1] = allNegative ? -near : far;
         }
         else if (symlog)
         {
@@ -83,10 +91,13 @@ std::vector<double> generateBinEdges(const std::vector<double>& centers, const Q
     }
     if (log)
     {
-        edges[0] = centers[0] / std::sqrt(centers[1] / centers[0]);
+        edges[0] = logSign
+            * (magnitude(centers[0]) / std::sqrt(magnitude(centers[1]) / magnitude(centers[0])));
         for (int i = 1; i < n; ++i)
-            edges[i] = std::sqrt(centers[i - 1] * centers[i]);
-        edges[n] = centers[n - 1] * std::sqrt(centers[n - 1] / centers[n - 2]);
+            edges[i] = logSign * std::sqrt(magnitude(centers[i - 1]) * magnitude(centers[i]));
+        edges[n] = logSign
+            * (magnitude(centers[n - 1])
+               * std::sqrt(magnitude(centers[n - 1]) / magnitude(centers[n - 2])));
         return edges;
     }
     if (symlog)
@@ -410,9 +421,10 @@ void resampleImpl(
     const QCPScale& zScale = options.zScale;
     const double gapThreshold = options.gapThreshold;
     const qsizetype ctxCount = ctxEnd - ctxBegin;
-    // The same condition generateRange() grids with: on a non-positive range both are linear.
-    const AxisSpace xSpace = axisSpace(xScale, xAxis.front());
-    const AxisSpace ySpace = axisSpace(yScale, yAxis.front());
+    // The same condition generateRange() grids with: a range on one side of zero follows its
+    // scale, one crossing zero stays linear.
+    const AxisSpace xSpace = axisSpace(xScale, QCPRange(xAxis.front(), xAxis.back()));
+    const AxisSpace ySpace = axisSpace(yScale, yRange);
 
     std::vector<bool> localGapBetween;
     std::vector<bool>& gapBetween = cache ? cache->gapBetween : localGapBetween;

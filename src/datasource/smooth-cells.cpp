@@ -14,11 +14,17 @@ namespace qcp::algo2d {
 namespace {
 
 //! Where a coordinate lies on its axis, NaN for one that has no place there.
-double positionIn(AxisSpace space, const QCPScale& scale, double value)
+double positionIn(AxisSpace space, const QCPScale& scale, double value, double sign)
 {
     if (space == AxisSpace::Linear)
         return value;
-    return space == AxisSpace::Log && !(value > 0) ? kNoNeighbour : scale.toScale(value);
+    if (space == AxisSpace::Log)
+    {
+        if (!std::isfinite(value) || value * sign <= 0.0)
+            return kNoNeighbour;
+        return value < 0 ? -scale.toScale(value) : scale.toScale(value);
+    }
+    return scale.toScale(value);
 }
 
 //! Several source cells taken together: the alpha-weighted sum of their values, and of the alphas.
@@ -117,8 +123,11 @@ public:
             : mSource(source)
             , mOptions(options)
             , mKeys { options.xScale, QCPRange(columns.centres.front(), columns.centres.back()) }
-            , mXSpace(axisSpace(options.xScale, columns.centres.front()))
-            , mYSpace(axisSpace(options.yScale, rows.centres.front()))
+            , mXSpace(axisSpace(options.xScale, mKeys.visible))
+            , mYSpace(axisSpace(options.yScale,
+                                QCPRange(rows.centres.front(), rows.centres.back())))
+            , mXSign(columns.centres.front() < 0 ? -1.0 : 1.0)
+            , mYSign(rows.centres.front() < 0 ? -1.0 : 1.0)
             , mBegin(std::max(qsizetype { 0 }, xBegin - 1))
             , mEnd(std::min(source.xSize(), xEnd + 1))
             , mColumns(columns)
@@ -128,7 +137,7 @@ public:
     {
         while (mBegin < mEnd && std::isnan(columnPosition(mBegin)))
             ++mBegin;
-        const auto shown = [this](double value) { return positionIn(mYSpace, mOptions.yScale, value); };
+        const auto shown = [this](double value) { return positionIn(mYSpace, mOptions.yScale, value, mYSign); };
         std::ranges::transform(rows.centres, std::back_inserter(mRowCentres), shown);
         std::ranges::transform(rows.edges, std::back_inserter(mRowEdges), shown);
         // The first border of a log axis may be below what it can show.
@@ -150,14 +159,15 @@ public:
 private:
     [[nodiscard]] double columnPosition(qsizetype i) const
     {
-        return positionIn(mXSpace, mOptions.xScale, mSource.xAt(i));
+        return positionIn(mXSpace, mOptions.xScale, mSource.xAt(i), mXSign);
     }
 
     //! None beside or in a gap, where nothing is smoothed.
     [[nodiscard]] std::optional<Sources> columnsOf(int i) const
     {
         const auto at = static_cast<std::size_t>(i);
-        const auto shown = [this](double value) { return positionIn(mXSpace, mOptions.xScale, value); };
+        const auto shown = [this](double value)
+        { return positionIn(mXSpace, mOptions.xScale, value, mXSign); };
         const double lower = shown(mColumns.edges[at]);
         const auto sources = sourcesOf([this](qsizetype column) { return columnPosition(column); }, mBegin,
                                        mEnd, std::isnan(lower) ? -std::numeric_limits<double>::infinity() : lower,
@@ -190,7 +200,7 @@ private:
         for (qsizetype j = 0; j < mSource.ySize(); ++j)
         {
             const auto positionAt = [&](qsizetype column)
-            { return Blend { positionIn(mYSpace, mOptions.yScale, mSource.yAt(column, j)), 1 }; };
+            { return Blend { positionIn(mYSpace, mOptions.yScale, mSource.yAt(column, j), mYSign), 1 }; };
             const Blend position
                 = mSource.yIs2D() ? blendOf(columns, positionAt) : positionAt(columns.first);
             if (position.isMissing())
@@ -229,6 +239,7 @@ private:
     const ResampleOptions& mOptions;
     CellAxis mKeys;
     AxisSpace mXSpace, mYSpace;
+    double mXSign, mYSign;
     qsizetype mBegin, mEnd;
     const OutputAxis& mColumns;
     qsizetype mWidth;
