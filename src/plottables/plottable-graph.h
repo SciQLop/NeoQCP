@@ -329,6 +329,7 @@ protected:
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
     void doSetSystemRaw(QCPCoordinateSystem* system) override;
+    [[nodiscard]] QString componentDefaultName(int index) const override;
     void doAddToLegend(QCPLegend* legend) override;
     void doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.

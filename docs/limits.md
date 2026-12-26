@@ -30,9 +30,6 @@ See {doc}`graphs`.
 
 See {doc}`graphs`.
 
-- **A column named "Component 0" by hand counts as unnamed.**
-  A one-column graph's legend row then shows the graph's name instead.
-  Workaround: pick any other name.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 

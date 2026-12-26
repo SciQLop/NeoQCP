@@ -64,12 +64,23 @@ bool QCPLine::hasComponent(int index, std::source_location where) const
     return false;
 }
 
+QString QCPLine::componentDefaultName(int index) const
+{
+    return QStringLiteral("Component %1").arg(index);
+}
+
 void QCPLine::setComponentName(int index, const QString& name)
 {
-    if (!hasComponent(index) || mComponents[index].name == name)
+    if (!hasComponent(index))
+        return;
+    QCPLineComponent& component = mComponents[index];
+    const bool named = !name.isEmpty();
+    const QString resolved = named ? name : componentDefaultName(index);
+    if (component.name == resolved && component.named == named)
         return;
     update();
-    mComponents[index].name = name;
+    component.name = resolved;
+    component.named = named;
 }
 
 void QCPLine::setComponentPen(int index, const QPen& pen)

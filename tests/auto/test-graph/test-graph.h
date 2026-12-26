@@ -203,6 +203,7 @@ private slots:
     void legendHeaderDoesNotLeakClassNameWhenEmpty();
     void legendHeaderShowsNameWhileEmpty();
     void aOneComponentGraphRowShowsTheGraphName();
+    void aComponentNamedLikeTheDefaultStillShowsItsName();
     void anEmptyGraphRowDrawsThePenLine();
     void anExplicitComponentNameWins();
     void legendCollapsedFitsExpanderMarker();

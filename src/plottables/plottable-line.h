@@ -50,6 +50,7 @@ public:
     //! and counts for auto-scale.
     void setComponentInLegend(int index, bool inLegend);
     [[nodiscard]] QVector<int> legendComponents() const;
+    //! A non-empty name marks the component as named; an empty name gives its default back.
     void setComponentName(int index, const QString& name);
     void setComponentPen(int index, const QPen& pen);
     void setComponentSelectedPen(int index, const QPen& pen);
@@ -126,6 +127,8 @@ protected:
     [[nodiscard]] virtual bool acceptsLineStyle(LineStyle) const { return true; }
     //! Whether a source is staged, so colour values are stashed instead of applied.
     [[nodiscard]] virtual bool hasPendingDataSource() const { return false; }
+    //! The name component \a index shows while no name was given.
+    [[nodiscard]] virtual QString componentDefaultName(int index) const;
     //! The first colouring: the subclass rebuilds whatever the per-point colours need.
     virtual void colorValuesStarted() {}
     //! The first colouring: joins the rect's scale if this line has none, then rebuilds.
@@ -171,6 +174,8 @@ protected:
 //! One line of a graph (or the curve's single line): its pens, marker style and line style.
 struct QCPLineComponent {
     QString name;
+    //! Whether setComponentName() was given a non-empty name: a default name stays unnamed.
+    bool named = false;
     QPen pen;
     QPen selectedPen;
     QCPScatterStyle scatterStyle;

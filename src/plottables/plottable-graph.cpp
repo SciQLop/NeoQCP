@@ -1390,6 +1390,11 @@ QString QCPGraph::defaultComponentName(int index)
     return QStringLiteral("Component %1").arg(index);
 }
 
+QString QCPGraph::componentDefaultName(int index) const
+{
+    return defaultComponentName(index);
+}
+
 void QCPGraph::syncComponentCount(const QCPDataSource* source)
 {
     // An empty fetch window says nothing about the columns: keep them and what they carry.

@@ -4467,6 +4467,22 @@ void TestGraph::aOneComponentGraphRowShowsTheGraphName()
     QCOMPARE(row->headerName(), QStringLiteral("density"));
 }
 
+void TestGraph::aComponentNamedLikeTheDefaultStillShowsItsName()
+{
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
+    graph->setName("density");
+    graph->setComponentName(0, QCPGraph::defaultComponentName(0));
+    graph->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+    auto* row = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
+    QVERIFY(row);
+    QCOMPARE(row->headerName(), QCPGraph::defaultComponentName(0));
+    graph->setComponentName(0, QString());
+    QCOMPARE(graph->component(0).name, QCPGraph::defaultComponentName(0));
+    QCOMPARE(row->headerName(), QStringLiteral("density"));
+}
+
 static QCPGroupLegendItem* groupItemOf(QCustomPlot* plot, QCPGraph* mg);
 
 // 2.x drew an empty graph's row with its pen line and its name, before any data arrived.

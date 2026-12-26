@@ -217,6 +217,12 @@ QCPCurve::QCPCurve()
 
 QCPCurve::~QCPCurve() { }
 
+QString QCPCurve::componentDefaultName(int index) const
+{
+    Q_UNUSED(index);
+    return QStringLiteral("curve");
+}
+
 QCPCurveFeed QCPCurve::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});

@@ -169,6 +169,7 @@ protected:
     [[nodiscard]] std::optional<qsizetype> colorValueCount() const override;
     //! A plain line or none: a step or an impulse needs vertices the curve does not have.
     [[nodiscard]] bool acceptsLineStyle(LineStyle style) const override;
+    [[nodiscard]] QString componentDefaultName(int index) const override;
     virtual void draw(QCPDrawContext& context) const override;
     virtual void drawLegendIcon(QCPDrawContext& icon) const override;
 
