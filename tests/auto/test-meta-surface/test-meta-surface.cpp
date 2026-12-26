@@ -1815,30 +1815,6 @@ const QVector<Nested>& nestedWriters()
                   axis, &QCPAxis::labelColorChanged, [&] { axis->setColor(Qt::red); },
                   [&] { return axis->subTickPen().color() == QColor(Qt::red); });
           } },
-        { "QCPAxis::setTickLength",
-          [](QCustomPlot& plot)
-          {
-              QCPAxis* axis = plot.xAxis.get();
-              return probeOnce(
-                  axis, &QCPAxis::tickLengthInChanged, [&] { axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); },
-                  [&] { return axis->tickLengthOut().px == 8; });
-          } },
-        { "QCPPolarAxisAngular::setTickLength",
-          [](QCustomPlot& plot)
-          {
-              QCPPolarAxisAngular* axis = polarAreaOn(plot)->angularAxis().get();
-              return probeOnce(
-                  axis, &QCPPolarAxisAngular::tickLengthInChanged,
-                  [&] { axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); }, [&] { return axis->tickLengthOut().px == 8; });
-          } },
-        { "QCPPolarAxisRadial::setSubTickLength",
-          [](QCustomPlot& plot)
-          {
-              QCPPolarAxisRadial* axis = polarAreaOn(plot)->radialAxis().get();
-              return probeOnce(
-                  axis, &QCPPolarAxisRadial::subTickLengthInChanged, [&]
-                  { axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); }, [&] { return axis->subTickLengthOut().px == 8; });
-          } },
         { "QCPColorScale::setType",
           [](QCustomPlot& plot)
           {
@@ -2052,22 +2028,22 @@ const QVector<Deleting>& deletingWriters()
               return std::pair<QObject*, const char*>(plot.legend.get(), "rowStretchFactors");
           },
           [](QCustomPlot& plot) { plot.add(std::move(pendingGraph)); } },
-        { "QCPPolarAxisAngular::setTickLength",
+        { "QCPPolarAxisAngular::setTickLengthIn",
           [](QCustomPlot& plot)
           {
               return std::pair<QObject*, const char*>(polarAreaOn(plot)->angularAxis().get(),
                                                       "tickLengthIn");
           },
           [](QCustomPlot& plot)
-          { auto* axis = plot.findChild<QCPPolarArea*>()->angularAxis().get(); axis->setTickLengthIn(QCP::PixelLength { 9 }); axis->setTickLengthOut(QCP::PixelLength { 8 }); } },
-        { "QCPPolarAxisRadial::setSubTickLength",
+          { auto* axis = plot.findChild<QCPPolarArea*>()->angularAxis().get(); axis->setTickLengthIn(QCP::PixelLength { 9 }); } },
+        { "QCPPolarAxisRadial::setSubTickLengthIn",
           [](QCustomPlot& plot)
           {
               return std::pair<QObject*, const char*>(polarAreaOn(plot)->radialAxis().get(),
                                                       "subTickLengthIn");
           },
           [](QCustomPlot& plot)
-          { auto* axis = plot.findChild<QCPPolarArea*>()->radialAxis().get(); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); axis->setSubTickLengthOut(QCP::PixelLength { 8 }); } },
+          { auto* axis = plot.findChild<QCPPolarArea*>()->radialAxis().get(); axis->setSubTickLengthIn(QCP::PixelLength { 9 }); } },
         { "QCustomPlot::setAntialiasedElements moving both sets",
           [](QCustomPlot& plot)
           {

@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import threading
 import warnings
+from typing import Union
 
 import PySide6.QtCore
 import PySide6.QtGui
@@ -114,6 +115,7 @@ def _register_signature_types(bindings):
     for name in ("PixelLength", "Degrees", "RatioLength", "CellIndex", "GridSize", "Extent", "NumberFormat",
                  "ViewportRatio", "RatioOffset"):
         ours[f"QCP.{name}"] = getattr(bindings.QCP, name)
+    ours["QCP.Length"] = Union[float, bindings.QCP.PixelLength, bindings.QCP.RatioLength]
     taken = [name for name, item in ours.items() if type_map.get(name, item) is not item]
     if taken:
         warnings.warn(f"NeoQCP left these names alone in PySide's signature type_map, they map to something "

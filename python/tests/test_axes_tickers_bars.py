@@ -1214,7 +1214,7 @@ def test_a_dead_python_made_part_raises_instead_of_crashing(qapp):
         title.text()
 
 
-def test_a_removed_axis_as_a_single_handle_argument_raises(qapp):
+def test_a_removed_axis_beside_a_live_one_raises(qapp):
     from PySide6.QtCore import QCoreApplication, QEvent
 
     rect = NeoQCP.QCustomPlot().axisRect()
@@ -1223,7 +1223,7 @@ def test_a_removed_axis_as_a_single_handle_argument_raises(qapp):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     before = rect.rangeDragAxes(Qt.Horizontal)
     with pytest.raises(RuntimeError):
-        rect.setRangeDragAxes(top, rect.axis(NeoQCP.QCPAxis.atLeft))
+        rect.setRangeDragAxes([top], [rect.axis(NeoQCP.QCPAxis.atLeft)])
     assert rect.rangeDragAxes(Qt.Horizontal) == before
     with pytest.raises(RuntimeError):
         rect.removeAxis(top)
