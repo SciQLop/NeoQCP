@@ -7,8 +7,7 @@
 DOC_SNIPPET(polar_basic, 600, 420)
 {
     // [polar_basic]
-    customPlot->plotLayout()->clear();   // drop the default axis rect
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);   // degrees, 0 on top, clockwise
     area->radialAxis()->setRange(0, 1.05);
 
@@ -34,7 +33,7 @@ DOC_SNIPPET(polar_basic, 600, 420)
 DOC_CODE(polar_items)
 {
     // [polar_items]
-    auto area = customPlot->add<QCPPolarArea>(1, 0);
+    auto area = customPlot->polarArea(1, 0);
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1.05);
     auto label = area->text(QCP::Data { 45.0, 0.7 }, "marker");
@@ -48,8 +47,7 @@ DOC_SNIPPET(polar_radians, 600, 420)
 {
     // [polar_radians]
     using namespace QCP::Literals;
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->radialAxis()->setRange(0, 1);
     auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
     ticker->setTickCount(8);

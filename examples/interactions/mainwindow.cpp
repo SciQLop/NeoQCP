@@ -31,7 +31,6 @@ MainWindow::MainWindow(QWidget *parent) :
   addRandomGraph();
   addRandomGraph();
   addRandomGraph();
-  ui->customPlot->rescaleAxes();
   
   // connect slot that ties some axis selections together (especially opposite axes):
   connect(ui->customPlot, SIGNAL(selectionChangedByUser()), this, SLOT(selectionChanged()));

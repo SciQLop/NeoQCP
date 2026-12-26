@@ -42,8 +42,6 @@ static void populatePlot(QCustomPlot* plot)
     auto themed = ax->text(QCP::AxisRatio { 0.05, 0.6 }, "Colour from the theme");
     themed->setSelectable(QCP::stWhole);
     themed->setPadding(QMargins(4, 4, 4, 4));
-
-    plot->rescaleAxes();
 }
 
 int main(int argc, char* argv[])

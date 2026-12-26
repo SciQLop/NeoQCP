@@ -34,16 +34,13 @@ DOC_SNIPPET(interactions_drag_axes, 600, 360)
         pressure[i] = 1013 + 8 * std::cos(t[i] / 2);
     }
     auto ax = customPlot->axisRect();
-    auto right = ax->axis(QCPAxis::atRight);
-    right->setVisible(true);
+    auto right = ax->twinY();
     auto temp = ax->add<QCPGraph>(t, temperature);
     auto pres = ax->add<QCPGraph>(ax->xAxis(), right, t, pressure);
     temp.setPen(QPen(QColor(214, 39, 40), 2));
     pres.setPen(QPen(QColor(31, 119, 180), 2));
     ax->yAxis().setLabel("temperature (°C)");
     right.setLabel("pressure (hPa)");
-    temp->rescaleAxes();
-    pres->rescaleAxes();
 
     const QList<QCPHandle<QCPAxis>> horizontal { ax->xAxis() };
     const QList<QCPHandle<QCPAxis>> vertical { ax->yAxis(), right };
@@ -68,10 +65,10 @@ DOC_SNIPPET(interactions_select, 600, 360)
     customPlot->legend->setVisible(true);
 
     // A select flag is added to the defaults (pan and zoom), never set in their place.
-    customPlot->setInteraction(QCP::iSelectPlottables, true);
-    customPlot->setInteraction(QCP::iSelectAxes, true);
-    customPlot->setInteraction(QCP::iSelectLegend, true);
-    customPlot->setInteraction(QCP::iMultiSelect, true);
+    customPlot->setInteraction(QCP::iSelectPlottables);
+    customPlot->setInteraction(QCP::iSelectAxes);
+    customPlot->setInteraction(QCP::iSelectLegend);
+    customPlot->setInteraction(QCP::iMultiSelect);
     customPlot->setMultiSelectModifier(Qt::ShiftModifier);
     // What a click on the first graph, then a shift-click on the x axis, leaves selected:
     first->setSelection(QCPDataSelection(QCPDataRange(0, first->dataCount())));
@@ -104,7 +101,7 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
     graph->setSelectionDecorator(std::move(decorator)); // the graph owns it now
 
     graph->setSelection(QCPDataSelection(QCPDataRange(20, 36)));
-    customPlot->setInteraction(QCP::iSelectPlottables, true);
+    customPlot->setInteraction(QCP::iSelectPlottables);
     // [/interactions_selection_types]
 }
 
@@ -154,8 +151,8 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     cloud->selectionDecorator()->setScatterStyle(
         QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 5_px), QCPScatterStyle::spPen);
 
-    customPlot->setInteraction(QCP::iSelectPlottables, true);
-    customPlot->setInteraction(QCP::iMultiSelect, true);
+    customPlot->setInteraction(QCP::iSelectPlottables);
+    customPlot->setInteraction(QCP::iMultiSelect);
     customPlot->setSelectionRectMode(QCP::srmSelect);
     customPlot->selectionRect()->setBrush(QColor(31, 119, 180, 30));
 

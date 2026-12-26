@@ -38,14 +38,13 @@ DOC_SNIPPET(axes_log, 600, 360)
 
     for (auto axis : { ax->xAxis(), ax->yAxis() })
     {
-        axis.setScale(QCPScale::log()).setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+        axis.setScale(QCPScale::log());
         axis->setNumberFormat({ 'e', true, false }); // 10^n instead of 1e+03
         axis->setNumberPrecision(0);
         axis->grid()->setSubGridVisible(true);
     }
     ax->xAxis().setLabel("frequency [Hz]");
     ax->yAxis().setLabel("power [nT²/Hz]");
-    customPlot->rescaleAxes();
     // [/axes_log]
 }
 
@@ -63,8 +62,7 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
     }
 
     auto ax = customPlot->axisRect();
-    auto right = ax->axis(QCPAxis::atRight);
-    right->setVisible(true);                                  // right axis
+    auto right = ax->twinY();                            // right axis, with a range of its own
     auto humidityAxis = ax->addAxis(QCPAxis::atLeft);    // second left axis
     humidityAxis->grid()->setVisible(false);
 
@@ -81,7 +79,6 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
         axis->setTickLabelColor(color);
     }
     ax->xAxis().setLabel("hour");
-    customPlot->rescaleAxes();
     // [/axes_extra_axis]
 }
 
@@ -202,12 +199,11 @@ DOC_SNIPPET(axes_secondary_units, 600, 360)
     ax->yAxis().setLabel("temperature [°C]");
 
     // The right axis shows the left one's range in Fahrenheit.
-    auto right = ax->axis(QCPAxis::atRight);
-    right->setVisible(true);
-    right.setLabel("temperature [°F]").linkTo(ax->yAxis(),
-                  [](double c) { return c * 9 / 5 + 32; },     // forward
-                  [](double f) { return (f - 32) * 5 / 9; });  // inverse
-    customPlot->rescaleAxes();
+    ax->twinY()
+        .setLabel("temperature [°F]")
+        .linkTo(ax->yAxis(),
+                [](double c) { return c * 9 / 5 + 32; },     // forward
+                [](double f) { return (f - 32) * 5 / 9; });  // inverse
     // [/axes_secondary_units]
 }
 

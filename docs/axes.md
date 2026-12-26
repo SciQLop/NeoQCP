@@ -14,6 +14,7 @@ A new `QCustomPlot` has one axis rect with four axes, one on each side:
 An axis belongs to its axis rect, so the rect hands it out.
 `add<T>()` draws on the rect's bottom and left axes unless told otherwise.
 Show the other two with `setVisible(true)`.
+`axisRect()->twinY()` gives a second value axis: the right one, visible, without a grid, with a range of its own. A second call adds another. `twinX()` does the same at the top. Draw against it with `line(x, y, { .valueAxis = twin })`.
 `axisRect()->setFrame()` shows all four at once: the top and right axes take the bottom and left ones' range, scale, ticker and format, show no tick labels, and follow them with `linkTo`.
 `setFrame({ .ticks = false, .grid = false })` leaves a bare frame: four visible axis lines, no ticks, no grid.
 
@@ -226,7 +227,8 @@ The default axes draw their grids on the `grid` layer, below the plottables. {do
 ## Categories
 
 An axis can label integer positions with names instead of numbers.
-`setCategories()` installs a `QCPAxisTickerCategory` and sets the range to `(-0.5, n - 0.5)` so every name has a slot.
+`setCategories()` installs a `QCPAxisTickerCategory` and sets the range to `(-0.5, n - 0.5)` so every name has a slot. Once
+the user or your code has zoomed the axis, new names leave its range alone.
 Labels too tight to fit are left out, so every second or third name is drawn on a narrow axis.
 
 ```{literalinclude} snippets/axes.cpp
@@ -260,7 +262,7 @@ An axis rect can hold any number of axes on each side.
 ![Three quantities against one time axis](images/axes-extra-axis.png)
 
 - Pass the axes to the handle: `plot->add<QCPGraph>().setAxes(keyAxis, valueAxis)`.
-- An added axis shows its grid. With several value axes, keep only one grid, as above.
+- `twinY()` shows the right axis without a grid. `addAxis()` puts an axis on any side, and it shows its grid: keep only one, as above.
 - Colour each axis like its graph, so the reader knows which goes with which.
 - `axisRect()->axis(QCPAxis::atLeft, 1)` finds an axis again by side and index. `removeAxis()` deletes one. Removing an axis leaves the plottables that mapped through it in the plot without a coordinate system: they are not drawn and report it once, until given a system again with `setSystem()`. Removing the rect afterwards does not remove them, since they are no longer in it.
 

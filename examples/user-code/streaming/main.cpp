@@ -29,7 +29,7 @@ void stream(const QCPGraphFeed& feed)
             keys[i] = row * keyStep;
             values[i] = std::sin(std::numbers::pi * keys[i]) + noise(rng);
         }
-        feed.addData(keys, values, true); // queued: the plot's thread runs it later
+        feed.addData(keys, values, /*alreadySorted=*/true); // queued: the plot's thread runs it later
         feed.removeDataBefore(keys.last() - keptSeconds);
         QThread::msleep(20); // without a pause the queue grows without end
     }
@@ -47,8 +47,7 @@ int main(int argc, char** argv)
         auto graph = plot.add<QCPGraph>();
         auto ax = plot.axisRect();
         ax->xAxis()->setLabel("Time (s)");
-        ax->yAxis()->setRange(-1.5, 1.5);
-        QObject::connect(graph, &QCPGraph::dataCommitted, &plot, [graph] { graph->rescaleKeyAxis(); });
+        ax->yAxis()->setRange(-1.5, 1.5); // the time axis has no range set: it follows the data
 
         worker.reset(QThread::create(stream, graph->feed())); // feed() on the GUI thread
         worker->start();

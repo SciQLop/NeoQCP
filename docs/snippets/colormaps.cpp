@@ -24,7 +24,6 @@ DOC_SNIPPET(colormaps_cells, 600, 360)
     map->setGradient(QCPColorGradient::gpViridis);
     map->rescaleDataRange();
 
-    customPlot->rescaleAxes();
     // [/colormaps_cells]
 }
 
@@ -74,12 +73,11 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     }
 
     auto ax = customPlot->axisRect();
-    ax->yAxis().setScale(QCPScale::log()).setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    ax->yAxis().setScale(QCPScale::log());
 
     // The bar in the rect's margin, on a log z too: the map that colours through it takes that.
     auto scale = ax->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
-    scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     scaleAxis->setNumberFormat({ 'e', true, false });   // 10^n labels
     scaleAxis->setNumberPrecision(0);
 
@@ -90,7 +88,6 @@ DOC_SNIPPET(colormaps_log, 600, 360)
 
     ax->xAxis()->setLabel("time [s]");
     ax->yAxis()->setLabel("energy [eV]");
-    customPlot->rescaleAxes();
     // [/colormaps_log]
 }
 
@@ -112,7 +109,6 @@ DOC_CODE(colormaps_one_call)
 
     customPlot->axisRect()->xAxis()->setLabel("time [s]");
     customPlot->axisRect()->yAxis()->setLabel("frequency [Hz]");
-    customPlot->rescaleAxes();
     // [/colormaps_one_call]
 }
 
@@ -249,7 +245,6 @@ DOC_SNIPPET(colormaps_interpolation, 600, 300)
         map->setGradient(QCPColorGradient::gpViridis);
         map->setInterpolate(r == 1);
         map->rescaleDataRange();
-        map->rescaleAxes();
         rects[r]->xAxis().setLabel(r == 1 ? "setInterpolate(true)" : "setInterpolate(false)");
     }
     // [/colormaps_interpolation]
@@ -275,7 +270,6 @@ DOC_SNIPPET(colormaps_nan, 600, 360)
     gradient.setNanColor(QColor(160, 160, 160));
     map->setGradient(gradient);
     map->rescaleDataRange(true);
-    customPlot->rescaleAxes();
     // [/colormaps_nan]
 }
 

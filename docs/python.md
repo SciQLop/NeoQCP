@@ -33,6 +33,7 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 - PySide's `from __feature__ import snake_case, true_property` is opt-in, as for any PySide6 class. With it,
   `plot.axis_rect().x_axis()` works and `Q_PROPERTY` values read and write as attributes. Without it, the C++ spelling
   is the only one.
+- The legend is hidden until you ask for it: `plot.legend.setVisible(True)`. A plottable shows there under its `name`.
 - `QCPTheme.light` and `QCPTheme.dark` take the plot in Python: `plot.setTheme(QCPTheme.dark(plot))`.
 - A bound method that creates a part returns it as a Python object that stays valid while its plot lives.
 
@@ -404,4 +405,4 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
 
 `QCPItem` and `QCPPlottable` subclasses can override their drawing and mouse handlers; see "Your own items and
-plottables" above. The `callout` and `peak-fit` programs have no Python twin yet.
+plottables" above.

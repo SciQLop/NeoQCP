@@ -74,7 +74,7 @@ Neither copies a number: the map and your grid share the cells until one of the 
 Every cell is drawn whole, up to halfway to its neighbours. An outer cell reaches as far on its outer side.
 So the picture goes half a cell beyond the outer centres. `setTightBoundary(true)` ends it at the centres instead.
 
-`rescaleAxes()` fits the axes to the centres. Zoom out a little to see the outer cells whole.
+The axes fit the centres. Zoom out a little to see the outer cells whole.
 
 A single column or row of cells fills the range you set for it. Arrays with one column or one row draw with the cell edges (two values for one cell); a lone centre is accepted and installed with a warning naming the edges, because it has no width to draw with.
 

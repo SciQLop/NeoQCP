@@ -96,6 +96,5 @@ for peak in peaks:
     peak.changed.connect(refit)
 
 plot.legend.setVisible(True)
-plot.rescaleAxes()
 plot.show()
 app.exec()

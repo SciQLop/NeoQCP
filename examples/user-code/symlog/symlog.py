@@ -43,7 +43,6 @@ def make() -> QCustomPlot:
     ax2.yAxis().setScale(QCPScale.symlog(0.015))
     ax2.yAxis().setLabel("symlog both")
 
-    plot.rescaleAxes()
     return plot
 
 

@@ -156,6 +156,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Gaps.** `QCPGraph` and `QCPColorMap` detect missing stretches of data and leave them blank instead of joining them. 2.x only broke the line at NaN values. See {doc}`architecture/gap-detection`.
 - **Asynchronous resampling.** `QCPGraph`, `QCPColorMap` and `QCPHistogram2D` do their heavy work on worker threads. The first picture of large data can come a moment after `replot()`.
 - **Deferred data swap.** New data on a `QCPGraph` that is already on screen is shown after a short window (200 ms by default), not at once. Until then the graph reports the old data.
+- **One redraw per burst of edits.** `addData()`, `setData()` and the removals of a `QCPGraph` ask for a redraw on the next event-loop pass. 500 calls in a row redraw once. Call `replot()` when you need the picture right after a call.
 - **Busy state.** These plottables report `busy()` and emit `busyChanged()`. A plottable busy for long is drawn faded, with a ⟳ in its legend entry.
 
 - **Legend of a graph with several columns.** The legend row of a `QCPGraph` shows only the components in `legendComponents()`. The bound columns of error bars leave it on their own; `setComponentInLegend()` changes that.

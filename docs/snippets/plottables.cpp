@@ -286,16 +286,12 @@ DOC_SNIPPET(plottables_histogram_log, 600, 320)
         sample = energy(rng);
 
     auto ax = customPlot->axisRect();
-    ax->xAxis().setScale(QCPScale::log())   // the bins follow the key axis
-        .setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    ax->xAxis().setScale(QCPScale::log());   // the bins follow the key axis
     auto histogram = customPlot->add<QCPHistogram>();
     histogram->setBins(40);
     histogram->setFixedRange(QCPRange(1, 1e4));   // values outside are not counted
     histogram->setColumnColors({ QColor(44, 160, 44) });
     histogram->setData(samples);
-    QObject::connect(histogram, &QCPHistogram::histogramReady, customPlot, [customPlot] {
-        customPlot->rescaleAxes();
-    });
     ax->xAxis().setLabel("energy (eV)");
     ax->yAxis().setLabel("count");
     // [/plottables_histogram_log]
@@ -307,7 +303,6 @@ DOC_CODE(plottables_histogram_binned)
     auto histogram = customPlot->add<QCPHistogram>();
     // 4 bins need 5 edges. One list of heights per column.
     histogram->setBinned({ 0, 1, 2, 4, 8 }, { { 3, 7, 5, 1 }, { 1, 4, 6, 2 } });
-    customPlot->rescaleAxes();
     // [/plottables_histogram_binned]
 }
 
@@ -371,8 +366,7 @@ DOC_SNIPPET(plottables_bubbles, 600, 360)
 DOC_SNIPPET(plottables_polar_bars, 600, 420)
 {
     // [plottables_polar_bars]
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1.2);
 
@@ -391,8 +385,7 @@ DOC_SNIPPET(plottables_polar_bars, 600, 420)
 DOC_SNIPPET(plottables_polar_colormap, 600, 420)
 {
     // [plottables_polar_colormap]
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
 

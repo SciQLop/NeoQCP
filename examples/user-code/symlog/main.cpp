@@ -44,6 +44,5 @@ int main(int argc, char** argv)
     ax2->xAxis()->setScale(QCPScale::symlog());
     ax2->yAxis().setScale(QCPScale::symlog(0.015)).setLabel("symlog both");
 
-    plot.rescaleAxes();
     return run(app, plot);
 }

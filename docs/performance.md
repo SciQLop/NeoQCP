@@ -201,7 +201,7 @@ A data source can feed several graphs. The samples are stored once. Here an over
 
 ### Batch changes, replot once
 
-Setters schedule one repaint, so a burst of changes costs one redraw. `replot()` forces that redraw now, when a synchronous frame is needed.
+Setters and data calls schedule one repaint, so a burst of changes costs one redraw: 500 `addData()` calls in a row redraw once. `replot()` forces that redraw now, when a synchronous frame is needed.
 
 When several parts of your code each want a replot, use `replot(QCustomPlot::rpQueuedReplot)`. The replot runs on the next event-loop pass, and all the queued requests in between become one.
 

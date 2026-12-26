@@ -99,10 +99,7 @@ for (int i = 0; i < 101; ++i)
     x[i] = i / 50.0 - 1;
     y[i] = x[i] * x[i];
 }
-plot->addGraph();
-plot->graph(0)->setData(x, y);
-plot->rescaleAxes();
-plot->replot();
+plot->axisRect()->line(x, y); // the axes fit the data
 ```
 
 For large data, move your vectors into a graph. Nothing is copied:

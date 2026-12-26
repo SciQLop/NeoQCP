@@ -59,7 +59,6 @@ def make() -> QCustomPlot:
     signal.xAxis().setLabel("Time (s)")
     signal.yAxis().setLabel("Signal")
 
-    plot.rescaleAxes()
     signal.xAxis().setRange(0, 20)
     return plot
 

@@ -39,7 +39,7 @@ NeoQCP builds with CMake 3.21 or newer. `FetchContent` builds it as part of your
 ```cmake
 cmake_minimum_required(VERSION 3.21)
 project(my-plot-app LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 

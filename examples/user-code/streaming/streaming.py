@@ -22,7 +22,7 @@ def stream(feed):
     while feed.connected():
         keys = np.arange(row, row + ROWS_PER_BATCH) * KEY_STEP  # new arrays for every batch
         values = np.sin(np.pi * keys) + rng.normal(0.0, 0.1, keys.size)
-        feed.addData(keys, values, True)  # queued: the plot's thread runs it later
+        feed.addData(keys, values, alreadySorted=True)  # queued: the plot's thread runs it later
         feed.removeDataBefore(keys[-1] - KEPT_SECONDS)
         row += ROWS_PER_BATCH
         time.sleep(0.02)  # without a pause the queue grows without end
@@ -34,8 +34,7 @@ def make():
     ax = plot.axisRect()
     graph = ax.line([], [])  # empty for now: the worker fills it
     ax.xAxis().setLabel("Time (s)")
-    ax.yAxis().setRange(-1.5, 1.5)
-    graph.dataCommitted.connect(lambda: graph.rescaleKeyAxis())
+    ax.yAxis().setRange(-1.5, 1.5)  # the time axis has no range set: it follows the data
     return plot, graph
 
 

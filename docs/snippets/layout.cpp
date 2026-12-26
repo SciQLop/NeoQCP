@@ -167,7 +167,6 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
         }
         auto graph = rect->add<QCPGraph>(x, y);
         graph->setPen(QPen(color, 2));
-        graph->rescaleAxes();
     };
     plotIn(top, 1, QColor(31, 119, 180));
     plotIn(bottomLeft, 3, QColor(255, 127, 14));
@@ -233,7 +232,6 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
     colorMap->setColorScale(colorScale);
     colorMap->setGradient(QCPColorGradient::gpViridis);
     colorMap->rescaleDataRange(true);
-    customPlot->rescaleAxes();
 
     QCPAlignmentGroup::create(
         { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScale) },

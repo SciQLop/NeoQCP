@@ -16,8 +16,7 @@ It works, but it is smaller than the Cartesian side: one graph type, no selectio
 
 ## A first polar plot
 
-A polar area does not share the default axis rect.
-It replaces it: clear the plot layout, then add the polar area in its place.
+A polar area does not share the default axis rect: `polarArea()` puts one in its place.
 
 ```{literalinclude} snippets/polar.cpp
 :start-after: // [polar_basic]
@@ -28,7 +27,7 @@ It replaces it: clear the plot layout, then add the polar area in its place.
 
 ![Three microphone pickup patterns](images/polar-basic.png)
 
-- `plotLayout()->clear()` deletes the default axis rect, with its four axes and the legend. There is no `axisRect()` left to ask, and `customPlot->legend` is null.
+- `polarArea()` puts a polar area in the place of the default axis rect, which goes with its four axes and the legend. `polarArea(row, column)` makes one in another cell, and a later call returns the area that is there. A rect that already shows data is kept: the call is refused. There is no `axisRect()` left to ask, and `customPlot->legend` is null.
 - `area->add<QCPPolarGraph>()` creates a graph on the area's first radial axis. It is an ordinary plottable: the plot owns it, lists it, puts it in the legend, and `plot.remove(graph)` deletes it.
 - `setData(angles, radii)` copies the points. The angles are in the angular axis' coordinates: degrees here.
 - `setPen()`, `setBrush()` and `setScatterStyle()` work as on a `QCPGraph`. A brush fills the closed curve.

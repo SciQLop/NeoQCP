@@ -39,13 +39,10 @@ DOC_SNIPPET(export_pdf, 600, 360)
     ax->line(f, power);
     ax->xAxis()
         .setScale(QCPScale::log())
-        .setTicker(QSharedPointer<QCPAxisTickerLog>::create())
         .setLabel("frequency (Hz)");
     ax->yAxis()
         .setScale(QCPScale::log())
-        .setTicker(QSharedPointer<QCPAxisTickerLog>::create())
         .setLabel("power");
-    customPlot->rescaleAxes();
 
     QTemporaryDir dir;
     const QString file = dir.filePath("spectrum.pdf");
@@ -68,7 +65,6 @@ DOC_CODE(export_formats)
         .setData(x, y)
         .setLineStyle(QCPGraph::lsStepCenter)
         .setBrush(QColor(31, 119, 180, 50));
-    customPlot->rescaleAxes();
 
     QTemporaryDir dir;
     const bool ok = customPlot->saveJpg(dir.filePath("steps.jpg"), { .size = QSize(600, 360), .quality = 90 })
@@ -91,7 +87,6 @@ DOC_CODE(export_pixmap)
         v[i] = std::cos(t[i]) * std::exp(-t[i] / 5);
     }
     customPlot->axisRect()->line(t, v);
-    customPlot->rescaleAxes();
 
     const QPixmap thumbnail = customPlot->toPixmap({ .size = QSize(300, 180) });   // 300 x 180 pixels
     // the same layout on 600 x 360 pixels
@@ -114,7 +109,6 @@ DOC_CODE(export_to_painter)
     }
     auto ax = customPlot->axisRect();
     ax->line(t, v);
-    customPlot->rescaleAxes();
 
     QImage figure(1200, 360, QImage::Format_ARGB32_Premultiplied);
     figure.fill(Qt::white);
@@ -134,7 +128,6 @@ DOC_CODE(export_to_painter)
 DOC_CODE(export_transparent)
 {
     customPlot->axisRect()->line(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
-    customPlot->rescaleAxes();
     QTemporaryDir dir;
     const QString file = dir.filePath("transparent.png");
     // [export_transparent]

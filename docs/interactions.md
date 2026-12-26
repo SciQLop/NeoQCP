@@ -57,8 +57,8 @@ A browser cannot tell a trackpad swipe from a mouse wheel: both arrive as wheel 
 
 ## Choose which axes move
 
-By default the mouse moves the bottom and left axes only.
-With more axes, list them for each orientation:
+By default the mouse moves the rect's bottom, left, top and right axes. An axis from `addAxis()`, or a second `twinY()`, does not move.
+List the axes for each orientation to choose:
 
 ```{literalinclude} snippets/interactions.cpp
 :start-after: // [interactions_drag_axes]

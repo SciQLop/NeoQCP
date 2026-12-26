@@ -229,7 +229,7 @@ It takes the bin edges, in increasing order, and one list of heights per column.
 - `setBinned()` replaces the data source, and the normalization does not apply to these heights.
 
 Binning runs on a worker thread, like the resampling of the zero-copy plottables ({doc}`performance`).
-Right after `setData()` there are no bars yet. That is why the examples rescale the axes on `histogramReady`.
+Right after `setData()` there are no bars yet. The axes fit them when they arrive.
 `histogram()` returns the bins and heights on screen, or an empty handle before the first result.
 A histogram cannot be selected with the mouse yet.
 
@@ -541,12 +541,14 @@ It takes its field as two 2-D sources, the source type of a colour map, one for 
 
 - `rect->streamlines(x, y, u, v, { .density = 1.5 })` takes the grid axes and flat x-major fields: `u[i * y.size() + j]` at `x[i], y[j]`.
 - The field is sampled bilinearly; lines are integrated with RK4 in the normalised grid box, each axis scaled by its own span, at a fixed step of a fifth of the line spacing.
-- `density` sets the spacing: about 30 lines side by side per unit of density. A new line starts one spacing beside another and is followed both ways.
+- `density` sets the spacing: about 30 lines side by side per unit of density, at most 10. A new line starts one spacing beside another and is followed both ways.
 - A line stops half a spacing from another line or from itself, at the grid edge, and at a NaN cell. An orbit closes.
 - The arrow head in the middle is drawn with pixel offsets, so asymmetric axes and zoom keep it unskewed and the same size.
 - Grids with y per column, fewer than two rows or columns, mismatched sizes or a zero span are refused by `setDataSource()` with a misuse message; descending x or y grids are accepted.
 - The cost depends on the density, not on the grid size: the grid is only sampled, never walked.
-- Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse them. A zoom turns the arrow heads.
+- A worker computes the lines in data coordinates after a change, so a dense field does not block the window. The old lines
+  stay until the new ones are there. A pan and a zoom reuse them; a zoom turns the arrow heads.
+- `lines()` and an export give the lines of the last change at once: they compute them when the worker is not done.
 
 Reference: <a href="api/classQCPStreamlines.html">QCPStreamlines</a>.
 

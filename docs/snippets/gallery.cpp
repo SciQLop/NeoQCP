@@ -46,8 +46,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
 
     // Ion energy spectrogram at 1 min: a cold 1 keV beam, then a hot, broad sheath.
     auto spectraRect = customPlot->add<QCPAxisRect>(1, 0);
-    spectraRect->yAxis().setScale(QCPScale::log())
-        .setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    spectraRect->yAxis().setScale(QCPScale::log());
     const int channels = 40;
     std::vector<double> minutes, energy(channels), flux;
     for (int j = 0; j < channels; ++j)
@@ -67,7 +66,6 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     }
     auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
-    scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     scaleAxis->setNumberFormat({ 'e', true, false });
     scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap>(
@@ -105,7 +103,6 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     customPlot->legend->item(0).as<QCPGroupLegendItem>()->setExpanded(true);
     fieldRect->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
     customPlot->setTheme(QCPTheme::dark(customPlot));
-    customPlot->rescaleAxes();
     fieldRect->yAxis().setRange(-25, 40);
     // [/gallery_space_weather]
 }
@@ -439,8 +436,7 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
 DOC_SNIPPET(gallery_polar_bars, 640, 480)
 {
     // [gallery_polar_bars]
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1.1);
 
@@ -458,8 +454,7 @@ DOC_SNIPPET(gallery_polar_bars, 640, 480)
 DOC_SNIPPET(gallery_polar_heatmap, 640, 480)
 {
     // [gallery_polar_heatmap]
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
 
@@ -512,8 +507,7 @@ DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
     // [gallery_antenna_pattern]
     // 16 antennas half a wavelength apart, steered 20 degrees off broadside.
     // A Hann taper trades a wider main lobe for much lower side lobes.
-    customPlot->plotLayout()->clear();
-    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    auto area = customPlot->polarArea();
     area->angularAxis()->setRange(0, 360);
     auto gainAxis = area->radialAxis();
     gainAxis->setRange(-50, 0);
