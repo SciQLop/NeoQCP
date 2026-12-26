@@ -37,6 +37,9 @@ private slots:
     void noLineIsNearAnother();
     void aLineIsLongWhereTheFieldIsSmooth();
     void aWeakFieldHasTheSameLines();
+    void aWorkerTracesTheLines();
+    void anExportHasTheLinesAtOnce();
+    void readingTheLinesGivesThoseOfTheLastChange();
 
 private:
     QCustomPlot* mPlot = nullptr;

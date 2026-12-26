@@ -47,6 +47,14 @@ void makeUniform(std::vector<double>& x, std::vector<double>& y, std::vector<dou
     u.assign(std::size_t(n * n), 1.0);
     v.assign(std::size_t(n * n), 0.0);
 }
+
+//! Draws once the worker has traced the lines.
+void drawLines(QCustomPlot& plot)
+{
+    for (int i = 0; i < plot.plottableCount(); ++i)
+        QTRY_VERIFY(!plot.plottable(i)->busy());
+    plot.replot();
+}
 } // namespace
 
 void TestStreamlines::init()
@@ -71,7 +79,7 @@ void TestStreamlines::recordedLinesHaveArrowHeads()
     const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 1.0 });
     QVERIFY(lines);
     mLines = lines.get();
-    mPlot->replot();
+    drawLines(*mPlot);
     int polylines = 0, heads = 0;
     for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
     {
@@ -104,7 +112,7 @@ void TestStreamlines::arrowHeadsUsePixelOffsets()
     QVERIFY(lines);
     mLines = lines.get();
     mPlot->yAxis->setRange(-2, 2);
-    mPlot->replot();
+    drawLines(*mPlot);
     double firstLength = 0.0;
     int arrows = 0;
     for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
@@ -133,11 +141,11 @@ void TestStreamlines::densityAddsLines()
     makeUniform(x, y, u, v, 8);
     const auto sparse = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 });
     QVERIFY(sparse);
-    mPlot->replot();
+    drawLines(*mPlot);
     const int sparseLines = int(sparse->lines().size());
     const auto dense = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 2.0 });
     QVERIFY(dense);
-    mPlot->replot();
+    drawLines(*mPlot);
     QVERIFY(int(dense->lines().size()) > sparseLines);
 }
 
@@ -148,11 +156,11 @@ void TestStreamlines::costDoesNotFollowTheGrid()
     makeUniform(x2, y2, u2, v2, 40);
     const auto coarse = mPlot->axisRect()->streamlines(x1, y1, u1, v1, { .density = 1.0 });
     QVERIFY(coarse);
-    mPlot->replot();
+    drawLines(*mPlot);
     const int coarseCommands = coarse->mCore.recordedCommandCount();
     const auto fine = mPlot->axisRect()->streamlines(x2, y2, u2, v2, { .density = 1.0 });
     QVERIFY(fine);
-    mPlot->replot();
+    drawLines(*mPlot);
     QCOMPARE(fine->lines().size(), coarse->lines().size());
     QCOMPARE(fine->mCore.recordedCommandCount(), coarseCommands);
 }
@@ -164,14 +172,14 @@ void TestStreamlines::aPanReusesTheRecordingAndAZoomTurnsTheHeads()
     const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 1.0 });
     QVERIFY(lines);
     mLines = lines.get();
-    mPlot->replot();
-    mPlot->replot();
+    drawLines(*mPlot);
+    drawLines(*mPlot);
     const int recorded = mLines->mCore.recordingCount();
     mPlot->xAxis->setRange(-1.9, 2.1);
-    mPlot->replot();
+    drawLines(*mPlot);
     QCOMPARE(mLines->mCore.recordingCount(), recorded);
     mPlot->xAxis->setRange(-1.0, 1.0);
-    mPlot->replot();
+    drawLines(*mPlot);
     QVERIFY(mLines->mCore.recordingCount() > recorded);
 }
 
@@ -183,7 +191,7 @@ void TestStreamlines::clickSelectsTheField()
     QVERIFY(lines);
     mLines = lines.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    drawLines(*mPlot);
     QVERIFY(!mLines->lines().empty());
     const auto& line = mLines->lines().front();
     const QPointF pixel = mLines->coordsToPixels(line[line.size() / 2].x(), line[line.size() / 2].y());
@@ -251,10 +259,10 @@ void TestStreamlines::scaledXKeepsTheLinesScaled()
         value *= scale;
     const auto original = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.8 });
     QVERIFY(original);
-    mPlot->replot();
+    drawLines(*mPlot);
     const auto scaled = mPlot->axisRect()->streamlines(xs, y, us, v, { .density = 0.8 });
     QVERIFY(scaled);
-    mPlot->replot();
+    drawLines(*mPlot);
     QCOMPARE(scaled->lines().size(), original->lines().size());
     QVERIFY(!original->lines().empty());
     for (std::size_t l = 0; l < original->lines().size(); ++l)
@@ -376,7 +384,7 @@ void TestStreamlines::logAxisRangeStaysPositive()
     const QCPRange values = mLines->getValueRange(found, QCP::sdPositive);
     QVERIFY(found);
     QVERIFY(values.lower > 0.0);
-    mPlot->replot();
+    drawLines(*mPlot);
 }
 
 void TestStreamlines::legendHasARow()
@@ -403,11 +411,11 @@ void TestStreamlines::setDataReplacesTheField()
     const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 1.0 });
     QVERIFY(lines);
     mLines = lines.get();
-    mPlot->replot();
+    drawLines(*mPlot);
     const int commands = mLines->mCore.recordedCommandCount();
     makeUniform(x, y, u, v, 8);
     mLines->setData(x, y, u, v);
-    mPlot->replot();
+    drawLines(*mPlot);
     QVERIFY(mLines->mCore.recordedCommandCount() != commands);
     QVERIFY(!mLines->lines().empty());
 }
@@ -480,7 +488,7 @@ void TestStreamlines::headsPointAlongTheLineOnScreen()
     };
     const auto pointsAlong = [&]
     {
-        mPlot->replot();
+        drawLines(*mPlot);
         const QPointF head = headDirection(mLines->mCore.recordedList()), line = onScreen();
         return std::hypot(head.x() - line.x(), head.y() - line.y()) < 1e-6;
     };
@@ -504,7 +512,7 @@ void TestStreamlines::theHeadSitsHalfwayOnScreenOnALogAxis()
     const std::vector<double> u { 1.0, 1.0, 1.0, 1.0 }, v { 0.0, 0.0, 0.0, 0.0 };
     mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.05 }).get();
     QVERIFY(mLines);
-    mPlot->replot();
+    drawLines(*mPlot);
     QVERIFY(!mLines->lines().empty());
     const std::vector<QPointF>& line = mLines->lines().front();
     for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
@@ -527,7 +535,7 @@ void TestStreamlines::recordingsShareTheLines()
     makeUniform(x, y, u, v, 6);
     mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 }).get();
     QVERIFY(mLines);
-    mPlot->replot();
+    drawLines(*mPlot);
     for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
@@ -581,4 +589,54 @@ void TestStreamlines::aWeakFieldHasTheSameLines()
     QVERIFY(strong && weak);
     QVERIFY(strong->lineCount() > 0);
     QCOMPARE(weak->lineCount(), strong->lineCount());
+}
+
+void TestStreamlines::aWorkerTracesTheLines()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 2.0 }).get();
+    QVERIFY(mLines);
+    QVERIFY(mLines->busy());
+    mPlot->replot(); // does not wait
+    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+    drawLines(*mPlot);
+    const int dense = mLines->mCore.recordedCommandCount();
+    QVERIFY(dense > 0);
+    mLines->setDensity(1.0);
+    mPlot->replot(); // the old lines stay until the new ones land
+    QCOMPARE(mLines->mCore.recordedCommandCount(), dense);
+    drawLines(*mPlot);
+    QVERIFY(mLines->mCore.recordedCommandCount() < dense);
+    mLines->setDataSource(nullptr, nullptr);
+    mPlot->replot();
+    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+}
+
+void TestStreamlines::anExportHasTheLinesAtOnce()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    const QImage empty = mPlot->toPixmap().toImage();
+    mLines = mPlot->axisRect()->streamlines(x, y, u, v).get();
+    QVERIFY(mLines);
+    mLines->setWantsLegend(false);
+    const QImage first = mPlot->toPixmap().toImage();
+    QVERIFY(first != empty);
+    drawLines(*mPlot);
+    QVERIFY(mLines->mCore.recordedCommandCount() > 0); // the screen has them too
+    QCOMPARE(mPlot->toPixmap().toImage(), first);
+}
+
+void TestStreamlines::readingTheLinesGivesThoseOfTheLastChange()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    QCPStreamlines alone(x, y, u, v); // outside a plot
+    const qsizetype sparse = alone.lineCount();
+    QVERIFY(sparse > 0);
+    alone.setDensity(2.0);
+    QVERIFY(alone.lineCount() > sparse);
+    alone.setDataSource(nullptr, nullptr);
+    QCOMPARE(alone.lineCount(), qsizetype(0));
 }

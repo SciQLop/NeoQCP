@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../datasource/async-pipeline.h"
 #include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../data-adapters.h"
@@ -45,9 +46,10 @@ public:
     }
 
     [[nodiscard]] double density() const { return mDensity; }
-    //! About 30 * density lines fit side by side along each axis. Above 0, at most 40.
+    //! About 30 * density lines fit side by side along each axis. Above 0, at most 10.
     void setDensity(double density);
-    //! The computed lines in data coordinates; empty before a draw or with no lines.
+    //! The lines in data coordinates. A worker computes them for the screen; a call that comes
+    //! before it is done computes them now. Valid until the next change or event.
     [[nodiscard]] const std::vector<std::vector<QPointF>>& lines() const;
     [[nodiscard]] qsizetype lineCount() const { return qsizetype(lines().size()); }
 
@@ -64,9 +66,24 @@ signals:
 protected:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
+    [[nodiscard]] bool prepareExport() override;
+    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    void retireParts() override;
+    void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
+    {
+        if (scheduler)
+            mPipeline.setScheduler(scheduler);
+        else
+            mPipeline.deferJobs();
+    }
 
 private:
     friend class TestStreamlines;
+    using Lines = std::vector<std::vector<QPointF>>;
+    struct Field
+    {
+        std::shared_ptr<const QCPDataSource2D> u, v;
+    };
     //! Halfway along a line on screen, and the line's direction there, a unit vector in pixels.
     struct Middle
     {
@@ -74,12 +91,16 @@ private:
         QPointF direction;
     };
     [[nodiscard]] std::optional<Middle> middleOf(const std::vector<QPointF>& line) const;
-    [[nodiscard]] std::vector<std::vector<QPointF>> computeLines() const;
+    void installTransform();
+    [[nodiscard]] static Lines linesOf(const Field& field, double density);
+    //! The lines that are there now, none before the first ones.
+    [[nodiscard]] std::shared_ptr<const Lines> currentLines() const;
 
     std::shared_ptr<const QCPDataSource2D> mU;
     std::shared_ptr<const QCPDataSource2D> mV;
     double mDensity = 1.0;
-    mutable std::shared_ptr<const std::vector<std::vector<QPointF>>> mLines; // none: to compute
+    //! The result is shared once more: a recording keeps the lines it draws.
+    mutable QCPAsyncPipeline<Field, std::shared_ptr<const Lines>> mPipeline;
 };
 
 template <typename T, typename Self>

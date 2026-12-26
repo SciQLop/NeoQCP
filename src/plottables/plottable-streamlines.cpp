@@ -325,7 +325,18 @@ private:
 };
 } // namespace
 
-QCPStreamlines::QCPStreamlines() : QCPPlottable() { }
+QCPStreamlines::QCPStreamlines() : QCPPlottable(), mPipeline(nullptr, this)
+{
+    installTransform();
+    connect(&mPipeline, &QCPAsyncPipelineBase::finished, this, [this] { update(); });
+    connect(&mPipeline, &QCPAsyncPipelineBase::busyChanged, this, [this] { updateEffectiveBusy(); });
+}
+
+void QCPStreamlines::retireParts()
+{
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
 
 QCPStreamlines::~QCPStreamlines()
 {
@@ -335,11 +346,12 @@ QCPStreamlines::~QCPStreamlines()
 void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
                                    std::shared_ptr<const QCPDataSource2D> v)
 {
+    const QCPEmissionScope scope;
     if (!u && !v)
     {
         mU.reset();
         mV.reset();
-        mLines.reset();
+        mPipeline.setSource(nullptr);
         update();
         emitDataCommitted();
         return;
@@ -356,7 +368,7 @@ void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
                         "the grid needs two distinct finite x values and two distinct finite y values");
     mU = std::move(u);
     mV = std::move(v);
-    mLines.reset();
+    mPipeline.setSource(std::make_shared<const Field>(Field { mU, mV }));
     update();
     emitDataCommitted();
 }
@@ -364,31 +376,58 @@ void QCPStreamlines::setDataSource(std::shared_ptr<const QCPDataSource2D> u,
 void QCPStreamlines::setDensity(double density)
 {
     const QCPEmissionScope scope;
-    QCP_CHECK_OR_RETURN(density > 0.0 && density <= 40.0, "density must be above 0 and at most 40");
+    QCP_CHECK_OR_RETURN(density > 0.0 && density <= 10.0, "density must be above 0 and at most 10");
     if (mDensity == density)
         return;
     mDensity = density;
-    mLines.reset();
+    installTransform();
+    mPipeline.onDataChanged();
     update();
     qcpEmit(this, mParentPlot, &QCPStreamlines::densityChanged, mDensity);
 }
 
-const std::vector<std::vector<QPointF>>& QCPStreamlines::lines() const
+void QCPStreamlines::installTransform()
 {
-    if (!mLines)
-        mLines = std::make_shared<const std::vector<std::vector<QPointF>>>(computeLines());
-    return *mLines;
+    mPipeline.setTransform(TransformKind::ViewportIndependent,
+                           [density = mDensity](const Field& field, const ViewportParams&, std::any&)
+                           {
+                               return std::make_shared<std::shared_ptr<const Lines>>(
+                                   std::make_shared<const Lines>(linesOf(field, density)));
+                           });
 }
 
-std::vector<std::vector<QPointF>> QCPStreamlines::computeLines() const
+std::shared_ptr<const QCPStreamlines::Lines> QCPStreamlines::currentLines() const
 {
-    std::vector<std::vector<QPointF>> lines;
-    if (!mU || !mV)
-        return lines;
-    const GridField field(*mU, *mV);
+    const std::shared_ptr<const Lines>* lines = mPipeline.result();
+    return lines ? *lines : nullptr;
+}
+
+const std::vector<std::vector<QPointF>>& QCPStreamlines::lines() const
+{
+    static const Lines none;
+    if (mPipeline.resultIsOfOlderData() && mPipeline.runSynchronously(ViewportParams {}))
+    {
+        mPipeline.supersedeEarlierJobs();
+        const_cast<QCPStreamlines*>(this)->update();
+    }
+    const std::shared_ptr<const Lines>* lines = mPipeline.result();
+    return lines ? **lines : none;
+}
+
+// An export runs no event loop: the lines of a job would come too late.
+bool QCPStreamlines::prepareExport()
+{
+    (void)lines();
+    return false; // they change no layout
+}
+
+QCPStreamlines::Lines QCPStreamlines::linesOf(const Field& sources, double density)
+{
+    Lines lines;
+    const GridField field(*sources.u, *sources.v);
     if (!field.usable())
         return lines;
-    for (std::vector<QPointF>& line : EvenLines(field, mDensity).trace())
+    for (std::vector<QPointF>& line : EvenLines(field, density).trace())
     {
         for (QPointF& point : line)
             point = field.point(point.x(), point.y());
@@ -428,7 +467,8 @@ QCPRange QCPStreamlines::getValueRange(bool& foundRange, QCP::SignDomain inSignD
 
 void QCPStreamlines::draw(QCPDrawContext& context) const
 {
-    if (!mU || !mV)
+    const std::shared_ptr<const Lines> shared = currentLines();
+    if (!shared)
         return;
     const QCPAxis* keyAxis = keyAxisRaw();
     const QCPAxis* valueAxis = valueAxisRaw();
@@ -439,10 +479,10 @@ void QCPStreamlines::draw(QCPDrawContext& context) const
     const QCPRange values = context.valueWindow();
     const auto shown = [](const QCPRange& window, double at)
     { return !(window.size() > 0.0) || window.contains(at); };
-    for (const std::vector<QPointF>& line : lines())
+    for (const std::vector<QPointF>& line : *shared)
     {
         // The recording shares the lines, which live as long as either.
-        context.polyline(std::shared_ptr<const std::vector<QPointF>>(mLines, &line), mPen);
+        context.polyline(std::shared_ptr<const std::vector<QPointF>>(shared, &line), mPen);
         const std::optional<Middle> middle = middleOf(line);
         if (!middle || !shown(keys, middle->at.x()) || !shown(values, middle->at.y()))
             continue;

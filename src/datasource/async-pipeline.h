@@ -425,6 +425,7 @@ private:
     friend class QCPHistogram;
     friend class QCPHistogram2D;
     friend class QCPGraph;
+    friend class QCPStreamlines;
     [[nodiscard]] bool resultIsOfOlderData() const
     {
         QMutexLocker lock(&mMutex);
