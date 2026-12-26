@@ -172,6 +172,7 @@ private slots:
     void QCPEvents_Record1M();
     void QCPBubbles_Record1M();
     void QCPVectorField_Record1M();
+    void QCPStreamlines_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -3444,6 +3445,37 @@ void Benchmark::QCPVectorField_Record1M()
     QBENCHMARK
     {
         field->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPStreamlines_Record1M()
+{
+    const int n = 1000;
+    std::vector<double> x(std::size_t(n)), y(std::size_t(n));
+    std::vector<double> u(std::size_t(n) * std::size_t(n));
+    std::vector<double> v(std::size_t(n) * std::size_t(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * i / (n - 1);
+        y[std::size_t(i)] = 10.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            u[std::size_t(i) * std::size_t(n) + std::size_t(j)] = -y[std::size_t(j)];
+            v[std::size_t(i) * std::size_t(n) + std::size_t(j)] = x[std::size_t(i)];
+        }
+    auto* field = mPlot->add<QCPStreamlines>().get();
+    field->setData(x, y, u, v);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    bool dense = false;
+    QBENCHMARK
+    {
+        dense = !dense;
+        field->setDensity(dense ? 1.5 : 1.6);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
 }

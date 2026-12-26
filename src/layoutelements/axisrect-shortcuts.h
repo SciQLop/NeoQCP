@@ -38,6 +38,8 @@
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
+#include "../plottables/plottable-streamlines.h"
+#include "../datasource/soa-datasource-2d.h"
 #include "../plottables/plottable-vectorfield.h"
 #include "../plottables/plottable-violin.h"
 #include "../plottables/box-stats.h"
@@ -985,6 +987,57 @@ qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& colum
     plot->setData(keys, columns);
     plot->setNames(options.names);
     plot->setBaseline(options.baseline);
+    return plot;
+}
+
+/*!
+  Streamlines of the field (\a u, \a v) on the grid \a x x \a y, flat x-major: u[i * y.size() + j]
+  at x[i], y[j]. \a options names the seed density and the axes; mismatched grid sizes are misuse
+  and add nothing.
+*/
+template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
+qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(const X& x, const Y& y, const U& u,
+                                                        const V& v,
+                                                        const QCPStreamlinesOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> xs = qcp::toDoubles(x);
+    const std::vector<double> ys = qcp::toDoubles(y);
+    const std::vector<double> us = qcp::toDoubles(u);
+    const std::vector<double> vs = qcp::toDoubles(v);
+    QCP_CHECK_OR_RETURN((xs.empty() && ys.empty() && us.empty() && vs.empty())
+                            || (!xs.empty() && !ys.empty()
+                                && us.size() == xs.size() * ys.size()
+                                && vs.size() == xs.size() * ys.size()),
+                        "u and v need one value per grid point: x.size() * y.size()", { });
+    const qcp::HandleFor<QCPStreamlines> plot = add<QCPStreamlines>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDensity(options.density);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setData(xs, ys, us, vs);
+    return plot;
+}
+
+qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(
+    std::shared_ptr<const QCPDataSource2D> u, std::shared_ptr<const QCPDataSource2D> v,
+    const QCPStreamlinesOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(u && v, "streamlines need both a u and a v field source", { });
+    QCP_CHECK_OR_RETURN(u->xSize() == v->xSize() && u->ySize() == v->ySize()
+                            && u->yIs2D() == v->yIs2D(),
+                        "u and v need the same grid", { });
+    const qcp::HandleFor<QCPStreamlines> plot = add<QCPStreamlines>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDensity(options.density);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setDataSource(std::move(u), std::move(v));
     return plot;
 }
 

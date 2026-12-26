@@ -648,3 +648,28 @@ DOC_SNIPPET(gallery_quiver, 640, 440)
     customPlot->legend->setVisible(true);
     // [/gallery_quiver]
 }
+
+DOC_SNIPPET(gallery_streamlines, 640, 440)
+{
+    // [gallery_streamlines]
+    const int n = 50;
+    std::vector<double> x(n), y(n), u, v;
+    for (int i = 0; i < n; ++i)
+    {
+        x[i] = -3.0 + 6.0 * i / (n - 1);
+        y[i] = -3.0 + 6.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            const double px = x[i], py = y[j];
+            u.push_back(-py + 0.5 * px);
+            v.push_back(px + 0.5 * py);
+        }
+    auto ax = customPlot->axisRect();
+    ax->streamlines(x, y, u, v, { .density = 1.5, .name = "flow" });
+    ax->xAxis().setLabel("x").setRange(-3, 3);
+    ax->yAxis().setLabel("y").setRange(-3, 3);
+    customPlot->legend->setVisible(true);
+    // [/gallery_streamlines]
+}

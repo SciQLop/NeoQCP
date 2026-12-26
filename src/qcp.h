@@ -106,6 +106,7 @@
 #include "plottables/plottable-waterfall.h"
 #include "plottables/plottable-stackedareas.h"
 #include "plottables/plottable-statisticalbox.h"
+#include "plottables/plottable-streamlines.h"
 #include "plottables/plottable-vectorfield.h"
 #include "plottables/plottable-violin.h"
 #include "datasource/datasource-2d.h"

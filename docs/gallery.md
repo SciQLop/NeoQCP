@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Streamlines
+:img-top: images/gallery-streamlines.png
+:link: gallery-streamlines
+:link-type: ref
+:::
+
 :::{grid-item-card} Vector field
 :img-top: images/gallery-quiver.png
 :link: gallery-quiver
@@ -463,6 +469,33 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_quiver]
 :end-before: // [/gallery_quiver]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-streamlines)=
+## Streamlines
+
+Lines following an outward spiral field, seeded on a spacing grid and stopped where one reaches
+another.
+
+- `QCPStreamlines` integrates a grid field with RK4 and draws an arrow head in the middle of each line ({doc}`plottables`).
+- The lines are computed in data coordinates once, so panning and zooming reuse the recording.
+
+![Spiral streamlines with arrow heads](images/gallery-streamlines.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_streamlines
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_streamlines]
+:end-before: // [/gallery_streamlines]
 :language: cpp
 :dedent:
 ```

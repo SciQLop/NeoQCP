@@ -83,6 +83,8 @@ class QCPViolin;
 struct QCPViolinOptions;
 class QCPVectorField;
 struct QCPVectorFieldOptions;
+class QCPDataSource2D;
+class QCPStreamlines;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -264,6 +266,17 @@ struct QCPHistOptions
     int bins = 10;
     std::optional<QBrush> brush = std::nullopt;
     std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::streamlines() styles the lines it makes: the seed density, the name and axes.
+*/
+struct QCPStreamlinesOptions
+{
+    double density = 1.0;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -544,6 +557,16 @@ public:
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
     QCPVectorFieldOps<QCPVectorField, void> quiver(const X& x, const Y& y, const U& u, const W& v,
                                                    const QCPVectorFieldOptions& options);
+    // Streamlines of a field (x, y, u, v) on the grid x x y, with the density and name of
+    // \a options. Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
+    QCPStreamlinesOps<QCPStreamlines, void> streamlines(const X& x, const Y& y, const U& u,
+                                                        const V& v,
+                                                        const QCPStreamlinesOptions& options = { });
+    //! The source form of streamlines(): two field sources of a colour map, u and v.
+    QCPStreamlinesOps<QCPStreamlines, void> streamlines(std::shared_ptr<const QCPDataSource2D> u,
+                                                        std::shared_ptr<const QCPDataSource2D> v,
+                                                        const QCPStreamlinesOptions& options = { });
     // Violins: one Gaussian density per key from its samples, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange K, std::ranges::forward_range S>

@@ -236,6 +236,8 @@ COVERED = {
     "bubbles": (lambda e: e.rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0]), B.QCPBubbles),
     "violin": (lambda e: e.rect.violin([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0]]), B.QCPViolin),
     "quiver": (lambda e: e.rect.quiver([0.0, 1.0], [0.0, 1.0], [1.0, 0.0], [0.0, 1.0]), B.QCPVectorField),
+    "streamlines": (lambda e: e.rect.streamlines([0.0, 1.0], [0.0, 1.0], [1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0]),
+                    B.QCPStreamlines),
     "stackedAreas": (lambda e: stacked_row(e).stackedAreas(), B.QCPStackedAreas),
     "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),

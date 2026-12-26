@@ -3200,6 +3200,30 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- Streamlines: x, y grid axes and two flat x-major fields u and v; density and name as keywords. -->
+        <add-function signature="streamlines(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, double@density@ = 1.0, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStreamlines*">
+            <inject-code class="target" position="beginning">
+                auto uSource = neoqcpSource2D(%1, %2, %3);
+                if (!uSource)
+                    return nullptr;
+                auto vSource = neoqcpSource2D(%1, %2, %4);
+                if (!vSource)
+                    return nullptr;
+                if (uSource-&gt;xSize() != vSource-&gt;xSize() || uSource-&gt;ySize() != vSource-&gt;ySize()) {
+                    PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
+                    return nullptr;
+                }
+                QCPStreamlinesOptions options;
+                options.density = %5;
+                options.name = %6;
+                options.keyAxis = axisHandle(%7);
+                options.valueAxis = axisHandle(%8);
+                QCPStreamlines* lines = %CPPSELF-&gt;streamlines(
+                    std::shared_ptr&lt;const QCPDataSource2D&gt;(uSource),
+                    std::shared_ptr&lt;const QCPDataSource2D&gt;(vSource), options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStreamlines_IDX]), lines, self);
+            </inject-code>
+        </add-function>
         <!-- Vector fields: arrows (u, v) at (x, y), with scale, pivot, colour-by-length and name as keywords. -->
         <add-function signature="quiver(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, PyObject@unitsPerPixel@ = nullptr, QCPVectorField::Pivot@pivot@ = QCPVectorField::Pivot::Tail, bool@colorByLength@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPVectorField*">
             <inject-code class="target" position="beginning">
@@ -3804,6 +3828,37 @@
                 const QCPStatisticalBoxFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxFeed](feed);
             </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPStreamlines" parent-management="yes">
+        <modify-function signature="QCPStreamlines()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;const QCPDataSource2D&gt;,std::shared_ptr&lt;const QCPDataSource2D&gt;)" remove="all"/>
+        <modify-function signature="dataSourceIdentity()const" remove="all"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto uSource = neoqcpSource2D(%1, %2, %3);
+                if (!uSource)
+                    return nullptr;
+                auto vSource = neoqcpSource2D(%1, %2, %4);
+                if (!vSource)
+                    return nullptr;
+                if (uSource-&gt;xSize() != vSource-&gt;xSize() || uSource-&gt;ySize() != vSource-&gt;ySize()) {
+                    PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
+                    return nullptr;
+                }
+                %CPPSELF-&gt;setDataSource(std::shared_ptr&lt;const QCPDataSource2D&gt;(uSource),
+                                       std::shared_ptr&lt;const QCPDataSource2D&gt;(vSource));
+            </inject-code>
+        </add-function>
+        <add-function signature="setDensity(double@density@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setDensity(%1);</inject-code>
+        </add-function>
+        <add-function signature="lineCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;lineCount());</inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPVectorField" parent-management="yes">

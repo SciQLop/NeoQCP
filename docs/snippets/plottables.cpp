@@ -360,3 +360,27 @@ DOC_SNIPPET(plottables_quiver, 600, 360)
     ax->yAxis().setLabel("y");
     // [/plottables_quiver]
 }
+
+DOC_SNIPPET(plottables_streamlines, 600, 360)
+{
+    // [plottables_streamlines]
+    const int n = 40;
+    std::vector<double> x(n), y(n), u, v;
+    for (int i = 0; i < n; ++i)
+    {
+        x[i] = -2.0 + 4.0 * i / (n - 1);
+        y[i] = -2.0 + 4.0 * i / (n - 1);
+    }
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+        {
+            u.push_back(-y[j]);
+            v.push_back(x[i]);
+        }
+    auto ax = customPlot->axisRect();
+    ax->streamlines(x, y, u, v, { .density = 1.5 });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    customPlot->legend->setVisible(true);
+    // [/plottables_streamlines]
+}

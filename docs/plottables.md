@@ -440,6 +440,29 @@ Both components share one pixel scale, so the angle of an arrow on screen is the
 
 Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
 
+## Streamlines: QCPStreamlines
+
+`QCPStreamlines` integrates the field `(u, v)` on the grid `x × y` and draws lines through it,
+with an arrow head in the middle of each.
+It takes its field as two 2-D sources, the source type of a colour map, one for `u` and one for `v`.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_streamlines]
+:end-before: // [/plottables_streamlines]
+:language: cpp
+:dedent:
+```
+
+![Streamlines turning around a vortex](images/plottables-streamlines.png)
+
+- `rect->streamlines(x, y, u, v, { .density = 1.5 })` takes the grid axes and flat x-major fields: `u[i * y.size() + j]` at `x[i], y[j]`.
+- The field is sampled bilinearly; lines are integrated with RK4 at a fixed step of a fifth of a seed cell.
+- Seeds sit on a spacing grid controlled by `density`; a line stops near another line or at the grid edge.
+- The cost depends on the density, not on the grid size: the grid is only sampled, never walked.
+- Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse the recording.
+
+Reference: <a href="api/classQCPStreamlines.html">QCPStreamlines</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.

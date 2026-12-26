@@ -90,6 +90,8 @@ class QCPStackedAreasOps;
 template <typename T, typename Self = void>
 class QCPStatisticalBoxOps;
 template <typename T, typename Self = void>
+class QCPStreamlinesOps;
+template <typename T, typename Self = void>
 class QCPTextElementOps;
 template <typename T, typename Self = void>
 class QCPVectorFieldOps;

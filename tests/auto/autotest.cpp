@@ -94,6 +94,7 @@
 #include "test-bubbles/test-bubbles.h"
 #include "test-violin/test-violin.h"
 #include "test-vector-field/test-vector-field.h"
+#include "test-streamlines/test-streamlines.h"
 
 #include "reference-image.h"
 
@@ -279,6 +280,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestBubbles);
     QCPTEST(TestViolin);
     QCPTEST(TestVectorField);
+    QCPTEST(TestStreamlines);
 
     return failures == 0 ? 0 : 1;
 }
