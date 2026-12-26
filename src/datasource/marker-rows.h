@@ -16,6 +16,7 @@ struct MarkerCells
 {
     QCPScale keyScale;
     double pixelsPerKey = 0.0; //!< per unit of the scale's space, as pixelsPerValue
+    QCPRange keys;
     QCPScale valueScale;
     double pixelsPerValue = 0.0;
     QCPRange values; //!< the rows outside get no marker
@@ -68,7 +69,7 @@ std::vector<qsizetype> lastRowOfEachCell(const Keys& keys, const Values& values,
                                          const std::vector<IndexRange>& ranges,
                                          const MarkerCells& cells, qsizetype step, qint64 firstNumber)
 {
-    const PixelOf keyPixel(cells.keyScale, cells.pixelsPerKey);
+    const PixelOf keyPixel(cells.keyScale, cells.pixelsPerKey, cells.keys.upper < 0);
     const PixelOf valuePixel(cells.valueScale, cells.pixelsPerValue, cells.values.upper < 0);
     const auto [lowest, highest]
         = std::minmax({ valuePixel(cells.values.lower), valuePixel(cells.values.upper) });

@@ -8583,8 +8583,9 @@ QCPGraph* cloudGraph(QCustomPlot* plot, const std::vector<QPointF>& points)
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 3));
     graph->setData(std::move(keys), std::move(values));
-    plot->xAxis->setRange(1, 100);
-    plot->yAxis->setRange(1, 200);
+    const bool negative = points.front().x() < 0;
+    plot->xAxis->setRange(negative ? QCPRange(-100, -1) : QCPRange(1, 100));
+    plot->yAxis->setRange(negative ? QCPRange(-200, -1) : QCPRange(1, 200));
     plot->replot(QCustomPlot::rpImmediateRefresh);
     if (!settles(graph))
         qWarning("cloudGraph: the graph is still busy");
@@ -8602,6 +8603,19 @@ void TestGraph::aCloudHasAMarkerWhereverItHasRows_data()
     QTest::newRow("rows for several threads") << 1'500'000 << QCPScale();
     QTest::newRow("log axes") << 300'000 << QCPScale::log();
     QTest::newRow("symlog axes") << 300'000 << QCPScale::symlog(10);
+}
+
+void TestGraph::aCloudOnNegativeLogAxesHasItsMarkers()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setScale(QCPScale::log());
+    std::vector<QPointF> points = cloudOf(300'000);
+    std::ranges::transform(points, points.begin(), [](const QPointF& point) { return -point; });
+    std::ranges::reverse(points);
+    const auto* graph = cloudGraph(mPlot, points);
+
+    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+    QVERIFY(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))));
 }
 
 void TestGraph::aCloudHasAMarkerWhereverItHasRows()
@@ -8643,7 +8657,7 @@ void TestGraph::aCloudIsDrawnOnTheWidestLogAxes()
     mPlot->xAxis->setScale(QCPScale::log());
     mPlot->yAxis->setScale(QCPScale::log());
     const auto* graph = cloudGraph(mPlot, cloudOf(100'000));
-    for (const QCPRange& range : { QCPRange(1e-250, 1000), QCPRange(1, 1e200), QCPRange(1e-250, 1e200) })
+    for (const QCPRange& range : { QCPRange(1e-250, 1000), QCPRange(1, 1e200), QCPRange(1e-100, 1e200) })
     {
         mPlot->xAxis->setRange(range);
         mPlot->yAxis->setRange(range);

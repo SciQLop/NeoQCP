@@ -418,6 +418,7 @@ private slots:
     void aCloudHasAMarkerWhereverItHasRows();
     void aCloudKeepsItsMarkersInAPanAndNotInAZoom();
     void aCloudIsDrawnOnTheWidestLogAxes();
+    void aCloudOnNegativeLogAxesHasItsMarkers();
     void eachPixelOfTheSelectedRowsHasASelectedMarker();
     void theMarkersLeftOutStayTheSameInAPan();
     void fewRowsHaveAMarkerEach();

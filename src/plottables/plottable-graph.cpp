@@ -3199,7 +3199,7 @@ std::optional<qcp::algo::MarkerCells> QCPGraph::markerCells(const QCPDrawContext
         || (rows.end - rows.begin) / (qsizetype(mScatterSkip) + 1) <= qcp::algo::kMostMarkersAsTheyAre)
         return std::nullopt;
     const QCPAxis& valueAxis = *valueAxisRaw();
-    const qcp::algo::MarkerCells cells { keyAxisRaw()->scale(), qcpKeyPixelsPerScaleUnit(keyAxisRaw()),
+    const qcp::algo::MarkerCells cells { keyAxisRaw()->scale(), qcpKeyPixelsPerScaleUnit(keyAxisRaw()), context.keyWindow().keys,
                                          valueAxis.scale(), qcpKeyPixelsPerScaleUnit(&valueAxis),
                                          context.valueWindow() };
     const bool hasPixels = cells.pixelsPerKey > 0.0 && cells.pixelsPerValue > 0.0 && cells.values.size() > 0.0
