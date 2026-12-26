@@ -511,7 +511,8 @@ void TestPolarColorMap::onlyThisPlottableGetsItsFirstFrame()
     QVERIFY(mMap->pipeline().result());
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY(!frame.isNull());
-    const QPoint point = pixelFor(*mArea, 45.0, 0.5);
+    // Beside the radial axis: it is above the cells, at 45 degrees.
+    const QPoint point = pixelFor(*mArea, 70.0, 0.5);
     const QColor got = frame.pixelColor(point);
     QVERIFY2(sameColour(got, colourOf(*mMap, 5.0)),
              qPrintable(QStringLiteral("first frame pixel %1 expected %2")
