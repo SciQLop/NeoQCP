@@ -29,6 +29,8 @@ private slots:
     void thinnedNamesNeverOverlap();
     void anAxisWithoutCategoriesSaysSo();
     void aRepeatedNameIsOneCategory();
+    void aRangePastTheLastNameHasNoTick();
+    void aNewNameKeepsTheZoom();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -747,3 +747,20 @@ void TestHexbin::newDataKeepTheHexagonsUntilTheNewOnesCome()
     mPlot->replot();
     QVERIFY(!hexbin->mCore.recordedList().commands.empty());
 }
+
+void TestHexbin::theColoursFollowTheMinimumCount()
+{
+    std::vector<double> x(50, 5.0), y(50, 5.0);
+    x.insert(x.end(), { 1.0, 1.0, 1.0, 9.0 });
+    y.insert(y.end(), { 1.0, 1.0, 1.0, 9.0 });
+    const auto hexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 8 });
+    QVERIFY(hexbin);
+    settle(*mPlot, hexbin.get());
+    QCOMPARE(hexbin->dataRange(), QCPRange(1, 50));
+    hexbin->setMinimumCount(2);
+    QCOMPARE(hexbin->dataRange(), QCPRange(3, 50));
+    QCOMPARE(hexbin->colorScale()->dataRange(), QCPRange(3, 50));
+    hexbin->setDataRange(QCPRange(0, 100)); // chosen: it stays
+    hexbin->setMinimumCount(1);
+    QCOMPARE(hexbin->dataRange(), QCPRange(0, 100));
+}

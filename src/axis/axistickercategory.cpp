@@ -43,8 +43,8 @@ void QCPAxisTickerCategory::generate(const QCPRange& range, const QLocale&, QCha
     if (mNames.isEmpty() || std::isnan(range.lower) || std::isnan(range.upper))
         return;
     const double maxIndex = double(mNames.size() - 1);
-    const double firstValue = std::clamp(std::ceil(range.lower), 0.0, maxIndex);
-    const double lastValue = std::clamp(std::floor(range.upper), -1.0, maxIndex);
+    const double firstValue = std::max(std::ceil(range.lower), 0.0);
+    const double lastValue = std::min(std::floor(range.upper), maxIndex);
     if (!(firstValue <= lastValue))
         return;
     const qsizetype first = qsizetype(firstValue);

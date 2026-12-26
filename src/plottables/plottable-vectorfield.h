@@ -223,4 +223,12 @@ public:
     {
         return this->apply([&](T& f) { f.setData(keys, values, u, v, alreadySorted); });
     }
+    Ret setKeyArrowLength(double length)
+    {
+        return this->apply([&](T& o) { o.setKeyArrowLength(length); });
+    }
+    Ret setKeyArrowText(const QString& text)
+    {
+        return this->apply([&](T& o) { o.setKeyArrowText(text); });
+    }
 };

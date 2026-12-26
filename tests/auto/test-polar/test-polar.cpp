@@ -1923,3 +1923,17 @@ void TestPolar::aTracerInterpolatesEpochSecondKeysCloserThanAMillisecond()
     tracer->updatePosition();
     QCOMPARE(tracer->position->coords(), QPointF(middle, 0.5));
 }
+
+void TestPolar::withoutARadialAxisNothingMaps()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    const auto area = plot.add<QCPPolarArea>(0, 0);
+    QVERIFY(area);
+    area->removeRadialAxis(area->radialAxis());
+    double angle = 123, radius = 456;
+    area->angularAxis()->pixelToCoord(QPointF(10, 10), angle, radius);
+    QVERIFY(std::isnan(angle) && std::isnan(radius));
+    const QPointF pixel = area->angularAxis()->coordToPixel(90, 1);
+    QVERIFY(std::isnan(pixel.x()) && std::isnan(pixel.y()));
+}

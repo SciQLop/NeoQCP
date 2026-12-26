@@ -376,3 +376,16 @@ void TestPolarBars::theAngularRangeSaysWhatAFullRingIs()
     const auto [low, high] = std::ranges::minmax(polygons[0] | std::views::transform(&QPointF::x));
     QCOMPARE(high - low, 30.0);
 }
+
+void TestPolarBars::aBarPartlyInTheKeyRangeCounts()
+{
+    const auto bars = mArea->bar(std::vector<double> { 95.0, 200.0 }, std::vector<double> { 10.0, 20.0 },
+                                 { .width = 30.0 }); // the first spans 80 to 110
+    QVERIFY(bars);
+    mBars = bars.get();
+    bool found = false;
+    QCOMPARE(mBars->getValueRange(found, QCP::sdBoth, QCPRange(100, 120)), QCPRange(0, 10));
+    QVERIFY(found);
+    (void)mBars->getValueRange(found, QCP::sdBoth, QCPRange(111, 120));
+    QVERIFY(!found);
+}

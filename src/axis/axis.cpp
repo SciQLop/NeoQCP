@@ -1605,9 +1605,12 @@ QStringList QCPAxis::categories() const
 
 void QCPAxis::setCategories(const QStringList& names)
 {
+    const auto slotsOf = [](qsizetype count) { return QCPRange(-0.5, double(count) - 0.5); };
+    const qsizetype before = categories().size();
+    const bool showedAll = before == 0 || range() == slotsOf(before);
     setTicker(QSharedPointer<QCPAxisTickerCategory>::create(names));
-    if (!names.isEmpty())
-        setRange(-0.5, double(names.size()) - 0.5);
+    if (!names.isEmpty() && showedAll)
+        setRange(slotsOf(names.size()));
 }
 
 qsizetype QCPAxis::categoryIndex(const QString& name) const

@@ -18,6 +18,7 @@ private slots:
     void hexagonsAreRegularOnScreenAndFixedAfterPan();
     void logAxisHexagonsAreRegularInTheAxisSpace();
     void minimumCountHidesSmallBins();
+    void theColoursFollowTheMinimumCount();
     void coloursFollowTheRectScale();
     void legendHasARow();
     void rangesSkipBadRows();

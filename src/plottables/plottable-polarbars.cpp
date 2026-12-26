@@ -239,7 +239,8 @@ QCPRange QCPPolarBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
         if (!std::isfinite(row.angle) || !std::isfinite(row.radius) || !std::isfinite(row.width)
             || !std::isfinite(row.base))
             continue;
-        if (restricted && !inKeyRange.contains(row.angle))
+        const double half = std::abs(row.width) * 0.5;
+        if (restricted && (row.angle + half < inKeyRange.lower || row.angle - half > inKeyRange.upper))
             continue;
         add(row.base);
         add(row.radius);

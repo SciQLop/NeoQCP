@@ -22,6 +22,7 @@ private slots:
     void rangesSkipBadRows();
     void oneBarHasItsGeometryRange();
     void logRadialRangeStaysPositive();
+    void aBarPartlyInTheKeyRangeCounts();
     void legendHasARow();
     void feedReplacesRows();
     void setDataReplacesRows();

@@ -77,4 +77,5 @@ private slots:
     void aPolarGraphReportsMismatchedLengths();
     void aTracerFollowsAPolarGraph();
     void aTracerInterpolatesEpochSecondKeysCloserThanAMillisecond();
+    void withoutARadialAxisNothingMaps();
 };

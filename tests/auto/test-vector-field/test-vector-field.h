@@ -17,6 +17,8 @@ private slots:
     void zeroVectorDrawsADotAndNanDrawsNothing();
     void defaultScaleFitsTheLongestArrowToThePointSpacing();
     void defaultScaleUsesThePointBoxOnEachAxisScale();
+    void arrowsInOneRowAreAsLongAsTheirSpacing();
+    void arrowsAtOnePlaceHaveALength();
     void defaultScaleIsTheSameAcrossAPan();
     void arrowsFollowVerticalAndReversedAxes();
     void colorsFollowTheLength();

@@ -181,6 +181,8 @@ void QCPHexbin::setMinimumCount(int minimumCount)
     const QCPEmissionScope scope;
     update();
     mMinimumCount = minimumCount;
+    if (mFittedRange && !rangeWasSetSince(*mFittedRange))
+        rescaleDataRange();
     qcpEmit(this, mParentPlot, &QCPHexbin::minimumCountChanged, mMinimumCount);
 }
 
@@ -510,7 +512,7 @@ QCPRange QCPHexbin::colorDataBounds(bool& found) const
     return found ? QCPRange(lower, upper) : QCPRange();
 }
 
-void QCPHexbin::rescaleDataRange(bool recalc)
+void QCPHexbin::rescaleDataRange(bool /* the range is always made of all the bins */)
 {
     mRangeToReplace = dataRange();
     if (mPipeline.result() && !mPipeline.isBusy())
@@ -539,6 +541,7 @@ void QCPHexbin::fitRequestedRange()
     if (rangeWasSetSince(*std::exchange(mRangeToReplace, std::nullopt)))
         return;
     QCPColorMapped::rescaleDataRange();
+    mFittedRange = dataRange();
     if (!mShapeSettled || mPipeline.isBusy())
         mRangeToReplace = dataRange();
 }

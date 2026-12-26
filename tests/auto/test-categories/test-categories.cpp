@@ -34,8 +34,8 @@ public:
         const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
         return { horizontal ? offset.x() + data.rotatedTotalBounds.left()
                             : offset.y() + data.rotatedTotalBounds.top(),
-                 horizontal ? data.rotatedTotalBounds.width()
-                            : data.rotatedTotalBounds.height() };
+                 double(horizontal ? data.rotatedTotalBounds.width()
+                                   : data.rotatedTotalBounds.height()) };
     }
 
 protected:
@@ -213,10 +213,11 @@ void TestCategories::hugeRangesClampBeforeCasting()
     QVector<QString> labels;
     ticker->generate(QCPRange(1e300, 1.5e300), QLocale(), QLatin1Char('g'), 6, ticks, nullptr,
                      &labels);
-    QCOMPARE(ticks, QVector<double>({ 2.0 }));
-    QCOMPARE(labels, QVector<QString>({ QStringLiteral("c") }));
-    ticks.clear();
-    labels.clear();
+    QVERIFY(ticks.isEmpty());
+    QVERIFY(labels.isEmpty());
+    ticker->generate(QCPRange(-1e300, 1e300), QLocale(), QLatin1Char('g'), 6, ticks, nullptr,
+                     &labels);
+    QCOMPARE(ticks, QVector<double>({ 0.0, 1.0, 2.0 }));
     ticker->generate(QCPRange(-1e300, -1e200), QLocale(), QLatin1Char('g'), 6, ticks, nullptr,
                      &labels);
     QVERIFY(ticks.isEmpty());
@@ -378,4 +379,28 @@ void TestCategories::aRepeatedNameIsOneCategory()
     QCOMPARE(mPlot->xAxis->categories(), QStringList({ QStringLiteral("a"), QStringLiteral("b") }));
     QCOMPARE(bars->dataCount(), 3);
     QCOMPARE(bars->at(1).key, 0.0);
+}
+
+void TestCategories::aRangePastTheLastNameHasNoTick()
+{
+    const auto ticker = QSharedPointer<QCPAxisTickerCategory>::create(
+        QStringList { QStringLiteral("a"), QStringLiteral("b") });
+    QVector<double> ticks;
+    ticker->generate(QCPRange(1.5, 10), QLocale(), QLatin1Char('g'), 6, ticks, nullptr, nullptr);
+    QVERIFY(ticks.isEmpty());
+    ticker->generate(QCPRange(-10, -0.5), QLocale(), QLatin1Char('g'), 6, ticks, nullptr, nullptr);
+    QVERIFY(ticks.isEmpty());
+}
+
+void TestCategories::aNewNameKeepsTheZoom()
+{
+    const QStringList names { QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c") };
+    mPlot->axisRect()->bar(names, std::vector<double> { 1.0, 2.0, 3.0 });
+    mPlot->axisRect()->line({ QStringLiteral("d") }, std::vector<double> { 4.0 });
+    QCOMPARE(mPlot->xAxis->range(), QCPRange(-0.5, 3.5)); // all were shown, all still are
+    mPlot->xAxis->setRange(0.2, 1.8);
+    mPlot->axisRect()->line({ QStringLiteral("a"), QStringLiteral("e") },
+                            std::vector<double> { 1.0, 2.0 });
+    QCOMPARE(mPlot->xAxis->categories().size(), qsizetype(5));
+    QCOMPARE(mPlot->xAxis->range(), QCPRange(0.2, 1.8));
 }

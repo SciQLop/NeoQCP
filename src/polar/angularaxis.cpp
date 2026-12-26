@@ -346,15 +346,10 @@ QCP::NumberFormat QCPPolarAxisAngular::numberFormat() const
 void QCPPolarAxisAngular::pixelToCoord(QPointF pixelPos, double& angleCoord,
                                        double& radiusCoord) const
 {
-    if (!polarArea())
-    {
-        angleCoord = radiusCoord = qQNaN();
-        return;
-    }
-    if (polarArea()->radialAxisCount() > 0)
+    if (polarArea() && polarArea()->radialAxisCount() > 0)
         polarArea()->radialAxis()->pixelToCoord(pixelPos, angleCoord, radiusCoord);
     else
-        qDebug() << Q_FUNC_INFO << "no radial axis configured";
+        angleCoord = radiusCoord = qQNaN();
 }
 
 /*!
@@ -362,17 +357,9 @@ void QCPPolarAxisAngular::pixelToCoord(QPointF pixelPos, double& angleCoord,
 */
 QPointF QCPPolarAxisAngular::coordToPixel(double angleCoord, double radiusCoord) const
 {
-    if (!polarArea())
-        return QPointF(qQNaN(), qQNaN());
-    if (polarArea()->radialAxisCount() > 0)
-    {
+    if (polarArea() && polarArea()->radialAxisCount() > 0)
         return polarArea()->radialAxis()->coordToPixel(angleCoord, radiusCoord);
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "no radial axis configured";
-        return QPointF();
-    }
+    return QPointF(qQNaN(), qQNaN());
 }
 
 /*!

@@ -596,7 +596,7 @@ void TestVectorField::arrowsKeepTheirLengthOverALogPan()
     QCOMPARE(before.size(), std::size_t(3));
     mPlot->xAxis->setRange(1000.0, 100000.0); // far beyond the window that was recorded
     mPlot->replot();
-    mPlot->xAxis->setRange(10.0, 1000.0);
+    mPlot->xAxis->setRange(2.0, 200.0);
     mPlot->replot();
     const auto after = lineDeltas(mField->mCore.recordedList().commands);
     QCOMPARE(after.size(), std::size_t(3));
@@ -651,4 +651,32 @@ void TestVectorField::theLegendFollowsTheKeyArrow()
     QVERIFY(repaintsTheLegend([&] { mPlot->xAxis->setRange(-2, 4); }));
     QVERIFY(repaintsTheLegend([&] { field->setUnitsPerPixel(0.1); }));
     QVERIFY(!repaintsTheLegend([&] { mPlot->xAxis->setRange(-3, 6); })); // the scale is fixed now
+}
+
+void TestVectorField::arrowsInOneRowAreAsLongAsTheirSpacing()
+{
+    const std::vector<double> x { 0.0, 1.0, 2.0, 3.0, 4.0 }, zero(5, 0.0), one(5, 1.0);
+    mField = mPlot->axisRect()->quiver(x, zero, one, zero).get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const double spacing = std::abs(mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(0.0));
+    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas.size(), std::size_t(5));
+    for (const QCP::PixelOffset& delta : deltas)
+        QVERIFY(std::abs(std::hypot(delta.dx, delta.dy) - spacing) < 1e-6);
+}
+
+void TestVectorField::arrowsAtOnePlaceHaveALength()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 1.0, 1.0 }, std::vector<double> { 2.0, 2.0 },
+                          std::vector<double> { 3.0, 0.0 }, std::vector<double> { 4.0, 2.5 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    QCOMPARE(deltas.size(), std::size_t(2));
+    const double longest = std::hypot(deltas[0].dx, deltas[0].dy);
+    QVERIFY(longest > 10.0 && longest < mPlot->axisRect()->width() / 2.0);
+    QVERIFY(std::abs(std::hypot(deltas[1].dx, deltas[1].dy) - longest / 2.0) < 1e-6);
 }

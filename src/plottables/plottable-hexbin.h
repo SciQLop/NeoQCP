@@ -208,6 +208,7 @@ private:
     bool mSettleQueued = false;
     mutable bool mPainted = false; //!< there were hexagons on the screen
     std::optional<QCPRange> mRangeToReplace; //!< the range when a fit was asked for
+    std::optional<QCPRange> mFittedRange; //!< the range the last fit gave
     QCPColormapRenderer mRenderer;
     QMetaObject::Connection mKeyScaleLink;
     QMetaObject::Connection mValueScaleLink;

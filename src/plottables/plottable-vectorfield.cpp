@@ -217,9 +217,14 @@ double QCPVectorField::arrowScale() const
     const double width = pixelsBetween(keyAxisRaw(), placed.keyMin, placed.keyMax);
     const double height = pixelsBetween(valueAxisRaw(), placed.valueMin, placed.valueMax);
     const double area = width * height;
-    const double meanDistance
-        = area > 0.0 ? std::sqrt(area / double(placed.count)) : std::max(width, height);
-    return meanDistance / placed.maxMagnitude;
+    double length = 0.0; // the mean distance between the arrows
+    if (area > 0.0)
+        length = std::sqrt(area / double(placed.count));
+    else if (width > 0.0 || height > 0.0)
+        length = std::max(width, height) / double(placed.count - 1);
+    else if (const QCPAxis* const key = keyAxisRaw()) // all at one place: a tenth of the axis
+        length = pixelsBetween(key, key->range().lower, key->range().upper) / 10.0;
+    return length / placed.maxMagnitude;
 }
 
 quint64 QCPVectorField::dependencyRevision() const
