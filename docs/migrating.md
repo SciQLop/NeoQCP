@@ -849,8 +849,8 @@ and returns a `QCP::PixelLength`.
 
 | 2.x code | What to write |
 |---|---|
-| `ax->setTickLength(inside, outside)` / `setSubTickLength(inside, outside)` | `ax->setTickLengthIn(inside_px); ax->setTickLengthOut(outside_px);` (and `setSubTickLengthIn/Out`) |
-| `ax->setTickLengthIn(n)`, `setTickLengthOut(n)`, `setSubTickLengthIn/Out(n)` | `n_px` / `QCP::PixelLength { n }` |
+| `ax->setTickLength(inside, outside)` / `setSubTickLength(inside, outside)` | `ax->setTickLengthIn(QCP::PixelLength { inside }); ax->setTickLengthOut(QCP::PixelLength { outside });` (and `setSubTickLengthIn/Out`) |
+| `ax->setTickLengthIn(n)`, `setTickLengthOut(n)`, `setSubTickLengthIn/Out(n)` | `QCP::PixelLength { n }`, or `5_px` for a constant |
 | `ax->setTickLabelPadding(n)`, `setLabelPadding(n)`, `setPadding(n)`, `setOffset(n)` | the same calls with `QCP::PixelLength` |
 | `grid->setRowSpacing(n)`, `setColumnSpacing(n)` | `QCP::PixelLength` |
 | `legend->setIconSize(w, h)` | `setIconSize(QSize(w, h))` |
