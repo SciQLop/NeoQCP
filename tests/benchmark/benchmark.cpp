@@ -113,9 +113,9 @@ private slots:
     void QCPGraph_RemoveDataBefore();
     void QCPGraph_FillToGraphPan10k();
     void QCPGpu_GraphPan1M();
-    void QCPGraph_ZoomCloud1M();
     void QCPGpu_GraphRender1M();
     void QCPGpu_GraphZoom1M();
+    void QCPGpu_CloudZoom1M();
     void QCPGpu_GraphColored100kPan();
     void QCPGpu_CurvePan100k();
     void QCPGpu_Bars10k();
@@ -2110,6 +2110,33 @@ void Benchmark::QCPGpu_GraphZoom1M()
     }
 }
 
+void Benchmark::QCPGpu_CloudZoom1M()
+{
+    QWidget host;
+    QCustomPlot* plot = nullptr;
+    if (!makeGpuPlot(host, plot))
+        QSKIP("no QRhi on this platform (qoffscreen)");
+    auto* graph = plot->add<QCPGraph>().get();
+    std::mt19937 random(1);
+    std::normal_distribution<double> value(0, 1);
+    std::vector<double> values(1'000'000);
+    std::ranges::generate(values, [&] { return value(random); });
+    std::vector<double> keys(values.size());
+    std::iota(keys.begin(), keys.end(), 0.0);
+    graph->setData(std::move(keys), std::move(values));
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
+    plot->rescaleAxes();
+    QVERIFY2(settleMultiGraph(plot, graph), "the first resample did not land");
+    double factor = 0.999;
+    QBENCHMARK
+    {
+        plot->xAxis->scaleRange(factor);
+        factor = 1 / factor;
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPGpu_GraphColored100kPan()
 {
     QWidget host;
@@ -2539,28 +2566,6 @@ void Benchmark::QCPCurve_Click100k()
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setData(manyKeys(100000), manyValues(100000));
     clickBeside(*mPlot, *curve);
-}
-
-void Benchmark::QCPGraph_ZoomCloud1M()
-{
-    auto* graph = mPlot->add<QCPGraph>().get();
-    std::mt19937 random(1);
-    std::normal_distribution<double> value(0, 1);
-    std::vector<double> values(1'000'000);
-    std::ranges::generate(values, [&] { return value(random); });
-    graph->setData(manyKeys(1'000'000), std::move(values));
-    graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QCP::PixelLength { 3 }));
-    mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());
-    double factor = 0.999;
-    QBENCHMARK
-    {
-        mPlot->xAxis->scaleRange(factor);
-        factor = 1 / factor;
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    }
 }
 
 void Benchmark::QCPGraph_Click1M()
