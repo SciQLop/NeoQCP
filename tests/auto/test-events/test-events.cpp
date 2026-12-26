@@ -74,6 +74,7 @@ void TestEvents::rectangleSelectsRowsInTheRect()
     const auto events = eventSample(mPlot->axisRect());
     QVERIFY(events);
     mEvents = events.get();
+    mPlot->replot();
     const QPointF topLeft = mEvents->coordsToPixels(0.25, 2.5);
     const QPointF bottomRight = mEvents->coordsToPixels(0.6, -0.5);
     const QCPDataSelection selection
@@ -100,10 +101,10 @@ void TestEvents::rangesCoverTheTicks()
 void TestEvents::nanLineIsIgnored()
 {
     mEvents = mPlot->axisRect()
-                   ->events(std::vector<std::vector<double>> { { 0.2, 0.4 }, { 0.3 } },
-                            { .offsets = { std::nan(""), 0.0 }, .length = 0.5 })
+                   ->events(std::vector<std::vector<double>> { { 0.2, 0.4 }, { 0.3 } }, { .length = 0.5 })
                    .get();
     QVERIFY(mEvents);
+    mEvents->setData(QVector<double> { 0.2, 0.4, 0.3 }, QVector<double> { std::nan(""), std::nan(""), 0.0 });
     bool found = false;
     QCOMPARE(mEvents->getValueRange(found), QCPRange(0.0, 0.5));
     QVERIFY(found);

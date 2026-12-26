@@ -204,7 +204,8 @@ void QCPPolarArea::setColorScaleGap(QCP::PixelLength gap)
 
 int QCPPolarArea::calculateAutoMargin(QCP::MarginSide side)
 {
-    return colorScaleHost()->margin(side, QCPLayoutElement::calculateAutoMargin(side));
+    // The base function returns the margin in place too: the bar's room would add up on each layout.
+    return colorScaleHost()->margin(side, QCP::getMarginValue(minimumMargins(), side));
 }
 
 /*!

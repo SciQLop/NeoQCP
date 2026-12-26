@@ -726,7 +726,7 @@ void QCPColorMap::setAutoContourLevels(int count)
 void QCPColorMap::rescaleDataRange(bool recalc)
 {
     bool found = false;
-    const QCPRange range = colorDataBounds(found, recalc);
-    if (found && QCPRange::validRange(range))
-        setDataRange(range);
+    const QCPRange bounds = colorDataBounds(found, recalc);
+    if (found)
+        fitDataRange(bounds);
 }

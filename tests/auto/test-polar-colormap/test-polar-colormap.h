@@ -15,6 +15,7 @@ private slots:
 
     void shortcutBuildsOneSource();
     void pixelsFollowTheirCells();
+    void theColourBarTakesItsRoomOnce();
     void nanCellIsTransparent();
     void anglesWrapAndTheTurnHasNoGap();
     void logDataScaleMapsColours();

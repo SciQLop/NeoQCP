@@ -43,6 +43,14 @@ class QCPColorScale;
 class QCPColorMapped;
 class QCPLayer;
 
+namespace qcp::detail
+{
+//! The data range that shows data between \a bounds: \a bounds, or for data of one value a range as wide
+//! as \a current with the value in its middle.
+[[nodiscard]] QCPRange showableDataRange(const QCPRange& bounds, const QCPRange& current,
+                                         const QCPScale& scale);
+}
+
 class QCPColorScaleAxisRectPrivate : public QCPAxisRect
 {
     Q_OBJECT

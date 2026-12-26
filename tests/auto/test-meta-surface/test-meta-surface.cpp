@@ -778,6 +778,12 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
         differentFor<int>([](const int& v, QObject*) { return v + 1; }),
         differentFor<double>([](const double& v, QObject*) { return v + 0.5; }),
         differentFor<QColor>([](const QColor& v, QObject*) { return otherColor(v); }),
+        differentFor<QVector<QCPContourStyle>>(
+            [](const QVector<QCPContourStyle>& v, QObject*)
+            { return v + QVector<QCPContourStyle> { { .level = double(v.size()), .label = QStringLiteral("x") } }; }),
+        differentFor<QCPContourLabelFormat>(
+            [](const QCPContourLabelFormat& v, QObject*)
+            { return QCPContourLabelFormat { .format = v.format, .precision = v.precision + 1 }; }),
         differentFor<QPen>(
             [](const QPen& v, QObject*)
             {

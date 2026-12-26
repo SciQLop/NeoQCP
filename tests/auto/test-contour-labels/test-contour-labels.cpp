@@ -71,7 +71,7 @@ void TestContourLabels::labelsAreTextCommandsAndLineIsCut()
     map->setContourLevels({ 2.5 });
     map->setContourPen(QPen(Qt::red, 1));
     map->setContourLabelEnabled(true);
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     QCOMPARE(map->lastContourLabels().size(), 1);
     const QPointF labelPosition = map->lastContourLabels().first().position;
 
@@ -143,7 +143,7 @@ void TestContourLabels::stylesGiveEachLevelItsPenAndText()
                             { .level = 2.0, .pen = QPen(Qt::blue, 2) } });
     map->setContourLabelFormat({ .format = 'f', .precision = 1 });
     map->setContourLabelEnabled(true);
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
 
     QMap<double, QPen> linePens;
     QStringList texts;
@@ -192,7 +192,7 @@ void TestContourLabels::twoPiecesOfOneLevelEachGetALabel()
     map->setContourLevels({ 2.5 });
     map->setContourPen(QPen(Qt::red, 1));
     map->setContourLabelEnabled(true);
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     QCOMPARE(map->lastContourLabels().size(), 2);
     int textCommands = 0;
     for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
@@ -218,7 +218,7 @@ void TestContourLabels::labelFormatChangesTheText()
     map->setContourLevels({ 2.0 });
     map->setContourLabelEnabled(true);
     map->setContourLabelFormat({ .format = 'f', .precision = 1 });
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     QString text;
     for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
         if (const auto* cmd = std::get_if<qcp::TextCmd>(&command))
@@ -241,7 +241,7 @@ void TestContourLabels::labelsAreNeverUpsideDown()
     QCPColorMap* map = mapWithData(x, y, z);
     map->setContourLevels({ 2.0 });
     map->setContourLabelEnabled(true);
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     QVERIFY(!map->lastContourLabels().isEmpty());
     bool sawText = false;
     for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
@@ -283,7 +283,7 @@ void TestContourLabels::zoomedViewKeepsALabelOnTheVisiblePart()
     map->setContourLevels({ 2.5 });
     map->setContourLabelEnabled(true);
     mPlot->xAxis->setRange(0, 1.5);
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     QCOMPARE(map->lastContourLabels().size(), 1);
     const QPointF position = map->lastContourLabels().first().position;
     const double left = mPlot->xAxis->coordToPixel(0);
@@ -301,25 +301,30 @@ void TestContourLabels::untouchedSegmentsKeepExactDataPoints()
         for (int vi = 0; vi < y.size(); ++vi)
             z[ki * y.size() + vi] = x[ki];
     QCPColorMap* map = mapWithData(x, y, z);
+    mPlot->xAxis->setRange(base, base + 4);
     map->setContourLevels({ base + 2 });
-    map->setContourLabelEnabled(true);
-    QVERIFY(!mPlot->toPixmap().isNull());
-    bool exactBottom = false, exactTop = false;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    const auto linePoints = [&]
     {
-        const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
-        if (!line)
-            continue;
-        for (const QPointF& point : *line->points)
-        {
-            if (point.x() == base + 2 && point.y() == 0)
-                exactBottom = true;
-            if (point.x() == base + 2 && point.y() == 4)
-                exactTop = true;
-        }
-    }
-    QVERIFY(exactBottom);
-    QVERIFY(exactTop);
+        settle(*mPlot, *map);
+        QVector<QPointF> found;
+        for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+            if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+                for (const QPointF& point : *line->points)
+                    if (std::isfinite(point.x()))
+                        found << point;
+        return found;
+    };
+    const QVector<QPointF> uncut = linePoints();
+    QVERIFY(!uncut.isEmpty());
+    map->setContourLabelEnabled(true);
+    const QVector<QPointF> cut = linePoints();
+    QCOMPARE(map->lastContourLabels().size(), 1);
+    // The two segments that are cut have new ends, and no pixel was turned back into data elsewhere.
+    const auto isNew = [&](const QPointF& point)
+    { return std::none_of(uncut.begin(), uncut.end(), [&](const QPointF& old)
+                          { return old.x() == point.x() && old.y() == point.y(); }); };
+    const auto renewed = std::count_if(cut.begin(), cut.end(), isNew);
+    QVERIFY(renewed >= 2 && renewed <= 4);
 }
 
 void TestContourLabels::colorMapOptionsCarryContours()
@@ -366,8 +371,7 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
     map->setContourStyles({ { .level = 2.0, .pen = QPen(Qt::blue, 3), .label = "two" } });
     map->setContourLabelEnabled(true);
     settle(*mPlot, *map.get());
-    QVERIFY(!mPlot->toPixmap().isNull());
-    int images = 0, lines = 0, texts = 0;
+    int images = 0, lines = 0, texts = 0, styled = 0;
     for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
     {
         if (std::get_if<qcp::ImageCmd>(&command))
@@ -377,12 +381,13 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
         else if (const auto* text = std::get_if<qcp::TextCmd>(&command))
         {
             ++texts;
-            QCOMPARE(text->text, QStringLiteral("two"));
+            styled += text->text == QStringLiteral("two");
         }
     }
     QCOMPARE(images, 0);
     QCOMPARE(lines, 3);
-    QCOMPARE(texts, 1);
+    QCOMPARE(texts, 3);
+    QCOMPARE(styled, 1);
 
     const test_misuse::Scoped misuse;
     const auto bad = mPlot->axisRect()->contour(x, y, z, std::vector<double> {});
@@ -405,7 +410,7 @@ void TestContourLabels::contoursOnNegativeLogRanges()
     mPlot->xAxis->setRange(QCPRange(-1000, -1));
     mPlot->yAxis->setRange(QCPRange(-100, -1));
     map->setContourLevels({ 1.5 });
-    QVERIFY(!mPlot->toPixmap().isNull());
+    settle(*mPlot, *map);
     int points = 0;
     for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
@@ -432,7 +437,7 @@ void TestContourLabels::shortSegmentsUnderALabelAreNotDrawn()
     QCPColorMap* map = mapWithData(x, y, z);
     map->setContourLevels({ 2.5 });
     map->setContourLabelEnabled(true);
-    mPlot->replot();
+    settle(*mPlot, *map);
     QCOMPARE(map->lastContourLabels().size(), 1);
     const QPointF label = map->lastContourLabels().first().position;
     int points = 0;

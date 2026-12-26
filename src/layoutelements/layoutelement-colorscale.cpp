@@ -737,6 +737,21 @@ QList<QCPHandle<QCPColorMapped>> QCPColorScale::users() const
     return result;
 }
 
+// Data of one value have no span: the range keeps its width and puts them in its middle.
+QCPRange qcp::detail::showableDataRange(const QCPRange& bounds, const QCPRange& current, const QCPScale& scale)
+{
+    if (QCPRange::validRange(bounds))
+        return bounds;
+    const double center = (bounds.lower + bounds.upper) * 0.5;
+    if (scale.isLog()) // a range is a ratio
+    {
+        const double halfRatio = qSqrt(current.upper / current.lower);
+        return QCPRange(center / halfRatio, center * halfRatio);
+    }
+    const double halfWidth = current.size() / 2.0; // in key units, on a symlog scale too
+    return QCPRange(center - halfWidth, center + halfWidth);
+}
+
 /*!
   Changes the data range such that all color maps associated with this color scale are fully mapped
   to the gradient in the data dimension.
@@ -782,24 +797,7 @@ void QCPColorScale::rescaleDataRange(bool onlyVisibleMaps)
     }
     if (haveRange)
     {
-        if (!QCPRange::validRange(
-                newRange)) // likely due to range being zero (plottable has only constant data in
-                           // this dimension), shift current range to at least center the data
-        {
-            double center = (newRange.lower + newRange.upper)
-                * 0.5; // upper and lower should be equal anyway, but just to make sure, incase
-                       // validRange returned false for other reason
-            if (mDataScale.isLog()) // a range is a ratio
-            {
-                newRange.lower = center / qSqrt(mDataRange.upper / mDataRange.lower);
-                newRange.upper = center * qSqrt(mDataRange.upper / mDataRange.lower);
-            }
-            else // a linear width in key units, a symlog scale included
-            {
-                newRange.lower = center - mDataRange.size() / 2.0;
-                newRange.upper = center + mDataRange.size() / 2.0;
-            }
-        }
+        newRange = qcp::detail::showableDataRange(newRange, mDataRange, mDataScale);
         // The fit is the library's call, so its refusal stays silent: a range the axis cannot
         // show changes nothing, and an accepted one echoes back through the axis' rangeChanged.
         if (mColorAxis)

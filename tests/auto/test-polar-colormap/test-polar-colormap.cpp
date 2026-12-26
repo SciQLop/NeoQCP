@@ -112,14 +112,33 @@ void TestPolarColorMap::pixelsFollowTheirCells()
     for (std::size_t ix = 0; ix < angles.size(); ++ix)
         for (std::size_t iy = 0; iy < radii.size(); ++iy)
         {
-            const double z = double(ix) + 2.0 * double(iy);
-            const QColor got = pixelAt(*mPlot, pixelFor(*mArea, angles[ix], radii[iy]));
+            const double z = 2.0 * double(ix) + double(iy);
+            // Beside the centre of the cell: a grid line runs through it.
+            const QColor got = pixelAt(*mPlot, pixelFor(*mArea, angles[ix] + 20.0, radii[iy] + 0.05));
             QVERIFY2(sameColour(got, colourOf(*mMap, z)),
                      qPrintable(QStringLiteral("cell (%1,%2): got %3 expected %4")
                                     .arg(ix)
                                     .arg(iy)
                                     .arg(got.name(), colourOf(*mMap, z).name())));
         }
+}
+
+void TestPolarColorMap::theColourBarTakesItsRoomOnce()
+{
+    const int whole = mArea->rect().width();
+    const auto map = mArea->colorMap(std::vector<double> { 0, 180 }, std::vector<double> { 0.25, 0.75 },
+                                     std::vector<double> { 0, 1, 2, 3 });
+    QVERIFY(map);
+    settle(*mPlot, map.get());
+    const QRect beside = mArea->rect();
+    QVERIFY(beside.width() < whole);
+    for (int i = 0; i < 3; ++i)
+    {
+        mArea->colorScale()->setBarWidth(QCP::PixelLength { 20.0 + i });
+        mArea->colorScale()->setBarWidth(QCP::PixelLength { 20.0 });
+        mPlot->replot();
+    }
+    QVERIFY(std::abs(mArea->rect().width() - beside.width()) <= 1);
 }
 
 void TestPolarColorMap::nanCellIsTransparent()
@@ -172,7 +191,7 @@ void TestPolarColorMap::logDataScaleMapsColours()
         std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.5 },
         std::vector<double> { 10, 10, 10, 10 },
         { .gradient = QCPColorGradient::gpViridis, .dataScale = QCPScale::log(),
-          .dataRange = QCPRange(1, 100), .colorBar = false });
+          .colorBar = false, .dataRange = QCPRange(1, 100) });
     QVERIFY(map);
     mMap = map.get();
     settle(*mPlot, mMap);
@@ -305,8 +324,8 @@ void TestPolarColorMap::exportAtScaleTwoUsesDevicePixels()
     const auto map = mArea->colorMap(
         std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 0.5 },
         std::vector<double> { 0, 100, 100, 0 },
-        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 100),
-          .colorBar = false });
+        { .gradient = QCPColorGradient::gpViridis, .colorBar = false,
+          .dataRange = QCPRange(0, 100) });
     QVERIFY(map);
     mMap = map.get();
     settle(*mPlot, mMap);
@@ -440,8 +459,8 @@ void TestPolarColorMap::logRadialAxisBordersAreGeometric()
             values.push_back(double(i * 3 + j));
     const auto map = mArea->colorMap(
         std::vector<double> { 0, 90, 180, 270 }, std::vector<double> { 1, 10, 100 }, values,
-        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 11),
-          .colorBar = false });
+        { .gradient = QCPColorGradient::gpViridis, .colorBar = false,
+          .dataRange = QCPRange(0, 11) });
     QVERIFY(map);
     mMap = map.get();
     settle(*mPlot, mMap);
@@ -456,8 +475,8 @@ void TestPolarColorMap::shortcutSortsDescendingAnglesAndRadii()
     const auto map = mArea->colorMap(
         std::vector<double> { 270, 90, 0, 180 }, std::vector<double> { 0.75, 0.25 },
         std::vector<double> { 0, 1, 2, 3, 4, 5, 6, 7 },
-        { .gradient = QCPColorGradient::gpViridis, .dataRange = QCPRange(0, 7),
-          .colorBar = false });
+        { .gradient = QCPColorGradient::gpViridis, .colorBar = false,
+          .dataRange = QCPRange(0, 7) });
     QVERIFY(map);
     mMap = map.get();
     QCOMPARE(mMap->dataSource()->xAt(0), 0.0);
@@ -479,6 +498,9 @@ void TestPolarColorMap::onlyThisPlottableGetsItsFirstFrame()
         { .gradient = QCPColorGradient::gpViridis, .colorBar = false });
     QVERIFY(map);
     mMap = map.get();
+    mPlot->show();
+    if (!QTest::qWaitForWindowExposed(mPlot) || (QCoreApplication::processEvents(), !mPlot->rhi()))
+        QSKIP("no QRhi available in this environment");
     for (int i = 0; i < 200 && !mMap->pipeline().result(); ++i)
     {
         mPlot->replot();

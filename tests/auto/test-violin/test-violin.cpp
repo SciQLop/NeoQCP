@@ -245,6 +245,7 @@ void TestViolin::rectangleSelectsRowsInTheRect()
     const auto violin = violinSample(mPlot->axisRect());
     QVERIFY(violin);
     mViolin = violin.get();
+    mPlot->replot();
     const QPointF topLeft = mViolin->coordsToPixels(0.8, 14.5);
     const QPointF bottomRight = mViolin->coordsToPixels(1.2, 9.5);
     const QCPDataSelection selection

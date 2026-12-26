@@ -393,25 +393,15 @@ double QCPStackedAreas::dataMainValue(qsizetype index) const
 
 QCPRange QCPStackedAreas::dataValueRange(qsizetype index) const
 {
-    bool found = false;
-    double lower = 0, upper = 0;
-    for (int column = 0; column < columnCount(); ++column)
-    {
-        const double value = valueAt(index, column);
-        if (!std::isfinite(value))
-            continue;
-        if (!found)
-        {
-            lower = upper = value;
-            found = true;
-        }
-        else
-        {
-            lower = std::min(lower, value);
-            upper = std::max(upper, value);
-        }
-    }
-    return found ? QCPRange(lower, upper) : QCPRange();
+    if (index < 0 || index >= rowCount() || columnCount() <= 0)
+        return QCPRange();
+    Bands bands;
+    bandsAt(*mSource, index, mBaseline, bands);
+    const auto low = std::min_element(bands.begin(), bands.end(),
+                                      [](const Band& a, const Band& b) { return a.low < b.low; });
+    const auto high = std::max_element(bands.begin(), bands.end(),
+                                       [](const Band& a, const Band& b) { return a.high < b.high; });
+    return QCPRange(low->low, high->high);
 }
 
 QPointF QCPStackedAreas::dataPixelPosition(qsizetype index) const

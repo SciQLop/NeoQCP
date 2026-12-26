@@ -90,6 +90,9 @@ protected:
     //! Called after the gradient, range or data scale changed: repaint, or hand it to a renderer.
     virtual void colorMappingChanged() { update(); }
 
+    //! Sets the data range to \a bounds; bounds of one value come to the middle of the range.
+    void fitDataRange(const QCPRange& bounds);
+
     //! Takes the key axis rect's scale, if it has one, and hands its values to the renderer.
     //! Does nothing once setColorScale() was called. Called at the end of a subclass constructor,
     //! where colorMappingChanged() is the subclass's.

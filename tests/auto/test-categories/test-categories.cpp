@@ -182,8 +182,9 @@ void TestCategories::unknownNamesAreAppended()
     QVERIFY(bars);
     QCOMPARE(mPlot->xAxis->categories(),
              QStringList({ QStringLiteral("apple"), QStringLiteral("pear"), QStringLiteral("fig") }));
-    QCOMPARE(bars->at(0).key, 2.0);
-    QCOMPARE(bars->at(1).key, 1.0);
+    QCOMPARE(bars->at(0).key, 1.0); // sorted by key
+    QCOMPARE(bars->at(1).key, 2.0);
+    QCOMPARE(bars->at(1).value, 2.0);
 }
 
 void TestCategories::oneCategoryHasItsRange()

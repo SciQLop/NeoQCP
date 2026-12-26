@@ -169,6 +169,7 @@ void TestStackedAreas::rectangleSelectsRowsByKey()
     const auto stacked = stackSample(mPlot->axisRect());
     QVERIFY(stacked);
     mStacked = stacked.get();
+    mPlot->replot();
     const QPointF topLeft = mStacked->coordsToPixels(0.8, 2.5);
     const QPointF bottomRight = mStacked->coordsToPixels(1.2, 0.5);
     const QCPDataSelection selection
@@ -324,7 +325,7 @@ void TestStackedAreas::feedReplacesTheRows()
     const QCPStackedAreasFeed feed = mStacked->feed();
     feed.setData(std::vector<double> { 0, 1 },
                  std::vector<std::vector<double>> { { 4, 5 }, { 6, 7 } });
-    QCOMPARE(mStacked->rowCount(), 0);
+    QCOMPARE(mStacked->rowCount(), 3);
     QCoreApplication::processEvents();
     QCOMPARE(mStacked->rowCount(), 2);
     QCOMPARE(mStacked->valueAt(1, 1), 7.0);
@@ -367,6 +368,7 @@ void TestStackedAreas::valueAtReturnsTheColumnsOwnValue()
     mStacked = stacked.get();
     QCOMPARE(mStacked->valueAt(0, 0), 1.0);
     QCOMPARE(mStacked->valueAt(0, 1), 2.0);
+    QCOMPARE(mStacked->interface1D()->dataValueRange(0), QCPRange(0, 3)); // the whole stack
     bool found = false;
     QCOMPARE(mStacked->columnValueRange(0, found), QCPRange(1, 2));
     QVERIFY(found);
@@ -429,7 +431,7 @@ void TestStackedAreas::aNewWindowPutsTheSameRowsTogether()
     mPlot->replot();
     const auto before = firstEdges(mStacked->mCore.recordedList());
     const int recorded = mStacked->mCore.recordingCount();
-    mPlot->xAxis->setRange(1600.3, 2100.3);
+    mPlot->xAxis->setRange(1600, 2100);
     mPlot->replot();
     QVERIFY(mStacked->mCore.recordingCount() > recorded);
     const auto after = firstEdges(mStacked->mCore.recordedList());

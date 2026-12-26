@@ -148,11 +148,9 @@ void TestPolarBars::outOfRangeBarIsCutAtTheDisc()
     QVERIFY(bars);
     mBars = bars.get();
     mPlot->replot();
-    const QPointF centre = mArea->center();
-    const double radius = mArea->radius();
-    QCOMPARE(pixelAt(*mPlot, centre + QPointF(0.9 * radius, 0.0)), QColor(Qt::red));
-    QVERIFY(pixelAt(*mPlot, centre + QPointF(0.05 * radius, 0.0)) != QColor(Qt::red));
-    QVERIFY(pixelAt(*mPlot, centre + QPointF(1.2 * radius, 0.0)) != QColor(Qt::red));
+    QCOMPARE(pixelAt(*mPlot, mBars->coordsToPixels(5.0, 0.9)), QColor(Qt::red));
+    QVERIFY(pixelAt(*mPlot, mBars->coordsToPixels(5.0, 0.05)) != QColor(Qt::red));
+    QVERIFY(pixelAt(*mPlot, mBars->coordsToPixels(5.0, 1.2)) != QColor(Qt::red));
 }
 
 void TestPolarBars::clickSelectsTheWedgeNotItsBox()
@@ -163,12 +161,10 @@ void TestPolarBars::clickSelectsTheWedgeNotItsBox()
     mBars = bars.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    const QPointF centre = mArea->center();
-    const double radius = mArea->radius();
-    const QPoint outsideBoxPoint = (centre + QPointF(0.6 * radius, -0.45 * radius)).toPoint();
+    const QPoint outsideBoxPoint = mBars->coordsToPixels(48.0, 0.65).toPoint();
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, outsideBoxPoint);
     QVERIFY(!mBars->selected());
-    const QPointF wedgePoint = centre + QPointF(0.75 * radius, 0.0);
+    const QPointF wedgePoint = mBars->coordsToPixels(0.0, 0.75);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, wedgePoint.toPoint());
     QVERIFY(mBars->selected());
     QVERIFY(mBars->selection().contains(0));
@@ -181,10 +177,9 @@ void TestPolarBars::rectangleSelectsRowsInTheRect()
     QVERIFY(bars);
     mBars = bars.get();
     mPlot->replot();
-    const QPointF centre = mArea->center();
-    const double radius = mArea->radius();
-    const QRectF rect(centre.x() + 0.6 * radius, centre.y() - 0.2 * radius, 0.3 * radius,
-                      0.4 * radius);
+    mPlot->replot();
+    const QPointF inTheFirst = mBars->coordsToPixels(0.0, 0.5);
+    const QRectF rect(inTheFirst - QPointF(5, 5), QSizeF(10, 10));
     const QCPDataSelection selection = mBars->interface1D()->selectTestRect(rect, false);
     QVERIFY(selection.contains(0));
     QVERIFY(!selection.contains(1));
@@ -202,7 +197,7 @@ void TestPolarBars::rangesSkipBadRows()
     bool found = false;
     QCOMPARE(mBars->getKeyRange(found), QCPRange(-2, 22));
     QVERIFY(found);
-    QCOMPARE(mBars->getValueRange(found), QCPRange(0.5, 1.0));
+    QCOMPARE(mBars->getValueRange(found), QCPRange(0, 1)); // from the base
     QVERIFY(found);
 }
 
@@ -242,6 +237,8 @@ void TestPolarBars::logRadialRangeStaysPositive()
 
 void TestPolarBars::legendHasARow()
 {
+    mPlot->legend = new QCPLegend; // the first one went with the axis rect
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, mPlot->legend));
     const auto bars = mArea->bar(std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
                                  { .width = 20.0, .name = QStringLiteral("bars") });
     QVERIFY(bars);

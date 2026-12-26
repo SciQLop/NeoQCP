@@ -143,8 +143,15 @@ void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChose
 void QCPColorMapped::rescaleDataRange(bool)
 {
     bool found = false;
-    const QCPRange range = colorDataBounds(found);
-    if (found && QCPRange::validRange(range))
+    const QCPRange bounds = colorDataBounds(found);
+    if (found)
+        fitDataRange(bounds);
+}
+
+void QCPColorMapped::fitDataRange(const QCPRange& bounds)
+{
+    const QCPRange range = qcp::detail::showableDataRange(bounds, mDataRange, mDataScale);
+    if (QCPRange::validRange(range))
         setDataRange(range);
 }
 

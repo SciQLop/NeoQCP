@@ -5363,8 +5363,10 @@ void QCustomPlot::draw(QCPPainter* painter)
     updateLayout();
     if (!alive)
         return;
-    if (prepareEveryExport())
-        updateLayout();
+    // A plottable that fits its colour range moves the layout: one shaped by the rect prepares again.
+    for (int round = 0; round < 3 && alive && prepareEveryExport(); ++round)
+        if (alive)
+            updateLayout();
     if (!alive)
         return;
     {

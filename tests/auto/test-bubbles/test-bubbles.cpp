@@ -132,6 +132,7 @@ void TestBubbles::rectangleSelectsRowsInTheRect()
     const auto bubbles = bubbleSample(mPlot->axisRect());
     QVERIFY(bubbles);
     mBubbles = bubbles.get();
+    mPlot->replot();
     const QPointF topLeft = mBubbles->coordsToPixels(0.9, 2.4);
     const QPointF bottomRight = mBubbles->coordsToPixels(1.1, 1.6);
     const QCPDataSelection selection
@@ -441,8 +442,9 @@ void TestBubbles::onlyColouredBubblesShowAColourBar()
     QVERIFY(bubbles);
     mPlot->replot();
     QVERIFY(!bubbles->colorScale());
-    const QCPColorScale* bar = mPlot->axisRect()->colorScale().get();
-    QVERIFY(!bar || !bar->visible());
+    const auto bar = mPlot->axisRect()->colorScale(); // asking makes it
+    mPlot->replot();
+    QVERIFY(!bar->visible());
     bubbles->setData(QVector<double> { 0, 1 }, QVector<double> { 1, 2 }, QVector<double> { 1, 4 },
                      QVector<double> { 5, 6 });
     mPlot->replot();

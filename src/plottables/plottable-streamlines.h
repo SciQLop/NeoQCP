@@ -108,6 +108,11 @@ void QCPStreamlines::setData(const X& x, const Y& y, const U& u, const V& v)
     std::vector<double> ys = qcp::toDoubles(y);
     std::vector<double> us = qcp::toDoubles(u);
     std::vector<double> vs = qcp::toDoubles(v);
+    if (xs.empty() && ys.empty() && us.empty() && vs.empty())
+    {
+        setDataSource(nullptr, nullptr);
+        return;
+    }
     if (xs.empty() || ys.empty() || us.size() != xs.size() * ys.size()
         || vs.size() != xs.size() * ys.size())
     {

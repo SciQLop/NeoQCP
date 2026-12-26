@@ -1142,7 +1142,7 @@ qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(const X& x, const Y& y, 
     return plot;
 }
 
-qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(
+inline qcp::HandleFor<QCPStreamlines> QCPAxisRect::streamlines(
     std::shared_ptr<const QCPDataSource2D> u, std::shared_ptr<const QCPDataSource2D> v,
     const QCPStreamlinesOptions& options)
 {
