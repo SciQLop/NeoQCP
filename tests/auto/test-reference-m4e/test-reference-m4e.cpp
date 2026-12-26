@@ -203,7 +203,7 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
 {
     QCPLaneLayout layout;
     if (lanes)
-        layout.setPlacement(QCPLaneLayout::plLanes);
+        layout.setPlacement(QCPLaneLayout::Placement::Lanes);
     return render(
         [&](QCustomPlot& plot)
         {

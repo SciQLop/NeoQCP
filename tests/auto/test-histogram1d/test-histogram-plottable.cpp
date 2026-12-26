@@ -678,7 +678,7 @@ void TestHistogramPlottable::stepIsOnePolylinePerColumn()
 {
     auto* h = mPlot->add<Probe>().get();
     h->setColumnColors({Qt::red, Qt::blue});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}, {1, 2}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
@@ -691,7 +691,7 @@ void TestHistogramPlottable::stepRecordsOnlyAPolyline()
 {
     auto* h = mPlot->add<Probe>().get();
     h->setColumnColors({Qt::red});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
@@ -711,7 +711,7 @@ void TestHistogramPlottable::stepDropsToTheBaseOnlyAtRunEnds()
 {
     auto* h = mPlot->add<Probe>().get();
     h->setColumnColors({Qt::red});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2, 3}, {{3, 6, 2}});
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 8);
@@ -743,7 +743,7 @@ void TestHistogramPlottable::logValueAxisBaseFollowsTheAxisBottom()
     auto* bars = mPlot->add<Probe>().get();
     bars->setBinned({0, 1, 2}, {{20, 50}});
     auto* step = mPlot->add<Probe>().get();
-    step->setStyle(QCPHistogram::sStep);
+    step->setStyle(QCPHistogram::Style::Step);
     step->setBinned({0, 1, 2}, {{20, 50}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setScale(QCPScale::log());
@@ -760,7 +760,7 @@ void TestHistogramPlottable::logValueAxisBaseFollowsTheAxisBottom()
 void TestHistogramPlottable::stepBreaksAtAnAbsentBar()
 {
     auto* h = mPlot->add<Probe>().get();
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(1, 10);
     h->setBinned({0, 1, 2, 3}, {{4, 0, 4}});
@@ -849,7 +849,7 @@ void TestHistogramPlottable::barsAreDrawnOnTheGpu()
 void TestHistogramPlottable::emptyBinOnALinearAxisKeepsTheStepLine()
 {
     auto* h = mPlot->add<Probe>().get();
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2, 3}, {{4, 0, 4}});
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 10);
@@ -869,7 +869,7 @@ void TestHistogramPlottable::stepWithOneColumnIsTheOutlineOnly()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setColumnColors({Qt::red});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
@@ -881,7 +881,7 @@ void TestHistogramPlottable::stepWithSeveralColumnsHasALightFill()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setColumnColors({Qt::red, Qt::blue});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}, {0, 0}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
@@ -1162,7 +1162,7 @@ void TestHistogramPlottable::changingTheStyleRequestsARepaint()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setBinned({0, 1, 2}, {{3, 6}});
-    QVERIFY(repaintFollows(h, [&] { h->setStyle(QCPHistogram::sStep); }));
+    QVERIFY(repaintFollows(h, [&] { h->setStyle(QCPHistogram::Style::Step); }));
 }
 
 void TestHistogramPlottable::changingTheColoursRequestsARepaint()
@@ -1303,7 +1303,7 @@ void TestHistogramPlottable::stepOutlineIsOnePixelThick()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setColumnColors({Qt::red});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(-2, 8);
@@ -1316,7 +1316,7 @@ void TestHistogramPlottable::stepOutlineHasNoBase()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setColumnColors({Qt::red});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(-2, 8);
@@ -1329,7 +1329,7 @@ void TestHistogramPlottable::fillHasNoBorderWhateverPenThePainterHad()
 {
     auto* h = mPlot->add<Probe>().get();
     h->setColumnColors({Qt::red, Qt::blue});
-    h->setStyle(QCPHistogram::sStep);
+    h->setStyle(QCPHistogram::Style::Step);
     h->setBinned({0, 1, 2}, {{3, 6}, {0, 0}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(-2, 8);

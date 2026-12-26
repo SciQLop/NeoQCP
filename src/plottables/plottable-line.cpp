@@ -134,7 +134,7 @@ void QCPLine::setPen(const QPen& pen)
     // An equal pen everywhere draws nothing new (2.x's setPen did not repaint either).
     const QPen selected = defaultSelectedPen(pen);
     if (mExplicitPen == pen
-        && std::all_of(mComponents.cbegin(), mComponents.cend(), [&](const QCPGraphComponent& c)
+        && std::all_of(mComponents.cbegin(), mComponents.cend(), [&](const QCPLineComponent& c)
                        { return c.pen == pen && c.selectedPen == selected; }))
         return;
     // pen() is mPen: a call that only re-pens the components repaints without a penChanged.
@@ -205,7 +205,7 @@ void QCPLine::cycleJoined()
 
 void QCPLine::cycleColorsChanged()
 {
-    for (QCPGraphComponent& c : mComponents) {
+    for (QCPLineComponent& c : mComponents) {
         if (!c.themed)
             continue;
         c.pen.setColor(cycleColor(c.cycleOffset));

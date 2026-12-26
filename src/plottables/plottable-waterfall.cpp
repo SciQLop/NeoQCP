@@ -197,7 +197,7 @@ void QCPWaterfallGraph::invalidateNormalization() { mNormDirty = true; rebuildAd
 
 double QCPWaterfallGraph::effectiveOffset(int component) const
 {
-    if (mOffsetMode == omCustom && component < mUserOffsets.size())
+    if (mOffsetMode == OffsetMode::Custom && component < mUserOffsets.size())
         return mUserOffsets[component];
     return component * mUniformSpacing;
 }

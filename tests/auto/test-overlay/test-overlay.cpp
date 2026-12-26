@@ -18,16 +18,16 @@ void TestOverlay::showMessageStoresText()
 {
     QCPOverlay* ov = mPlot->overlay();
     QVERIFY(ov != nullptr);
-    ov->showMessage("hello", QCPOverlay::Info);
+    ov->showMessage("hello", QCPOverlay::Level::Info);
     QCOMPARE(ov->text(), QString("hello"));
-    QCOMPARE(ov->level(), QCPOverlay::Info);
+    QCOMPARE(ov->level(), QCPOverlay::Level::Info);
     QVERIFY(ov->visible());
 }
 
 void TestOverlay::clearMessageHidesOverlay()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("hello", QCPOverlay::Error);
+    ov->showMessage("hello", QCPOverlay::Level::Error);
     ov->clearMessage();
     QCOMPARE(ov->text(), QString());
     QVERIFY(!ov->visible());
@@ -37,7 +37,7 @@ void TestOverlay::showMessageEmitsSignal()
 {
     QCPOverlay* ov = mPlot->overlay();
     QSignalSpy spy(ov, &QCPOverlay::messageChanged);
-    ov->showMessage("test", QCPOverlay::Warning);
+    ov->showMessage("test", QCPOverlay::Level::Warning);
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.first().at(0).toString(), QString("test"));
 }
@@ -45,7 +45,7 @@ void TestOverlay::showMessageEmitsSignal()
 void TestOverlay::compactRectIsSingleLine()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("test", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Top);
+    ov->showMessage("test", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Top);
     QApplication::processEvents();
     QApplication::processEvents();
     QRect r = ov->overlayRect();
@@ -58,7 +58,7 @@ void TestOverlay::fitContentRectFitsText()
 {
     QCPOverlay* ov = mPlot->overlay();
     QString longText = "Line one\nLine two\nLine three";
-    ov->showMessage(longText, QCPOverlay::Info, QCPOverlay::FitContent, QCPOverlay::Top);
+    ov->showMessage(longText, QCPOverlay::Level::Info, QCPOverlay::SizeMode::FitContent, QCPOverlay::Position::Top);
     QApplication::processEvents();
     QApplication::processEvents();
     QRect r = ov->overlayRect();
@@ -70,7 +70,7 @@ void TestOverlay::fitContentRectFitsText()
 void TestOverlay::fullWidgetRectCoversWidget()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("error", QCPOverlay::Error, QCPOverlay::FullWidget);
+    ov->showMessage("error", QCPOverlay::Level::Error, QCPOverlay::SizeMode::FullWidget);
     QApplication::processEvents();
     QApplication::processEvents();
     QRect r = ov->overlayRect();
@@ -80,7 +80,7 @@ void TestOverlay::fullWidgetRectCoversWidget()
 void TestOverlay::positionTop()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("top", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Top);
+    ov->showMessage("top", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Top);
     QApplication::processEvents();
     QApplication::processEvents();
     QCOMPARE(ov->overlayRect().top(), 0);
@@ -89,7 +89,7 @@ void TestOverlay::positionTop()
 void TestOverlay::positionBottom()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("bot", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Bottom);
+    ov->showMessage("bot", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Bottom);
     QApplication::processEvents();
     QApplication::processEvents();
     QCOMPARE(ov->overlayRect().bottom(), mPlot->height() - 1);
@@ -98,7 +98,7 @@ void TestOverlay::positionBottom()
 void TestOverlay::positionLeft()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("left", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Left);
+    ov->showMessage("left", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Left);
     QApplication::processEvents();
     QApplication::processEvents();
     QRect r = ov->overlayRect();
@@ -110,7 +110,7 @@ void TestOverlay::positionLeft()
 void TestOverlay::positionRight()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("right", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Right);
+    ov->showMessage("right", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Right);
     QApplication::processEvents();
     QApplication::processEvents();
     QCOMPARE(ov->overlayRect().right(), mPlot->width() - 1);
@@ -131,7 +131,7 @@ void TestOverlay::showMessageTriggersReplot()
 {
     QCPOverlay* ov = mPlot->overlay();
     QSignalSpy spy(mPlot, &QCustomPlot::afterReplot);
-    ov->showMessage("trigger", QCPOverlay::Info);
+    ov->showMessage("trigger", QCPOverlay::Level::Info);
     QApplication::processEvents();
     QApplication::processEvents();
     QVERIFY(spy.count() >= 1);
@@ -141,7 +141,7 @@ void TestOverlay::collapseToggle()
 {
     QCPOverlay* ov = mPlot->overlay();
     ov->showMessage("Line one\nLine two\nLine three",
-                    QCPOverlay::Info, QCPOverlay::FitContent, QCPOverlay::Top);
+                    QCPOverlay::Level::Info, QCPOverlay::SizeMode::FitContent, QCPOverlay::Position::Top);
     ov->setCollapsible(true);
     QVERIFY(!ov->isCollapsed());
 
@@ -159,7 +159,7 @@ void TestOverlay::collapseToggle()
 void TestOverlay::clickPassThroughCompact()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("status", QCPOverlay::Info, QCPOverlay::Compact, QCPOverlay::Top);
+    ov->showMessage("status", QCPOverlay::Level::Info, QCPOverlay::SizeMode::Compact, QCPOverlay::Position::Top);
     QApplication::processEvents();
     QApplication::processEvents();
 
@@ -173,7 +173,7 @@ void TestOverlay::clickPassThroughCompact()
 void TestOverlay::clickBlockedFullWidget()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("error", QCPOverlay::Error, QCPOverlay::FullWidget);
+    ov->showMessage("error", QCPOverlay::Level::Error, QCPOverlay::SizeMode::FullWidget);
     QApplication::processEvents();
     QApplication::processEvents();
 
@@ -198,7 +198,7 @@ void TestOverlay::overlayStaysTopmost()
 void TestOverlay::overlaySurvivesClear()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("persist", QCPOverlay::Info);
+    ov->showMessage("persist", QCPOverlay::Level::Info);
     const int plottablesBefore = mPlot->plottableCount();
     QCOMPARE(mPlot->clearPlottables(), plottablesBefore);
     const int itemsBefore = mPlot->itemCount();
@@ -222,7 +222,7 @@ void TestOverlay::overlayAccessorCreatesLazily()
 void TestOverlay::overlayExcludedFromExport()
 {
     QCPOverlay* ov = mPlot->overlay();
-    ov->showMessage("should not appear", QCPOverlay::Error, QCPOverlay::FullWidget);
+    ov->showMessage("should not appear", QCPOverlay::Level::Error, QCPOverlay::SizeMode::FullWidget);
     QApplication::processEvents();
     QApplication::processEvents();
 
@@ -251,7 +251,7 @@ void TestOverlay::updateWhileVisibleRedrawsLayer()
     QFETCH(int, change);
     QCPOverlay* ov = mPlot->overlay();
     ov->setCollapsible(change == 3);
-    ov->showMessage("Info first", QCPOverlay::Info, QCPOverlay::FitContent);
+    ov->showMessage("Info first", QCPOverlay::Level::Info, QCPOverlay::SizeMode::FitContent);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buffer = ov->layer()->mPaintBuffer.toStrongRef();
     QVERIFY(buffer);
@@ -259,7 +259,7 @@ void TestOverlay::updateWhileVisibleRedrawsLayer()
 
     switch (change)
     {
-        case 0: ov->showMessage("Data gap detected", QCPOverlay::Warning, QCPOverlay::FitContent); break;
+        case 0: ov->showMessage("Data gap detected", QCPOverlay::Level::Warning, QCPOverlay::SizeMode::FitContent); break;
         case 1: ov->setOpacity(0.5); break;
         case 2: { QFont f = ov->font(); f.setPointSize(f.pointSize() + 4); ov->setFont(f); break; }
         case 3: ov->setCollapsed(true); break;

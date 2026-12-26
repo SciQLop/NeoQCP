@@ -1168,26 +1168,26 @@ static QWidget* createOverlayTab()
 
     // Level
     auto* levelCombo = new QComboBox;
-    levelCombo->addItem("Info",    static_cast<int>(QCPOverlay::Info));
-    levelCombo->addItem("Warning", static_cast<int>(QCPOverlay::Warning));
-    levelCombo->addItem("Error",   static_cast<int>(QCPOverlay::Error));
+    levelCombo->addItem("Info",    std::to_underlying(QCPOverlay::Level::Info));
+    levelCombo->addItem("Warning", std::to_underlying(QCPOverlay::Level::Warning));
+    levelCombo->addItem("Error",   std::to_underlying(QCPOverlay::Level::Error));
     layout->addWidget(new QLabel("Level:"));
     layout->addWidget(levelCombo);
 
     // Size mode
     auto* sizeCombo = new QComboBox;
-    sizeCombo->addItem("Compact",    static_cast<int>(QCPOverlay::Compact));
-    sizeCombo->addItem("FitContent", static_cast<int>(QCPOverlay::FitContent));
-    sizeCombo->addItem("FullWidget", static_cast<int>(QCPOverlay::FullWidget));
+    sizeCombo->addItem("Compact",    std::to_underlying(QCPOverlay::SizeMode::Compact));
+    sizeCombo->addItem("FitContent", std::to_underlying(QCPOverlay::SizeMode::FitContent));
+    sizeCombo->addItem("FullWidget", std::to_underlying(QCPOverlay::SizeMode::FullWidget));
     layout->addWidget(new QLabel("Size mode:"));
     layout->addWidget(sizeCombo);
 
     // Position
     auto* posCombo = new QComboBox;
-    posCombo->addItem("Top",    static_cast<int>(QCPOverlay::Top));
-    posCombo->addItem("Bottom", static_cast<int>(QCPOverlay::Bottom));
-    posCombo->addItem("Left",   static_cast<int>(QCPOverlay::Left));
-    posCombo->addItem("Right",  static_cast<int>(QCPOverlay::Right));
+    posCombo->addItem("Top",    std::to_underlying(QCPOverlay::Position::Top));
+    posCombo->addItem("Bottom", std::to_underlying(QCPOverlay::Position::Bottom));
+    posCombo->addItem("Left",   std::to_underlying(QCPOverlay::Position::Left));
+    posCombo->addItem("Right",  std::to_underlying(QCPOverlay::Position::Right));
     layout->addWidget(new QLabel("Position:"));
     layout->addWidget(posCombo);
 

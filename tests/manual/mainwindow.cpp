@@ -1988,7 +1988,7 @@ void MainWindow::setupWaterfallTest(QCustomPlot *customPlot)
 
     auto* wf = customPlot->add<QCPWaterfallGraph>().get();
     wf->setData(std::move(keys), std::move(vals));
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets(stationDistances);
     wf->setNormalize(true);
     wf->setGain(15.0);

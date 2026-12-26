@@ -24,10 +24,10 @@ ENUMS = [
     ("QCPPolarAxisRadial", "AngleReference", ["arAbsolute", "arAngularAxis"]),
     ("QCPPolarAxisRadial", "LabelMode", ["lmUpright", "lmRotated"]),
     ("QCPPolarGraph", "LineStyle", ["lsNone", "lsLine"]),
-    ("QCPItemSpan", "HitPart", ["hpNone", "hpFill", "hpLowerEdge", "hpUpperEdge"]),
-    ("QCPItemRSpan", "HitPart", ["hpNone", "hpFill", "hpLeft", "hpRight", "hpTop", "hpBottom"]),
+    ("QCPItemSpan", "HitPart", ["None", "Fill", "LowerEdge", "UpperEdge"]),
+    ("QCPItemRSpan", "HitPart", ["None", "Fill", "Left", "Right", "Top", "Bottom"]),
     ("QCPItemBracket", "BracketStyle", ["bsSquare", "bsRound", "bsCurly", "bsCalligraphic"]),
-    ("QCPHistogram", "Style", ["sBars", "sStep"]),
+    ("QCPHistogram", "Style", ["Bars", "Step"]),
     ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
     ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are hidden from the generator (src/core.h)
@@ -135,8 +135,8 @@ def test_bracket_and_histogram_roundtrips():
     br.setStyle(NeoQCP.QCPItemBracket.BracketStyle.bsRound)
     assert br.style() == NeoQCP.QCPItemBracket.BracketStyle.bsRound
     h = NeoQCP.QCPHistogram()
-    h.setStyle(NeoQCP.QCPHistogram.Style.sStep)
-    assert h.style() == NeoQCP.QCPHistogram.Style.sStep
+    h.setStyle(NeoQCP.QCPHistogram.Style.Step)
+    assert h.style() == NeoQCP.QCPHistogram.Style.Step
 
 
 def test_scatter_properties_flags_copy_named_parts():

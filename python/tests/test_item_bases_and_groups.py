@@ -257,9 +257,9 @@ def test_lane_layout_names_its_lanes(qapp):
     assert layout.laneIndex("b") == 1
     assert layout.laneIndex("a") == 0
     assert layout.laneNames() == ["a", "b"]
-    layout.setPlacement(QCPLaneLayout.Placement.plLanes)
+    layout.setPlacement(QCPLaneLayout.Placement.Lanes)
     layout.setLaneHeight(20)
-    assert (layout.placement(), layout.laneHeight()) == (QCPLaneLayout.Placement.plLanes, 20)
+    assert (layout.placement(), layout.laneHeight()) == (QCPLaneLayout.Placement.Lanes, 20)
     layout.renameLane("a", "z")
     assert layout.laneNames() == ["z", "b"]
 
@@ -300,7 +300,7 @@ def editable_bars_on_two_lanes(plot):
     rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[first, second], ids=[100, 200],
                                      laneLayout=layout)
     rows.setEditable(True)
-    rows.setEditModes(QCPIntervals.EditMode.emMove)
+    rows.setEditModes(QCPIntervals.EditMode.Move)
     plot.setInteractions(QCP.Interaction.iSelectPlottables | QCP.Interaction.iMultiSelect)
     plot.axisRect().xAxis().setRange(0.0, 100.0)
     plot.resize(400, 300)
@@ -342,19 +342,19 @@ def test_a_mouse_edit_reaches_a_python_slot_with_the_edit_fields(qapp):
 
 def test_intervals_options_round_trip(qapp):
     rows = QCustomPlot().axisRect().intervals([0.0], [1.0])
-    rows.setStackMode(QCPIntervals.StackMode.skTime)
-    rows.setStyle(QCPIntervals.Style.stWave)
+    rows.setStackMode(QCPIntervals.StackMode.Time)
+    rows.setStyle(QCPIntervals.Style.Wave)
     rows.setEditable(True)
-    rows.setEditModes(QCPIntervals.EditMode.emMove | QCPIntervals.EditMode.emResize)
-    rows.setSnap(QCPIntervals.SnapMode.snStep, 2.0)
+    rows.setEditModes(QCPIntervals.EditMode.Move | QCPIntervals.EditMode.Resize)
+    rows.setSnap(QCPIntervals.SnapMode.Step, 2.0)
     rows.setCategoryOrder([1, 0])
-    assert rows.stackMode() == QCPIntervals.StackMode.skTime
-    assert rows.style() == QCPIntervals.Style.stWave
+    assert rows.stackMode() == QCPIntervals.StackMode.Time
+    assert rows.style() == QCPIntervals.Style.Wave
     assert rows.editable() is True
-    assert rows.editModes() == QCPIntervals.EditMode.emMove | QCPIntervals.EditMode.emResize
-    assert (rows.snapMode(), rows.snapStep()) == (QCPIntervals.SnapMode.snStep, 2.0)
+    assert rows.editModes() == QCPIntervals.EditMode.Move | QCPIntervals.EditMode.Resize
+    assert (rows.snapMode(), rows.snapStep()) == (QCPIntervals.SnapMode.Step, 2.0)
     rows.setSnapTimes([1.0, 2.0])
-    assert rows.snapMode() == QCPIntervals.SnapMode.snTimes
+    assert rows.snapMode() == QCPIntervals.SnapMode.Times
 
 
 def test_intervals_set_data_replaces_the_rows(qapp):
@@ -425,12 +425,12 @@ def test_waterfall_offsets_its_columns(qapp):
     assert isinstance(graph, QCPWaterfallGraph)
     assert isinstance(graph, QCPGraph)
     assert graph.dataCount() == 5
-    graph.setOffsetMode(QCPWaterfallGraph.OffsetMode.omUniform)
+    graph.setOffsetMode(QCPWaterfallGraph.OffsetMode.Uniform)
     graph.setUniformSpacing(2.0)
     graph.setNormalize(False)
     graph.setGain(3.0)
     assert (graph.uniformSpacing(), graph.normalize(), graph.gain()) == (2.0, False, 3.0)
-    graph.setOffsetMode(QCPWaterfallGraph.OffsetMode.omCustom)
+    graph.setOffsetMode(QCPWaterfallGraph.OffsetMode.Custom)
     graph.setOffsets([0.0, 5.0, 9.0])
     assert list(graph.offsets()) == [0.0, 5.0, 9.0]
     plot.resize(300, 200)

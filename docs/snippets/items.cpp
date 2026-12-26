@@ -341,6 +341,6 @@ DOC_CODE(items_overlay)
     QCPOverlay* overlay = customPlot->overlay(); // created on first use
     overlay->setCollapsible(true);
     overlay->setOpacity(0.85);
-    overlay->showMessage("Loading data from the archive...", QCPOverlay::Info);
+    overlay->showMessage("Loading data from the archive...", QCPOverlay::Level::Info);
     // [/items_overlay]
 }

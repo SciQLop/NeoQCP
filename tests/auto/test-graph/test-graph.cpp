@@ -1,4 +1,4 @@
-#include "test-multigraph.h"
+#include "test-graph.h"
 #include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include "../plain-row-summary.h"
@@ -36,13 +36,13 @@
 #include <thread>
 #include <vector>
 
-void TestMultiGraph::init()
+void TestGraph::init()
 {
     mPlot = new QCustomPlot();
     mPlot->resize(400, 300);
 }
 
-void TestMultiGraph::cleanup()
+void TestGraph::cleanup()
 {
     delete mPlot;
     mPlot = nullptr;
@@ -116,7 +116,7 @@ bool draws(const QImage& image, const QRect& rect, Match match)
 }
 } // namespace
 
-void TestMultiGraph::creation()
+void TestGraph::creation()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     QVERIFY(mg);
@@ -125,7 +125,7 @@ void TestMultiGraph::creation()
     QVERIFY(mg->dataSource() == nullptr);
 }
 
-void TestMultiGraph::setDataSourceShared()
+void TestGraph::setDataSourceShared()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     auto src = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
@@ -136,7 +136,7 @@ void TestMultiGraph::setDataSourceShared()
     QCOMPARE(mg->dataCount(), 3);
 }
 
-void TestMultiGraph::setDataSourceUnique()
+void TestGraph::setDataSourceUnique()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     std::unique_ptr<QCPDataSource> src =
@@ -148,7 +148,7 @@ void TestMultiGraph::setDataSourceUnique()
     QCOMPARE(mg->dataCount(), 2);
 }
 
-void TestMultiGraph::setDataConvenience()
+void TestGraph::setDataConvenience()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -157,7 +157,7 @@ void TestMultiGraph::setDataConvenience()
     QCOMPARE(mg->dataCount(), 3);
 }
 
-void TestMultiGraph::viewDataConvenience()
+void TestGraph::viewDataConvenience()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     std::vector<double> keys = {1.0, 2.0, 3.0};
@@ -171,7 +171,7 @@ void TestMultiGraph::viewDataConvenience()
     QCOMPARE(mg->dataCount(), 3);
 }
 
-void TestMultiGraph::addDataAppendsToAnOwnedSource()
+void TestGraph::addDataAppendsToAnOwnedSource()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 1.0},
@@ -205,7 +205,7 @@ void TestMultiGraph::addDataAppendsToAnOwnedSource()
     QCOMPARE(fresh->componentValueAt(0, 1), 3.0);
 }
 
-void TestMultiGraph::addDataInsertsUnsortedKeysInOrder()
+void TestGraph::addDataInsertsUnsortedKeysInOrder()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 2.0, 4.0},
@@ -225,7 +225,7 @@ void TestMultiGraph::addDataInsertsUnsortedKeysInOrder()
     }
 }
 
-void TestMultiGraph::addDataOnAViewIsAMisuse()
+void TestGraph::addDataOnAViewIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -240,7 +240,7 @@ void TestMultiGraph::addDataOnAViewIsAMisuse()
     QCOMPARE(mg->componentValueAt(0, 1), 20.0);
 }
 
-void TestMultiGraph::addDataOnASharedSourceIsAMisuse()
+void TestGraph::addDataOnASharedSourceIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -252,7 +252,7 @@ void TestMultiGraph::addDataOnASharedSourceIsAMisuse()
     QCOMPARE(mg->dataCount(), 2);
 }
 
-void TestMultiGraph::addDataOnAWaterfallIsAMisuse()
+void TestGraph::addDataOnAWaterfallIsAMisuse()
 {
     MisuseScope misuse;
     auto* graph = mPlot->add<QCPWaterfallGraph>().get();
@@ -263,7 +263,7 @@ void TestMultiGraph::addDataOnAWaterfallIsAMisuse()
     QCOMPARE(graph->dataCount(), 2);
 }
 
-void TestMultiGraph::editedDataSourceIsThePendingOneWhileASwapWaits()
+void TestGraph::editedDataSourceIsThePendingOneWhileASwapWaits()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 1.0}, std::vector<std::vector<double>>{{1.0, 2.0}});
@@ -282,7 +282,7 @@ void TestMultiGraph::editedDataSourceIsThePendingOneWhileASwapWaits()
     QCOMPARE(mg->editedDataSource()->valueAt(0, 0), 100.0);
 }
 
-void TestMultiGraph::addDataWithAPendingSwapAppendsToTheStagedSource()
+void TestGraph::addDataWithAPendingSwapAppendsToTheStagedSource()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 1.0}, std::vector<std::vector<double>>{{1.0, 2.0}});
@@ -307,7 +307,7 @@ void TestMultiGraph::addDataWithAPendingSwapAppendsToTheStagedSource()
     QCOMPARE(mg->componentValueAt(0, 2), 300.0);
 }
 
-void TestMultiGraph::addDataColumnCountMismatchIsAMisuse()
+void TestGraph::addDataColumnCountMismatchIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -324,7 +324,7 @@ void TestMultiGraph::addDataColumnCountMismatchIsAMisuse()
     QCOMPARE(mg->componentCount(), 2);
 }
 
-void TestMultiGraph::theSummarySeesTheAppend()
+void TestGraph::theSummarySeesTheAppend()
 {
     constexpr int n = 120'000;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -372,7 +372,7 @@ void TestMultiGraph::theSummarySeesTheAppend()
     QVERIFY2(red, "the appended range is not drawn");
 }
 
-void TestMultiGraph::oneColumnSetDataTakesQVectors()
+void TestGraph::oneColumnSetDataTakesQVectors()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(QVector<double>{1.0, 2.0, 3.0}, QVector<double>{4.0, 5.0, 6.0});
@@ -390,7 +390,7 @@ void TestMultiGraph::oneColumnSetDataTakesQVectors()
 
 // 2.x's setData({keys}, {values}) took QVectors; the QVector and std::vector overloads must not
 // make the braced call ambiguous.
-void TestMultiGraph::bracedListsSetOneColumn()
+void TestGraph::bracedListsSetOneColumn()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData({3, 1, 2}, {6, 4, 5});
@@ -403,7 +403,7 @@ void TestMultiGraph::bracedListsSetOneColumn()
     QCOMPARE(handle->componentValueAt(0, 1), 8.0);
 }
 
-void TestMultiGraph::addDataSinglePointOnAMultiColumnGraphIsAMisuse()
+void TestGraph::addDataSinglePointOnAMultiColumnGraphIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -419,7 +419,7 @@ void TestMultiGraph::addDataSinglePointOnAMultiColumnGraphIsAMisuse()
     QCOMPARE(mg->dataCount(), 2);
 }
 
-void TestMultiGraph::addDataOnAUserSystemRedrawsWithoutPipeline()
+void TestGraph::addDataOnAUserSystemRedrawsWithoutPipeline()
 {
     mPlot->setBackground(QBrush(Qt::white));
     mPlot->plotLayout()->clear();
@@ -473,7 +473,7 @@ void TestMultiGraph::addDataOnAUserSystemRedrawsWithoutPipeline()
 // A user-system frame resolves no cartesian key axis, so the scale it draws in is the system's own
 // axis, which is what its reader sees and where a step looks like a step. The line, its fill and its
 // error band all measure their gaps there.
-void TestMultiGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
+void TestGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
 {
     mPlot->setBackground(QBrush(Qt::white));
     mPlot->plotLayout()->clear();
@@ -528,7 +528,7 @@ void TestMultiGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
              qPrintable(QString("%1 pinches in the fill for one dropped run").arg(fillJoins)));
 }
 
-void TestMultiGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCartesian()
+void TestGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCartesian()
 {
     // Task 2a's carry: a source staged while the graph was drawing in data space has no L1 job.
     // Committing it after the graph returns to a cartesian frame must still resample it.
@@ -583,7 +583,7 @@ void TestMultiGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCar
     QCOMPARE(mg->mL1Cache->rowCount, n + 1);
 }
 
-void TestMultiGraph::addDataOnAFreshWaterfallIsAMisuse()
+void TestGraph::addDataOnAFreshWaterfallIsAMisuse()
 {
     // B6: a waterfall's source is its adapter, never owned: the first addData is refused too.
     MisuseScope misuse;
@@ -594,7 +594,7 @@ void TestMultiGraph::addDataOnAFreshWaterfallIsAMisuse()
     QVERIFY2(!graph->dataSource(), "a refused addData installed a source on a fresh waterfall");
 }
 
-void TestMultiGraph::setDataWithAShortValueColumnIsAMisuse()
+void TestGraph::setDataWithAShortValueColumnIsAMisuse()
 {
     // I4 = C1: the N-column forms validate the shape before anything sorts or indexes it.
     MisuseScope misuse;
@@ -617,7 +617,7 @@ void TestMultiGraph::setDataWithAShortValueColumnIsAMisuse()
     QCOMPARE(direct.columnCount(), 0);
 }
 
-void TestMultiGraph::setDataWithANonFiniteKeyIsAMisuse()
+void TestGraph::setDataWithANonFiniteKeyIsAMisuse()
 {
     // M2: a NaN key would break std::sort's strict weak ordering; it is refused before any sort.
     MisuseScope misuse;
@@ -639,7 +639,7 @@ void TestMultiGraph::setDataWithANonFiniteKeyIsAMisuse()
     QCOMPARE(mg->dataCount(), 2);
 }
 
-void TestMultiGraph::aBusyAppendGoesThroughTheDeferredSwap()
+void TestGraph::aBusyAppendGoesThroughTheDeferredSwap()
 {
     // M6: an append while a job reads the staged source must go to that source, not over the
     // displayed geometry.
@@ -702,7 +702,7 @@ static QVector<double> keysOf(const QCPGraph* graph)
     return keys;
 }
 
-void TestMultiGraph::removeDataBeforeKeepsTheRest()
+void TestGraph::removeDataBeforeKeepsTheRest()
 {
     auto* mg = rampGraph(mPlot, 6, 2);
     const quint64 revision = mg->dependencyRevision();
@@ -718,7 +718,7 @@ void TestMultiGraph::removeDataBeforeKeepsTheRest()
     QCOMPARE(mg->dependencyRevision(), settled); // nothing removed, nothing new to draw
 }
 
-void TestMultiGraph::removeDataAfterKeepsTheRest()
+void TestGraph::removeDataAfterKeepsTheRest()
 {
     auto* mg = rampGraph(mPlot, 6);
     mg->removeDataAfter(3.0); // 2.x: keys above 3 go, 3 stays
@@ -731,7 +731,7 @@ void TestMultiGraph::removeDataAfterKeepsTheRest()
 }
 
 // A NaN key compares with nothing, so it would remove nothing and say nothing.
-void TestMultiGraph::removingAtANaNKeyIsAMisuse()
+void TestGraph::removingAtANaNKeyIsAMisuse()
 {
     const MisuseScope misuse;
     auto* mg = rampGraph(mPlot, 6);
@@ -743,7 +743,7 @@ void TestMultiGraph::removingAtANaNKeyIsAMisuse()
     QCOMPARE(mg->dataCount(), 6);
 }
 
-void TestMultiGraph::removeDataRangeKeepsTheRest()
+void TestGraph::removeDataRangeKeepsTheRest()
 {
     auto* mg = rampGraph(mPlot, 6, 2);
     mg->removeData(1.0, 3.0); // 2.x: both bounds included
@@ -755,7 +755,7 @@ void TestMultiGraph::removeDataRangeKeepsTheRest()
     QCOMPARE(mg->dataCount(), 3);
 }
 
-void TestMultiGraph::removeOnAViewIsAMisuse()
+void TestGraph::removeOnAViewIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -781,7 +781,7 @@ void TestMultiGraph::removeOnAViewIsAMisuse()
     QCOMPARE(MisuseScope::count(), std::size_t(4));
 }
 
-void TestMultiGraph::aRollingWindowStaysBounded()
+void TestGraph::aRollingWindowStaysBounded()
 {
     // 2.x's real-time demo: append the new point, drop what fell out of the window.
     constexpr int window = 100;
@@ -797,7 +797,7 @@ void TestMultiGraph::aRollingWindowStaysBounded()
     QCOMPARE(mg->dataMainKey(window - 1), 999.0);
 }
 
-void TestMultiGraph::aBusyRemoveGoesThroughTheDeferredSwap()
+void TestGraph::aBusyRemoveGoesThroughTheDeferredSwap()
 {
     // The removal edits the staged source; the displayed one keeps its rows until the swap.
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -836,7 +836,7 @@ void TestMultiGraph::aBusyRemoveGoesThroughTheDeferredSwap()
     QCOMPARE(mg->dataMainKey(0), 1'000.0);
 }
 
-void TestMultiGraph::removeWithAPendingSwapEditsTheStagedSource()
+void TestGraph::removeWithAPendingSwapEditsTheStagedSource()
 {
     auto* mg = rampGraph(mPlot, 2);
     mPlot->replot();
@@ -866,7 +866,7 @@ class PipelineGate
 public:
     explicit PipelineGate(QCustomPlot* plot)
     {
-        plot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy,
+        plot->pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy,
                                           [gate = mGate] { gate->acquire(); });
     }
     ~PipelineGate() { open(); }
@@ -912,7 +912,7 @@ bool movesRows(const QCPGraph* graph, const std::function<void()>& edit)
 
 // The number of rows of each job's summary once it has landed: those it read, when the graph refused
 // it, or those the graph has brought it to.
-std::shared_ptr<std::vector<qsizetype>> TestMultiGraph::rowsOfLandedJobs(QCPGraph* graph)
+std::shared_ptr<std::vector<qsizetype>> TestGraph::rowsOfLandedJobs(QCPGraph* graph)
 {
     auto counts = std::make_shared<std::vector<qsizetype>>();
     connect(&graph->pipeline(), &QCPGraphPipeline::finished, graph, [graph, counts]
@@ -923,7 +923,7 @@ std::shared_ptr<std::vector<qsizetype>> TestMultiGraph::rowsOfLandedJobs(QCPGrap
     return counts;
 }
 
-void TestMultiGraph::appendsWhileAJobRunsMakeRoomOnce()
+void TestGraph::appendsWhileAJobRunsMakeRoomOnce()
 {
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
@@ -947,7 +947,7 @@ void TestMultiGraph::appendsWhileAJobRunsMakeRoomOnce()
     QCOMPARE(*rowsLanded, (std::vector<qsizetype> { kResampledRows + 100 }));
 }
 
-void TestMultiGraph::frontRemovalsWhileAJobRunsMoveNoRow()
+void TestGraph::frontRemovalsWhileAJobRunsMoveNoRow()
 {
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
@@ -967,7 +967,7 @@ void TestMultiGraph::frontRemovalsWhileAJobRunsMoveNoRow()
     QCOMPARE(*rowsLanded, (std::vector<qsizetype> { kResampledRows - 100 }));
 }
 
-void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
+void TestGraph::editsInTheMiddleWhileAJobRuns()
 {
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
@@ -992,7 +992,7 @@ void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
 using GraphEdit = std::function<void(QCPGraph*, int)>;
 Q_DECLARE_METATYPE(GraphEdit)
 
-void TestMultiGraph::waitingJobsHoldNoRows_data()
+void TestGraph::waitingJobsHoldNoRows_data()
 {
     QTest::addColumn<bool>("inAPlot");
     QTest::addColumn<GraphEdit>("edit");
@@ -1010,7 +1010,7 @@ void TestMultiGraph::waitingJobsHoldNoRows_data()
 }
 
 // Only a job that has started reads the rows: an edit moves them once for it, whatever waits.
-void TestMultiGraph::waitingJobsHoldNoRows()
+void TestGraph::waitingJobsHoldNoRows()
 {
     QFETCH(bool, inAPlot);
     QFETCH(GraphEdit, edit);
@@ -1076,7 +1076,7 @@ QCPGraph* drawnBigRamp(QCustomPlot* plot)
 }
 } // namespace
 
-void TestMultiGraph::roomIsMadeAheadOnAWorker()
+void TestGraph::roomIsMadeAheadOnAWorker()
 {
     auto* mg = rampGraph(mPlot, kBigRows);
     QVERIFY(movesRows(mg, [&] { appendRamp(mg, 1000); })); // no room at all: at once
@@ -1100,7 +1100,7 @@ void TestMultiGraph::roomIsMadeAheadOnAWorker()
     QVERIFY(holdsRamp(mg, 0, kBigRows + 1000 * blocks - 1));
 }
 
-void TestMultiGraph::aSmallWindowAtTheEndOfABigBuffer()
+void TestGraph::aSmallWindowAtTheEndOfABigBuffer()
 {
     constexpr int rows = 1'000'000;
     auto* mg = rampGraph(mPlot, rows);
@@ -1122,7 +1122,7 @@ void TestMultiGraph::aSmallWindowAtTheEndOfABigBuffer()
     QVERIFY(mg->mOwnedSource->mBuffer->capacity() < 10'000);
 }
 
-void TestMultiGraph::oneRoomCopyAtATime()
+void TestGraph::oneRoomCopyAtATime()
 {
     auto* mg = drawnBigRamp(mPlot);
     QVERIFY(mg);
@@ -1143,7 +1143,7 @@ void TestMultiGraph::oneRoomCopyAtATime()
 }
 
 // The copy was started ahead, with room for a quarter more.
-void TestMultiGraph::aFeedThatWaitsForACopyTooSmallAsksAgain()
+void TestGraph::aFeedThatWaitsForACopyTooSmallAsksAgain()
 {
     auto* mg = rampGraph(mPlot, kBigRows);
     const OnePipelineThread oneThread;
@@ -1163,7 +1163,7 @@ namespace {
 constexpr qsizetype kMoreRowsThanMemoryHolds = std::numeric_limits<qsizetype>::max() / 8;
 }
 
-void TestMultiGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
+void TestGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
 {
     auto* mg = rampGraph(mPlot, kBigRows);
     const OnePipelineThread oneThread;
@@ -1183,7 +1183,7 @@ void TestMultiGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
 }
 
 // The copy of the replaced rows fails when the graph has new ones already: theirs has not been tried.
-void TestMultiGraph::aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes()
+void TestGraph::aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes()
 {
     auto* mg = rampGraph(mPlot, kBigRows);
     QVERIFY(QTest::qWaitFor([&] { return !mg->pipeline().isBusy(); }, 10'000));
@@ -1217,7 +1217,7 @@ void TestMultiGraph::aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes()
 }
 
 // When the copy could not be started, the graph would else not know the rows it has.
-void TestMultiGraph::theGraphFollowsItsRowsBeforeItMakesRoom()
+void TestGraph::theGraphFollowsItsRowsBeforeItMakesRoom()
 {
     auto* mg = drawnBigRamp(mPlot);
     QVERIFY(mg);
@@ -1231,7 +1231,7 @@ void TestMultiGraph::theGraphFollowsItsRowsBeforeItMakesRoom()
 using GraphSlot = std::function<void(QCustomPlot*, QCPGraph*)>;
 Q_DECLARE_METATYPE(GraphSlot)
 
-void TestMultiGraph::aSlotActsBeforeTheRoomIsMade_data()
+void TestGraph::aSlotActsBeforeTheRoomIsMade_data()
 {
     QTest::addColumn<GraphSlot>("act");
     QTest::addColumn<qsizetype>("rows"); // -1: the graph is gone
@@ -1248,7 +1248,7 @@ void TestMultiGraph::aSlotActsBeforeTheRoomIsMade_data()
         { graph->setDataSource(std::shared_ptr<QCPDataSource>()); }) << qsizetype(0);
 }
 
-void TestMultiGraph::aSlotActsBeforeTheRoomIsMade()
+void TestGraph::aSlotActsBeforeTheRoomIsMade()
 {
     QFETCH(GraphSlot, act);
     QFETCH(qsizetype, rows);
@@ -1260,7 +1260,7 @@ void TestMultiGraph::aSlotActsBeforeTheRoomIsMade()
     QVERIFY2(!mg || !mg->mRoomCopyRuns, "room is made for rows that nothing was appended to");
 }
 
-void TestMultiGraph::aUsersSourceNeverMakesItsCopy()
+void TestGraph::aUsersSourceNeverMakesItsCopy()
 {
     const MisuseScope misuse;
     std::vector<double> rows(kBigRows);
@@ -1280,7 +1280,7 @@ void TestMultiGraph::aUsersSourceNeverMakesItsCopy()
 using DuringACopy = std::function<void(QCustomPlot*&, QCPGraph*, PipelineGate&)>;
 Q_DECLARE_METATYPE(DuringACopy)
 
-void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows_data()
+void TestGraph::aCopyLandsOnlyOnItsOwnRows_data()
 {
     QTest::addColumn<DuringACopy>("act");
     QTest::addColumn<bool>("lands");
@@ -1349,7 +1349,7 @@ void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows_data()
         });
 }
 
-void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows()
+void TestGraph::aCopyLandsOnlyOnItsOwnRows()
 {
     QFETCH(DuringACopy, act);
     QFETCH(bool, lands);
@@ -1387,7 +1387,7 @@ void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows()
         QCOMPARE(mg->componentValueAt(0, qsizetype(i)), firstValues[i]);
 }
 
-void TestMultiGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
+void TestGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
 {
     auto* mg = rampGraph(mPlot, kResampledRows);
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
@@ -1426,7 +1426,7 @@ void TestMultiGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
     QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 100);
 }
 
-void TestMultiGraph::theJobOfARetiredGraphReadsItsSnapshot()
+void TestGraph::theJobOfARetiredGraphReadsItsSnapshot()
 {
     // A retired pipeline is not busy: nothing it runs will be shown. Its job still reads the rows.
     const OnePipelineThread oneThread;
@@ -1459,14 +1459,14 @@ void TestMultiGraph::theJobOfARetiredGraphReadsItsSnapshot()
     QCOMPARE(mg->dataCount(), 41);
 }
 
-void TestMultiGraph::columnsAppendedToAnEmptySourceAreDrawn_data()
+void TestGraph::columnsAppendedToAnEmptySourceAreDrawn_data()
 {
     QTest::addColumn<bool>("whileAJobRuns");
     QTest::newRow("idle") << false;
     QTest::newRow("while a job runs") << true;
 }
 
-void TestMultiGraph::columnsAppendedToAnEmptySourceAreDrawn()
+void TestGraph::columnsAppendedToAnEmptySourceAreDrawn()
 {
     QFETCH(bool, whileAJobRuns);
     const OnePipelineThread oneThread;
@@ -1534,7 +1534,7 @@ Q_DECLARE_METATYPE(Edit)
 // Whether the last frame drew the graph, in red next to the data point (key, value). An export
 // resamples on the spot, so only the screen tells what is drawn while a job is unfinished. Without
 // a QRhi there is no framebuffer to read: the recording the frame was made from answers alone.
-bool TestMultiGraph::shownInRed(QCPGraph* graph, double key, double value)
+bool TestGraph::shownInRed(QCPGraph* graph, double key, double value)
 {
     if (graph->mCore.recordedPolylinePointCount() == 0)
         return false;
@@ -1552,7 +1552,7 @@ bool TestMultiGraph::shownInRed(QCPGraph* graph, double key, double value)
     return false;
 }
 
-void TestMultiGraph::theOldBinsAreShownUntilTheJobLands_data()
+void TestGraph::theOldBinsAreShownUntilTheJobLands_data()
 {
     QTest::addColumn<bool>("swap");
     QTest::addColumn<Edit>("edit");
@@ -1578,7 +1578,7 @@ void TestMultiGraph::theOldBinsAreShownUntilTheJobLands_data()
     }
 }
 
-void TestMultiGraph::theOldBinsAreShownUntilTheJobLands()
+void TestGraph::theOldBinsAreShownUntilTheJobLands()
 {
     QFETCH(bool, swap);
     QFETCH(Edit, edit);
@@ -1604,7 +1604,7 @@ void TestMultiGraph::theOldBinsAreShownUntilTheJobLands()
     QVERIFY(shownInRed(mg, middle, 10.0 * middle));
 }
 
-void TestMultiGraph::anExportWhileAJobRunsDrawsTheEditedRows()
+void TestGraph::anExportWhileAJobRunsDrawsTheEditedRows()
 {
     constexpr double removed = kResampledRows / 4;
     constexpr double kept = 3 * kResampledRows / 4;
@@ -1625,7 +1625,7 @@ void TestMultiGraph::anExportWhileAJobRunsDrawsTheEditedRows()
 }
 
 // The old bins say which rows they came from, and the rows have moved since.
-void TestMultiGraph::theOldBinsTakeNoColourFromTheEditedRows()
+void TestGraph::theOldBinsTakeNoColourFromTheEditedRows()
 {
     const OnePipelineThread oneThread;
     auto* mg = shownRamp(mPlot);
@@ -1652,7 +1652,7 @@ void TestMultiGraph::theOldBinsTakeNoColourFromTheEditedRows()
     QVERIFY(mg->mL2HasOrigin);
 }
 
-void TestMultiGraph::aReplacedSourceTakesItsBinsAway()
+void TestGraph::aReplacedSourceTakesItsBinsAway()
 {
     const OnePipelineThread oneThread;
     auto* mg = shownRamp(mPlot);
@@ -1669,7 +1669,7 @@ void TestMultiGraph::aReplacedSourceTakesItsBinsAway()
     QVERIFY(!mg->canProduceContent());
 }
 
-void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport_data()
+void TestGraph::aFillFollowsItsLinesOnScreenAndInAnExport_data()
 {
     QTest::addColumn<bool>("exportFirst");
     QTest::newRow("a frame, then an export") << false;
@@ -1677,7 +1677,7 @@ void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport_data()
 }
 
 // The band records what its lines draw: the old bins on screen, the edited rows in an export.
-void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
+void TestGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
 {
     QFETCH(bool, exportFirst);
     constexpr int rows = 2 * kResampledRows; // half of them still needs a summary
@@ -1737,7 +1737,7 @@ void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
     QVERIFY(onScreen(kept));
 }
 
-void TestMultiGraph::rowsAtOneKeyAreDrawnRaw_data()
+void TestGraph::rowsAtOneKeyAreDrawnRaw_data()
 {
     QTest::addColumn<bool>("swap");
     QTest::addColumn<bool>("removal");
@@ -1748,7 +1748,7 @@ void TestMultiGraph::rowsAtOneKeyAreDrawnRaw_data()
 }
 
 // Rows that all share one key span no range to bin: no summary will ever replace the old bins.
-void TestMultiGraph::rowsAtOneKeyAreDrawnRaw()
+void TestGraph::rowsAtOneKeyAreDrawnRaw()
 {
     QFETCH(bool, swap);
     QFETCH(bool, removal);
@@ -1789,7 +1789,7 @@ void TestMultiGraph::rowsAtOneKeyAreDrawnRaw()
 }
 
 // The old bins cover the old view: another view or scale draws what they hold of it.
-void TestMultiGraph::theOldBinsSurviveAViewChange()
+void TestGraph::theOldBinsSurviveAViewChange()
 {
     constexpr double middle = kResampledRows / 2;
     const OnePipelineThread oneThread;
@@ -1869,7 +1869,7 @@ QCPGraph* summarisedRamp(QCustomPlot* plot, int rows)
 } // namespace
 
 // What the summary on screen gets wrong about the rows the graph has now, or nothing.
-QString TestMultiGraph::staleness(const QCPGraph* graph)
+QString TestGraph::staleness(const QCPGraph* graph)
 {
     if (!graph->mL1Cache)
         return "no summary";
@@ -1879,7 +1879,7 @@ QString TestMultiGraph::staleness(const QCPGraph* graph)
 }
 
 // The highest value of the line the last frame recorded, NaN without a line.
-double TestMultiGraph::highestDrawn(const QCPGraph* graph)
+double TestGraph::highestDrawn(const QCPGraph* graph)
 {
     double highest = qQNaN();
     for (const qcp::QCPDrawCommand& command : graph->mCore.recordedList().commands)
@@ -1889,13 +1889,13 @@ double TestMultiGraph::highestDrawn(const QCPGraph* graph)
     return highest;
 }
 
-double TestMultiGraph::highestInANewFrame(QCPGraph* graph)
+double TestGraph::highestInANewFrame(QCPGraph* graph)
 {
     graph->parentPlot()->replot(QCustomPlot::rpImmediateRefresh);
     return highestDrawn(graph);
 }
 
-void TestMultiGraph::aStreamStartsNoJob()
+void TestGraph::aStreamStartsNoJob()
 {
     constexpr int batch = 1000;
     constexpr int batches = 200;
@@ -1925,7 +1925,7 @@ void TestMultiGraph::aStreamStartsNoJob()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aStreamOutsideAPlotStartsNoJob()
+void TestGraph::aStreamOutsideAPlotStartsNoJob()
 {
     auto* mg = summarisedRamp(mPlot, kResampledRows);
     QVERIFY(mg);
@@ -1943,7 +1943,7 @@ void TestMultiGraph::aStreamOutsideAPlotStartsNoJob()
 }
 
 // The selection says rows, and the front that left moved them all.
-void TestMultiGraph::aSelectedRangeIsDrawnAtItsRowsInAStream()
+void TestGraph::aSelectedRangeIsDrawnAtItsRowsInAStream()
 {
     constexpr int removed = 10'000;
     const QCPDataRange selected(50'000, 80'000);
@@ -1970,7 +1970,7 @@ void TestMultiGraph::aSelectedRangeIsDrawnAtItsRowsInAStream()
     QVERIFY(qAbs(upper - (selected.end() + removed)) <= pixel);
 }
 
-void TestMultiGraph::anEmptyAppendIsNoEdit()
+void TestGraph::anEmptyAppendIsNoEdit()
 {
     auto* mg = summarisedRamp(mPlot, kResampledRows);
     QVERIFY(mg);
@@ -1982,14 +1982,14 @@ void TestMultiGraph::anEmptyAppendIsNoEdit()
     QVERIFY(!mg->pipeline().isBusy());
 }
 
-void TestMultiGraph::aGrowingGraphIsNeverBlank_data()
+void TestGraph::aGrowingGraphIsNeverBlank_data()
 {
     QTest::addColumn<bool>("logKeys");
     QTest::newRow("linear") << false;
     QTest::newRow("log") << true;
 }
 
-void TestMultiGraph::aGrowingGraphIsNeverBlank()
+void TestGraph::aGrowingGraphIsNeverBlank()
 {
     QFETCH(bool, logKeys);
     constexpr int batch = 1000;
@@ -2010,7 +2010,7 @@ void TestMultiGraph::aGrowingGraphIsNeverBlank()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::editsWhileAJobRuns_data()
+void TestGraph::editsWhileAJobRuns_data()
 {
     QTest::addColumn<Edit>("edit");
     QTest::addColumn<bool>("anotherWaits");
@@ -2030,7 +2030,7 @@ void TestMultiGraph::editsWhileAJobRuns_data()
     }
 }
 
-void TestMultiGraph::editsWhileAJobRuns()
+void TestGraph::editsWhileAJobRuns()
 {
     QFETCH(Edit, edit);
     QFETCH(bool, anotherWaits);
@@ -2062,7 +2062,7 @@ void TestMultiGraph::editsWhileAJobRuns()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::anotherKindOfEditWhileAJobRuns()
+void TestGraph::anotherKindOfEditWhileAJobRuns()
 {
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
@@ -2081,14 +2081,14 @@ void TestMultiGraph::anotherKindOfEditWhileAJobRuns()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aBigBlockGoesToAJob_data()
+void TestGraph::aBigBlockGoesToAJob_data()
 {
     QTest::addColumn<int>("rows");
     QTest::newRow("a graph with a summary") << kResampledRows;
     QTest::newRow("a graph below the threshold") << qcp::algo::kResampleThreshold / 2;
 }
 
-void TestMultiGraph::aBigBlockGoesToAJob()
+void TestGraph::aBigBlockGoesToAJob()
 {
     QFETCH(int, rows);
     const OnePipelineThread oneThread;
@@ -2117,7 +2117,7 @@ void TestMultiGraph::aBigBlockGoesToAJob()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aBigBlockAloneWaitsForItsJob_data()
+void TestGraph::aBigBlockAloneWaitsForItsJob_data()
 {
     QTest::addColumn<int>("rowsBefore");
     QTest::addColumn<double>("stillDrawn");
@@ -2127,7 +2127,7 @@ void TestMultiGraph::aBigBlockAloneWaitsForItsJob_data()
 }
 
 // As after setData(): nothing new to draw yet, and the frame on the layer stays.
-void TestMultiGraph::aBigBlockAloneWaitsForItsJob()
+void TestGraph::aBigBlockAloneWaitsForItsJob()
 {
     QFETCH(int, rowsBefore);
     QFETCH(double, stillDrawn);
@@ -2150,7 +2150,7 @@ void TestMultiGraph::aBigBlockAloneWaitsForItsJob()
 }
 
 // They span no range to bin, so no job is to come.
-void TestMultiGraph::aBigBlockOnOneKeyIsDrawnRaw()
+void TestGraph::aBigBlockOnOneKeyIsDrawnRaw()
 {
     auto* mg = rampGraph(mPlot, 0);
     show(mPlot, 500'000);
@@ -2162,7 +2162,7 @@ void TestMultiGraph::aBigBlockOnOneKeyIsDrawnRaw()
     QCOMPARE(highestInANewFrame(mg), double(rows));
 }
 
-void TestMultiGraph::aJobWithoutASummaryGivesWayToNewerRows_data()
+void TestGraph::aJobWithoutASummaryGivesWayToNewerRows_data()
 {
     QTest::addColumn<int>("streamed");
     QTest::addColumn<int>("jobsMore");
@@ -2170,7 +2170,7 @@ void TestMultiGraph::aJobWithoutASummaryGivesWayToNewerRows_data()
     QTest::newRow("too many: one more job") << 400'000 << 1;
 }
 
-void TestMultiGraph::aJobWithoutASummaryGivesWayToNewerRows()
+void TestGraph::aJobWithoutASummaryGivesWayToNewerRows()
 {
     QFETCH(int, streamed);
     QFETCH(int, jobsMore);
@@ -2231,7 +2231,7 @@ bool streamsWhileJobsFail(QCPGraph* graph, int landings,
 }
 } // namespace
 
-void TestMultiGraph::failingJobsAreTriedAgainForNewerRowsOnly()
+void TestGraph::failingJobsAreTriedAgainForNewerRowsOnly()
 {
     constexpr int edits = 5;
     const OnePipelineThread oneThread;
@@ -2327,7 +2327,7 @@ void feedRamp(QCPGraph* graph, int count)
 }
 } // namespace
 
-void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows_data()
+void TestGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows_data()
 {
     QTest::addColumn<bool>("staged");
     QTest::addColumn<bool>("atOnce");
@@ -2337,7 +2337,7 @@ void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows_data()
     QTest::newRow("staged, at once") << true << true;
 }
 
-void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
+void TestGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
 {
     QFETCH(bool, staged);
     QFETCH(bool, atOnce);
@@ -2399,7 +2399,7 @@ void TestMultiGraph::theGraphKeepsItsSummaryWhenItTakesOverTheRows()
 }
 
 // Rows that somebody else can still see are copied by a removal at the end.
-void TestMultiGraph::theFirstRemovalDoesNotCopyTheRowsAgain()
+void TestGraph::theFirstRemovalDoesNotCopyTheRowsAgain()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
     QVERIFY(mg);
@@ -2410,7 +2410,7 @@ void TestMultiGraph::theFirstRemovalDoesNotCopyTheRowsAgain()
     QVERIFY(holdsRamp(mg, 0, kBigRows - 11));
 }
 
-void TestMultiGraph::aJobOnTheViewedRowsStillCounts()
+void TestGraph::aJobOnTheViewedRowsStillCounts()
 {
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
@@ -2431,14 +2431,14 @@ void TestMultiGraph::aJobOnTheViewedRowsStillCounts()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aJobWithoutASummaryIsNotTriedAgain_data()
+void TestGraph::aJobWithoutASummaryIsNotTriedAgain_data()
 {
     QTest::addColumn<bool>("throws");
     QTest::newRow("the job throws") << true;
     QTest::newRow("the rows share one key") << false;
 }
 
-void TestMultiGraph::aJobWithoutASummaryIsNotTriedAgain()
+void TestGraph::aJobWithoutASummaryIsNotTriedAgain()
 {
     QFETCH(bool, throws);
     const auto arrays = rampArrays(kBigRows);
@@ -2468,7 +2468,7 @@ void TestMultiGraph::aJobWithoutASummaryIsNotTriedAgain()
     QCOMPARE(highestInANewFrame(mg), newestValue(mg)); // from the raw rows
 }
 
-void TestMultiGraph::aStagedSourceIsTakenOverAfterItsSwap()
+void TestGraph::aStagedSourceIsTakenOverAfterItsSwap()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(kBigRows), true);
     QVERIFY(mg);
@@ -2487,7 +2487,7 @@ void TestMultiGraph::aStagedSourceIsTakenOverAfterItsSwap()
     QVERIFY(holdsRamp(mg, 0, kBigRows - 1));
 }
 
-void TestMultiGraph::aFailedCopyIsNotTriedByAWorkerAgain()
+void TestGraph::aFailedCopyIsNotTriedByAWorkerAgain()
 {
     const auto arrays = rampArrays(kBigRows);
     auto* mg = viewedRamp(mPlot, arrays);
@@ -2516,7 +2516,7 @@ void TestMultiGraph::aFailedCopyIsNotTriedByAWorkerAgain()
 }
 
 // The copy is made of a snapshot, which has the threshold from before.
-void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
+void TestGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
 {
     const auto arrays = rampArrays(kBigRows);
     const auto source = std::make_shared<QCPGrowableDataSource>(
@@ -2537,7 +2537,7 @@ void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
     QTRY_COMPARE(mg->pipeline().currentGeneration(), generation + 1); // the owner may have changed the rows
 }
 
-void TestMultiGraph::fewViewedRowsAreCopiedWithoutAWait()
+void TestGraph::fewViewedRowsAreCopiedWithoutAWait()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(1000));
     QVERIFY(mg);
@@ -2551,7 +2551,7 @@ void TestMultiGraph::fewViewedRowsAreCopiedWithoutAWait()
     QCOMPARE(mg->pipeline().currentGeneration(), generation); // the raw rows are drawn: no summary is old
 }
 
-void TestMultiGraph::aBigGraphThatDrawsItsRawRowsAsksForNoSummary()
+void TestGraph::aBigGraphThatDrawsItsRawRowsAsksForNoSummary()
 {
     const auto arrays = rampArrays(kBigRows);
     std::ranges::fill(arrays->keys, 5.0); // one key: there is no summary
@@ -2565,7 +2565,7 @@ void TestMultiGraph::aBigGraphThatDrawsItsRawRowsAsksForNoSummary()
     QCOMPARE(highestInANewFrame(mg), 4e6);
 }
 
-void TestMultiGraph::aGraphWithoutViewedRowsCopiesNothing()
+void TestGraph::aGraphWithoutViewedRowsCopiesNothing()
 {
     auto* empty = mPlot->add<QCPGraph>().get();
     auto* owner = rampGraph(mPlot, kBigRows);
@@ -2618,7 +2618,7 @@ void firstEdit(QCPGraph* graph, bool throughTheFeed, const Edit& edit)
 }
 } // namespace
 
-void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit_data()
+void TestGraph::valuesChangedInPlaceShowAfterTheFirstEdit_data()
 {
     QTest::addColumn<Edit>("edit");
     QTest::addColumn<bool>("throughTheFeed");
@@ -2640,7 +2640,7 @@ void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit_data()
     }
 }
 
-void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
+void TestGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
 {
     QFETCH(Edit, edit);
     QFETCH(bool, throughTheFeed);
@@ -2670,7 +2670,7 @@ void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
 }
 
 // The copy is of the rows as they are now, the summary of those that a job has read before.
-void TestMultiGraph::rowsMergedIntoASharedSourceShowAfterTheFirstEdit()
+void TestGraph::rowsMergedIntoASharedSourceShowAfterTheFirstEdit()
 {
     const auto arrays = rampArrays(kBigRows);
     const auto source = std::make_shared<QCPGrowableDataSource>(
@@ -2688,7 +2688,7 @@ void TestMultiGraph::rowsMergedIntoASharedSourceShowAfterTheFirstEdit()
 }
 
 // Neither does the first one of a feed: the job for a new summary, which would share the rows, comes after it.
-void TestMultiGraph::theFirstRemovalOfAFeedDoesNotCopyTheRowsAgain()
+void TestGraph::theFirstRemovalOfAFeedDoesNotCopyTheRowsAgain()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
     QVERIFY(mg);
@@ -2705,7 +2705,7 @@ void TestMultiGraph::theFirstRemovalOfAFeedDoesNotCopyTheRowsAgain()
     QVERIFY(holdsRamp(mg, 0, kBigRows - 11));
 }
 
-void TestMultiGraph::anExportShowsTheChangedValuesAtOnce()
+void TestGraph::anExportShowsTheChangedValuesAtOnce()
 {
     const auto arrays = rampArrays(kBigRows);
     auto* mg = viewedRamp(mPlot, arrays);
@@ -2726,14 +2726,14 @@ void TestMultiGraph::anExportShowsTheChangedValuesAtOnce()
 }
 
 // The job has read the arrays, and lands after the take-over.
-void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord_data()
+void TestGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord_data()
 {
     QTest::addColumn<Edit>("edit");
     QTest::newRow("after an append") << Edit([](QCPGraph* graph) { graph->addData(2.0 * kBigRows, 7.0); });
     QTest::newRow("before the new job is asked for") << Edit([](QCPGraph*) { });
 }
 
-void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord()
+void TestGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord()
 {
     QFETCH(Edit, edit);
     const auto arrays = rampArrays(kBigRows);
@@ -2751,7 +2751,7 @@ void TestMultiGraph::aJobFromBeforeTheChangeDoesNotHaveTheLastWord()
 }
 
 // Few rows need no summary, so none is asked for: the job that runs is of other rows, and is refused.
-void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn_data()
+void TestGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn_data()
 {
     QTest::addColumn<bool>("staged");
     QTest::addColumn<int>("viewedRows");
@@ -2766,7 +2766,7 @@ void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn_data()
     QTest::newRow("few rows are left, staged") << true << kBigRows << removal;
 }
 
-void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn()
+void TestGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn()
 {
     QFETCH(bool, staged);
     QFETCH(int, viewedRows);
@@ -2793,7 +2793,7 @@ void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn()
 }
 
 // The summary that was to be replaced is gone, and with it the reason not to trust the present one.
-void TestMultiGraph::anExportUsesTheSummaryOfNewerRows_data()
+void TestGraph::anExportUsesTheSummaryOfNewerRows_data()
 {
     QTest::addColumn<bool>("staged");
     QTest::addColumn<Edit>("change");
@@ -2812,7 +2812,7 @@ void TestMultiGraph::anExportUsesTheSummaryOfNewerRows_data()
     });
 }
 
-void TestMultiGraph::anExportUsesTheSummaryOfNewerRows()
+void TestGraph::anExportUsesTheSummaryOfNewerRows()
 {
     QFETCH(bool, staged);
     QFETCH(Edit, change);
@@ -2835,14 +2835,14 @@ void TestMultiGraph::anExportUsesTheSummaryOfNewerRows()
 }
 
 // More rows than the plot's thread reads for a job that lands, in blocks that the old summary has followed.
-void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay_data()
+void TestGraph::rowsThatCameDuringTheNewSummaryStay_data()
 {
     QTest::addColumn<bool>("staged");
     QTest::newRow("displayed") << false;
     QTest::newRow("staged") << true;
 }
 
-void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay()
+void TestGraph::rowsThatCameDuringTheNewSummaryStay()
 {
     QFETCH(bool, staged);
     const auto arrays = rampArrays(kBigRows);
@@ -2866,12 +2866,12 @@ void TestMultiGraph::rowsThatCameDuringTheNewSummaryStay()
     QCOMPARE(highestInANewFrame(mg), newestValue(mg));
 }
 
-void TestMultiGraph::anOldSummaryGoesWhenTheNewJobFails_data()
+void TestGraph::anOldSummaryGoesWhenTheNewJobFails_data()
 {
     rowsThatCameDuringTheNewSummaryStay_data();
 }
 
-void TestMultiGraph::anOldSummaryGoesWhenTheNewJobFails()
+void TestGraph::anOldSummaryGoesWhenTheNewJobFails()
 {
     QFETCH(bool, staged);
     const auto arrays = rampArrays(kBigRows);
@@ -2888,7 +2888,7 @@ void TestMultiGraph::anOldSummaryGoesWhenTheNewJobFails()
     QCOMPARE(highestInANewFrame(mg), 4e6); // from the raw rows
 }
 
-void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary_data()
+void TestGraph::aSlotDeletesTheGraphThatAsksForANewSummary_data()
 {
     QTest::addColumn<bool>("throughTheFeed");
     QTest::addColumn<bool>("edits");
@@ -2898,7 +2898,7 @@ void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary_data()
     QTest::newRow("by a worker, no row to edit") << true << false;
 }
 
-void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary()
+void TestGraph::aSlotDeletesTheGraphThatAsksForANewSummary()
 {
     QFETCH(bool, throughTheFeed);
     QFETCH(bool, edits);
@@ -2909,14 +2909,14 @@ void TestMultiGraph::aSlotDeletesTheGraphThatAsksForANewSummary()
     QTRY_VERIFY_WITH_TIMEOUT(!mg, 10'000);
 }
 
-void TestMultiGraph::aSlotDeletesTheGraphDuringTheTakeOver_data()
+void TestGraph::aSlotDeletesTheGraphDuringTheTakeOver_data()
 {
     QTest::addColumn<bool>("atOnce");
     QTest::newRow("by a worker") << false;
     QTest::newRow("at once") << true;
 }
 
-void TestMultiGraph::aSlotDeletesTheGraphDuringTheTakeOver()
+void TestGraph::aSlotDeletesTheGraphDuringTheTakeOver()
 {
     QFETCH(bool, atOnce);
     auto arrays = rampArrays(kBigRows);
@@ -2932,7 +2932,7 @@ void TestMultiGraph::aSlotDeletesTheGraphDuringTheTakeOver()
     QTRY_VERIFY_WITH_TIMEOUT(viewed.expired(), 10'000);
 }
 
-void TestMultiGraph::aCopyOfRowsThatChangedMeanwhileIsDropped()
+void TestGraph::aCopyOfRowsThatChangedMeanwhileIsDropped()
 {
     const auto arrays = rampArrays(kBigRows);
     arrays->values[5] = -1;
@@ -2950,13 +2950,13 @@ void TestMultiGraph::aCopyOfRowsThatChangedMeanwhileIsDropped()
     QVERIFY(holdsRamp(mg, 0, kBigRows + 9));
 }
 
-void TestMultiGraph::theTakeOverIsDoneWhenItSignals_data()
+void TestGraph::theTakeOverIsDoneWhenItSignals_data()
 {
     aSlotDeletesTheGraphDuringTheTakeOver_data();
 }
 
 // A slot may delete the graph: nothing is left to do for it.
-void TestMultiGraph::theTakeOverIsDoneWhenItSignals()
+void TestGraph::theTakeOverIsDoneWhenItSignals()
 {
     QFETCH(bool, atOnce);
     auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
@@ -2975,7 +2975,7 @@ void TestMultiGraph::theTakeOverIsDoneWhenItSignals()
     QVERIFY(!feedWaits.front());
 }
 
-void TestMultiGraph::aHeldFeedGoesOnAfterADirectTakeOver()
+void TestGraph::aHeldFeedGoesOnAfterADirectTakeOver()
 {
     auto* mg = viewedRamp(mPlot, rampArrays(kBigRows));
     QVERIFY(mg);
@@ -2988,7 +2988,7 @@ void TestMultiGraph::aHeldFeedGoesOnAfterADirectTakeOver()
     QVERIFY(mg->mRoomCopyRuns);
 }
 
-void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy_data()
+void TestGraph::theFeedGoesOnWhateverHappensDuringTheCopy_data()
 {
     QTest::addColumn<DuringACopy>("act");
     QTest::addColumn<bool>("staged");
@@ -3045,7 +3045,7 @@ void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy_data()
         { plot->take(QCPHandle<QCPGraph>(graph)).reset(); });
 }
 
-void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy()
+void TestGraph::theFeedGoesOnWhateverHappensDuringTheCopy()
 {
     QFETCH(DuringACopy, act);
     QFETCH(bool, staged);
@@ -3081,14 +3081,14 @@ void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy()
     QCOMPARE(highestInANewFrame(mg), newestValue(mg));
 }
 
-void TestMultiGraph::failingJobsDoNotHoldUpTheSwap_data()
+void TestGraph::failingJobsDoNotHoldUpTheSwap_data()
 {
     QTest::addColumn<bool>("swapsFirst");
     QTest::newRow("a good summary before the swap") << false;
     QTest::newRow("a good summary after the swap") << true;
 }
 
-void TestMultiGraph::failingJobsDoNotHoldUpTheSwap()
+void TestGraph::failingJobsDoNotHoldUpTheSwap()
 {
     QFETCH(bool, swapsFirst);
     constexpr int edits = 4;
@@ -3126,7 +3126,7 @@ void TestMultiGraph::failingJobsDoNotHoldUpTheSwap()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands_data()
+void TestGraph::aGraphDrawnRawStaysUntilItsJobLands_data()
 {
     QTest::addColumn<Edit>("edit");
     QTest::newRow("a row at a new key") << Edit([](QCPGraph* graph) { graph->addData(6.0, 0.0); });
@@ -3135,7 +3135,7 @@ void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands_data()
         << Edit([](QCPGraph* graph) { graph->keyAxis()->setScale(QCPScale::symlog(1)); });
 }
 
-void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands()
+void TestGraph::aGraphDrawnRawStaysUntilItsJobLands()
 {
     QFETCH(Edit, edit);
     constexpr int rows = 300'000;
@@ -3167,7 +3167,7 @@ void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands()
     disconnect(mPlot, nullptr, mg, nullptr);
 }
 
-void TestMultiGraph::aRawGraphThatEmptiesWaitsAgain()
+void TestGraph::aRawGraphThatEmptiesWaitsAgain()
 {
     const OnePipelineThread oneThread;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -3203,7 +3203,7 @@ void insertRows(QCPGraph* graph, int count, bool shuffled = false)
 }
 } // namespace
 
-void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
+void TestGraph::anInsertKeepsTheRawRowsOnScreen_data()
 {
     QTest::addColumn<int>("rows");
     QTest::addColumn<int>("columns");
@@ -3248,7 +3248,7 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
 }
 
 // Next to another plottable: the layer cannot keep its old frame for one graph.
-void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
+void TestGraph::anInsertKeepsTheRawRowsOnScreen()
 {
     QFETCH(int, rows);
     QFETCH(int, columns);
@@ -3297,7 +3297,7 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
     disconnect(mPlot, nullptr, mg, nullptr);
 }
 
-void TestMultiGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
+void TestGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
 {
     const OnePipelineThread oneThread;
     rampGraph(mPlot, 2);
@@ -3322,7 +3322,7 @@ void TestMultiGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen_data()
+void TestGraph::anExportBeforeAnEditLeavesTheLineOnScreen_data()
 {
     QTest::addColumn<double>("shownTo");
     QTest::addColumn<QSize>("picture");
@@ -3335,7 +3335,7 @@ void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen_data()
 }
 
 // Next to another plottable: the layer cannot keep its old frame for one graph.
-void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
+void TestGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
 {
     QFETCH(double, shownTo);
     QFETCH(QSize, picture);
@@ -3360,7 +3360,7 @@ void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
+void TestGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
 {
     auto* mg = summarisedRamp(mPlot, 300'000);
     QVERIFY(mg);
@@ -3385,7 +3385,7 @@ void TestMultiGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
     }
 }
 
-void TestMultiGraph::anExportMakesItsBinsOnce_data()
+void TestGraph::anExportMakesItsBinsOnce_data()
 {
     QTest::addColumn<bool>("waitsForAJob");
     QTest::newRow("from the graph's summary") << false;
@@ -3393,7 +3393,7 @@ void TestMultiGraph::anExportMakesItsBinsOnce_data()
 }
 
 // A fill and the line ask for them, in one frame.
-void TestMultiGraph::anExportMakesItsBinsOnce()
+void TestGraph::anExportMakesItsBinsOnce()
 {
     QFETCH(bool, waitsForAJob);
     const OnePipelineThread oneThread;
@@ -3427,7 +3427,7 @@ void TestMultiGraph::anExportMakesItsBinsOnce()
     QCOMPARE(mg->drawnSource(true)->gapThreshold(), 7.0);
 }
 
-void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain_data()
+void TestGraph::rawRowsThatLeftAreNotDrawnAgain_data()
 {
     QTest::addColumn<int>("rows");
     QTest::addColumn<Edit>("act");
@@ -3447,7 +3447,7 @@ void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain_data()
 }
 
 // An insert as soon as the job has landed, before a frame.
-void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain()
+void TestGraph::rawRowsThatLeftAreNotDrawnAgain()
 {
     QFETCH(int, rows);
     QFETCH(Edit, act);
@@ -3469,7 +3469,7 @@ void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::anInsertThatIsReadAtOnceOutrunsAJob()
+void TestGraph::anInsertThatIsReadAtOnceOutrunsAJob()
 {
     const OnePipelineThread oneThread;
     auto* mg = summarisedRamp(mPlot, kResampledRows);
@@ -3490,7 +3490,7 @@ void TestMultiGraph::anInsertThatIsReadAtOnceOutrunsAJob()
     QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 1);
 }
 
-void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
+void TestGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
 {
     const OnePipelineThread oneThread;
     auto* mg = mPlot->add(std::make_unique<SelfFedGraph>()).get();
@@ -3516,7 +3516,7 @@ void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary_data()
+void TestGraph::aJobOfARemovedSourceLeavesNoSummary_data()
 {
     QTest::addColumn<Edit>("removeTheSource");
     const auto remove = [](QCPGraph* graph) { graph->setDataSource(std::shared_ptr<QCPDataSource>()); };
@@ -3532,7 +3532,7 @@ void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary_data()
         });
 }
 
-void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary()
+void TestGraph::aJobOfARemovedSourceLeavesNoSummary()
 {
     QFETCH(Edit, removeTheSource);
     QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<SkewRect>(mPlot)));
@@ -3549,7 +3549,7 @@ void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary()
 }
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
-void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
+void TestGraph::aJobBehindTheSummaryTakesNoRowAway()
 {
     const OnePipelineThread oneThread;
     auto* mg = summarisedRamp(mPlot, kResampledRows);
@@ -3576,7 +3576,7 @@ void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::whatDropsTheCount_data()
+void TestGraph::whatDropsTheCount_data()
 {
     QTest::addColumn<Edit>("act");
     QTest::newRow("setData") << Edit([](QCPGraph* graph)
@@ -3606,7 +3606,7 @@ void TestMultiGraph::whatDropsTheCount_data()
     });
 }
 
-void TestMultiGraph::whatDropsTheCount()
+void TestGraph::whatDropsTheCount()
 {
     QFETCH(Edit, act);
     QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<SkewRect>(mPlot)));
@@ -3635,7 +3635,7 @@ void TestMultiGraph::whatDropsTheCount()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::slotsTooLargeAreMadeAgain_data()
+void TestGraph::slotsTooLargeAreMadeAgain_data()
 {
     QTest::addColumn<int>("rows");
     QTest::addColumn<int>("slotSize");
@@ -3644,7 +3644,7 @@ void TestMultiGraph::slotsTooLargeAreMadeAgain_data()
     QTest::newRow("twice larger") << 3'000'000 << 16 << false;
 }
 
-void TestMultiGraph::slotsTooLargeAreMadeAgain()
+void TestGraph::slotsTooLargeAreMadeAgain()
 {
     QFETCH(int, rows);
     QFETCH(int, slotSize);
@@ -3678,7 +3678,7 @@ void TestMultiGraph::slotsTooLargeAreMadeAgain()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::aFailedJobKeepsAnUpToDateSummary()
+void TestGraph::aFailedJobKeepsAnUpToDateSummary()
 {
     auto* mg = summarisedRamp(mPlot, kResampledRows);
     QVERIFY(mg);
@@ -3692,7 +3692,7 @@ void TestMultiGraph::aFailedJobKeepsAnUpToDateSummary()
     QCOMPARE(staleness(mg), QString());
 }
 
-void TestMultiGraph::oldBinsAreForOtherEditsOnly()
+void TestGraph::oldBinsAreForOtherEditsOnly()
 {
     const OnePipelineThread oneThread;
     auto* mg = summarisedRamp(mPlot, kResampledRows);
@@ -3713,7 +3713,7 @@ void TestMultiGraph::oldBinsAreForOtherEditsOnly()
     QCOMPARE(highestInANewFrame(mg), 1e9);
 }
 
-void TestMultiGraph::aBandFollowsAStream()
+void TestGraph::aBandFollowsAStream()
 {
     auto* upper = rampGraph(mPlot, kResampledRows);
     auto* lower = summarisedRamp(mPlot, kResampledRows);
@@ -3739,7 +3739,7 @@ void TestMultiGraph::aBandFollowsAStream()
     }
 }
 
-void TestMultiGraph::aLogKeyAxisIsDrawnFromTheSummary()
+void TestGraph::aLogKeyAxisIsDrawnFromTheSummary()
 {
     constexpr int rows = 1'000'000;
     auto* mg = rampGraph(mPlot, rows);
@@ -3763,14 +3763,14 @@ void TestMultiGraph::aLogKeyAxisIsDrawnFromTheSummary()
     QVERIFY(mg->pipeline().currentGeneration() > generation);
 }
 
-void TestMultiGraph::aNegativeLogRangeIsThinned_data()
+void TestGraph::aNegativeLogRangeIsThinned_data()
 {
     QTest::addColumn<int>("rows");
     QTest::newRow("raw rows") << qcp::algo::kResampleThreshold - 1;
     QTest::newRow("a summary") << qcp::algo::kResampleThreshold;
 }
 
-void TestMultiGraph::aNegativeLogRangeIsThinned()
+void TestGraph::aNegativeLogRangeIsThinned()
 {
     QFETCH(int, rows);
     std::vector<double> keys(static_cast<std::size_t>(rows)), values(keys.size());
@@ -3810,7 +3810,7 @@ void TestMultiGraph::aNegativeLogRangeIsThinned()
     }
 }
 
-void TestMultiGraph::rowsWithoutAKeyAreSkipped_data()
+void TestGraph::rowsWithoutAKeyAreSkipped_data()
 {
     constexpr int rows = 2 * kResampledRows;
     QTest::addColumn<QList<int>>("without");
@@ -3821,7 +3821,7 @@ void TestMultiGraph::rowsWithoutAKeyAreSkipped_data()
 }
 
 // A viewed source may hold rows without a key: they are left out, and the others are all drawn.
-void TestMultiGraph::rowsWithoutAKeyAreSkipped()
+void TestGraph::rowsWithoutAKeyAreSkipped()
 {
     QFETCH(QList<int>, without);
     constexpr int rows = 2 * kResampledRows;
@@ -3855,7 +3855,7 @@ void TestMultiGraph::rowsWithoutAKeyAreSkipped()
     QVERIFY2(before >= rows - 2.0 * pixel, qPrintable(QString::number(before)));
 }
 
-void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys_data()
+void TestGraph::aSelectedRangeIsDrawnAtItsKeys_data()
 {
     QTest::addColumn<int>("rows");
     QTest::addColumn<bool>("coloured");
@@ -3871,7 +3871,7 @@ void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys_data()
 
 // A selection names rows of the data. The bins of a big graph are not those rows, and their
 // vertices are selected by their keys.
-void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys()
+void TestGraph::aSelectedRangeIsDrawnAtItsKeys()
 {
     QFETCH(int, rows);
     QFETCH(bool, coloured);
@@ -3923,7 +3923,7 @@ void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys()
     }
 }
 
-void TestMultiGraph::aRemovalBelowTheThresholdDropsTheOldBins()
+void TestGraph::aRemovalBelowTheThresholdDropsTheOldBins()
 {
     auto* mg = rampGraph(mPlot, kResampledRows);
     mg->setComponentPens({QPen(Qt::red, 3)});
@@ -3940,7 +3940,7 @@ void TestMultiGraph::aRemovalBelowTheThresholdDropsTheOldBins()
     QVERIFY(!drawnInRed(mPlot, 15, 150));
 }
 
-void TestMultiGraph::aRemovalOutsideAPlotDropsTheOldBins()
+void TestGraph::aRemovalOutsideAPlotDropsTheOldBins()
 {
     auto* mg = rampGraph(mPlot, kResampledRows);
     mg->setComponentPens({QPen(Qt::red, 3)});
@@ -3964,7 +3964,7 @@ void TestMultiGraph::aRemovalOutsideAPlotDropsTheOldBins()
     QVERIFY(!drawnInRed(mPlot, 15, 150));
 }
 
-void TestMultiGraph::appendsWhileRealJobsRunKeepEveryRow()
+void TestGraph::appendsWhileRealJobsRunKeepEveryRow()
 {
     // The vectors setData() installs are full, so the append that follows moves the rows: under
     // ASan, a job that reads them without holding them is a use after free. The wait lets the
@@ -3997,7 +3997,7 @@ void TestMultiGraph::appendsWhileRealJobsRunKeepEveryRow()
     }
 }
 
-void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
+void TestGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
 {
     // I1: the job staged on the cartesian branch may land after the move; the data-space branch
     // draws the displayed source, so the staged one must become ready when the frame changes.
@@ -4048,7 +4048,7 @@ void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
     QVERIFY2(mg->componentValueAt(0, 0) > 0.9, "the staged source was not the one shown");
 }
 
-void TestMultiGraph::theGapThresholdIsSetOnTheInstalledSource()
+void TestGraph::theGapThresholdIsSetOnTheInstalledSource()
 {
     // C3: the threshold is part of what the pipeline job reads, so it is set when a source is
     // installed or changed, never by the draw that may run beside the job.
@@ -4070,7 +4070,7 @@ void TestMultiGraph::theGapThresholdIsSetOnTheInstalledSource()
     QCOMPARE(mg->mPendingSource->gapThreshold(), 3.0);
 }
 
-void TestMultiGraph::componentCountMatchesDataSource()
+void TestGraph::componentCountMatchesDataSource()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -4083,7 +4083,7 @@ void TestMultiGraph::componentCountMatchesDataSource()
     QCOMPARE(mg->componentCount(), 1);
 }
 
-void TestMultiGraph::componentValueAt()
+void TestGraph::componentValueAt()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4092,7 +4092,7 @@ void TestMultiGraph::componentValueAt()
     QCOMPARE(mg->componentValueAt(1, 2), -3.0);
 }
 
-void TestMultiGraph::dataCountDelegate()
+void TestGraph::dataCountDelegate()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     QCOMPARE(mg->dataCount(), 0);
@@ -4101,7 +4101,7 @@ void TestMultiGraph::dataCountDelegate()
     QCOMPARE(mg->dataCount(), 3);
 }
 
-void TestMultiGraph::dataMainKeyDelegate()
+void TestGraph::dataMainKeyDelegate()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4110,7 +4110,7 @@ void TestMultiGraph::dataMainKeyDelegate()
     QCOMPARE(mg->dataMainKey(2), 3.0);
 }
 
-void TestMultiGraph::dataMainValueColumn0()
+void TestGraph::dataMainValueColumn0()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -4119,7 +4119,7 @@ void TestMultiGraph::dataMainValueColumn0()
     QCOMPARE(mg->dataMainValue(1), 20.0);
 }
 
-void TestMultiGraph::findBeginEndDelegate()
+void TestGraph::findBeginEndDelegate()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0, 4.0, 5.0},
@@ -4128,7 +4128,7 @@ void TestMultiGraph::findBeginEndDelegate()
     QCOMPARE(mg->findEnd(3.0, true), 4);
 }
 
-void TestMultiGraph::keyRangeDelegate()
+void TestGraph::keyRangeDelegate()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{-2.0, 1.0, 5.0},
@@ -4140,7 +4140,7 @@ void TestMultiGraph::keyRangeDelegate()
     QCOMPARE(range.upper, 5.0);
 }
 
-void TestMultiGraph::valueRangeUnion()
+void TestGraph::valueRangeUnion()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4152,7 +4152,7 @@ void TestMultiGraph::valueRangeUnion()
     QCOMPARE(range.upper, 30.0);
 }
 
-void TestMultiGraph::selectTestFindsClosestComponent()
+void TestGraph::selectTestFindsClosestComponent()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mPlot->xAxis->setRange(0, 4);
@@ -4169,7 +4169,7 @@ void TestMultiGraph::selectTestFindsClosestComponent()
     QCOMPARE(map["componentIndex"].toInt(), 1);
 }
 
-void TestMultiGraph::selectTestReturnsComponentInDetails()
+void TestGraph::selectTestReturnsComponentInDetails()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mPlot->xAxis->setRange(0, 4);
@@ -4188,7 +4188,7 @@ void TestMultiGraph::selectTestReturnsComponentInDetails()
     QCOMPARE(map["dataIndex"].toInt(), 1);
 }
 
-void TestMultiGraph::selectTestRectDoesNotMutateState()
+void TestGraph::selectTestRectDoesNotMutateState()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4209,7 +4209,7 @@ void TestMultiGraph::selectTestRectDoesNotMutateState()
     QVERIFY(mg->componentSelection(1).isEmpty());
 }
 
-void TestMultiGraph::selectTestRectPerComponent()
+void TestGraph::selectTestRectPerComponent()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4233,7 +4233,7 @@ void TestMultiGraph::selectTestRectPerComponent()
     QVERIFY(mg->componentSelection(1).isEmpty());
 }
 
-void TestMultiGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
+void TestGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
 {
     using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
     std::vector<Iota> columns;
@@ -4262,7 +4262,7 @@ void TestMultiGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
     }
 }
 
-void TestMultiGraph::selectEventRectSelection()
+void TestGraph::selectEventRectSelection()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4287,7 +4287,7 @@ void TestMultiGraph::selectEventRectSelection()
     QVERIFY(!mg->componentSelection(1).isEmpty());
 }
 
-void TestMultiGraph::selectEventSingleComponent()
+void TestGraph::selectEventSingleComponent()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4306,7 +4306,7 @@ void TestMultiGraph::selectEventSingleComponent()
     QVERIFY(mg->componentSelection(0).isEmpty());
 }
 
-void TestMultiGraph::selectEventAdditive()
+void TestGraph::selectEventAdditive()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4328,7 +4328,7 @@ void TestMultiGraph::selectEventAdditive()
     QVERIFY(!mg->componentSelection(1).isEmpty());
 }
 
-void TestMultiGraph::deselectEventClearsAll()
+void TestGraph::deselectEventClearsAll()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4347,7 +4347,7 @@ void TestMultiGraph::deselectEventClearsAll()
     QVERIFY(mg->componentSelection(1).isEmpty());
 }
 
-void TestMultiGraph::componentSelectionUpdatesBase()
+void TestGraph::componentSelectionUpdatesBase()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4359,7 +4359,7 @@ void TestMultiGraph::componentSelectionUpdatesBase()
     QCOMPARE(spy.count(), 1);
 }
 
-void TestMultiGraph::addToLegendCreatesGroupItem()
+void TestGraph::addToLegendCreatesGroupItem()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -4373,7 +4373,7 @@ void TestMultiGraph::addToLegendCreatesGroupItem()
     QCOMPARE(item->graph(), mg);
 }
 
-void TestMultiGraph::legendHeaderDoesNotLeakClassNameWhenEmpty()
+void TestGraph::legendHeaderDoesNotLeakClassNameWhenEmpty()
 {
     // A multigraph with no data (0 components) and no name must not surface its
     // C++ class name ("QCPGraph") to the user in the legend.
@@ -4388,7 +4388,7 @@ void TestMultiGraph::legendHeaderDoesNotLeakClassNameWhenEmpty()
     QVERIFY(item->headerName().isEmpty());
 }
 
-void TestMultiGraph::legendHeaderShowsNameWhileEmpty()
+void TestGraph::legendHeaderShowsNameWhileEmpty()
 {
     // A named multigraph that has not received data yet keeps showing its name
     // (the loading cue), never the class name.
@@ -4402,7 +4402,7 @@ void TestMultiGraph::legendHeaderShowsNameWhileEmpty()
     QCOMPARE(item->headerName(), QStringLiteral("b_gse"));
 }
 
-void TestMultiGraph::aOneComponentGraphRowShowsTheGraphName()
+void TestGraph::aOneComponentGraphRowShowsTheGraphName()
 {
     // 2.x showed the plottable's name; the default component name is not a name the user gave.
     auto* graph = mPlot->add<QCPGraph>().get();
@@ -4419,7 +4419,7 @@ void TestMultiGraph::aOneComponentGraphRowShowsTheGraphName()
 static QCPGroupLegendItem* groupItemOf(QCustomPlot* plot, QCPGraph* mg);
 
 // 2.x drew an empty graph's row with its pen line and its name, before any data arrived.
-void TestMultiGraph::anEmptyGraphRowDrawsThePenLine()
+void TestGraph::anEmptyGraphRowDrawsThePenLine()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("loading");
@@ -4439,7 +4439,7 @@ void TestMultiGraph::anEmptyGraphRowDrawsThePenLine()
     QVERIFY2(isBlue(icon), qPrintable(icon.name()));
 }
 
-void TestMultiGraph::anExplicitComponentNameWins()
+void TestGraph::anExplicitComponentNameWins()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
@@ -4461,7 +4461,7 @@ static int collapsedChromeWidth(const QCPLegendItem* item)
     return item->margins().left() + item->margins().right() + iconWidth + iconTextGap;
 }
 
-void TestMultiGraph::legendCollapsedFitsExpanderMarker()
+void TestGraph::legendCollapsedFitsExpanderMarker()
 {
     // The collapsed row is drawn as "<marker> <name>", so the size hint must
     // reserve room for the marker too. It didn't, and QCPGroupLegendItem::draw
@@ -4485,7 +4485,7 @@ void TestMultiGraph::legendCollapsedFitsExpanderMarker()
                             .arg(needed)));
 }
 
-void TestMultiGraph::legendCollapsedFitsBusyIndicator()
+void TestGraph::legendCollapsedFitsBusyIndicator()
 {
     // Same row also carries the busy symbol while fetching, which is the only
     // activity cue a graph has before its first data arrives — it must not be
@@ -4511,7 +4511,7 @@ void TestMultiGraph::legendCollapsedFitsBusyIndicator()
                             .arg(needed)));
 }
 
-void TestMultiGraph::removeFromLegendWorks()
+void TestGraph::removeFromLegendWorks()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -4525,7 +4525,7 @@ void TestMultiGraph::removeFromLegendWorks()
 
 // A one-column line is a one-component multigraph: an expander would only open a second row
 // with the same name.
-void TestMultiGraph::legendOneComponentHasNoExpander()
+void TestGraph::legendOneComponentHasNoExpander()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
@@ -4541,7 +4541,7 @@ void TestMultiGraph::legendOneComponentHasNoExpander()
 }
 
 // The legend icon of a scatter component (no line) used to be a line.
-void TestMultiGraph::legendIconDrawsScatterMarkers()
+void TestGraph::legendIconDrawsScatterMarkers()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
@@ -4557,7 +4557,7 @@ void TestMultiGraph::legendIconDrawsScatterMarkers()
     QCOMPARE(icon.pixelColor(2, 10), QColor(Qt::white));  // no line
 }
 
-void TestMultiGraph::legendExpandCollapse()
+void TestGraph::legendExpandCollapse()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -4576,7 +4576,7 @@ void TestMultiGraph::legendExpandCollapse()
     QVERIFY(expanded.height() > collapsed.height());
 }
 
-void TestMultiGraph::legendGroupSelectsAll()
+void TestGraph::legendGroupSelectsAll()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setSelectable(QCP::stDataRange);
@@ -4589,7 +4589,7 @@ void TestMultiGraph::legendGroupSelectsAll()
     QVERIFY(item);
 }
 
-void TestMultiGraph::cacheExtendsBeyondVisibleRange()
+void TestGraph::cacheExtendsBeyondVisibleRange()
 {
     // Reproducer: fast panning cropped curves because the lines only covered the exact visible
     // range. The recording covers a window wider than the view, so a pan inside that margin is
@@ -4620,7 +4620,7 @@ void TestMultiGraph::cacheExtendsBeyondVisibleRange()
              "the panned view has no line at its right edge");
 }
 
-void TestMultiGraph::renderVerticalKeyAxisUsesHeight()
+void TestGraph::renderVerticalKeyAxisUsesHeight()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2, 3, 4, 5},
@@ -4631,7 +4631,7 @@ void TestMultiGraph::renderVerticalKeyAxisUsesHeight()
     QVERIFY(true);
 }
 
-void TestMultiGraph::renderBasicDoesNotCrash()
+void TestGraph::renderBasicDoesNotCrash()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4641,7 +4641,7 @@ void TestMultiGraph::renderBasicDoesNotCrash()
     mPlot->replot(); // Should not crash
 }
 
-void TestMultiGraph::renderWithSelection()
+void TestGraph::renderWithSelection()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4652,7 +4652,7 @@ void TestMultiGraph::renderWithSelection()
     mPlot->replot(); // Should not crash
 }
 
-void TestMultiGraph::renderHiddenComponent()
+void TestGraph::renderHiddenComponent()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
@@ -4663,14 +4663,14 @@ void TestMultiGraph::renderHiddenComponent()
     mPlot->replot(); // Should not crash, should only draw component 0
 }
 
-void TestMultiGraph::renderEmptySource()
+void TestGraph::renderEmptySource()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     Q_UNUSED(mg);
     mPlot->replot(); // No data source — should not crash
 }
 
-void TestMultiGraph::renderAllLineStyles()
+void TestGraph::renderAllLineStyles()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0, 4.0, 5.0},
@@ -4716,7 +4716,7 @@ static void dirtyOverlayBuffer(QCustomPlot* plot)
     text->setVisible(false);                        // dirties only the overlay buffer
 }
 
-void TestMultiGraph::renderZoomRepaintsWhenAnotherBufferIsDirty()
+void TestGraph::renderZoomRepaintsWhenAnotherBufferIsDirty()
 {
     auto* mg = renderedMultiGraph(mPlot);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -4736,7 +4736,7 @@ void TestMultiGraph::renderZoomRepaintsWhenAnotherBufferIsDirty()
              "the line is missing at the zoomed view");
 }
 
-void TestMultiGraph::renderSetRangeRepaintsWhenAnotherBufferIsDirty()
+void TestGraph::renderSetRangeRepaintsWhenAnotherBufferIsDirty()
 {
     auto* mg = renderedMultiGraph(mPlot);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -4756,7 +4756,7 @@ void TestMultiGraph::renderSetRangeRepaintsWhenAnotherBufferIsDirty()
              "the line is missing at the new range");
 }
 
-void TestMultiGraph::componentVisibilityToggleForcesLayerRepaint()
+void TestGraph::componentVisibilityToggleForcesLayerRepaint()
 {
     // A component is shown or hidden through setComponentVisible(): the
     // layer must repaint (not translate its old GPU entries after a pan), or a
@@ -4798,15 +4798,15 @@ template <class T>
 concept CanWriteComponentPen = requires(T& line) { line.component(0).pen = QPen(); };
 }
 
-void TestMultiGraph::componentIsReadOnly()
+void TestGraph::componentIsReadOnly()
 {
     static_assert(std::is_same_v<decltype(std::declval<QCPGraph&>().component(0)),
-                                 const QCPGraphComponent&>,
+                                 const QCPLineComponent&>,
                   "component(i) on a non-const line must give a const reference");
     static_assert(!CanWriteComponentPen<QCPGraph>, "component(i) must be read-only");
 }
 
-void TestMultiGraph::setComponentPenRedraws()
+void TestGraph::setComponentPenRedraws()
 {
     auto* mg = rampGraph(mPlot, 1000, 3);
     mPlot->xAxis->setRange(0, 1000);
@@ -4824,14 +4824,14 @@ void TestMultiGraph::setComponentPenRedraws()
     QCOMPARE(mg->component(1).pen, QPen(Qt::red, 2));
 }
 
-void TestMultiGraph::zoomedOutLinesAreThinnedToThePixelWidth_data()
+void TestGraph::zoomedOutLinesAreThinnedToThePixelWidth_data()
 {
     QTest::addColumn<int>("columns");
     QTest::newRow("one column") << 1;
     QTest::newRow("two columns") << 2;   // all visible: the batched all-columns path
 }
 
-void TestMultiGraph::zoomedOutLinesAreThinnedToThePixelWidth()
+void TestGraph::zoomedOutLinesAreThinnedToThePixelWidth()
 {
     // Zoomed out, L2 holds ~4 min/max bins per pixel. Adaptive sampling must thin them to
     // ~2 points per pixel before the line is recorded; drawing every L2
@@ -4862,7 +4862,7 @@ void TestMultiGraph::zoomedOutLinesAreThinnedToThePixelWidth()
              qPrintable(QString("recorded %1 points for a budget of %2").arg(points).arg(budget)));
 }
 
-void TestMultiGraph::componentShownAfterARebuildIsDrawnAgain()
+void TestGraph::componentShownAfterARebuildIsDrawnAgain()
 {
     // A rebuild of the lines while a component is hidden drops them. Showing it again must
     // record them: the drawn state is otherwise "clean" and the component stays empty.
@@ -4918,7 +4918,7 @@ bool isRed(const QColor& c) { return c.red() > 200 && c.green() < 60 && c.blue()
 bool isBlue(const QColor& c) { return c.blue() > 200 && c.red() < 60 && c.green() < 60; }
 } // namespace
 
-void TestMultiGraph::componentLineStyleOnlyChangesThatComponent()
+void TestGraph::componentLineStyleOnlyChangesThatComponent()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mPlot->replot();
@@ -4933,7 +4933,7 @@ void TestMultiGraph::componentLineStyleOnlyChangesThatComponent()
     QVERIFY2(isBlue(shown), qPrintable(QString("component 1 not drawn: %1").arg(shown.name())));
 }
 
-void TestMultiGraph::componentLineStyleChangeIsDrawnOnTheGpu()
+void TestGraph::componentLineStyleChangeIsDrawnOnTheGpu()
 {
     mPlot->show();
     if (!QTest::qWaitForWindowExposed(mPlot))
@@ -4955,7 +4955,7 @@ void TestMultiGraph::componentLineStyleChangeIsDrawnOnTheGpu()
     QVERIFY2(isBlue(shown), qPrintable(QString("component 1 not drawn: %1").arg(shown.name())));
 }
 
-void TestMultiGraph::setLineStyleAppliesToEveryComponent()
+void TestGraph::setLineStyleAppliesToEveryComponent()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
@@ -4965,7 +4965,7 @@ void TestMultiGraph::setLineStyleAppliesToEveryComponent()
     QCOMPARE(mg->component(1).lineStyle, QCPGraph::lsStepLeft);
 }
 
-void TestMultiGraph::newComponentsTakeTheGraphLineStyle()
+void TestGraph::newComponentsTakeTheGraphLineStyle()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setLineStyle(QCPGraph::lsNone);
@@ -4996,7 +4996,7 @@ bool crossesTheDiagonal(QCustomPlot* plot)
 }
 } // namespace
 
-void TestMultiGraph::plainReextrusionOnPenChangeNotPan()
+void TestGraph::plainReextrusionOnPenChangeNotPan()
 {
     const QPen pen(Qt::red, 2);
     qcp::ExtrusionCache cache;
@@ -5014,7 +5014,7 @@ void TestMultiGraph::plainReextrusionOnPenChangeNotPan()
 // The uncached stroke path keeps its extrusion in a scratch of the drawing thread. A stroke that
 // used what the scratch grew to must keep it - a pan of the same data extrudes the same size - but
 // the largest stroke ever drawn cannot hold its buffers for the life of the process.
-void TestMultiGraph::aHugeStrokeThenASmallOneGivesTheScratchBack()
+void TestGraph::aHugeStrokeThenASmallOneGivesTheScratchBack()
 {
     qcp::ExtrusionCache cache;
     const std::size_t huge = qcp::STROKE_SCRATCH_LIMIT * 4;
@@ -5034,7 +5034,7 @@ void TestMultiGraph::aHugeStrokeThenASmallOneGivesTheScratchBack()
     QCOMPARE(small.vertices.size(), std::size_t(600)); // under the limit: untouched
 }
 
-void TestMultiGraph::selectedStepLineKeepsItsSteps()
+void TestGraph::selectedStepLineKeepsItsSteps()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5061,7 +5061,7 @@ static bool onScreenIsRed(QCustomPlot* plot, double key, double value)
     return c.red() > 150 && c.green() < 100 && c.blue() < 100;
 }
 
-void TestMultiGraph::committedDataIsDrawnOnScreen()
+void TestGraph::committedDataIsDrawnOnScreen()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5107,7 +5107,7 @@ QCPGraph* denseGraphDrawn(QCustomPlot* plot)
 
 // A click selection changes the components behind the plottable's back: the recording must follow,
 // or the line keeps its old pen.
-void TestMultiGraph::clickSelectionRedrawsTheComponent()
+void TestGraph::clickSelectionRedrawsTheComponent()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1, 2, 3 }, std::vector<std::vector<double>> { { 0, 1, 0, 1 } });
@@ -5131,7 +5131,7 @@ void TestMultiGraph::clickSelectionRedrawsTheComponent()
 }
 
 // Adaptive sampling off draws every row, not the per-pixel envelope.
-void TestMultiGraph::adaptiveSamplingOffRecordsEveryRow()
+void TestGraph::adaptiveSamplingOffRecordsEveryRow()
 {
     const int n = 20'000; // raw rows: below the resampling threshold, far more than the pixels
     std::vector<double> keys(n), values(n);
@@ -5151,7 +5151,7 @@ void TestMultiGraph::adaptiveSamplingOffRecordsEveryRow()
 
 // On a log value axis an impulse drops to the axis' bottom, which moves with the value range: a
 // value-axis change must re-record, or the impulses float above the new bottom.
-void TestMultiGraph::logValueImpulsesFollowTheValueRange()
+void TestGraph::logValueImpulsesFollowTheValueRange()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1, 2 }, std::vector<std::vector<double>> { { 10, 100, 10 } });
@@ -5169,7 +5169,7 @@ void TestMultiGraph::logValueImpulsesFollowTheValueRange()
 
 // A centre step sits halfway between two points on screen: on a log key axis that is the
 // geometric mean of the keys, not their average.
-void TestMultiGraph::logKeyCentreStepSitsHalfwayOnScreen()
+void TestGraph::logKeyCentreStepSitsHalfwayOnScreen()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1, 10, 100 }, std::vector<std::vector<double>> { { 0, 1, 0 } });
@@ -5188,7 +5188,7 @@ void TestMultiGraph::logKeyCentreStepSitsHalfwayOnScreen()
 }
 
 // The fill under a centre step steps where the line does.
-void TestMultiGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
+void TestGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1, 10, 100 }, std::vector<std::vector<double>> { { 1, 2, 1 } });
@@ -5208,7 +5208,7 @@ void TestMultiGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
 }
 
 // A view with no data records no line in it; a zoom or pan back onto the data must not replay it.
-void TestMultiGraph::anEmptyViewDoesNotOutliveAZoomOut()
+void TestGraph::anEmptyViewDoesNotOutliveAZoomOut()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5225,7 +5225,7 @@ void TestMultiGraph::anEmptyViewDoesNotOutliveAZoomOut()
 }
 
 // A zoom re-records on its own frame; the settle that follows a pan must not record it again.
-void TestMultiGraph::aZoomRecordsOnce()
+void TestGraph::aZoomRecordsOnce()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5239,7 +5239,7 @@ void TestMultiGraph::aZoomRecordsOnce()
     QCOMPARE(mg->mCore.recordingCount(), before + 1);
 }
 
-void TestMultiGraph::panIsRedrawnFreshAfterTheDebounce()
+void TestGraph::panIsRedrawnFreshAfterTheDebounce()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5253,7 +5253,7 @@ void TestMultiGraph::panIsRedrawnFreshAfterTheDebounce()
 }
 
 // The new axis is ranged before the move: only the move itself can mark the resample stale.
-void TestMultiGraph::resampledLinesFollowANewKeyAxis()
+void TestGraph::resampledLinesFollowANewKeyAxis()
 {
     auto* mg = denseGraphDrawn(mPlot);
     QVERIFY(mg->mL2Result);
@@ -5265,7 +5265,7 @@ void TestMultiGraph::resampledLinesFollowANewKeyAxis()
              "drawn from the resample of the old axis's range");
 }
 
-void TestMultiGraph::panIsRedrawnFreshWhileAnotherLayerIsDirty()
+void TestGraph::panIsRedrawnFreshWhileAnotherLayerIsDirty()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5298,7 +5298,7 @@ static QCPGroupLegendItem* groupItemOf(QCustomPlot* plot, QCPGraph* mg)
     return nullptr;
 }
 
-void TestMultiGraph::legendSkipsComponentsOutOfTheLegend()
+void TestGraph::legendSkipsComponentsOutOfTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(2, false);
@@ -5313,7 +5313,7 @@ void TestMultiGraph::legendSkipsComponentsOutOfTheLegend()
              rh * 3 + gi->margins().top() + gi->margins().bottom());
 }
 
-void TestMultiGraph::legendClickMapsRowsToInLegendComponents()
+void TestGraph::legendClickMapsRowsToInLegendComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
@@ -5329,7 +5329,7 @@ void TestMultiGraph::legendClickMapsRowsToInLegendComponents()
     QCOMPARE(details.toMap().value("componentIndex").toInt(), 2);
 }
 
-void TestMultiGraph::legendOneInLegendComponentHasNoExpander()
+void TestGraph::legendOneInLegendComponentHasNoExpander()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
@@ -5342,7 +5342,7 @@ void TestMultiGraph::legendOneInLegendComponentHasNoExpander()
     QCOMPARE(gi->headerRowText(false), QStringLiteral("y"));
 }
 
-void TestMultiGraph::legendHeaderClickSelectsTheOnlyInLegendComponent()
+void TestGraph::legendHeaderClickSelectsTheOnlyInLegendComponent()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(0, false);
@@ -5359,7 +5359,7 @@ void TestMultiGraph::legendHeaderClickSelectsTheOnlyInLegendComponent()
     QCOMPARE(gi->selectedComponent(), 1);
 }
 
-void TestMultiGraph::legendSelectTestSurvivesNullMultiGraph()
+void TestGraph::legendSelectTestSurvivesNullMultiGraph()
 {
     QCPGroupLegendItem item(mPlot->legend, nullptr);
     item.setOuterRect(QRect(0, 0, 100, 40));
@@ -5368,7 +5368,7 @@ void TestMultiGraph::legendSelectTestSurvivesNullMultiGraph()
     QCOMPARE(details.toMap().value("componentIndex").toInt(), -1);
 }
 
-void TestMultiGraph::fillDefaultBrushIsTheOwnerColourAtQuarterAlpha()
+void TestGraph::fillDefaultBrushIsTheOwnerColourAtQuarterAlpha()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::green, Qt::blue});
@@ -5434,7 +5434,7 @@ static bool commitEmptyWindow(QCustomPlot* plot, QCPGraph* mg)
     return mg->dataSource()->size() == 0 && mg->dataSource()->columnCount() == 0;
 }
 
-void TestMultiGraph::fillToZeroColoursBelowTheCurveOnly()
+void TestGraph::fillToZeroColoursBelowTheCurveOnly()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     std::vector<double> x(200), y(200);
@@ -5452,7 +5452,7 @@ void TestMultiGraph::fillToZeroColoursBelowTheCurveOnly()
     QVERIFY(!isRedish(img.pixelColor(xm, int(mPlot->yAxis->coordToPixel(-2.5)))));
 }
 
-void TestMultiGraph::hiddenEdgeLinesKeepTheirFill()
+void TestGraph::hiddenEdgeLinesKeepTheirFill()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentLineStyle(1, QCPGraph::lsNone);
@@ -5468,7 +5468,7 @@ void TestMultiGraph::hiddenEdgeLinesKeepTheirFill()
                                     int(mPlot->yAxis->coordToPixel(1.5)))));
 }
 
-void TestMultiGraph::hidingAnEdgeRemovesTheFillAndShowingBringsItBack()
+void TestGraph::hidingAnEdgeRemovesTheFillAndShowingBringsItBack()
 {
     auto* mg = threeColumnGraph(mPlot);
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mg), QCPHandle<QCPGraph>(mg),
@@ -5484,7 +5484,7 @@ void TestMultiGraph::hidingAnEdgeRemovesTheFillAndShowingBringsItBack()
     QVERIFY(isRedish(renderOf(mPlot).pixelColor(inside)));
 }
 
-void TestMultiGraph::fillBreaksAtAKeyGap()
+void TestGraph::fillBreaksAtAKeyGap()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0, 1, 2, 3, 20, 21, 22, 23},
@@ -5500,7 +5500,7 @@ void TestMultiGraph::fillBreaksAtAKeyGap()
 }
 
 // The rows far left of the view keep the drawn window from starting at row 0.
-void TestMultiGraph::fillBreaksAtAKeyGapPastTheFirstRow()
+void TestGraph::fillBreaksAtAKeyGapPastTheFirstRow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{-100, -99, -98, -97, 0, 1, 2, 3, 20, 21, 22, 23},
@@ -5517,7 +5517,7 @@ void TestMultiGraph::fillBreaksAtAKeyGapPastTheFirstRow()
                                     int(mPlot->yAxis->coordToPixel(2)))));
 }
 
-void TestMultiGraph::fillOnALogAxisClampsAZeroBaseline()
+void TestGraph::fillOnALogAxisClampsAZeroBaseline()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2, 3}, std::vector<std::vector<double>>{{10, 10, 10}});
@@ -5547,7 +5547,7 @@ static QCPGraph* bandDownToZeroOnALogAxis(QCustomPlot* plot)
     return mg;
 }
 
-void TestMultiGraph::bandEdgeAtZeroOnALogAxisReachesTheEdge()
+void TestGraph::bandEdgeAtZeroOnALogAxisReachesTheEdge()
 {
     bandDownToZeroOnALogAxis(mPlot);
     const QImage img = renderOf(mPlot);
@@ -5557,7 +5557,7 @@ void TestMultiGraph::bandEdgeAtZeroOnALogAxisReachesTheEdge()
     QVERIFY(!isRedish(img.pixelColor(x, int(mPlot->yAxis->coordToPixel(50)))));
 }
 
-void TestMultiGraph::fillsFollowTheViewOnTheGpu()
+void TestGraph::fillsFollowTheViewOnTheGpu()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -5585,7 +5585,7 @@ void TestMultiGraph::fillsFollowTheViewOnTheGpu()
 }
 
 // The GPU pans the cached strip: an edge stopped at the axis bottom would come into view.
-void TestMultiGraph::bandEdgeAtZeroOnALogAxisStaysPastTheEdgeUnderAGpuPan()
+void TestGraph::bandEdgeAtZeroOnALogAxisStaysPastTheEdgeUnderAGpuPan()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -5606,7 +5606,7 @@ void TestMultiGraph::bandEdgeAtZeroOnALogAxisStaysPastTheEdgeUnderAGpuPan()
     QVERIFY2(isRedish(c), qPrintable(c.name()));
 }
 
-void TestMultiGraph::autoScaleIncludesHiddenLineBandEdges()
+void TestGraph::autoScaleIncludesHiddenLineBandEdges()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentLineStyle(2, QCPGraph::lsNone);
@@ -5614,7 +5614,7 @@ void TestMultiGraph::autoScaleIncludesHiddenLineBandEdges()
     QCOMPARE(mg->getValueRange(found).upper, 4.0);
 }
 
-void TestMultiGraph::fillFollowsADownsampledLine()
+void TestGraph::fillFollowsADownsampledLine()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     const int n = 500'000;
@@ -5639,7 +5639,7 @@ void TestMultiGraph::fillFollowsADownsampledLine()
     QVERIFY(!isRedish(img.pixelColor(crest, int(mPlot->yAxis->coordToPixel(1.3)))));
 }
 
-void TestMultiGraph::legendIconDrawsTheLineOverTheSwatch()
+void TestGraph::legendIconDrawsTheLineOverTheSwatch()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 1}});
@@ -5669,7 +5669,7 @@ static QCPGraph* errorBarGraph(QCustomPlot* plot, int n, double spacing)
     return mg;
 }
 
-void TestMultiGraph::sparseErrorBarsAreDrawnAsBars()
+void TestGraph::sparseErrorBarsAreDrawnAsBars()
 {
     errorBarGraph(mPlot, 5, 1.0);
     mPlot->xAxis->setRange(-0.5, 4.5);
@@ -5683,7 +5683,7 @@ void TestMultiGraph::sparseErrorBarsAreDrawnAsBars()
 }
 
 // A vertical key axis turns the bars: the stems run along the value, now the x pixel axis.
-void TestMultiGraph::verticalKeyErrorBarsRunAlongTheValue()
+void TestGraph::verticalKeyErrorBarsRunAlongTheValue()
 {
     std::vector<double> keys { 0, 1, 2, 3, 4 };
     auto* mg = mPlot->axisRect()->add<QCPGraph>(mPlot->yAxis, mPlot->xAxis).get();
@@ -5704,7 +5704,7 @@ void TestMultiGraph::verticalKeyErrorBarsRunAlongTheValue()
     QVERIFY(!isRedish(img.pixelColor(xInside, yBetween)));
 }
 
-void TestMultiGraph::denseErrorBarsBecomeABand()
+void TestGraph::denseErrorBarsBecomeABand()
 {
     errorBarGraph(mPlot, 2000, 0.01);
     mPlot->xAxis->setRange(0, 20);
@@ -5715,7 +5715,7 @@ void TestMultiGraph::denseErrorBarsBecomeABand()
     QVERIFY(between.red() > between.green() + 30); // translucent red band, everywhere
 }
 
-void TestMultiGraph::errorBoundsBelowZeroOnALogAxisReachTheEdge()
+void TestGraph::errorBoundsBelowZeroOnALogAxisReachTheEdge()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     std::vector<double> x{0, 1, 2}, y{1, 1, 1}, lo{-1, -1, -1}, hi{2, 2, 2};
@@ -5742,7 +5742,7 @@ void TestMultiGraph::errorBoundsBelowZeroOnALogAxisReachTheEdge()
 
 // A band's bound <= 0 goes two axis lengths out, like a fill edge: the GPU pans the cached band,
 // and one stopping at the edge would show its end. Bars keep stopping at the edge.
-void TestMultiGraph::errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline()
+void TestGraph::errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     std::vector<double> x{0, 1, 2}, y{1, 1, 1}, lo{-1, 0, 0.5}, hi{2, 2, 2};
@@ -5757,7 +5757,7 @@ void TestMultiGraph::errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline()
     QCOMPARE(rows[2].a, 0.5);
 }
 
-void TestMultiGraph::selectedErrorBarsUseTheSelectedPen()
+void TestGraph::selectedErrorBarsUseTheSelectedPen()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
@@ -5774,7 +5774,7 @@ void TestMultiGraph::selectedErrorBarsUseTheSelectedPen()
 
 // The bars are a polyline like any other: a dashed pen takes the GPU dash pipeline, and a pen the
 // GPU cannot fill is rasterised. Neither may leave a gap where the bars should be.
-void TestMultiGraph::dashedErrorBarsAreDrawn()
+void TestGraph::dashedErrorBarsAreDrawn()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -5824,14 +5824,14 @@ void TestMultiGraph::dashedErrorBarsAreDrawn()
                             .arg(filled)));
 }
 
-void TestMultiGraph::errorBarsAreDroppedWhenABoundColumnDisappears()
+void TestGraph::errorBarsAreDroppedWhenABoundColumnDisappears()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     mg->setData(std::vector<double>{0, 1}, std::vector<std::vector<double>>{{1, 1}, {0, 0}});
     QVERIFY(!mg->componentErrorBars(0).has_value());
 }
 
-void TestMultiGraph::anEmptySourceKeepsFillsAndErrorBars()
+void TestGraph::anEmptySourceKeepsFillsAndErrorBars()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentFill(2, 0.0);
@@ -5848,7 +5848,7 @@ void TestMultiGraph::anEmptySourceKeepsFillsAndErrorBars()
 }
 
 // A (0, 3) row-major window degrades to a 0-column source: it says nothing about the columns.
-void TestMultiGraph::anEmptySourceKeepsTheComponents()
+void TestGraph::anEmptySourceKeepsTheComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::green, Qt::blue});
@@ -5873,7 +5873,7 @@ void TestMultiGraph::anEmptySourceKeepsTheComponents()
     QVERIFY(isRedish(renderOf(mPlot).pixelColor(inBand)));
 }
 
-void TestMultiGraph::anEmptyWiderSourceDoesNotGrowTheComponents()
+void TestGraph::anEmptyWiderSourceDoesNotGrowTheComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
@@ -5881,7 +5881,7 @@ void TestMultiGraph::anEmptyWiderSourceDoesNotGrowTheComponents()
     QCOMPARE(mg->componentCount(), 3);
 }
 
-void TestMultiGraph::aStagedEmptyWiderSourceDoesNotGrowTheComponents()
+void TestGraph::aStagedEmptyWiderSourceDoesNotGrowTheComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setDeferredDataSwap(true);
@@ -5894,7 +5894,7 @@ void TestMultiGraph::aStagedEmptyWiderSourceDoesNotGrowTheComponents()
     QCOMPARE(mg->componentCount(), 3);
 }
 
-void TestMultiGraph::aFirstEmptySourceAcceptsItsColumns()
+void TestGraph::aFirstEmptySourceAcceptsItsColumns()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
@@ -5907,7 +5907,7 @@ void TestMultiGraph::aFirstEmptySourceAcceptsItsColumns()
 }
 
 // A decoration set during an empty window must not wake on a later, unrelated wider source.
-void TestMultiGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
+void TestGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
@@ -5919,7 +5919,7 @@ void TestMultiGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
     QVERIFY(!mg->componentErrorBars(0).has_value());
 }
 
-void TestMultiGraph::keptComponentsStayEditableDuringAnEmptyWindow()
+void TestGraph::keptComponentsStayEditableDuringAnEmptyWindow()
 {
     auto* mg = threeColumnGraph(mPlot);
     QVERIFY(commitEmptyWindow(mPlot, mg));
@@ -5930,7 +5930,7 @@ void TestMultiGraph::keptComponentsStayEditableDuringAnEmptyWindow()
     QVERIFY(!mg->componentFill(3).has_value());
 }
 
-void TestMultiGraph::errorBarsRejectBadColumns()
+void TestGraph::errorBarsRejectBadColumns()
 {
     auto* mg = threeColumnGraph(mPlot);
     MisuseScope misuse;
@@ -5944,7 +5944,7 @@ void TestMultiGraph::errorBarsRejectBadColumns()
     QVERIFY(!mg->componentErrorBars(5).has_value());
 }
 
-void TestMultiGraph::capWidthChangeShowsOnTheNextFrame()
+void TestGraph::capWidthChangeShowsOnTheNextFrame()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     mPlot->xAxis->setRange(-0.5, 4.5);
@@ -5956,7 +5956,7 @@ void TestMultiGraph::capWidthChangeShowsOnTheNextFrame()
     QVERIFY(redNear(renderOf(mPlot), capEdge));
 }
 
-void TestMultiGraph::errorBarsAreDrawnOnTheGpuPath()
+void TestGraph::errorBarsAreDrawnOnTheGpuPath()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -5983,14 +5983,14 @@ void TestMultiGraph::errorBarsAreDrawnOnTheGpuPath()
     QVERIFY2(inside.red() > 200 && inside.red() - inside.green() > 15, qPrintable(inside.name()));
 }
 
-void TestMultiGraph::errorBarsHideTheirBoundsFromTheLegend()
+void TestGraph::errorBarsHideTheirBoundsFromTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentErrorBars(0, 1, 2);
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
 
-void TestMultiGraph::legendIconOfErrorBarsHasABarGlyph()
+void TestGraph::legendIconOfErrorBarsHasABarGlyph()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::red, Qt::red});
@@ -6005,7 +6005,7 @@ void TestMultiGraph::legendIconOfErrorBarsHasABarGlyph()
     QVERIFY(!isRedish(img.pixelColor(5, 7)));   // no line
 }
 
-void TestMultiGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
+void TestGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setComponentErrorBars(0, 1, 2);
@@ -6013,7 +6013,7 @@ void TestMultiGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
 
-void TestMultiGraph::anInLegendIndexPastTheEndIsIgnored()
+void TestGraph::anInLegendIndexPastTheEndIsIgnored()
 {
     test_misuse::Scoped misuse;
     auto* mg = threeColumnGraph(mPlot);
@@ -6023,7 +6023,7 @@ void TestMultiGraph::anInLegendIndexPastTheEndIsIgnored()
     QCOMPARE(mg->legendComponents(), (QVector<int>{0, 1, 2}));
 }
 
-void TestMultiGraph::aNullSourceClearsTheComponents()
+void TestGraph::aNullSourceClearsTheComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setDataSource(std::shared_ptr<QCPDataSource>());
@@ -6063,7 +6063,7 @@ static bool layerKeepsItsPixelsAfterAPan(QCustomPlot* plot)
     return plot->layer("main")->canSkipRepaintForTranslation();
 }
 
-void TestMultiGraph::settingAFillRepaintsTheLayer()
+void TestGraph::settingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
@@ -6071,7 +6071,7 @@ void TestMultiGraph::settingAFillRepaintsTheLayer()
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
-void TestMultiGraph::clearingAFillRepaintsTheLayer()
+void TestGraph::clearingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     mg->setComponentFill(0, 0.0);
@@ -6080,7 +6080,7 @@ void TestMultiGraph::clearingAFillRepaintsTheLayer()
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
-void TestMultiGraph::changingAFillBrushRepaintsTheLayerInTheNewBrush()
+void TestGraph::changingAFillBrushRepaintsTheLayerInTheNewBrush()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     mg->setComponentFill(0, 0.0, QBrush(Qt::red));
@@ -6090,7 +6090,7 @@ void TestMultiGraph::changingAFillBrushRepaintsTheLayerInTheNewBrush()
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
-void TestMultiGraph::settingErrorBarsRepaintsTheLayer()
+void TestGraph::settingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
@@ -6098,7 +6098,7 @@ void TestMultiGraph::settingErrorBarsRepaintsTheLayer()
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
-void TestMultiGraph::clearingErrorBarsRepaintsTheLayer()
+void TestGraph::clearingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     mg->setComponentErrorBars(0, 1, 2);
@@ -6107,7 +6107,7 @@ void TestMultiGraph::clearingErrorBarsRepaintsTheLayer()
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
-void TestMultiGraph::errorBarsOfDifferentColumnsCoexist()
+void TestGraph::errorBarsOfDifferentColumnsCoexist()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(6, {1, 2}));
@@ -6120,7 +6120,7 @@ void TestMultiGraph::errorBarsOfDifferentColumnsCoexist()
     QVERIFY(mg->componentErrorBars(3).has_value());
 }
 
-void TestMultiGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
+void TestGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentErrorBars(0, 1, 2, 6);
@@ -6128,7 +6128,7 @@ void TestMultiGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
     QCOMPARE(mg->componentErrorBars(0)->capWidthPx, 20.0);
 }
 
-void TestMultiGraph::clearedErrorBoundsComeBackToTheLegend()
+void TestGraph::clearedErrorBoundsComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentErrorBars(0, 1, 2, 6);
@@ -6137,7 +6137,7 @@ void TestMultiGraph::clearedErrorBoundsComeBackToTheLegend()
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1, 2}));
 }
 
-void TestMultiGraph::aBoundTheUserHidFromTheLegendStaysHidden()
+void TestGraph::aBoundTheUserHidFromTheLegendStaysHidden()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
@@ -6146,7 +6146,7 @@ void TestMultiGraph::aBoundTheUserHidFromTheLegendStaysHidden()
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
 
-void TestMultiGraph::replacedErrorBoundsComeBackToTheLegend()
+void TestGraph::replacedErrorBoundsComeBackToTheLegend()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
@@ -6156,7 +6156,7 @@ void TestMultiGraph::replacedErrorBoundsComeBackToTheLegend()
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
 
-void TestMultiGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegend()
+void TestGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentErrorBars(0, 1, 2, 6);
@@ -6164,7 +6164,7 @@ void TestMultiGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegen
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1}));
 }
 
-void TestMultiGraph::aFillWithoutItsComponentYetIsGray()
+void TestGraph::aFillWithoutItsComponentYetIsGray()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
@@ -6174,7 +6174,7 @@ void TestMultiGraph::aFillWithoutItsComponentYetIsGray()
     QCOMPARE(fill.alpha(), 64);
 }
 
-void TestMultiGraph::aRebuiltGpuFillIsNotDrawnTwice()
+void TestGraph::aRebuiltGpuFillIsNotDrawnTwice()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -6225,9 +6225,9 @@ static QCPGraph* graphWithAStagedSourceOfColumns(QCustomPlot* plot, int displaye
     return mg;
 }
 
-void TestMultiGraph::stillPreparing(QCPGraph* mg) { mg->mPendingReady = false; }
+void TestGraph::stillPreparing(QCPGraph* mg) { mg->mPendingReady = false; }
 
-void TestMultiGraph::aFillOnAColumnOnlyTheStagedSourceHasIsNotDrawn()
+void TestGraph::aFillOnAColumnOnlyTheStagedSourceHasIsNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
@@ -6235,7 +6235,7 @@ void TestMultiGraph::aFillOnAColumnOnlyTheStagedSourceHasIsNotDrawn()
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 0.5))));
 }
 
-void TestMultiGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
+void TestGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
@@ -6243,7 +6243,7 @@ void TestMultiGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 1.5))));
 }
 
-void TestMultiGraph::hiddenComponentHidesItsErrorBars()
+void TestGraph::hiddenComponentHidesItsErrorBars()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     mPlot->xAxis->setRange(-0.5, 4.5);
@@ -6254,7 +6254,7 @@ void TestMultiGraph::hiddenComponentHidesItsErrorBars()
 
 // Both sets of cached lines follow the displayed source's columns, but an export draw resizes
 // the extrusion caches alone: a component beyond either must be skipped.
-void TestMultiGraph::aNarrowerThenWiderStagedSourceKeepsTheCachedExtrusionsInRange()
+void TestGraph::aNarrowerThenWiderStagedSourceKeepsTheCachedExtrusionsInRange()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 5, 3);
     stillPreparing(mg);
@@ -6267,7 +6267,7 @@ void TestMultiGraph::aNarrowerThenWiderStagedSourceKeepsTheCachedExtrusionsInRan
     QVERIFY(isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 2))));
 }
 
-void TestMultiGraph::aWiderStagedSourceKeepsTheCachedLinesInRange()
+void TestGraph::aWiderStagedSourceKeepsTheCachedLinesInRange()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 5, 3);
     stillPreparing(mg);
@@ -6282,7 +6282,7 @@ void TestMultiGraph::aWiderStagedSourceKeepsTheCachedLinesInRange()
     QVERIFY(isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 2))));
 }
 
-void TestMultiGraph::lineCacheWindowFollowsTheKeyScale_data()
+void TestGraph::lineCacheWindowFollowsTheKeyScale_data()
 {
     QTest::addColumn<bool>("logKeyAxis");
     QTest::addColumn<double>("viewLower");
@@ -6292,7 +6292,7 @@ void TestMultiGraph::lineCacheWindowFollowsTheKeyScale_data()
 }
 
 // The cached lines must reach the first and last rows the window holds, or a pan exposes a gap.
-void TestMultiGraph::lineCacheWindowFollowsTheKeyScale()
+void TestGraph::lineCacheWindowFollowsTheKeyScale()
 {
     QFETCH(bool, logKeyAxis);
     QFETCH(double, viewLower);
@@ -6342,7 +6342,7 @@ static QCPGraph* decadesOnTheSecondAxes(QCustomPlot* plot, bool newKeyAxis)
 }
 
 // No replot between the toggle and the first look: only the axis signal can drop the cache.
-void TestMultiGraph::lineCacheFollowsTheScaleOfANewKeyAxis()
+void TestGraph::lineCacheFollowsTheScaleOfANewKeyAxis()
 {
     auto* mg = decadesOnTheSecondAxes(mPlot, true);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -6355,7 +6355,7 @@ void TestMultiGraph::lineCacheFollowsTheScaleOfANewKeyAxis()
              "the line does not pass through key 10 on the new key axis");
 }
 
-void TestMultiGraph::lineCacheFollowsTheScaleOfANewValueAxis()
+void TestGraph::lineCacheFollowsTheScaleOfANewValueAxis()
 {
     auto* mg = decadesOnTheSecondAxes(mPlot, false);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -6386,7 +6386,7 @@ static QCPGraph* decadesThenMovedToALogAxis(QCustomPlot* plot, bool keyAxis)
     return mg;
 }
 
-void TestMultiGraph::lineCacheIsRebuiltWhenMovedToALogKeyAxis()
+void TestGraph::lineCacheIsRebuiltWhenMovedToALogKeyAxis()
 {
     auto* mg = decadesThenMovedToALogAxis(mPlot, true);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -6397,7 +6397,7 @@ void TestMultiGraph::lineCacheIsRebuiltWhenMovedToALogKeyAxis()
              "the line still sits where the linear key axis put it");
 }
 
-void TestMultiGraph::lineCacheIsRebuiltWhenMovedToALogValueAxis()
+void TestGraph::lineCacheIsRebuiltWhenMovedToALogValueAxis()
 {
     auto* mg = decadesThenMovedToALogAxis(mPlot, false);
     mg->setComponentPens({ QPen(Qt::red, 2) });
@@ -6409,7 +6409,7 @@ void TestMultiGraph::lineCacheIsRebuiltWhenMovedToALogValueAxis()
 }
 
 // A scale change on the axis the graph left must not drop the lines drawn on its new axis.
-void TestMultiGraph::theKeyAxisItLeftIsNoLongerListenedTo()
+void TestGraph::theKeyAxisItLeftIsNoLongerListenedTo()
 {
     auto* mg = decadesThenMovedToALogAxis(mPlot, true);
     const int recordings = mg->mCore.recordingCount();
@@ -6419,7 +6419,7 @@ void TestMultiGraph::theKeyAxisItLeftIsNoLongerListenedTo()
 }
 
 // Binned when the rows outnumber 4 per pixel of the key axis.
-void TestMultiGraph::denseFillRowsAreBinnedAboveFourPerPixel()
+void TestGraph::denseFillRowsAreBinnedAboveFourPerPixel()
 {
     auto* mg = threeColumnGraph(mPlot);
     renderOf(mPlot); // lays the axis rect out
@@ -6433,7 +6433,7 @@ void TestMultiGraph::denseFillRowsAreBinnedAboveFourPerPixel()
              std::size_t(1));
 }
 
-void TestMultiGraph::errorBoundOfZeroOnALogAxisStopsAtTheEdge()
+void TestGraph::errorBoundOfZeroOnALogAxisStopsAtTheEdge()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     mg->setData(std::vector<double>{0, 1, 2}, std::vector<std::vector<double>>{{1, 1, 1}, {0, 0, 0}, {2, 2, 2}});
@@ -6444,7 +6444,7 @@ void TestMultiGraph::errorBoundOfZeroOnALogAxisStopsAtTheEdge()
     QCOMPARE(bars[1].lower, 0.1);
 }
 
-void TestMultiGraph::errorBoundsInsideALogAxisAreNotClamped()
+void TestGraph::errorBoundsInsideALogAxisAreNotClamped()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     mg->setData(std::vector<double>{0, 1, 2},
@@ -6466,7 +6466,7 @@ static std::vector<qcp::errorbars::Bar> barsAt(std::initializer_list<double> key
     return bars;
 }
 
-void TestMultiGraph::barsCrowdedAtAnEdgeOfTheViewForceABand()
+void TestGraph::barsCrowdedAtAnEdgeOfTheViewForceABand()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     renderOf(mPlot); // lays the axis rect out
@@ -6478,7 +6478,7 @@ void TestMultiGraph::barsCrowdedAtAnEdgeOfTheViewForceABand()
                                     10));
 }
 
-void TestMultiGraph::barsOutsideTheViewDoNotForceABand()
+void TestGraph::barsOutsideTheViewDoNotForceABand()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     renderOf(mPlot);
@@ -6490,7 +6490,7 @@ void TestMultiGraph::barsOutsideTheViewDoNotForceABand()
         barsAt({ atPixel(rect.right() + 1.0), atPixel(rect.right() + 2.0) }), 10));
 }
 
-void TestMultiGraph::aOneSidedErrorBandKeepsItsValueEdge()
+void TestGraph::aOneSidedErrorBandKeepsItsValueEdge()
 {
     auto* mg = errorBarGraph(mPlot, 3, 1.0);
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -6504,7 +6504,7 @@ void TestMultiGraph::aOneSidedErrorBandKeepsItsValueEdge()
 }
 
 // Resampled rows are not the data's rows: they can only make a band, however far apart.
-void TestMultiGraph::errorBarsOnResampledDataAreABand()
+void TestGraph::errorBarsOnResampledDataAreABand()
 {
     const int n = 40'000; // 3 columns: above kResampleThreshold, the async L1 pipeline runs
     std::vector<double> x(n), y(n, 5), lo(n, 3), hi(n, 7);
@@ -6536,7 +6536,7 @@ void TestMultiGraph::errorBarsOnResampledDataAreABand()
         QVERIFY2(!tinted(img.pixelColor(pixelOf(mPlot, key, 1.0))), "the band is below its span");
 }
 
-void TestMultiGraph::denseErrorBandIsTranslucent()
+void TestGraph::denseErrorBandIsTranslucent()
 {
     errorBarGraph(mPlot, 2000, 0.01);
     mPlot->xAxis->setRange(0, 20);
@@ -6546,7 +6546,7 @@ void TestMultiGraph::denseErrorBandIsTranslucent()
     QCOMPARE(between.green(), 191); // red at 64/255 over white
 }
 
-void TestMultiGraph::legendIconHasOneSegmentPerComponent()
+void TestGraph::legendIconHasOneSegmentPerComponent()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentPens({QPen(Qt::red, 3), QPen(Qt::green, 3), QPen(Qt::blue, 3)});
@@ -6574,13 +6574,13 @@ static QImage legendIconOfErrorBars(QCustomPlot* plot, const QPen& barPen)
     return img;
 }
 
-void TestMultiGraph::legendIconOfErrorBarsUsesTheBarsPen()
+void TestGraph::legendIconOfErrorBarsUsesTheBarsPen()
 {
     const QImage img = legendIconOfErrorBars(mPlot, QPen(Qt::red, 2));
     QVERIFY(isRedish(img.pixelColor(20, 10)));
 }
 
-void TestMultiGraph::legendIconOfErrorBarsHasACapAtEachEnd()
+void TestGraph::legendIconOfErrorBarsHasACapAtEachEnd()
 {
     const QImage img = legendIconOfErrorBars(mPlot, QPen(Qt::red, 2));
     for (const int x : {18, 22}) // either side of the stem
@@ -6590,7 +6590,7 @@ void TestMultiGraph::legendIconOfErrorBarsHasACapAtEachEnd()
     }
 }
 
-void TestMultiGraph::anAlmostTransparentFillStillPaints()
+void TestGraph::anAlmostTransparentFillStillPaints()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentLineStyle(1, QCPGraph::lsNone);
@@ -6679,14 +6679,14 @@ QImage plainTwoLines()
 
 } // namespace
 
-void TestMultiGraph::noSetterIsIgnored_data()
+void TestGraph::noSetterIsIgnored_data()
 {
     QTest::addColumn<QString>("setter");
     for (const SetterCase& c : setterCases())
         QTest::newRow(qPrintable(c.name)) << c.name;
 }
 
-void TestMultiGraph::noSetterIsIgnored()
+void TestGraph::noSetterIsIgnored()
 {
     QFETCH(QString, setter);
     const auto& cases = setterCases();
@@ -6725,7 +6725,7 @@ void TestMultiGraph::noSetterIsIgnored()
 
 // setComponentColors() rewrites the pens behind setPen()'s back, so handing setPen() the pen it
 // already remembers must still reach every component: mPen alone does not say what is drawn.
-void TestMultiGraph::setPenAfterComponentColoursRepensEveryComponent()
+void TestGraph::setPenAfterComponentColoursRepensEveryComponent()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     const QPen pen(Qt::darkGreen, 4);
@@ -6745,7 +6745,7 @@ void TestMultiGraph::setPenAfterComponentColoursRepensEveryComponent()
 
 // setComponentFill() replaces what setBrush() installed, so handing setBrush() the brush it
 // already remembers must still refill every component.
-void TestMultiGraph::setBrushAfterAComponentFillRefillsEveryComponent()
+void TestGraph::setBrushAfterAComponentFillRefillsEveryComponent()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     const QBrush brush(QColor(0, 160, 255, 120));
@@ -6766,7 +6766,7 @@ void TestMultiGraph::setBrushAfterAComponentFillRefillsEveryComponent()
 
 // 2.x code wrote graph->setPen(red) before graph->setData(): the components the data creates
 // must take that pen, not the default palette.
-void TestMultiGraph::setPenBeforeDataColoursTheNewComponents()
+void TestGraph::setPenBeforeDataColoursTheNewComponents()
 {
     const QPen pen(Qt::darkGreen, 4);
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -6784,7 +6784,7 @@ void TestMultiGraph::setPenBeforeDataColoursTheNewComponents()
 }
 
 // The same ordering for the fill: setBrush() before the data reaches the components it creates.
-void TestMultiGraph::setBrushBeforeDataFillsTheNewComponents()
+void TestGraph::setBrushBeforeDataFillsTheNewComponents()
 {
     const QBrush brush(QColor(0, 160, 255, 120));
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -6803,7 +6803,7 @@ void TestMultiGraph::setBrushBeforeDataFillsTheNewComponents()
 }
 
 // And for the marker style, which lives on each component too.
-void TestMultiGraph::setScatterStyleBeforeDataReachesTheNewComponents()
+void TestGraph::setScatterStyleBeforeDataReachesTheNewComponents()
 {
     const QCPScatterStyle markers(QCPScatterStyle::ssDisc, 9);
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -6822,7 +6822,7 @@ void TestMultiGraph::setScatterStyleBeforeDataReachesTheNewComponents()
 
 // The recording covers a window around the view: a pan inside it must not ask the object to
 // record again, or a 1M-point graph rebuilds its lines on every mouse move.
-void TestMultiGraph::panningABigGraphDoesNotRecord()
+void TestGraph::panningABigGraphDoesNotRecord()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     const int n = 1'000'000;
@@ -6855,7 +6855,7 @@ void TestMultiGraph::panningABigGraphDoesNotRecord()
 
 // A pan past the window leaves rows the recording was not made over: it must be remade, and the
 // new view must be covered, not left partly empty.
-void TestMultiGraph::panPastTheWindowRecordsFreshLines()
+void TestGraph::panPastTheWindowRecordsFreshLines()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     const int n = 1'000'000;
@@ -6888,7 +6888,7 @@ void TestMultiGraph::panPastTheWindowRecordsFreshLines()
 
 // The lines a pan leaves behind are the ones of the viewport it was made for: once the pan
 // settles, they must be the lines of the view the next frame shows.
-void TestMultiGraph::theSettleAfterAPanRecordsAgain()
+void TestGraph::theSettleAfterAPanRecordsAgain()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -6904,7 +6904,7 @@ void TestMultiGraph::theSettleAfterAPanRecordsAgain()
 
 // A log key axis draws the line where the data is: the recording holds data coordinates, so
 // whatever a linear-axis frame would have put elsewhere must not leak through.
-void TestMultiGraph::logKeyAxisLinesMatchTheData()
+void TestGraph::logKeyAxisLinesMatchTheData()
 {
     const int n = 1000;
     std::vector<double> keys(n);
@@ -6934,7 +6934,7 @@ void TestMultiGraph::logKeyAxisLinesMatchTheData()
 
 // An export does not wait for the event loop: it must resample itself and show the lines it was
 // asked for, not an empty frame.
-void TestMultiGraph::exportBeforeTheFirstResampleHasTheLines()
+void TestGraph::exportBeforeTheFirstResampleHasTheLines()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     const int n = 1'000'000;
@@ -6957,7 +6957,7 @@ void TestMultiGraph::exportBeforeTheFirstResampleHasTheLines()
 }
 
 // One command per component: the colours ride on the line, they are not a command each.
-void TestMultiGraph::colouredLineIsOneCommandPerComponent()
+void TestGraph::colouredLineIsOneCommandPerComponent()
 {
     const int n = 1000;
     std::vector<double> keys(n);
@@ -6982,7 +6982,7 @@ void TestMultiGraph::colouredLineIsOneCommandPerComponent()
 }
 
 // The waterfall shifts each row through its own source: the drawn lines must sit at the offsets.
-void TestMultiGraph::waterfallDrawsItsOffsets()
+void TestGraph::waterfallDrawsItsOffsets()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
     const int n = 64;
@@ -6991,7 +6991,7 @@ void TestMultiGraph::waterfallDrawsItsOffsets()
         keys[i] = i;
     std::vector<std::vector<double>> columns(3, std::vector<double>(n, 0.0));
     wf->setData(std::move(keys), std::move(columns));
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({ 0.0, 1.0, 2.0 });
     wf->setComponentPens({ QPen(Qt::red, 2), QPen(Qt::red, 2), QPen(Qt::red, 2) });
     mPlot->xAxis->setRange(0, n - 1);
@@ -7008,7 +7008,7 @@ void TestMultiGraph::waterfallDrawsItsOffsets()
     }
 }
 
-void TestMultiGraph::logKeyAxisBigGraphIsThinned()
+void TestGraph::logKeyAxisBigGraphIsThinned()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     const int n = 1000000;
@@ -7037,7 +7037,7 @@ void TestMultiGraph::logKeyAxisBigGraphIsThinned()
 
 // A fill is one fillBetween command over the whole window, in data space: the replays turn it into
 // a ribbon (GPU) or a polygon (QPainter), not one strip per frame.
-void TestMultiGraph::fillIsOneRibbonCommand()
+void TestGraph::fillIsOneRibbonCommand()
 {
     auto* mg = threeColumnGraph(mPlot);
     const QCPHandle<QCPFillBetween> band = mPlot->axisRect()->fillBetween(
@@ -7071,7 +7071,7 @@ void TestMultiGraph::fillIsOneRibbonCommand()
 }
 
 // A fill between two components is still one ribbon: both edges are series of the same length.
-void TestMultiGraph::fillBetweenComponentsIsOneRibbon()
+void TestGraph::fillBetweenComponentsIsOneRibbon()
 {
     auto* mg = threeColumnGraph(mPlot);
     const QCPHandle<QCPFillBetween> band = mPlot->axisRect()->fillBetween(
@@ -7116,7 +7116,7 @@ FillPair twoGraphs(QCustomPlot* plot, const std::vector<double>& keys,
 }
 } // namespace
 
-void TestMultiGraph::aFillToAnotherGraphFillsTheBand()
+void TestGraph::aFillToAnotherGraphFillsTheBand()
 {
     FillPair pair = twoGraphs(mPlot, {0, 1, 2}, {1, 2, 1}, {3, 4, 3});
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
@@ -7131,7 +7131,7 @@ void TestMultiGraph::aFillToAnotherGraphFillsTheBand()
     QVERIFY2(!isBlue(image.pixelColor(pixelOf(mPlot, 1, 4.5))), "the band leaks above the partner");
 }
 
-void TestMultiGraph::aFillToAnotherGraphCropsAndInterpolates()
+void TestGraph::aFillToAnotherGraphCropsAndInterpolates()
 {
     FillPair pair = twoGraphs(mPlot, {0, 0.5, 1, 1.5}, {1, 1, 1, 1}, {2, 2, 2, 2});
     // The partner covers 0..1 only: the band must stop where its series ends, not run on to 1.5.
@@ -7149,7 +7149,7 @@ void TestMultiGraph::aFillToAnotherGraphCropsAndInterpolates()
              "the band is drawn past the partner's last key");
 }
 
-void TestMultiGraph::noOverlapNoBand()
+void TestGraph::noOverlapNoBand()
 {
     FillPair pair = twoGraphs(mPlot, {0, 1}, {1, 1}, {2, 2});
     pair.partner->setData(std::vector<double>{2, 3}, std::vector<std::vector<double>>{{2, 2}});
@@ -7163,7 +7163,7 @@ void TestMultiGraph::noOverlapNoBand()
              "a band is drawn with no common key range");
 }
 
-void TestMultiGraph::aFillToAGraphOfAnotherSystemIsAMisuse()
+void TestGraph::aFillToAGraphOfAnotherSystemIsAMisuse()
 {
     MisuseScope misuse;
     FillPair pair = twoGraphs(mPlot, {0, 1}, {1, 1}, {2, 2});
@@ -7193,7 +7193,7 @@ FillPair graphsOnTwoValueAxes(QCustomPlot* plot)
 }
 } // namespace
 
-void TestMultiGraph::aFillToAGraphOnAnotherValueAxis()
+void TestGraph::aFillToAGraphOnAnotherValueAxis()
 {
     FillPair pair = graphsOnTwoValueAxes(mPlot);
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
@@ -7207,7 +7207,7 @@ void TestMultiGraph::aFillToAGraphOnAnotherValueAxis()
              "the band ignores the partner's value axis");
 }
 
-void TestMultiGraph::theBandFollowsTheOtherValueAxis()
+void TestGraph::theBandFollowsTheOtherValueAxis()
 {
     FillPair pair = graphsOnTwoValueAxes(mPlot);
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
@@ -7228,7 +7228,7 @@ void TestMultiGraph::theBandFollowsTheOtherValueAxis()
     QVERIFY2(!isBlue(image.pixelColor(pixelOf(mPlot, 1, 5))), "the band leaks above the partner");
 }
 
-void TestMultiGraph::aPartnerMovedToAnotherSystemDrawsNoBand()
+void TestGraph::aPartnerMovedToAnotherSystemDrawsNoBand()
 {
     FillPair pair = twoGraphs(mPlot, {0, 1, 2}, {1, 1, 1}, {2, 2, 2});
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
@@ -7246,7 +7246,7 @@ void TestMultiGraph::aPartnerMovedToAnotherSystemDrawsNoBand()
              "the band survived the partner moving to another system");
 }
 
-void TestMultiGraph::aPartnerDataChangeRedrawsTheBand()
+void TestGraph::aPartnerDataChangeRedrawsTheBand()
 {
     FillPair pair = twoGraphs(mPlot, {0, 1, 2}, {1, 1, 1}, {3, 3, 3});
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
@@ -7262,7 +7262,7 @@ void TestMultiGraph::aPartnerDataChangeRedrawsTheBand()
     QVERIFY2(isBlue(image.pixelColor(pixelOf(mPlot, 1, 0.5))), "the new band is not drawn");
 }
 
-void TestMultiGraph::aPartnerOnAnotherLayerRedrawsTheBand()
+void TestGraph::aPartnerOnAnotherLayerRedrawsTheBand()
 {
     QVERIFY(mPlot->addLayer(QStringLiteral("partnerLayer")));
     FillPair pair = twoGraphs(mPlot, {0, 1, 2}, {1, 1, 1}, {3, 3, 3});
@@ -7282,7 +7282,7 @@ void TestMultiGraph::aPartnerOnAnotherLayerRedrawsTheBand()
              "a partner on another layer did not redraw the band");
 }
 
-void TestMultiGraph::theBandStaysOnTheGpuRibbon()
+void TestGraph::theBandStaysOnTheGpuRibbon()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
@@ -7313,7 +7313,7 @@ void TestMultiGraph::theBandStaysOnTheGpuRibbon()
 }
 
 // The order the drawing API keeps on both replays: the fill, then the graph's bars, then its lines.
-void TestMultiGraph::fillsDrawUnderErrorBarsUnderLines()
+void TestGraph::fillsDrawUnderErrorBarsUnderLines()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     mg->setComponentPens({ QPen(Qt::red, 3), QPen(Qt::red, 3), QPen(Qt::red, 3) });
@@ -7359,7 +7359,7 @@ void TestMultiGraph::fillsDrawUnderErrorBarsUnderLines()
 }
 
 // The same order on the GPU replay: a line crossing an opaque fill keeps its pixel.
-void TestMultiGraph::fillsDrawUnderLinesOnTheGpu()
+void TestGraph::fillsDrawUnderLinesOnTheGpu()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -7382,7 +7382,7 @@ void TestMultiGraph::fillsDrawUnderLinesOnTheGpu()
 
 // A fill whose edge crosses its target between two rows is two lobes, on the GPU as in an export:
 // under the line on the left, over it on the right, and nothing on the far side of either.
-void TestMultiGraph::aCrossingFillIsTwoLobesOnTheGpu()
+void TestGraph::aCrossingFillIsTwoLobesOnTheGpu()
 {
     if (!showWithRhi(mPlot))
         QSKIP("no exposed window with a QRhi in this environment");
@@ -7404,7 +7404,7 @@ void TestMultiGraph::aCrossingFillIsTwoLobesOnTheGpu()
 }
 
 // Error bars are one command: the replay builds every stem and cap from the centres and spans.
-void TestMultiGraph::errorBarsAreOneCommand()
+void TestGraph::errorBarsAreOneCommand()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
     mPlot->xAxis->setRange(-0.5, 4.5);
@@ -7432,7 +7432,7 @@ void TestMultiGraph::errorBarsAreOneCommand()
 }
 
 // Dense bars stay the translucent band they were: a fillBetween at the bars' colour, alpha 64.
-void TestMultiGraph::denseErrorBarsAreABand()
+void TestGraph::denseErrorBarsAreABand()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
     mg->setComponentErrorBars(0, 1, 2, 6);
@@ -7459,7 +7459,7 @@ void TestMultiGraph::denseErrorBarsAreABand()
 
 // The icon recording is a summary of its own: one segment per component, not the plot's lines.
 // A marker style with no pen of its own takes the component's pen, in the legend as on the plot.
-void TestMultiGraph::legendIconMarkerTakesTheComponentPen()
+void TestGraph::legendIconMarkerTakesTheComponentPen()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1 }, std::vector<std::vector<double>> { { 0, 1 } });
@@ -7474,7 +7474,7 @@ void TestMultiGraph::legendIconMarkerTakesTheComponentPen()
     QCOMPARE(image.pixelColor(20, 10).rgb(), QColor(Qt::red).rgb());
 }
 
-void TestMultiGraph::legendIconShowsEachComponent()
+void TestGraph::legendIconShowsEachComponent()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentPens({ QPen(Qt::red, 3), QPen(Qt::green, 3), QPen(Qt::blue, 3) });
@@ -7533,7 +7533,7 @@ QCPGraph* selectableLines(QCustomPlot* plot)
 
 // 2.x: setSelection on the graph selects those rows; they draw with the selected pen. The rows are
 // shared by every column.
-void TestMultiGraph::setSelectionDrawsTheSelectedSegments()
+void TestGraph::setSelectionDrawsTheSelectedSegments()
 {
     auto* mg = selectableLines(mPlot);
     renderOf(mPlot); // a recording exists: the selection must replace it
@@ -7549,7 +7549,7 @@ void TestMultiGraph::setSelectionDrawsTheSelectedSegments()
 }
 
 // A styled decorator is the user's choice: its pen draws the selected rows, as in 2.x.
-void TestMultiGraph::theDecoratorPenIsUsed()
+void TestGraph::theDecoratorPenIsUsed()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mg->setSelectable(QCP::stDataRange);
@@ -7563,7 +7563,7 @@ void TestMultiGraph::theDecoratorPenIsUsed()
 }
 
 // The bracket decorator draws its brackets at the ends of the selected rows.
-void TestMultiGraph::theBracketDecoratorDraws()
+void TestGraph::theBracketDecoratorDraws()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mg->setSelectable(QCP::stDataRange);
@@ -7634,7 +7634,7 @@ bool isAmong(const std::vector<QPointF>& points, QPointF wanted)
 }
 } // namespace
 
-void TestMultiGraph::aClickedRowIsDrawnSelected_data()
+void TestGraph::aClickedRowIsDrawnSelected_data()
 {
     QTest::addColumn<int>("rows");
     QTest::addColumn<QCPGraph::LineStyle>("style");
@@ -7649,7 +7649,7 @@ void TestMultiGraph::aClickedRowIsDrawnSelected_data()
 }
 
 // A row is drawn where it is, also when the line on screen has no vertex there, and one row has no segment.
-void TestMultiGraph::aClickedRowIsDrawnSelected()
+void TestGraph::aClickedRowIsDrawnSelected()
 {
     QFETCH(int, rows);
     QFETCH(QCPGraph::LineStyle, style);
@@ -7683,7 +7683,7 @@ void TestMultiGraph::aClickedRowIsDrawnSelected()
     }
 }
 
-void TestMultiGraph::aFewRowsInsideOnePixelAreDrawnSelected()
+void TestGraph::aFewRowsInsideOnePixelAreDrawnSelected()
 {
     auto* mg = noisyGraph(mPlot, kResampledRows);
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
@@ -7701,7 +7701,7 @@ void TestMultiGraph::aFewRowsInsideOnePixelAreDrawnSelected()
         QVERIFY(point.x() >= first && point.x() < first + 10);
 }
 
-void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn_data()
+void TestGraph::theSelectedRowsOfANoisyLineAreDrawn_data()
 {
     QTest::addColumn<int>("rows");
     QTest::newRow("thinned") << kThinnedRows;
@@ -7709,7 +7709,7 @@ void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn_data()
 }
 
 // A rect over a noisy line selects many ranges of a row or two. Each pixel shows the ones it holds.
-void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn()
+void TestGraph::theSelectedRowsOfANoisyLineAreDrawn()
 {
     QFETCH(int, rows);
     auto* mg = noisyGraph(mPlot, rows);
@@ -7736,7 +7736,7 @@ void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn()
     QVERIFY(!blueNear(image, pixelOf(mPlot, rows / 2.0, 0.8)));
 }
 
-void TestMultiGraph::aClickedRowOnALogAxisIsDrawnSelected()
+void TestGraph::aClickedRowOnALogAxisIsDrawnSelected()
 {
     auto* mg = noisyGraph(mPlot, kResampledRows);
     QCPScale base2 = QCPScale::log(2.0);
@@ -7758,7 +7758,7 @@ void TestMultiGraph::aClickedRowOnALogAxisIsDrawnSelected()
 }
 
 // Two selected rows far apart hold only the edges of their bins: both are drawn.
-void TestMultiGraph::selectedRowsOnBothSidesOfAGapAreDrawn()
+void TestGraph::selectedRowsOnBothSidesOfAGapAreDrawn()
 {
     std::vector<double> keys(std::size_t(kResampledRows), 0.0), values(std::size_t(kResampledRows), 0.5);
     const int left = kResampledRows / 2;
@@ -7794,7 +7794,7 @@ QCPGraph* smallGraph(QCustomPlot* plot, std::vector<double> keys, std::vector<do
 }
 } // namespace
 
-void TestMultiGraph::selectedRowsAroundAHoleAtOneKeyAreDrawn()
+void TestGraph::selectedRowsAroundAHoleAtOneKeyAreDrawn()
 {
     auto* mg = smallGraph(mPlot, { 0, 1, 1, 1 }, { 0, 1, qQNaN(), 2 });
     mg->setAdaptiveSampling(false);
@@ -7805,7 +7805,7 @@ void TestMultiGraph::selectedRowsAroundAHoleAtOneKeyAreDrawn()
 }
 
 // Without a line, a selected row is seen only as a marker, and only some have one.
-void TestMultiGraph::selectedRowsBetweenTheDrawnMarkersAreDrawn()
+void TestGraph::selectedRowsBetweenTheDrawnMarkersAreDrawn()
 {
     auto* mg = smallGraph(mPlot, { 0, 1, 2, 3, 4, 5 }, { 1, 1, 1, 1, 1, 1 });
     mg->setLineStyle(QCPGraph::lsNone);
@@ -7821,7 +7821,7 @@ void TestMultiGraph::selectedRowsBetweenTheDrawnMarkersAreDrawn()
     QVERIFY(!blueNear(image, pixelOf(mPlot, 2, 1)));
 }
 
-void TestMultiGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
+void TestGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
 {
     constexpr int rows = kResampledRows;
     constexpr int first = rows / 2;
@@ -7853,7 +7853,7 @@ void TestMultiGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
     QVERIFY(countIn(first + 5000, first + 20'000) > 50);
 }
 
-void TestMultiGraph::theDotOfASelectedRowFollowsThePen()
+void TestGraph::theDotOfASelectedRowFollowsThePen()
 {
     auto* mg = smallGraph(mPlot, { 0, 1, 2 }, { 1, 1, 1 });
     const auto dots = [&]
@@ -7873,7 +7873,7 @@ void TestMultiGraph::theDotOfASelectedRowFollowsThePen()
     QCOMPARE(dots().size(), 0u);
 }
 
-void TestMultiGraph::aSelectedRowWithNothingToDrawAddsNothing()
+void TestGraph::aSelectedRowWithNothingToDrawAddsNothing()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 1, 1, qQNaN(), 1 });
@@ -7897,7 +7897,7 @@ void TestMultiGraph::aSelectedRowWithNothingToDrawAddsNothing()
 }
 
 // With colours by value, a selected line keeps its colours: so does a row on its own.
-void TestMultiGraph::aSelectedRowIsDrawnInItsColour()
+void TestGraph::aSelectedRowIsDrawnInItsColour()
 {
     auto* mg = noisyGraph(mPlot, kResampledRows);
     std::vector<double> colours(std::size_t(kResampledRows), 0.0);
@@ -7919,7 +7919,7 @@ void TestMultiGraph::aSelectedRowIsDrawnInItsColour()
 
 // SciQLopPlots' Escape: setSelection(QCPDataSelection()) on every selected graph must clear what
 // each component had.
-void TestMultiGraph::clearingTheSelectionClearsEveryComponent()
+void TestGraph::clearingTheSelectionClearsEveryComponent()
 {
     auto* mg = selectableLines(mPlot);
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 5)));
@@ -7937,7 +7937,7 @@ void TestMultiGraph::clearingTheSelectionClearsEveryComponent()
 }
 
 // Only the selected rows take the selected pen: the rest of the line keeps its own.
-void TestMultiGraph::aPartialSelectionKeepsTheRestNormal()
+void TestGraph::aPartialSelectionKeepsTheRestNormal()
 {
     auto* mg = selectableLines(mPlot);
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 2)));
@@ -7950,7 +7950,7 @@ void TestMultiGraph::aPartialSelectionKeepsTheRestNormal()
 }
 
 // 2.x's legend code finds a graph's row by its plottable.
-void TestMultiGraph::itemWithPlottableFindsAGraphRow()
+void TestGraph::itemWithPlottableFindsAGraphRow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1.0, 2.0 },
@@ -7965,7 +7965,7 @@ void TestMultiGraph::itemWithPlottableFindsAGraphRow()
 }
 
 // And casts it to a plottable row to reach the plottable.
-void TestMultiGraph::aGraphRowCastsToAPlottableRow()
+void TestGraph::aGraphRowCastsToAPlottableRow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1.0, 2.0 }, std::vector<double> { 10.0, 20.0 });
@@ -7975,7 +7975,7 @@ void TestMultiGraph::aGraphRowCastsToAPlottableRow()
 }
 
 // F-3 (overrules 5c R-2): setBrush recolours a fill and keeps where it fills to.
-void TestMultiGraph::setBrushKeepsAFillsConstantTarget()
+void TestGraph::setBrushKeepsAFillsConstantTarget()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mg->setComponentFill(0, 5.0, QBrush(Qt::green));
@@ -7990,7 +7990,7 @@ void TestMultiGraph::setBrushKeepsAFillsConstantTarget()
 
 // A band made with the default brush takes the graph's brush, as 2.x's channel did.
 // 2.x fills toward zero: on a negative log range zero is beyond the upper bound.
-void TestMultiGraph::aNegativeLogRangeFillsToTheUpperBound()
+void TestGraph::aNegativeLogRangeFillsToTheUpperBound()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { -10, -10, -10 });
@@ -8011,7 +8011,7 @@ void TestMultiGraph::aNegativeLogRangeFillsToTheUpperBound()
     }
 }
 
-void TestMultiGraph::aNegativeLogRangeImpulsesStartAtTheUpperBound()
+void TestGraph::aNegativeLogRangeImpulsesStartAtTheUpperBound()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { -10, -10, -10 });
@@ -8056,7 +8056,7 @@ QVariant clickDetails(QCustomPlot* plot, QCPGraph* mg, double key, double value)
 
 // Whether a content change of \a partner still dirties \a owner (a registered dependent).
 // C1: 2.x's default selection type is stWhole: a click selects the whole graph, drawn selected.
-void TestMultiGraph::aClickOnADefaultGraphSelectsTheWholeGraph()
+void TestGraph::aClickOnADefaultGraphSelectsTheWholeGraph()
 {
     auto* mg = oneRedLine(mPlot);
     QCOMPARE(mg->selectable(), QCP::stWhole);
@@ -8072,7 +8072,7 @@ void TestMultiGraph::aClickOnADefaultGraphSelectsTheWholeGraph()
 }
 
 // C1: an additive click on a whole-selected graph toggles it off (2.x).
-void TestMultiGraph::anAdditiveClickOnAWholeSelectedGraphDeselectsIt()
+void TestGraph::anAdditiveClickOnAWholeSelectedGraphDeselectsIt()
 {
     auto* mg = oneRedLine(mPlot);
     bool changed = false;
@@ -8088,7 +8088,7 @@ void TestMultiGraph::anAdditiveClickOnAWholeSelectedGraphDeselectsIt()
 }
 
 // C1: with rows, an additive click on a selected row deselects that row (2.x's toggle).
-void TestMultiGraph::anAdditiveClickOnASelectedRowDeselectsIt()
+void TestGraph::anAdditiveClickOnASelectedRowDeselectsIt()
 {
     auto* mg = oneRedLine(mPlot, QCP::stDataRange);
     bool changed = false;
@@ -8104,7 +8104,7 @@ void TestMultiGraph::anAdditiveClickOnASelectedRowDeselectsIt()
 }
 
 // C1: a rect selection keeps the type: stSingleData selects one row.
-void TestMultiGraph::aRectSelectionHonoursStSingleData()
+void TestGraph::aRectSelectionHonoursStSingleData()
 {
     auto* mg = oneRedLine(mPlot, QCP::stSingleData);
     renderOf(mPlot);
@@ -8120,7 +8120,7 @@ void TestMultiGraph::aRectSelectionHonoursStSingleData()
 }
 
 // I1: a type that drops the selection drops it from every component, and the graph redraws.
-void TestMultiGraph::makingAGraphUnselectableClearsEveryComponent()
+void TestGraph::makingAGraphUnselectableClearsEveryComponent()
 {
     auto* mg = selectableLines(mPlot);
     mg->setSelection(QCPDataSelection(QCPDataRange(0, 5)));
@@ -8138,7 +8138,7 @@ void TestMultiGraph::makingAGraphUnselectableClearsEveryComponent()
 }
 
 // I4: 2.x's 1D accessors answer 0 outside the data, as the old graph's did.
-void TestMultiGraph::theDataAccessorsAnswerZeroOutsideTheData()
+void TestGraph::theDataAccessorsAnswerZeroOutsideTheData()
 {
     auto* mg = rampGraph(mPlot, 5);
     QCOMPARE(mg->dataMainKey(5), 0.0);
@@ -8150,7 +8150,7 @@ void TestMultiGraph::theDataAccessorsAnswerZeroOutsideTheData()
 }
 
 // I4: a rolling window keeps a selection of rows that are gone; the bracket must not read them.
-void TestMultiGraph::aBracketOnASelectionBeyondTheDataDoesNotReadPastIt()
+void TestGraph::aBracketOnASelectionBeyondTheDataDoesNotReadPastIt()
 {
     auto* mg = rampGraph(mPlot, 100);
     mg->setSelectable(QCP::stDataRange);
@@ -8166,7 +8166,7 @@ void TestMultiGraph::aBracketOnASelectionBeyondTheDataDoesNotReadPastIt()
 
 // I5: the per-vertex lookup is a search, not a scan; it must still answer every row right, on the
 // raw rows and on a resampled source's keys.
-void TestMultiGraph::manySelectedRangesMarkEachRow()
+void TestGraph::manySelectedRangesMarkEachRow()
 {
     const int rows = 2000;
     auto* mg = rampGraph(mPlot, rows);
@@ -8191,7 +8191,7 @@ void TestMultiGraph::manySelectedRangesMarkEachRow()
 }
 
 // M1: 2.x's properties and the scatterStyle getter.
-void TestMultiGraph::theTwoXPropertiesAnswer()
+void TestGraph::theTwoXPropertiesAnswer()
 {
     auto* mg = rampGraph(mPlot, 5, 2);
     QVERIFY(mg->setProperty("lineStyle", QVariant::fromValue(QCPGraph::lsStepLeft)));
@@ -8214,7 +8214,7 @@ void TestMultiGraph::theTwoXPropertiesAnswer()
 }
 
 // M2: iSelectPlottablesBeyondAxisRect lets a click outside the rect reach the graph (2.x).
-void TestMultiGraph::aGraphIsSelectableBeyondTheRectWhenAsked()
+void TestGraph::aGraphIsSelectableBeyondTheRectWhenAsked()
 {
     auto* mg = oneRedLine(mPlot);
     renderOf(mPlot);
@@ -8228,7 +8228,7 @@ void TestMultiGraph::aGraphIsSelectableBeyondTheRectWhenAsked()
 }
 
 // M10: a fill brush for a component without a fill changes nothing, so nothing re-records.
-void TestMultiGraph::aFillBrushWithoutAFillDoesNotDirty()
+void TestGraph::aFillBrushWithoutAFillDoesNotDirty()
 {
     auto* mg = rampGraph(mPlot, 5);
     renderOf(mPlot);
@@ -8238,7 +8238,7 @@ void TestMultiGraph::aFillBrushWithoutAFillDoesNotDirty()
 }
 
 // Both bounds are included, so an interval of one key holds that key.
-void TestMultiGraph::removeDataBetweenEqualKeysRemovesThatKey()
+void TestGraph::removeDataBetweenEqualKeysRemovesThatKey()
 {
     auto* mg = rampGraph(mPlot, 6);
     mg->removeData(2.0, 2.0);
@@ -8248,7 +8248,7 @@ void TestMultiGraph::removeDataBetweenEqualKeysRemovesThatKey()
     QCOMPARE(mg->dataCount(), 5);
 }
 
-void TestMultiGraph::componentSetterOutOfRangeReportsOnce()
+void TestGraph::componentSetterOutOfRangeReportsOnce()
 {
     test_misuse::Scoped misuse;
     auto* mg = rampGraph(mPlot, 4, 2);
@@ -8280,7 +8280,7 @@ void TestMultiGraph::componentSetterOutOfRangeReportsOnce()
     QVERIFY(mg->component(1).inLegend);
 }
 
-void TestMultiGraph::longComponentListsStopAtTheLastComponent()
+void TestGraph::longComponentListsStopAtTheLastComponent()
 {
     test_misuse::Scoped misuse;
     auto* mg = rampGraph(mPlot, 4, 2);
@@ -8290,7 +8290,7 @@ void TestMultiGraph::longComponentListsStopAtTheLastComponent()
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
 
-void TestMultiGraph::setComponentPenToItsThemedPenSticks()
+void TestGraph::setComponentPenToItsThemedPenSticks()
 {
     auto* mg = rampGraph(mPlot, 4, 1);
     QVERIFY(mg->component(0).themed);

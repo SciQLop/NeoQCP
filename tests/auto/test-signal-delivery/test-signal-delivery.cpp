@@ -1215,7 +1215,7 @@ void TestSignalDelivery::overlayMessageSlotDeletingThePlot()
     connect(overlay, &QCPOverlay::messageChanged, plot,
             [&laterMessages](const QString&, QCPOverlay::Level) { ++laterMessages; });
 
-    overlay->showMessage(QStringLiteral("boom"), QCPOverlay::Error);
+    overlay->showMessage(QStringLiteral("boom"), QCPOverlay::Level::Error);
 
     QVERIFY(!alive);
     QCOMPARE(laterMessages, 0);

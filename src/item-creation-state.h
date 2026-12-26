@@ -11,7 +11,7 @@ class QCPItemCreationState : public QCPLayerable {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPItemCreationState)
 public:
-    enum State { Idle, Drawing };
+    enum class State { Idle, Drawing };
     Q_ENUM(State)
 
     explicit QCPItemCreationState(QCustomPlot* plot);
@@ -34,7 +34,7 @@ protected:
 
 private:
     QCustomPlot* mPlot;
-    State mState = Idle;
+    State mState = State::Idle;
     QPointer<QCPItem> mCurrentItem;
     QPointer<QCPAxis> mKeyAxis;
     QPointer<QCPAxis> mValueAxis;

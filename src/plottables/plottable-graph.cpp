@@ -115,7 +115,7 @@ std::optional<double> QCPGraph::impulseBaseline() const
     // Drawing decides per component: a component set to impulse draws stems even when the graph's
     // own style is a line, and a graph whose visible components all draw lines has none (I-3).
     const bool impulses = std::any_of(mComponents.cbegin(), mComponents.cend(),
-                                      [](const QCPGraphComponent& c) {
+                                      [](const QCPLineComponent& c) {
                                           return c.visible && c.lineStyle == lsImpulse;
                                       });
     if (!impulses)
@@ -2627,7 +2627,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     // nearer zero, as 2.x closed it.
     const bool logValueAxis = valueAxisRaw()->scale().isLog();
     const double impulseBaseline = dataSpaceBaseline();
-    const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPGraphComponent& c)
+    const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPLineComponent& c)
                                       { return c.visible && c.lineStyle == lsImpulse; });
     if (logValueAxis && impulses)
         context.noteTransformDependency(); // the baseline follows the axis' range bound
@@ -2641,7 +2641,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     const int columns = std::min(componentCount(), ds->columnCount());
     for (int c = 0; c < columns; ++c)
     {
-        const QCPGraphComponent& comp = component(c);
+        const QCPLineComponent& comp = component(c);
         if (!comp.visible)
             continue;
         if (comp.lineStyle == lsNone && comp.scatterStyle.isNone())
@@ -2682,7 +2682,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
         const QCPAxis* axis = qobject_cast<const QCPAxis*>(valueAxisBase());
         return axis && axis->scale().isLog();
     }();
-    const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPGraphComponent& c)
+    const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPLineComponent& c)
                                       { return c.visible && c.lineStyle == lsImpulse; });
     if (logValueAxis && impulses)
         context.noteTransformDependency(); // the baseline follows the value axis' range bound
@@ -2696,7 +2696,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
     const bool coloured = mColor.hasValues();
     for (int c = 0; c < columns; ++c)
     {
-        const QCPGraphComponent& comp = component(c);
+        const QCPLineComponent& comp = component(c);
         if (!comp.visible)
             continue;
         if (comp.lineStyle == lsNone && comp.scatterStyle.isNone())
@@ -2885,7 +2885,7 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
     const QCPDrawContext& context, int column, const QCPDataSource& ds, const std::vector<QPointF>& line,
     const std::vector<qsizetype>& rows, const std::vector<char>& selected) const
 {
-    const QCPGraphComponent& comp = component(column);
+    const QCPLineComponent& comp = component(column);
     const QCPDataSource& data = *mDataSource;
     const bool isBinned = &ds != &data;
     const QCPScale keyScale = shownKeyScale();
@@ -2941,7 +2941,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
                                     const QCPDataSource& ds, bool coloured,
                                     double impulseBaseline) const
 {
-    const QCPGraphComponent& comp = component(column);
+    const QCPLineComponent& comp = component(column);
     // Defensive: indices that do not match the points are never used.
     const bool aligned = rows.size() == line.size();
     const bool indexed = coloured && aligned;
@@ -3065,7 +3065,7 @@ void QCPGraph::recordLoneRows(QCPDrawContext& context, int column,
 {
     if (lone.empty())
         return;
-    const QCPGraphComponent& comp = component(column);
+    const QCPLineComponent& comp = component(column);
     const bool hasMarkers = !comp.scatterStyle.isNone();
     const std::vector<PixelRows> pixels
         = pixelsOf(lone, *mDataSource, column, pixelsPerScale, shownKeyScale());
@@ -3163,7 +3163,7 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
 }
 
 // Markers sit at the data positions, not at the corners a step or an impulse adds.
-void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPGraphComponent& comp,
+void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
                                   const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
                                   bool indexed, const std::vector<char>& selected,
                                   bool allSelected) const
@@ -3205,12 +3205,12 @@ bool QCPGraph::decoratorIsTheUsers() const
         || mSelectionDecorator->usedScatterProperties() != pristine.usedScatterProperties();
 }
 
-QPen QCPGraph::selectedLinePen(const QCPGraphComponent& comp) const
+QPen QCPGraph::selectedLinePen(const QCPLineComponent& comp) const
 {
     return decoratorIsTheUsers() ? mSelectionDecorator->pen() : comp.selectedPen;
 }
 
-QCPScatterStyle QCPGraph::selectedMarkerStyle(const QCPGraphComponent& comp) const
+QCPScatterStyle QCPGraph::selectedMarkerStyle(const QCPLineComponent& comp) const
 {
     return decoratorIsTheUsers() ? mSelectionDecorator->getFinalScatterStyle(comp.scatterStyle)
                                  : markerStyle(comp.scatterStyle, comp.selectedPen);
@@ -3248,7 +3248,7 @@ bool QCPGraph::fillDrawable(const Fill& fill, int columnCount) const
     return shown(fill.owner) && mComponents[fill.owner].lineStyle != lsImpulse;
 }
 
-qcp::fill::Step QCPGraph::ownerStep(const QCPGraphComponent& owner)
+qcp::fill::Step QCPGraph::ownerStep(const QCPLineComponent& owner)
 {
     switch (owner.lineStyle) {
         case lsStepLeft:   return qcp::fill::Step::Left;
@@ -3521,7 +3521,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         auto [centres, ends] = errorBarCentresAndEnds(bars);
         if (centres.empty())
             continue;
-        const QCPGraphComponent& comp = mComponents[spec.value];
+        const QCPLineComponent& comp = mComponents[spec.value];
         const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
         context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
                           std::make_shared<const std::vector<QPointF>>(std::move(ends)),
@@ -3550,7 +3550,7 @@ void QCPGraph::drawLegendIcon(QCPDrawContext& icon) const
               QBrush(Qt::NoBrush));
     for (int k = 0; k < shown.size(); ++k)
     {
-        const QCPGraphComponent& comp = mComponents[shown[k]];
+        const QCPLineComponent& comp = mComponents[shown[k]];
         if (!comp.visible)
             continue;
         const auto fill = componentFill(shown[k]);
@@ -3567,7 +3567,7 @@ void QCPGraph::drawLegendIcon(QCPDrawContext& icon) const
     }
 }
 
-void QCPGraph::recordLegendSegment(QCPDrawContext& icon, const QCPGraphComponent& comp,
+void QCPGraph::recordLegendSegment(QCPDrawContext& icon, const QCPLineComponent& comp,
                                         const std::optional<QBrush>& fill, double x0) const
 {
     const double x1 = x0 + 1;
@@ -3598,9 +3598,9 @@ void QCPGraph::recordLegendSegment(QCPDrawContext& icon, const QCPGraphComponent
 
 // A graph without data has no component: its legend shows the one its first column will be, as
 // 2.x drew an empty graph's pen.
-QCPGraphComponent QCPGraph::firstComponentStyle() const
+QCPLineComponent QCPGraph::firstComponentStyle() const
 {
-    QCPGraphComponent style;
+    QCPLineComponent style;
     style.pen = mExplicitPen.value_or(QPen(cycleColor(0), mPen.widthF()));
     style.lineStyle = mLineStyle;
     if (mExplicitScatterStyle)
@@ -3644,7 +3644,7 @@ void QCPGraph::drawEmptyLegendIcon(QCPPainter* painter, const QLineF& line) cons
     drawLegendGlyph(painter, firstComponentStyle(), emptyGraphFillBrush(), line);
 }
 
-void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPGraphComponent& comp,
+void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPLineComponent& comp,
                                     const std::optional<QBrush>& fill, const QLineF& line) const
 {
     if (fill)

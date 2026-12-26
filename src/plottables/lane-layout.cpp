@@ -72,7 +72,7 @@ void QCPLaneLayout::setPlacement(Placement placement)
 
 double QCPLaneLayout::lanePixelHeight(const QRect& axisRect) const
 {
-    if (mPlacement == plLanes && !mOrder.empty() && axisRect.height() > 0)
+    if (mPlacement == Placement::Lanes && !mOrder.empty() && axisRect.height() > 0)
         return double(axisRect.height()) / double(totalRows());
     return mLaneHeight;
 }

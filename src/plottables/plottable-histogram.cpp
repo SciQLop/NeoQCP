@@ -499,7 +499,7 @@ void QCPHistogram::draw(QCPDrawContext& context) const
     for (int c = 0; c < int(mResult->heights.size()); ++c)
     {
         const ColumnLook look = columnLook(c);
-        if (mStyle == sBars)
+        if (mStyle == Style::Bars)
             recordBars(context, c, look);
         else
             recordStep(context, c, look);
@@ -597,7 +597,7 @@ QCPHistogram::ColumnLook QCPHistogram::columnLook(int column) const
 {
     const QColor color = column < mColors.size() && mColors[column].isValid()
         ? mColors[column] : cycleColor(column);
-    if (mStyle == sBars)
+    if (mStyle == Style::Bars)
         return {color, QPen(color.darker(125), 1)};
     // One step outline reads alone; several overlap, and a light fill tells them apart.
     QColor fill = color;

@@ -211,7 +211,7 @@ void QCPAsyncPipelineBase::restartDroppedJob(quint64 schedulerSerial)
         settleIdle(lock, latest);
         return;
     }
-    submit(lock, { mLastViewport, latest, QCPPipelineScheduler::Heavy, true });
+    submit(lock, { mLastViewport, latest, QCPPipelineScheduler::Priority::Heavy, true });
 }
 
 QCPAsyncPipelineBase::Job QCPAsyncPipelineBase::makeJobFor(const Request& request)
@@ -231,7 +231,7 @@ std::optional<QCPAsyncPipelineBase::Request> QCPAsyncPipelineBase::takePending()
     if (mPendingData)
         return std::exchange(mPendingData, std::nullopt);
     if (std::exchange(mPendingViewport, false))
-        return Request { mLastViewport, mGeneration.load(), QCPPipelineScheduler::Fast, false };
+        return Request { mLastViewport, mGeneration.load(), QCPPipelineScheduler::Priority::Fast, false };
     return std::nullopt;
 }
 
@@ -276,7 +276,7 @@ void QCPAsyncPipelineBase::onDataChanged()
     uint64_t gen = ++mGeneration;
     mDataGeneration = gen;
     mCache = std::any{};
-    const Request request { mLastViewport, gen, QCPPipelineScheduler::Heavy, true };
+    const Request request { mLastViewport, gen, QCPPipelineScheduler::Priority::Heavy, true };
 
     if (mJobRunning && !mDeferred)
     {
@@ -376,11 +376,11 @@ void QCPAsyncPipelineBase::onViewportChanged(const ViewportParams& vp)
     {
         mPendingViewport = true;
         if (mPendingData)
-            mPendingData->priority = QCPPipelineScheduler::Fast; // the view waits for it
+            mPendingData->priority = QCPPipelineScheduler::Priority::Fast; // the view waits for it
         emitBusyIfNeeded(lock);
         return;
     }
-    requestNow(lock, { vp, gen, QCPPipelineScheduler::Fast, false });
+    requestNow(lock, { vp, gen, QCPPipelineScheduler::Priority::Fast, false });
 }
 
 void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, std::any result)

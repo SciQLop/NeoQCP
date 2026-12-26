@@ -1364,7 +1364,7 @@ void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
     const auto restoreThreads = qScopeGuard([threads] { QCustomPlot::setMaxPipelineThreads(threads); });
     QCustomPlot::setMaxPipelineThreads(1);
     const auto gate = std::make_shared<QSemaphore>();
-    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate] { gate->acquire(); });
+    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [gate] { gate->acquire(); });
     const auto openGate = qScopeGuard([gate] { gate->release(); });
     const std::vector<double> late = ramp(n, block);
     const QVector<double> lateRows(late.begin(), late.end());

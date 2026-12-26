@@ -4,7 +4,7 @@
 class QCustomPlot;
 class QCPGraph;
 
-class TestMultiGraph : public QObject
+class TestGraph : public QObject
 {
     Q_OBJECT
 private slots:

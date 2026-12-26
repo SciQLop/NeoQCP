@@ -189,7 +189,7 @@ DOC_SNIPPET(plottables_intervals, 600, 240)
 
     auto timeline = customPlot->add<QCPIntervals>(lanes);
     timeline->setCategoryNames({ "burst", "survey", "calibration" });
-    timeline->setStackMode(QCPIntervals::skTime);   // overlaps go to a second row
+    timeline->setStackMode(QCPIntervals::StackMode::Time);   // overlaps go to a second row
     timeline->setData(std::move(c));
 
     auto ax = customPlot->axisRect();
@@ -215,7 +215,7 @@ DOC_SNIPPET(plottables_histogram, 600, 320)
 
     auto histogram = customPlot->add<QCPHistogram>().setName("quiet / active");
     histogram->setBins(60);
-    histogram->setStyle(QCPHistogram::sStep);
+    histogram->setStyle(QCPHistogram::Style::Step);
     histogram->setNormalization(QCP::HistogramNormalization::Density);
     histogram->setData(std::move(samples));   // one histogram per column, on shared bins
     // The bars exist only once the background binning is done.

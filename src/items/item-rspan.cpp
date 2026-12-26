@@ -3,6 +3,7 @@
 
 #include "../core.h"
 #include <array>
+#include <utility>
 
 #include "../painting/draw-context.h"
 
@@ -131,7 +132,7 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
     if (distLeft <= tolerance && inYBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpLeft));
+            details->setValue(std::to_underlying(HitPart::Left));
         return distLeft;
     }
 
@@ -139,7 +140,7 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
     if (distRight <= tolerance && inYBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpRight));
+            details->setValue(std::to_underlying(HitPart::Right));
         return distRight;
     }
 
@@ -147,7 +148,7 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
     if (distTop <= tolerance && inXBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpTop));
+            details->setValue(std::to_underlying(HitPart::Top));
         return distTop;
     }
 
@@ -155,7 +156,7 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
     if (distBottom <= tolerance && inXBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpBottom));
+            details->setValue(std::to_underlying(HitPart::Bottom));
         return distBottom;
     }
 
@@ -164,7 +165,7 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
         && pos.y() >= pxTop && pos.y() <= pxBottom)
     {
         if (details)
-            details->setValue(static_cast<int>(hpFill));
+            details->setValue(std::to_underlying(HitPart::Fill));
         return 0.0;
     }
 
@@ -253,7 +254,7 @@ void QCPItemRSpan::mousePressEvent(QCPMouseEvent* event)
 
 void QCPItemRSpan::mouseMoveEvent(QCPMouseEvent* event)
 {
-    if (mDragPart == hpNone)
+    if (mDragPart == HitPart::None)
         return;
     // The drag signals both ranges itself, once, below.
     mEdgesQuiet = true;
@@ -264,19 +265,19 @@ void QCPItemRSpan::mouseMoveEvent(QCPMouseEvent* event)
 
     switch (mDragPart)
     {
-        case hpLeft:
+        case HitPart::Left:
             setEdgePixel(raw(leftEdge), Qt::Horizontal, mDragStartLeft + dx);
             break;
-        case hpRight:
+        case HitPart::Right:
             setEdgePixel(raw(rightEdge), Qt::Horizontal, mDragStartRight + dx);
             break;
-        case hpTop:
+        case HitPart::Top:
             setEdgePixel(raw(topEdge), Qt::Vertical, mDragStartTop + dy);
             break;
-        case hpBottom:
+        case HitPart::Bottom:
             setEdgePixel(raw(bottomEdge), Qt::Vertical, mDragStartBottom + dy);
             break;
-        case hpFill:
+        case HitPart::Fill:
             setEdgePixel(raw(leftEdge), Qt::Horizontal, mDragStartLeft + dx);
             setEdgePixel(raw(rightEdge), Qt::Horizontal, mDragStartRight + dx);
             setEdgePixel(raw(topEdge), Qt::Vertical, mDragStartTop + dy);
@@ -296,8 +297,8 @@ void QCPItemRSpan::mouseMoveEvent(QCPMouseEvent* event)
 // each value when it is delivered.
 void QCPItemRSpan::emitDraggedRanges()
 {
-    const bool keyMoved = mDragPart == hpLeft || mDragPart == hpRight || mDragPart == hpFill;
-    const bool valueMoved = mDragPart == hpTop || mDragPart == hpBottom || mDragPart == hpFill;
+    const bool keyMoved = mDragPart == HitPart::Left || mDragPart == HitPart::Right || mDragPart == HitPart::Fill;
+    const bool valueMoved = mDragPart == HitPart::Top || mDragPart == HitPart::Bottom || mDragPart == HitPart::Fill;
     const QCPEmissionScope scope;
     if (keyMoved)
         qcpEmit(this, mParentPlot, &QCPItemRSpan::keyRangeChanged, keyRange());
@@ -308,5 +309,5 @@ void QCPItemRSpan::emitDraggedRanges()
 
 void QCPItemRSpan::mouseReleaseEvent([[maybe_unused]] QCPMouseEvent* event)
 {
-    mDragPart = hpNone;
+    mDragPart = HitPart::None;
 }

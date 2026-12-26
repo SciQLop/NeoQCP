@@ -1555,7 +1555,7 @@ void QCustomPlot::installItemCreator(qcp::detail::ItemCreator creator)
                 this, &QCustomPlot::itemCanceled);
     }
     mItemCreator = std::move(creator);
-    if (!mItemCreator && mCreationState->state() == QCPItemCreationState::Drawing)
+    if (!mItemCreator && mCreationState->state() == QCPItemCreationState::State::Drawing)
         mCreationState->cancel();
 }
 
@@ -4738,7 +4738,7 @@ void QCustomPlot::mousePressEvent(QMouseEvent* event)
 
     // Right-click cancels in-progress creation
     if (event->button() == Qt::RightButton && mCreationState
-        && mCreationState->state() == QCPItemCreationState::Drawing)
+        && mCreationState->state() == QCPItemCreationState::State::Drawing)
     {
         mCreationState->cancel();
         event->accept();
@@ -4749,7 +4749,7 @@ void QCustomPlot::mousePressEvent(QMouseEvent* event)
     if (mCreationState)
     {
         const QPointer<QCustomPlot> alive(this);
-        bool creationActive = (mCreationState->state() == QCPItemCreationState::Drawing)
+        bool creationActive = (mCreationState->state() == QCPItemCreationState::State::Drawing)
             || (mCreationModeEnabled && mItemCreator)
             || ((event->modifiers() & mCreationModifier) && mItemCreator);
         const bool creationHandled = creationActive && mCreationState->handleMousePress(event);

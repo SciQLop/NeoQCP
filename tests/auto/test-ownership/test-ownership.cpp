@@ -865,15 +865,15 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
 {
     const QPointF pos = plot->axisRect()->rect().center();
     iv->setData(twoIntervals());
-    iv->setStackMode(QCPIntervals::skTime);
+    iv->setStackMode(QCPIntervals::StackMode::Time);
     iv->setCategoryOrder({ 1, 0 });
-    iv->setStackMode(QCPIntervals::skCategory);
-    iv->setStyle(QCPIntervals::stWave);
+    iv->setStackMode(QCPIntervals::StackMode::Category);
+    iv->setStyle(QCPIntervals::Style::Wave);
     iv->setForbidOverlap(true);
     iv->setEditable(true);
-    iv->setEditModes(QCPIntervals::emMove | QCPIntervals::emResize | QCPIntervals::emChangeLane
-                     | QCPIntervals::emCreate | QCPIntervals::emDelete);
-    iv->setSnap(QCPIntervals::snEdges);
+    iv->setEditModes(QCPIntervals::EditMode::Move | QCPIntervals::EditMode::Resize | QCPIntervals::EditMode::ChangeLane
+                     | QCPIntervals::EditMode::Create | QCPIntervals::EditMode::Delete);
+    iv->setSnap(QCPIntervals::SnapMode::Edges);
     iv->setCategoryNames({ "a", "b" });
     iv->setCategoryColors({ Qt::red, Qt::blue });
     iv->setSelectedRows({ 0, 1 });

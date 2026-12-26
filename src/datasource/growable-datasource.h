@@ -346,7 +346,7 @@ public:
 
 private:
     friend class QCPGraph; // for movesOnTheSpot()
-    friend class TestMultiGraph;
+    friend class TestGraph;
 
     //! Whether so few values are moved by the edit that finds no room, not ahead by a worker.
     [[nodiscard]] static bool movesOnTheSpot(qsizetype rows, int columns)

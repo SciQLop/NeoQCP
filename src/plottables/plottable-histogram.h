@@ -38,7 +38,7 @@ public:
     template <typename T>
     using OpsFor = QCPHistogramOps<T>;
 
-    enum Style { sBars, sStep };
+    enum class Style { Bars, Step };
     Q_ENUM(Style)
 
     QCPHistogram();
@@ -183,7 +183,7 @@ private:
     std::optional<QCPRange> mFixedRange, mAutoRange;
     int mBins = 64;
     QCP::HistogramNormalization mNormalization = QCP::HistogramNormalization::Count;
-    Style mStyle = sBars;
+    Style mStyle = Style::Bars;
     QList<QColor> mColors;
     QCPHistogram1DPipeline mPipeline;
     // Results of jobs started before the last binning change or setBinned are dropped.

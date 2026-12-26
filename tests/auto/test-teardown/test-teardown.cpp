@@ -564,7 +564,7 @@ void plotlessIntervals(OwnerScene& scene)
 {
     auto* const layout = new QCPLaneLayout;
     auto* const intervals = new QCPIntervals(QCPHandle<QCPLaneLayout>(layout));
-    intervals->setStackMode(QCPIntervals::skTime);
+    intervals->setStackMode(QCPIntervals::StackMode::Time);
     intervals->setData(twoBarsInOneLane(*layout));
     scene.object = intervals;
     scene.ownerIsClean = [layout]
@@ -704,7 +704,7 @@ const std::vector<Row>& teardownRows()
           {
               auto layout = plot.add<QCPLaneLayout>();
               QCPIntervals* const intervals = plot.add<QCPIntervals>(layout).get();
-              intervals->setStackMode(QCPIntervals::skTime);
+              intervals->setStackMode(QCPIntervals::StackMode::Time);
               intervals->setData(twoBarsInOneLane(*layout.get()));
               const auto group = plot.addPlottableGroup(QStringLiteral("g"));
               group->addMember(QCPHandle<QCPPlottable>(intervals));

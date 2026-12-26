@@ -2143,7 +2143,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot) { return armedOnBusy(settledWaterfallOn(plot)); },
           [](QCustomPlot& plot)
           {
-              firstPlottable<QCPWaterfallGraph>(plot)->setOffsetMode(QCPWaterfallGraph::omCustom);
+              firstPlottable<QCPWaterfallGraph>(plot)->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
           } },
         { "QCPWaterfallGraph::setUniformSpacing", [](QCustomPlot& plot)
           { return armedOnBusy(settledWaterfallOn(plot)); }, [](QCustomPlot& plot)
@@ -2164,7 +2164,7 @@ const QVector<Deleting>& deletingWriters()
         { "QCPIntervals::setStackMode", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(intervalsOn(plot), "stackMode"); },
           [](QCustomPlot& plot)
-          { firstPlottable<QCPIntervals>(plot)->setStackMode(QCPIntervals::skTime); } },
+          { firstPlottable<QCPIntervals>(plot)->setStackMode(QCPIntervals::StackMode::Time); } },
         { "QCPIntervals::setSelection", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(intervalsOn(plot), "selection"); },
           [](QCustomPlot& plot)

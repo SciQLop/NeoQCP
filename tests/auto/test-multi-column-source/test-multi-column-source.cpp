@@ -1,4 +1,4 @@
-#include "test-multi-datasource.h"
+#include "test-multi-column-source.h"
 #include "qcustomplot.h"
 #include "../misuse-recorder.h"
 #include "datasource/soa-datasource.h"
@@ -26,19 +26,19 @@
 #include <type_traits>
 #include <utility>
 
-void TestMultiDataSource::init()
+void TestMultiColumnSource::init()
 {
     mPlot = new QCustomPlot();
     mPlot->resize(400, 300);
 }
 
-void TestMultiDataSource::cleanup()
+void TestMultiColumnSource::cleanup()
 {
     delete mPlot;
     mPlot = nullptr;
 }
 
-void TestMultiDataSource::soaOwningVector()
+void TestMultiColumnSource::soaOwningVector()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0, 4.0, 5.0};
     std::vector<std::vector<double>> cols = {
@@ -52,7 +52,7 @@ void TestMultiDataSource::soaOwningVector()
     QVERIFY(!src.empty());
 }
 
-void TestMultiDataSource::soaViewSpan()
+void TestMultiColumnSource::soaViewSpan()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<double> v0 = {10.0, 20.0, 30.0};
@@ -65,7 +65,7 @@ void TestMultiDataSource::soaViewSpan()
     QCOMPARE(src.size(), 3);
 }
 
-void TestMultiDataSource::soaColumnCount()
+void TestMultiColumnSource::soaColumnCount()
 {
     std::vector<double> keys = {1.0};
     std::vector<std::vector<double>> cols;
@@ -73,7 +73,7 @@ void TestMultiDataSource::soaColumnCount()
     QCOMPARE(src.columnCount(), 0);
 }
 
-void TestMultiDataSource::soaKeyAccess()
+void TestMultiColumnSource::soaKeyAccess()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<std::vector<double>> cols = {{10.0, 20.0, 30.0}};
@@ -83,7 +83,7 @@ void TestMultiDataSource::soaKeyAccess()
     QCOMPARE(src.keyAt(2), 3.0);
 }
 
-void TestMultiDataSource::soaValueAccess()
+void TestMultiColumnSource::soaValueAccess()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<std::vector<double>> cols = {
@@ -97,7 +97,7 @@ void TestMultiDataSource::soaValueAccess()
     QCOMPARE(src.valueAt(1, 2), -3.0);
 }
 
-void TestMultiDataSource::soaFindBeginEnd()
+void TestMultiColumnSource::soaFindBeginEnd()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0, 4.0, 5.0};
     std::vector<std::vector<double>> cols = {{0.0, 0.0, 0.0, 0.0, 0.0}};
@@ -108,7 +108,7 @@ void TestMultiDataSource::soaFindBeginEnd()
     QCOMPARE(src.findEnd(3.0, true), 4);
 }
 
-void TestMultiDataSource::soaKeyRange()
+void TestMultiColumnSource::soaKeyRange()
 {
     std::vector<double> keys = {-2.0, 1.0, 3.0, 5.0};
     std::vector<std::vector<double>> cols = {{0.0, 0.0, 0.0, 0.0}};
@@ -120,7 +120,7 @@ void TestMultiDataSource::soaKeyRange()
     QCOMPARE(range.upper, 5.0);
 }
 
-void TestMultiDataSource::soaValueRangePerColumn()
+void TestMultiColumnSource::soaValueRangePerColumn()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<std::vector<double>> cols = {
@@ -139,7 +139,7 @@ void TestMultiDataSource::soaValueRangePerColumn()
     QCOMPARE(r1.upper, -5.0);
 }
 
-void TestMultiDataSource::soaValueRangeWithKeyRestriction()
+void TestMultiColumnSource::soaValueRangeWithKeyRestriction()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0, 4.0, 5.0};
     std::vector<std::vector<double>> cols = {{10.0, 50.0, 30.0, 20.0, 40.0}};
@@ -151,7 +151,7 @@ void TestMultiDataSource::soaValueRangeWithKeyRestriction()
     QCOMPARE(range.upper, 50.0);
 }
 
-void TestMultiDataSource::soaLinesInData()
+void TestMultiColumnSource::soaLinesInData()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<std::vector<double>> cols = {
@@ -167,7 +167,7 @@ void TestMultiDataSource::soaLinesInData()
     QCOMPARE(lines1[2], QPointF(3, -3));
 }
 
-void TestMultiDataSource::soaThinnedLinesKeepAFewPoints()
+void TestMultiColumnSource::soaThinnedLinesKeepAFewPoints()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<std::vector<double>> cols = {{10.0, 20.0, 30.0}};
@@ -178,7 +178,7 @@ void TestMultiDataSource::soaThinnedLinesKeepAFewPoints()
     QCOMPARE(thinned, lines);
 }
 
-void TestMultiDataSource::soaEmpty()
+void TestMultiColumnSource::soaEmpty()
 {
     std::vector<double> keys;
     std::vector<std::vector<double>> cols;
@@ -191,7 +191,7 @@ void TestMultiDataSource::soaEmpty()
     QVERIFY(!found);
 }
 
-void TestMultiDataSource::soaMixedTypes()
+void TestMultiColumnSource::soaMixedTypes()
 {
     std::vector<float> keys = {1.0f, 2.0f, 3.0f};
     std::vector<std::vector<int>> cols = {{10, 20, 30}, {-1, -2, -3}};
@@ -202,7 +202,7 @@ void TestMultiDataSource::soaMixedTypes()
     QCOMPARE(src.valueAt(1, 2), -3.0);
 }
 
-void TestMultiDataSource::linesInDataNanProducesNanNotZero()
+void TestMultiColumnSource::linesInDataNanProducesNanNotZero()
 {
     // Reproducer: NaN values in data were mapped to pixel (0,0) instead of NaN,
     // causing the line extruder to draw diagonal fan lines to the top-left corner.
@@ -224,7 +224,7 @@ void TestMultiDataSource::linesInDataNanProducesNanNotZero()
     QVERIFY(qIsNaN(lines[3].x()) || qIsNaN(lines[3].y()));
 }
 
-void TestMultiDataSource::adaptiveSamplingInteriorNaNNoSpuriousBreaks()
+void TestMultiColumnSource::adaptiveSamplingInteriorNaNNoSpuriousBreaks()
 {
     // The interval's closing point used to be derived as
     // intervalFirst + intervalCount - 1, but NaN samples are skipped WITHOUT
@@ -257,7 +257,7 @@ void TestMultiDataSource::adaptiveSamplingInteriorNaNNoSpuriousBreaks()
     QCOMPARE(nanCount, 0);
 }
 
-void TestMultiDataSource::adaptiveSamplingNanDoesNotPoisonMinMax()
+void TestMultiColumnSource::adaptiveSamplingNanDoesNotPoisonMinMax()
 {
     // Reproducer: if the first value in a pixel interval was NaN, minValue/maxValue
     // started as NaN and all subsequent valid values were lost (NaN comparisons
@@ -302,7 +302,7 @@ void TestMultiDataSource::adaptiveSamplingNanDoesNotPoisonMinMax()
     }
 }
 
-void TestMultiDataSource::linesInDataBreaksAtKeyGaps()
+void TestMultiColumnSource::linesInDataBreaksAtKeyGaps()
 {
     // Reproducer: data with a large time gap (e.g. missing measurement period)
     // drew a straight line across the gap instead of breaking the polyline.
@@ -326,7 +326,7 @@ void TestMultiDataSource::linesInDataBreaksAtKeyGaps()
     QVERIFY2(foundNanGap, "No gap break found between key=3 and key=100");
 }
 
-void TestMultiDataSource::resampledLinesInDataBreaksAtKeyGaps()
+void TestMultiColumnSource::resampledLinesInDataBreaksAtKeyGaps()
 {
     // Bin keys jump at both 3 -> 100 and 102 -> 200, but only the raw rows of the bin at 100
     // came after a gap in the data (ratio 66): the other jump is bins left empty by binning.
@@ -344,7 +344,7 @@ void TestMultiDataSource::resampledLinesInDataBreaksAtKeyGaps()
     QCOMPARE(std::count_if(lines.begin(), lines.end(), [](const QPointF& p) { return qIsNaN(p.x()); }), 1);
 }
 
-void TestMultiDataSource::adaptiveSamplingBreaksAtKeyGaps()
+void TestMultiColumnSource::adaptiveSamplingBreaksAtKeyGaps()
 {
     // Reproducer: the adaptive sampling path (the envelope) drew lines across key gaps because
     // it had no gap detection — only the unthinned path detected gaps.
@@ -383,7 +383,7 @@ void TestMultiDataSource::adaptiveSamplingBreaksAtKeyGaps()
 
 // Each pixel's min and max used to be emitted min first. On a falling line the polyline then went
 // up and down inside every pixel and looked thicker than a rising one.
-void TestMultiDataSource::adaptiveSamplingFollowsFallingData()
+void TestMultiColumnSource::adaptiveSamplingFollowsFallingData()
 {
     const int n = 20000;
     std::vector<double> keys(n), vals(n);
@@ -411,7 +411,7 @@ void TestMultiDataSource::adaptiveSamplingFollowsFallingData()
 
 // NaN means "no sample". The sparse path broke the line there, but the dense (zoomed-out)
 // path skipped NaN, so a run of NaN wider than many pixels was bridged by a straight line.
-void TestMultiDataSource::adaptiveSamplingBreaksAtNaNRuns()
+void TestMultiColumnSource::adaptiveSamplingBreaksAtNaNRuns()
 {
     const int n = 20000;
     std::vector<double> keys(n), vals(n);
@@ -438,7 +438,7 @@ void TestMultiDataSource::adaptiveSamplingBreaksAtNaNRuns()
     QVERIFY(!hasBreak(qcp::algo::linesInData(keys, vals, 0, n, pixelsPerKey)));
 }
 
-void TestMultiDataSource::rowMajorValueAt()
+void TestMultiColumnSource::rowMajorValueAt()
 {
     // 3 rows, 2 columns, packed (stride == columns)
     //   row0: [10, 20]
@@ -461,7 +461,7 @@ void TestMultiDataSource::rowMajorValueAt()
     QCOMPARE(src.valueAt(1, 2), 60.0); // col 1, row 2
 }
 
-void TestMultiDataSource::rowMajorWithPadding()
+void TestMultiColumnSource::rowMajorWithPadding()
 {
     // 3 rows, 2 columns, stride=4 (2 padding elements per row)
     //   row0: [10, 20, __, __]
@@ -491,7 +491,7 @@ void TestMultiDataSource::rowMajorWithPadding()
     QCOMPARE(col0.size(), 3);
 }
 
-void TestMultiDataSource::rowMajorLinesInData()
+void TestMultiColumnSource::rowMajorLinesInData()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0, 4.0, 5.0};
     std::vector<double> values = {10, 20,
@@ -514,7 +514,7 @@ void TestMultiDataSource::rowMajorLinesInData()
     QVERIFY(thinned.size() <= 5);
 }
 
-void TestMultiDataSource::soaMismatchedColumnDegradesToEmpty()
+void TestMultiColumnSource::soaMismatchedColumnDegradesToEmpty()
 {
     // A value column shorter than the keys must not become an OOB read
     // (release) or abort (debug): the source degrades to empty with a warning.
@@ -532,7 +532,7 @@ void TestMultiDataSource::soaMismatchedColumnDegradesToEmpty()
     QVERIFY(!found);
 }
 
-void TestMultiDataSource::rowMajorInvalidShapeDegradesToEmpty()
+void TestMultiColumnSource::rowMajorInvalidShapeDegradesToEmpty()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<double> values = {10, 20, 30, 40, 50, 60};
@@ -567,7 +567,7 @@ void TestMultiDataSource::rowMajorInvalidShapeDegradesToEmpty()
     }
 }
 
-void TestMultiDataSource::rowMajorRefusesNegativeShape()
+void TestMultiColumnSource::rowMajorRefusesNegativeShape()
 {
     const std::vector<double> keys = { 1.0, 2.0, 3.0 };
     const std::vector<double> values = { 10, 20, 30, 40, 50, 60 };
@@ -597,7 +597,7 @@ void TestMultiDataSource::rowMajorRefusesNegativeShape()
     }
 }
 
-void TestMultiDataSource::graphViewRowMajorDataRefusesNegativeShape()
+void TestMultiColumnSource::graphViewRowMajorDataRefusesNegativeShape()
 {
     QCPGraph* graph = mPlot->addGraph();
     graph->setData(std::vector<double> { 1.0, 2.0 }, std::vector<double> { 10.0, 20.0 });
@@ -616,7 +616,7 @@ void TestMultiDataSource::graphViewRowMajorDataRefusesNegativeShape()
     }
 }
 
-void TestMultiDataSource::sizesAreQsizetype()
+void TestMultiColumnSource::sizesAreQsizetype()
 {
     static_assert(std::is_same_v<decltype(std::declval<const QCPDataSource&>().size()),
                                  qsizetype>);
@@ -629,7 +629,7 @@ void TestMultiDataSource::sizesAreQsizetype()
     QVERIFY(true);
 }
 
-void TestMultiDataSource::aSourceLargerThanIntMax()
+void TestMultiColumnSource::aSourceLargerThanIntMax()
 {
     using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
     std::vector<Iota> columns;
@@ -655,7 +655,7 @@ static qcp::algo::RowSummary l1Of(const QCPDataSource& src)
     return std::any_cast<qcp::algo::RowSummary>(cache);
 }
 
-void TestMultiDataSource::l2MultiBasicMinMax()
+void TestMultiColumnSource::l2MultiBasicMinMax()
 {
     // 10000 uniform points in [0, 100), 1 column with values = key * 2.
     // With plotWidth=10 and kLevel2PixelMultiplier=4, l2Bins=40.
@@ -693,7 +693,7 @@ void TestMultiDataSource::l2MultiBasicMinMax()
     QVERIFY(vr.upper > 198.0); // close to 200
 }
 
-void TestMultiDataSource::l2MultiNanSkipped()
+void TestMultiColumnSource::l2MultiNanSkipped()
 {
     // Verify NaN values in L1 don't poison L2 bins.
     const int N = 10000;
@@ -722,7 +722,7 @@ void TestMultiDataSource::l2MultiNanSkipped()
     }
 }
 
-void TestMultiDataSource::l2MultiMultiColumnConsistency()
+void TestMultiColumnSource::l2MultiMultiColumnConsistency()
 {
     // Two columns with different value ranges — verify they don't cross-contaminate.
     const int N = 10000;
@@ -752,7 +752,7 @@ void TestMultiDataSource::l2MultiMultiColumnConsistency()
     }
 }
 
-void TestMultiDataSource::l2MultiSparseReturnNull()
+void TestMultiColumnSource::l2MultiSparseReturnNull()
 {
     // When visible points <= l2Bins, resampleL2Multi should return nullptr
     // (the caller uses raw data instead).
@@ -767,7 +767,7 @@ void TestMultiDataSource::l2MultiSparseReturnNull()
     QVERIFY(result == nullptr);
 }
 
-void TestMultiDataSource::l2MultiEmptyInput()
+void TestMultiColumnSource::l2MultiEmptyInput()
 {
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 100);
@@ -776,7 +776,7 @@ void TestMultiDataSource::l2MultiEmptyInput()
     QVERIFY(result == nullptr);
 }
 
-void TestMultiDataSource::rowMajorExposesTypedRawColumns()
+void TestMultiColumnSource::rowMajorExposesTypedRawColumns()
 {
     // Speasy hands over (N, k) row-major float32 arrays: the binning kernels need
     // their raw layout, not a virtual valueAt() per element.
@@ -792,7 +792,7 @@ void TestMultiDataSource::rowMajorExposesTypedRawColumns()
     QCOMPARE(col.stride, std::ptrdiff_t(2));
 }
 
-void TestMultiDataSource::soaFloatExposesTypedRawColumn()
+void TestMultiColumnSource::soaFloatExposesTypedRawColumn()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<float> col0 = {1, 2, 3};
@@ -806,7 +806,7 @@ void TestMultiDataSource::soaFloatExposesTypedRawColumn()
     QVERIFY(!src.rawColumn(src.columnCount()));
 }
 
-void TestMultiDataSource::integerColumnHasNoRawColumn()
+void TestMultiColumnSource::integerColumnHasNoRawColumn()
 {
     std::vector<double> keys = {1.0, 2.0};
     std::vector<int> values = {1, 2, 3, 4};
@@ -816,7 +816,7 @@ void TestMultiDataSource::integerColumnHasNoRawColumn()
     QCOMPARE(src.valueAt(1, 1), 4.0);
 }
 
-void TestMultiDataSource::genericLinesInDataHonoursGapThreshold()
+void TestMultiColumnSource::genericLinesInDataHonoursGapThreshold()
 {
     // The waterfall adapter computes its lines from a transformed window: it must honour the
     // threshold too (SciQLopPlots#118), with and without thinning.
@@ -837,7 +837,7 @@ void TestMultiDataSource::genericLinesInDataHonoursGapThreshold()
     QVERIFY(!hasBreak(optimized()));
 }
 
-void TestMultiDataSource::aSnapshotKeepsTheGapThreshold()
+void TestMultiColumnSource::aSnapshotKeepsTheGapThreshold()
 {
     // A job reads the snapshot before the next draw sets the graph's threshold on anything.
     QCPGrowableDataSource source(std::vector<double>{0, 1, 2},
@@ -906,7 +906,7 @@ using PlainEdit = std::function<void(PlainRows&)>;
 Q_DECLARE_METATYPE(SourceEdit)
 Q_DECLARE_METATYPE(PlainEdit)
 
-void TestMultiDataSource::aSnapshotIsFree()
+void TestMultiColumnSource::aSnapshotIsFree()
 {
     constexpr int rows = 1'000'000;
     std::vector<double> keys(rows);
@@ -918,7 +918,7 @@ void TestMultiDataSource::aSnapshotIsFree()
     QCOMPARE(snapshot->size(), rows);
 }
 
-void TestMultiDataSource::aSnapshotNeverChanges_data()
+void TestMultiColumnSource::aSnapshotNeverChanges_data()
 {
     QTest::addColumn<bool>("withRoom");
     QTest::addColumn<SourceEdit>("edit");
@@ -966,7 +966,7 @@ void TestMultiDataSource::aSnapshotNeverChanges_data()
     }
 }
 
-void TestMultiDataSource::aSnapshotNeverChanges()
+void TestMultiColumnSource::aSnapshotNeverChanges()
 {
     QFETCH(bool, withRoom);
     QFETCH(SourceEdit, edit);
@@ -995,7 +995,7 @@ static std::vector<double> keysOf(const Growable& rows)
     return { rows.rawKeyData(), rows.rawKeyData() + rows.size() };
 }
 
-void TestMultiDataSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
+void TestMultiColumnSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
 {
     Growable source(std::vector<double> { 0.0, 1.0 }, std::vector<std::vector<double>> { { 5.0, 6.0 } });
     const double values[] = { 7, 8 };
@@ -1010,7 +1010,7 @@ void TestMultiDataSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
     QCOMPARE(keysOf(source), (std::vector<double> { 0, 1, 3 }));
 }
 
-void TestMultiDataSource::twoSnapshotsOfOneSource()
+void TestMultiColumnSource::twoSnapshotsOfOneSource()
 {
     Growable source = sourceWith(plainRows(100));
     PlainRows expected = plainRows(100);
@@ -1031,7 +1031,7 @@ void TestMultiDataSource::twoSnapshotsOfOneSource()
     QCOMPARE(source.size(), 102);
 }
 
-void TestMultiDataSource::anAppendAfterARemovalOfAllRowsLeavesTheSnapshotAlone()
+void TestMultiColumnSource::anAppendAfterARemovalOfAllRowsLeavesTheSnapshotAlone()
 {
     const double value[] = { 9 };
     Growable source;
@@ -1044,7 +1044,7 @@ void TestMultiDataSource::anAppendAfterARemovalOfAllRowsLeavesTheSnapshotAlone()
 }
 
 // The new row is read before the present ones move over it.
-void TestMultiDataSource::aRowOfTheSourceItselfIsInserted()
+void TestMultiColumnSource::aRowOfTheSourceItselfIsInserted()
 {
     Growable source;
     QVERIFY(source.append({ 0, 1, 2, 3, 4 }, { { 10, 11, 12, 13, 14 } }));
@@ -1060,7 +1060,7 @@ void TestMultiDataSource::aRowOfTheSourceItselfIsInserted()
 }
 
 // Both columns of the new row are read from the first column of the source.
-void TestMultiDataSource::rowsOfTheSourceItselfAreAppended()
+void TestMultiColumnSource::rowsOfTheSourceItselfAreAppended()
 {
     Growable source(std::vector<double> { 0, 1, 2 }, std::vector<std::vector<double>> { { 10, 11, 12 }, { 20, 21, 22 } });
     std::vector<double> firstColumn { 10, 11, 12 }, secondColumn { 20, 21, 22 };
@@ -1081,7 +1081,7 @@ void TestMultiDataSource::rowsOfTheSourceItselfAreAppended()
     }
 }
 
-void TestMultiDataSource::aFrontRemovalMovesNoRow()
+void TestMultiColumnSource::aFrontRemovalMovesNoRow()
 {
     Growable source = sourceWith(plainRows(100));
     const double* rows = source.rawKeyData();
@@ -1092,7 +1092,7 @@ void TestMultiDataSource::aFrontRemovalMovesNoRow()
     QCOMPARE(source.snapshot()->firstRowNumber(), 10);
 }
 
-void TestMultiDataSource::editsReportWhatTheyDid()
+void TestMultiColumnSource::editsReportWhatTheyDid()
 {
     using Edit = std::tuple<qsizetype, qsizetype, bool>;
     const auto lastEdit = [](const Growable& source)
@@ -1132,7 +1132,7 @@ void TestMultiDataSource::editsReportWhatTheyDid()
     QCOMPARE(lastEdit(touching), Edit(0, 2, false));
 }
 
-void TestMultiDataSource::setDataKeepsTheCallersVector()
+void TestMultiColumnSource::setDataKeepsTheCallersVector()
 {
     std::vector<double> keys { 0, 1, 2 };
     std::vector<double> values { 5, 6, 7 };
@@ -1146,7 +1146,7 @@ void TestMultiDataSource::setDataKeepsTheCallersVector()
     QCOMPARE(source.room(), 0);
 }
 
-void TestMultiDataSource::gapsFollowEveryEdit()
+void TestMultiColumnSource::gapsFollowEveryEdit()
 {
     Growable source = sourceWith(plainRows(100));
     QVERIFY(!source.gapsBefore(0, 100).hasAnyGap);
@@ -1160,7 +1160,7 @@ void TestMultiDataSource::gapsFollowEveryEdit()
         QCOMPARE(bool(gaps[i]), i == 95);
 }
 
-void TestMultiDataSource::equalKeysKeepTheirOrder()
+void TestMultiColumnSource::equalKeysKeepTheirOrder()
 {
     // Rows of one key stay in the order they came, one by one or as a block.
     Growable source(std::vector<double> { 0.0, 1.0, 1.0, 2.0 }, std::vector<std::vector<double>> { { 0.0, 1.0, 2.0, 3.0 } });
@@ -1173,7 +1173,7 @@ void TestMultiDataSource::equalKeysKeepTheirOrder()
              (std::vector<double> { 30, 0, 31, 1, 2, 10, 20, 11, 3 }));
 }
 
-void TestMultiDataSource::blocksMergeLikeAPlainMerge_data()
+void TestMultiColumnSource::blocksMergeLikeAPlainMerge_data()
 {
     QTest::addColumn<bool>("shared");
     QTest::newRow("in place") << false;
@@ -1181,7 +1181,7 @@ void TestMultiDataSource::blocksMergeLikeAPlainMerge_data()
 }
 
 // Blocks of every density, with many equal keys. The values are unique, so they tell the order.
-void TestMultiDataSource::blocksMergeLikeAPlainMerge()
+void TestMultiColumnSource::blocksMergeLikeAPlainMerge()
 {
     QFETCH(bool, shared);
     using Row = std::pair<double, double>;
@@ -1233,7 +1233,7 @@ void TestMultiDataSource::blocksMergeLikeAPlainMerge()
     }
 }
 
-void TestMultiDataSource::aBlockWronglySaidToBeSortedLosesNoRow()
+void TestMultiColumnSource::aBlockWronglySaidToBeSortedLosesNoRow()
 {
     for (const bool shared : { false, true })
     {
@@ -1254,7 +1254,7 @@ namespace {
 constexpr int kBigRows = 150'000;
 } // namespace
 
-void TestMultiDataSource::aRoomCopyTakesTheRowsAddedMeanwhile()
+void TestMultiColumnSource::aRoomCopyTakesTheRowsAddedMeanwhile()
 {
     Growable source = sourceWith(plainRows(kBigRows));
     PlainRows expected = plainRows(kBigRows);
@@ -1291,7 +1291,7 @@ void TestMultiDataSource::aRoomCopyTakesTheRowsAddedMeanwhile()
     QCOMPARE(source.rawKeyData(), oldRows); // the copy does not see the rows any more
 }
 
-void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused_data()
+void TestMultiColumnSource::aRoomCopyOfOtherRowsIsRefused_data()
 {
     QTest::addColumn<SourceEdit>("edit");
     QTest::newRow("tail cut") << SourceEdit([](Growable& source) { return source.removeAfter(1000); });
@@ -1301,7 +1301,7 @@ void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused_data()
         << SourceEdit([](Growable& source) { return source.removeBetween(100, 200); });
 }
 
-void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused()
+void TestMultiColumnSource::aRoomCopyOfOtherRowsIsRefused()
 {
     QFETCH(SourceEdit, edit);
     Growable source = sourceWith(plainRows(kBigRows));
@@ -1313,7 +1313,7 @@ void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused()
     QCOMPARE(source.rawKeyData(), rows);
 }
 
-void TestMultiDataSource::aRoomCopyOfAnotherSourceIsRefused()
+void TestMultiColumnSource::aRoomCopyOfAnotherSourceIsRefused()
 {
     const Growable source = sourceWith(plainRows(10));
     Growable other = sourceWith(plainRows(10));
@@ -1400,7 +1400,7 @@ qsizetype firstDifference(const QCPDataSource& a, const QCPDataSource& b)
 
 Q_DECLARE_METATYPE(AnySource)
 
-void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows_data()
+void TestMultiColumnSource::aRoomCopyOfAnySourceHasItsRows_data()
 {
     QTest::addColumn<AnySource>("rows");
     QTest::addColumn<qsizetype>("waiting");
@@ -1423,7 +1423,7 @@ void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows_data()
     QTest::newRow("no columns") << AnySource(std::make_shared<Growable>()) << qsizetype(10);
 }
 
-void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows()
+void TestMultiColumnSource::aRoomCopyOfAnySourceHasItsRows()
 {
     QFETCH(AnySource, rows);
     QFETCH(qsizetype, waiting);
@@ -1464,14 +1464,14 @@ private:
 };
 } // namespace
 
-void TestMultiDataSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy_data()
+void TestMultiColumnSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy_data()
 {
     QTest::addColumn<int>("freeThreads");
     QTest::newRow("no thread is free") << 0;
     QTest::newRow("one is") << 1;
 }
 
-void TestMultiDataSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy()
+void TestMultiColumnSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy()
 {
     QFETCH(int, freeThreads);
     const AnySource rows = rowMajorOf<double>(300'000);
@@ -1489,7 +1489,7 @@ void TestMultiDataSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy()
     QCOMPARE(firstDifference(*own, *rows), -1);
 }
 
-void TestMultiDataSource::aRoomCopyKeepsTheRowNumbersAndTheGapThreshold()
+void TestMultiColumnSource::aRoomCopyKeepsTheRowNumbersAndTheGapThreshold()
 {
     Growable source = sourceWith(plainRows(100));
     source.setGapThreshold(7);
@@ -1505,7 +1505,7 @@ void TestMultiDataSource::aRoomCopyKeepsTheRowNumbersAndTheGapThreshold()
     QCOMPARE(own->gapThreshold(), 7.0);
 }
 
-void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails_data()
+void TestMultiColumnSource::aRoomCopyOfUnsortedKeysFails_data()
 {
     QTest::addColumn<std::vector<double>>("keys");
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
@@ -1522,7 +1522,7 @@ void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails_data()
 }
 
 // setData() sorts such keys, or refuses them: the copy leaves it to that.
-void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails()
+void TestMultiColumnSource::aRoomCopyOfUnsortedKeysFails()
 {
     QFETCH(std::vector<double>, keys);
     const std::vector<double> values(keys.size(), 1.0);
@@ -1533,14 +1533,14 @@ void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails()
     QVERIFY(!copy.takeSource());
 }
 
-void TestMultiDataSource::aRoomCopyFailsWithItsColumn_data()
+void TestMultiColumnSource::aRoomCopyFailsWithItsColumn_data()
 {
     QTest::addColumn<int>("rows");
     QTest::newRow("on the calling thread") << 10;
     QTest::newRow("on several threads") << 200'000;
 }
 
-void TestMultiDataSource::aRoomCopyFailsWithItsColumn()
+void TestMultiColumnSource::aRoomCopyFailsWithItsColumn()
 {
     QFETCH(int, rows);
     auto copy = Growable::roomCopyOf(std::make_shared<SlowSource>(columnsOf<double, double>(rows), true), 0);
@@ -1548,7 +1548,7 @@ void TestMultiDataSource::aRoomCopyFailsWithItsColumn()
     QVERIFY(!copy.takeSource());
 }
 
-void TestMultiDataSource::growableBlockAppendsDoNotMoveTheRowsEachTime()
+void TestMultiColumnSource::growableBlockAppendsDoNotMoveTheRowsEachTime()
 {
     constexpr int rows = 10'000;
     std::vector<double> keys(rows);
@@ -1605,7 +1605,7 @@ ViewportParams viewport(double lo, double hi)
 
 } // namespace
 
-void TestMultiDataSource::l2MultiBinsRawPointsInsideBurst()
+void TestMultiColumnSource::l2MultiBinsRawPointsInsideBurst()
 {
     // 500k raw points in a 1/8640th of the key range: a summary too coarse there made the graph
     // draw every raw point on the GUI thread, each frame.
@@ -1624,7 +1624,7 @@ void TestMultiDataSource::l2MultiBinsRawPointsInsideBurst()
     QCOMPARE(range.upper, 999.0);
 }
 
-void TestMultiDataSource::l2MultiCountsBurstInLineCacheMargin()
+void TestMultiColumnSource::l2MultiCountsBurstInLineCacheMargin()
 {
     // The view holds one raw point, but the line cache also covers one view width on each
     // side, and the burst sits there: drawing raw would still scan the whole burst.
@@ -1635,7 +1635,7 @@ void TestMultiDataSource::l2MultiCountsBurstInLineCacheMargin()
     QVERIFY(qcp::algo::resampleL2Multi(l1, vp, *src) != nullptr);
 }
 
-void TestMultiDataSource::l2MultiFewRawPointsReturnNull()
+void TestMultiColumnSource::l2MultiFewRawPointsReturnNull()
 {
     // 2 h of baseline: only ~2200 raw points in the line-cache range, fewer than the bins, so the
     // raw data is cheaper and exact.
@@ -1646,7 +1646,7 @@ void TestMultiDataSource::l2MultiFewRawPointsReturnNull()
     QVERIFY(qcp::algo::resampleL2Multi(l1, vp, *src) == nullptr);
 }
 
-void TestMultiDataSource::gapsBeforeMatchesTheLineBreaks()
+void TestMultiColumnSource::gapsBeforeMatchesTheLineBreaks()
 {
     QCPSoADataSource<std::vector<double>, std::vector<double>> src(
         std::vector<double>{0, 1, 2, 3, 10, 11, 12},
@@ -1696,7 +1696,7 @@ QCPResampledDataSource resampledWithGaps()
 }
 } // namespace
 
-void TestMultiDataSource::resampledGapsBeforeBreaksAtNaNBinsAndThresholdGaps()
+void TestMultiColumnSource::resampledGapsBeforeBreaksAtNaNBinsAndThresholdGaps()
 {
     auto src = resampledWithGaps();
     src.setGapThreshold(2);
@@ -1707,7 +1707,7 @@ void TestMultiDataSource::resampledGapsBeforeBreaksAtNaNBinsAndThresholdGaps()
     QCOMPARE(gapFlags(src.gapsBefore(3, 8), 5), (std::vector<int>{0, 1, 0, 0, 0}));
 }
 
-void TestMultiDataSource::gapsBeforeEqualsTheLineBreaksOfEverySource()
+void TestMultiColumnSource::gapsBeforeEqualsTheLineBreaksOfEverySource()
 {
     std::vector<double> keys = {0, 1, 2, 3, 10, 11, 12, 30, 31};
     std::vector<double> values = {1, 2, 3, 4, 5, 6, 7, 8, 9};
@@ -1754,7 +1754,7 @@ private:
 };
 }
 
-void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor_data()
+void TestMultiColumnSource::aGapDoesNotDependOnTheRowsAskedFor_data()
 {
     QTest::addColumn<std::shared_ptr<QCPDataSource>>("source");
     QTest::addColumn<QCPScale>("scale");
@@ -1779,7 +1779,7 @@ void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor_data()
     }
 }
 
-void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor()
+void TestMultiColumnSource::aGapDoesNotDependOnTheRowsAskedFor()
 {
     QFETCH(std::shared_ptr<QCPDataSource>, source);
     QFETCH(QCPScale, scale);
@@ -1799,7 +1799,7 @@ void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor()
             }
 }
 
-void TestMultiDataSource::gapsBeforeOffByZeroThreshold()
+void TestMultiColumnSource::gapsBeforeOffByZeroThreshold()
 {
     QCPSoADataSource<std::vector<double>, std::vector<double>> src(
         std::vector<double>{0, 1, 2, 3, 10, 11, 12},
@@ -1808,7 +1808,7 @@ void TestMultiDataSource::gapsBeforeOffByZeroThreshold()
     QVERIFY(!src.gapsBefore(0, 7).hasAnyGap);
 }
 
-void TestMultiDataSource::gapsBeforeRowMajor()
+void TestMultiColumnSource::gapsBeforeRowMajor()
 {
     std::vector<double> keys = {0, 1, 2, 3, 10, 11, 12};
     std::vector<double> values = {0, 1, 2, 3, 4, 5, 6};

@@ -50,9 +50,9 @@
 #include "test-linked-axes/test-linked-axes.h"
 #include "test-meta-surface/test-meta-surface.h"
 #include "test-misuse/test-misuse.h"
-#include "test-multi-datasource/test-multi-datasource.h"
-#include "test-multi-datasource/test-row-summary.h"
-#include "test-multigraph/test-multigraph.h"
+#include "test-multi-column-source/test-multi-column-source.h"
+#include "test-multi-column-source/test-row-summary.h"
+#include "test-graph/test-graph.h"
 #include "test-overlay/test-overlay.h"
 #include "test-ownership/test-ownership.h"
 #include "test-paintbuffer/test-paintbuffer.h"
@@ -196,9 +196,9 @@ int main(int argc, char** argv)
     QCPTEST(TestDataSource2D);
     QCPTEST(TestTheme);
     QCPTEST(TestPaintBuffer);
-    QCPTEST(TestMultiDataSource);
+    QCPTEST(TestMultiColumnSource);
     QCPTEST(TestRowSummary);
-    QCPTEST(TestMultiGraph);
+    QCPTEST(TestGraph);
     QCPTEST(TestFillGeometry);
     QCPTEST(TestFillBetween);
     QCPTEST(TestHistogram1D);

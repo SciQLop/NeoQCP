@@ -2,6 +2,7 @@
 #include "item-mouse-event.h"
 
 #include <array>
+#include <utility>
 
 #include "../core.h"
 #include "../painting/draw-context.h"
@@ -149,14 +150,14 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
     if (distLower <= tolerance && insideTheBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpLowerEdge));
+            details->setValue(std::to_underlying(HitPart::LowerEdge));
         return distLower;
     }
     const double distUpper = qAbs(along - upperPx);
     if (distUpper <= tolerance && insideTheBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpUpperEdge));
+            details->setValue(std::to_underlying(HitPart::UpperEdge));
         return distUpper;
     }
 
@@ -166,7 +167,7 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
     if (filledRect && low <= along && along <= high && insideTheBand)
     {
         if (details)
-            details->setValue(static_cast<int>(hpFill));
+            details->setValue(std::to_underlying(HitPart::Fill));
         return 0.0;
     }
 
@@ -204,7 +205,7 @@ void QCPItemSpan::mousePressEvent(QCPMouseEvent* event)
 void QCPItemSpan::mouseMoveEvent(QCPMouseEvent* event)
 {
     const QCPEmissionScope scope;
-    if (mDragPart == hpNone)
+    if (mDragPart == HitPart::None)
         return;
     // The drag signals the range itself, once, below.
     mEdgesQuiet = true;
@@ -216,13 +217,13 @@ void QCPItemSpan::mouseMoveEvent(QCPMouseEvent* event)
 
     switch (mDragPart)
     {
-        case hpLowerEdge:
+        case HitPart::LowerEdge:
             setEdgePixel(raw(lowerEdge), edgeAxis, mDragStartLower + delta);
             break;
-        case hpUpperEdge:
+        case HitPart::UpperEdge:
             setEdgePixel(raw(upperEdge), edgeAxis, mDragStartUpper + delta);
             break;
-        case hpFill:
+        case HitPart::Fill:
             setEdgePixel(raw(lowerEdge), edgeAxis, mDragStartLower + delta);
             setEdgePixel(raw(upperEdge), edgeAxis, mDragStartUpper + delta);
             break;
@@ -238,5 +239,5 @@ void QCPItemSpan::mouseMoveEvent(QCPMouseEvent* event)
 
 void QCPItemSpan::mouseReleaseEvent([[maybe_unused]] QCPMouseEvent* event)
 {
-    mDragPart = hpNone;
+    mDragPart = HitPart::None;
 }

@@ -87,39 +87,47 @@ public:
     //! label colour, which a theme or setTickLabelColor changes without touching the plottable.
     [[nodiscard]] quint64 dependencyRevision() const override;
 
-    enum HitPart { hpNone, hpEmpty, hpBody, hpLeftEdge, hpRightEdge };
+    enum class HitPart { None, Empty, Body, LeftEdge, RightEdge };
     Q_ENUM(HitPart)
 
     struct Hit
     {
         int row = -1;
         int lane = -1;
-        HitPart part = hpNone;
+        HitPart part = HitPart::None;
     };
 
-    enum EditMode { emMove = 0x01, emResize = 0x02, emChangeLane = 0x04, emCreate = 0x08, emDelete = 0x10 };
+    enum class EditMode
+    {
+        Move = 0x01,
+        Resize = 0x02,
+        ChangeLane = 0x04,
+        Create = 0x08,
+        Delete = 0x10
+    };
     Q_ENUM(EditMode)
     Q_DECLARE_FLAGS(EditModes, EditMode)
     Q_FLAG(EditModes)
 
-    enum SnapMode { snNone, snEdges, snStep, snTimes };
+    enum class SnapMode { None, Edges, Step, Times };
     Q_ENUM(SnapMode)
-    //! stBars: plain coloured bars. stWave: a logic-analyzer look, with angled bus-value ends,
-    //! an idle line through each lane and every other lane shaded.
-    enum Style { stBars, stWave };
+    //! Style::Bars: plain coloured bars. Style::Wave: a logic-analyzer look, with angled
+    //! bus-value ends, an idle line through each lane and every other lane shaded.
+    enum class Style { Bars, Wave };
     Q_ENUM(Style)
-    //! How a lane's intervals are split into sub-rows. skNone: one row, overlaps drawn over each
-    //! other. skTime: overlapping intervals go into the first free sub-row. skCategory: one
-    //! fixed sub-row per category, ordered by setCategoryOrder() then first seen.
-    enum StackMode { skNone, skTime, skCategory };
+    //! How a lane's intervals are split into sub-rows. StackMode::None: one row, overlaps
+    //! drawn over each other. StackMode::Time: overlapping intervals go into the first
+    //! free sub-row. StackMode::Category: one fixed sub-row per category, ordered by
+    //! setCategoryOrder() then first seen.
+    enum class StackMode { None, Time, Category };
     Q_ENUM(StackMode)
     void setStackMode(StackMode mode);
     [[nodiscard]] StackMode stackMode() const { return mStack; }
-    //! Category indices to stack first, in this order (skCategory).
+    //! Category indices to stack first, in this order (StackMode::Category).
     void setCategoryOrder(std::vector<int> order);
     [[nodiscard]] const std::vector<int>& categoryOrder() const { return mCategoryOrder; }
     //! Move, resize, create and nudges stop at the neighbouring block's edge in the same row
-    //! (same lane; same lane and category with skCategory), so an edit never overlaps one.
+    //! (same lane; same lane and category with StackMode::Category), so an edit never overlaps one.
     void setForbidOverlap(bool forbid);
     [[nodiscard]] bool forbidOverlap() const { return mForbid; }
     //! Each sub-row's name and box when stacking by category, for drawing and tests.
@@ -143,7 +151,7 @@ public:
     void setSnap(SnapMode mode, double step = 0);
     [[nodiscard]] SnapMode snapMode() const { return mSnap; }
     [[nodiscard]] double snapStep() const { return mSnapStep; }
-    //! Snap dragged edges to these keys only (e.g. orbit events); sets the snTimes mode.
+    //! Snap dragged edges to these keys only (e.g. orbit events); sets the SnapMode::Times mode.
     void setSnapTimes(std::vector<double> times);
     [[nodiscard]] const std::vector<double>& snapTimes() const { return mSnapTimes; }
     [[nodiscard]] std::optional<Qt::CursorShape> cursorAt(const QPointF& pos) const;
@@ -308,8 +316,8 @@ protected:
     void appendRowNames(const QRect& axisRect);
 
     bool mEditable = false;
-    EditModes mEditModes = EditModes(emMove | emResize);
-    SnapMode mSnap = snNone;
+    EditModes mEditModes = EditModes(EditMode::Move) | EditMode::Resize;
+    SnapMode mSnap = SnapMode::None;
     double mSnapStep = 0;
     std::vector<double> mSnapTimes; // sorted
     std::optional<Gesture> mGesture;
@@ -341,13 +349,13 @@ protected:
     mutable std::vector<qcp::intervals::PixelBar> mRecordedBars;
     mutable QCPTransform mRecordedBarsTransform;
     mutable bool mRecordedBarsValid = false;
-    Style mStyle = stBars;
-    StackMode mStack = skNone;
+    Style mStyle = Style::Bars;
+    StackMode mStack = StackMode::None;
     bool mForbid = false;
     QVector<int> mNotifiedRows; // selectedRows() as last signalled
     std::vector<int> mCategoryOrder;
     std::vector<int> mSubRow; // per row, when stacking
-    std::vector<std::vector<int>> mRowCategories; // per lane, the category of each sub-row (skCategory)
+    std::vector<std::vector<int>> mRowCategories; // per lane, the category of each sub-row (StackMode::Category)
     std::vector<std::pair<QRectF, QString>> mRowNames;
     quint64 mSubRowGeneration = 0;
 

@@ -301,9 +301,9 @@ Ask the plot for it with `overlay()`. It is created on first use.
 ```
 
 - `showMessage(text, level, sizeMode, position)` shows a message. `clearMessage()` hides it.
-- The level sets the colour: `QCPOverlay::Info` (green), `Warning` (amber), `Error` (red).
-- The size mode: `Compact` (one line), `FitContent` (as tall as the wrapped text), `FullWidget` (covers the plot).
-- The position: `Top`, `Bottom`, `Left` or `Right`.
+- The level sets the colour: `Level::Info` (green), `Level::Warning` (amber), `Level::Error` (red).
+- The size mode: `SizeMode::Compact` (one line), `SizeMode::FitContent` (as tall as the wrapped text), `SizeMode::FullWidget` (covers the plot).
+- The position: `Position::Top`, `Position::Bottom`, `Position::Left` or `Position::Right`.
 - `setCollapsible(true)` adds a handle that folds the message to its first line.
 - `setOpacity()` sets the background opacity.
 

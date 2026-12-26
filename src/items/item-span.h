@@ -41,12 +41,12 @@ public:
     const QCPItemPositionOps upperEdge;
     const QCPItemAnchorOps center;
 
-    enum HitPart
+    enum class HitPart
     {
-        hpNone = -2,
-        hpFill = -1,
-        hpLowerEdge = 0,
-        hpUpperEdge = 1
+        None = -2,
+        Fill = -1,
+        LowerEdge = 0,
+        UpperEdge = 1
     };
     Q_ENUM(HitPart)
 
@@ -57,7 +57,7 @@ protected:
     void positionMoved(const QCPItemPosition* position, QPointF before) override;
 
     const Qt::Orientation mOrientation;
-    HitPart mDragPart = hpNone;
+    HitPart mDragPart = HitPart::None;
     //! The press pixel the drag is measured from: an edge follows the whole drag, not its last step.
     QCP::Pixels mDragPressPixels {};
     double mDragStartLower = 0.0;

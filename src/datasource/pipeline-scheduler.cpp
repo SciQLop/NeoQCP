@@ -159,7 +159,7 @@ void QCPPipelineScheduler::submit(Priority priority, std::function<void()> work)
     QMutexLocker lock(&mMutex);
     if (isBeingDestroyed())
         return;
-    if (priority == Fast)
+    if (priority == Priority::Fast)
         mFastQueue.push_back(std::move(work));
     else
         mHeavyQueue.push_back(std::move(work));

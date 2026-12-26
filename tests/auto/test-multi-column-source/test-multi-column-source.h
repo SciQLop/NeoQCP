@@ -3,7 +3,7 @@
 
 class QCustomPlot;
 
-class TestMultiDataSource : public QObject
+class TestMultiColumnSource : public QObject
 {
     Q_OBJECT
 private slots:

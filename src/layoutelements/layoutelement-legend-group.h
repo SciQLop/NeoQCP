@@ -51,7 +51,7 @@ protected:
     void selectEvent(QMouseEvent* event, bool additive, const QVariant& details, bool* selectionStateChanged) override;
 
 private:
-    friend class TestMultiGraph;
+    friend class TestGraph;
     [[nodiscard]] bool shownExpanded() const;
     [[nodiscard]] QFont rowFont() const;
     [[nodiscard]] int rowHeight() const;

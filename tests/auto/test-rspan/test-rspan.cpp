@@ -1,4 +1,5 @@
 #include "test-rspan.h"
+#include <utility>
 #include "../../../src/qcp.h"
 #include "../misuse-recorder.h"
 
@@ -45,7 +46,7 @@ void TestRSpan::selectTestEdges()
         double dist = span->selectTest(
             QPointF(mPlot->xAxis->coordToPixel(2), midY), false, &details);
         QVERIFY(dist >= 0);
-        QCOMPARE(details.toInt(), static_cast<int>(QCPItemRSpan::hpLeft));
+        QCOMPARE(details.toInt(), std::to_underlying(QCPItemRSpan::HitPart::Left));
     }
 
     // right edge
@@ -54,7 +55,7 @@ void TestRSpan::selectTestEdges()
         double dist = span->selectTest(
             QPointF(mPlot->xAxis->coordToPixel(8), midY), false, &details);
         QVERIFY(dist >= 0);
-        QCOMPARE(details.toInt(), static_cast<int>(QCPItemRSpan::hpRight));
+        QCOMPARE(details.toInt(), std::to_underlying(QCPItemRSpan::HitPart::Right));
     }
 
     // top edge
@@ -63,7 +64,7 @@ void TestRSpan::selectTestEdges()
         double dist = span->selectTest(
             QPointF(midX, mPlot->yAxis->coordToPixel(8)), false, &details);
         QVERIFY(dist >= 0);
-        QCOMPARE(details.toInt(), static_cast<int>(QCPItemRSpan::hpTop));
+        QCOMPARE(details.toInt(), std::to_underlying(QCPItemRSpan::HitPart::Top));
     }
 
     // bottom edge
@@ -72,7 +73,7 @@ void TestRSpan::selectTestEdges()
         double dist = span->selectTest(
             QPointF(midX, mPlot->yAxis->coordToPixel(2)), false, &details);
         QVERIFY(dist >= 0);
-        QCOMPARE(details.toInt(), static_cast<int>(QCPItemRSpan::hpBottom));
+        QCOMPARE(details.toInt(), std::to_underlying(QCPItemRSpan::HitPart::Bottom));
     }
 }
 
@@ -89,7 +90,7 @@ void TestRSpan::selectTestFill()
     QVariant details;
     double dist = span->selectTest(QPointF(midX, midY), false, &details);
     QVERIFY(dist >= 0);
-    QCOMPARE(details.toInt(), static_cast<int>(QCPItemRSpan::hpFill));
+    QCOMPARE(details.toInt(), std::to_underlying(QCPItemRSpan::HitPart::Fill));
 }
 
 void TestRSpan::drawDoesNotCrash()

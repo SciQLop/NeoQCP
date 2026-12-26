@@ -65,7 +65,7 @@ public:
     explicit JobsHeldBack(QCustomPlot& plot)
     {
         QCustomPlot::setMaxPipelineThreads(1);
-        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy,
+        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy,
                                          [gate = mGate] { gate->acquire(); });
     }
     ~JobsHeldBack()

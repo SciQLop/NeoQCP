@@ -265,7 +265,7 @@ These patterns need a change:
 
 | Before | What to write |
 |---|---|
-| `QCPMultiGraph` (a 3.0 preview class) | `QCPGraph`. The helper classes follow: `QCPGraphOps`, `QCPGraphPipeline`, `QCPGraphComponent`. |
+| `QCPMultiGraph` (a 3.0 preview class) | `QCPGraph`. The helper classes follow: `QCPGraphOps`, `QCPGraphPipeline`, `QCPLineComponent`. |
 | `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoADataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
@@ -464,6 +464,31 @@ Plot-wide settings:
 | The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
+
+## Renamed types and enum classes
+
+The enums NeoQCP added are `enum class`, so their values carry the enum name and no prefix:
+
+| Old | New |
+|---|---|
+| `QCPGraphComponent` | `QCPLineComponent` |
+| `TestMultiGraph`, `TestMultiDataSource` (test suites) | `TestGraph`, `TestMultiColumnSource` |
+| `QCPIntervals::hpNone`, `hpEmpty`, `hpBody`, `hpLeftEdge`, `hpRightEdge` | `QCPIntervals::HitPart::None`, `Empty`, `Body`, `LeftEdge`, `RightEdge` |
+| `QCPIntervals::emMove`, `emResize`, `emChangeLane`, `emCreate`, `emDelete` | `QCPIntervals::EditMode::Move`, `Resize`, `ChangeLane`, `Create`, `Delete` (same flag values) |
+| `QCPIntervals::snNone`, `snEdges`, `snStep`, `snTimes` | `QCPIntervals::SnapMode::None`, `Edges`, `Step`, `Times` |
+| `QCPIntervals::stBars`, `stWave` | `QCPIntervals::Style::Bars`, `Wave` |
+| `QCPIntervals::skNone`, `skTime`, `skCategory` | `QCPIntervals::StackMode::None`, `Time`, `Category` |
+| `QCPHistogram::sBars`, `sStep` | `QCPHistogram::Style::Bars`, `Step` |
+| `QCPLaneLayout::plStrip`, `plLanes` | `QCPLaneLayout::Placement::Strip`, `Lanes` |
+| `QCPWaterfallGraph::omUniform`, `omCustom` | `QCPWaterfallGraph::OffsetMode::Uniform`, `Custom` |
+| `QCPItemSpan::hpNone`, `hpFill`, `hpLowerEdge`, `hpUpperEdge` | `QCPItemSpan::HitPart::None`, `Fill`, `LowerEdge`, `UpperEdge` |
+| `QCPItemRSpan::hpNone`, `hpFill`, `hpLeft`, `hpRight`, `hpTop`, `hpBottom` | `QCPItemRSpan::HitPart::None`, `Fill`, `Left`, `Right`, `Top`, `Bottom` |
+| `QCPOverlay::Info`, `Warning`, `Error` | `QCPOverlay::Level::Info`, `Warning`, `Error` |
+| `QCPOverlay::Compact`, `FitContent`, `FullWidget` | `QCPOverlay::SizeMode::Compact`, `FitContent`, `FullWidget` |
+| `QCPOverlay::Top`, `Bottom`, `Left`, `Right` | `QCPOverlay::Position::Top`, `Bottom`, `Left`, `Right` |
+| `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
+| `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
+
 
 ## Base classes drop "Abstract"
 

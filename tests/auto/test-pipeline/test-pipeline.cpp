@@ -221,7 +221,7 @@ void TestPipeline::schedulerSubmitHeavy()
     std::atomic<int> counter{0};
     QEventLoop loop;
 
-    scheduler.submit(QCPPipelineScheduler::Heavy, [&counter]{ ++counter; });
+    scheduler.submit(QCPPipelineScheduler::Priority::Heavy, [&counter]{ ++counter; });
 
     QTimer::singleShot(100, &loop, &QEventLoop::quit);
     loop.exec();
@@ -235,7 +235,7 @@ void TestPipeline::schedulerSubmitFast()
     std::atomic<int> counter{0};
     QEventLoop loop;
 
-    scheduler.submit(QCPPipelineScheduler::Fast, [&counter]{ ++counter; });
+    scheduler.submit(QCPPipelineScheduler::Priority::Fast, [&counter]{ ++counter; });
 
     QTimer::singleShot(100, &loop, &QEventLoop::quit);
     loop.exec();
@@ -254,17 +254,17 @@ void TestPipeline::schedulerFastPriority()
     QEventLoop loop;
 
     std::atomic<bool> blockerStarted{false};
-    scheduler.submit(QCPPipelineScheduler::Heavy, [&gate, &blockerStarted]{
+    scheduler.submit(QCPPipelineScheduler::Priority::Heavy, [&gate, &blockerStarted]{
         blockerStarted.store(true);
         while (!gate.load()) QThread::msleep(5);
     });
     while (!blockerStarted.load()) QThread::msleep(1);
 
-    scheduler.submit(QCPPipelineScheduler::Heavy, [&order, &orderMutex]{
+    scheduler.submit(QCPPipelineScheduler::Priority::Heavy, [&order, &orderMutex]{
         QMutexLocker lock(&orderMutex);
         order.push_back(1); // heavy
     });
-    scheduler.submit(QCPPipelineScheduler::Fast, [&order, &orderMutex]{
+    scheduler.submit(QCPPipelineScheduler::Priority::Fast, [&order, &orderMutex]{
         QMutexLocker lock(&orderMutex);
         order.push_back(2); // fast
     });
@@ -285,7 +285,7 @@ void TestPipeline::schedulerOnSharedPoolWaitsForItsOwnJob()
     QThreadPool pool;
     std::atomic<bool> started{false}, finished{false};
     auto* scheduler = new QCPPipelineScheduler(&pool);
-    scheduler->submit(QCPPipelineScheduler::Heavy, [&]{
+    scheduler->submit(QCPPipelineScheduler::Priority::Heavy, [&]{
         started.store(true);
         QThread::msleep(100);
         finished.store(true);
@@ -301,14 +301,14 @@ void TestPipeline::schedulerOnSharedPoolDoesNotWaitForOthers()
     QThreadPool pool;
     std::atomic<bool> gate{false}, started{false};
     QCPPipelineScheduler busy(&pool);
-    busy.submit(QCPPipelineScheduler::Heavy, [&]{
+    busy.submit(QCPPipelineScheduler::Priority::Heavy, [&]{
         started.store(true);
         while (!gate.load()) QThread::msleep(5);
     });
     while (!started.load()) QThread::msleep(1);
     auto destroyed = std::async(std::launch::async, [&]{
         QCPPipelineScheduler idle(&pool);
-        idle.submit(QCPPipelineScheduler::Fast, []{});
+        idle.submit(QCPPipelineScheduler::Priority::Fast, []{});
     });
     const bool returned = destroyed.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
     gate.store(true);
@@ -335,8 +335,8 @@ void TestPipeline::everyPlotSharesOnePool()
         finished.fetch_add(1);
     };
 
-    plotA.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] { job(observedA); });
-    plotB.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] { job(observedB); });
+    plotA.pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [&] { job(observedA); });
+    plotB.pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [&] { job(observedB); });
 
     QTRY_COMPARE_WITH_TIMEOUT(observedA.load(), 2, 2000);
     QTRY_COMPARE_WITH_TIMEOUT(observedB.load(), 2, 2000);
@@ -379,7 +379,7 @@ void TestPipeline::removingAPlotWaitsOnlyForItsJobs()
     auto plotA = std::make_unique<QCustomPlot>();
     auto plotB = std::make_unique<QCustomPlot>();
     std::atomic<bool> gate{false}, started{false}, finished{false};
-    plotA->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] {
+    plotA->pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [&] {
         started.store(true);
         while (!gate.load()) QThread::msleep(5);
         finished.store(true);
@@ -1453,7 +1453,7 @@ std::shared_ptr<QCPDataSource> onePoint()
 void dieWithAQueuedJob(auto& owner, QThreadPool& pool, GenericPipeline& pipeline)
 {
     QSemaphore gate;
-    owner->submit(QCPPipelineScheduler::Heavy, [&gate] { gate.acquire(); });
+    owner->submit(QCPPipelineScheduler::Priority::Heavy, [&gate] { gate.acquire(); });
     pipeline.setScheduler(&*owner);
     pipeline.setTransform(TransformKind::ViewportIndependent,
         [](const QCPDataSource&, const ViewportParams&, std::any&) { return onePoint(); });
@@ -1490,7 +1490,7 @@ void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob()
     auto oldPlot = std::make_unique<QCustomPlot>();
     QSemaphore gate;
     std::atomic<bool> blocking { false };
-    oldPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] {
+    oldPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [&] {
         blocking.store(true);
         gate.acquire();
     });
@@ -1939,7 +1939,7 @@ public:
     explicit JobsHeldBack(QCustomPlot& plot)
     {
         QCustomPlot::setMaxPipelineThreads(1);
-        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate = mGate] { gate->acquire(); });
+        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [gate = mGate] { gate->acquire(); });
     }
     ~JobsHeldBack()
     {
@@ -2421,7 +2421,7 @@ void TestPipeline::aWaterfallsJobReadsTheRowsItWasMadeFor()
     QCustomPlot::setMaxPipelineThreads(1);
     const auto gate = std::make_shared<QSemaphore>();
     const auto open = qScopeGuard([gate] { gate->release(2); });
-    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate] { gate->acquire(); });
+    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Priority::Heavy, [gate] { gate->acquire(); });
 
     constexpr int rows = 300'000;
     std::vector<double> keys(rows);
@@ -2633,12 +2633,12 @@ void TestPipeline::schedulerDtorDropsQueuedJobs()
     pool.setMaxThreadCount(1);
     {
         QCPPipelineScheduler scheduler(&pool);
-        scheduler.submit(QCPPipelineScheduler::Heavy, [&] {
+        scheduler.submit(QCPPipelineScheduler::Priority::Heavy, [&] {
             started.store(true);
             while (!gate.load()) QThread::msleep(2);
         });
         while (!started.load()) QThread::msleep(2);
-        scheduler.submit(QCPPipelineScheduler::Heavy, [&] { queuedRan.store(true); });
+        scheduler.submit(QCPPipelineScheduler::Priority::Heavy, [&] { queuedRan.store(true); });
         releaser = std::thread([&] {
             QThread::msleep(100);
             gate.store(true);
@@ -2659,7 +2659,7 @@ void TestPipeline::colormapQueuedJobAfterDeleteDoesNotTouchFreedMemory()
     std::atomic<bool> gate{false};
     std::atomic<int> started{0};
     for (int i = 0; i < threads; ++i)
-        scheduler->submit(QCPPipelineScheduler::Heavy, [&] {
+        scheduler->submit(QCPPipelineScheduler::Priority::Heavy, [&] {
             started.fetch_add(1);
             while (!gate.load()) QThread::msleep(2);
         });

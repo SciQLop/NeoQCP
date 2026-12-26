@@ -17,11 +17,11 @@ class QCP_LIB_DECL QCPOverlay : public QCPLayerable
     /// \endcond
 
 public:
-    enum Level { Info, Warning, Error };
+    enum class Level { Info, Warning, Error };
     Q_ENUM(Level)
-    enum SizeMode { Compact, FitContent, FullWidget };
+    enum class SizeMode { Compact, FitContent, FullWidget };
     Q_ENUM(SizeMode)
-    enum Position { Top, Bottom, Left, Right };
+    enum class Position { Top, Bottom, Left, Right };
     Q_ENUM(Position)
 
     explicit QCPOverlay(QCustomPlot* parentPlot);
@@ -39,8 +39,8 @@ public:
     [[nodiscard]] QRect overlayRect() const;
 
     // actions:
-    void showMessage(const QString& text, Level level = Info,
-                     SizeMode sizeMode = Compact, Position position = Top);
+    void showMessage(const QString& text, Level level = Level::Info,
+                     SizeMode sizeMode = SizeMode::Compact, Position position = Position::Top);
     void clearMessage();
 
     // setters:
@@ -65,9 +65,9 @@ protected:
 
 private:
     QString mText;
-    Level mLevel = Info;
-    SizeMode mSizeMode = Compact;
-    Position mPosition = Top;
+    Level mLevel = Level::Info;
+    SizeMode mSizeMode = SizeMode::Compact;
+    Position mPosition = Position::Top;
     bool mCollapsible = false;
     bool mCollapsed = false;
     qreal mOpacity = 1.0;

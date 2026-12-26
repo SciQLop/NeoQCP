@@ -833,7 +833,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           [](QCPPlottable* p) { static_cast<QCPHistogram*>(p)->setBins(12); } },
         { "histogram.setStyle", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPHistogram>().get(); }, [](QCPPlottable* p)
-          { static_cast<QCPHistogram*>(p)->setStyle(QCPHistogram::sStep); } },
+          { static_cast<QCPHistogram*>(p)->setStyle(QCPHistogram::Style::Step); } },
         { "histogram2d.setContourPen", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPHistogram2D>().get(); }, [](QCPPlottable* p)
           { static_cast<QCPHistogram2D*>(p)->setContourPen(QPen(Qt::magenta, 2)); } },
@@ -845,7 +845,7 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           { static_cast<QCPGraph*>(p)->setAdaptiveSampling(false); } },
         { "waterfall.setOffsetMode", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPWaterfallGraph>().get(); }, [](QCPPlottable* p)
-          { static_cast<QCPWaterfallGraph*>(p)->setOffsetMode(QCPWaterfallGraph::omCustom); } },
+          { static_cast<QCPWaterfallGraph*>(p)->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom); } },
         { "waterfall.setGain", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPWaterfallGraph>().get(); },
           [](QCPPlottable* p) { static_cast<QCPWaterfallGraph*>(p)->setGain(2.0); } },

@@ -1,4 +1,5 @@
 #include "test-span.h"
+#include <utility>
 
 #include <functional>
 
@@ -178,7 +179,7 @@ void TestSpan::selectTestEdges()
     const double dist = span->selectTest(pointOf(vertical, lowerPx, acrossMiddle(mPlot, vertical)),
                                          false, &details);
     QVERIFY(dist >= 0);
-    QCOMPARE(details.toInt(), static_cast<int>(QCPItemSpan::hpLowerEdge));
+    QCOMPARE(details.toInt(), std::to_underlying(QCPItemSpan::HitPart::LowerEdge));
 }
 
 void TestSpan::selectTestFill_data()
@@ -198,7 +199,7 @@ void TestSpan::selectTestFill()
     const double dist = span->selectTest(pointOf(vertical, midPx, acrossMiddle(mPlot, vertical)),
                                          false, &details);
     QVERIFY(dist >= 0);
-    QCOMPARE(details.toInt(), static_cast<int>(QCPItemSpan::hpFill));
+    QCOMPARE(details.toInt(), std::to_underlying(QCPItemSpan::HitPart::Fill));
 }
 
 void TestSpan::selectTestMiss_data()

@@ -69,7 +69,7 @@ public:
     template <typename T>
     using OpsFor = QCPWaterfallGraphOps<T>;
 
-    enum OffsetMode { omUniform, omCustom };
+    enum class OffsetMode { Uniform, Custom };
     Q_ENUM(OffsetMode)
 
     QCPWaterfallGraph();
@@ -131,7 +131,7 @@ protected:
                            const QCPRange& inKeyRange = QCPRange()) const override;
 
 private:
-    OffsetMode mOffsetMode = omUniform;
+    OffsetMode mOffsetMode = OffsetMode::Uniform;
     double mUniformSpacing = 1.0;
     QVector<double> mUserOffsets;
     bool mNormalize = true;

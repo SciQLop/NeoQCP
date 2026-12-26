@@ -190,8 +190,8 @@ The bins lie along the key axis, and the bar heights along the value axis.
 
 `setStyle()` picks the look:
 
-- `sBars`, the default: filled bars with a darker outline. Columns are drawn over each other, so give them see-through colours when there are several.
-- `sStep`: only the outline of the bars. With several columns, a light fill tells them apart.
+- `Style::Bars`, the default: filled bars with a darker outline. Columns are drawn over each other, so give them see-through colours when there are several.
+- `Style::Step`: only the outline of the bars. With several columns, a light fill tells them apart.
 
 `setColumnColors()` gives one colour per column. Columns beyond the list take the default plottable colours.
 
@@ -252,7 +252,7 @@ The shift and the scaling are applied when the traces are drawn. Your data is no
 
 Trace `k` is drawn at `offset(k) + value × norm(k) × gain`.
 
-- **Offset.** With `omUniform`, the default, trace `k` sits at `k × uniformSpacing`. `setUniformSpacing()` sets the step, 1 by default. With `setOffsetMode(omCustom)` and `setOffsets()`, you give one offset per trace. A trace with no entry falls back to the uniform step.
+- **Offset.** With `OffsetMode::Uniform`, the default, trace `k` sits at `k × uniformSpacing`. `setUniformSpacing()` sets the step, 1 by default. With `setOffsetMode(OffsetMode::Custom)` and `setOffsets()`, you give one offset per trace. A trace with no entry falls back to the uniform step.
 - **Normalisation.** By default every trace is divided by its largest absolute value, so it spans -1 to 1. `setNormalize(false)` keeps the raw values.
 - **Gain.** `setGain()` multiplies every trace after normalisation, 1 by default.
 
@@ -290,8 +290,8 @@ The layout is a `QObject`: give it a parent, here the plot, so it lives as long 
 
 `setPlacement()` says how lanes use the axis rect:
 
-- `plStrip`, the default: each lane is `laneHeight()` pixels tall, 14 by default, stacked from the top. The lane names are drawn at the left, over the bars.
-- `plLanes`: the lanes share the full height of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
+- `Placement::Strip`, the default: each lane is `laneHeight()` pixels tall, 14 by default, stacked from the top. The lane names are drawn at the left, over the bars.
+- `Placement::Lanes`: the lanes share the full height of the axis rect. The names are not drawn: label the value axis yourself, for example with a text ticker at `laneCentreRow(lane)`.
 
 Lanes are placed in pixels. The value axis does not move them, so you can hide it.
 
@@ -312,10 +312,10 @@ Create the lanes before you call `setData()`: an interval on a lane the layout d
 
 - `setCategoryColors()` gives one colour per category. Categories beyond the list get an automatic colour.
 - `setCategoryNames()` names the categories. The legend shows one entry per category in use.
-- `setStackMode(skTime)` moves overlapping intervals of a lane to extra rows, so none is hidden. The lane grows to fit.
-- `setStackMode(skCategory)` gives each category its own row in every lane. `setCategoryOrder()` sets the row order.
-- `setStackMode(skNone)`, the default, draws overlapping intervals over each other.
-- `setStyle(stWave)` gives a logic-analyser look: angled ends, an idle line through each lane, and every other lane shaded.
+- `setStackMode(StackMode::Time)` moves overlapping intervals of a lane to extra rows, so none is hidden. The lane grows to fit.
+- `setStackMode(StackMode::Category)` gives each category its own row in every lane. `setCategoryOrder()` sets the row order.
+- `setStackMode(StackMode::None)`, the default, draws overlapping intervals over each other.
+- `setStyle(Style::Wave)` gives a logic-analyser look: angled ends, an idle line through each lane, and every other lane shaded.
 
 ### Selection and editing
 

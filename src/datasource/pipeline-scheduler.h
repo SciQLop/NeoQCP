@@ -16,7 +16,7 @@ class QCPPipelineScheduler : public QObject, public QCPTeardown
     Q_DISABLE_COPY_MOVE(QCPPipelineScheduler)
 
 public:
-    enum Priority { Fast, Heavy };
+    enum class Priority { Fast, Heavy };
     Q_ENUM(Priority)
 
     explicit QCPPipelineScheduler(QObject* parent = nullptr);

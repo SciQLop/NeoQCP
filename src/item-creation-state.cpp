@@ -50,7 +50,7 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
     if (event->button() != Qt::LeftButton)
         return false;
 
-    if (mState == Idle)
+    if (mState == State::Idle)
     {
         const auto& creator = mPlot->itemCreator();
         if (!creator)
@@ -95,12 +95,12 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
         if (!mCurrentItem)
             return true; // the positioner took the item out: nothing is left to draw
 
-        mState = Drawing;
+        mState = State::Drawing;
         mPlot->setCursor(Qt::CrossCursor);
         mPlot->replot(QCustomPlot::rpQueuedReplot);
         return true;
     }
-    else if (mState == Drawing)
+    else if (mState == State::Drawing)
     {
         updateItemPosition(event->pos());
         commitItem();
@@ -112,7 +112,7 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
 
 bool QCPItemCreationState::handleMouseMove(QMouseEvent* event)
 {
-    if (mState != Drawing || !mCurrentItem)
+    if (mState != State::Drawing || !mCurrentItem)
         return false;
 
     const QPointer<QCPItemCreationState> self(this);
@@ -121,7 +121,7 @@ bool QCPItemCreationState::handleMouseMove(QMouseEvent* event)
         return true; // the positioner deleted the plot, and this state with it
     if (!mCurrentItem)
     {
-        mState = Idle;
+        mState = State::Idle;
         mKeyAxis = nullptr;
         mValueAxis = nullptr;
         return true;
@@ -132,7 +132,7 @@ bool QCPItemCreationState::handleMouseMove(QMouseEvent* event)
 
 bool QCPItemCreationState::handleKeyPress(QKeyEvent* event)
 {
-    if (mState != Drawing)
+    if (mState != State::Drawing)
         return false;
 
     if (event->key() == Qt::Key_Escape) {
@@ -144,7 +144,7 @@ bool QCPItemCreationState::handleKeyPress(QKeyEvent* event)
 
 void QCPItemCreationState::cancel()
 {
-    if (mState == Drawing)
+    if (mState == State::Drawing)
         cancelItem();
 }
 
@@ -180,7 +180,7 @@ void QCPItemCreationState::commitItem()
     mCurrentItem = nullptr;
     mKeyAxis = nullptr;
     mValueAxis = nullptr;
-    mState = Idle;
+    mState = State::Idle;
     if (!mPlot->creationModeEnabled())
         mPlot->setCursor(Qt::ArrowCursor);
     mPlot->replot(QCustomPlot::rpQueuedReplot);
@@ -201,7 +201,7 @@ void QCPItemCreationState::cancelItem()
     }
     mKeyAxis = nullptr;
     mValueAxis = nullptr;
-    mState = Idle;
+    mState = State::Idle;
     if (!mPlot->creationModeEnabled())
         mPlot->setCursor(Qt::ArrowCursor);
     mPlot->replot(QCustomPlot::rpQueuedReplot);

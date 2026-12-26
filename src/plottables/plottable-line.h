@@ -8,7 +8,7 @@
 #include <vector>
 
 class QCPDataSource;
-struct QCPGraphComponent;
+struct QCPLineComponent;
 
 //! Shared base of the line plottables.
 //!
@@ -35,13 +35,13 @@ public:
 
     explicit QCPLine(QCP::Capabilities required = QCP::capRectangular | QCP::capStraightKey
                                                    | QCP::capColourScale);
-    // Out of line: QCPGraphComponent is complete only after this class (it holds a LineStyle).
+    // Out of line: QCPLineComponent is complete only after this class (it holds a LineStyle).
     ~QCPLine() override;
 
     // Components
     [[nodiscard]] int componentCount() const;
     //! Reads one component. Change it through the setComponent<Field>() setters: they redraw.
-    [[nodiscard]] const QCPGraphComponent& component(int index) const;
+    [[nodiscard]] const QCPLineComponent& component(int index) const;
     //! Shows or hides one component and repaints the layer. Setting `component(i).visible`
     //! directly is not observed: a layer that translates after a pan would keep the old
     //! GPU entries.
@@ -149,7 +149,7 @@ protected:
     [[nodiscard]] static QCPScatterStyle markerStyle(QCPScatterStyle style, const QPen& pen);
     void scatterStyleMoved(const QCPScatterStyle& before);
 
-    QVector<QCPGraphComponent> mComponents;
+    QVector<QCPLineComponent> mComponents;
     LineStyle mLineStyle = lsLine;
     int mScatterSkip = 0;
     // Set by setPen/setBrush/setScatterStyle: what a component created later must take. Unset
@@ -162,14 +162,14 @@ protected:
     // QCPGraph::commitPendingData().
     std::shared_ptr<const std::vector<double>> mPendingColorValues;
 
-    friend class TestMultiGraph;
+    friend class TestGraph;
     friend class TestPipeline;
     friend class TestDataSwap;
     friend class TestColorByScalar;
 };
 
 //! One line of a graph (or the curve's single line): its pens, marker style and line style.
-struct QCPGraphComponent {
+struct QCPLineComponent {
     QString name;
     QPen pen;
     QPen selectedPen;
@@ -188,7 +188,7 @@ struct QCPGraphComponent {
 };
 
 inline int QCPLine::componentCount() const { return mComponents.size(); }
-inline const QCPGraphComponent& QCPLine::component(int index) const
+inline const QCPLineComponent& QCPLine::component(int index) const
 {
     return mComponents[index];
 }

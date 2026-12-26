@@ -252,7 +252,7 @@ public:
     //! brush, or else the selected pen's colour at the fill's alpha.
     [[nodiscard]] QBrush fillRunBrush(const Fill& fill, bool selected) const;
     //! The step shape of \a owner's line, which shapes both edges of a fill that line owns.
-    [[nodiscard]] static qcp::fill::Step ownerStep(const QCPGraphComponent& owner);
+    [[nodiscard]] static qcp::fill::Step ownerStep(const QCPLineComponent& owner);
 
     struct ErrorBars {
         int value = -1, lower = -1, upper = -1;
@@ -391,7 +391,7 @@ protected:
     friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
     friend bool qcp::detail::waitForOwnRows(QCPGraph& graph, qsizetype rows);
     friend bool qcp::detail::ownRowsNow(QCPGraph& graph, qsizetype rows);
-    friend class TestMultiGraph;
+    friend class TestGraph;
     friend class TestPipeline;
     friend class TestDataSwap;
     friend class TestColorByScalar;
@@ -530,11 +530,11 @@ protected:
     void markPendingReady();
     void onL1Ready(uint64_t generation);
     void syncComponentCount(const QCPDataSource* source);
-    [[nodiscard]] QCPGraphComponent firstComponentStyle() const;
+    [[nodiscard]] QCPLineComponent firstComponentStyle() const;
     [[nodiscard]] std::optional<QBrush> emptyGraphFillBrush() const;
-    void drawLegendGlyph(QCPPainter* painter, const QCPGraphComponent& comp,
+    void drawLegendGlyph(QCPPainter* painter, const QCPLineComponent& comp,
                          const std::optional<QBrush>& fill, const QLineF& line) const;
-    void recordLegendSegment(QCPDrawContext& icon, const QCPGraphComponent& comp,
+    void recordLegendSegment(QCPDrawContext& icon, const QCPLineComponent& comp,
                              const std::optional<QBrush>& fill, double x0) const;
     void dropDecorationsBeyond(int columnCount);
     void hideErrorBound(int column);
@@ -583,14 +583,14 @@ protected:
                     double impulseBaseline) const;
     //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
     //! empty) in the selected style.
-    void recordMarkers(QCPDrawContext& context, const QCPGraphComponent& comp,
+    void recordMarkers(QCPDrawContext& context, const QCPLineComponent& comp,
                        const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
                        bool indexed, const std::vector<char>& selected, bool allSelected) const;
     //! Whether the user styled or replaced the selection decorator: then it draws the selection,
     //! not the components' selected pens.
     [[nodiscard]] bool decoratorIsTheUsers() const;
-    [[nodiscard]] QPen selectedLinePen(const QCPGraphComponent& comp) const;
-    [[nodiscard]] QCPScatterStyle selectedMarkerStyle(const QCPGraphComponent& comp) const;
+    [[nodiscard]] QPen selectedLinePen(const QCPLineComponent& comp) const;
+    [[nodiscard]] QCPScatterStyle selectedMarkerStyle(const QCPLineComponent& comp) const;
     //! A decorator subclass's own decoration (the bracket), after the lines.
     void recordSelectionDecoration(QCPDrawContext& context) const;
     void recordFills(QCPDrawContext& context, const QCPDataSource& ds, qsizetype begin,

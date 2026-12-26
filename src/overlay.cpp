@@ -109,9 +109,9 @@ void QCPOverlay::redraw()
 QColor QCPOverlay::levelColor() const
 {
     switch (mLevel) {
-        case Info:    return QColor(46, 139, 87);
-        case Warning: return QColor(204, 153, 0);
-        case Error:   return QColor(178, 34, 34);
+        case Level::Info:    return QColor(46, 139, 87);
+        case Level::Warning: return QColor(204, 153, 0);
+        case Level::Error:   return QColor(178, 34, 34);
         default:      return QColor(46, 139, 87);
     }
 }
@@ -129,13 +129,13 @@ QRect QCPOverlay::computeRect() const
     const QRect viewport = mParentPlot->rect();
     const QFontMetrics fm = QCP::paintedMetrics(mFont);
     constexpr int pad = 4;
-    const bool horizontal = (mPosition == Top || mPosition == Bottom);
+    const bool horizontal = (mPosition == Position::Top || mPosition == Position::Bottom);
 
-    if (mSizeMode == FullWidget && !mCollapsed)
+    if (mSizeMode == SizeMode::FullWidget && !mCollapsed)
         return viewport;
 
     int contentSize = 0;
-    if (mSizeMode == Compact || mCollapsed) {
+    if (mSizeMode == SizeMode::Compact || mCollapsed) {
         contentSize = fm.height() + 2 * pad;
     } else { // FitContent
         constexpr int handleSize = 20;
@@ -159,16 +159,16 @@ QRect QCPOverlay::computeRect() const
     }
 
     switch (mPosition) {
-        case Top:
+        case Position::Top:
             return QRect(viewport.left(), viewport.top(),
                          viewport.width(), contentSize);
-        case Bottom:
+        case Position::Bottom:
             return QRect(viewport.left(), viewport.bottom() - contentSize + 1,
                          viewport.width(), contentSize);
-        case Left:
+        case Position::Left:
             return QRect(viewport.left(), viewport.top(),
                          contentSize, viewport.height());
-        case Right:
+        case Position::Right:
             return QRect(viewport.right() - contentSize + 1, viewport.top(),
                          contentSize, viewport.height());
     }
@@ -185,16 +185,16 @@ QRect QCPOverlay::collapseHandleRect() const
 
     constexpr int handleSize = 20;
     switch (mPosition) {
-        case Top:
+        case Position::Top:
             return QRect(rect.right() - handleSize + 1, rect.top(),
                          handleSize, handleSize);
-        case Bottom:
+        case Position::Bottom:
             return QRect(rect.right() - handleSize + 1, rect.bottom() - handleSize + 1,
                          handleSize, handleSize);
-        case Left:
+        case Position::Left:
             return QRect(rect.left(), rect.top(),
                          handleSize, handleSize);
-        case Right:
+        case Position::Right:
             return QRect(rect.right() - handleSize + 1, rect.top(),
                          handleSize, handleSize);
     }
@@ -232,14 +232,14 @@ void QCPOverlay::draw(QCPPainter* painter)
     painter->setPen(Qt::white);
     painter->setFont(mFont);
 
-    const bool horizontal = (mPosition == Top || mPosition == Bottom);
-    const bool rotateText = !horizontal && (mSizeMode == Compact || mCollapsed);
+    const bool horizontal = (mPosition == Position::Top || mPosition == Position::Bottom);
+    const bool rotateText = !horizontal && (mSizeMode == SizeMode::Compact || mCollapsed);
     const QString displayText = mCollapsed ? mText.section('\n', 0, 0) : mText;
 
     if (rotateText) {
         painter->save();
         painter->translate(rect.center());
-        if (mPosition == Left)
+        if (mPosition == Position::Left)
             painter->rotate(-90); // bottom-to-top
         else
             painter->rotate(90);  // top-to-bottom
@@ -250,7 +250,7 @@ void QCPOverlay::draw(QCPPainter* painter)
             constexpr int handleSize = 20;
             // In rotated coords, textRect left = top of overlay (Right)
             // or bottom of overlay (Left). Shrink from the handle side.
-            if (mPosition == Right)
+            if (mPosition == Position::Right)
                 textRect.adjust(handleSize, 0, 0, 0);
             else
                 textRect.adjust(0, 0, -handleSize, 0);
@@ -267,7 +267,7 @@ void QCPOverlay::draw(QCPPainter* painter)
                 textRect.adjust(0, handleSize, 0, 0);
         }
         int flags = Qt::AlignLeft | Qt::AlignVCenter;
-        if (mSizeMode != Compact && !mCollapsed)
+        if (mSizeMode != SizeMode::Compact && !mCollapsed)
             flags = Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap;
         painter->drawText(textRect, flags, displayText);
     }
@@ -280,8 +280,8 @@ void QCPOverlay::draw(QCPPainter* painter)
         QPointF center = handleRect.center();
         qreal sz = 4.0;
         // flip: +1 keeps original direction (Top/Left), -1 mirrors (Bottom/Right)
-        qreal flip = (mPosition == Bottom || mPosition == Right) ? -1.0 : 1.0;
-        if (mPosition == Top || mPosition == Bottom) {
+        qreal flip = (mPosition == Position::Bottom || mPosition == Position::Right) ? -1.0 : 1.0;
+        if (mPosition == Position::Top || mPosition == Position::Bottom) {
             // ▲ when expanded (collapse toward edge), ▼ when collapsed (expand inward)
             qreal d = mCollapsed ? -flip : flip;
             painter->drawLine(QPointF(center.x() - sz, center.y() + d * sz/2),
@@ -311,7 +311,7 @@ double QCPOverlay::selectTest(const QPointF& pos, bool /*onlySelectable*/,
     if (!rect.contains(pos.toPoint()))
         return -1;
 
-    if (mSizeMode == FullWidget)
+    if (mSizeMode == SizeMode::FullWidget)
         return 0;
 
     if (mCollapsible && collapseHandleRect().contains(pos.toPoint()))

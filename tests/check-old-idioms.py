@@ -56,6 +56,19 @@ PATTERNS = (
     # A theme is made for an owner that keeps it: the ownerless spelling (a factory call with no
     # argument, or an explicit nullptr) is the 2.x one, where the theme leaked unless you deleted it.
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
+    # The names 3.0 replaced: the old component name, the test suites that lost "Multi", and the
+    # scoped enumerators whose enums became enum class.
+    r"\bQCPGraphComponent\b",
+    r"\bTestMulti(?:Graph|DataSource)\b",
+    r"\btest-(?:multigraph|multi-datasource)\b",
+    r"\b(?:hpNone|hpEmpty|hpBody|hpLeftEdge|hpRightEdge|hpFill|hpLowerEdge|hpUpperEdge|hpLeft|hpRight|hpTop|hpBottom)\b",
+    r"\b(?:emMove|emResize|emChangeLane|emCreate|emDelete)\b",
+    r"\b(?:snNone|snEdges|snStep|snTimes)\b",
+    r"\b(?:stBars|stWave|skNone|skTime|skCategory)\b",
+    r"\b(?:sBars|sStep|plStrip|plLanes|omUniform|omCustom)\b",
+    r"\bQCPOverlay::(?:Info|Warning|Error|Compact|FitContent|FullWidget|Top|Bottom|Left|Right)\b",
+    r"\bQCPPipelineScheduler::(?:Fast|Heavy)\b",
+    r"\bQCPItemCreationState::(?:Idle|Drawing)\b",
     # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
     # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
     # The argument of the named call, not a later .get() in a chain: at most one paren level.
@@ -145,6 +158,22 @@ SELF_TEST = (
         "customPlot->plotLayout()->addElement(0, 0, std::make_unique<QCPTextElement>(plot));",
         False,
     ),
+    (
+        "customPlot->plotLayout()->addElement(0, 0, std::make_unique<QCPTextElement>(plot));",
+        False,
+    ),
+    ("const QCPLineComponent& component = graph->component(0);", False),
+    ("const QCPGraphComponent& component = graph->component(0);", True),
+    ("int ok = QCPIntervals::HitPart::Body;", False),
+    ("int old = QCPIntervals::hpBody;", True),
+    ("auto mode = QCPIntervals::Style::Wave;", False),
+    ("auto mode = QCPIntervals::stWave;", True),
+    ("layout.setPlacement(QCPLaneLayout::Placement::Lanes);", False),
+    ("layout.setPlacement(QCPLaneLayout::plLanes);", True),
+    ("ov->showMessage(\"x\", QCPOverlay::Level::Info);", False),
+    ("ov->showMessage(\"x\", QCPOverlay::Info);", True),
+    ("scheduler.submit(QCPPipelineScheduler::Priority::Heavy, work);", False),
+    ("scheduler.submit(QCPPipelineScheduler::Heavy, work);", True),
 )
 
 # How many statements the joiner must find in a text: a parenthesis inside a literal or a comment

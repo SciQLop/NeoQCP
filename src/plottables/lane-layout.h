@@ -27,7 +27,7 @@ public:
     template <typename T>
     using OpsFor = QCPObjectOps<T>;
 
-    enum Placement { plStrip, plLanes };
+    enum class Placement { Strip, Lanes };
     Q_ENUM(Placement)
 
     explicit QCPLaneLayout(QObject* parent = nullptr) : QObject(parent) {}
@@ -92,7 +92,7 @@ private:
     QStringList mNames;
     std::vector<int> mOrder; // lane indices, top to bottom
     int mLaneHeight = 14;
-    Placement mPlacement = plStrip;
+    Placement mPlacement = Placement::Strip;
     quint64 mGeneration = 0;
     int mBatchDepth = 0;
     bool mPending = false;

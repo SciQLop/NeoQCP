@@ -18,7 +18,7 @@ void TestWaterfall::cleanup()
 void TestWaterfall::uniformOffset()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omUniform);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Uniform);
     wf->setUniformSpacing(10.0);
 
     std::vector<double> keys = {0.0, 1.0, 2.0};
@@ -35,7 +35,7 @@ void TestWaterfall::uniformOffset()
 void TestWaterfall::customOffset()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({50.0, 100.0, 150.0});
 
     std::vector<double> keys = {0.0, 1.0};
@@ -52,7 +52,7 @@ void TestWaterfall::customOffset()
 void TestWaterfall::customOffsetFallback()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({50.0});
     wf->setUniformSpacing(10.0);
 
@@ -70,7 +70,7 @@ void TestWaterfall::customOffsetFallback()
 void TestWaterfall::normalizationFactors()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omUniform);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Uniform);
     wf->setUniformSpacing(100.0);
     wf->setNormalize(true);
     wf->setGain(10.0);
@@ -91,7 +91,7 @@ void TestWaterfall::normalizationFactors()
 void TestWaterfall::normalizationDisabled()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omUniform);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Uniform);
     wf->setUniformSpacing(100.0);
     wf->setNormalize(false);
     wf->setGain(1.0);
@@ -110,7 +110,7 @@ void TestWaterfall::normalizationDisabled()
 void TestWaterfall::invalidateNormalization()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({0.0});
     wf->setNormalize(true);
     wf->setGain(1.0);
@@ -151,7 +151,7 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
     // stage the fresh adapter as pending when the graph has rendered once and
     // the deferred swap is on (the old path re-staged the displayed adapter).
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({0.0});
     wf->setNormalize(true);
     wf->setGain(1.0);
@@ -186,7 +186,7 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
 void TestWaterfall::adapterValueAt()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({50.0, 100.0});
     wf->setNormalize(false);
     wf->setGain(2.0);
@@ -204,7 +204,7 @@ void TestWaterfall::adapterValueAt()
 void TestWaterfall::singleComponentValueRange()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({0.0});
     wf->setNormalize(false);
     wf->setGain(1.0);
@@ -225,7 +225,7 @@ void TestWaterfall::singleComponentValueRange()
 void TestWaterfall::getValueRangeNormalized()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({10.0, 20.0});
     wf->setNormalize(true);
     wf->setGain(3.0);
@@ -244,7 +244,7 @@ void TestWaterfall::getValueRangeNormalized()
 void TestWaterfall::getValueRangeUnnormalized()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({10.0, 20.0});
     wf->setNormalize(false);
     wf->setGain(2.0);
@@ -263,7 +263,7 @@ void TestWaterfall::getValueRangeUnnormalized()
 void TestWaterfall::getValueRangeSignDomain()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({10.0, 20.0});
     wf->setNormalize(true);
     wf->setGain(3.0);
@@ -289,7 +289,7 @@ void TestWaterfall::getValueRangeSignDomain()
 void TestWaterfall::drawDoesNotCrash()
 {
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({50.0, 100.0, 150.0});
     wf->setNormalize(true);
     wf->setGain(15.0);
@@ -315,7 +315,7 @@ void TestWaterfall::parameterChangesApplyWithoutDraw()
     // shared adapter (stale-draw bug: the line cache redrew old amplitudes
     // while autoscale already used the new ones).
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
-    wf->setOffsetMode(QCPWaterfallGraph::omUniform);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Uniform);
     wf->setUniformSpacing(0.0);
     wf->setNormalize(false);
     wf->setGain(1.0);
@@ -329,7 +329,7 @@ void TestWaterfall::parameterChangesApplyWithoutDraw()
     wf->setGain(3.0);
     QCOMPARE(wf->dataSource()->valueAt(0, 0), 3.0);
 
-    wf->setOffsetMode(QCPWaterfallGraph::omCustom);
+    wf->setOffsetMode(QCPWaterfallGraph::OffsetMode::Custom);
     wf->setOffsets({10.0});
     QCOMPARE(wf->dataSource()->valueAt(0, 0), 13.0);
 }
