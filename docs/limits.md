@@ -99,11 +99,6 @@ See {doc}`interactions`.
   This only happens when a slot deletes the plot while other signals wait.
   `QObject::destroyed` still fires.
 
-## Styling
-
-See {doc}`styling`.
-
-
 ## Polar plots
 
 See {doc}`polar`.
