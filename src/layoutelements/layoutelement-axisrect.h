@@ -43,6 +43,7 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <vector>
 
 namespace qcp
 {
@@ -74,6 +75,8 @@ class QCPHistogram;
 class QCPStatisticalBox;
 class QCPStackedAreas;
 struct QCPStackOptions;
+class QCPEvents;
+struct QCPEventsOptions;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -255,6 +258,19 @@ struct QCPHistOptions
     int bins = 10;
     std::optional<QBrush> brush = std::nullopt;
     std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::events() styles the ticks it makes: each row of times sits on its offset line
+  (0, 1, 2... when empty) and its tick is \a length value units long, plus the name and axes.
+*/
+struct QCPEventsOptions
+{
+    std::vector<double> offsets = { };
+    double length = 0.8;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -485,6 +501,13 @@ public:
     template <QCPNumberRange K, QCPColumns C>
     QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns,
                                                     const QCPStackOptions& options);
+    // Event ticks of one row of times per line: offsets and tick length are options. Defined in
+    // axisrect-shortcuts.h.
+    template <QCPColumns C>
+    QCPEventsOps<QCPEvents, void> events(const C& timesPerRow,
+                                         const QCPEventsOptions& options = { });
+    template <QCPNumbersOnly T>
+    QCPEventsOps<QCPEvents, void> events(const T& times, const QCPEventsOptions& options = { });
     // The curve through \a t, \a keys and \a values, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>

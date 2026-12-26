@@ -26,6 +26,9 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
+Event ticks. QCPEvents draws one tick per event on offset lines, merging events that share a pixel
+column of a line; rect->events() takes one array of times per line, offsets and tick length.
+
 Stacked areas. QCPStackedAreas draws one filled area per value column, either stacked from zero or
 centred on zero, with one legend row and one cycle colour per column; rect->stack() makes one in a call.
 

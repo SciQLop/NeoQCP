@@ -32,6 +32,7 @@
 #include "../plottables/plottable-bars.h"
 #include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-curve.h"
+#include "../plottables/plottable-events.h"
 #include "../plottables/plottable-financial.h"
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
@@ -201,6 +202,50 @@ inline std::vector<double> categoryKeys(QCPAxis* axis, const QStringList& names)
     for (const QString& name : names)
         keys.push_back(double(categories.indexOf(name)));
     return keys;
+}
+
+
+inline qcp::HandleFor<QCPEvents> eventsFromColumns(QCPAxisRect& rect,
+                                                   const std::vector<std::vector<double>>& rows,
+                                                   const QCPEventsOptions& options)
+{
+    QCP_CHECK_OR_RETURN(options.offsets.empty() || options.offsets.size() == rows.size(),
+                        "events need one offset per row", { });
+    std::size_t count = 0;
+    for (const auto& row : rows)
+        count += row.size();
+    std::vector<double> keys;
+    std::vector<double> lines;
+    keys.reserve(count);
+    lines.reserve(count);
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        const double offset = options.offsets.empty() ? double(row) : options.offsets[row];
+        if (!std::isfinite(offset))
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, "offsets must be finite");
+            return { };
+        }
+        for (double time : rows[row])
+        {
+            if (!std::isfinite(time))
+            {
+                qcp::reportMisuse(Q_FUNC_INFO, "event times must be finite");
+                return { };
+            }
+            keys.push_back(time);
+            lines.push_back(offset);
+        }
+    }
+    const qcp::HandleFor<QCPEvents> events = rect.add<QCPEvents>(
+        keyAxisOf(rect, options), valueAxisOf(rect, options));
+    if (!events)
+        return events;
+    events->setLength(options.length);
+    if (!options.name.isEmpty())
+        events->setName(options.name);
+    events->setData(keys, lines);
+    return events;
 }
 
 struct BoxesOfSamples
@@ -938,6 +983,29 @@ qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& colum
     plot->setNames(options.names);
     plot->setBaseline(options.baseline);
     return plot;
+}
+
+/*!
+  Event ticks of one row of times per line, each row on the offset \a options names (0, 1, 2...
+  when no offsets are given), styled by \a options.
+*/
+template <QCPColumns C>
+qcp::HandleFor<QCPEvents> QCPAxisRect::events(const C& timesPerRow, const QCPEventsOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return qcp::detail::eventsFromColumns(*this, qcp::detail::toColumnsOfDoubles(timesPerRow),
+                                          options);
+}
+
+/*!
+  The one-line form of events(): one row of times on the line offset 0 (or options.offsets' first).
+*/
+template <QCPNumbersOnly T>
+qcp::HandleFor<QCPEvents> QCPAxisRect::events(const T& times, const QCPEventsOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    std::vector<std::vector<double>> rows { qcp::toDoubles(times) };
+    return qcp::detail::eventsFromColumns(*this, rows, options);
 }
 
 /*!

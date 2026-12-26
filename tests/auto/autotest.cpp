@@ -90,6 +90,7 @@
 #include "test-shortcuts-mpl/test-shortcuts-mpl.h"
 #include "test-categories/test-categories.h"
 #include "test-stacked-areas/test-stacked-areas.h"
+#include "test-events/test-events.h"
 
 #include "reference-image.h"
 
@@ -271,6 +272,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestShortcutsMpl);
     QCPTEST(TestCategories);
     QCPTEST(TestStackedAreas);
+    QCPTEST(TestEvents);
 
     return failures == 0 ? 0 : 1;
 }

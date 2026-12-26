@@ -1223,6 +1223,7 @@
     <value-type name="QCPFinancialData" default-constructor="QCPFinancialData()"/>
     <value-type name="QCPStatisticalBoxData" default-constructor="QCPStatisticalBoxData()"/>
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
+    <value-type name="QCPEventsData" default-constructor="QCPEventsData()"/>
 
     <!-- The bins a histogram draws (QCPHistogram.histogram()): lists of numbers, copies like the C++ ones. -->
     <value-type name="QCPHistogram1DOps" default-constructor="QCPHistogram1DOps()">
@@ -3196,6 +3197,27 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- Event ticks: one array per line, offsets, tick length and name as keywords. -->
+        <add-function signature="events(PyObject@timesPerRow@, PyObject@offsets@ = nullptr, double@length@ = 0.8, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPEvents*">
+            <inject-code class="target" position="beginning">
+                const auto columns = appendedColumns(%1, "timesPerRow");
+                if (!columns)
+                    return nullptr;
+                QCPEventsOptions options;
+                if (isGiven(%2)) {
+                    const auto offsets = doublesOf(%2, "offsets");
+                    if (!offsets)
+                        return nullptr;
+                    options.offsets = *offsets;
+                }
+                options.length = %3;
+                options.name = %4;
+                options.keyAxis = axisHandle(%5);
+                options.valueAxis = axisHandle(%6);
+                QCPEvents* events = %CPPSELF->events(copiesOf(*columns), options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPEvents_IDX]), events, self);
+            </inject-code>
+        </add-function>
         <!-- Stacked areas: keys, one array per column, names and baseline as keywords. -->
         <add-function signature="stack(PyObject@keys@, PyObject@columns@, PyObject@names@ = nullptr, QCPStackedAreas::Baseline@baseline@ = QCPStackedAreas::Baseline::Zero, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStackedAreas*">
             <inject-code class="target" position="beginning">
@@ -3698,6 +3720,63 @@
             <inject-code class="target" position="beginning">
                 const QCPStatisticalBoxFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxFeed](feed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPEvents" parent-management="yes">
+        <modify-function signature="QCPEvents()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPEventsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPEventsData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPEventsData">
+            <inject-code class="target" position="beginning">
+                const QCPEventsData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPEventsData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPEventsData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPEventsData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPEventsData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPEventsFeed">
+            <inject-code class="target" position="beginning">
+                const QCPEventsFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPEventsFeed](feed);
             </inject-code>
         </add-function>
     </object-type>
@@ -4726,6 +4805,31 @@
         </add-function>
         <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPEventsFeed" default-constructor="QCPEventsFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
         </add-function>
     </value-type>
     <value-type name="QCPCurveFeed" default-constructor="QCPCurveFeed()">

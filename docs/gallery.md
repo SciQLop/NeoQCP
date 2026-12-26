@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Event ticks
+:img-top: images/gallery-events.png
+:link: gallery-events
+:link-type: ref
+:::
+
 :::{grid-item-card} Stacked areas
 :img-top: images/gallery-stacked-areas.png
 :link: gallery-stacked-areas
@@ -334,6 +340,32 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_stacked_areas]
 :end-before: // [/gallery_stacked_areas]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-events)=
+## Event ticks
+
+Trigger times of four detectors, two quiet and two stormy.
+
+- `QCPEvents` draws one tick per event on offset lines, with crowded pixel columns merged ({doc}`plottables`).
+- `rect->events()` takes one array of times per line and the tick length.
+
+![Four lines of event ticks around two bursts](images/gallery-events.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_events
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_events]
+:end-before: // [/gallery_events]
 :language: cpp
 :dedent:
 ```

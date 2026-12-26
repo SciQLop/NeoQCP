@@ -13,6 +13,7 @@
 #define QCPErrorBarsFeed QCPErrorBarsFeedTemplate
 #define QCPHistogramFeed QCPHistogramFeedTemplate
 #define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
+#define QCPEventsFeed QCPEventsFeedTemplate
 #endif
 #include <qcustomplot.h>
 

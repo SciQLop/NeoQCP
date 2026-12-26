@@ -102,6 +102,7 @@ test_srcs = [
     'test-shortcuts-mpl/test-shortcuts-mpl.cpp',
     'test-categories/test-categories.cpp',
     'test-stacked-areas/test-stacked-areas.cpp',
+    'test-events/test-events.cpp',
 ]
 
 test_headers = [
@@ -198,6 +199,7 @@ test_headers = [
     'test-shortcuts-mpl/test-shortcuts-mpl.h',
     'test-categories/test-categories.h',
     'test-stacked-areas/test-stacked-areas.h',
+    'test-events/test-events.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)
 

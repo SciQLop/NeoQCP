@@ -169,6 +169,7 @@ private slots:
     void QCPPolar_Export10k();
     void QCPPlottables_Pan200();
     void QCPPlottables_Zoom200();
+    void QCPEvents_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -3378,6 +3379,24 @@ void Benchmark::QCPPlottables_Zoom200()
 
 // A scale maps and unmaps per point: 1/log(base) and the symlog slope are cached in the value, so
 // this row measures the two multiplications and the logarithm, not a recomputed constant.
+void Benchmark::QCPEvents_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> keys(std::size_t(n)), lines(std::size_t(n), 0.0);
+    for (int i = 0; i < n; ++i)
+        keys[std::size_t(i)] = 10.0 * i / n;
+    auto* events = mPlot->add<QCPEvents>().get();
+    events->setData(keys, lines);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(-1, 2);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        events->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
 void Benchmark::QCPScale_ToScale1M()
 {
     const QCPScale log = QCPScale::log();

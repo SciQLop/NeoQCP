@@ -278,3 +278,19 @@ DOC_SNIPPET(plottables_stacked_areas, 600, 360)
     customPlot->legend->setVisible(true);
     // [/plottables_stacked_areas]
 }
+
+DOC_SNIPPET(plottables_events, 600, 360)
+{
+    // [plottables_events]
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<double> moment(0.0, 10.0);
+    std::vector<std::vector<double>> bursts(3);
+    for (int line = 0; line < 3; ++line)
+        for (int i = 0; i < 40 + 20 * line; ++i)
+            bursts[std::size_t(line)].push_back(moment(rng));
+    auto ax = customPlot->axisRect();
+    ax->events(bursts, { .offsets = { 0.0, 1.0, 2.0 }, .length = 0.7 });
+    ax->xAxis().setLabel("time [s]");
+    ax->yAxis().setLabel("detector");
+    // [/plottables_events]
+}

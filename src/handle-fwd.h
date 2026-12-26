@@ -28,6 +28,8 @@ class QCPCurveOps;
 template <typename T, typename Self = void>
 class QCPErrorBarsOps;
 template <typename T, typename Self = void>
+class QCPEventsOps;
+template <typename T, typename Self = void>
 class QCPFinancialOps;
 template <typename T, typename Self = void>
 class QCPGraphOps;

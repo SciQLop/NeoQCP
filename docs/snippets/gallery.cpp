@@ -545,7 +545,7 @@ DOC_SNIPPET(gallery_categories, 640, 400)
     auto ax = customPlot->axisRect();
     ax->bar(QStringList { "Mercury", "Venus", "Earth", "Mars" },
             std::vector<double> { 0.39, 0.72, 1.0, 1.52 },
-            { .name = "semi-major axis", .width = 0.7 });
+            { .width = 0.7, .name = "semi-major axis" });
     ax->xAxis().setCategories({ "Mercury", "Venus", "Earth", "Mars" });
     ax->yAxis().setLabel("AU");
     customPlot->legend->setVisible(true);
@@ -565,4 +565,21 @@ DOC_SNIPPET(gallery_stacked_areas, 640, 420)
     ax->yAxis().setLabel("share (%)").setRange(0, 110);
     customPlot->legend->setVisible(true);
     // [/gallery_stacked_areas]
+}
+
+DOC_SNIPPET(gallery_events, 640, 400)
+{
+    // [gallery_events]
+    std::mt19937 rng(5);
+    std::normal_distribution<double> quiet(2.0, 0.3);
+    std::normal_distribution<double> storm(6.0, 0.8);
+    std::vector<std::vector<double>> triggers(4);
+    for (int line = 0; line < 4; ++line)
+        for (int i = 0; i < 60; ++i)
+            triggers[std::size_t(line)].push_back(line < 2 ? quiet(rng) : storm(rng));
+    auto ax = customPlot->axisRect();
+    ax->events(triggers, { .offsets = { 0.0, 1.0, 2.0, 3.0 }, .length = 0.7 });
+    ax->xAxis().setLabel("time [s]").setRange(0, 9);
+    ax->yAxis().setLabel("trigger");
+    // [/gallery_events]
 }

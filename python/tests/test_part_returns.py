@@ -24,8 +24,8 @@ from NeoQCP import NeoQCPBindings as B
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
 VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
-                 *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Financial", "StatisticalBox")),
-                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "GraphPlottable1D", "Histogram",
+                 *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Events", "Financial", "StatisticalBox")),
+                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Events", "GraphPlottable1D", "Histogram",
                                                  "Intervals", "PolarGraph", "StackedAreas", "StatisticalBox")),
                  "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
@@ -225,6 +225,7 @@ COVERED = {
     "hist": (lambda e: e.rect.hist([0.1, 0.5, 0.9], bins=2), B.QCPHistogram),
     "boxplot": (lambda e: e.rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]]), B.QCPStatisticalBox),
     "stack": (lambda e: e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]]), B.QCPStackedAreas),
+    "events": (lambda e: e.rect.events([[0.2, 0.5], [0.3]]), B.QCPEvents),
     "stackedAreas": (lambda e: stacked_row(e).stackedAreas(), B.QCPStackedAreas),
     "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
