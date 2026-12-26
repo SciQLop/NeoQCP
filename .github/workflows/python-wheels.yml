@@ -101,7 +101,6 @@ jobs:
     env:
       CC: gcc-14
       CXX: g++-14
-      TWIN_TARGETS: user-code-shared-x user-code-symlog user-code-fill-between user-code-spectrogram user-code-inset-zoom user-code-annotations user-code-brick-breaker user-code-asteroids user-code-lollipop
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
@@ -137,7 +136,7 @@ jobs:
         run: |
           meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=true \
             -Dcpp_link_args=-Wl,-rpath,$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/gcc_64/lib
-          meson compile -C build $TWIN_TARGETS doc-shots
+          meson compile -C build user-code doc-shots
       - name: Build the Python bindings
         run: |
           meson setup --buildtype debugoptimized build-py -Dwith_python=true -Dwith_tests=false
