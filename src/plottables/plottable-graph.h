@@ -237,7 +237,7 @@ public:
     struct Fill {
         int owner = -1;
         double target = 0; // the constant the fill reaches
-        QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
+        QBrush brush { };  // Qt::NoBrush = owner pen colour at alpha 64
     };
     //! Fills between a column and a constant. An unknown column is reported as misuse.
     void setComponentFill(const Fill& fill);
@@ -257,8 +257,8 @@ public:
 
     struct ErrorBars {
         int value = -1, lower = -1, upper = -1;
-        std::optional<QPen> pen;      // none = the value component's pen
-        QCP::PixelLength capWidthPx = QCP::PixelLength { 6 }; // full cap width
+        std::optional<QPen> pen { };  // none = the value component's pen
+        QCP::PixelLength capWidth = QCP::PixelLength { 6 }; // full cap width
     };
     //! Bars from `lower` to `upper` at each row of `value`; a band when rows are too dense.
     //! One per value column: setting again replaces it. Takes the bounds out of the legend;

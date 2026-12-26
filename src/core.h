@@ -267,8 +267,8 @@ struct QCP_LIB_DECL QCPExportOptions
     int resolution = 96;
     QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch;
     QCP::ExportPen exportPen = QCP::epAllowCosmetic;
-    QString pdfCreator;
-    QString pdfTitle;
+    QString pdfCreator { };
+    QString pdfTitle { };
 };
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget

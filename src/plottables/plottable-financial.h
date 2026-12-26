@@ -57,7 +57,7 @@ public:
         return QCPRange(low, high);
     } // open and close must lie between low and high, so we don't need to check them
 
-    double key, open, high, low, close;
+    double key = 0, open = 0, high = 0, low = 0, close = 0;
 };
 
 Q_DECLARE_TYPEINFO(QCPFinancialData, Q_PRIMITIVE_TYPE);

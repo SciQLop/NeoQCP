@@ -865,7 +865,7 @@ and returns a `QCP::PixelLength`.
 | `QCPBars::setStackingGap(n)` | `QCP::PixelLength` |
 | `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
 | `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
-| `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidthPx = cap_px })` |
+| `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidth = QCP::PixelLength { cap } })` |
 
 ## Angles and widths
 

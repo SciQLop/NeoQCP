@@ -6003,7 +6003,7 @@ void TestGraph::capWidthChangeShowsOnTheNextFrame()
     renderOf(mPlot); // lays the axis rect out: pixel coordinates are meaningless before
     const QPoint capEdge(int(mPlot->xAxis->coordToPixel(2)) + 8, int(mPlot->yAxis->coordToPixel(7)));
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(capEdge)));
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 20 } });
     QVERIFY(redNear(renderOf(mPlot), capEdge));
 }
 
@@ -6012,7 +6012,7 @@ void TestGraph::errorBarsAreDrawnOnTheGpuPath()
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
     auto* sparse = errorBarGraph(mPlot, 5, 1.0);
-    sparse->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } }); // wide caps: a clear target at the top edge
+    sparse->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 20 } }); // wide caps: a clear target at the top edge
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -6174,15 +6174,15 @@ void TestGraph::errorBarsOfDifferentColumnsCoexist()
 void TestGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 20 } });
-    QCOMPARE(mg->componentErrorBars(0)->capWidthPx.px, 20.0);
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 20 } });
+    QCOMPARE(mg->componentErrorBars(0)->capWidth.px, 20.0);
 }
 
 void TestGraph::clearedErrorBoundsComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
     QCOMPARE(mg->legendComponents(), QVector<int>({0}));
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1, 2}));
@@ -6192,7 +6192,7 @@ void TestGraph::aBoundTheUserHidFromTheLegendStaysHidden()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
@@ -6202,15 +6202,15 @@ void TestGraph::replacedErrorBoundsComeBackToTheLegend()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{1, 2}, {0, 1}, {2, 3}, {3, 4}});
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .capWidth = QCP::PixelLength { 6 } });
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
 
 void TestGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{1, 2}, {0, 1}});
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1}));
 }
@@ -6290,7 +6290,7 @@ void TestGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .pen = QPen(Qt::red, 3), .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 3, .pen = QPen(Qt::red, 3), .capWidth = QCP::PixelLength { 6 } });
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 1.5))));
 }
 
@@ -6566,7 +6566,7 @@ void TestGraph::errorBarsOnResampledDataAreABand()
     for (int c = 0; c < 3; ++c)
         mg->setComponentLineStyle(c, QCPGraph::lsNone);
     mg->setComponentPens({ QPen(Qt::red, 2), QPen(Qt::red, 2), QPen(Qt::red, 2) });
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 0.0 } }); // no cap: any spacing would fit as bars
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 0.0 } }); // no cap: any spacing would fit as bars
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -6616,7 +6616,7 @@ static QImage legendIconOfErrorBars(QCustomPlot* plot, const QPen& barPen)
     auto* mg = threeColumnGraph(plot);
     mg->setComponentPens({QPen(Qt::blue), QPen(Qt::blue), QPen(Qt::blue)});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = barPen, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = barPen, .capWidth = QCP::PixelLength { 6 } });
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -7486,7 +7486,7 @@ void TestGraph::errorBarsAreOneCommand()
 void TestGraph::denseErrorBarsAreABand()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
-    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 6 } });
+    mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 6 } });
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     renderOf(mPlot);

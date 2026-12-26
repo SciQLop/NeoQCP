@@ -630,7 +630,7 @@ QImage userSystemMultiGraphScene()
             QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
                                 .secondComponent = 0 }));
-            graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidthPx = QCP::PixelLength { 6.0 } });
+            graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidth = QCP::PixelLength { 6.0 } });
             graph->setColorValues(std::vector<double> { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 });
             graph->setName(QStringLiteral("multi"));
         });

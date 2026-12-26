@@ -2249,7 +2249,7 @@ void TestUserSystem::multiGraphErrorBarCapsFollowTheMapping()
                    std::vector<QVector<double>> { QVector<double> { 4, 4 },
                                                   QVector<double> { 2, 2 },
                                                   QVector<double> { 6, 6 } });
-    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 12.0 } });
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 12.0 } });
     graph->setComponentVisible(1, false); // the bounds are the bars' inputs, not lines of their own
     graph->setComponentVisible(2, false);
     settle(plot);
@@ -2306,7 +2306,7 @@ void TestUserSystem::multiGraphErrorBarCapsPerBarOnANonlinearMapping()
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
     graph->setData(std::vector<double>{2, 6},
                    std::vector<std::vector<double>>{{1, 9}, {0.8, 8.8}, {1.2, 9.2}});
-    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = QCP::PixelLength { 12.0 } });
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = QCP::PixelLength { 12.0 } });
     graph->setComponentVisible(1, false);
     graph->setComponentVisible(2, false);
     settle(plot);
@@ -2572,7 +2572,7 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
                                                   QVector<double> { 1, 0.5, 0 },
                                                   QVector<double> { 3, 2, 4 } });
     graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(40, 110, 200, 70) });
-    graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidthPx = QCP::PixelLength { 6.0 } });
+    graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidth = QCP::PixelLength { 6.0 } });
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 

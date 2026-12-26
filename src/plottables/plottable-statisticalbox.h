@@ -56,7 +56,7 @@ public:
 
     [[nodiscard]] inline QCPRange valueRange() const { return QCPRange(minimum, maximum); }
 
-    double key, minimum, lowerQuartile, median, upperQuartile, maximum;
+    double key = 0, minimum = 0, lowerQuartile = 0, median = 0, upperQuartile = 0, maximum = 0;
 };
 
 Q_DECLARE_TYPEINFO(QCPStatisticalBoxData, Q_PRIMITIVE_TYPE);

@@ -3493,7 +3493,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
         // log axis stop at the axis edge.
-        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx.px)))
+        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidth.px)))
         {
             const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, begin, end));
             if (!upper)
@@ -3510,7 +3510,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
         const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
         context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
                           std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                          /*alongKeys=*/false, spec.capWidthPx.px, /*symbolGap=*/0.0, pen);
+                          /*alongKeys=*/false, spec.capWidth.px, /*symbolGap=*/0.0, pen);
     }
 }
 

@@ -430,7 +430,7 @@ other's keys, so the band is cropped to what both have and stays on the GPU ribb
 
 ### Error bars
 
-`setComponentErrorBars({ .value, .lower, .upper })` draws an error bar at each point of the `value` column. The optional `.pen` and `.capWidthPx` (`QCP::PixelLength`) name the pen and cap width.
+`setComponentErrorBars({ .value, .lower, .upper })` draws an error bar at each point of the `value` column. The optional `.pen` and `.capWidth` (`QCP::PixelLength`) name the pen and cap width.
 The bar goes from the `lower` column to the `upper` column.
 These two columns hold the bounds themselves, not the size of the error.
 

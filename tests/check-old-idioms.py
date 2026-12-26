@@ -239,7 +239,7 @@ SELF_TEST = (
     ("graph.setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));", True),
     ("graph.setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6_px));", False),
     ("graph.setComponentErrorBars(0, 1, 2, 6.0);", True),
-    ("graph.setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidthPx = 6_px });", False),
+    ("graph.setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .capWidth = 6_px });", False),
     ("bracket.setLength(12);", True),
     ("bracket.setLength(12_px);", False),
     ("tracer.setSize(9);", True),

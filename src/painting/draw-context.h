@@ -69,10 +69,10 @@ struct QCP_LIB_DECL QCPTextStyle
 */
 struct QCP_LIB_DECL QCPDrawFrame
 {
-    QCPTransform transform;
-    QCPRatioTransform ratio;
-    QRectF clip;
-    QRectF viewport;
+    QCPTransform transform { };
+    QCPRatioTransform ratio { };
+    QRectF clip { };
+    QRectF viewport { };
 };
 
 /*!
@@ -88,9 +88,9 @@ struct QCP_LIB_DECL QCPDrawFrame
 */
 struct QCP_LIB_DECL QCPKeyWindow
 {
-    QCPRange keys;
+    QCPRange keys { };
     double pixelsPerKey = 0.0;
-    QCPScale scale;
+    QCPScale scale { };
     double pixelsPerScale = 0.0;
 };
 

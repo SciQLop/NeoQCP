@@ -693,7 +693,7 @@ void TestErrorBarGeometry::aGraphCapIsSymmetricInPixelsOnALogKeyAxis()
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setData(QVector<double> { 30 },
                    std::vector<QVector<double>> { { 5 }, { 3 }, { 7 } });
-    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = QPen(QColor(200, 30, 30), 1), .capWidthPx = QCP::PixelLength { 41.0 } });
+    graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = QPen(QColor(200, 30, 30), 1), .capWidth = QCP::PixelLength { 41.0 } });
     plot.replot();
 
     const QImage image = imageOf(plot);

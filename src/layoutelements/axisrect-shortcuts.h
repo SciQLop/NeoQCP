@@ -105,7 +105,7 @@ inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setComponentLineStyle(0, options.line ? QCPGraph::lsLine : QCPGraph::lsNone);
     graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2, .pen = options.pen,
-                                   .capWidthPx = options.capWidth });
+                                   .capWidth = options.capWidth });
     if (!options.name.isEmpty())
         graph->setName(options.name);
 }

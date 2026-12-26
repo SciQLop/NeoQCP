@@ -81,7 +81,7 @@ void TestShortcutsMpl::errorbarRunsBetweenValueAndErrorBounds()
     QVERIFY(bars.has_value());
     QCOMPARE(bars->lower, 1);
     QCOMPARE(bars->upper, 2);
-    QCOMPARE(bars->capWidthPx.px, 4.0);
+    QCOMPARE(bars->capWidth.px, 4.0);
 }
 
 void TestShortcutsMpl::errorbarDrawsTheLineThroughTheValues()

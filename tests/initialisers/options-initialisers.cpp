@@ -19,6 +19,12 @@ int main(int argc, char** argv)
     const QCPColorMapOptions colorMap { .name = "map" };
     const QCPAxisRectGridOptions grid { .shareX = true };
     const QCPTextStyle text { .font = QFont("sans") };
+    const QCPExportOptions saved { .size = QSize(4, 3) };
+    const QCP::NumberFormat number { .format = 'e' };
+    const QCPGraph::ErrorBars bars { .value = 0 };
+    const QCPGraph::Fill toZero { .owner = 0 };
+    const QCPFinancialData candle { .key = 1 };
+    const QCPStatisticalBoxData box { .key = 1 };
 
     // A member left out keeps the default it had before it gained an initialiser.
     const bool defaults = line.name.isEmpty() && line.scatterStyle.shape() == QCPScatterStyle::ssNone
@@ -28,7 +34,9 @@ int main(int argc, char** argv)
         && !colorMap.dataRange.has_value() && !grid.shareY && grid.rowStretch.isEmpty()
         && grid.columnStretch.isEmpty() && !text.color.isValid() && text.font.family() == "sans"
         && text.alignment == (Qt::AlignLeft | Qt::AlignTop) && text.rotation.degrees == 0.0
-        && text.padding.isNull() && !text.mathText;
+        && text.padding.isNull() && !text.mathText && saved.scale == 1.0 && saved.pdfTitle.isEmpty()
+        && number.beautiful && !number.multiplyCross && !bars.pen.has_value() && bars.capWidth.px == 6.0
+        && toZero.target == 0.0 && candle.open == 0.0 && candle.close == 0.0 && box.median == 0.0;
 
     return defaults ? 0 : 1;
 }
