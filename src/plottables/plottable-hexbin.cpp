@@ -52,6 +52,12 @@ struct Accum
     double sum = 0;
     qsizetype finiteValues = 0;
 };
+
+double scaleExtent(const QCPScale& scale, const QCPRange& range)
+{
+    const double span = std::abs(scale.toScale(range.upper) - scale.toScale(range.lower));
+    return std::isfinite(span) && span > 0.0 ? span : 0.0;
+}
 } // namespace
 
 QCPHexbin::QCPHexbin() : QCPColorMapped(true), mPipeline(nullptr, this), mRenderer(this)
@@ -174,38 +180,43 @@ QCPHexbin::Layout QCPHexbin::captureLayout() const
     QCPAxis* value = valueAxisRaw();
     if (!key || !value)
         return layout;
-    layout.frame = QCPTransform(key, value);
-    if (!layout.frame.valid())
+    const QCPAxisRect* rect = key->axisRect().get();
+    if (!rect || rect != value->axisRect().get())
         return layout;
-    const QCPRange keyRange = key->range();
-    const QCPRange valueRange = value->range();
-    if (!(keyRange.size() > 0.0) || !(valueRange.size() > 0.0))
+    const double width = rect->width();
+    const double height = rect->height();
+    if (!(width > 0.0) || !(height > 0.0) || !std::isfinite(width) || !std::isfinite(height))
         return layout;
-    layout.swap = key->orientation() == Qt::Vertical;
-    const auto toGrid = [&layout](const QCP::Pixels& pixel)
-    { return layout.swap ? QPointF(pixel.y, pixel.x) : QPointF(pixel.x, pixel.y); };
-    const double valueMid = valueRange.lower + valueRange.size() * 0.5;
-    const QPointF keyStart
-        = toGrid(layout.frame.map(QCP::Data { keyRange.lower, valueMid }));
-    const QPointF keyEnd = toGrid(layout.frame.map(QCP::Data { keyRange.upper, valueMid }));
-    if (!std::isfinite(keyStart.x()) || !std::isfinite(keyStart.y())
-        || !std::isfinite(keyEnd.x()) || !std::isfinite(keyEnd.y()))
+    layout.keyScale = key->scale();
+    layout.valueScale = value->scale();
+    const double keyLength = key->orientation() == Qt::Vertical ? height : width;
+    const double valueLength = value->orientation() == Qt::Vertical ? height : width;
+    const double keyMargin = qMax(0.0, key->rescaleMargin());
+    const double valueMargin = qMax(0.0, value->rescaleMargin());
+    layout.keyPixels = keyLength / (1.0 + 2.0 * keyMargin);
+    layout.valuePixels = valueLength / (1.0 + 2.0 * valueMargin);
+    if (!(layout.keyPixels > 0.0) || !(layout.valuePixels > 0.0)
+        || !std::isfinite(layout.keyPixels) || !std::isfinite(layout.valuePixels))
         return layout;
-    const double span = std::hypot(keyEnd.x() - keyStart.x(), keyEnd.y() - keyStart.y());
-    if (!(span > 0.0) || !std::isfinite(span))
-        return layout;
-    layout.width = span / double(mColumns);
-    layout.radius = layout.width / std::sqrt(3.0);
-    layout.heightStep = 3.0 * layout.radius;
-    if (!(layout.radius > 0.0) || !std::isfinite(layout.radius))
-        return layout;
-    layout.x0 = keyStart.x();
-    const double keyMid = keyRange.lower + keyRange.size() * 0.5;
-    layout.y0
-        = toGrid(layout.frame.map(QCP::Data { keyMid, valueRange.lower })).y();
-    layout.valid = std::isfinite(layout.x0) && std::isfinite(layout.y0)
-        && std::isfinite(layout.heightStep);
+    layout.keyFallbackSpan = scaleExtent(layout.keyScale, key->range());
+    if (!(layout.keyFallbackSpan > 0.0))
+        layout.keyFallbackSpan = 1.0;
+    layout.valueFallbackSpan = scaleExtent(layout.valueScale, value->range());
+    if (!(layout.valueFallbackSpan > 0.0))
+        layout.valueFallbackSpan = 1.0;
+    layout.columns = mColumns;
+    layout.valid = true;
     return layout;
+}
+
+bool QCPHexbin::latticeIndex(double value, long long& index)
+{
+    // A pixel offset this far out is no lattice site: keep llround inside its domain.
+    constexpr double limit = 9.0e18;
+    if (!std::isfinite(value) || value < -limit || value > limit)
+        return false;
+    index = std::llround(value);
+    return true;
 }
 
 std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& source,
@@ -214,31 +225,155 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
     auto grid = std::make_shared<QCPHexbinGrid>();
     if (!layout.valid || source.empty())
         return grid;
-    const double width = layout.width;
-    const double height = layout.heightStep;
-    const double radius = layout.radius;
-    const double x0 = layout.x0;
-    const double y0 = layout.y0;
-    const bool hasThird = source.columnCount() >= 2;
-    std::unordered_map<HexKey, Accum, HexKeyHash> accum;
+    const bool keyLog = layout.keyScale.isLog();
+    const bool valueLog = layout.valueScale.isLog();
     const qsizetype rows = source.size();
+    struct Bounds
+    {
+        double low = std::numeric_limits<double>::infinity();
+        double high = -std::numeric_limits<double>::infinity();
+        double posLow = std::numeric_limits<double>::infinity();
+        double posHigh = -std::numeric_limits<double>::infinity();
+        double negLow = std::numeric_limits<double>::infinity();
+        double negHigh = -std::numeric_limits<double>::infinity();
+        bool has = false;
+        bool hasPos = false;
+        bool hasNeg = false;
+    };
+    Bounds keyBounds, valueBounds;
+    const auto addBounds = [](Bounds& bounds, double value, const QCPScale& scale, bool log)
+    {
+        if (log)
+        {
+            if (value > 0.0)
+            {
+                const double s = scale.toScale(value);
+                if (!std::isfinite(s))
+                    return;
+                bounds.posLow = std::min(bounds.posLow, s);
+                bounds.posHigh = std::max(bounds.posHigh, s);
+                bounds.hasPos = true;
+            }
+            else if (value < 0.0)
+            {
+                const double s = scale.toScale(value);
+                if (!std::isfinite(s))
+                    return;
+                bounds.negLow = std::min(bounds.negLow, s);
+                bounds.negHigh = std::max(bounds.negHigh, s);
+                bounds.hasNeg = true;
+            }
+            return;
+        }
+        const double s = scale.toScale(value);
+        if (!std::isfinite(s))
+            return;
+        bounds.low = std::min(bounds.low, s);
+        bounds.high = std::max(bounds.high, s);
+        bounds.has = true;
+    };
     for (qsizetype i = 0; i < rows; ++i)
     {
         const double key = source.keyAt(i);
         const double value = source.valueAt(0, i);
         if (!std::isfinite(key) || !std::isfinite(value))
             continue;
-        const QCP::Pixels pixel = layout.frame.map(QCP::Data { key, value });
-        if (!std::isfinite(pixel.x) || !std::isfinite(pixel.y))
+        addBounds(keyBounds, key, layout.keyScale, keyLog);
+        addBounds(valueBounds, value, layout.valueScale, valueLog);
+    }
+    const auto chooseBounds = [](const Bounds& bounds, bool log, double& sign, double& low,
+                                 double& high) -> bool
+    {
+        if (!log)
+        {
+            if (!bounds.has)
+                return false;
+            low = bounds.low;
+            high = bounds.high;
+            return true;
+        }
+        if (bounds.hasPos)
+        {
+            sign = 1.0;
+            low = bounds.posLow;
+            high = bounds.posHigh;
+            return true;
+        }
+        if (bounds.hasNeg)
+        {
+            sign = -1.0;
+            low = bounds.negLow;
+            high = bounds.negHigh;
+            return true;
+        }
+        return false;
+    };
+    double keySign = 1.0, valueSign = 1.0;
+    double keyMin = 0.0, keyMax = 0.0, valueMin = 0.0, valueMax = 0.0;
+    if (!chooseBounds(keyBounds, keyLog, keySign, keyMin, keyMax)
+        || !chooseBounds(valueBounds, valueLog, valueSign, valueMin, valueMax))
+        return grid;
+    double keySpan = keyMax - keyMin;
+    if (!(keySpan > 0.0) || !std::isfinite(keySpan))
+        keySpan = layout.keyFallbackSpan;
+    double valueSpan = valueMax - valueMin;
+    if (!(valueSpan > 0.0) || !std::isfinite(valueSpan))
+        valueSpan = layout.valueFallbackSpan;
+    if (!(keySpan > 0.0) || !(valueSpan > 0.0) || !std::isfinite(keySpan)
+        || !std::isfinite(valueSpan))
+        return grid;
+    const double width = layout.keyPixels / double(layout.columns);
+    if (!(width > 0.0) || !std::isfinite(width))
+        return grid;
+    const double height = std::sqrt(3.0) * width;
+    const double radius = width / std::sqrt(3.0);
+    const double x0 = 0.0;
+    const double y0 = 0.0;
+    const auto toGrid = [](double value, const QCPScale& scale, bool log, double sign,
+                           double low, double span, double pixels, double& out) -> bool
+    {
+        if (!std::isfinite(value) || (log && value * sign <= 0.0))
+            return false;
+        const double s = scale.toScale(value);
+        if (!std::isfinite(s))
+            return false;
+        const double fraction = (s - low) / span;
+        if (!std::isfinite(fraction))
+            return false;
+        out = fraction * pixels;
+        return std::isfinite(out);
+    };
+    const auto toData = [&](double gx, double gy) -> QPointF
+    {
+        const double keyS = keyMin + gx / layout.keyPixels * keySpan;
+        const double valueS = valueMin + gy / layout.valuePixels * valueSpan;
+        if (!std::isfinite(keyS) || !std::isfinite(valueS))
+            return { qQNaN(), qQNaN() };
+        const double key = (keyLog ? keySign : 1.0) * layout.keyScale.fromScale(keyS);
+        const double value = (valueLog ? valueSign : 1.0) * layout.valueScale.fromScale(valueS);
+        return { key, value };
+    };
+    const bool hasThird = source.columnCount() >= 2;
+    std::unordered_map<HexKey, Accum, HexKeyHash> accum;
+    for (qsizetype i = 0; i < rows; ++i)
+    {
+        const double key = source.keyAt(i);
+        const double value = source.valueAt(0, i);
+        if (!std::isfinite(key) || !std::isfinite(value))
             continue;
-        const double gx = layout.swap ? pixel.y : pixel.x;
-        const double gy = layout.swap ? pixel.x : pixel.y;
-        const long long columnA = std::llround((gx - x0) / width);
-        const long long rowA = std::llround((gy - y0) / height);
+        double gx = 0.0, gy = 0.0;
+        if (!toGrid(key, layout.keyScale, keyLog, keySign, keyMin, keySpan, layout.keyPixels, gx)
+            || !toGrid(value, layout.valueScale, valueLog, valueSign, valueMin, valueSpan,
+                       layout.valuePixels, gy))
+            continue;
+        long long columnA = 0, rowA = 0, columnB = 0, rowB = 0;
+        if (!latticeIndex((gx - x0) / width, columnA)
+            || !latticeIndex((gy - y0) / height, rowA)
+            || !latticeIndex((gx - x0 - width * 0.5) / width, columnB)
+            || !latticeIndex((gy - y0 - height * 0.5) / height, rowB))
+            continue;
         const double centreAx = x0 + double(columnA) * width;
         const double centreAy = y0 + double(rowA) * height;
-        const long long columnB = std::llround((gx - x0 - width * 0.5) / width);
-        const long long rowB = std::llround((gy - y0 - height * 0.5) / height);
         const double centreBx = x0 + (double(columnB) + 0.5) * width;
         const double centreBy = y0 + (double(rowB) + 0.5) * height;
         const double distanceA
@@ -262,20 +397,16 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
             }
         }
     }
-    const auto toPixel = [&layout](double gx, double gy)
-    {
-        return layout.swap ? QPointF(gy, gx) : QPointF(gx, gy);
-    };
     grid->cells.reserve(accum.size());
     for (const auto& [hex, cell] : accum)
     {
         const double centreX = x0 + (hex.lattice == 0 ? double(hex.column) : double(hex.column) + 0.5) * width;
         const double centreY = y0 + (hex.lattice == 0 ? double(hex.row) : double(hex.row) + 0.5) * height;
-        const QCP::Data centreData = layout.frame.inverse(toPixel(centreX, centreY));
-        if (!std::isfinite(centreData.x) || !std::isfinite(centreData.y))
+        const QPointF centreData = toData(centreX, centreY);
+        if (!std::isfinite(centreData.x()) || !std::isfinite(centreData.y()))
             continue;
         QCPHexbinCell bin;
-        bin.centre = QPointF(centreData.x, centreData.y);
+        bin.centre = centreData;
         bin.count = double(cell.count);
         bin.value = hasThird
             ? (cell.finiteValues > 0 ? cell.sum / double(cell.finiteValues)
@@ -284,26 +415,13 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
         for (int corner = 0; corner < 6; ++corner)
         {
             const double angle = (30.0 + 60.0 * corner) * M_PI / 180.0;
-            const QCP::Data vertex = layout.frame.inverse(
-                toPixel(centreX + radius * std::cos(angle), centreY + radius * std::sin(angle)));
-            if (std::isfinite(vertex.x) && std::isfinite(vertex.y))
-                bin.polygon << QPointF(vertex.x, vertex.y);
+            const QPointF vertex = toData(centreX + radius * std::cos(angle),
+                                          centreY + radius * std::sin(angle));
+            if (std::isfinite(vertex.x()) && std::isfinite(vertex.y()))
+                bin.polygon << vertex;
         }
         if (bin.polygon.size() != 6)
             continue;
-        if (std::isfinite(bin.value))
-        {
-            if (!grid->found)
-            {
-                grid->lower = grid->upper = bin.value;
-                grid->found = true;
-            }
-            else
-            {
-                grid->lower = std::min(grid->lower, bin.value);
-                grid->upper = std::max(grid->upper, bin.value);
-            }
-        }
         grid->cells.push_back(std::move(bin));
     }
     std::stable_sort(grid->cells.begin(), grid->cells.end(),
@@ -559,8 +677,8 @@ void QCPHexbin::draw(QCPDrawContext& context) const
         return;
     struct Drawn
     {
-        QPolygonF polygon;
-        QRgb colour;
+        std::size_t cell = 0;
+        QRgb colour = 0;
         QColor fill;
     };
     std::vector<Drawn> drawn;
@@ -568,21 +686,25 @@ void QCPHexbin::draw(QCPDrawContext& context) const
     QCPColorGradient gradient = this->gradient();
     const QCPRange range = dataRange();
     const QCPScale scale = dataScale();
-    for (const QCPHexbinCell& cell : grid->cells)
+    for (std::size_t i = 0; i < grid->cells.size(); ++i)
     {
+        const QCPHexbinCell& cell = grid->cells[i];
         if (cell.count < double(mMinimumCount) || !std::isfinite(cell.value))
             continue;
         const QRgb colour = gradient.color(cell.value, range, scale);
         const QColor fill = QColor::fromRgba(qUnpremultiply(colour));
         if (fill.alpha() == 0)
             continue;
-        drawn.push_back(Drawn { cell.polygon, colour, fill });
+        drawn.push_back(Drawn { i, colour, fill });
     }
     std::stable_sort(drawn.begin(), drawn.end(),
                      [](const Drawn& a, const Drawn& b) { return a.colour < b.colour; });
-    const QPen pen(Qt::NoPen);
-    for (const Drawn& cell : drawn)
-        context.polygon(cell.polygon, pen, QBrush(cell.fill));
+    for (const Drawn& item : drawn)
+    {
+        const QCPHexbinCell& cell = grid->cells[item.cell];
+        // A same-colour outline fills the antialiased seam between neighbouring cells.
+        context.polygon(cell.polygon, QPen(item.fill), QBrush(item.fill));
+    }
 }
 
 void QCPHexbin::drawLegendIcon(QCPDrawContext& icon) const

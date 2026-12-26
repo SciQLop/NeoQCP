@@ -24,6 +24,9 @@ private slots:
     void feedAndSetDataReplaceTheSamples();
     void mismatchedInputIsRefused();
     void invalidOptionsAreRefused();
+    void columnsSpanTheDataWhateverTheRangesAtTheCall();
+    void latticeIndexRefusesHugePixelOffsets();
+    void sameColourBinsHaveNoPaleSeam();
 
 private:
     QCustomPlot* mPlot = nullptr;

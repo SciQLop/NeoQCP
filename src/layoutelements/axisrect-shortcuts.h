@@ -1189,7 +1189,7 @@ qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const K& keys, const S& samplesPer
 
 /*!
   Hexagonal bins of \a x and \a y, coloured by count or by the mean of \a options.values, with
-  \a options.columns hexagon columns across the key range at the ranges of this call.
+  \a options.columns hexagon columns across the key extent of the data.
 */
 template <QCPNumberRange X, QCPNumbersOnly Y>
 qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(const X& x, const Y& y)

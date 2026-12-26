@@ -104,9 +104,10 @@ events cost what the width of the plot costs. That needs the pixels of the frame
 rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 });
 ```
 
-`QCPHexbin`: a `QCPColorMapped`. Bins are hexagons regular on screen for the ranges at the time of the call, fixed in data
-coordinates afterwards. On a log axis the bins are regular in the space of the axis. Binned on a pipeline, as the 2-D histogram is.
-Colour is the count, or the mean of a third column: `{ .values = z }`.
+`QCPHexbin`: a `QCPColorMapped`. `columns` hexagons span the key extent of the data in axis scale space; hexagon height
+follows the ratio of the rect's pixels to the ranges the axes have when showing all the data, so bins are regular once the
+axes show all the data, fixed in data coordinates afterwards. On a log axis the bins are regular in the space of the axis.
+Binned on a pipeline, as the 2-D histogram is. Colour is the count, or the mean of a third column: `{ .values = z }`.
 
 ### Categories on an axis (n8)
 

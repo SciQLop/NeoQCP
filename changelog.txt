@@ -48,10 +48,11 @@ label text through setContourStyles() and a number format through setContourLabe
 are text commands on the longest straight part of each contour piece visible in the view, never
 upside down, and the line is cut under them.
 
-Hexagonal bins. QCPHexbin bins scattered (x, y) samples into screen-regular hexagons on a pipeline,
-fixed in data coordinates afterwards and regular in axis space on log axes, coloured by count or
-the mean of an optional third column through the rect's colour scale; rect->hexbin() makes one in
-a call.
+Hexagonal bins. QCPHexbin bins scattered (x, y) samples into hexagons on a pipeline: `columns`
+span the key extent of the data, hexagon height follows the rect's pixel ratio to the axes'
+full-data ranges, and the bins stay fixed in data coordinates afterwards (regular in axis space on
+log axes). Colour is the count or the mean of an optional third column through the rect's colour
+scale; rect->hexbin() makes one in a call.
 
 Polar bars. QCPPolarBars draws one wedge per row between a radial base and radius across an angular
 width, with arcs recorded as data-space polygons every two degrees, rings for a full turn, and

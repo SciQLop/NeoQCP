@@ -13,6 +13,7 @@
 
 #include "../handle-fwd.h"
 #include "../axis/range.h"
+#include "../axis/scale.h"
 #include "../data-adapters.h"
 #include "../datasource/async-pipeline.h"
 #include "../datasource/keeper.h"
@@ -36,8 +37,8 @@ class QCPHexbin;
 
 /*!
   How QCPAxisRect::hexbin() styles the bins it makes: the number of hexagon columns across the key
-  axis range, the smallest count a bin shows, an optional third column whose mean colours each bin,
-  the name and the axes.
+  extent of the data, the smallest count a bin shows, an optional third column whose mean colours
+  each bin, the name and the axes.
 */
 struct QCP_LIB_DECL QCPHexbinOptions
 {
@@ -59,22 +60,21 @@ struct QCP_LIB_DECL QCPHexbinCell
     double count = 0;
 };
 
-//! The result of one hexbin pass: the occupied cells and the value bounds of all of them.
+//! The result of one hexbin pass: the occupied cells.
 struct QCP_LIB_DECL QCPHexbinGrid
 {
     std::vector<QCPHexbinCell> cells;
-    double lower = 0;
-    double upper = 0;
-    bool found = false;
 };
 
 using QCPHexbinPipeline = QCPAsyncPipeline<QCPDataSource, QCPHexbinGrid>;
 
 /*!
-  Hexagonal bins of scattered (key, value) samples, binned on a pipeline. Hexagons are regular on
-  screen for the axis ranges when the bins are made, then fixed in data coordinates; on a log axis
-  they are regular in the axis' own space. Colour is the count of a bin, or the mean of an optional
-  third column, through the rect's colour scale.
+  Hexagonal bins of scattered (key, value) samples, binned on a pipeline. `columns` hexagons span the
+  key extent of the data in the axis' scale space, and the hexagon height follows the ratio of the
+  rect's pixels to the ranges the axes have when showing all the data; hexagons are regular once the
+  axes show all the data, and fixed in data coordinates afterwards. On a log axis they are regular
+  in the axis' own space. Colour is the count of a bin, or the mean of an optional third column,
+  through the rect's colour scale.
 */
 class QCP_LIB_DECL QCPHexbin : public QCPColorMapped
 {
@@ -172,17 +172,18 @@ protected:
 private:
     struct Layout
     {
-        QCPTransform frame;
-        bool swap = false;
+        QCPScale keyScale;
+        QCPScale valueScale;
+        double keyPixels = 0;
+        double valuePixels = 0;
+        double keyFallbackSpan = 0;
+        double valueFallbackSpan = 0;
+        int columns = 0;
         bool valid = false;
-        double x0 = 0;
-        double y0 = 0;
-        double width = 0;
-        double radius = 0;
-        double heightStep = 0;
     };
 
     [[nodiscard]] Layout captureLayout() const;
+    static bool latticeIndex(double value, long long& index);
     static std::shared_ptr<QCPHexbinGrid> binHexagons(const QCPDataSource& source,
                                                       const Layout& layout);
     void installTransform();

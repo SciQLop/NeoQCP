@@ -320,7 +320,8 @@ void TestHexbin::coloursFollowTheRectScale()
         if (!polygon)
             continue;
         QCOMPARE(polygon->points.size(), std::size_t(6));
-        QCOMPARE(polygon->pen.style(), Qt::NoPen);
+        QCOMPARE(polygon->pen.style(), Qt::SolidLine);
+        QCOMPARE(polygon->pen.color(), polygon->brush.color());
         QVERIFY(polygon->brush.color().isValid());
     }
     mHexbin->setColorScale(nullptr);
@@ -417,4 +418,146 @@ void TestHexbin::invalidOptionsAreRefused()
         std::vector<double> { 1.0 }, std::vector<double> { 1.0 }, { .minimumCount = -1 });
     QVERIFY(!badCount);
     QCOMPARE(mPlot->plottableCount(), before);
+}
+
+void TestHexbin::columnsSpanTheDataWhateverTheRangesAtTheCall()
+{
+    std::vector<double> x, y;
+    for (int i = 0; i < 9; ++i)
+        for (int j = 0; j < 9; ++j)
+        {
+            x.push_back(1000.0 * i / 8.0);
+            y.push_back(1000.0 * j / 8.0);
+        }
+    struct Cells
+    {
+        QVector<QCPHexbinCell> cells;
+        double expectedWidth = 0;
+        double hexWidth = 0;
+    };
+    const auto cellsFor = [&](bool hexbinBeforeRescale) -> Cells
+    {
+        Cells made;
+        QCustomPlot plot;
+        plot.resize(400, 300);
+        plot.xAxis->setRange(0, 5);
+        plot.yAxis->setRange(0, 5);
+        if (!hexbinBeforeRescale)
+        {
+            auto* graph = plot.add<QCPGraph>().get();
+            graph->setData(x, y);
+            plot.rescaleAxes();
+            plot.clearPlottables();
+        }
+        const auto hexbin = plot.axisRect()->hexbin(x, y, { .columns = 8 });
+        if (hexbinBeforeRescale)
+            plot.rescaleAxes();
+        settle(plot, hexbin.get());
+        if (!hexbin || !hexbin->pipeline().result())
+            return made;
+        const auto* result = hexbin->pipeline().result();
+        for (const QCPHexbinCell& cell : result->cells)
+            made.cells.push_back(cell);
+        if (hexbinBeforeRescale && !made.cells.isEmpty())
+        {
+            const double keySpan = plot.xAxis->coordToPixel(1000.0)
+                - plot.xAxis->coordToPixel(0.0);
+            made.expectedWidth = keySpan / 8.0;
+            made.hexWidth = inPixels(*plot.xAxis, *plot.yAxis, made.cells.front().polygon)
+                                .boundingRect()
+                                .width();
+        }
+        return made;
+    };
+    const Cells before = cellsFor(true);
+    const Cells after = cellsFor(false);
+    QVERIFY(!before.cells.isEmpty());
+    QVERIFY2(std::abs(before.hexWidth - before.expectedWidth)
+                 < 1e-6 * before.expectedWidth + 1e-6,
+             qPrintable(QStringLiteral("hexagon width %1, expected %2")
+                            .arg(before.hexWidth)
+                            .arg(before.expectedWidth)));
+    QCOMPARE(before.cells.size(), after.cells.size());
+    const QVector<QCPHexbinCell>& first = before.cells;
+    const QVector<QCPHexbinCell>& second = after.cells;
+    for (qsizetype i = 0; i < first.size(); ++i)
+    {
+        QCOMPARE(first[i].count, second[i].count);
+        QCOMPARE(first[i].value, second[i].value);
+        QVERIFY(first[i].centre == second[i].centre);
+        QVERIFY(first[i].polygon == second[i].polygon);
+    }
+}
+
+void TestHexbin::latticeIndexRefusesHugePixelOffsets()
+{
+    long long index = 0;
+    QVERIFY(QCPHexbin::latticeIndex(42.4, index));
+    QCOMPARE(index, 42LL);
+    QVERIFY(!QCPHexbin::latticeIndex(1e30, index));
+    QVERIFY(!QCPHexbin::latticeIndex(-1e30, index));
+    QVERIFY(!QCPHexbin::latticeIndex(std::numeric_limits<double>::infinity(), index));
+}
+
+void TestHexbin::sameColourBinsHaveNoPaleSeam()
+{
+    std::vector<double> x, y;
+    for (int i = 0; i < 8; ++i)
+        for (int j = 0; j < 8; ++j)
+        {
+            x.push_back(12.0 * i);
+            y.push_back(12.0 * j);
+        }
+    QCPColorGradient gradient;
+    gradient.setColorStopAt(0.0, QColor(20, 180, 90));
+    gradient.setColorStopAt(1.0, QColor(20, 180, 90));
+    const auto hexbin = mPlot->axisRect()->hexbin(
+        x, y, { .columns = 8, .gradient = gradient });
+    QVERIFY(hexbin);
+    mHexbin = hexbin.get();
+    settle(*mPlot, mHexbin);
+    mPlot->rescaleAxes();
+    mHexbin->setGradient(gradient);
+    mHexbin->setDataRange(QCPRange(0.0, 2.0));
+    const QImage image = mPlot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const auto* result = mHexbin->pipeline().result();
+    QVERIFY(result);
+    QVERIFY(result->cells.size() > 1);
+    const QCPHexbinCell* first = nullptr;
+    const QCPHexbinCell* second = nullptr;
+    double nearest = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < result->cells.size(); ++i)
+        for (std::size_t j = i + 1; j < result->cells.size(); ++j)
+        {
+            const QPointF a(mPlot->xAxis->coordToPixel(result->cells[i].centre.x()),
+                            mPlot->yAxis->coordToPixel(result->cells[i].centre.y()));
+            const QPointF b(mPlot->xAxis->coordToPixel(result->cells[j].centre.x()),
+                            mPlot->yAxis->coordToPixel(result->cells[j].centre.y()));
+            const double distance = QLineF(a, b).length();
+            if (distance < nearest)
+            {
+                nearest = distance;
+                first = &result->cells[i];
+                second = &result->cells[j];
+            }
+        }
+    QVERIFY(first && second);
+    const QPointF mid((mPlot->xAxis->coordToPixel(first->centre.x())
+                           + mPlot->xAxis->coordToPixel(second->centre.x()))
+                          * 0.5,
+                      (mPlot->yAxis->coordToPixel(first->centre.y())
+                           + mPlot->yAxis->coordToPixel(second->centre.y()))
+                          * 0.5);
+    const QColor expected(20, 180, 90);
+    const QPoint centre = mid.toPoint();
+    for (int dx = -1; dx <= 1; ++dx)
+        for (int dy = -1; dy <= 1; ++dy)
+        {
+            const QColor pixel = image.pixelColor(centre.x() + dx, centre.y() + dy);
+            QVERIFY2(pixel == expected,
+                     qPrintable(QStringLiteral("seam pixel (%1,%2) is %3, expected %4")
+                                    .arg(centre.x() + dx)
+                                    .arg(centre.y() + dy)
+                                    .arg(pixel.name(), expected.name())));
+        }
 }

@@ -457,7 +457,7 @@ the mean of an optional third column.
 
 ![Two clusters of points binned into coloured hexagons](images/plottables-hexbin.png)
 
-- `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key range at the axes ranges of the call.
+- `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key extent of the data, regular once the axes show all the data, then fixed in data coordinates.
 - `values` colours each bin by the mean of a third column instead of its count.
 - Hexagons are regular on screen for the ranges of the call and then fixed in data coordinates; on a log axis they are regular in the axis' own space.
 - Bins are computed on the pipeline, so a million points cost no GUI thread time; the result is exposed by `pipeline()`.
