@@ -174,8 +174,6 @@ See {doc}`performance`.
 
 See {doc}`api`.
 
-- **A handle's hash changes when its object dies.**
-  Do not keep handles in a `QSet` or `std::unordered_set` longer than their objects live.
 - **`QPointer<T> p = handle;` does not compile.** Write `QPointer<T> p(handle);` instead.
 - **Properties have no `BINDABLE` storage.**
   Bind through Qt's adaptor: `QBindable<T>(object, "name")`.

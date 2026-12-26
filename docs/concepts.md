@@ -110,7 +110,7 @@ You use a handle like the pointer it replaces.
 - `h.isUnset()` tells a handle that names nothing on purpose (a default one, or one you cleared) from one that lost its object: it is `state() == Unset` and does not ask whether the object is still usable. A setter that treats `nullptr` as "unset" tells the two apart here, so a dead handle still gets its one misuse report.
 - `QObject::connect(h, ...)` works. On a dead handle Qt warns about a null sender and the connection is invalid.
 - `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.
-- Handles print to `QDebug`, and hash by the pointer they hold. A set of handles must not outlive its objects: the hash of a handle changes when its object dies.
+- Handles print to `QDebug`, and hash by the address they were made for, so a `QSet` or `std::unordered_set` of handles keeps its keys when their objects die: a dead handle still finds itself, and a new object at the same address does not match it.
 
 A getter of several objects returns a `QList` of handles, and the element type decides which handle.
 When that type has an ops class, every element is its fluent handle, whatever the concrete kind: `plottables()`, `selectedPlottables()`, `items()`, `selectedItems()`, a plottable group's `members()` and a layer's `children()` chain, as the single-object `plottable(i)` and `item(i)` do.
