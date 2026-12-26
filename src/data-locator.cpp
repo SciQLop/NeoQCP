@@ -175,7 +175,7 @@ bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle,
 bool QCPDataLocator::locateGraphAtKey(double key)
 {
     auto* mg = qobject_cast<QCPGraph*>(mPlottable.get());
-    QCPMultiDataSource* src = mg->dataSource().get();
+    QCPDataSource* src = mg->dataSource().get();
     if (!src || src->size() == 0 || src->columnCount() == 0)
         return false;
 

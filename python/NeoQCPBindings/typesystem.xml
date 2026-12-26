@@ -4266,7 +4266,7 @@
     <object-type name="QCPWaterfallGraph" parent-management="yes">
         <enum-type name="OffsetMode" python-type="IntEnum"/>
         <modify-function signature="QCPWaterfallGraph()" remove="all"/>
-        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPMultiDataSource&gt;)" remove="all"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource&gt;)" remove="all"/>
     </object-type>
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">
@@ -4814,11 +4814,11 @@
         <modify-function signature="drawLegendGlyph(QCPPainter*,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,const QLineF&amp;)const" remove="all"/>
         <modify-function signature="recordLegendSegment(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,double)const" remove="all"/>
         <modify-function signature="shapeFillRows(QCPDrawContext&amp;,const Fill&amp;,std::vector&lt;qcp::fill::StripPoint&gt;)const" remove="all"/>
-        <modify-function signature="recordComponent(QCPDrawContext&amp;,int,std::vector&lt;QPointF&gt;,const std::vector&lt;int&gt;&amp;,const QCPMultiDataSource&amp;,bool,double,const QCPScale&amp;)" remove="all"/>
+        <modify-function signature="recordComponent(QCPDrawContext&amp;,int,std::vector&lt;QPointF&gt;,const std::vector&lt;int&gt;&amp;,const QCPDataSource&amp;,bool,double,const QCPScale&amp;)" remove="all"/>
         <modify-function signature="recordLine(QCPDrawContext&amp;,QCPLine::LineStyle,std::vector&lt;QPointF&gt;,const QVector&lt;int&gt;&amp;,QPen,double,const QCPScale&amp;)" remove="all"/>
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::vector&lt;QPointF&gt;&amp;,const std::vector&lt;int&gt;&amp;,bool,const std::vector&lt;char&gt;&amp;,bool)const" remove="all"/>
-        <modify-function signature="recordFills(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,int,int)const" remove="all"/>
-        <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,bool,int,int)const" remove="all"/>
+        <modify-function signature="recordFills(QCPDrawContext&amp;,const QCPDataSource&amp;,int,int)const" remove="all"/>
+        <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPDataSource&amp;,bool,int,int)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="componentLineStyle(int@index@)const" return-type="QCPLine::LineStyle">

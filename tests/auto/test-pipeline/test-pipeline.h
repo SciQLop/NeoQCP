@@ -191,6 +191,7 @@ private slots:
     void histogram2dKeyRangeUnsorted();
     void histogram2dValueRangeRestrictedUnsortedKeys();
     void histogram2dSelectTestReflectsNewData();
+    void histogram2dRefusesASourceOfTwoColumns();
     void histogram2dPipelineBins();
     void histogram2dRebinsForTheScaleOfANewKeyAxis();
     void histogram2dRebinsForTheScaleOfANewValueAxis();

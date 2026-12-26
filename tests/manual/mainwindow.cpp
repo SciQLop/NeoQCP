@@ -1460,7 +1460,7 @@ void MainWindow::setupOneColumnMultiGraphTest(QCustomPlot *customPlot)
     }
     std::vector<std::vector<int>> columns(1);
     columns[0] = std::move(values);
-    return std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<int>>>(
+    return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<int>>>(
         std::move(keys), std::move(columns));
   }();
   auto *g3 = customPlot->add<QCPGraph>().get();

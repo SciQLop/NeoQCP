@@ -216,6 +216,6 @@ Source data with gap (threshold = 1.5):
 | `src/datasource/resample.cpp` | Gap detection in `resample()` function |
 | `src/datasource/algorithms.h` | `detectKeyGaps()`, `StepRatioWalk`, `gapsFromStepRatios()`, `GapCache`, and their use in `linesInData()` |
 | `src/datasource/row-summary.h` | The gap ratio of each slot |
-| `src/datasource/graph-resampler.h`, `resampled-multi-datasource.h` | The gap ratio of each bin of a view; `DroppedBins` |
+| `src/datasource/graph-resampler.h`, `resampled-datasource.h` | The gap ratio of each bin of a view; `DroppedBins` |
 | `src/plottables/plottable-colormap.h` | `setGapThreshold()` / `gapThreshold()` API |
 | `src/plottables/plottable-graph.h` | `setGapThreshold()` / `gapThreshold()` API for lines |

@@ -1,11 +1,11 @@
 #include "test-row-summary.h"
 #include "../plain-row-summary.h"
-#include "datasource/growable-multi-datasource.h"
-#include "datasource/resampled-multi-datasource.h"
-#include "datasource/row-major-multi-datasource.h"
+#include "datasource/growable-datasource.h"
+#include "datasource/resampled-datasource.h"
+#include "datasource/row-major-datasource.h"
 #include "datasource/row-summary.h"
 #include "datasource/slot-array.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "plottables/plottable-l1-cache.h"
 #include <algorithm>
 #include <any>
@@ -25,7 +25,7 @@ using qcp::algo::SlotArray;
 
 namespace
 {
-using SoA = QCPSoAMultiDataSource<Doubles, Doubles>;
+using SoA = QCPSoADataSource<Doubles, Doubles>;
 
 // Noise around a slow wave: no two rows share an extreme, so a lost or misplaced one shows.
 std::vector<Doubles> noisyColumns(qsizetype rows, int columns)
@@ -50,7 +50,7 @@ Rows evenRows(qsizetype rows, int columns, double first = 0.0, double step = 1.0
 }
 
 // Counts the reads, and offers no raw array.
-class CountingSource final : public QCPMultiDataSource
+class CountingSource final : public QCPDataSource
 {
 public:
     explicit CountingSource(Rows rows) : mRows(std::move(rows)) { }
@@ -118,7 +118,7 @@ private:
     Rows mRows;
 };
 
-RowSummary summaryOf(const QCPMultiDataSource& source, const QCPScale& keyScale = QCPScale(),
+RowSummary summaryOf(const QCPDataSource& source, const QCPScale& keyScale = QCPScale(),
                      bool withRowNumbers = false)
 {
     ViewportParams vp;
@@ -209,7 +209,7 @@ QString edit(Window& shown, RowSummary& summary, qsizetype removedFront, qsizety
 }
 
 // The summary as the graph gets it from a job: moved out of the pipeline's cache, never copied.
-std::shared_ptr<RowSummary> summaryOfAJob(const QCPMultiDataSource& source, bool withRowNumbers)
+std::shared_ptr<RowSummary> summaryOfAJob(const QCPDataSource& source, bool withRowNumbers)
 {
     std::any cache;
     qcp::algo::buildL1Cache(source, ViewportParams(), cache, withRowNumbers);
@@ -317,10 +317,10 @@ void TestRowSummary::summaryMatchesAPlainLoop()
     Rows data = evenRows(rows + removedFront, columns, -1000.0, 0.01);
     change(data);
 
-    std::vector<std::unique_ptr<QCPMultiDataSource>> sources;
+    std::vector<std::unique_ptr<QCPDataSource>> sources;
     if (removedFront > 0)
     {
-        auto growable = std::make_unique<QCPGrowableMultiDataSource>(
+        auto growable = std::make_unique<QCPGrowableDataSource>(
             Doubles(data.keys), std::vector<Doubles>(data.columns), true);
         QVERIFY(growable->removeBefore(data.keys[std::size_t(removedFront)]));
         sources.push_back(std::move(growable));
@@ -364,7 +364,7 @@ void TestRowSummary::floatRowsGiveTheSummaryOfDoubleOnes()
             rowMajor[std::size_t(i) * columns + std::size_t(c)] = value;
             data.columns[std::size_t(c)][std::size_t(i)] = value;
         }
-    const QCPRowMajorMultiDataSource<double, float> source(
+    const QCPRowMajorDataSource<double, float> source(
         std::span<const double>(data.keys), rowMajor.data(), rows, columns, columns, qcp::unowned);
     const RowSummary summary = summaryOf(source, QCPScale(), true);
     const QString found = difference(summary, plainSlots(data, 0, summary.slotSize, QCPScale()));
@@ -932,7 +932,7 @@ void TestRowSummary::viewRowsAreCountedFromTheFirstPresentRow()
     constexpr qsizetype removed = 10'005;
     Rows rows = evenRows(200'000, 2);
     std::fill_n(rows.columns[1].begin() + 21'000, 50'000, kNaN);
-    QCPGrowableMultiDataSource source(Doubles(rows.keys), std::vector<Doubles>(rows.columns), true);
+    QCPGrowableDataSource source(Doubles(rows.keys), std::vector<Doubles>(rows.columns), true);
     QVERIFY(source.removeBefore(double(removed)));
     const RowSummary summary = summaryOf(source, QCPScale(), true);
     // One pixel is 180 rows, slots go whole; then 4 rows, slots are read row by row.
@@ -1217,7 +1217,7 @@ void TestRowSummary::aNaNSlotThatGetsAValue()
 void TestRowSummary::rowNumbersStayWhenRowsLeave()
 {
     Rows data = evenRows(1'000, 1);
-    QCPGrowableMultiDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
+    QCPGrowableDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
     RowSummary summary = summaryOf(source, QCPScale(), true);
     const auto rowsOfMaxima = summary.columns[0].maxRows;
 
@@ -1233,7 +1233,7 @@ void TestRowSummary::rowNumbersStayWhenRowsLeave()
 void TestRowSummary::aFrontRemovalMovesNoSlot()
 {
     const Rows data = evenRows(800'000, 16);
-    QCPGrowableMultiDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
+    QCPGrowableDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
     RowSummary summary = summaryOf(source, QCPScale(), true);
     QCOMPARE(summary.slotCount(), 100'000);
     const std::vector<const void*> before = addressesOf(summary, 5'000);

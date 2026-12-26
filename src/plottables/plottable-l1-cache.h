@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../datasource/growable-multi-datasource.h"
+#include "../datasource/growable-datasource.h"
 #include "../datasource/row-summary.h"
 #include <algorithm>
 #include <any>
@@ -33,7 +33,7 @@ constexpr qsizetype kMostValuesToRead = 250'000; // about 10 ms
 //! Reads the rows \a source got since \a summary was made or updated, and takes out the ones that
 //! left. A block with too many values to read on the GUI thread is left out, with the rows after it.
 //! Only appends and removals at the front may have edited the source since.
-inline void catchUp(algo::RowSummary& summary, const QCPGrowableMultiDataSource& source)
+inline void catchUp(algo::RowSummary& summary, const QCPGrowableDataSource& source)
 {
     const auto removed = static_cast<qsizetype>(source.firstRowNumber() - summary.firstRow);
     const qsizetype missed = source.size() - summary.rowCount + removed;
@@ -47,14 +47,14 @@ inline void catchUp(algo::RowSummary& summary, const QCPGrowableMultiDataSource&
 //! Reads the rows of \a source that \a summary has not and \a other has, however many: \a other has followed
 //! them in small parts. Both have the same first row, as after catchUp().
 inline void catchUpWith(const algo::RowSummary& other, algo::RowSummary& summary,
-                        const QCPGrowableMultiDataSource& source)
+                        const QCPGrowableDataSource& source)
 {
     algo::updateSummary(summary, source, 0, std::max<qsizetype>(other.rowCount - summary.rowCount, 0));
 }
 
 //! Catches up with \a source and says whether a job should make a new summary.
 [[nodiscard]] inline StreamedSummary followStream(std::shared_ptr<algo::RowSummary> summary,
-                                                  const QCPGrowableMultiDataSource& source,
+                                                  const QCPGrowableDataSource& source,
                                                   bool wantsRowNumbers)
 {
     bool hasKeys = false;

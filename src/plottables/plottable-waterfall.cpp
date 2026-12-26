@@ -4,7 +4,7 @@
 // --- QCPWaterfallDataAdapter ---
 
 QCPWaterfallDataAdapter::QCPWaterfallDataAdapter(
-    std::shared_ptr<const QCPMultiDataSource> source,
+    std::shared_ptr<const QCPDataSource> source,
     QVector<double> offsets, QVector<double> normFactors, double gain)
     : mSource(std::move(source))
     , mOffsets(std::move(offsets))
@@ -122,7 +122,7 @@ QCPWaterfallGraph::QCPWaterfallGraph()
 {
 }
 
-void QCPWaterfallGraph::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPWaterfallGraph::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
     update();
     mOriginalSource = std::move(source);
@@ -130,11 +130,11 @@ void QCPWaterfallGraph::setDataSource(std::shared_ptr<QCPMultiDataSource> source
     rebuildAdapter();
 }
 
-void QCPWaterfallGraph::setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source)
+void QCPWaterfallGraph::setOwnedSource(std::shared_ptr<QCPGrowableDataSource> source)
 {
     // setData() still builds the growable source, but the waterfall draws its adapter and owns
     // neither: take the data through the normal setter, without recording an owned source.
-    setDataSource(std::shared_ptr<QCPMultiDataSource>(std::move(source)));
+    setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
 }
 
 void QCPWaterfallGraph::setOffsetMode(OffsetMode mode)
@@ -231,7 +231,7 @@ void QCPWaterfallGraph::rebuildAdapter()
         // Clearing the source must uninstall the previous adapter too, or the
         // graph keeps rendering the old data (base caches stay populated).
         mAdapter.reset();
-        QCPGraph::setDataSource(std::shared_ptr<QCPMultiDataSource>{});
+        QCPGraph::setDataSource(std::shared_ptr<QCPDataSource>{});
         return;
     }
     if (mNormDirty)
@@ -263,7 +263,7 @@ QCPRange QCPWaterfallGraph::getValueRange(bool& foundRange,
                                            const QCPRange& inKeyRange) const
 {
     foundRange = false;
-    const QCPMultiDataSource* const rows = mAdapter ? mAdapter->source() : nullptr;
+    const QCPDataSource* const rows = mAdapter ? mAdapter->source() : nullptr;
     if (!rows || rows->columnCount() == 0)
         return QCPRange();
 

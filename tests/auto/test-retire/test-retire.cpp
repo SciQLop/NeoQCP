@@ -6,7 +6,7 @@
 #include "retire.h"
 #include "signal-delivery.h"
 
-#include <datasource/soa-multi-datasource.h>
+#include <datasource/soa-datasource.h>
 #include <plottables/plottable-histogram.h>
 
 #include <QEventLoop>
@@ -66,7 +66,7 @@ bool isGreen(const QColor& colour)
     return colour.green() > 150 && colour.red() < 100;
 }
 
-using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 
 std::shared_ptr<Src> values(std::vector<double> v)
 {

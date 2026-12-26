@@ -104,7 +104,7 @@ public:
             countRows();
     }
 
-    void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
+    void setDataSource(std::shared_ptr<QCPDataSource> source);
     //! Bars with the given edges; heights[c] has edges.size() - 1 entries for every column.
     void setBinned(std::vector<double> edges, std::vector<std::vector<double>> heights);
     void setBins(int bins);
@@ -176,7 +176,7 @@ private:
     QMetaObject::Connection mKeyScaleLink;
     qcp::detail::CountedRows mRows;
     //! What the binning reads: the rows as they were at the latest data call. Null without data.
-    std::shared_ptr<const QCPMultiDataSource> mDataSource;
+    std::shared_ptr<const QCPDataSource> mDataSource;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = true;
     std::shared_ptr<qcp::algo::Histogram1D> mResult;
@@ -244,7 +244,7 @@ public:
     {
         return this->apply([&](T& o) { o.setData(data); });
     }
-    Ret setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+    Ret setDataSource(std::shared_ptr<QCPDataSource> source)
     {
         return this->apply([&](T& o) { o.setDataSource(std::move(source)); });
     }

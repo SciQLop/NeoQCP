@@ -54,10 +54,10 @@ classDiagram
 Four concrete type aliases are used:
 
 ```cpp
-using QCPGraphPipeline = QCPAsyncPipeline<QCPMultiDataSource, QCPMultiDataSource>;
+using QCPGraphPipeline = QCPAsyncPipeline<QCPDataSource, QCPDataSource>;
 using QCPColormapPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>;
 using QCPHistogramPipeline = QCPAsyncPipeline<QCPDataSource, QCPColorMapData>;
-using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPMultiDataSource, qcp::algo::Histogram1D>;
+using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPDataSource, qcp::algo::Histogram1D>;
 ```
 
 ## Pipeline Scheduler

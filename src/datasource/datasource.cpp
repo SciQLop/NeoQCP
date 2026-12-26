@@ -1,4 +1,4 @@
-#include "multi-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include <vector>
 
@@ -8,7 +8,7 @@ namespace {
 struct ColumnWindow {
     std::vector<double> keys;
     std::vector<double> values;
-    ColumnWindow(const QCPMultiDataSource& src, int column, qsizetype begin, qsizetype end)
+    ColumnWindow(const QCPDataSource& src, int column, qsizetype begin, qsizetype end)
     {
         keys.reserve(static_cast<std::size_t>(end - begin));
         values.reserve(static_cast<std::size_t>(end - begin));
@@ -28,7 +28,7 @@ inline void shiftIndices(std::vector<qsizetype>& indices, qsizetype begin)
 
 } // namespace
 
-std::vector<QPointF> QCPMultiDataSource::linesInData(
+std::vector<QPointF> QCPDataSource::linesInData(
     int column, qsizetype begin, qsizetype end, double pixelsPerKey,
     std::vector<qsizetype>* sourceIndices, const QCPScale& keyScale, bool /*cacheGaps*/) const
 {

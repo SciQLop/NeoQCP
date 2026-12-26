@@ -522,7 +522,7 @@ void TestDataSwap::multiGraphLatestPendingWins()
 
 void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
 {
-    // The displayed source (QCPRowMajorMultiDataSource, 2 columns) has no
+    // The displayed source (QCPRowMajorDataSource, 2 columns) has no
     // clamping of its own — draw()/getValueRange()/selectTest() must clamp
     // to its columnCount() themselves once mComponents was resized for a
     // wider pending source, or this reads past the row-major buffer.

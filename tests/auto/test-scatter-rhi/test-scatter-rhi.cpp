@@ -294,7 +294,7 @@ void TestScatterRhi::allNaNDoesNotCrash()
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     // A SoA source: the owning setData refuses a non-finite key.
     graph->setDataSource(
-        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double>{nan, nan, nan},
             std::vector<std::vector<double>>{{nan, nan, nan}}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -308,7 +308,7 @@ void TestScatterRhi::mixedNaNDoesNotCrash()
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     graph->setDataSource(
-        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double>{0.1, nan, 0.5, 0.9},
             std::vector<std::vector<double>>{{0.2, 0.3, nan, 0.8}}));
     mPlot->rescaleAxes();

@@ -245,7 +245,7 @@ void TestPlottableGroup::rowRepaintsWhenMembersHide()
     QCPGraph* graph = mPlot->addGraph();
     auto* multiGraph = mPlot->add<QCPGraph>().get();
     multiGraph->setDataSource(
-        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double> { 1.0, 2.0 }, std::vector<std::vector<double>> { { 1.0, 2.0 } }));
     QCOMPARE(multiGraph->componentCount(), 1);
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
@@ -370,7 +370,7 @@ void TestPlottableGroup::showingRestoresHiddenComponents()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(
-        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double> { 1.0, 2.0 },
             std::vector<std::vector<double>> { { 1.0, 2.0 }, { 3.0, 4.0 } }));
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");

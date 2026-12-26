@@ -1,9 +1,9 @@
 #include "test-color-by-scalar.h"
 #include "datasource/algorithms.h"
 #include "datasource/graph-resampler.h"
-#include "datasource/resampled-multi-datasource.h"
-#include "datasource/row-major-multi-datasource.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/resampled-datasource.h"
+#include "datasource/row-major-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "misuse.h"
 #include "painting/draw-commands.h"
 #include "painting/line-extruder.h"
@@ -22,7 +22,7 @@
 #include <numeric>
 #include <set>
 
-using SoA = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using SoA = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 
 namespace
 {
@@ -60,7 +60,7 @@ QColor pixelAt(QCustomPlot* plot, const QImage& img, double key, double value);
 bool isRed(const QColor& c);
 } // namespace
 
-std::shared_ptr<QCPMultiDataSource>
+std::shared_ptr<QCPDataSource>
 TestColorByScalar::makeSource(std::vector<double> keys, std::vector<std::vector<double>> columns)
 {
     return std::make_shared<SoA>(std::move(keys), std::move(columns));
@@ -92,14 +92,14 @@ void TestColorByScalar::setLineStyleInvalidatesLineCache()
 namespace {
 
 // Wraps a source and forwards only the pure virtuals, so the indexed calls
-// hit QCPMultiDataSource's default implementations.
-class ForwardingSource final : public QCPMultiDataSource
+// hit QCPDataSource's default implementations.
+class ForwardingSource final : public QCPDataSource
 {
 public:
-    explicit ForwardingSource(std::shared_ptr<QCPMultiDataSource> inner)
+    explicit ForwardingSource(std::shared_ptr<QCPDataSource> inner)
         : mInner(std::move(inner)) {}
     // Stands in for a source mutated in place (the graph is told via a fresh setDataSource()).
-    void setInner(std::shared_ptr<QCPMultiDataSource> inner) { mInner = std::move(inner); }
+    void setInner(std::shared_ptr<QCPDataSource> inner) { mInner = std::move(inner); }
     int columnCount() const override { return mInner->columnCount(); }
     qsizetype size() const override { return mInner->size(); }
     double keyAt(qsizetype i) const override { return mInner->keyAt(i); }
@@ -110,7 +110,7 @@ public:
     QCPRange valueRange(int c, bool& f, QCP::SignDomain sd, const QCPRange& r) const override
     { return mInner->valueRange(c, f, sd, r); }
 private:
-    std::shared_ptr<QCPMultiDataSource> mInner;
+    std::shared_ptr<QCPDataSource> mInner;
 };
 
 // 9000 dense samples on [0, 45], a key gap, then 100 sparse samples on [55, 100];
@@ -224,7 +224,7 @@ void TestColorByScalar::rowMajorIndexedMatchesSoA()
         interleaved[2 * i] = values[i];
         interleaved[2 * i + 1] = -values[i];
     }
-    QCPRowMajorMultiDataSource<double, double> rowMajor(
+    QCPRowMajorDataSource<double, double> rowMajor(
         std::span<const double>(keys), interleaved.data(), n, 2, 2, qcp::unowned);
     std::vector<double> negated(values.size());
     std::transform(values.begin(), values.end(), negated.begin(), [](double v) { return -v; });
@@ -243,7 +243,7 @@ void TestColorByScalar::rowMajorIndexedMatchesSoA()
 namespace {
 
 // n samples, two columns, keys 0..n with a hole in [0.3 n, 0.4 n) so some bins stay empty.
-std::shared_ptr<QCPMultiDataSource> holeySource(int n)
+std::shared_ptr<QCPDataSource> holeySource(int n)
 {
     std::vector<double> keys, a, b;
     for (int i = 0; i < n; ++i)
@@ -258,7 +258,7 @@ std::shared_ptr<QCPMultiDataSource> holeySource(int n)
 }
 
 // A summary of source whose slots name the rows their extremes came from.
-void checkRowNumbers(const qcp::algo::RowSummary& summary, const QCPMultiDataSource& src)
+void checkRowNumbers(const qcp::algo::RowSummary& summary, const QCPDataSource& src)
 {
     QVERIFY(summary.hasRowNumbers);
     QCOMPARE(static_cast<int>(summary.columns.size()), src.columnCount());
@@ -280,7 +280,7 @@ void checkRowNumbers(const qcp::algo::RowSummary& summary, const QCPMultiDataSou
     }
 }
 
-qcp::algo::RowSummary summaryOf(const QCPMultiDataSource& src, bool withRowNumbers)
+qcp::algo::RowSummary summaryOf(const QCPDataSource& src, bool withRowNumbers)
 {
     std::any cache;
     qcp::algo::buildL1Cache(src, ViewportParams{}, cache, withRowNumbers);
@@ -763,7 +763,7 @@ void TestColorByScalar::coloredRunsMeetWithButtEndsOnExport()
 
 namespace {
 
-QCPGraph* rampGraph(QCustomPlot* plot, std::shared_ptr<QCPMultiDataSource> src,
+QCPGraph* rampGraph(QCustomPlot* plot, std::shared_ptr<QCPDataSource> src,
                          std::vector<double> scalar)
 {
     auto* mg = plot->add<QCPGraph>().get();

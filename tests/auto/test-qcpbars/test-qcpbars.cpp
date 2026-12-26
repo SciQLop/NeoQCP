@@ -269,7 +269,7 @@ void TestQCPBars::dataSharing()
 {
   QCPBars *bars2 = mPlot->add<QCPBars>().get();
   
-  auto data = std::make_shared<QCPGrowableMultiDataSource>(
+  auto data = std::make_shared<QCPGrowableDataSource>(
       std::vector<double> { -1, 1, -2, 2 }, std::vector<std::vector<double>> { { 1, 2, 0, 3 } });
   mBars->setDataSource(data);
   bars2->setDataSource(data);

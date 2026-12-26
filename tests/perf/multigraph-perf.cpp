@@ -12,7 +12,7 @@
 //   data_setup      — data source construction + preview build
 
 #include <qcustomplot.h>
-#include <datasource/resampled-multi-datasource.h>
+#include <datasource/resampled-datasource.h>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <csignal>
@@ -119,7 +119,7 @@ static void scenarioL1Resampling(int iters)
     for (auto& col : data.columns)
         spans.emplace_back(col.data(), col.size());
 
-    auto src = std::make_shared<QCPSoAMultiDataSource<
+    auto src = std::make_shared<QCPSoADataSource<
         std::span<const double>, std::span<const double>>>(
         std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
@@ -146,7 +146,7 @@ static void scenarioL2Resampling(int iters)
     for (auto& col : data.columns)
         spans.emplace_back(col.data(), col.size());
 
-    auto src = std::make_shared<QCPSoAMultiDataSource<
+    auto src = std::make_shared<QCPSoADataSource<
         std::span<const double>, std::span<const double>>>(
         std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
@@ -190,7 +190,7 @@ static void scenarioAdaptive(int iters)
     for (auto& col : data.columns)
         spans.emplace_back(col.data(), col.size());
 
-    auto src = std::make_shared<QCPSoAMultiDataSource<
+    auto src = std::make_shared<QCPSoADataSource<
         std::span<const double>, std::span<const double>>>(
         std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
@@ -237,7 +237,7 @@ static void scenarioDataSetup(int iters)
         for (auto& col : data.columns)
             spans.emplace_back(col.data(), col.size());
 
-        auto src = std::make_shared<QCPSoAMultiDataSource<
+        auto src = std::make_shared<QCPSoADataSource<
             std::span<const double>, std::span<const double>>>(
             std::span<const double>(data.keys), std::move(spans), qcp::unowned);
         if (!src) abort();

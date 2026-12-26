@@ -18,7 +18,7 @@
 
 class QCPAxis;
 class QCPAxisRect;
-class QCPMultiDataSource;
+class QCPDataSource;
 
 struct ViewportParams {
     QCPRange keyRange;
@@ -41,8 +41,8 @@ template <typename In>
 {
     return source;
 }
-[[nodiscard]] QCP_LIB_DECL std::shared_ptr<const QCPMultiDataSource>
-sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source);
+[[nodiscard]] QCP_LIB_DECL std::shared_ptr<const QCPDataSource>
+sourceForJob(const std::shared_ptr<const QCPDataSource>& source);
 
 //! Which rows of a stream a source holds: the number of the first one, and how many there are.
 struct RowsHeld
@@ -54,9 +54,9 @@ struct RowsHeld
 };
 
 //! The rows of a source that does not number them start at 0. None for other data. Pointers, not a
-//! template: a template would take a class derived from QCPMultiDataSource for itself.
+//! template: a template would take a class derived from QCPDataSource for itself.
 [[nodiscard]] inline RowsHeld rowsHeldBy(const void*) { return {}; }
-[[nodiscard]] QCP_LIB_DECL RowsHeld rowsHeldBy(const QCPMultiDataSource* source);
+[[nodiscard]] QCP_LIB_DECL RowsHeld rowsHeldBy(const QCPDataSource* source);
 
 QCP_LIB_DECL void warnOfFailedWork(const char* error);
 
@@ -451,7 +451,7 @@ private:
 using QCPColormapPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>;
 using QCPHistogramPipeline = QCPAsyncPipeline<QCPDataSource, QCPColorMapData>;
 
-using QCPGraphPipeline = QCPAsyncPipeline<QCPMultiDataSource, QCPMultiDataSource>;
+using QCPGraphPipeline = QCPAsyncPipeline<QCPDataSource, QCPDataSource>;
 
 namespace qcp::algo { struct Histogram1D; }
-using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPMultiDataSource, qcp::algo::Histogram1D>;
+using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPDataSource, qcp::algo::Histogram1D>;

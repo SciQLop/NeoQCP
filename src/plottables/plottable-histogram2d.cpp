@@ -122,9 +122,9 @@ void QCPHistogram2D::installTransform()
         });
 }
 
-QCPDataSourceOps QCPHistogram2D::dataSource() const
+QCPDataSourceOps<QCPHistogram2D, const QCPDataSource> QCPHistogram2D::dataSource() const
 {
-    return QCPDataSourceOps(const_cast<QCPHistogram2D*>(this),
+    return QCPDataSourceOps<QCPHistogram2D, const QCPDataSource>(const_cast<QCPHistogram2D*>(this),
                             [](const QCPHistogram2D& histogram) -> const QCPDataSource* {
                                 return histogram.mDataSource.get();
                             });
@@ -138,6 +138,8 @@ QCPHistogram2DFeed QCPHistogram2D::feed()
 
 void QCPHistogram2D::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
+    QCP_CHECK_OR_RETURN(!source || source->columnCount() == 1,
+                        "a 2-D histogram reads one value column", );
     update();
     mDataSource = std::move(source);
     invalidateBoundsCache();
@@ -168,8 +170,8 @@ bool QCPHistogram2D::cachedFiniteBounds(QCPRange& keyOut, QCPRange& valueOut,
     if (!entry.valid)
     {
         entry.found = mDataSource
-            && mDataSource->finiteKeyValueBounds(entry.key, entry.value,
-                                                 keyPositiveOnly, valuePositiveOnly);
+            && qcp::algo::finitePointBounds(*mDataSource, entry.key, entry.value,
+                                            keyPositiveOnly, valuePositiveOnly);
         entry.valid = true;
     }
     keyOut = entry.key;
@@ -490,7 +492,7 @@ QCPRange QCPHistogram2D::getValueRange(bool& foundRange, QCP::SignDomain inSignD
     const bool hasKeyRestriction = inKeyRange.lower != inKeyRange.upper
                                     || inKeyRange.lower != 0.0;
     if (!hasKeyRestriction)
-        return mDataSource->valueRange(foundRange, inSignDomain, inKeyRange);
+        return mDataSource->valueRange(0, foundRange, inSignDomain, inKeyRange);
 
     // Histogram keys are scattered: the source's key-restricted valueRange
     // binary-searches sorted keys (graph contract) and would be wrong here —
@@ -504,7 +506,7 @@ QCPRange QCPHistogram2D::getValueRange(bool& foundRange, QCP::SignDomain inSignD
         const double k = mDataSource->keyAt(i);
         if (k < inKeyRange.lower || k > inKeyRange.upper)
             continue;
-        const double v = mDataSource->valueAt(i);
+        const double v = mDataSource->valueAt(0, i);
         if (inSignDomain == QCP::sdPositive && v <= 0) continue;
         if (inSignDomain == QCP::sdNegative && v >= 0) continue;
         if (v < lo) lo = v;

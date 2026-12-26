@@ -111,8 +111,8 @@ public:
             std::source_location::current());
     }
 
-    void setDataSource(std::unique_ptr<QCPMultiDataSource> source) const;
-    void setDataSource(std::shared_ptr<QCPMultiDataSource> source) const;
+    void setDataSource(std::unique_ptr<QCPDataSource> source) const;
+    void setDataSource(std::shared_ptr<QCPDataSource> source) const;
 
 private:
     friend class QCPGraph;

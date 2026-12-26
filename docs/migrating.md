@@ -266,7 +266,7 @@ These patterns need a change:
 | Before | What to write |
 |---|---|
 | `QCPMultiGraph` (a 3.0 preview class) | `QCPGraph`. The helper classes follow: `QCPGraphOps`, `QCPGraphPipeline`, `QCPGraphComponent`. |
-| `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoAMultiDataSource`. |
+| `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoADataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
 | `tracer->setGraph(graph)` and `setLineGraph(graph, component)` | `tracer->setGraph(graph, component)`. `lineGraph()` is `graph()`. |
@@ -336,7 +336,7 @@ GUI thread. {doc}`graphs` explains it.
 
 Data sources that view buffers no longer take an optional `std::shared_ptr<const void>` as a guard.
 The guard parameter is gone.
-Every non-owning path now requires a `qcp::Keeper` as its last argument: `viewData()` and `viewRowMajorData()` on `QCPGraph`, `QCPColorMap` and `QCPHistogram2D`, the `QCPRowMajorMultiDataSource` constructor, and the SoA source constructors when any of their containers views memory.
+Every non-owning path now requires a `qcp::Keeper` as its last argument: `viewData()` and `viewRowMajorData()` on `QCPGraph`, `QCPColorMap` and `QCPHistogram2D`, the `QCPRowMajorDataSource` constructor, and the SoA source constructors when any of their containers views memory.
 Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. `qcp::keep(owner1, owner2)` holds several owners.
 A SoA source whose containers all own their storage takes no keeper.
 
@@ -396,7 +396,7 @@ Plottables:
 - <a href="api/classQCPHistogram.html">QCPHistogram</a>: a 1-D histogram of every column of a data source, on shared bins, binned on a worker thread. See {doc}`plottables`.
 - <a href="api/classQCPIntervals.html">QCPIntervals</a>: a timeline of intervals on lanes, editable with the mouse and the keyboard. See {doc}`plottables`.
 
-Data sources, for the zero-copy plottables: `QCPSoADataSource`, `QCPSoAMultiDataSource`, `QCPRowMajorMultiDataSource`, `QCPSoADataSource2D`, and their abstract bases.
+Data sources, for the zero-copy plottables: `QCPSoADataSource`, `QCPRowMajorDataSource`, `QCPSoADataSource2D`, and their abstract bases.
 
 Items and overlays:
 
@@ -447,7 +447,7 @@ Plot-wide settings:
 | `setDataScaleType()`, `dataScaleType()`, `dataScaleTypeChanged()` and the `dataScaleType` property on a colour scale or a colour-mapped plottable | `setDataScale()`, `dataScale()`, `dataScaleChanged()` and the `dataScale` property, taking a `QCPScale`: `setDataScale(QCPScale::log())` |
 | `QCPColorGradient::color(value, range, bool logarithmic)` and the `bool logarithmic` argument of its `colorize()` overloads | the same calls with a `QCPScale` (linear by default): `color(value, range, QCPScale::log())` |
 | `ViewportParams::keyLogScale` and `valueLogScale` | `ViewportParams::keyScale` and `valueScale`, both `QCPScale` |
-| `QCPMultiDataSource::linesInData(..., bool logKeys, bool cacheGaps)`, its overrides, and `qcp::algo::linesInData(..., bool logKeys)` | the same calls with a `QCPScale`: `linesInData(column, begin, end, pixelsPerKey, indices, axis->scale(), cacheGaps)`. The buckets are equal key spans on a linear scale, equal decades on a log one (`pixelsPerKey` then counts pixels per decade), equal scale spans on any other |
+| `QCPDataSource::linesInData(..., bool logKeys, bool cacheGaps)`, its overrides, and `qcp::algo::linesInData(..., bool logKeys)` | the same calls with a `QCPScale`: `linesInData(column, begin, end, pixelsPerKey, indices, axis->scale(), cacheGaps)`. The buckets are equal key spans on a linear scale, equal decades on a log one (`pixelsPerKey` then counts pixels per decade), equal scale spans on any other |
 | `qcp::algo2d::resample(..., bool yLogScale, bool zLogScale, ...)` and `ResampleCache::yLog` | a `QCPScale` for the rows and one for the colour values (`QCPScale::log()`, `QCPScale()`), and one for the columns, all in a `ResampleOptions`: `resample(src, begin, end, xRange, yRange, width, height, { .yScale = QCPScale::log(), .gapThreshold = 2 }, cache)`. Every option has a default |
 | `qcp::algo::bin2d(..., bool keyLog, bool valueLog)`, `bin1d(..., bool log)`, `binEdges(..., bool log)`, `expandIfFlat(range, bool log)`, `binWidths(..., bool log)`, `BinAxis::make(..., bool log)` and `Histogram1D::log` | the same with a `QCPScale` (linear by default), and `Histogram1D::scale`: `binEdges(QCPRange(1, 1000), 3, QCPScale::log())` |
 | `QCPPlottable::mKeyAxis`, `mValueAxis` (protected members, now private) | in a subclass, the protected `keyAxisRaw()`/`valueAxisRaw()` (raw pointers, for per-point code) or `system()`; from outside, `keyAxis()`/`valueAxis()` (handles). All are null on a non-cartesian system |
@@ -461,7 +461,7 @@ Plot-wide settings:
 | `QCPItem::dataExtent()` | `dataRect()`; a subclass overrides the protected `indexExtent()` |
 | `QCPAxisRect::setupFullAxesBox(bool)` | `setFrame()`: four visible axes, the top and right ones taking the bottom and left ones' range, scale, ticker and format, without tick labels, and linked to them. The ranges are linked whatever the call, where `setupFullAxesBox()` left them apart. `setFrame({ .ticks = false, .grid = false })` draws a bare frame: a frame around axes whose ticks you turned off is `setFrame({ .ticks = false })`. A `ticks` field left at `true` leaves the axes as they are; `false` calls `setTicks(false)` on all four, which stops the ticks and their labels being drawn (the `tickLabels()` property still reads true) |
 | Overriding `QCPItem::mousePressEvent(QMouseEvent*, ...)`, `mouseMoveEvent`, `mouseReleaseEvent`, `mouseDoubleClickEvent` | the same four taking a `QCPMouseEvent*`; the `QMouseEvent` ones are `final` |
-| The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoAMultiDataSource`, `QCPSoADataSource2D` and `QCPRowMajorMultiDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
+| The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 
@@ -499,11 +499,11 @@ The base classes of the 3.0 line lose the word. No alias is kept: rename the nam
 | `QCPAbstractLine` | `QCPLine` |
 | `QCPAbstractColorMapped` | `QCPColorMapped` |
 | `QCPAbstractSpanItem` | `QCPSpanItem` |
-| `QCPAbstractDataSource` | `QCPDataSource` |
 | `QCPAbstractDataSource2D` | `QCPDataSource2D` |
-| `QCPAbstractMultiDataSource` | `QCPMultiDataSource` |
+| `QCPAbstractDataSource`, `QCPAbstractMultiDataSource`, `QCPMultiDataSource` | `QCPDataSource`: one class for one value column and for many. `valueAt()` and `valueRange()` take the column first: `valueAt(0, i)` |
+| `QCPSoAMultiDataSource`, `QCPRowMajorMultiDataSource` | `QCPSoADataSource`, `QCPRowMajorDataSource`. With one value column, `QCPSoADataSource(keys, values)` still works |
 
-`QCPAbstractPaintBuffer` is internal and keeps its name. The source files are named after the new classes: `datasource.h`, `datasource-2d.h` and `multi-datasource.h`.
+`QCPAbstractPaintBuffer` is internal and keeps its name. The source files are named after the new classes: `datasource.h` and `datasource-2d.h`.
 
 ## `update()` redraws, `updateLayout()` lays out
 

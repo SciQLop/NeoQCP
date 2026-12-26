@@ -4,11 +4,11 @@
 #include "qcustomplot.h"
 #include "datasource/algorithms.h"
 #include "datasource/keeper.h"
-#include "datasource/resampled-multi-datasource.h"
-#include "datasource/row-major-multi-datasource.h"
+#include "datasource/resampled-datasource.h"
+#include "datasource/row-major-datasource.h"
 #include "datasource/soa-datasource-2d.h"
 #include "datasource/soa-datasource.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "plottables/plottable-waterfall.h"
 #include <algorithm>
 #include <array>
@@ -23,7 +23,7 @@ namespace
 {
 
 // 1M points, one NaN run per 1000 rows, kept deterministic so the thinning is reproducible.
-QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> millionPointSource()
+QCPSoADataSource<std::vector<double>, std::vector<double>> millionPointSource()
 {
     const int n = 1000000;
     std::vector<double> keys(n);
@@ -41,7 +41,7 @@ QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> millionPointSour
 }
 
 // Fits the axes to the source and returns its key pixels per key unit.
-double fitKeyPixelsPerUnit(QCustomPlot* plot, const QCPMultiDataSource& src)
+double fitKeyPixelsPerUnit(QCustomPlot* plot, const QCPDataSource& src)
 {
     plot->xAxis->setRange(src.keyAt(0), src.keyAt(src.size() - 1));
     bool found = false;
@@ -299,7 +299,7 @@ void TestDataSource::algoGapsFollowTheSymlogSpace()
              std::vector<int> { 301 });
 
     // A datasource drawn through that measure breaks its line nowhere.
-    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> source(keys,
+    const QCPSoADataSource<std::vector<double>, std::vector<double>> source(keys,
                                                                                oneColumn(values));
     QCOMPARE(nanBreaks(source.linesInData(0, 0, 600, 0.0, nullptr, symlog)), 0);
     QVERIFY(nanBreaks(source.linesInData(0, 0, 600, 0.0)) > 0);
@@ -337,7 +337,7 @@ void TestDataSource::soaOwningVector()
     QVERIFY(!src.empty());
     QCOMPARE(src.keyAt(0), 1.0);
     QCOMPARE(src.keyAt(2), 3.0);
-    QCOMPARE(src.valueAt(1), 20.0);
+    QCOMPARE(src.valueAt(0, 1), 20.0);
 }
 
 void TestDataSource::soaViewSpan()
@@ -349,7 +349,7 @@ void TestDataSource::soaViewSpan()
 
     QCOMPARE(src.size(), 3);
     QCOMPARE(src.keyAt(1), 2.0);
-    QCOMPARE(src.valueAt(2), 30.0);
+    QCOMPARE(src.valueAt(0, 2), 30.0);
 }
 
 void TestDataSource::soaFindBeginEnd()
@@ -378,7 +378,7 @@ void TestDataSource::soaRangeQueries()
     QCOMPARE(kr.lower, 1.0);
     QCOMPARE(kr.upper, 3.0);
 
-    auto vr = src.valueRange(found);
+    auto vr = src.valueRange(0, found);
     QVERIFY(found);
     QCOMPARE(vr.lower, -5.0);
     QCOMPARE(vr.upper, 10.0);
@@ -392,14 +392,14 @@ void TestDataSource::soaIntValues()
         std::move(keys), std::move(values));
 
     QCOMPARE(src.size(), 3);
-    QCOMPARE(src.valueAt(0), 100.0);
-    QCOMPARE(src.valueAt(2), 300.0);
+    QCOMPARE(src.valueAt(0, 0), 100.0);
+    QCOMPARE(src.valueAt(0, 2), 300.0);
 }
 
 void TestDataSource::multiSoaGapThresholdZeroDisablesGaps()
 {
     // Issue SciQLopPlots#118: irregular state changes must be drawable as one line.
-    QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(
+    QCPSoADataSource<std::vector<double>, std::vector<double>> src(
         std::vector<double>{0, 1, 5, 6, 12}, oneColumn({1, 0, 1, 0, 0}));
 
     QVERIFY(nanBreaks(src.linesInData(0, 0, 5, 0)) > 0);
@@ -419,7 +419,7 @@ void TestDataSource::everySourceBreaksItsLinesAlike()
         { 2.0, 1.0, 4.0, -1.0, -2.0, 3.0, 5.0 },
     };
 
-    QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> soa(keys, columns);
+    QCPSoADataSource<std::vector<double>, std::vector<double>> soa(keys, columns);
 
     // Row-major, with a stride wider than the column count.
     const int rows = static_cast<int>(keys.size());
@@ -428,7 +428,7 @@ void TestDataSource::everySourceBreaksItsLinesAlike()
     for (int r = 0; r < rows; ++r)
         for (int c = 0; c < 2; ++c)
             rowMajor[r * stride + c] = columns[c][r];
-    QCPRowMajorMultiDataSource<double, double> rowMajorSource(std::span<const double>(keys),
+    QCPRowMajorDataSource<double, double> rowMajorSource(std::span<const double>(keys),
                                                               rowMajor.data(), rows, 2, stride,
                                                               qcp::unowned);
 
@@ -439,9 +439,9 @@ void TestDataSource::everySourceBreaksItsLinesAlike()
     bins.values = columns[0];
     bins.values.insert(bins.values.end(), columns[1].begin(), columns[1].end());
     bins.gapRatio.assign(keys.size(), 0.0f);
-    QCPResampledMultiDataSource resampled(std::move(bins));
+    QCPResampledDataSource resampled(std::move(bins));
 
-    auto shared = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto shared = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         keys, columns);
     QCPWaterfallDataAdapter waterfall(shared, { 0.0, 5.0 }, { 1.0, -1.0 }, 2.0);
 
@@ -550,7 +550,7 @@ void TestDataSource::soaMismatchedLengthsDegradeToEmpty()
     bool found = true;
     QVERIFY(src.keyRange(found).size() == 0);
     QVERIFY(!found);
-    QVERIFY(src.valueRange(found).size() == 0);
+    QVERIFY(src.valueRange(0, found).size() == 0);
     QVERIFY(!found);
 }
 
@@ -626,7 +626,7 @@ void TestDataSource::multiGraphSharedSource()
     auto* g1 = mPlot->add<QCPGraph>().get();
     auto* g2 = mPlot->add<QCPGraph>().get();
 
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double>{1.0, 2.0}, oneColumn({10.0, 20.0}));
     g1->setDataSource(source);
     g2->setDataSource(source);
@@ -844,7 +844,7 @@ void TestDataSource::keepRefusesANullOwner()
 void TestDataSource::borrowedSourceNeedsAKeeper()
 {
     using Span = std::span<const double>;
-    using Multi = QCPSoAMultiDataSource<Span, Span>;
+    using Multi = QCPSoADataSource<Span, Span>;
     static_assert(!std::is_constructible_v<Multi, Span, std::vector<Span>>);
     static_assert(std::is_constructible_v<Multi, Span, std::vector<Span>, qcp::Keeper>);
 
@@ -861,7 +861,7 @@ void TestDataSource::borrowedSourceNeedsAKeeper()
     static_assert(std::is_constructible_v<Mixed, std::vector<double>, std::vector<double>, Span,
                                           qcp::Keeper>);
 
-    using RowMajor = QCPRowMajorMultiDataSource<double, double>;
+    using RowMajor = QCPRowMajorDataSource<double, double>;
     static_assert(!std::is_constructible_v<RowMajor, Span, const double*, qsizetype, qsizetype,
                                             qsizetype>);
     static_assert(std::is_constructible_v<RowMajor, Span, const double*, qsizetype, qsizetype,
@@ -870,7 +870,7 @@ void TestDataSource::borrowedSourceNeedsAKeeper()
 
 void TestDataSource::owningSourceTakesNoKeeper()
 {
-    using Multi = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Multi = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     static_assert(std::is_constructible_v<Multi, std::vector<double>,
                                           std::vector<std::vector<double>>>);
     static_assert(!std::is_constructible_v<Multi, std::vector<double>,

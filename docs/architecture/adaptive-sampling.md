@@ -159,7 +159,7 @@ With several columns, `QCPGraph` calls `linesInData()` once per column over the 
 | `src/datasource/algorithms.h` | `qcp::algo::linesInData()` — the per-pixel algorithm, in data space (`envelopeInto()`, `KeyBucketGrid`, `LogKeyBucketGrid`); gap detection |
 | `src/datasource/row-summary.h` | `RowSummary`, `summarizeSlots()` — the slots of level 1, and how a range of them is computed |
 | `src/datasource/graph-resampler.h` | `buildL1Cache()` — the level 1 job; `KeyBinning` — the bins of a view |
-| `src/datasource/resampled-multi-datasource.h` | `resampleL2Multi()` — level 2, and the source the graph draws it from |
+| `src/datasource/resampled-datasource.h` | `resampleL2Multi()` — level 2, and the source the graph draws it from |
 | `src/plottables/plottable-graph.h/.cpp` | QCPGraph — drives the levels and the line cache in `draw()` |
-| `src/datasource/multi-datasource.h` | QCPMultiDataSource — the graph's data source interface, `linesInData(column, ...)` |
-| `src/datasource/soa-multi-datasource.h` | QCPSoAMultiDataSource — keys plus one value array per column |
+| `src/datasource/datasource.h` | QCPDataSource — the graph's data source interface, `linesInData(column, ...)` |
+| `src/datasource/soa-datasource.h` | QCPSoADataSource — keys plus one value array per column |

@@ -13,13 +13,13 @@
 #include <mutex>
 #include <datasource/async-pipeline.h>
 #include <datasource/graph-resampler.h>
-#include <datasource/growable-multi-datasource.h>
+#include <datasource/growable-datasource.h>
 #include <datasource/histogram-binner.h>
 #include <datasource/pipeline-scheduler.h>
-#include <datasource/resampled-multi-datasource.h>
+#include <datasource/resampled-datasource.h>
 #include <datasource/soa-datasource-2d.h>
 #include <datasource/soa-datasource.h>
-#include <datasource/soa-multi-datasource.h>
+#include <datasource/soa-datasource.h>
 #include <future>
 #include <limits>
 #include <numeric>
@@ -44,10 +44,10 @@ std::vector<std::vector<double>> oneColumn(std::vector<double> values)
     return std::vector<std::vector<double>> { std::move(values) };
 }
 
-std::shared_ptr<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>
+std::shared_ptr<QCPSoADataSource<std::vector<double>, std::vector<double>>>
 oneColumnSource(std::vector<double> keys, std::vector<double> values)
 {
-    return std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::move(keys), oneColumn(std::move(values)));
 }
 
@@ -60,7 +60,7 @@ const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
 }
 
 // Synthetic multi-column source that computes data on-the-fly without allocating N arrays.
-class SyntheticLargeMultiSource : public QCPMultiDataSource
+class SyntheticLargeMultiSource : public QCPDataSource
 {
 public:
     explicit SyntheticLargeMultiSource(int n, int cols) : mN(n), mCols(cols) {}
@@ -96,7 +96,7 @@ private:
 
 // Keys spanning [-span, span] with value = key: a symlog key axis has a real linear band to thin,
 // and a bin's value spread says how far from it its rows were.
-class SymmetricLargeMultiSource : public QCPMultiDataSource
+class SymmetricLargeMultiSource : public QCPDataSource
 {
 public:
     SymmetricLargeMultiSource(int n, double span) : mN(n), mSpan(span) {}
@@ -139,7 +139,7 @@ private:
 };
 
 // What a view of \a src is drawn from: four bins per pixel, one (min, max) pair of rows each.
-std::shared_ptr<QCPResampledMultiDataSource> viewOf(const QCPMultiDataSource& src,
+std::shared_ptr<QCPResampledDataSource> viewOf(const QCPDataSource& src,
                                                     const QCPRange& range, int pixels)
 {
     ViewportParams vp;
@@ -173,7 +173,7 @@ bool comesFromItsOwnRows(double min, double max, const QCPScale& scale, double b
 }
 
 // The lowest and highest value of each bin of \a view, whatever their order in the line.
-Pairs extremesOf(const QCPMultiDataSource& view, int column)
+Pairs extremesOf(const QCPDataSource& view, int column)
 {
     Pairs pairs;
     for (qsizetype i = 0; i + 1 < view.size(); i += 2)
@@ -443,7 +443,7 @@ void TestPipeline::pipelineTransformRuns()
     QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 1000);
 
     QVERIFY(pipeline.result() != nullptr);
-    QCOMPARE(pipeline.result()->valueAt(0), 10.0);
+    QCOMPARE(pipeline.result()->valueAt(0, 0), 10.0);
 }
 
 void TestPipeline::theFirstJobReportsBusyThenIdleWhenItLands()
@@ -698,7 +698,7 @@ void TestPipeline::pipelineCachePreservedOnViewport()
     pipeline.onViewportChanged(ViewportParams{});
     QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 1000);
 
-    QCOMPARE(pipeline.result()->valueAt(0), 2.0);
+    QCOMPARE(pipeline.result()->valueAt(0, 0), 2.0);
 }
 
 void TestPipeline::pipelineCacheClearedOnDataChange()
@@ -722,11 +722,11 @@ void TestPipeline::pipelineCacheClearedOnDataChange()
 
     pipeline.setSource(source);
     QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 1000);
-    QCOMPARE(pipeline.result()->valueAt(0), 1.0);
+    QCOMPARE(pipeline.result()->valueAt(0, 0), 1.0);
 
     pipeline.setSource(source);
     QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 1000);
-    QCOMPARE(pipeline.result()->valueAt(0), 1.0);
+    QCOMPARE(pipeline.result()->valueAt(0, 0), 1.0);
 }
 
 void TestPipeline::pipelineInterimResult()
@@ -759,7 +759,7 @@ void TestPipeline::pipelineInterimResult()
     gate.store(true);
 
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 2000);
-    QCOMPARE(pipeline.result()->valueAt(0), 42.0);
+    QCOMPARE(pipeline.result()->valueAt(0, 0), 42.0);
 }
 
 void TestPipeline::pipelineDestructionWhileRunning()
@@ -816,8 +816,8 @@ void TestPipeline::whatAJobReadIsFreedOnItsWorker()
     const auto started = std::make_shared<QSemaphore>();
     const auto gate = std::make_shared<QSemaphore>();
     pipeline.setTransform(TransformKind::ViewportIndependent,
-                          [started, gate](const QCPMultiDataSource&, const ViewportParams&,
-                                          std::any&) -> std::shared_ptr<QCPMultiDataSource>
+                          [started, gate](const QCPDataSource&, const ViewportParams&,
+                                          std::any&) -> std::shared_ptr<QCPDataSource>
                           {
                               started->release();
                               gate->acquire();
@@ -843,12 +843,12 @@ void TestPipeline::noSnapshotIsLeftWhenAJobLands()
     constexpr int rows = 1000;
     std::vector<double> keys(rows);
     std::iota(keys.begin(), keys.end(), 0.0);
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(keys, oneColumn(keys), true);
+    const auto source = std::make_shared<QCPGrowableDataSource>(keys, oneColumn(keys), true);
     QCPPipelineScheduler scheduler;
     QCPGraphPipeline pipeline(&scheduler);
     pipeline.setTransform(TransformKind::ViewportIndependent,
-                          [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
-                              -> std::shared_ptr<QCPMultiDataSource> { return nullptr; });
+                          [](const QCPDataSource&, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPDataSource> { return nullptr; });
     std::vector<bool> editedInPlace;
     connect(&pipeline, &QCPGraphPipeline::finished, this,
             [&]
@@ -1355,7 +1355,7 @@ void TestPipeline::pipelineSourceReplacedDuringJob()
             while (!gate.load()) QThread::msleep(5);
             int n = src.size();
             std::vector<double> k(n), v(n);
-            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(i); }
+            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(0, i); }
             return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
                 std::move(k), std::move(v));
         });
@@ -1391,7 +1391,7 @@ void TestPipeline::pipelineRapidFireDeliverResult()
             QThread::msleep(10);
             int n = src.size();
             std::vector<double> k(n), v(n);
-            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(i); }
+            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(0, i); }
             return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
                 std::move(k), std::move(v));
         });
@@ -1580,9 +1580,10 @@ private:
 class FailingSamples final : public QCPDataSource, public FailsInJobs
 {
 public:
+    int columnCount() const override { return 1; }
     qsizetype size() const override { return 1000; }
     double keyAt(qsizetype i) const override { return double(i); }
-    double valueAt(qsizetype i) const override
+    double valueAt(int, qsizetype i) const override
     {
         check();
         return double(i % 10);
@@ -1592,7 +1593,7 @@ public:
         found = true;
         return QCPRange(0, 999);
     }
-    QCPRange valueRange(bool& found, QCP::SignDomain, const QCPRange&) const override
+    QCPRange valueRange(int, bool& found, QCP::SignDomain, const QCPRange&) const override
     {
         found = true;
         return QCPRange(0, 9);
@@ -2378,14 +2379,14 @@ void TestPipeline::aJobReadsTheRowsItStartsWith()
     QCPGraphPipeline pipeline(waitsForAScheduler ? nullptr : &scheduler);
     pipeline.setTransform(
         TransformKind::ViewportIndependent,
-        [&](const QCPMultiDataSource& source, const ViewportParams&, std::any&)
-            -> std::shared_ptr<QCPMultiDataSource>
+        [&](const QCPDataSource& source, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPDataSource>
         {
             gate.acquire();
             keysRead.emplace_back(source.rawKeyData(), source.rawKeyData() + source.size());
             return {};
         });
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(std::vector<double> { 0, 1, 2 },
+    const auto source = std::make_shared<QCPGrowableDataSource>(std::vector<double> { 0, 1, 2 },
                                                                      oneColumn({ 0, 1, 2 }));
     const double value[] = { 9 };
     QSignalSpy finished(&pipeline, &QCPGraphPipeline::finished);
@@ -2425,7 +2426,7 @@ void TestPipeline::aWaterfallsJobReadsTheRowsItWasMadeFor()
     constexpr int rows = 300'000;
     std::vector<double> keys(rows);
     std::iota(keys.begin(), keys.end(), 0.0);
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(std::move(keys), oneColumn(std::vector<double>(rows, 1.0)));
+    const auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys), oneColumn(std::vector<double>(rows, 1.0)));
     auto* graph = mPlot->add<QCPWaterfallGraph>().get();
     graph->setDataSource(source); // its job waits behind the gate
     const double value[] = { 1.0 };
@@ -2457,8 +2458,8 @@ void TestPipeline::pendingDataRunsBeforeAPendingViewport()
     QCPPipelineScheduler scheduler(&pool);
     QCPGraphPipeline pipeline(&scheduler);
     pipeline.setTransform(TransformKind::ViewportDependent,
-                          [&](const QCPMultiDataSource&, const ViewportParams& viewport, std::any& cache)
-                              -> std::shared_ptr<QCPMultiDataSource>
+                          [&](const QCPDataSource&, const ViewportParams& viewport, std::any& cache)
+                              -> std::shared_ptr<QCPDataSource>
                           {
                               gate.acquire();
                               runs.push_back({ viewport.keyRange.upper, cache.has_value() });
@@ -2491,8 +2492,8 @@ void TestPipeline::aDeferredRequestSettlesWhenTheTransformIsGone()
     QCPPipelineScheduler scheduler;
     QCPGraphPipeline pipeline(nullptr);
     pipeline.setTransform(TransformKind::ViewportIndependent,
-                          [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
-                              -> std::shared_ptr<QCPMultiDataSource> { return {}; });
+                          [](const QCPDataSource&, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPDataSource> { return {}; });
     pipeline.setSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
     QVERIFY(pipeline.isBusy());
     pipeline.clearTransform();
@@ -2523,8 +2524,8 @@ void TestPipeline::aViewRequestDiesWithTheInput()
     const auto setTransform = [&]
     {
         pipeline.setTransform(TransformKind::ViewportDependent,
-                              [&](const QCPMultiDataSource&, const ViewportParams&, std::any&)
-                                  -> std::shared_ptr<QCPMultiDataSource>
+                              [&](const QCPDataSource&, const ViewportParams&, std::any&)
+                                  -> std::shared_ptr<QCPDataSource>
                               {
                                   ++jobs;
                                   started.release();
@@ -2565,13 +2566,13 @@ void TestPipeline::aViewRequestDiesWithTheInput()
 
 void TestPipeline::aJobReadsAUsersSourceItself()
 {
-    std::atomic<const QCPMultiDataSource*> read { nullptr };
+    std::atomic<const QCPDataSource*> read { nullptr };
     QThreadPool pool;
     QCPPipelineScheduler scheduler(&pool);
     QCPGraphPipeline pipeline(&scheduler);
     pipeline.setTransform(TransformKind::ViewportIndependent,
-                          [&](const QCPMultiDataSource& source, const ViewportParams&, std::any&)
-                              -> std::shared_ptr<QCPMultiDataSource>
+                          [&](const QCPDataSource& source, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPDataSource>
                           {
                               read = &source;
                               return {};
@@ -2579,7 +2580,7 @@ void TestPipeline::aJobReadsAUsersSourceItself()
     const auto source = oneColumnSource({ 0, 1 }, { 0, 1 });
     pipeline.setSource(source);
     QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
-    QCOMPARE(read.load(), static_cast<const QCPMultiDataSource*>(source.get()));
+    QCOMPARE(read.load(), static_cast<const QCPDataSource*>(source.get()));
 }
 
 void TestPipeline::workOnThePoolEndsOnThePipelinesThread()
@@ -2725,7 +2726,7 @@ void TestPipeline::graphResamplerLevel1AndLevel2()
         vals[i] = std::sin(i * 0.01);
     }
     const auto src = oneColumnSource(keys, vals);
-    const auto keysAreIn = [](const QCPMultiDataSource& view, const QCPRange& range)
+    const auto keysAreIn = [](const QCPDataSource& view, const QCPRange& range)
     {
         for (qsizetype i = 0; i < view.size(); ++i)
             if (view.keyAt(i) < range.lower - 1 || view.keyAt(i) > range.upper + 1)
@@ -2800,9 +2801,9 @@ void TestPipeline::multiGraphL2FollowsFallingData()
     std::vector<std::vector<double>> cols = {std::vector<double>(N), std::vector<double>(N)};
     for (int i = 0; i < N; ++i)
         keys[i] = i, cols[0][i] = -i, cols[1][i] = i;
-    QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(keys, cols);
-    const auto falling = [](const QCPMultiDataSource& s, int i) { return s.valueAt(0, i); };
-    const auto rising = [](const QCPMultiDataSource& s, int i) { return -s.valueAt(1, i); };
+    QCPSoADataSource<std::vector<double>, std::vector<double>> src(keys, cols);
+    const auto falling = [](const QCPDataSource& s, int i) { return s.valueAt(0, i); };
+    const auto rising = [](const QCPDataSource& s, int i) { return -s.valueAt(1, i); };
 
     for (const bool withOrigin : {false, true})
     {
@@ -2945,8 +2946,8 @@ void TestPipeline::multiGraphLargeToSmallDataFallback()
 
     // Install the resampling transform (simulates prior large-data assignment)
     g->pipeline().setTransform(TransformKind::ViewportDependent,
-        [](const QCPMultiDataSource& src, const ViewportParams& vp, std::any& cache)
-            -> std::shared_ptr<QCPMultiDataSource> {
+        [](const QCPDataSource& src, const ViewportParams& vp, std::any& cache)
+            -> std::shared_ptr<QCPDataSource> {
             return qcp::algo::buildL1Cache(src, vp, cache);
         });
     QVERIFY(g->pipeline().hasTransform());
@@ -3012,7 +3013,7 @@ void TestPipeline::graphResamplerNonFiniteKeysSkipped()
 
 void TestPipeline::multiGraphBinMinMaxMulti()
 {
-    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(
+    const QCPSoADataSource<std::vector<double>, std::vector<double>> src(
         kTenKeys, { { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 },
                     { 100, 90, 80, 70, 60, 50, 40, 30, 20, 10 },
                     { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } });
@@ -3030,7 +3031,7 @@ void TestPipeline::multiGraphBinMinMaxMulti()
 void TestPipeline::multiGraphBinMinMaxMultiNaN()
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();
-    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(
+    const QCPSoADataSource<std::vector<double>, std::vector<double>> src(
         kTenKeys, { { 10, nan, 30, 40, 50, 60, 70, 80, 90, 100 }, kTenKeys });
     const auto view = viewOf(src, kTenKeysRange, 2);
     QVERIFY(view);
@@ -3050,7 +3051,7 @@ void TestPipeline::multiGraphParallelSummaryMatchesSingleThreaded()
         for (int c = 0; c < cols; ++c)
             valueCols[c][i] = std::sin(i * 0.01 + c);
     }
-    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(keys, valueCols);
+    const QCPSoADataSource<std::vector<double>, std::vector<double>> src(keys, valueCols);
 
     const auto parallel = qcp::algo::summarize(src, QCPScale(), false);
     auto single = qcp::algo::unfilledSummary(src, QCPScale(), false);
@@ -3391,6 +3392,21 @@ void TestPipeline::histogram2dSelectTestReflectsNewData()
     QVERIFY(hist->selectTest(inside_new, false) >= 0);
 }
 
+void TestPipeline::histogram2dRefusesASourceOfTwoColumns()
+{
+    using Numbers = std::vector<double>;
+    using Source = QCPSoADataSource<Numbers, Numbers>;
+    auto* histogram = mPlot->add<QCPHistogram2D>().get();
+    histogram->setData(Numbers { 1, 2 }, Numbers { 3, 4 });
+    test_misuse::Scoped misuse;
+    histogram->setDataSource(std::make_shared<Source>(Numbers { 5 }, std::vector { Numbers { 6 }, Numbers { 7 } }));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    // An empty one too: it can grow while the histogram shows it.
+    histogram->setDataSource(std::make_shared<QCPGrowableDataSource>(Numbers {}, std::vector<Numbers>(2)));
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(histogram->dataSource().size(), 2); // as it was
+}
+
 void TestPipeline::histogram2dPipelineBins()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
@@ -3526,7 +3542,7 @@ void TestPipeline::bothHistogramsShareTheNormalization()
     std::vector<double> index(keys.size());
     for (std::size_t i = 0; i < index.size(); ++i)
         index[i] = double(i);
-    hist1d->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    hist1d->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         index, std::vector<std::vector<double>> { keys }));
     QTRY_COMPARE_WITH_TIMEOUT(hist1d->histogram() ? hist1d->histogram()->heights[0] : std::vector<double>(),
                               (std::vector<double> { 50, 50 }), 5000);
@@ -3741,6 +3757,7 @@ class GatedDecadeSource final : public QCPDataSource
 {
 public:
     explicit GatedDecadeSource(std::shared_ptr<std::atomic<bool>> open) : mOpen(std::move(open)) {}
+    int columnCount() const override { return 1; }
     qsizetype size() const override { return 4; }
     double keyAt(qsizetype i) const override
     {
@@ -3748,9 +3765,9 @@ public:
             while (!mOpen->load()) QThread::msleep(1);
         return std::pow(10.0, i);
     }
-    double valueAt(qsizetype) const override { return 5.0; }
+    double valueAt(int, qsizetype) const override { return 5.0; }
     QCPRange keyRange(bool& found, QCP::SignDomain) const override { found = true; return {1, 1000}; }
-    QCPRange valueRange(bool& found, QCP::SignDomain, const QCPRange&) const override
+    QCPRange valueRange(int, bool& found, QCP::SignDomain, const QCPRange&) const override
     {
         found = true;
         return {5, 5};
@@ -4181,7 +4198,7 @@ void TestPipeline::resampledMultiDataSourceInterface()
     bins.values[1*s+4]=std::numeric_limits<double>::quiet_NaN();
     bins.values[1*s+5]=std::numeric_limits<double>::quiet_NaN();
 
-    QCPResampledMultiDataSource ds(std::move(bins));
+    QCPResampledDataSource ds(std::move(bins));
 
     QCOMPARE(ds.columnCount(), 2);
     QCOMPARE(ds.size(), 6);
@@ -4211,7 +4228,7 @@ void TestPipeline::multiGraphL1AndL2()
         cols[0][i] = std::sin(i * 0.01);
         cols[1][i] = std::cos(i * 0.01);
     }
-    auto src = std::make_shared<QCPSoAMultiDataSource<
+    auto src = std::make_shared<QCPSoADataSource<
         std::vector<double>, std::vector<double>>>(keys, cols);
 
     std::any cache;
@@ -4761,7 +4778,7 @@ void TestPipeline::multiGraphLineCacheReusedOnSmallPan()
         for (int c = 0; c < cols; ++c)
             values[c][i] = std::sin(i * 0.01 + c);
     }
-    mg->setDataSource(std::make_shared<QCPSoAMultiDataSource<
+    mg->setDataSource(std::make_shared<QCPSoADataSource<
         std::vector<double>, std::vector<double>>>(
         std::move(keys), std::move(values)));
     mPlot->xAxis->setRange(0, N);
@@ -4826,7 +4843,7 @@ void TestPipeline::colormapResultSurvivesNullViewport()
                 return nullptr;
             int n = src.size();
             std::vector<double> k(n), v(n);
-            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(i); }
+            for (int i = 0; i < n; ++i) { k[i] = src.keyAt(i); v[i] = src.valueAt(0, i); }
             return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
                 std::move(k), std::move(v));
         });
@@ -4871,7 +4888,7 @@ void TestPipeline::multiGraphGapThresholdZeroDrawsIrregularSteps()
 {
     auto* g = mPlot->add<QCPGraph>().get();
     g->setLineStyle(QCPGraph::lsStepLeft);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         kIrregularKeys, std::vector<std::vector<double>>{kStateValues}));
     mPlot->xAxis->setRange(0, 12);
     mPlot->yAxis->setRange(-1, 2);
@@ -4913,7 +4930,7 @@ void TestPipeline::multiGraphGapThresholdReachesResampledSource()
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     mPlot->xAxis->setRange(0, 2 * kHoleN);
     mPlot->yAxis->setRange(-1, 1);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         keysWithHole(), std::vector<std::vector<double>>{sineValues()}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
@@ -4978,7 +4995,7 @@ void TestPipeline::multiGraphUniformDataNeverBreaksAtAnyZoom()
     auto* g = mPlot->add<QCPGraph>().get();
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{uniformValues()}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
@@ -4999,7 +5016,7 @@ void TestPipeline::multiGraphNaNHoleBreaksTheResampledLine()
     auto* g = mPlot->add<QCPGraph>().get();
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{values}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
@@ -5024,7 +5041,7 @@ void TestPipeline::multiGraphNaNHoleInOneColumnBreaksThatLine()
     auto* g = mPlot->add<QCPGraph>().get();
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{hole, uniformValues()}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
@@ -5050,7 +5067,7 @@ void TestPipeline::sporadicNaNNeverBreaksTheResampledLine()
     auto* g = mPlot->add<QCPGraph>().get();
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    g->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{values, values}));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
@@ -6692,7 +6709,7 @@ void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
 
 namespace {
 // Rows of value 1 that the source itself draws at 2, every one of them: a resampled level of the user.
-class SelfDrawnSource : public QCPMultiDataSource
+class SelfDrawnSource : public QCPDataSource
 {
 public:
     explicit SelfDrawnSource(std::vector<double> keys) : mKeys(std::move(keys)) { }
@@ -6950,7 +6967,7 @@ void TestPipeline::theRowsOutsideJoinTheThinnedLine()
     mPlot->xAxis->setRange(view);
     auto* graph = mPlot->add<QCPGraph>().get();
     if (viewed)
-        graph->setDataSource(std::make_shared<QCPRowMajorMultiDataSource<double, double>>(
+        graph->setDataSource(std::make_shared<QCPRowMajorDataSource<double, double>>(
             std::span<const double>(keys), matrix.data(), int(keys.size()), 1, 2, qcp::unowned));
     else
         graph->setDataSource(oneColumnSource(std::vector(keys), std::vector(values)));

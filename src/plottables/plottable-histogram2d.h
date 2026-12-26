@@ -4,6 +4,7 @@
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
+#include <datasource/datasource-ops.h>
 #include <datasource/keeper.h>
 #include <datasource/soa-datasource.h>
 #include <drawable.h>
@@ -14,7 +15,6 @@
 
 class QCPColorScale;
 class QCPColorMapData;
-class QCPDataSourceOps;
 class QCPHistogram2DFeed;
 class TestColorMap;
 class TestPipeline;
@@ -57,8 +57,7 @@ public:
     template <IndexableNumericRange KC, IndexableNumericRange VC>
     void setData(KC&& keys, VC&& values)
     {
-        setDataSource(std::make_shared<QCPSoADataSource<
-            std::decay_t<KC>, std::decay_t<VC>>>(
+        setDataSource(std::make_shared<QCPSoADataSource<std::decay_t<KC>, std::decay_t<VC>>>(
             std::forward<KC>(keys), std::forward<VC>(values)));
     }
     template <typename K, typename V>
@@ -82,7 +81,7 @@ public:
 
     void setDataSource(std::shared_ptr<QCPDataSource> source);
     void setDataSource(std::unique_ptr<QCPDataSource> source);
-    [[nodiscard]] QCPDataSourceOps dataSource() const;
+    [[nodiscard]] QCPDataSourceOps<QCPHistogram2D, const QCPDataSource> dataSource() const;
 
     //! What a worker thread sends this histogram's data through (see QCPHistogram2DFeed). Called
     //! on the plot's thread. It is not connected when the histogram is already removed.
@@ -216,7 +215,7 @@ private:
     QMetaObject::Connection mKeyScaleLink;
     QMetaObject::Connection mValueScaleLink;
 
-    // finiteKeyValueBounds is an O(N) scan over the raw scatter; selectTest
+    // finitePointBounds is an O(N) scan over the raw scatter; selectTest
     // calls it per mouse event and getKeyRange per rescale. The bounds only
     // change with the data — memoize per (keyPositiveOnly, valuePositiveOnly),
     // invalidated by setDataSource.
@@ -314,62 +313,5 @@ public:
     Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
     {
         return this->apply([&](T& p) { p.setColorScale(scale); });
-    }
-};
-
-//! The samples a 2D histogram bins, as a part handle of the plottable that holds them.
-class QCPDataSourceOps : public QCPPartHandle<QCPHistogram2D, const QCPDataSource>
-{
-public:
-    using Base = QCPPartHandle<QCPHistogram2D, const QCPDataSource>;
-    using Base::Base;
-
-    [[nodiscard]] qsizetype size() const
-    {
-        return this->read(qsizetype{0}, [](const QCPDataSource& source) { return source.size(); });
-    }
-
-    [[nodiscard]] bool empty() const
-    {
-        return this->read(true, [](const QCPDataSource& source) { return source.empty(); });
-    }
-
-    [[nodiscard]] double keyAt(qsizetype i) const
-    {
-        return this->read(0.0, [&](const QCPDataSource& source) { return source.keyAt(i); });
-    }
-
-    [[nodiscard]] double valueAt(qsizetype i) const
-    {
-        return this->read(0.0, [&](const QCPDataSource& source) { return source.valueAt(i); });
-    }
-
-    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const
-    {
-        found = false;
-        return this->read(QCPRange(), [&](const QCPDataSource& source) { return source.keyRange(found, sd); });
-    }
-
-    [[nodiscard]] QCPRange valueRange(bool& found, QCP::SignDomain sd = QCP::sdBoth,
-                                      const QCPRange& inKeyRange = QCPRange()) const
-    {
-        found = false;
-        return this->read(QCPRange(), [&](const QCPDataSource& source) {
-            return source.valueRange(found, sd, inKeyRange);
-        });
-    }
-
-    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const
-    {
-        return this->read(qsizetype{ -1 }, [&](const QCPDataSource& source) {
-            return source.findBegin(sortKey, expandedRange);
-        });
-    }
-
-    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const
-    {
-        return this->read(qsizetype{ -1 }, [&](const QCPDataSource& source) {
-            return source.findEnd(sortKey, expandedRange);
-        });
     }
 };

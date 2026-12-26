@@ -1,7 +1,7 @@
 #include "test-repaint.h"
 #include "../wait-for-rhi.h"
 #include "axis/labelrenderer.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "items/item-bracket.h"
 #include "items/item-curve.h"
 #include "items/item-ellipse.h"
@@ -505,7 +505,7 @@ void TestRepaint::exportShowsReadyStagedData()
     plot.yAxis->setRange(0, 10);
     plot.replot();
     plot.setDataSwapDebounceMs(10000);
-    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     mg->setDataSource(std::make_shared<Source>(std::vector<double> { 0, 10 },
                                                std::vector<std::vector<double>> { { 8, 8 } }));
     QVERIFY(mg->hasPendingData());
@@ -988,7 +988,7 @@ void TestRepaint::multiGraphLineStyleResetsComponents()
     // global member alone is not enough to decide "nothing changed".
     QCustomPlot plot;
     auto* mg = plot.add<QCPGraph>().get();
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double> { 0.0, 1.0 }, std::vector<std::vector<double>> { { 0.0, 1.0 } });
     mg->setDataSource(source);
     QCOMPARE(mg->componentCount(), 1);

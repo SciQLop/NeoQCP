@@ -298,7 +298,7 @@ void QCPStatisticalBox::setData(const QVector<double>& keys, const QVector<doubl
 void QCPStatisticalBox::setOutliers(const QVector<double>& keys, const QVector<double>& values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    auto outliers = std::make_shared<QCPGrowableMultiDataSource>();
+    auto outliers = std::make_shared<QCPGrowableDataSource>();
     if (!outliers->append(keys, { values }))
         return; // refused and reported
     mOutliers = std::move(outliers);

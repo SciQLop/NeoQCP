@@ -129,7 +129,7 @@ This is how you draw an error band: one graph for the upper edge, one for the lo
 The `QVector<double>` form copies your points into the graph.
 `QCPGraph` can also read keys and values from arrays of any arithmetic type: `double`, `float`, `int16_t`, `int64_t`...
 Keys and values can have different types. Values are converted to `double` one at a time, when they are drawn.
-The data goes through a data source, <a href="api/classQCPMultiDataSource.html">QCPMultiDataSource</a>: one key column and any number of value columns.
+The data goes through a data source, <a href="api/classQCPDataSource.html">QCPDataSource</a>: one key column and any number of value columns.
 Keys must be sorted in increasing order. The graph sorts them for you only when you pass `double` keys and `double` columns to `setData()`.
 
 ### Give it the data
@@ -172,7 +172,7 @@ It takes a `std::span<const T>` of keys, a `std::vector` of spans, one per colum
 The keeper holds your buffers for as long as the source lives.
 This matters because resampling runs on a worker thread and can still read the data after you replace it.
 You learn when the plot let go of the old owner as your `std::weak_ptr` to it expires, or through a custom deleter.
-When you build a source yourself, <a href="api/classQCPSoAMultiDataSource.html">QCPSoAMultiDataSource</a> takes the same `qcp::Keeper` as its last argument when it views your containers.
+When you build a source yourself, <a href="api/classQCPSoADataSource.html">QCPSoADataSource</a> takes the same `qcp::Keeper` as its last argument when it views your containers.
 A source whose containers own their storage takes no keeper.
 
 ### Your own data types
@@ -269,7 +269,7 @@ Here one series is drawn twice: whole on top, zoomed in below.
 
 ![An overview and a detail of the same series](images/graphs-shared.png)
 
-`setData()` and `viewData()` are shortcuts: they build a `QCPSoAMultiDataSource` and call `setDataSource()`.
+`setData()` and `viewData()` are shortcuts: they build a `QCPSoADataSource` and call `setDataSource()`.
 {doc}`layout` explains the second axis rect.
 
 ### Styles
@@ -353,7 +353,7 @@ Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 
 - Appending does not get slower as the graph grows: a block of 1000 rows takes about 0.2 ms at 1 000 000 rows and at 10 000 000. The first one after a big `setData()` is the exception, see {doc}`limits`.
 - `addData(keys, values)` appends one column. `addData(keys, columns)` appends one value per component. `addData(key, value)` and `addData(key, values)` append a single row.
-- The graph appends only to the source its own `setData()` built from `double` values. `addData()` and the `removeData...()` calls are refused on a source given to `setDataSource()`, on a view from `viewData()` or `viewRowMajorData()`, on a non-double source (a `QCPSoAMultiDataSource` built from `float` columns, for example) and on a `QCPWaterfallGraph`. The call reports one misuse and changes nothing.
+- The graph appends only to the source its own `setData()` built from `double` values. `addData()` and the `removeData...()` calls are refused on a source given to `setDataSource()`, on a view from `viewData()` or `viewRowMajorData()`, on a non-double source (a `QCPSoADataSource` built from `float` columns, for example) and on a `QCPWaterfallGraph`. The call reports one misuse and changes nothing.
 - Removing the points of a NaN key removes nothing.
 - Keys must be finite, and every column must have one value per key. A NaN key or a length mismatch is a misuse, and the graph keeps its data.
 - With the deferred swap on, `addData()` grows the staged source.

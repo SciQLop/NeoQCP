@@ -1,6 +1,6 @@
 #pragma once
 #include "../Profiling.hpp"
-#include "multi-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include "graph-resampler.h"
 #include <algorithm>
@@ -12,9 +12,9 @@
 #include <utility>
 #include <vector>
 
-class QCPResampledMultiDataSource final : public QCPMultiDataSource {
+class QCPResampledDataSource final : public QCPDataSource {
 public:
-    explicit QCPResampledMultiDataSource(qcp::algo::MultiColumnBinResult bins)
+    explicit QCPResampledDataSource(qcp::algo::MultiColumnBinResult bins)
         : mBins(std::move(bins)) {}
 
     [[nodiscard]] int columnCount() const override { return mBins.numColumns; }
@@ -481,7 +481,7 @@ std::pair<double, double> addRowsAround(ViewBins& bins, const RowSummary& summar
 }
 
 inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning& binning,
-                                    const QCPRange& keyRange, const QCPMultiDataSource& raw)
+                                    const QCPRange& keyRange, const QCPDataSource& raw)
 {
     ViewBins bins(static_cast<int>(summary.columns.size()), binning.binCount());
     std::pair<double, double> keysAround;
@@ -522,10 +522,10 @@ inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning&
 //
 // A slot narrower than a pixel goes whole to one bin, a wider one is read row by row. There are at
 // most about as many wider slots as pixels, so a view reads few raw rows, whatever their spacing.
-inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2Multi(
+inline std::shared_ptr<QCPResampledDataSource> resampleL2Multi(
     const RowSummary& summary,
     const ViewportParams& vp,
-    const QCPMultiDataSource& raw)
+    const QCPDataSource& raw)
 {
     PROFILE_HERE_N("resampleL2Multi");
     if (summary.slotCount() == 0 || summary.columns.empty() || raw.size() < summary.rowCount
@@ -534,7 +534,7 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2Multi(
     const KeyBinning binning(vp.keyRange, l2BinCount(vp), vp.keyScale);
     if (!(binning.width() > 0))
         return nullptr;
-    return std::make_shared<QCPResampledMultiDataSource>(
+    return std::make_shared<QCPResampledDataSource>(
         orderColumnsByTrend(detail::binView(summary, binning, vp.keyRange, raw)));
 }
 

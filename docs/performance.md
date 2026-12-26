@@ -191,11 +191,11 @@ A data source can feed several graphs. The samples are stored once. Here an over
 
 ![An overview of a beating sine and a 20-second detail below it, both from one data source](images/performance-shared-source.png)
 
-- <a href="api/classQCPSoADataSource.html">QCPSoADataSource</a>`<KeyContainer, ValueContainer>` owns or views two columns. Any random-access range of numbers works: `std::vector`, `QVector`, `std::span`.
+- <a href="api/classQCPSoADataSource.html">QCPSoADataSource</a>`<KeyContainer, ValueContainer>` owns or views one key column and any number of value columns. Any random-access range of numbers works: `std::vector`, `QVector`, `std::span`.
 - Each graph still builds its own level-1 summary. Only the raw samples are shared.
 - A source that views your memory (`viewData()`, or a source over `std::span`) does not copy it. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the source. To show new values without a copy, fill another buffer and call `viewData()` on each graph.
 
-`QCPGraph` takes a `QCPMultiDataSource`, and `QCPColorMap` a `QCPDataSource2D`. {doc}`graphs` and {doc}`colormaps` cover them.
+`QCPGraph` takes a `QCPDataSource`, and `QCPColorMap` a `QCPDataSource2D`. {doc}`graphs` and {doc}`colormaps` cover them.
 
 ## Practical tips
 

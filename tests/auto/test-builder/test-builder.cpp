@@ -1044,7 +1044,7 @@ void TestBuilder::layoutCellsFarBeyondTheGridAreRefused()
 
 namespace
 {
-using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 
 // Data in, in flight, source plot gone, data in again on the detached object, then onto plot B.
 template <typename T, typename Feed>

@@ -81,7 +81,7 @@ SELF_TEST = (
     ("auto* sub = new QCPLayoutGrid;", True),
     ("*plot->graph(0)->data();", True),
     ("QCPItemPosition* spot = item->positions().first();", True),
-    ("const QCPMultiDataSource* source = line.dataSource();", True),
+    ("const QCPDataSource* source = line.dataSource();", True),
     ("QCPColorMapData* cells = map->data();", True),
     ("QList<QCPHandle<QCPItem>> picked = plot.selectedItems();", True),
     ("QList<QCPHandle<QCPAxisBase>> axes = rect.allAxes();", False),
@@ -873,20 +873,25 @@ def parts_freed_window_missing(owner, source):
     )
 
 
+# The part handles whose owner is a template parameter: each use names the owner instead.
+PART_HANDLES = r"(?:QCPPartHandle|QCPDataSourceOps)"
+PART_HANDLE_TEMPLATES = ("src/handle.h", "src/datasource/datasource-ops.h")
+
+
 def part_handle_owner_names(text):
-    """The owner names \a text spells in a QCPPartHandle, qualified ones included."""
+    """The owner names \a text spells in a part handle, qualified ones included."""
     return [
         match.group(1)
-        for match in re.finditer(r"QCPPartHandle<\s*(?:::)?((?:\w+::)*\w+)", mask(text))
+        for match in re.finditer(PART_HANDLES + r"<\s*(?:::)?((?:\w+::)*\w+)", mask(text))
     ]
 
 
 def owner_kind(spelled, relative, declared):
-    """What a part-handle owner name is: "owner", "unresolved", or None for handle.h's parameter."""
+    """What a part-handle owner name is: "owner", "unresolved", or None for a template's parameter."""
     owner = spelled.split("::")[-1]
     if owner in declared:
         return "owner"
-    if owner == "Owner" and relative == "src/handle.h":
+    if owner == "Owner" and relative in PART_HANDLE_TEMPLATES:
         return None  # the documented template parameter, no class
     return "unresolved"
 
@@ -907,7 +912,7 @@ def partition_owners(spelled_and_files, declared):
 def part_handle_owners(root):
     """({owner: the header naming it}, {unresolved name: the header naming it}) for src.
 
-    Only a class src declares counts, and handle.h's documented template parameter (\a Owner)
+    Only a class src declares counts, and the templates' documented parameter (\a Owner)
     is the one name that is no class: any other name that resolves to no declared class is
     returned as unresolved, so a new owner is never dropped without a word.
     """

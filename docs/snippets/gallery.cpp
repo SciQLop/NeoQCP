@@ -130,7 +130,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     // One copy of the data, two views of it.
     std::vector<std::vector<float>> columns(1);
     columns[0] = std::move(v);
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<float>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<float>>>(
         std::move(t), std::move(columns));
 
     auto overview = customPlot->add<QCPGraph>();

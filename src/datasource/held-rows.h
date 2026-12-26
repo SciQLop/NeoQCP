@@ -1,9 +1,9 @@
 #pragma once
 #include "../misuse.h"
-#include "growable-multi-datasource.h"
+#include "growable-datasource.h"
 #include "keeper.h"
-#include "multi-datasource.h"
-#include "soa-multi-datasource.h"
+#include "datasource.h"
+#include "soa-datasource.h"
 
 #include <algorithm>
 #include <concepts>
@@ -68,13 +68,13 @@ class HeldRows
 {
 public:
     //! Never null: without rows it is an empty source.
-    [[nodiscard]] const std::shared_ptr<QCPMultiDataSource>& source() const { return mSource; }
+    [[nodiscard]] const std::shared_ptr<QCPDataSource>& source() const { return mSource; }
     [[nodiscard]] qsizetype size() const { return mSource->size(); }
     //! Goes up with every change.
     [[nodiscard]] quint64 revision() const { return mRevision; }
 
     //! The rows as they are now: no edit made here changes them. Free.
-    [[nodiscard]] std::shared_ptr<const QCPMultiDataSource> lasting() const
+    [[nodiscard]] std::shared_ptr<const QCPDataSource> lasting() const
     {
         if (mOwned)
             return mOwned->snapshot();
@@ -87,7 +87,7 @@ public:
         QCP_CHECK_OR_RETURN(
             std::ranges::all_of(columns, [&](const auto& column) { return column.size() == rows; }),
             "the data columns have different sizes", false);
-        auto source = std::make_shared<QCPGrowableMultiDataSource>(std::move(keys), std::move(columns),
+        auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys), std::move(columns),
                                                                    alreadySorted);
         if (source->size() != static_cast<qsizetype>(rows))
             return false; // it reported a key that is not finite
@@ -98,9 +98,9 @@ public:
     }
 
     //! Shows \a source. Null gives empty rows that can be edited.
-    void show(std::shared_ptr<QCPMultiDataSource> source)
+    void show(std::shared_ptr<QCPDataSource> source)
     {
-        mOwned = source ? nullptr : std::make_shared<QCPGrowableMultiDataSource>();
+        mOwned = source ? nullptr : std::make_shared<QCPGrowableDataSource>();
         mSource = source ? std::move(source) : mOwned;
         ++mRevision;
     }
@@ -118,8 +118,8 @@ public:
     }
 
 private:
-    std::shared_ptr<QCPGrowableMultiDataSource> mOwned = std::make_shared<QCPGrowableMultiDataSource>();
-    std::shared_ptr<QCPMultiDataSource> mSource = mOwned;
+    std::shared_ptr<QCPGrowableDataSource> mOwned = std::make_shared<QCPGrowableDataSource>();
+    std::shared_ptr<QCPDataSource> mSource = mOwned;
     quint64 mRevision = 0;
 };
 
@@ -148,7 +148,7 @@ public:
         QVector<double> numbers(added);
         for (qsizetype i = 0; i < numbers.size(); ++i)
             numbers[i] = nextNumber() + static_cast<double>(i);
-        return edit([&](QCPGrowableMultiDataSource& rows)
+        return edit([&](QCPGrowableDataSource& rows)
                     { return rows.append(numbers, std::move(columns), true); });
     }
 
@@ -157,7 +157,7 @@ public:
         const int columns = source()->columnCount();
         QCP_CHECK_OR_RETURN(columns == 0 || columns == static_cast<int>(values.size()),
                             "the row needs one value per column", false);
-        return edit([&](QCPGrowableMultiDataSource& rows) { return rows.append(nextNumber(), values); });
+        return edit([&](QCPGrowableDataSource& rows) { return rows.append(nextNumber(), values); });
     }
 
     //! Removes the oldest \a count rows, or all there are.
@@ -165,7 +165,7 @@ public:
     {
         QCP_CHECK_OR_RETURN(count >= 0, "the number of rows to remove is negative", false);
         return edit(
-            [&](QCPGrowableMultiDataSource& rows)
+            [&](QCPGrowableDataSource& rows)
             {
                 const qsizetype removed = std::min(count, rows.size());
                 return removed > 0 && rows.removeBefore(rows.keyAt(removed - 1) + 0.5);
@@ -180,7 +180,7 @@ public:
             std::ranges::all_of(columns, [&](const auto& column) { return column.size() == rows; }),
             "the data columns have different sizes", false);
         using Numbers = std::ranges::iota_view<qsizetype, qsizetype>;
-        show(std::make_shared<QCPSoAMultiDataSource<Numbers, std::span<const V>>>(
+        show(std::make_shared<QCPSoADataSource<Numbers, std::span<const V>>>(
             Numbers(0, static_cast<qsizetype>(rows)), std::move(columns), std::move(keeper)));
         return true;
     }

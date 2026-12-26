@@ -1,7 +1,7 @@
 #pragma once
 #include "../axis/range.h"
 #include "../selection.h"
-#include "multi-datasource.h"
+#include "datasource.h"
 
 #include <algorithm>
 #include <array>
@@ -132,7 +132,7 @@ public:
     };
 
     Rows() = default;
-    explicit Rows(std::shared_ptr<const QCPMultiDataSource> source)
+    explicit Rows(std::shared_ptr<const QCPDataSource> source)
             : mSource(std::move(source)), mSize(mSource ? mSource->size() : 0)
     {
         if (mSize == 0) // an empty source may have no columns yet
@@ -288,7 +288,7 @@ private:
         return column == 0 ? mSource->keyAt(i) : mSource->valueAt(static_cast<int>(column) - 1, i);
     }
 
-    std::shared_ptr<const QCPMultiDataSource> mSource;
+    std::shared_ptr<const QCPDataSource> mSource;
     std::array<Column, valueColumnsOf<D> + 1> mColumns {};
     qsizetype mSize = 0;
 };

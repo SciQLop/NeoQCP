@@ -2,6 +2,7 @@
 #include "datasource.h"
 #include <datasource/colormap-data.h>
 #include <cmath>
+#include <limits>
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -28,7 +29,7 @@ struct BinAxis
     [[nodiscard]] static BinAxis make(const QCPRange& range, int bins, const QCPScale& scale)
     {
         // Log bins require a positive range; callers (bin2d via the positive-only
-        // finiteKeyValueBounds + expandIfFlat) must guarantee it. Asserting here
+        // finitePointBounds + expandIfFlat) must guarantee it. Asserting here
         // keeps that non-local invariant honest and catches a future regression
         // before it turns into log10(<=0) -> NaN -> UB in the index cast.
         Q_ASSERT(!scale.isLog() || (range.lower > 0 && range.upper > 0));
@@ -106,21 +107,63 @@ inline std::vector<double> binWidths(const QCPRange& range, int bins, const QCPS
     return widths;
 }
 
+//! Calls \a visit with the key and the value of every row of a source of one column.
+template <typename Visit>
+void forEachPoint(const QCPDataSource& source, Visit&& visit)
+{
+    const qsizetype rows = source.size();
+    const double* const keys = source.rawKeyData();
+    const auto visitRaw = [&](const auto& values)
+    {
+        for (qsizetype i = 0; i < rows; ++i)
+            visit(keys[i], values[i]);
+    };
+    if (keys && visitRawColumn(source.rawColumn(0), visitRaw))
+        return;
+    for (qsizetype i = 0; i < rows; ++i)
+        visit(source.keyAt(i), source.valueAt(0, i));
+}
+
+//! The bounds of the points whose key and value are both finite, and above zero where asked: the points a
+//! 2-D histogram counts. The keys need no order. False without such a point.
+inline bool finitePointBounds(const QCPDataSource& source, QCPRange& keys, QCPRange& values,
+                              bool keyPositiveOnly = false, bool valuePositiveOnly = false)
+{
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    double keyLow = infinity, keyHigh = -infinity, valueLow = infinity, valueHigh = -infinity;
+    forEachPoint(source,
+                 [&](double key, double value)
+                 {
+                     if (!std::isfinite(key) || !std::isfinite(value))
+                         return;
+                     if ((keyPositiveOnly && key <= 0) || (valuePositiveOnly && value <= 0))
+                         return;
+                     keyLow = std::min(keyLow, key);
+                     keyHigh = std::max(keyHigh, key);
+                     valueLow = std::min(valueLow, value);
+                     valueHigh = std::max(valueHigh, value);
+                 });
+    if (keyLow > keyHigh)
+        return false;
+    keys = QCPRange(keyLow, keyHigh);
+    values = QCPRange(valueLow, valueHigh);
+    return true;
+}
+
 inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBins,
                               const QCPScale& keyScale = QCPScale(),
                               const QCPScale& valueScale = QCPScale())
 {
-    const qsizetype n = src.size();
-    if (n == 0 || keyBins <= 0 || valueBins <= 0)
+    if (src.size() == 0 || keyBins <= 0 || valueBins <= 0)
         return nullptr;
 
     // Histogram input is scattered, not sorted by key, and may contain NaN/Inf.
-    // finiteKeyValueBounds() gives the true min/max over finite (key, value)
+    // finitePointBounds() gives the true min/max over finite (key, value)
     // pairs -- never the first/last sample. On a log axis, non-positive samples
     // can't be placed, so they are excluded from the bounds too. No qualifying
     // pair => no histogram.
     QCPRange keyRange, valRange;
-    if (!src.finiteKeyValueBounds(keyRange, valRange, keyScale.isLog(), valueScale.isLog()))
+    if (!finitePointBounds(src, keyRange, valRange, keyScale.isLog(), valueScale.isLog()))
         return nullptr;
 
     expandIfFlat(keyRange, keyScale);
@@ -135,17 +178,16 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
     const BinAxis kAxis = BinAxis::make(keyRange, keyBins, keyScale);
     const BinAxis vAxis = BinAxis::make(valRange, valueBins, valueScale);
 
-    for (qsizetype i = 0; i < n; ++i)
-    {
-        double k = src.keyAt(i);
-        double v = src.valueAt(i);
-        if (!std::isfinite(k) || !std::isfinite(v))
-            continue;
-        if ((keyScale.isLog() && k <= 0) || (valueScale.isLog() && v <= 0))
-            continue;
-
-        cells[qsizetype{vAxis.index(v)} * keyBins + kAxis.index(k)] += 1.0;
-    }
+    const bool logKeys = keyScale.isLog(), logValues = valueScale.isLog();
+    forEachPoint(src,
+                 [&](double k, double v)
+                 {
+                     if (!std::isfinite(k) || !std::isfinite(v))
+                         return;
+                     if ((logKeys && k <= 0) || (logValues && v <= 0))
+                         return;
+                     cells[qsizetype{vAxis.index(v)} * keyBins + kAxis.index(k)] += 1.0;
+                 });
 
     return new QCPColorMapData(keyBins, valueBins, keyRange, valRange, std::move(counts));
 }

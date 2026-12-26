@@ -116,12 +116,12 @@ void QCPGraphFeed::removeData(double fromKey, double toKey) const
         std::source_location::current());
 }
 
-void QCPGraphFeed::setDataSource(std::unique_ptr<QCPMultiDataSource> source) const
+void QCPGraphFeed::setDataSource(std::unique_ptr<QCPDataSource> source) const
 {
-    setDataSource(std::shared_ptr<QCPMultiDataSource>(std::move(source)));
+    setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
 }
 
-void QCPGraphFeed::setDataSource(std::shared_ptr<QCPMultiDataSource> source) const
+void QCPGraphFeed::setDataSource(std::shared_ptr<QCPDataSource> source) const
 {
     qcp::detail::post<QCPGraph>(
         *this,

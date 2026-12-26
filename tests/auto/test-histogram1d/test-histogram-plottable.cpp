@@ -3,7 +3,7 @@
 #include "plottables/plottable-histogram.h"
 #include "painting/draw-commands.h"
 #include "painting/plottable-rhi-layer.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include <misuse.h>
 #include <QScopeGuard>
 #include <QThread>
@@ -48,7 +48,7 @@ const qcp::PolylineDataCmd* firstPolyline(const QCPDrawnCore& core)
     return nullptr;
 }
 
-using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 std::shared_ptr<Src> values(std::vector<double> v)
 {
     std::vector<double> keys(v.size());
@@ -78,7 +78,7 @@ struct Gate
 };
 
 // Blocks every read until the gate opens, so the test controls when a binning job ends.
-class GatedSource final : public QCPMultiDataSource
+class GatedSource final : public QCPDataSource
 {
 public:
     GatedSource(std::shared_ptr<Src> inner, std::shared_ptr<Gate> gate)

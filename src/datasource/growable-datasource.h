@@ -1,5 +1,5 @@
 #pragma once
-#include "multi-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include "inner-pool.h"
 #include "row-buffer.h"
@@ -26,7 +26,7 @@
 //! another view of it: free, and good for a worker while this source is edited. Rows are appended
 //! behind the ones a snapshot sees, and removed at the front by moving the first row. Any other
 //! edit takes a new buffer when the present one is shared. Edits and snapshot() are for one thread.
-class QCPGrowableMultiDataSource final : public QCPMultiDataSource
+class QCPGrowableDataSource final : public QCPDataSource
 {
 public:
     //! What the last edit did to the rows. The flag \a other means neither of the counts: rows were
@@ -48,13 +48,13 @@ public:
 
         //! A source of its own that starts with the copied rows. Null without a copy, or when it was
         //! taken already: rows that two can see are copied again by the first removal.
-        [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> takeSource();
+        [[nodiscard]] std::shared_ptr<QCPGrowableDataSource> takeSource();
 
     private:
-        friend class QCPGrowableMultiDataSource;
-        RoomCopy(std::shared_ptr<const QCPMultiDataSource> rows, qsizetype capacity, bool areViewed)
+        friend class QCPGrowableDataSource;
+        RoomCopy(std::shared_ptr<const QCPDataSource> rows, qsizetype capacity, bool areViewed)
                 : mRows(std::move(rows))
-                , mGrowable(dynamic_cast<const QCPGrowableMultiDataSource*>(mRows.get()))
+                , mGrowable(dynamic_cast<const QCPGrowableDataSource*>(mRows.get()))
                 , mCapacity(capacity)
                 , mAreViewed(areViewed)
         {
@@ -63,19 +63,19 @@ public:
         void copyColumns(qcp::RowBuffer& buffer) const;
         void copyColumn(qcp::RowBuffer& buffer, int bufferColumn) const;
 
-        std::shared_ptr<const QCPMultiDataSource> mRows;
-        const QCPGrowableMultiDataSource* mGrowable; // mRows, or null for another kind of source
+        std::shared_ptr<const QCPDataSource> mRows;
+        const QCPGrowableDataSource* mGrowable; // mRows, or null for another kind of source
         qsizetype mCapacity;
         bool mAreViewed; // rows that were never checked, or that their owner may have changed since
         std::shared_ptr<qcp::RowBuffer> mBuffer;
     };
 
-    QCPGrowableMultiDataSource() = default;
+    QCPGrowableDataSource() = default;
 
     //! Takes any numeric ranges; the ones that are std::vector<double> are moved, others copied.
     //! The keys are sorted unless alreadySorted.
     template <IndexableNumericRange KC, IndexableNumericRange VC>
-    explicit QCPGrowableMultiDataSource(KC&& keys, std::vector<VC>&& valueColumns,
+    explicit QCPGrowableDataSource(KC&& keys, std::vector<VC>&& valueColumns,
                                        bool alreadySorted = false)
     {
         std::vector<double> newKeys = toDoubles(std::forward<KC>(keys));
@@ -274,9 +274,9 @@ public:
 
     //! The rows as they are now, for a job on another thread: no edit of this source changes them.
     //! Free. It carries the gap threshold: the job may run before the graph sets it again.
-    [[nodiscard]] std::shared_ptr<const QCPGrowableMultiDataSource> snapshot() const
+    [[nodiscard]] std::shared_ptr<const QCPGrowableDataSource> snapshot() const
     {
-        auto view = std::make_shared<QCPGrowableMultiDataSource>();
+        auto view = std::make_shared<QCPGrowableDataSource>();
         view->mBuffer = mBuffer;
         view->mFirst = mFirst;
         view->mCount = mCount;
@@ -313,7 +313,7 @@ public:
 
     //! The copy that makes a source of its own of \a rows, which no edit may change meanwhile, with room for
     //! \a waiting rows and more.
-    [[nodiscard]] static RoomCopy roomCopyOf(std::shared_ptr<const QCPMultiDataSource> rows,
+    [[nodiscard]] static RoomCopy roomCopyOf(std::shared_ptr<const QCPDataSource> rows,
                                              qsizetype waiting)
     {
         const qsizetype capacity = capacityFor(rows->size() + waiting, rows->columnCount());
@@ -628,7 +628,7 @@ private:
     mutable qcp::algo::GapCache mGapCache;
 };
 
-inline void QCPGrowableMultiDataSource::RoomCopy::make()
+inline void QCPGrowableDataSource::RoomCopy::make()
 {
     auto buffer = std::make_shared<qcp::RowBuffer>(mRows->columnCount() + 1, mCapacity);
     copyColumns(*buffer);
@@ -637,11 +637,11 @@ inline void QCPGrowableMultiDataSource::RoomCopy::make()
         mBuffer = std::move(buffer);
 }
 
-inline std::shared_ptr<QCPGrowableMultiDataSource> QCPGrowableMultiDataSource::RoomCopy::takeSource()
+inline std::shared_ptr<QCPGrowableDataSource> QCPGrowableDataSource::RoomCopy::takeSource()
 {
     if (!mBuffer)
         return {};
-    auto own = std::make_shared<QCPGrowableMultiDataSource>();
+    auto own = std::make_shared<QCPGrowableDataSource>();
     own->mBuffer = std::move(mBuffer);
     own->mCount = mRows->size();
     own->mFirstRowNumber = mGrowable ? mGrowable->firstRowNumber() : 0;
@@ -651,7 +651,7 @@ inline std::shared_ptr<QCPGrowableMultiDataSource> QCPGrowableMultiDataSource::R
 
 //! One thread per column, each writes its own. The plot's thread may wait for the copy, so the copy waits for
 //! nobody else's: a column that finds no free thread is copied here.
-inline void QCPGrowableMultiDataSource::RoomCopy::copyColumns(qcp::RowBuffer& buffer) const
+inline void QCPGrowableDataSource::RoomCopy::copyColumns(qcp::RowBuffer& buffer) const
 {
     if (qcp::algo::innerThreadCount() == 1 || movesOnTheSpot(mRows->size(), mRows->columnCount()))
     {
@@ -668,9 +668,9 @@ inline void QCPGrowableMultiDataSource::RoomCopy::copyColumns(qcp::RowBuffer& bu
 }
 
 //! Column 0 of the buffer holds the keys.
-inline void QCPGrowableMultiDataSource::RoomCopy::copyColumn(qcp::RowBuffer& buffer, int bufferColumn) const
+inline void QCPGrowableDataSource::RoomCopy::copyColumn(qcp::RowBuffer& buffer, int bufferColumn) const
 {
-    const QCPMultiDataSource& rows = *mRows;
+    const QCPDataSource& rows = *mRows;
     const qsizetype count = rows.size();
     const QCPRawColumn raw = bufferColumn == 0 ? QCPRawColumn::of(rows.rawKeyData())
                                                : rows.rawColumn(bufferColumn - 1);

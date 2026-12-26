@@ -234,8 +234,8 @@ private:
 
     [[nodiscard]] Outliers outlierRows() const { return Outliers(mOutliers); }
 
-    std::shared_ptr<QCPGrowableMultiDataSource> mOutliers
-        = std::make_shared<QCPGrowableMultiDataSource>(); // (box key, value) points
+    std::shared_ptr<QCPGrowableDataSource> mOutliers
+        = std::make_shared<QCPGrowableDataSource>(); // (box key, value) points
 };
 
 //! Sends data to a \ref QCPStatisticalBox from any thread.

@@ -1,5 +1,5 @@
 #pragma once
-#include "datasource.h"
+#include "numeric-ranges.h"
 #include "../axis/scale.h"
 #include "../Profiling.hpp"
 #include <algorithm>

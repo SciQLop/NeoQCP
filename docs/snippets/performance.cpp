@@ -68,7 +68,7 @@ DOC_SNIPPET(performance_shared_source, 600, 420)
     }
     std::vector<std::vector<float>> columns(1);
     columns[0] = std::move(v);
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<float>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<float>>>(
         std::move(t), std::move(columns));
 
     customPlot->add<QCPGraph>()->setDataSource(source);

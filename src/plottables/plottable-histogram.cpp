@@ -25,7 +25,7 @@ std::optional<QCPRange> usableRange(std::optional<QCPRange> range, const QCPScal
     return range;
 }
 
-std::optional<QCPRange> binningRange(const QCPMultiDataSource& src,
+std::optional<QCPRange> binningRange(const QCPDataSource& src,
                                      std::optional<QCPRange> fixed,
                                      std::optional<QCPRange> autoRange,
                                      const QCPScale& scale)
@@ -161,7 +161,7 @@ void QCPHistogram::installTransform()
     const auto fixed = mFixedRange;
     const auto autoRange = mAutoRange;
     mPipeline.setTransform(TransformKind::ViewportIndependent,
-        [bins, scale, normalization, fixed, autoRange](const QCPMultiDataSource& src,
+        [bins, scale, normalization, fixed, autoRange](const QCPDataSource& src,
                                                      const ViewportParams&,
                                                      std::any&) -> std::shared_ptr<Histogram1D> {
             const auto range = binningRange(src, fixed, autoRange, scale);
@@ -272,7 +272,7 @@ void QCPHistogram::removeFirst(qsizetype count)
         countRows();
 }
 
-void QCPHistogram::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPHistogram::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
     const bool none = !source;
     mRows.show(std::move(source));

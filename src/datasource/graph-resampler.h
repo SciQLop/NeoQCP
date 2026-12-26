@@ -1,6 +1,6 @@
 #pragma once
+#include "numeric-ranges.h"
 #include "datasource.h"
-#include "multi-datasource.h"
 #include "async-pipeline.h"
 #include "inner-pool.h"
 #include "row-summary.h"
@@ -216,7 +216,7 @@ inline bool fewEnoughToDrawRaw(const Source& raw, const ViewportParams& vp)
 }
 
 // The summary of all rows. Many rows are shared out between threads, in whole slots.
-inline RowSummary summarize(const QCPMultiDataSource& src, const QCPScale& keyScale,
+inline RowSummary summarize(const QCPDataSource& src, const QCPScale& keyScale,
                             bool withRowNumbers)
 {
     PROFILE_HERE_N("summarize");
@@ -241,8 +241,8 @@ inline RowSummary summarize(const QCPMultiDataSource& src, const QCPScale& keySc
 
 // L1 build for multi-column sources — heavy, meant for async pipeline.
 // Stores the RowSummary in the std::any; returns nullptr (L2 is done synchronously).
-inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
-    const QCPMultiDataSource& src,
+inline std::shared_ptr<QCPDataSource> buildL1Cache(
+    const QCPDataSource& src,
     const ViewportParams& vp,
     std::any& cache, bool withOrigin = false)
 {

@@ -9,13 +9,13 @@
 // never observe a parameter change, a source swap, or a freed source. The graph
 // gives it a snapshot of a source that is edited in place, so an edit never
 // reaches it either.
-class QCPWaterfallDataAdapter : public QCPMultiDataSource {
+class QCPWaterfallDataAdapter : public QCPDataSource {
 public:
-    QCPWaterfallDataAdapter(std::shared_ptr<const QCPMultiDataSource> source,
+    QCPWaterfallDataAdapter(std::shared_ptr<const QCPDataSource> source,
                             QVector<double> offsets, QVector<double> normFactors,
                             double gain);
 
-    [[nodiscard]] const QCPMultiDataSource* source() const { return mSource.get(); }
+    [[nodiscard]] const QCPDataSource* source() const { return mSource.get(); }
 
     [[nodiscard]] int columnCount() const override;
     [[nodiscard]] qsizetype size() const override;
@@ -45,7 +45,7 @@ private:
     [[nodiscard]] TransformedWindow transformedWindow(int column, qsizetype begin,
                                                       qsizetype end) const;
 
-    const std::shared_ptr<const QCPMultiDataSource> mSource;
+    const std::shared_ptr<const QCPDataSource> mSource;
     const QVector<double> mOffsets;
     const QVector<double> mNormFactors;
     const double mGain;
@@ -95,7 +95,7 @@ public:
         setData(std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns), alreadySorted);
     }
 
-    void setDataSource(std::shared_ptr<QCPMultiDataSource> source) override;
+    void setDataSource(std::shared_ptr<QCPDataSource> source) override;
 
     [[nodiscard]] OffsetMode offsetMode() const { return mOffsetMode; }
     void setOffsetMode(OffsetMode mode);
@@ -124,7 +124,7 @@ protected:
     [[nodiscard]] int cycleSlots() const override { return 0; }
 
     //! A waterfall's source is its adapter, never owned: addData() is refused.
-    void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source) override;
+    void setOwnedSource(std::shared_ptr<QCPGrowableDataSource> source) override;
     [[nodiscard]] bool acceptsAppend() const override { return false; }
     [[nodiscard]] QCPRange getValueRange(bool& foundRange,
                            QCP::SignDomain inSignDomain = QCP::sdBoth,
@@ -139,7 +139,7 @@ private:
     bool mNormDirty = true;
     QVector<double> mCachedNormFactors;
 
-    std::shared_ptr<QCPMultiDataSource> mOriginalSource;
+    std::shared_ptr<QCPDataSource> mOriginalSource;
     std::shared_ptr<QCPWaterfallDataAdapter> mAdapter;
 
     double effectiveOffset(int component) const;

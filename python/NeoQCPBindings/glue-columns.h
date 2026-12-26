@@ -151,13 +151,13 @@ inline qcp::Keeper keeperOf(const NeoqcpColumn& keys, const std::vector<NeoqcpCo
 }
 
 template <typename K, typename V>
-std::shared_ptr<QCPMultiDataSource> viewSource(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
+std::shared_ptr<QCPDataSource> viewSource(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
 {
     std::vector<std::span<const V>> values;
     values.reserve(columns.size());
     for (const NeoqcpColumn& column : columns)
         values.push_back(std::get<std::span<const V>>(column.numbers));
-    return std::make_shared<QCPSoAMultiDataSource<std::span<const K>, std::span<const V>>>(
+    return std::make_shared<QCPSoADataSource<std::span<const K>, std::span<const V>>>(
         std::get<std::span<const K>>(keys.numbers), std::move(values), keeperOf(keys, columns));
 }
 
@@ -177,14 +177,14 @@ inline std::vector<std::vector<double>> copiesOf(const std::vector<NeoqcpColumn>
 
 // The view over the arrays when every input is a buffer and the keys are finite and sorted; nullptr
 // otherwise.
-inline std::shared_ptr<QCPMultiDataSource> viewSourceOf(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
+inline std::shared_ptr<QCPDataSource> viewSourceOf(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
 {
     if (keys.copied || std::ranges::any_of(columns, &NeoqcpColumn::copied))
         return nullptr;
-    return std::visit([&](auto keySpan) -> std::shared_ptr<QCPMultiDataSource> {
+    return std::visit([&](auto keySpan) -> std::shared_ptr<QCPDataSource> {
         if (!isViewable(keySpan))
             return nullptr;
-        return std::visit([&](auto valueSpan) -> std::shared_ptr<QCPMultiDataSource> {
+        return std::visit([&](auto valueSpan) -> std::shared_ptr<QCPDataSource> {
             return viewSource<SpanValue<decltype(keySpan)>, SpanValue<decltype(valueSpan)>>(keys, columns);
         }, columns.front().numbers);
     }, keys.numbers);

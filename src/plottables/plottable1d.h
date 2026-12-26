@@ -117,7 +117,7 @@ public:
     void viewData(Keys&& sortKeys, ColumnsThenKeeper&&... columnsThenKeeper);
     //! Shows the rows of \a source, which has one value column per member after the sort key. Null
     //! removes them all.
-    void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
+    void setDataSource(std::shared_ptr<QCPDataSource> source);
 
     /*!
       The row at \a index, in the order of the sort keys. An index outside asks its nearest row, and
@@ -189,7 +189,7 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPPlottable1D)
 
-    using Growable = QCPGrowableMultiDataSource;
+    using Growable = QCPGrowableDataSource;
 
     void announceNewRows();
     template <typename Edit>
@@ -584,14 +584,14 @@ void QCPPlottable1D<DataType, Base>::viewData(Keys&& sortKeys, ColumnsThenKeeper
     QCP_CHECK_OR_RETURN(std::ranges::all_of(columns, [&](const auto& column)
                                             { return column.size() == keys.size(); }),
                         "the sort keys and a column have different sizes");
-    using Source = QCPSoAMultiDataSource<std::remove_const_t<decltype(keys)>,
+    using Source = QCPSoADataSource<std::remove_const_t<decltype(keys)>,
                                          typename decltype(columns)::value_type>;
     setDataSource(std::make_shared<Source>(
         keys, std::move(columns), qcp::Keeper(std::get<sizeof...(ColumnsThenKeeper) - 1>(arguments))));
 }
 
 template <class DataType, class Base>
-void QCPPlottable1D<DataType, Base>::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPPlottable1D<DataType, Base>::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
     QCP_CHECK_OR_RETURN(!source || source->columnCount() == qcp::valueColumnsOf<DataType>,
                         "the source needs one value column per member of the row after the sort key");

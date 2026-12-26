@@ -16,6 +16,8 @@ docs/migrating.md.
   - setData() and addData() take any range of numbers, on every one of these classes.
   - removeData(key, key) removes the rows at that key: both bounds are included. Graphs too.
   - A key that is not finite is a misuse, and the call changes nothing.
+  - One interface for one value column and for many: QCPDataSource, formerly QCPMultiDataSource. The classes
+        named ...MultiDataSource lose "Multi". A source of one column reads valueAt(0, i).
   - The outliers of a box are set with setOutliers() or addData(), and QCPStatisticalBox::outliers(key) reads them.
   - Error bars beyond the rows of their data plottable no longer widen the axes' fit.
 

@@ -1680,16 +1680,16 @@ void TestHandle::theGraphDataSourcesArePartHandles()
     auto graph = plot.add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
     static_assert(
-        std::is_same_v<decltype(graph->dataSource()), QCPMultiDataSourceOps<QCPMultiDataSource>>);
+        std::is_same_v<decltype(graph->dataSource()), QCPDataSourceOps<QCPGraph, QCPDataSource>>);
     static_assert(std::is_same_v<decltype(graph->drawnDataSource()),
-                                 QCPMultiDataSourceOps<const QCPMultiDataSource>>);
-    static_assert(std::is_base_of_v<QCPPartHandle<QCPGraph, QCPMultiDataSource>,
-                                    QCPMultiDataSourceOps<QCPMultiDataSource>>);
-    static_assert(std::is_same_v<decltype(std::declval<QCPMultiDataSourceOps<QCPMultiDataSource>&>()
+                                 QCPDataSourceOps<QCPGraph, const QCPDataSource>>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPGraph, QCPDataSource>,
+                                    QCPDataSourceOps<QCPGraph, QCPDataSource>>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPDataSourceOps<QCPGraph, QCPDataSource>&>()
                                               .setGapThreshold(0.0)),
-                                 QCPMultiDataSourceOps<QCPMultiDataSource>&>);
+                                 QCPDataSourceOps<QCPGraph, QCPDataSource>&>);
 
-    QCPMultiDataSourceOps<QCPMultiDataSource> source = graph->dataSource();
+    QCPDataSourceOps<QCPGraph, QCPDataSource> source = graph->dataSource();
     QVERIFY(source);
     QCOMPARE(source.owner(), graph.get());
     QCOMPARE(source.columnCount(), 1);
@@ -1708,7 +1708,7 @@ void TestHandle::theGraphDataSourcesArePartHandles()
     QCOMPARE(source.gapThreshold(), 0.5);
     QCOMPARE(source->size(), 3);
 
-    QCPMultiDataSourceOps<const QCPMultiDataSource> drawn = graph->drawnDataSource();
+    QCPDataSourceOps<QCPGraph, const QCPDataSource> drawn = graph->drawnDataSource();
     QVERIFY(drawn);
     QCOMPARE(drawn.owner(), graph.get());
     QCOMPARE(drawn.size(), 3);
@@ -1781,21 +1781,22 @@ void TestHandle::theHistogram2DSamplesAreAPartHandle()
     QCustomPlot plot;
     auto histogram = plot.add<QCPHistogram2D>();
     histogram->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 10, 20 });
-    static_assert(std::is_same_v<decltype(histogram->dataSource()), QCPDataSourceOps>);
+    using Samples = QCPDataSourceOps<QCPHistogram2D, const QCPDataSource>;
+    static_assert(std::is_same_v<decltype(histogram->dataSource()), Samples>);
     static_assert(
-        std::is_base_of_v<QCPPartHandle<QCPHistogram2D, const QCPDataSource>, QCPDataSourceOps>);
+        std::is_base_of_v<QCPPartHandle<QCPHistogram2D, const QCPDataSource>, Samples>);
 
-    QCPDataSourceOps samples = histogram->dataSource();
+    const auto samples = histogram->dataSource();
     QVERIFY(samples);
     QCOMPARE(samples.owner(), histogram.get());
     QCOMPARE(samples.size(), 3);
     QVERIFY(!samples.empty());
     QCOMPARE(samples.keyAt(1), 1.0);
-    QCOMPARE(samples.valueAt(1), 10.0);
+    QCOMPARE(samples.valueAt(0, 1), 10.0);
     bool found = false;
     QCOMPARE(samples.keyRange(found), QCPRange(0, 2));
     QVERIFY(found);
-    QCOMPARE(samples.valueRange(found), QCPRange(0, 20));
+    QCOMPARE(samples.valueRange(0, found), QCPRange(0, 20));
     QVERIFY(found);
     QCOMPARE(samples.findEnd(1.0), 3);
     QCOMPARE(samples->size(), 3);
@@ -2224,7 +2225,7 @@ void TestHandle::aGraphDataSourceHandleFollowsItsData()
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
-    QCPMultiDataSourceOps<QCPMultiDataSource> source = graph->dataSource();
+    QCPDataSourceOps<QCPGraph, QCPDataSource> source = graph->dataSource();
     QVERIFY(source);
     QCOMPARE(source.size(), 3);
 
@@ -2264,14 +2265,14 @@ void TestHandle::aHistogram2DSourceHandleFollowsItsData()
     QCustomPlot plot;
     auto histogram = plot.add<QCPHistogram2D>();
     histogram->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
-    QCPDataSourceOps samples = histogram->dataSource();
+    const auto samples = histogram->dataSource();
     QVERIFY(samples);
     QCOMPARE(samples.size(), 2);
 
     histogram->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 1, 2 });
 
     QCOMPARE(samples.size(), 3);
-    QCOMPARE(samples.valueAt(2), 2.0);
+    QCOMPARE(samples.valueAt(0, 2), 2.0);
     QCOMPARE(samples.get(), histogram->dataSource().get());
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
@@ -2376,7 +2377,7 @@ void TestHandle::aPartHandleIsNotAPointer()
     static_assert(!std::is_convertible_v<QCPItemPositionOps, QCPItemPosition*>);
     static_assert(!std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
     static_assert(
-        !std::is_convertible_v<QCPMultiDataSourceOps<QCPMultiDataSource>, QCPMultiDataSource*>);
+        !std::is_convertible_v<QCPDataSourceOps<QCPGraph, QCPDataSource>, QCPDataSource*>);
     static_assert(!std::is_convertible_v<QCPHistogram1DOps, const qcp::algo::Histogram1D*>);
 
     QCustomPlot plot;
@@ -2449,7 +2450,7 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
     plot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QCPMultiDataSourceOps<const QCPMultiDataSource> drawn = graph->drawnDataSource();
+    QCPDataSourceOps<QCPGraph, const QCPDataSource> drawn = graph->drawnDataSource();
     QVERIFY(drawn);
     QVERIFY2(drawn.size() < graph->dataSource().size(), "the test needs the L2 bins");
     const void* firstBins = drawn.get();

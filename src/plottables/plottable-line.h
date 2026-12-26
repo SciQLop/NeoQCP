@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-class QCPMultiDataSource;
+class QCPDataSource;
 struct QCPGraphComponent;
 
 //! Shared base of the line plottables.

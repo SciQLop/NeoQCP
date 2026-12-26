@@ -4,9 +4,9 @@
 #include "../plain-row-summary.h"
 #include "../test-user-system/skew-system.h"
 #include "datasource/data-feed.h"
-#include "datasource/growable-multi-datasource.h"
-#include "datasource/row-major-multi-datasource.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/growable-datasource.h"
+#include "datasource/row-major-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "layoutelements/layoutelement-legend-group.h"
 #include "plottables/plottable-draw-utils.h"
 #include "plottables/plottable-waterfall.h"
@@ -128,7 +128,7 @@ void TestMultiGraph::creation()
 void TestMultiGraph::setDataSourceShared()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
-    auto src = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto src = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double>{1.0, 2.0, 3.0},
         std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
     mg->setDataSource(src);
@@ -139,8 +139,8 @@ void TestMultiGraph::setDataSourceShared()
 void TestMultiGraph::setDataSourceUnique()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
-    std::unique_ptr<QCPMultiDataSource> src =
-        std::make_unique<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    std::unique_ptr<QCPDataSource> src =
+        std::make_unique<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double>{1.0, 2.0},
             std::vector<std::vector<double>>{{10.0, 20.0}});
     mg->setDataSource(std::move(src));
@@ -176,7 +176,7 @@ void TestMultiGraph::addDataAppendsToAnOwnedSource()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 1.0},
                 std::vector<std::vector<double>>{{10.0, 20.0}});
-    QVERIFY2(dynamic_cast<QCPGrowableMultiDataSource*>(mg->dataSource().get()),
+    QVERIFY2(dynamic_cast<QCPGrowableDataSource*>(mg->dataSource().get()),
              "setData on doubles does not build the growable source");
     mg->addData(QVector<double>{2.0, 3.0}, QVector<double>{30.0, 40.0});
     QCOMPARE(mg->dataCount(), 4);
@@ -244,7 +244,7 @@ void TestMultiGraph::addDataOnASharedSourceIsAMisuse()
 {
     MisuseScope misuse;
     auto* mg = mPlot->add<QCPGraph>().get();
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double>{0.0, 1.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
     mg->setDataSource(source);
     mg->addData(QVector<double>{2.0}, QVector<double>{30.0});
@@ -610,7 +610,7 @@ void TestMultiGraph::setDataWithAShortValueColumnIsAMisuse()
     QCOMPARE(mg->dataCount(), 0);
 
     // The public source refuses the same shape on its own.
-    QCPGrowableMultiDataSource direct(std::vector<double>{3, 1, 2},
+    QCPGrowableDataSource direct(std::vector<double>{3, 1, 2},
                                       std::vector<std::vector<double>>{{1, 2}});
     QCOMPARE(MisuseScope::count(), std::size_t(3));
     QCOMPARE(direct.size(), 0);
@@ -627,7 +627,7 @@ void TestMultiGraph::setDataWithANonFiniteKeyIsAMisuse()
     QCOMPARE(MisuseScope::count(), std::size_t(1));
     QCOMPARE(mg->dataCount(), 0);
 
-    QCPGrowableMultiDataSource direct(std::vector<double>{2, 1, qQNaN(), 0},
+    QCPGrowableDataSource direct(std::vector<double>{2, 1, qQNaN(), 0},
                                       std::vector<std::vector<double>>{{1, 2, 3, 4}});
     QCOMPARE(MisuseScope::count(), std::size_t(2));
     QCOMPARE(direct.size(), 0);
@@ -894,9 +894,9 @@ private:
     const int mPrevious = QCustomPlot::maxPipelineThreads();
 };
 
-const QCPGrowableMultiDataSource& ownedRows(const QCPGraph* graph)
+const QCPGrowableDataSource& ownedRows(const QCPGraph* graph)
 {
-    return dynamic_cast<const QCPGrowableMultiDataSource&>(*graph->editedDataSource().get());
+    return dynamic_cast<const QCPGrowableDataSource&>(*graph->editedDataSource().get());
 }
 
 //! Whether \a edit moved the rows: a removal at the front only moves the first one.
@@ -1039,7 +1039,7 @@ constexpr int kBigRows = 300'000; // enough for a worker to make the room
 //! Appends \a count rows of rampGraph()'s line.
 void appendRamp(QCPGraph* graph, int count)
 {
-    const QCPMultiDataSource& rows = ownedRows(graph);
+    const QCPDataSource& rows = ownedRows(graph);
     const double next = rows.empty() ? 0 : rows.keyAt(rows.size() - 1) + 1;
     QVector<double> keys(count);
     std::iota(keys.begin(), keys.end(), next);
@@ -1051,7 +1051,7 @@ void appendRamp(QCPGraph* graph, int count)
 //! Whether \a graph holds rampGraph()'s line from key \a first to key \a last.
 bool holdsRamp(const QCPGraph* graph, qsizetype first, qsizetype last)
 {
-    const QCPMultiDataSource& rows = ownedRows(graph);
+    const QCPDataSource& rows = ownedRows(graph);
     if (rows.size() != last - first + 1)
         return false;
     for (qsizetype i = 0; i < rows.size(); ++i)
@@ -1245,7 +1245,7 @@ void TestMultiGraph::aSlotActsBeforeTheRoomIsMade_data()
             graph->setData(rows, rows);
         }) << qsizetype(kBigRows);
     QTest::newRow("removes the data") << GraphSlot([](QCustomPlot*, QCPGraph* graph)
-        { graph->setDataSource(std::shared_ptr<QCPMultiDataSource>()); }) << qsizetype(0);
+        { graph->setDataSource(std::shared_ptr<QCPDataSource>()); }) << qsizetype(0);
 }
 
 void TestMultiGraph::aSlotActsBeforeTheRoomIsMade()
@@ -1266,7 +1266,7 @@ void TestMultiGraph::aUsersSourceNeverMakesItsCopy()
     std::vector<double> rows(kBigRows);
     std::iota(rows.begin(), rows.end(), 0.0);
     auto* mg = mPlot->add<QCPGraph>().get();
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(rows, std::vector<std::vector<double>> { rows }, true);
+    const auto source = std::make_shared<QCPGrowableDataSource>(rows, std::vector<std::vector<double>> { rows }, true);
     mg->setDataSource(source);
     mg->addData(kBigRows, 0.0);
     QCOMPARE(MisuseScope::count(), std::size_t(1));
@@ -1303,7 +1303,7 @@ void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows_data()
         [newData](QCustomPlot*&, QCPGraph* graph, PipelineGate&) { newData(graph); });
     row("another source", false, { 8 }, 1, [](QCustomPlot*&, QCPGraph* graph, PipelineGate&)
         {
-            graph->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+            graph->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
                 std::vector<double> { 1 }, std::vector<std::vector<double>> { { 8 } }));
         });
     row("a middle insert", false, { 0, -1, 10 }, rows + 1,
@@ -1435,8 +1435,8 @@ void TestMultiGraph::theJobOfARetiredGraphReadsItsSnapshot()
     auto keysRead = std::make_shared<std::vector<double>>();
     mg->pipeline().setTransform(
         TransformKind::ViewportIndependent,
-        [keysRead](const QCPMultiDataSource& source, const ViewportParams&, std::any&)
-            -> std::shared_ptr<QCPMultiDataSource>
+        [keysRead](const QCPDataSource& source, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPDataSource>
         {
             for (qsizetype i = 0; i < source.size(); ++i)
                 keysRead->push_back(source.keyAt(i));
@@ -1818,7 +1818,7 @@ void TestMultiGraph::theOldBinsSurviveAViewChange()
 // --- A stream: rows appended, and removed at the front ---
 
 namespace {
-plain_summary::Rows presentRows(const QCPMultiDataSource& source)
+plain_summary::Rows presentRows(const QCPDataSource& source)
 {
     plain_summary::Rows rows { {}, std::vector<plain_summary::Doubles>(std::size_t(source.columnCount())) };
     for (qsizetype i = 0; i < source.size(); ++i)
@@ -1832,7 +1832,7 @@ plain_summary::Rows presentRows(const QCPMultiDataSource& source)
 
 double newestValue(const QCPGraph* graph)
 {
-    const QCPMultiDataSource& rows = ownedRows(graph);
+    const QCPDataSource& rows = ownedRows(graph);
     return rows.valueAt(0, rows.size() - 1);
 }
 
@@ -1873,7 +1873,7 @@ QString TestMultiGraph::staleness(const QCPGraph* graph)
 {
     if (!graph->mL1Cache)
         return "no summary";
-    const QCPGrowableMultiDataSource& rows = ownedRows(graph);
+    const QCPGrowableDataSource& rows = ownedRows(graph);
     const QCPScale scale = qcp::algo::gapSpaceOf(graph->keyAxis()->scale());
     return plain_summary::staleness(*graph->mL1Cache, presentRows(rows), qsizetype(rows.firstRowNumber()), scale);
 }
@@ -2195,8 +2195,8 @@ namespace {
 void letJobsFail(QCPGraph* graph, const std::shared_ptr<std::atomic<int>>& jobs)
 {
     graph->pipeline().setTransform(TransformKind::ViewportIndependent,
-                                   [jobs](const QCPMultiDataSource&, const ViewportParams&,
-                                          std::any&) -> std::shared_ptr<QCPMultiDataSource>
+                                   [jobs](const QCPDataSource&, const ViewportParams&,
+                                          std::any&) -> std::shared_ptr<QCPDataSource>
                                    {
                                        ++*jobs;
                                        throw std::bad_alloc();
@@ -2280,10 +2280,10 @@ std::shared_ptr<Arrays> rampArrays(int rows)
     return arrays;
 }
 
-std::shared_ptr<QCPMultiDataSource> viewOf(const std::shared_ptr<Arrays>& arrays)
+std::shared_ptr<QCPDataSource> viewOf(const std::shared_ptr<Arrays>& arrays)
 {
     using Numbers = std::span<const double>;
-    return std::make_shared<QCPSoAMultiDataSource<Numbers, Numbers>>(
+    return std::make_shared<QCPSoADataSource<Numbers, Numbers>>(
         Numbers(arrays->keys), std::vector<Numbers> { arrays->values }, arrays);
 }
 
@@ -2519,7 +2519,7 @@ void TestMultiGraph::aFailedCopyIsNotTriedByAWorkerAgain()
 void TestMultiGraph::aCopyOfAGrowableSourceGetsTheNewGapThreshold()
 {
     const auto arrays = rampArrays(kBigRows);
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(
+    const auto source = std::make_shared<QCPGrowableDataSource>(
         arrays->keys, std::vector<std::vector<double>> { arrays->values }, true);
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(source);
@@ -2673,7 +2673,7 @@ void TestMultiGraph::valuesChangedInPlaceShowAfterTheFirstEdit()
 void TestMultiGraph::rowsMergedIntoASharedSourceShowAfterTheFirstEdit()
 {
     const auto arrays = rampArrays(kBigRows);
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>(
+    const auto source = std::make_shared<QCPGrowableDataSource>(
         arrays->keys, std::vector<std::vector<double>> { arrays->values }, true);
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(source);
@@ -3018,7 +3018,7 @@ void TestMultiGraph::theFeedGoesOnWhateverHappensDuringTheCopy_data()
         });
     row("the data goes", false, 10, [](QCustomPlot*&, QCPGraph* graph, PipelineGate&)
         {
-            graph->setDataSource(std::shared_ptr<QCPMultiDataSource>());
+            graph->setDataSource(std::shared_ptr<QCPDataSource>());
             graph->setData({}, std::vector<double> {});
         });
     row("a direct edit", false, kBigRows + 15, [](QCustomPlot*&, QCPGraph* graph, PipelineGate&)
@@ -3496,7 +3496,7 @@ void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
     auto* mg = mPlot->add(std::make_unique<SelfFedGraph>()).get();
     std::vector<double> rows(kResampledRows);
     std::iota(rows.begin(), rows.end(), 0.0);
-    mg->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    mg->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         rows, std::vector<std::vector<double>> { rows }));
     QVERIFY(settles(mg));
     show(mPlot, 100);
@@ -3519,7 +3519,7 @@ void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
 void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary_data()
 {
     QTest::addColumn<Edit>("removeTheSource");
-    const auto remove = [](QCPGraph* graph) { graph->setDataSource(std::shared_ptr<QCPMultiDataSource>()); };
+    const auto remove = [](QCPGraph* graph) { graph->setDataSource(std::shared_ptr<QCPDataSource>()); };
     QTest::newRow("on its axes") << Edit(remove);
     QTest::newRow("on a user system, then back") << Edit([=](QCPGraph* graph)
         {
@@ -3684,8 +3684,8 @@ void TestMultiGraph::aFailedJobKeepsAnUpToDateSummary()
     QVERIFY(mg);
     mg->pipeline().setTransform(
         TransformKind::ViewportIndependent,
-        [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
-            -> std::shared_ptr<QCPMultiDataSource> { throw std::bad_alloc(); });
+        [](const QCPDataSource&, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPDataSource> { throw std::bad_alloc(); });
     expectFailedWork();
     mg->pipeline().onDataChanged();
     QVERIFY(settles(mg));
@@ -4238,7 +4238,7 @@ void TestMultiGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
     using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
     std::vector<Iota> columns;
     columns.emplace_back(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
-    auto source = std::make_shared<QCPSoAMultiDataSource<Iota, Iota>>(
+    auto source = std::make_shared<QCPSoADataSource<Iota, Iota>>(
         std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10), std::move(columns),
         qcp::unowned);
     QCPGraph graph;
@@ -5425,7 +5425,7 @@ static bool commitEmptyWindow(QCustomPlot* plot, QCPGraph* mg)
     // then commits it through the plot's sweep.
     mg->setDeferredDataSwap(true);
     const std::vector<double> none;
-    mg->setDataSource(std::make_shared<QCPRowMajorMultiDataSource<double, double>>(
+    mg->setDataSource(std::make_shared<QCPRowMajorDataSource<double, double>>(
         std::span<const double>(none), none.data(), 0, 3, 3, qcp::unowned));
     if (!mg->hasPendingData())
         return false;
@@ -5838,7 +5838,7 @@ void TestMultiGraph::anEmptySourceKeepsFillsAndErrorBars()
     mg->setComponentErrorBars(0, 1, 2);
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>{{}});
     QCOMPARE(mg->componentCount(), 3);
-    mg->setDataSource(std::shared_ptr<QCPMultiDataSource>());
+    mg->setDataSource(std::shared_ptr<QCPDataSource>());
     mg->setData(std::vector<double>{1, 2, 3},
                 std::vector<std::vector<double>>{{1, 2, 3}, {0, 1, 2}, {2, 3, 4}});
     QVERIFY(mg->componentFill(2).has_value());
@@ -6026,7 +6026,7 @@ void TestMultiGraph::anInLegendIndexPastTheEndIsIgnored()
 void TestMultiGraph::aNullSourceClearsTheComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setDataSource(std::shared_ptr<QCPMultiDataSource>());
+    mg->setDataSource(std::shared_ptr<QCPDataSource>());
     QCOMPARE(mg->componentCount(), 0);
 }
 
@@ -6193,7 +6193,7 @@ void TestMultiGraph::aRebuiltGpuFillIsNotDrawnTwice()
     QCOMPARE(colourAt(mPlot->grabFramebuffer(), inside), once);
 }
 
-using StagedSource = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using StagedSource = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 
 // Once the plot has drawn, a new source waits as a staged one until the plot commits it.
 static void stageColumns(QCPGraph* mg, int columns)

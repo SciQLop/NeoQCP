@@ -384,7 +384,7 @@ void TestWaterfall::clearingSourceEmptiesTheGraph()
 
 void TestWaterfall::anEditOfTheSourceShowsWhenAnnounced()
 {
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>();
+    const auto source = std::make_shared<QCPGrowableDataSource>();
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
     wf->setDataSource(source);
     QVERIFY(source->append(0.0, std::vector { 1.0, 2.0 }));
@@ -402,7 +402,7 @@ void TestWaterfall::anEditOfTheSourceShowsWhenAnnounced()
 
 void TestWaterfall::anAppendToTheSourceMovesNoRows()
 {
-    const auto source = std::make_shared<QCPGrowableMultiDataSource>();
+    const auto source = std::make_shared<QCPGrowableDataSource>();
     const double values[] = { 1.0 };
     for (int key = 0; key < 100; ++key)
         QVERIFY(source->append(key, values));

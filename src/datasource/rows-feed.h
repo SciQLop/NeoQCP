@@ -2,11 +2,11 @@
 #include "../data-adapters.h"
 #include "../global.h"
 #include "../misuse.h"
-#include "datasource.h"
+#include "numeric-ranges.h"
 #include "feed-channel.h"
 #include "held-rows.h"
 #include "keeper.h"
-#include "multi-datasource.h"
+#include "datasource.h"
 
 #include <QVector>
 #include <algorithm>
@@ -193,7 +193,7 @@ public:
               std::source_location::current(), qcp::detail::viewed(std::forward<Arguments>(arguments))...);
     }
 
-    void setDataSource(std::shared_ptr<QCPMultiDataSource> source) const
+    void setDataSource(std::shared_ptr<QCPDataSource> source) const
         requires requires(Plottable& plottable) { plottable.setDataSource(source); }
     {
         queue([](Plottable& plottable, auto&& held) { plottable.setDataSource(std::move(held)); },

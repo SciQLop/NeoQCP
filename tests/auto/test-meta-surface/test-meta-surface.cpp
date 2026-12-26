@@ -73,7 +73,7 @@ QCPIntervals* intervalsOn(QCustomPlot& plot)
 // A histogram whose binning has settled: the next rebinning makes it busy again.
 QCPHistogram* settledHistogramOn(QCustomPlot& plot)
 {
-    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     auto* histogram = plot.add<QCPHistogram>().get();
     histogram->setDataSource(std::make_shared<Source>(
         std::vector<double> { 0, 1, 2 }, std::vector<std::vector<double>> { { 1, 2, 3 } }));

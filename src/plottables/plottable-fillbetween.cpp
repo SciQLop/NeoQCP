@@ -1,6 +1,6 @@
 #include "plottable-fillbetween.h"
 
-#include "../datasource/multi-datasource.h"
+#include "../datasource/datasource.h"
 #include "../drawable.h"
 #include "../misuse.h"
 #include "../painting/draw-context.h"
@@ -23,11 +23,11 @@ struct Interval
 
 // The key range both lines share, over the lines that span one: a one-row line is a constant, so it
 // crops nothing (qcp::fill::unionRows reads them the same way).
-std::optional<Interval> sharedKeys(const QCPMultiDataSource& first,
-                                   const QCPMultiDataSource& second)
+std::optional<Interval> sharedKeys(const QCPDataSource& first,
+                                   const QCPDataSource& second)
 {
     std::optional<Interval> shared;
-    for (const QCPMultiDataSource* source : { &first, &second })
+    for (const QCPDataSource* source : { &first, &second })
     {
         if (source->size() < 2)
             continue;
@@ -45,7 +45,7 @@ std::optional<Interval> sharedKeys(const QCPMultiDataSource& first,
 // One component's rows, cropped to \a window with one row on each side for the
 // interpolation at its ends. Across two value axes the values go through their pixel onto
 // \a toValue, exactly as a graph-to-graph fill reads its partner.
-std::vector<qcp::fill::SeriesRow> rowsOf(const QCPMultiDataSource& source, int component,
+std::vector<qcp::fill::SeriesRow> rowsOf(const QCPDataSource& source, int component,
                                          const QCPScale& keyScale, const Interval& window,
                                          bool dataSpace, const QCPAxis* fromValue,
                                          const QCPAxis* toValue)
@@ -196,7 +196,7 @@ bool QCPFillBetween::componentDraws(const QCPGraph& line, int component)
     // A hidden line hides its band, as a hidden column does.
     if (!line.visible())
         return false;
-    const QCPMultiDataSource* source = line.dataSourceRaw();
+    const QCPDataSource* source = line.dataSourceRaw();
     if (!source || source->empty())
         return false;
     // A column that went away under a fill is a data change, not misuse: the fill draws nothing,

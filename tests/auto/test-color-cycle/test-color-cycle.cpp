@@ -1,7 +1,7 @@
 #include "test-color-cycle.h"
 
 #include "qcustomplot.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "misuse-recorder.h"
 #include "polar/polar-area.h"
 #include "polar/polargraph.h"
@@ -162,7 +162,7 @@ void TestColorCycle::aMultiColumnGraphTakesOneSlotPerColumn()
     QCPAxisRect* rect = plot.axisRect().get();
     QCPGraph* graph = rect->add<QCPGraph>().get();
     graph->setDataSource(
-        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double> { 0.0, 1.0 },
             std::vector<std::vector<double>> { { 0.0, 1.0 }, { 1.0, 2.0 }, { 2.0, 3.0 } }));
     QCOMPARE(graph->componentCount(), 3);
@@ -320,7 +320,7 @@ void TestColorCycle::aWidthOutOfRangeIsReported()
 
 void TestColorCycle::aHistogramSourceTakesOneSlotPerColumn()
 {
-    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect().get();
     QCPHistogram* histogram = rect->add<QCPHistogram>().get();
@@ -377,7 +377,7 @@ void TestColorCycle::aPolarGraphTakesTheCycle()
 
 void TestColorCycle::aGraphReservesItsColumnsWhenTheSourceArrives()
 {
-    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect().get();
     QCPGraph* graph = rect->add<QCPGraph>().get();
@@ -395,7 +395,7 @@ void TestColorCycle::aGraphReservesItsColumnsWhenTheSourceArrives()
 
 void TestColorCycle::aGraphKeepsItsWidthOnNewColumns()
 {
-    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     QCustomPlot plot;
     QCPGraph* graph = plot.axisRect()->add<QCPGraph>().get();
     graph->setPenWidth(2_px);

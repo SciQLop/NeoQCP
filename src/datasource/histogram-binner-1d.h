@@ -1,5 +1,5 @@
 #pragma once
-#include "multi-datasource.h"
+#include "datasource.h"
 #include "histogram-binner.h"
 #include <algorithm>
 #include <cmath>
@@ -26,7 +26,7 @@ inline bool binnable(double v, bool positiveOnly)
 } // namespace detail
 
 //! Finite values of every column (positive only when positiveOnly); nullopt when there are none.
-inline std::optional<QCPRange> finiteValueBounds(const QCPMultiDataSource& src,
+inline std::optional<QCPRange> finiteValueBounds(const QCPDataSource& src,
                                                  bool positiveOnly)
 {
     std::optional<QCPRange> bounds;
@@ -68,7 +68,7 @@ inline std::vector<double> binEdges(QCPRange range, int bins, const QCPScale& sc
 //! Counts finite values inside [range.lower, range.upper] of every column into shared bins.
 //! Values outside the range are not counted. Log: non-positive values are skipped.
 //! bins <= 0 gives an empty histogram.
-inline Histogram1D bin1d(const QCPMultiDataSource& src, QCPRange range, int bins,
+inline Histogram1D bin1d(const QCPDataSource& src, QCPRange range, int bins,
                          const QCPScale& scale)
 {
     if (bins <= 0)

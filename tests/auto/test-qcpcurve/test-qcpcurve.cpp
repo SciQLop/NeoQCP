@@ -237,7 +237,7 @@ void TestQCPCurve::dataSharing()
 {
   QCPCurve *curve2 = mPlot->add<QCPCurve>().get();
   
-  auto data = std::make_shared<QCPGrowableMultiDataSource>(
+  auto data = std::make_shared<QCPGrowableDataSource>(
       std::vector<double> { -1, 1, -2, 2 },
       std::vector<std::vector<double>> { { 1, 2, 0, 3 }, { 10, 9, 12, 15 } });
   mCurve->setDataSource(data);

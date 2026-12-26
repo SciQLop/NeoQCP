@@ -1,140 +1,69 @@
 #pragma once
-#include "global.h"
-#include "axis/range.h"
-#include <QPointF>
-#include <QVector>
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <ranges>
-#include <type_traits>
+#include "numeric-ranges.h"
+#include "algorithms.h"
+#include <atomic>
 
-class QCPAxis;
-
-// Concepts for data source container requirements
-template <typename C>
-concept IndexableNumericRange = std::ranges::random_access_range<C>
-    && std::is_arithmetic_v<std::ranges::range_value_t<C>>;
-
-template <typename C>
-concept ContiguousNumericRange = IndexableNumericRange<C>
-    && std::ranges::contiguous_range<C>;
-
-// The array behind a column (element i at data[i * stride]), so hot loops can switch on
-// the element type once instead of calling a virtual per element. Empty when the source
-// has no such array or stores a type the loops are not instantiated for.
-struct QCPRawColumn
-{
-    enum class Type : std::uint8_t { None, Double, Float };
-
-    const void* data = nullptr;
-    Type type = Type::None;
-    std::ptrdiff_t stride = 1;
-
-    template <typename T>
-    static QCPRawColumn of(const T* data, std::ptrdiff_t stride = 1)
-    {
-        if constexpr (std::is_same_v<T, double>)
-            return {data, Type::Double, stride};
-        else if constexpr (std::is_same_v<T, float>)
-            return {data, Type::Float, stride};
-        else
-            return {};
-    }
-
-    explicit operator bool() const { return data != nullptr && type != Type::None; }
-};
-
-template <typename T>
-struct QCPStridedValues
-{
-    const T* data;
-    std::ptrdiff_t stride;
-    double operator[](std::ptrdiff_t i) const { return static_cast<double>(data[i * stride]); }
-};
-
-// Calls f with a QCPStridedValues<double> or <float> over col. False (f not called) when
-// col is empty: the caller falls back to the virtual accessors.
-template <typename F>
-[[nodiscard]] bool visitRawColumn(const QCPRawColumn& col, F&& f)
-{
-    switch (col ? col.type : QCPRawColumn::Type::None)
-    {
-        case QCPRawColumn::Type::Double:
-            f(QCPStridedValues<double> {static_cast<const double*>(col.data), col.stride});
-            return true;
-        case QCPRawColumn::Type::Float:
-            f(QCPStridedValues<float> {static_cast<const float*>(col.data), col.stride});
-            return true;
-        default:
-            return false;
-    }
-}
-
-namespace qcp::algo {
-constexpr double kDefaultGapThreshold = 1.5;
-}
-
-// Non-templated abstract base class for all data sources.
-// QCPHistogram2D holds a pointer to this; virtual dispatch happens once per binning.
 class QCPDataSource {
 public:
     virtual ~QCPDataSource() = default;
 
+    [[nodiscard]] virtual int columnCount() const = 0;
     [[nodiscard]] virtual qsizetype size() const = 0;
     [[nodiscard]] virtual bool empty() const { return size() == 0; }
 
-    // Range queries (for axis auto-scaling)
-    [[nodiscard]] virtual QCPRange keyRange(bool& foundRange,
-                              QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    [[nodiscard]] virtual QCPRange valueRange(bool& foundRange,
-                                QCP::SignDomain sd = QCP::sdBoth,
-                                const QCPRange& inKeyRange = QCPRange()) const = 0;
-
-    // Finite, pairwise bounds over (key, value) samples, for 2D binning.
-    //
-    // Unlike keyRange()/valueRange(), this makes NO sorted-key assumption and a
-    // sample contributes only when BOTH coordinates are finite -- so the bounds
-    // match exactly the set of points a histogram will accumulate. With
-    // keyPositiveOnly/valuePositiveOnly set (log binning), that coordinate must
-    // also be > 0. Returns false when no qualifying pair exists. Default scans
-    // via keyAt()/valueAt(); typed sources override for a non-virtual inner loop.
-    [[nodiscard]] virtual bool finiteKeyValueBounds(QCPRange& keyOut, QCPRange& valueOut,
-                                      bool keyPositiveOnly = false,
-                                      bool valuePositiveOnly = false) const
-    {
-        double kLo = std::numeric_limits<double>::infinity(), kHi = -kLo;
-        double vLo = kLo, vHi = -kLo;
-        bool any = false;
-        const qsizetype n = size();
-        for (qsizetype i = 0; i < n; ++i)
-        {
-            const double k = keyAt(i);
-            const double v = valueAt(i);
-            if (!std::isfinite(k) || !std::isfinite(v))
-                continue;
-            if ((keyPositiveOnly && k <= 0) || (valuePositiveOnly && v <= 0))
-                continue;
-            kLo = std::min(kLo, k); kHi = std::max(kHi, k);
-            vLo = std::min(vLo, v); vHi = std::max(vHi, v);
-            any = true;
-        }
-        if (!any)
-            return false;
-        keyOut = QCPRange(kLo, kHi);
-        valueOut = QCPRange(vLo, vHi);
-        return true;
-    }
-
-    // Binary search on sorted keys.
-    // expandedRange=true includes one extra point beyond the boundary
-    // (needed for correct line rendering at viewport edges).
+    [[nodiscard]] virtual double keyAt(qsizetype i) const = 0;
+    [[nodiscard]] virtual QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
     [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const = 0;
     [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const = 0;
 
-    // Per-element access (slow path: selection, tooltips)
-    [[nodiscard]] virtual double keyAt(qsizetype i) const = 0;
-    [[nodiscard]] virtual double valueAt(qsizetype i) const = 0;
+    [[nodiscard]] virtual double valueAt(int column, qsizetype i) const = 0;
+    [[nodiscard]] virtual QCPRange valueRange(int column, bool& found,
+                                QCP::SignDomain sd = QCP::sdBoth,
+                                const QCPRange& inKeyRange = QCPRange()) const = 0;
+
+    // The line of one column in (key, value) units, with a NaN marker wherever a key gap
+    // (gapsBefore) or a NaN hole breaks it. pixelsPerKey <= 0 returns every point; otherwise the
+    // line is reduced to a min/max envelope, one bucket per key pixel. A source that is already a resampled level never thins again.
+    // sourceIndices, when given, receives each point's source row (-1 for a marker). The buckets
+    // follow \a keyScale: equal key spans when linear, equal decades when logarithmic (pixelsPerKey
+    // then counts pixels per decade), equal scale spans otherwise.
+    [[nodiscard]] virtual std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end, double pixelsPerKey,
+                                            std::vector<qsizetype>* sourceIndices = nullptr,
+                                            const QCPScale& keyScale = QCPScale(),
+                                            bool cacheGaps = true) const;
+
+    // Element i is set when the step into row begin + i is a key gap under
+    // gapThreshold(), exactly what linesInData breaks on. A step is compared with the ones beside it
+    // in the whole source: the range asked for does not matter. Generic and slow here. cacheGaps = false
+    // computes the gaps for this call only: what a reader a worker may run beside uses.
+    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, [[maybe_unused]] bool cacheGaps = true,
+                                            const QCPScale& keyScale = QCPScale()) const
+    {
+        if (end <= begin)
+            return qcp::algo::GapVector();
+        // With the row on each side: the steps to them are what the first and last steps compare to.
+        const qsizetype first = std::max(begin - 1, qsizetype{0});
+        const qsizetype last = std::min(end + 1, size());
+        std::vector<double> keys(static_cast<std::size_t>(last - first));
+        for (qsizetype i = first; i < last; ++i)
+            keys[static_cast<std::size_t>(i - first)] = keyAt(i);
+        return qcp::algo::detectKeyGaps(keys, begin - first, end - first, gapThreshold(), keyScale);
+    }
+
+    // The rows in memory, or null. Good until the next edit, or until the event loop runs: a graph may
+    // then move its rows to a buffer with more room.
+    [[nodiscard]] virtual const double* rawKeyData() const { return nullptr; }
+    [[nodiscard]] virtual QCPRawColumn rawColumn(int /*column*/) const { return {}; }
+
+    // A key step larger than gapThreshold() times the smaller neighbouring step
+    // breaks the lines. 0 turns gap detection off. The draw sets it on the installed source and
+    // its readers may run on the pipeline thread: the field is atomic.
+    void setGapThreshold(double threshold) { mGapThreshold.store(threshold, std::memory_order_relaxed); }
+    [[nodiscard]] double gapThreshold() const
+    {
+        return mGapThreshold.load(std::memory_order_relaxed);
+    }
+
+private:
+    std::atomic<double> mGapThreshold { qcp::algo::kDefaultGapThreshold };
 };

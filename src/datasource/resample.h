@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../axis/scale.h"
-#include "datasource.h" // for kDefaultGapThreshold
+#include "numeric-ranges.h"
 
 #include <QtGlobal>
 #include <algorithm>

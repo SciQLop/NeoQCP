@@ -102,7 +102,7 @@ set(NEOQCP_SOURCES
     src/datasource/colormap-data.cpp
     src/datasource/pipeline-scheduler.cpp
     src/datasource/async-pipeline.cpp
-    src/datasource/multi-datasource.cpp
+    src/datasource/datasource.cpp
     src/datasource/keeper.cpp
     src/datasource/feed-channel.cpp
     src/datasource/data-feed.cpp
@@ -143,6 +143,9 @@ set(NEOQCP_MOC_HEADERS
     src/retire.h
     src/core.h
     src/data-adapters.h
+    src/datasource/numeric-ranges.h
+    src/datasource/datasource.h
+    src/datasource/datasource-ops.h
     src/datasource/rows.h
     src/datasource/held-rows.h
     src/datasource/rows-feed.h
@@ -209,7 +212,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable-statisticalbox.h
     src/datasource/pipeline-scheduler.h
     src/datasource/async-pipeline.h
-    src/datasource/growable-multi-datasource.h
+    src/datasource/growable-datasource.h
     src/datasource/inner-pool.h
     src/datasource/row-buffer.h
     src/datasource/row-summary.h

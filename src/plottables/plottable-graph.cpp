@@ -4,7 +4,7 @@
 #include "../datasource/data-feed.h"
 #include "../datasource/feed-channel.h"
 #include "../datasource/graph-resampler.h"
-#include "../datasource/resampled-multi-datasource.h"
+#include "../datasource/resampled-datasource.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../layoutelements/layoutelement-legend-group.h"
 #include "../misuse.h"
@@ -32,7 +32,7 @@
 static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
                               int colCount, std::shared_ptr<std::atomic<bool>> wantOrigin,
                               const QCPScale& gapSpace);
-static bool isAboveResampleThreshold(const QCPMultiDataSource& src);
+static bool isAboveResampleThreshold(const QCPDataSource& src);
 
 /*! \fn void QCPGraph::deferredDataSwapChanged(bool deferredDataSwap)
 
@@ -182,7 +182,7 @@ void QCPGraph::followAxes()
 
 // The L1 job is viewport independent: the space it measures gaps in is captured here, so an axis
 // with another one needs a new closure.
-void QCPGraph::bakeL1Transform(const QCPMultiDataSource& src)
+void QCPGraph::bakeL1Transform(const QCPDataSource& src)
 {
     mL1GapSpace = qcp::algo::gapSpaceOf(keyAxisRaw() ? keyAxisRaw()->scale() : QCPScale());
     ensureL1Transform(mPipeline, src.size(), src.columnCount(), mWantOrigin, mL1GapSpace);
@@ -312,17 +312,17 @@ void QCPGraph::linesChanged()
     markDependentsDirty();
 }
 
-QCPMultiDataSourceOps<QCPMultiDataSource> QCPGraph::dataSource() const
+QCPDataSourceOps<QCPGraph, QCPDataSource> QCPGraph::dataSource() const
 {
-    return QCPMultiDataSourceOps<QCPMultiDataSource>(
+    return QCPDataSourceOps<QCPGraph, QCPDataSource>(
         const_cast<QCPGraph*>(this),
-        [](const QCPGraph& graph) -> QCPMultiDataSource* { return graph.mDataSource.get(); });
+        [](const QCPGraph& graph) -> QCPDataSource* { return graph.mDataSource.get(); });
 }
 
-void QCPGraph::setDataSource(std::unique_ptr<QCPMultiDataSource> source)
+void QCPGraph::setDataSource(std::unique_ptr<QCPDataSource> source)
 {
     update();
-    setDataSource(std::shared_ptr<QCPMultiDataSource>(std::move(source)));
+    setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
 }
 
 static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
@@ -337,9 +337,9 @@ static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
         // transform, not through the job's viewport (which is the default one). Re-baked on every
         // call: the axis' scale may have changed since the last one.
         pipeline.setTransform(TransformKind::ViewportIndependent,
-            [wantOrigin, gapSpace](const QCPMultiDataSource& src,
+            [wantOrigin, gapSpace](const QCPDataSource& src,
                                    const ViewportParams& vp,
-                                   std::any& cache) -> std::shared_ptr<QCPMultiDataSource> {
+                                   std::any& cache) -> std::shared_ptr<QCPDataSource> {
                 ViewportParams scaled = vp;
                 scaled.keyScale = gapSpace;
                 return qcp::algo::buildL1Cache(src, scaled, cache, wantOrigin->load());
@@ -351,13 +351,13 @@ static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
     }
 }
 
-static bool isAboveResampleThreshold(const QCPMultiDataSource& src)
+static bool isAboveResampleThreshold(const QCPDataSource& src)
 {
     return src.columnCount() > 0
         && static_cast<int64_t>(src.size()) * src.columnCount() >= qcp::algo::kResampleThreshold;
 }
 
-void QCPGraph::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
     // Any source installed this way is not the graph's: addData() appends only to the growable
     // source setData() built.
@@ -365,13 +365,13 @@ void QCPGraph::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
     installSource(std::move(source));
 }
 
-void QCPGraph::setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source)
+void QCPGraph::setOwnedSource(std::shared_ptr<QCPGrowableDataSource> source)
 {
     mOwnedSource = source;
     installSource(std::move(source));
 }
 
-void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::installSource(std::shared_ptr<QCPDataSource> source)
 {
     // Dropping the colour scale signals colorScaleChanged: deliver it once this graph is done,
     // so a slot may delete it.
@@ -390,7 +390,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
         applySourceNow(std::move(source));
 }
 
-std::shared_ptr<QCPGrowableMultiDataSource> QCPGraph::ownedSourceForAppend() const
+std::shared_ptr<QCPGrowableDataSource> QCPGraph::ownedSourceForAppend() const
 {
     if (mPendingSource)
     {
@@ -415,7 +415,7 @@ void QCPGraph::ownedSourceChanged()
     if (mPendingSource && summaryFollows)
         stagedRowsStreamed();
     else if (mPendingSource)
-        stagePendingSource(std::shared_ptr<QCPMultiDataSource>(mPendingSource)); // a new generation
+        stagePendingSource(std::shared_ptr<QCPDataSource>(mPendingSource)); // a new generation
     else if (summaryFollows)
         shownRowsStreamed();
     else
@@ -498,7 +498,7 @@ bool QCPGraph::jobIsOnItsWay(uint64_t acceptedGeneration) const
 }
 
 bool QCPGraph::editOwnedSource(
-    const std::function<bool(QCPGrowableMultiDataSource&)>& edit)
+    const std::function<bool(QCPGrowableDataSource&)>& edit)
 {
     if (!mOwnedSource || !edit(*mOwnedSource))
         return false;
@@ -524,9 +524,9 @@ void QCPGraph::startRoomCopy(qsizetype waiting)
         makeOnAWorker(mOwnedSource->roomCopy(waiting));
 }
 
-void QCPGraph::makeOnAWorker(QCPGrowableMultiDataSource::RoomCopy toMake)
+void QCPGraph::makeOnAWorker(QCPGrowableDataSource::RoomCopy toMake)
 {
-    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(std::move(toMake));
+    auto copy = std::make_shared<QCPGrowableDataSource::RoomCopy>(std::move(toMake));
     mPipeline.runOnPool([copy] { copy->make(); },
                         [this, copy]() mutable { roomCopyEnded(std::move(copy)); });
     mRoomCopyRuns = true; // not before: an append would wait for a copy that could not be started
@@ -534,12 +534,12 @@ void QCPGraph::makeOnAWorker(QCPGrowableMultiDataSource::RoomCopy toMake)
 
 // Whichever rows are not used any more die with the copy. Freeing many takes time, and freeing an array
 // of Python's takes its lock.
-static void freeOnAWorker(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
+static void freeOnAWorker(std::shared_ptr<QCPGrowableDataSource::RoomCopy> copy)
 {
     QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
 }
 
-void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
+void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableDataSource::RoomCopy> copy)
 {
     const QCPEmissionScope scope; // a take-over signals, and a slot may delete this graph
     mRoomCopyRuns = false;
@@ -579,13 +579,13 @@ bool QCPGraph::waitForOwnRows(qsizetype rows)
     if (!viewsItsRows() || mRoomCopyFailed)
         return false;
     const auto& viewed = editedSource();
-    if (QCPGrowableMultiDataSource::movesOnTheSpot(viewed->size(), viewed->columnCount()))
+    if (QCPGrowableDataSource::movesOnTheSpot(viewed->size(), viewed->columnCount()))
         return false;
     // A copy that runs already is of these rows, or of earlier ones: then this call asks again after it.
     if (!mRoomCopyRuns)
     {
-        makeOnAWorker(QCPGrowableMultiDataSource::roomCopyOf(
-            qcp::detail::sourceForJob(std::shared_ptr<const QCPMultiDataSource>(viewed)), rows));
+        makeOnAWorker(QCPGrowableDataSource::roomCopyOf(
+            qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(viewed)), rows));
         mCopyIsOfTheViewedRows = true;
     }
     holdFeed();
@@ -599,8 +599,8 @@ bool QCPGraph::ownRowsNow(qsizetype rows)
     if (mRoomCopyFailed)
         return false;
     const QCPEmissionScope scope; // the take-over signals, and a slot may delete this graph
-    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(QCPGrowableMultiDataSource::roomCopyOf(
-        qcp::detail::sourceForJob(std::shared_ptr<const QCPMultiDataSource>(editedSource())), rows));
+    auto copy = std::make_shared<QCPGrowableDataSource::RoomCopy>(QCPGrowableDataSource::roomCopyOf(
+        qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(editedSource())), rows));
     const bool isOwned = qcp::detail::succeeds([&] { copy->make(); }) && takeOver(*copy);
     mRoomCopyFailed = !isOwned;
     if (isOwned)
@@ -614,7 +614,7 @@ bool QCPGraph::ownRowsNow(qsizetype rows)
 
 // What is of the same rows stays: the bins, the colours, the selection, a job that runs. So does the summary,
 // but the caller may have changed the viewed values since a job read them: see replaceOldSummary().
-bool QCPGraph::takeOver(QCPGrowableMultiDataSource::RoomCopy& copy)
+bool QCPGraph::takeOver(QCPGrowableDataSource::RoomCopy& copy)
 {
     auto own = copy.takeSource();
     if (!own)
@@ -706,7 +706,7 @@ void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& value
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(keys.size() == values.size(),
                         "keys and values have different sizes");
-    auto source = std::make_shared<QCPGrowableMultiDataSource>(
+    auto source = std::make_shared<QCPGrowableDataSource>(
         std::vector<double>(keys.begin(), keys.end()),
         std::vector<std::vector<double>>{std::vector<double>(values.begin(), values.end())},
         alreadySorted);
@@ -723,7 +723,7 @@ void QCPGraph::setData(std::vector<double> keys, std::vector<double> values,
     QCP_CHECK_OR_RETURN(keyCount == values.size(), "keys and values have different sizes");
     std::vector<std::vector<double>> columns;
     columns.push_back(std::move(values)); // not {std::move(values)}: a braced list copies
-    auto source = std::make_shared<QCPGrowableMultiDataSource>(std::move(keys),
+    auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys),
                                                                std::move(columns), alreadySorted);
     if (source->size() != static_cast<qsizetype>(keyCount) || source->columnCount() != 1)
         return; // the source refused the shape or a non-finite key: no change
@@ -750,14 +750,14 @@ void QCPGraph::addData(const QVector<double>& keys, const QVector<double>& value
 
     if (!owned)
     {
-        auto source = std::make_shared<QCPGrowableMultiDataSource>();
+        auto source = std::make_shared<QCPGrowableDataSource>();
         if (!source->append(keys, std::vector<QVector<double>>{values}, alreadySorted))
             return;
         setOwnedSource(std::move(source));
         return;
     }
     if (!editOwnedSource(
-            [&](QCPGrowableMultiDataSource& source)
+            [&](QCPGrowableDataSource& source)
             { return source.append(keys, std::vector<QVector<double>>{values}, alreadySorted); }))
         return;
 }
@@ -780,14 +780,14 @@ void QCPGraph::addData(double key, double value)
     const double values[] = { value };
     if (!owned)
     {
-        auto source = std::make_shared<QCPGrowableMultiDataSource>();
+        auto source = std::make_shared<QCPGrowableDataSource>();
         if (!source->append(key, std::span<const double>(values, 1)))
             return;
         setOwnedSource(std::move(source));
         return;
     }
     if (!editOwnedSource(
-            [&](QCPGrowableMultiDataSource& source)
+            [&](QCPGrowableDataSource& source)
             { return source.append(key, std::span<const double>(values, 1)); }))
         return;
 }
@@ -815,14 +815,14 @@ void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>>
 
     if (!owned)
     {
-        auto source = std::make_shared<QCPGrowableMultiDataSource>();
+        auto source = std::make_shared<QCPGrowableDataSource>();
         if (!source->append(keys, std::move(columns), alreadySorted))
             return;
         setOwnedSource(std::move(source));
         return;
     }
     if (!editOwnedSource(
-            [&](QCPGrowableMultiDataSource& source)
+            [&](QCPGrowableDataSource& source)
             { return source.append(keys, std::move(columns), alreadySorted); }))
         return;
 }
@@ -830,24 +830,24 @@ void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>>
 void QCPGraph::removeDataBefore(double key)
 {
     QCP_CHECK_OR_RETURN(!std::isnan(key), "a NaN key bounds no rows: nothing to remove");
-    removeOwnedRows([key](QCPGrowableMultiDataSource& source) { return source.removeBefore(key); });
+    removeOwnedRows([key](QCPGrowableDataSource& source) { return source.removeBefore(key); });
 }
 
 void QCPGraph::removeDataAfter(double key)
 {
     QCP_CHECK_OR_RETURN(!std::isnan(key), "a NaN key bounds no rows: nothing to remove");
-    removeOwnedRows([key](QCPGrowableMultiDataSource& source) { return source.removeAfter(key); });
+    removeOwnedRows([key](QCPGrowableDataSource& source) { return source.removeAfter(key); });
 }
 
 void QCPGraph::removeData(double fromKey, double toKey)
 {
     QCP_CHECK_OR_RETURN(!std::isnan(fromKey) && !std::isnan(toKey),
                         "a NaN key bounds no rows: nothing to remove");
-    removeOwnedRows([fromKey, toKey](QCPGrowableMultiDataSource& source)
+    removeOwnedRows([fromKey, toKey](QCPGrowableDataSource& source)
                     { return source.removeBetween(fromKey, toKey); });
 }
 
-void QCPGraph::removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove)
+void QCPGraph::removeOwnedRows(const std::function<bool(QCPGrowableDataSource&)>& remove)
 {
     QCP_CHECK_OR_RETURN(acceptsAppend(), "removing data needs a source the graph owns");
     // Null: no data yet (nothing to remove), or a source the graph does not own (reported).
@@ -877,13 +877,13 @@ void QCPGraph::addData(double key, std::span<const double> values)
 
     if (!owned)
     {
-        auto source = std::make_shared<QCPGrowableMultiDataSource>();
+        auto source = std::make_shared<QCPGrowableDataSource>();
         if (!source->append(key, values))
             return;
         setOwnedSource(std::move(source));
         return;
     }
-    if (!editOwnedSource([&](QCPGrowableMultiDataSource& source)
+    if (!editOwnedSource([&](QCPGrowableDataSource& source)
                          { return source.append(key, values); }))
         return;
 }
@@ -913,7 +913,7 @@ void QCPGraph::setDeferredDataSwap(bool enabled)
         qcpEmit(this, mParentPlot, &QCPGraph::deferredDataSwapChanged, mDeferredDataSwap);
 }
 
-void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::applySourceNow(std::shared_ptr<QCPDataSource> source)
 {
     const QPointer<QCPGraph> alive(this);
     mPendingSource.reset();
@@ -960,7 +960,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     emitDataCommitted();
 }
 
-void QCPGraph::stagePendingSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::stagePendingSource(std::shared_ptr<QCPDataSource> source)
 {
     mPendingSource = std::move(source);
     mPendingL1.reset();
@@ -1064,22 +1064,22 @@ bool QCPGraph::commitPendingData()
 // A fill between lines draws under them, so it runs before they would rebuild their bins: it
 // rebuilds them here, the same frame's, and the line's own draw then finds them fresh. Reading the
 // raw data instead would make the band follow bins the line does not draw.
-QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::drawnDataSource() const
+QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::drawnDataSource() const
 {
-    return QCPMultiDataSourceOps<const QCPMultiDataSource>(
+    return QCPDataSourceOps<QCPGraph, const QCPDataSource>(
         const_cast<QCPGraph*>(this),
-        [](const QCPGraph& graph) -> const QCPMultiDataSource* { return graph.drawnSource(false).get(); });
+        [](const QCPGraph& graph) -> const QCPDataSource* { return graph.drawnSource(false).get(); });
 }
 
-QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() const
+QCPDataSourceOps<QCPGraph, const QCPDataSource> QCPGraph::editedDataSource() const
 {
-    return QCPMultiDataSourceOps<const QCPMultiDataSource>(
-        const_cast<QCPGraph*>(this), [](const QCPGraph& graph) -> const QCPMultiDataSource* {
+    return QCPDataSourceOps<QCPGraph, const QCPDataSource>(
+        const_cast<QCPGraph*>(this), [](const QCPGraph& graph) -> const QCPDataSource* {
             return graph.editedSource().get();
         });
 }
 
-std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) const
+std::shared_ptr<const QCPDataSource> QCPGraph::drawnSource(bool exporting) const
 {
     if (drawsInDataSpace())
         return mDataSource;
@@ -1390,7 +1390,7 @@ QString QCPGraph::defaultComponentName(int index)
     return QStringLiteral("Component %1").arg(index);
 }
 
-void QCPGraph::syncComponentCount(const QCPMultiDataSource* source)
+void QCPGraph::syncComponentCount(const QCPDataSource* source)
 {
     // An empty fetch window says nothing about the columns: keep them and what they carry.
     if (source && source->size() == 0)
@@ -1734,7 +1734,7 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
 // A staged source is what the values will colour once the swap lands.
 std::optional<qsizetype> QCPGraph::colorValueCount() const
 {
-    const QCPMultiDataSource* target = mPendingSource ? mPendingSource.get() : mDataSource.get();
+    const QCPDataSource* target = mPendingSource ? mPendingSource.get() : mDataSource.get();
     return target ? std::optional<qsizetype>(target->size()) : std::nullopt;
 }
 
@@ -2245,7 +2245,7 @@ void updateNearest(NearestHit& best, double distSqr, qsizetype index, int compon
 
 //! Fills \a details with the hit's component, row, key and value. Keys and values are read only
 //! for the winning row, not for every candidate.
-void setHitDetails(QVariant* details, const NearestHit& hit, const QCPMultiDataSource& source)
+void setHitDetails(QVariant* details, const NearestHit& hit, const QCPDataSource& source)
 {
     if (!details)
         return;
@@ -2331,7 +2331,7 @@ std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* d
         return nearestMappedPoint(pos, details);
     // Keys are sorted — binary search for the nearest key, then check
     // each component at that index.  O(log N + C) instead of O(C × M).
-    const QCPMultiDataSource* ds = mDataSource.get();
+    const QCPDataSource* ds = mDataSource.get();
     const qsizetype n = ds->size();
 
     double posKey, dummy;
@@ -2457,7 +2457,7 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(const QVector<QPointF>&
 namespace
 {
 // [begin, end) holds the rows of \a keys and at most one more on each side, wherever that one lies.
-qcp::algo::IndexRange rowsInside(const QCPMultiDataSource& ds, qsizetype begin, qsizetype end,
+qcp::algo::IndexRange rowsInside(const QCPDataSource& ds, qsizetype begin, qsizetype end,
                                  const QCPRange& keys)
 {
     const qsizetype first = ds.keyAt(begin) < keys.lower ? begin + 1 : begin;
@@ -2467,7 +2467,7 @@ qcp::algo::IndexRange rowsInside(const QCPMultiDataSource& ds, qsizetype begin, 
 
 // One row far outside the window makes dense rows look too few to thin, and one a log axis cannot
 // place has no decade to count in.
-bool rowsOutsideChangeTheThinning(const QCPMultiDataSource& ds, qcp::algo::IndexRange taken,
+bool rowsOutsideChangeTheThinning(const QCPDataSource& ds, qcp::algo::IndexRange taken,
                                   qcp::algo::IndexRange inside, double pixelsPerKey,
                                   const QCPScale& keyScale)
 {
@@ -2492,7 +2492,7 @@ struct ColumnLine
 // How a graph asks a source for the lines of one column.
 struct LineRequest
 {
-    const QCPMultiDataSource& source;
+    const QCPDataSource& source;
     int column;
     double pixelsPerKey;
     bool wantsRows;
@@ -2667,7 +2667,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
     if (!mDataSource || mDataSource->empty() || !mSystem)
         return;
 
-    QCPMultiDataSource& ds = *mDataSource;
+    QCPDataSource& ds = *mDataSource;
     const QCPKeyWindow window = context.keyWindow();
     const bool unbounded = !(window.keys.size() > 0.0);
     const qsizetype begin = unbounded ? 0 : ds.findBegin(window.keys.lower);
@@ -2768,7 +2768,7 @@ std::vector<SelectionRun> selectionRuns(const std::vector<char>& selected)
 }
 } // namespace
 
-std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSource& ds,
+std::vector<char> QCPGraph::selectedVertices(int column, const QCPDataSource& ds,
                                                   const std::vector<QPointF>& line,
                                                   const std::vector<qsizetype>& rows) const
 {
@@ -2791,7 +2791,7 @@ namespace
 //! The rows of \a data that the selected vertices of \a line stand at, ascending. The vertices of bins have no
 //! \a rows: theirs is the first row that is not before them. Only one vertex in \a step counts.
 std::vector<qsizetype> rowsOfSelected(const std::vector<QPointF>& line, const std::vector<char>& selected,
-                                      const std::vector<qsizetype>* rows, const QCPMultiDataSource& data,
+                                      const std::vector<qsizetype>* rows, const QCPDataSource& data,
                                       std::size_t step = 1)
 {
     std::vector<qsizetype> found;
@@ -2803,7 +2803,7 @@ std::vector<qsizetype> rowsOfSelected(const std::vector<QPointF>& line, const st
 
 //! The rows of \a data that start a new part of \a line, after a break. \a rows as above.
 std::vector<qsizetype> rowsAfterBreaks(const std::vector<QPointF>& line, const std::vector<qsizetype>* rows,
-                                       const QCPMultiDataSource& data)
+                                       const QCPDataSource& data)
 {
     std::vector<qsizetype> found;
     std::optional<std::size_t> before;
@@ -2826,7 +2826,7 @@ std::vector<qsizetype> rowsAfterBreaks(const std::vector<QPointF>& line, const s
 }
 
 //! \a range without the rows at its ends that have no key.
-qcp::algo::IndexRange withKeysAtItsEnds(qcp::algo::IndexRange range, const QCPMultiDataSource& data)
+qcp::algo::IndexRange withKeysAtItsEnds(qcp::algo::IndexRange range, const QCPDataSource& data)
 {
     while (range.begin < range.end && !std::isfinite(data.keyAt(range.begin)))
         ++range.begin;
@@ -2855,7 +2855,7 @@ std::vector<qcp::algo::IndexRange> piecesIn(const QCPDataSelection& selection, q
 
 //! Takes the mark off the vertices of \a line inside \a ranges of the rows of \a data.
 void unmark(std::vector<char>& selected, const std::vector<QPointF>& line,
-            const std::vector<qcp::algo::IndexRange>& ranges, const QCPMultiDataSource& data)
+            const std::vector<qcp::algo::IndexRange>& ranges, const QCPDataSource& data)
 {
     auto range = ranges.begin();
     bool isInside = false; // a break goes with the vertex before it
@@ -2873,7 +2873,7 @@ void unmark(std::vector<char>& selected, const std::vector<QPointF>& line,
 }
 } // namespace
 
-double QCPGraph::thinnedPixelsPerScale(const QCPDrawContext& context, const QCPMultiDataSource& ds) const
+double QCPGraph::thinnedPixelsPerScale(const QCPDrawContext& context, const QCPDataSource& ds) const
 {
     if (drawsInDataSpace() || (&ds == mDataSource.get() && !mAdaptiveSampling))
         return 0.0;
@@ -2882,11 +2882,11 @@ double QCPGraph::thinnedPixelsPerScale(const QCPDrawContext& context, const QCPM
 }
 
 std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
-    const QCPDrawContext& context, int column, const QCPMultiDataSource& ds, const std::vector<QPointF>& line,
+    const QCPDrawContext& context, int column, const QCPDataSource& ds, const std::vector<QPointF>& line,
     const std::vector<qsizetype>& rows, const std::vector<char>& selected) const
 {
     const QCPGraphComponent& comp = component(column);
-    const QCPMultiDataSource& data = *mDataSource;
+    const QCPDataSource& data = *mDataSource;
     const bool isBinned = &ds != &data;
     const QCPScale keyScale = shownKeyScale();
     const double pixelsPerScale = thinnedPixelsPerScale(context, ds);
@@ -2938,7 +2938,7 @@ std::vector<qcp::algo::IndexRange> QCPGraph::loneSelectedRows(
 
 void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
                                     const std::vector<qsizetype>& rows,
-                                    const QCPMultiDataSource& ds, bool coloured,
+                                    const QCPDataSource& ds, bool coloured,
                                     double impulseBaseline) const
 {
     const QCPGraphComponent& comp = component(column);
@@ -3009,7 +3009,7 @@ struct PixelRows
 // Upgrade: a summary of the selected rows, made by a worker.
 constexpr qsizetype kLoneRowsRead = 1'000'000;
 
-std::vector<PixelRows> pixelsOf(const std::vector<qcp::algo::IndexRange>& ranges, const QCPMultiDataSource& data,
+std::vector<PixelRows> pixelsOf(const std::vector<qcp::algo::IndexRange>& ranges, const QCPDataSource& data,
                                 int column, double pixelsPerScale, const QCPScale& keyScale)
 {
     qsizetype selected = 0;
@@ -3259,7 +3259,7 @@ qcp::fill::Step QCPGraph::ownerStep(const QCPGraphComponent& owner)
 }
 
 std::vector<qcp::fill::StripPoint>
-QCPGraph::fillRows(const Fill& fill, const QCPMultiDataSource& ds, qsizetype begin,
+QCPGraph::fillRows(const Fill& fill, const QCPDataSource& ds, qsizetype begin,
                    qsizetype end) const
 {
     const QCPScale keyScale = shownKeyScale();
@@ -3293,7 +3293,7 @@ std::vector<qcp::fill::StripPoint> QCPGraph::shapeFillRows(
                                       qcp::fill::StepSpace(keyAxisBase()));
 }
 
-bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, qsizetype row) const
+bool QCPGraph::rowIsSelected(int column, const QCPDataSource& ds, qsizetype row) const
 {
     if (column < 0 || column >= mComponents.size())
         return false;
@@ -3338,7 +3338,7 @@ bool QCPGraph::keyIsSelected(int column, double key) const
 // One fillBetween command per selected/unselected run of this graph's component selection. The
 // split is decided on the raw source rows, before binning or step expansion changes the indices. A
 // gap pinches both series together, so neither the polygon nor the ribbon spans it.
-void QCPGraph::recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds,
+void QCPGraph::recordFills(QCPDrawContext& context, const QCPDataSource& ds,
                                 qsizetype begin, qsizetype end) const
 {
     for (const Fill& fill : mFills)
@@ -3407,7 +3407,7 @@ QPen QCPGraph::errorBarPen(const ErrorBars& spec) const
 }
 
 std::vector<qcp::errorbars::Bar> QCPGraph::errorBarRows(const ErrorBars& spec,
-                                                             const QCPMultiDataSource& ds,
+                                                             const QCPDataSource& ds,
                                                              qsizetype begin,
                                                              qsizetype end) const
 {
@@ -3453,7 +3453,7 @@ bool QCPGraph::errorBarsFitInView(std::span<const qcp::errorbars::Bar> bars,
 }
 
 std::vector<qcp::fill::StripPoint> QCPGraph::errorBandRows(
-    const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin, qsizetype end) const
+    const ErrorBars& spec, const QCPDataSource& ds, qsizetype begin, qsizetype end) const
 {
     const auto bars = errorBarRows(spec, ds, begin, end);
     const QCPScale keyScale = shownKeyScale();
@@ -3494,7 +3494,7 @@ errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
 
 // Sparse bars are one command: the replay draws every stem and cap. Dense bars are the band they
 // were, a fillBetween at the bars' colour, alpha 64.
-void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
+void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                                     bool rawRows, qsizetype begin, qsizetype end) const
 {
     const bool dataSpace = drawsInDataSpace();

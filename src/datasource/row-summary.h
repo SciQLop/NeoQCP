@@ -1,7 +1,7 @@
 #pragma once
 #include "algorithms.h"
-#include "growable-multi-datasource.h"
-#include "multi-datasource.h"
+#include "growable-datasource.h"
+#include "datasource.h"
 #include "slot-array.h"
 #include <algorithm>
 #include <cmath>
@@ -229,9 +229,9 @@ inline qsizetype slotSizeFor(qint64 firstRow, qsizetype rows, qsizetype atLeast 
 }
 
 //! The number of the first row of \a source. Only a source that is edited in place has lost rows.
-inline qint64 firstRowNumberOf(const QCPMultiDataSource& source)
+inline qint64 firstRowNumberOf(const QCPDataSource& source)
 {
-    const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(&source);
+    const auto* growable = dynamic_cast<const QCPGrowableDataSource*>(&source);
     return growable ? growable->firstRowNumber() : qint64 { 0 };
 }
 
@@ -239,13 +239,13 @@ namespace detail {
 
 struct VirtualKeys
 {
-    const QCPMultiDataSource& source;
+    const QCPDataSource& source;
     [[nodiscard]] double operator[](qsizetype row) const { return source.keyAt(row); }
 };
 
 struct VirtualValues
 {
-    const QCPMultiDataSource& source;
+    const QCPDataSource& source;
     int column;
     [[nodiscard]] double operator[](qsizetype row) const { return source.valueAt(column, row); }
 };
@@ -253,7 +253,7 @@ struct VirtualValues
 //! Calls f(values), where values(c)[row] is a value of column c. The arrays behind the columns are
 //! read directly when the source offers them, all of one type.
 template <typename F>
-void visitValues(const QCPMultiDataSource& source, F&& f)
+void visitValues(const QCPDataSource& source, F&& f)
 {
     std::vector<QCPRawColumn> columns;
     for (int c = 0; c < source.columnCount(); ++c)
@@ -272,7 +272,7 @@ void visitValues(const QCPMultiDataSource& source, F&& f)
 
 //! Calls f(keys, values): keys[row] is a key, and values as in visitValues().
 template <typename F>
-void visitRows(const QCPMultiDataSource& source, F&& f)
+void visitRows(const QCPDataSource& source, F&& f)
 {
     visitValues(source, [&](const auto& values) {
         if (const double* keys = source.rawKeyData())
@@ -325,7 +325,7 @@ void summarizeValues(RowSummary& summary, RowSummary::Column& column, qsizetype 
 
 //! Computes the slots in \a span from their rows. The arrays of \a summary must hold them already.
 //! Other slots are neither read nor written: several threads can share the work.
-inline void summarizeSlots(RowSummary& summary, const QCPMultiDataSource& source, IndexRange span)
+inline void summarizeSlots(RowSummary& summary, const QCPDataSource& source, IndexRange span)
 {
     if (span.begin >= span.end)
         return;
@@ -351,7 +351,7 @@ inline void summarizeSlots(RowSummary& summary, const QCPMultiDataSource& source
 }
 
 //! A summary of \a source with its slots made but not computed: see summarizeSlots().
-inline RowSummary unfilledSummary(const QCPMultiDataSource& source, const QCPScale& keyScale,
+inline RowSummary unfilledSummary(const QCPDataSource& source, const QCPScale& keyScale,
                                   bool withRowNumbers)
 {
     RowSummary summary;
@@ -382,7 +382,7 @@ struct SummaryUpdate
     bool rowsStay = false; //!< whether any row the summary has is still there
 };
 
-inline SummaryUpdate planUpdate(const RowSummary& summary, const QCPMultiDataSource& edited,
+inline SummaryUpdate planUpdate(const RowSummary& summary, const QCPDataSource& edited,
                                 qsizetype removedFront, qsizetype added)
 {
     const qsizetype rows = std::max<qsizetype>(summary.rowCount + added - removedFront, 0);
@@ -462,7 +462,7 @@ inline qsizetype rowsIn(const RowSummary& shape, IndexRange span)
 //! in full: all the rows are then \a added, and none is removed. A summary that has rows keeps its
 //! columns: \a edited must have as many. It may have more rows at the end than \a added says: the
 //! summary is then the one of the rows before them.
-inline void updateSummary(RowSummary& summary, const QCPMultiDataSource& edited,
+inline void updateSummary(RowSummary& summary, const QCPDataSource& edited,
                           qsizetype removedFront, qsizetype added)
 {
     Q_ASSERT(edited.size() >= summary.rowCount + added - removedFront);
@@ -479,7 +479,7 @@ inline void updateSummary(RowSummary& summary, const QCPMultiDataSource& edited,
 //! How many values updateSummary() would read: rows times columns. It leaves out the keys, and
 //! counts the values of rows without a finite key, which are not read.
 [[nodiscard]] inline qsizetype valuesToRead(const RowSummary& summary,
-                                            const QCPMultiDataSource& edited,
+                                            const QCPDataSource& edited,
                                             qsizetype removedFront, qsizetype added)
 {
     const detail::SummaryUpdate update

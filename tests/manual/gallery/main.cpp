@@ -542,7 +542,7 @@ static QWidget* createWaterfallTab()
         }
     }
 
-    auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+    auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::move(keys), std::move(vals));
 
     auto* wf = plot->add<QCPWaterfallGraph>().get();

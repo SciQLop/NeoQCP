@@ -1,5 +1,5 @@
 #pragma once
-#include "datasource.h" // for IndexableNumericRange concept
+#include "numeric-ranges.h"
 #include "algorithms.h"          // for qcp::algo::findBegin/findEnd, keyRange
 #include <cmath>
 #include <limits>

@@ -2,13 +2,13 @@
 #include "../handle-fwd.h"
 #include "../drawable.h"
 #include "../misuse.h"
-#include "datasource/multi-datasource.h"
+#include "datasource/datasource-ops.h"
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
-#include "datasource/growable-multi-datasource.h"
+#include "datasource/growable-datasource.h"
 #include "datasource/keeper.h"
-#include "datasource/row-major-multi-datasource.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/row-major-datasource.h"
+#include "datasource/soa-datasource.h"
 #include "graph-errorbars.h"
 #include "graph-fill.h"
 #include "plottable-color-mapper.h"
@@ -36,10 +36,8 @@ class QCPFillBetween;
 class QCPGraph;
 class QCPGraphFeed;
 class QCPPlottableRhiLayer;
-class QCPResampledMultiDataSource;
+class QCPResampledDataSource;
 
-template <typename Part>
-class QCPMultiDataSourceOps;
 
 namespace qcp::detail
 {
@@ -98,16 +96,16 @@ public:
     ~QCPGraph() override;
 
     // Data source
-    void setDataSource(std::unique_ptr<QCPMultiDataSource> source);
-    virtual void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
-    [[nodiscard]] QCPMultiDataSourceOps<QCPMultiDataSource> dataSource() const;
+    void setDataSource(std::unique_ptr<QCPDataSource> source);
+    virtual void setDataSource(std::shared_ptr<QCPDataSource> source);
+    [[nodiscard]] QCPDataSourceOps<QCPGraph, QCPDataSource> dataSource() const;
     //! The rows this line draws on screen: its L2 bins when it has some, its own data otherwise.
     //! Rows appended, or removed at the front, are in the bins at once, except for a very big block:
     //! that one, and the rows after it, wait for a job. After any other edit those are the bins from
     //! before it, until the new ones are ready; without such bins, the raw rows.
-    [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
+    [[nodiscard]] QCPDataSourceOps<QCPGraph, const QCPDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
-    [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
+    [[nodiscard]] QCPDataSourceOps<QCPGraph, const QCPDataSource> editedDataSource() const;
     //! A content change: drops a fill whose partner lost its component, then marks the layer.
     void update() override;
 
@@ -138,7 +136,7 @@ public:
             // indexes anything. A refused source is empty: installing it would clear the graph.
             const auto keyCount = std::ranges::size(keys);
             const auto columnCount = valueColumns.size();
-            auto source = std::make_shared<QCPGrowableMultiDataSource>(
+            auto source = std::make_shared<QCPGrowableDataSource>(
                 std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns),
                 alreadySorted);
             if (source->size() != static_cast<qsizetype>(keyCount)
@@ -148,7 +146,7 @@ public:
         }
         else
         {
-            setDataSource(std::make_shared<QCPSoAMultiDataSource<KD, VD>>(
+            setDataSource(std::make_shared<QCPSoADataSource<KD, VD>>(
                 std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns)));
         }
     }
@@ -210,7 +208,7 @@ public:
                   qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<
-            QCPSoAMultiDataSource<std::span<const K>, std::span<const V>>>(
+            QCPSoADataSource<std::span<const K>, std::span<const V>>>(
             keys, std::move(valueColumns), std::move(keeper)));
     }
 
@@ -226,7 +224,7 @@ public:
                               "viewRowMajorData: columns and stride must not be negative");
             return;
         }
-        setDataSource(std::make_shared<QCPRowMajorMultiDataSource<K, V>>(
+        setDataSource(std::make_shared<QCPRowMajorDataSource<K, V>>(
             keys, values, static_cast<qsizetype>(keys.size()), columns, stride,
             std::move(keeper)));
     }
@@ -283,7 +281,7 @@ public:
 
     [[nodiscard]] bool adaptiveSampling() const { return mAdaptiveSampling; }
     void setAdaptiveSampling(bool enabled);
-    // Gap detection on the lines (see QCPMultiDataSource::setGapThreshold); 0 turns it off.
+    // Gap detection on the lines (see QCPDataSource::setGapThreshold); 0 turns it off.
     [[nodiscard]] double gapThreshold() const { return mGapThreshold; }
     void setGapThreshold(double threshold);
 
@@ -385,9 +383,9 @@ protected:
     [[nodiscard]] bool assignSelection(const QCPDataSelection& selection) override;
 
     // The displayed rows. A subclass may ask for them every frame, so the pointer stays raw.
-    [[nodiscard]] const QCPMultiDataSource* dataSourceRaw() const { return mDataSource.get(); }
+    [[nodiscard]] const QCPDataSource* dataSourceRaw() const { return mDataSource.get(); }
     // An export draws the edited rows where the screen still shows the bins from before the edit.
-    [[nodiscard]] std::shared_ptr<const QCPMultiDataSource> drawnSource(bool exporting) const;
+    [[nodiscard]] std::shared_ptr<const QCPDataSource> drawnSource(bool exporting) const;
 
     friend class QCPFillBetween;
     friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
@@ -400,7 +398,7 @@ protected:
     friend class TestRepaint;
 
 protected:
-    std::shared_ptr<QCPMultiDataSource> mDataSource;
+    std::shared_ptr<QCPDataSource> mDataSource;
     QVector<Fill> mFills;
     QVector<ErrorBars> mErrorBars;
     mutable QVector<QCPDataSelection> mLastRectSelections; // per-component selections from selectTestRect
@@ -409,12 +407,12 @@ protected:
     QCPGraphPipeline mPipeline;
     std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
-    mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
+    mutable std::shared_ptr<QCPDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
     //! What a frame draws: the rows, or bins of them made for the view.
     struct DrawnRows
     {
-        std::shared_ptr<QCPMultiDataSource> source; //!< null when there is nothing to draw yet
+        std::shared_ptr<QCPDataSource> source; //!< null when there is nothing to draw yet
         bool numbered = true; //!< it knows the row of each of its values
         bool someInView = true; //!< else bins of the rows around the view at most
     };
@@ -470,11 +468,11 @@ protected:
     // Replacement data staged while the displayed source keeps rendering; the
     // plot commits it through commitPendingData() (see QCustomPlot::requestDataSwap).
     bool mDeferredDataSwap = false;
-    std::shared_ptr<QCPMultiDataSource> mPendingSource;
+    std::shared_ptr<QCPDataSource> mPendingSource;
     //! The source the graph owns: the growable one that setData() or addData() built, or the copy it took
     //! over of rows it viewed. Null after every other source setter (a view, a shared/unique source, a
     //! waterfall adapter), until such a take-over.
-    std::shared_ptr<QCPGrowableMultiDataSource> mOwnedSource;
+    std::shared_ptr<QCPGrowableDataSource> mOwnedSource;
     //! Set once the job of the staged source has landed, null when it gave no summary.
     std::optional<std::shared_ptr<qcp::algo::RowSummary>> mPendingL1;
     bool mPendingReady = false;
@@ -492,12 +490,12 @@ protected:
     }
 
     //! Installs the source setData() built and records that the graph owns it.
-    virtual void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source);
+    virtual void setOwnedSource(std::shared_ptr<QCPGrowableDataSource> source);
     //! The one path a new source takes: applied now or staged for the deferred swap.
-    void installSource(std::shared_ptr<QCPMultiDataSource> source);
+    void installSource(std::shared_ptr<QCPDataSource> source);
     //! The growable source addData() or a removal may write, or null when the graph has no data
     //! yet (a new source starts) or a misuse has already been reported.
-    [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> ownedSourceForAppend() const;
+    [[nodiscard]] std::shared_ptr<QCPGrowableDataSource> ownedSourceForAppend() const;
     //! Whether addData() may write to a source this graph owns. A waterfall's source is its
     //! adapter, never owned: it refuses every addData, including the first.
     [[nodiscard]] virtual bool acceptsAppend() const { return true; }
@@ -507,13 +505,13 @@ protected:
     //! Applies an append or a removal to the owned source (the pending one when a swap is staged),
     //! in place: a pipeline job reads a snapshot. False, and nothing changes, when \a edit changed
     //! nothing.
-    [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
+    [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableDataSource&)>& edit);
     //! Starts to copy the owned rows on a worker, to a buffer with more room, unless such a copy
     //! runs already. The graph goes on with the rows it has. \a waiting rows wait for the room.
     void startRoomCopy(qsizetype waiting = 0);
     //! The copy is ready, or it failed: the owned source moves to it if it still has the rows that
     //! were copied, or the graph takes it over if it still views them.
-    void roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy);
+    void roomCopyEnded(std::shared_ptr<QCPGrowableDataSource::RoomCopy> copy);
     bool mRoomCopyRuns = false;
     //! The last copy failed. A feed's edit then copies the rows itself, as a direct one: a wait for
     //! another copy might never end.
@@ -525,13 +523,13 @@ protected:
     void endWaitForRoom();
     bool mFeedWaitsForRoom = false;
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
-    void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
+    void removeOwnedRows(const std::function<bool(QCPGrowableDataSource&)>& remove);
     virtual void dataChanged();
-    void applySourceNow(std::shared_ptr<QCPMultiDataSource> source);
-    void stagePendingSource(std::shared_ptr<QCPMultiDataSource> source);
+    void applySourceNow(std::shared_ptr<QCPDataSource> source);
+    void stagePendingSource(std::shared_ptr<QCPDataSource> source);
     void markPendingReady();
     void onL1Ready(uint64_t generation);
-    void syncComponentCount(const QCPMultiDataSource* source);
+    void syncComponentCount(const QCPDataSource* source);
     [[nodiscard]] QCPGraphComponent firstComponentStyle() const;
     [[nodiscard]] std::optional<QBrush> emptyGraphFillBrush() const;
     void drawLegendGlyph(QCPPainter* painter, const QCPGraphComponent& comp,
@@ -546,35 +544,35 @@ protected:
     void decorationsChanged();
     [[nodiscard]] bool fillDrawable(const Fill& fill, int columnCount) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint> fillRows(const Fill& fill,
-                                                              const QCPMultiDataSource& ds,
+                                                              const QCPDataSource& ds,
                                                               qsizetype begin,
                                                               qsizetype end) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint>
     shapeFillRows(QCPDrawContext& context, const Fill& fill,
                   std::vector<qcp::fill::StripPoint> rows) const;
     //! Whether \a row of \a ds is in \a column's selection; a resampled row by its key.
-    [[nodiscard]] bool rowIsSelected(int column, const QCPMultiDataSource& ds,
+    [[nodiscard]] bool rowIsSelected(int column, const QCPDataSource& ds,
                                      qsizetype row) const;
     //! Whether \a key lies between the first and last keys of a range of \a column's selection.
     [[nodiscard]] bool keyIsSelected(int column, double key) const;
     //! One flag per vertex of \a line: by its row in the data (\a rows), or by its key when \a ds is
     //! resampled. A break follows the vertex before.
     [[nodiscard]] std::vector<char> selectedVertices(int column,
-                                                     const QCPMultiDataSource& ds,
+                                                     const QCPDataSource& ds,
                                                      const std::vector<QPointF>& line,
                                                      const std::vector<qsizetype>& rows) const;
     //! Records one component: its line in runs of equally selected rows, then its markers.
     //! \a rows holds the row of the graph's data each vertex came from when asked for, else
     //! nothing; -1 for a break, or when resampled bins kept no origins. Never a row of the bins.
     void recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
-                         const std::vector<qsizetype>& rows, const QCPMultiDataSource& ds,
+                         const std::vector<qsizetype>& rows, const QCPDataSource& ds,
                          bool coloured, double impulseBaseline) const;
     //! The pixels of one unit of the key's scale space, or 0 when every row has a vertex of its own.
-    [[nodiscard]] double thinnedPixelsPerScale(const QCPDrawContext& context, const QCPMultiDataSource& ds) const;
+    [[nodiscard]] double thinnedPixelsPerScale(const QCPDrawContext& context, const QCPDataSource& ds) const;
     //! The selected rows in view that the line does not show as selected: one row has no segment, and some
     //! have no vertex.
     [[nodiscard]] std::vector<qcp::algo::IndexRange> loneSelectedRows(
-        const QCPDrawContext& context, int column, const QCPMultiDataSource& ds,
+        const QCPDrawContext& context, int column, const QCPDataSource& ds,
         const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
         const std::vector<char>& selected) const;
     void recordLoneRows(QCPDrawContext& context, int column, const std::vector<qcp::algo::IndexRange>& lone,
@@ -595,19 +593,19 @@ protected:
     [[nodiscard]] QCPScatterStyle selectedMarkerStyle(const QCPGraphComponent& comp) const;
     //! A decorator subclass's own decoration (the bracket), after the lines.
     void recordSelectionDecoration(QCPDrawContext& context) const;
-    void recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds, qsizetype begin,
+    void recordFills(QCPDrawContext& context, const QCPDataSource& ds, qsizetype begin,
                      qsizetype end) const;
     [[nodiscard]] bool errorBarsDrawable(const ErrorBars& spec, int columnCount) const;
     [[nodiscard]] QPen errorBarPen(const ErrorBars& spec) const;
     [[nodiscard]] std::vector<qcp::errorbars::Bar>
-    errorBarRows(const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin,
+    errorBarRows(const ErrorBars& spec, const QCPDataSource& ds, qsizetype begin,
                  qsizetype end) const;
     [[nodiscard]] bool errorBarsFitInView(std::span<const qcp::errorbars::Bar> bars,
                                           double minSpacingPx) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint>
-    errorBandRows(const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin,
+    errorBandRows(const ErrorBars& spec, const QCPDataSource& ds, qsizetype begin,
                   qsizetype end) const;
-    void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
+    void recordErrorBars(QCPDrawContext& context, const QCPDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
     [[nodiscard]] DrawnRows drawnRows(bool exporting) const;
     [[nodiscard]] DrawnRows exportedRows() const;
@@ -624,7 +622,7 @@ protected:
     void redrawMovedLines();
     void onKeyScaleChanged();
     void restartL1Cache();
-    void bakeL1Transform(const QCPMultiDataSource& src);
+    void bakeL1Transform(const QCPDataSource& src);
     [[nodiscard]] bool measuresGapsLikeTheL1() const;
     void followAxes();
     QList<QMetaObject::Connection> mAxisLinks;
@@ -643,7 +641,7 @@ protected:
 private:
     // An edit of rows that the graph views, in an array of the caller. It needs a copy with room, which
     // the graph then takes over: the same rows, so all that was made of them stays.
-    [[nodiscard]] const std::shared_ptr<QCPMultiDataSource>& editedSource() const
+    [[nodiscard]] const std::shared_ptr<QCPDataSource>& editedSource() const
     {
         return mPendingSource ? mPendingSource : mDataSource;
     }
@@ -652,8 +650,8 @@ private:
     [[nodiscard]] bool waitForOwnRows(qsizetype rows); // see qcp::detail::waitForOwnRows()
     [[nodiscard]] bool ownRowsNow(qsizetype rows); // see qcp::detail::ownRowsNow()
     //! False, and nothing changes, when \a copy was not made.
-    [[nodiscard]] bool takeOver(QCPGrowableMultiDataSource::RoomCopy& copy);
-    void makeOnAWorker(QCPGrowableMultiDataSource::RoomCopy toMake);
+    [[nodiscard]] bool takeOver(QCPGrowableDataSource::RoomCopy& copy);
+    void makeOnAWorker(QCPGrowableDataSource::RoomCopy toMake);
     void holdFeed();
     //! The copy that runs is of the rows the graph views, and these are still the ones an edit applies to.
     bool mCopyIsOfTheViewedRows = false;
@@ -784,12 +782,12 @@ public:
         return this->apply([&](T& o) { o.removeData(fromKey, toKey); });
     }
 
-    Ret setDataSource(std::shared_ptr<QCPMultiDataSource> source)
+    Ret setDataSource(std::shared_ptr<QCPDataSource> source)
     {
         return this->apply([&](T& o) { o.setDataSource(std::move(source)); });
     }
 
-    Ret setDataSource(std::unique_ptr<QCPMultiDataSource> source)
+    Ret setDataSource(std::unique_ptr<QCPDataSource> source)
     {
         return this->apply([&](T& o) { o.setDataSource(std::move(source)); });
     }
@@ -877,85 +875,5 @@ public:
     Ret setGapThreshold(double threshold)
     {
         return this->apply([&](T& o) { o.setGapThreshold(threshold); });
-    }
-};
-
-
-
-/*!
-  The data source a graph draws: its rows, columns and key gaps. The part handle of the graph that
-  holds it, so a source read after the graph is gone reports one misuse instead of a crash.
-*/
-template <typename Part>
-class QCPMultiDataSourceOps : public QCPPartHandle<QCPGraph, Part>
-{
-public:
-    using Base = QCPPartHandle<QCPGraph, Part>;
-    using Base::Base;
-
-    [[nodiscard]] int columnCount() const
-    {
-        return this->read(0, [](const Part& source) { return source.columnCount(); });
-    }
-
-    [[nodiscard]] qsizetype size() const
-    {
-        return this->read(qsizetype{0}, [](const Part& source) { return source.size(); });
-    }
-
-    [[nodiscard]] bool empty() const
-    {
-        return this->read(true, [](const Part& source) { return source.empty(); });
-    }
-
-    [[nodiscard]] double keyAt(qsizetype i) const
-    {
-        return this->read(0.0, [&](const Part& source) { return source.keyAt(i); });
-    }
-
-    [[nodiscard]] QCPRange keyRange(bool& found,
-                                    QCP::SignDomain sd = QCP::sdBoth) const
-    {
-        found = false;
-        return this->read(QCPRange(), [&](const Part& source) { return source.keyRange(found, sd); });
-    }
-
-    [[nodiscard]] double valueAt(int column, qsizetype i) const
-    {
-        return this->read(0.0, [&](const Part& source) { return source.valueAt(column, i); });
-    }
-
-    [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
-                                      const QCPRange& inKeyRange = QCPRange()) const
-    {
-        found = false;
-        return this->read(QCPRange(), [&](const Part& source) {
-            return source.valueRange(column, found, sd, inKeyRange);
-        });
-    }
-
-    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const
-    {
-        return this->read(qsizetype{ -1 }, [&](const Part& source) {
-            return source.findBegin(sortKey, expandedRange);
-        });
-    }
-
-    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const
-    {
-        return this->read(qsizetype{ -1 }, [&](const Part& source) {
-            return source.findEnd(sortKey, expandedRange);
-        });
-    }
-
-    [[nodiscard]] double gapThreshold() const
-    {
-        return this->read(0.0, [](const Part& source) { return source.gapThreshold(); });
-    }
-
-    QCPMultiDataSourceOps& setGapThreshold(double threshold)
-    {
-        this->change([&](Part& source) { source.setGapThreshold(threshold); });
-        return *this;
     }
 };

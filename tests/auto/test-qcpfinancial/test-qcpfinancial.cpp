@@ -136,7 +136,7 @@ void TestQCPFinancial::dataSharing()
 {
   QCPFinancial *financial2 = mPlot->add<QCPFinancial>().get();
   
-  auto data = std::make_shared<QCPGrowableMultiDataSource>(
+  auto data = std::make_shared<QCPGrowableDataSource>(
       std::vector<double> { -1, 1, -2, 2 },
       std::vector<std::vector<double>> {
           { 11, 13, 15, 17 }, { 20, 22, 24, 26 }, { 10, 12, 14, 16 }, { 12, 14, 16, 18 } });

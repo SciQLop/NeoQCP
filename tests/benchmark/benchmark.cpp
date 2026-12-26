@@ -6,7 +6,7 @@
 #include <cmath>
 #include <coords.h>
 #include <datasource/graph-resampler.h>
-#include <datasource/growable-multi-datasource.h>
+#include <datasource/growable-datasource.h>
 #include <datasource/resample.h>
 #include <datasource/soa-datasource-2d.h>
 #include <drawable.h>
@@ -142,6 +142,10 @@ private slots:
 
     void QCPBars_Zoom10k();
     void QCPBars_Pan10k();
+    void QCPBars_Click100k();
+    void QCPCurve_Pan100k();
+    void QCPCurve_Click100k();
+    void QCPErrorBars_Click100k();
     void QCPItemText_Zoom1k();
 
     void QCPDrawn_Zoom10k();
@@ -2434,7 +2438,7 @@ void Benchmark::QCPGpu_HistogramPan()
         keys[i] = double(i);
         values[i] = 100 * std::fmod(i * 0.7548776662466927, 1.0);
     }
-    using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     hist->setDataSource(std::make_shared<Src>(
         std::move(keys), std::vector<std::vector<double>> { std::move(values) }));
     plot->xAxis->setRange(40, 60);
@@ -2484,6 +2488,76 @@ void Benchmark::QCPBars_Pan10k()
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
     mPlot->replot();
+    double left = 50;
+    QBENCHMARK
+    {
+        left += 0.01;
+        mPlot->xAxis->setRange(left, left + 1);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+namespace
+{
+//! A row of points that goes once around, in keys 0 to 100 and values 0 to 1.
+QVector<double> manyKeys(int count)
+{
+    QVector<double> keys(count);
+    for (int i = 0; i < count; ++i)
+        keys[i] = 100.0 * i / count;
+    return keys;
+}
+
+QVector<double> manyValues(int count)
+{
+    QVector<double> values(count);
+    for (int i = 0; i < count; ++i)
+        values[i] = 0.5 + 0.5 * qSin(i * 0.01);
+    return values;
+}
+
+//! Clicks beside the drawing with every row in view, so each click looks at all of them.
+void clickBeside(QCustomPlot& plot, const QCPPlottable& plottable)
+{
+    plot.xAxis->setRange(0, 100);
+    plot.yAxis->setRange(-1, 3);
+    plot.replot();
+    const QPointF beside(plot.xAxis->coordToPixel(50), plot.yAxis->coordToPixel(2.5));
+    double distance = 0;
+    QBENCHMARK { distance += plottable.selectTest(beside, false); }
+    QVERIFY(distance != 0);
+}
+}
+
+void Benchmark::QCPBars_Click100k()
+{
+    auto* bars = mPlot->add<QCPBars>().get();
+    bars->setData(manyKeys(100000), manyValues(100000));
+    clickBeside(*mPlot, *bars);
+}
+
+void Benchmark::QCPCurve_Click100k()
+{
+    auto* curve = mPlot->add<QCPCurve>().get();
+    curve->setData(manyKeys(100000), manyValues(100000));
+    clickBeside(*mPlot, *curve);
+}
+
+void Benchmark::QCPErrorBars_Click100k()
+{
+    auto* bars = mPlot->add<QCPBars>().get();
+    bars->setData(manyKeys(100000), manyValues(100000));
+    auto* errors = mPlot->add<QCPErrorBars>().get();
+    errors->setDataPlottable(QCPHandle<QCPPlottable>(bars));
+    errors->setData(manyValues(100000));
+    clickBeside(*mPlot, *errors);
+}
+
+void Benchmark::QCPCurve_Pan100k()
+{
+    auto* curve = mPlot->add<QCPCurve>().get();
+    curve->setData(manyKeys(100000), manyValues(100000));
+    mPlot->yAxis->setRange(0, 1);
     double left = 50;
     QBENCHMARK
     {
@@ -2576,7 +2650,7 @@ void Benchmark::QCPGraph_BuildL1Cache1M()
     // that work there - as a linear or log axis did - shows up in this row.
     std::vector<double> keys, values;
     millionPoints(keys, values);
-    using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     auto src = std::make_shared<Src>(std::move(keys), std::vector<std::vector<double>> { std::move(values) });
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 1000);
@@ -2636,7 +2710,7 @@ static void updateSummaryOfAWindow(int rows, int columns)
         keys[i] = i;
         values[i] = std::sin(i * 1e-5);
     }
-    QCPGrowableMultiDataSource source(std::move(keys), std::vector<std::vector<double>>(columns, values),
+    QCPGrowableDataSource source(std::move(keys), std::vector<std::vector<double>>(columns, values),
                                       true);
     double next = rows;
     const std::vector<QVector<double>> batchValues(columns, QVector<double>(batch, 0.5));

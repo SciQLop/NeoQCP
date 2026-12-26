@@ -93,7 +93,7 @@ void compareSearches(const std::vector<D>& expected)
     for (int c = 0; c < qcp::valueColumnsOf<D>; ++c)
         columns.push_back(columnsOf(std::size_t(c) + 1));
     const qcp::Rows<D> rows(
-        std::make_shared<QCPGrowableMultiDataSource>(columnsOf(0), std::move(columns), true));
+        std::make_shared<QCPGrowableDataSource>(columnsOf(0), std::move(columns), true));
     QCOMPARE(rows.size(), qsizetype(expected.size()));
 
     for (double key = -12; key <= 12; key += 0.5)
@@ -339,7 +339,7 @@ void TestRows::aSortKeyThatIsNotFiniteChangesNothing()
 
 void TestRows::rowsOfSomebodyElseCannotBeEdited()
 {
-    auto source = std::make_shared<QCPGrowableMultiDataSource>(
+    auto source = std::make_shared<QCPGrowableDataSource>(
         std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { { 3, 4 } });
     QCPBars bars;
     bars.setDataSource(source);
@@ -364,7 +364,7 @@ void TestRows::aSourceOfAnotherShapeIsRefused()
 {
     QCPFinancial candles;
     candles.addData(1, 2, 4, 1, 3);
-    candles.setDataSource(std::make_shared<QCPGrowableMultiDataSource>(
+    candles.setDataSource(std::make_shared<QCPGrowableDataSource>(
         std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { { 3, 4 } }));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(candles.dataCount(), 1);
@@ -474,9 +474,9 @@ void TestRows::outliersGoWithTheirBox()
     boxes.setData(QVector<QCPStatisticalBoxData> { { 1, 1, 2, 3, 4, 5 } });
     QVERIFY(boxes.outliers(1).isEmpty());
 
-    boxes.setDataSource(std::make_shared<QCPGrowableMultiDataSource>()); // no columns: refused
+    boxes.setDataSource(std::make_shared<QCPGrowableDataSource>()); // no columns: refused
     test_misuse::calls.clear();
-    boxes.setDataSource(std::make_shared<QCPGrowableMultiDataSource>(
+    boxes.setDataSource(std::make_shared<QCPGrowableDataSource>(
         std::vector<double> { 1 }, std::vector<std::vector<double>> { { 1 }, { 2 }, { 3 }, { 4 }, { 5 } }));
     boxes.addData(2, 1, 2, 3, 4, 5, { 9 }); // a view: the box is refused, and so are its outliers
     QCOMPARE(test_misuse::calls.size(), size_t(1));

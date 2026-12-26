@@ -526,7 +526,7 @@ void TestAutoscale::aSwappedSourceRefits()
     QCPCurve* curve = plot.axisRect()->add<QCPCurve>().get();
 
     const auto filled = [](double to) {
-        return std::make_shared<QCPGrowableMultiDataSource>(
+        return std::make_shared<QCPGrowableDataSource>(
             std::vector<double> { 0, 1, 2 },
             std::vector<std::vector<double>> { { 0, to / 2, to }, { 0, to / 2, to } });
     };

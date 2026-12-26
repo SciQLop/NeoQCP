@@ -164,16 +164,16 @@ const std::vector<NamedFeedCall>& graphFeedCalls()
         { "setDataSource(shared)",
           [](const QCPGraphFeed& f)
           {
-              f.setDataSource(std::shared_ptr<QCPMultiDataSource>(
-                  std::make_shared<QCPGrowableMultiDataSource>(Points { 0, 1 },
+              f.setDataSource(std::shared_ptr<QCPDataSource>(
+                  std::make_shared<QCPGrowableDataSource>(Points { 0, 1 },
                                                                std::vector<Points> { { 2, 3 } })));
           },
           2 },
         { "setDataSource(unique)",
           [](const QCPGraphFeed& f)
           {
-              f.setDataSource(std::unique_ptr<QCPMultiDataSource>(
-                  std::make_unique<QCPGrowableMultiDataSource>(Points { 0, 1 },
+              f.setDataSource(std::unique_ptr<QCPDataSource>(
+                  std::make_unique<QCPGrowableDataSource>(Points { 0, 1 },
                                                                std::vector<Points> { { 2, 3 } })));
           },
           2 },
@@ -350,7 +350,7 @@ QCPGraph* fullGraph(QCustomPlot& plot, int rows = kFullRows, int columns = 1)
     return drawn ? graph : nullptr;
 }
 
-const QCPMultiDataSource& editedRows(const QCPGraph* graph)
+const QCPDataSource& editedRows(const QCPGraph* graph)
 {
     return *graph->editedDataSource().get();
 }
@@ -1475,7 +1475,7 @@ void TestDataFeed::aFastStreamMovesNoRowsInACall()
     QTRY_VERIFY_WITH_TIMEOUT(graph->dataCount() >= allRows, kWaitLimitMs);
     QCOMPARE(seen.moves, 0);
     QCOMPARE(graph->dataCount(), allRows);
-    const QCPMultiDataSource& all = editedRows(graph);
+    const QCPDataSource& all = editedRows(graph);
     qsizetype wrongRows = 0;
     for (qsizetype i = 0; i < all.size(); ++i)
         if (all.keyAt(i) != double(i) || all.valueAt(0, i) != double(i))
@@ -1535,7 +1535,7 @@ void TestDataFeed::anEditThatMakesRoomEndsTheWait_data()
         << EditOfAGraph(
                [](QCPGraph* graph)
                {
-                   graph->setDataSource(std::make_shared<QCPSoAMultiDataSource<Points, Points>>(
+                   graph->setDataSource(std::make_shared<QCPSoADataSource<Points, Points>>(
                        Points { 0, 1 }, std::vector<Points> { { 5, 6 } }));
                })
         << 2 << Points { 5, 6 } << 2;
@@ -1761,7 +1761,7 @@ void TestDataFeed::everyHistogramFeedMethodReachesIt()
 
     QCOMPARE(histogram->dataSource().size(), qsizetype(2));
     QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
-    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+    QCOMPARE(histogram->dataSource().valueAt(0, 1), 3.0);
 }
 
 void TestDataFeed::aHistogramFeedCopiesARangeOnTheCallingThread()
@@ -1779,7 +1779,7 @@ void TestDataFeed::aHistogramFeedCopiesARangeOnTheCallingThread()
         }));
     QCoreApplication::processEvents();
     QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
-    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+    QCOMPARE(histogram->dataSource().valueAt(0, 1), 3.0);
 }
 
 void TestDataFeed::aQVectorQueuedForAHistogramIsNotTheWorkersBuffer_data()
@@ -1803,7 +1803,7 @@ void TestDataFeed::aQVectorQueuedForAHistogramIsNotTheWorkersBuffer()
         }));
     QCoreApplication::processEvents();
     QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
-    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+    QCOMPARE(histogram->dataSource().valueAt(0, 1), 3.0);
 }
 
 void TestDataFeed::aHistogramFeedMovesAnRvalueContainer()
@@ -1817,7 +1817,7 @@ void TestDataFeed::aHistogramFeedMovesAnRvalueContainer()
     histogram->feed().setData(std::move(keys), std::move(values));
     QCoreApplication::processEvents();
     QCOMPARE(sampleAllocations.load(), before);
-    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+    QCOMPARE(histogram->dataSource().valueAt(0, 1), 3.0);
 }
 
 void TestDataFeed::aHistogramViewKeepsItsBufferThroughTheQueue_data()

@@ -1,5 +1,5 @@
 #pragma once
-#include "multi-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include "keeper.h"
 #include "../misuse.h"
@@ -84,12 +84,12 @@ private:
 // Data layout: values[row * stride + col], where stride >= columnCount.
 // Zero-copy: wraps the caller's buffer directly.
 template <typename K, typename V>
-class QCPRowMajorMultiDataSource final : public QCPMultiDataSource {
+class QCPRowMajorDataSource final : public QCPDataSource {
 public:
     // keeper: holds the owner of keys/values for the lifetime of this view, so async
     // pipeline jobs (which hold a shared_ptr to this object) transitively prevent the
     // underlying memory from being freed.
-    QCPRowMajorMultiDataSource(std::span<const K> keys,
+    QCPRowMajorDataSource(std::span<const K> keys,
                                 const V* values,
                                 qsizetype rows,
                                 qsizetype columns,
@@ -128,7 +128,7 @@ public:
             // Genuinely empty input (rows == 0, no keys) stays silent; any
             // other combination is a shape lie worth a diagnostic.
             if (rows != 0 || !keys.empty())
-                qWarning("QCPRowMajorMultiDataSource: invalid shape (rows=%lld, columns=%lld, "
+                qWarning("QCPRowMajorDataSource: invalid shape (rows=%lld, columns=%lld, "
                          "stride=%lld, keys=%zu, values=%p) — dropping data",
                          static_cast<long long>(rows), static_cast<long long>(columns),
                          static_cast<long long>(stride), keys.size(),

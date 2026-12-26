@@ -1,5 +1,5 @@
 #include "async-pipeline.h"
-#include "growable-multi-datasource.h"
+#include "growable-datasource.h"
 #include "pipeline-scheduler.h"
 #include "../Profiling.hpp"
 #include "../axis/axis.h"
@@ -20,17 +20,17 @@ ViewportParams ViewportParams::fromAxes(const QCPAxis* keyAxis, const QCPAxis* v
     return vp;
 }
 
-std::shared_ptr<const QCPMultiDataSource>
-qcp::detail::sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source)
+std::shared_ptr<const QCPDataSource>
+qcp::detail::sourceForJob(const std::shared_ptr<const QCPDataSource>& source)
 {
-    if (const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(source.get()))
+    if (const auto* growable = dynamic_cast<const QCPGrowableDataSource*>(source.get()))
         return growable->snapshot();
     return source;
 }
 
-qcp::detail::RowsHeld qcp::detail::rowsHeldBy(const QCPMultiDataSource* source)
+qcp::detail::RowsHeld qcp::detail::rowsHeldBy(const QCPDataSource* source)
 {
-    if (const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(source))
+    if (const auto* growable = dynamic_cast<const QCPGrowableDataSource*>(source))
         return { growable->firstRowNumber(), growable->size() };
     return { 0, source ? source->size() : 0 };
 }

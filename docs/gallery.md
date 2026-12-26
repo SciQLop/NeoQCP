@@ -93,7 +93,7 @@ Try it online
 Ten million samples, a 1 kHz signal over almost three hours, with rare one-second bursts.
 The overview shows all of them; the lower panel shows the four seconds in the red box.
 
-- Both views are `QCPGraph`s on one `QCPSoAMultiDataSource`: the vectors are moved in once and never copied ({doc}`graphs`).
+- Both views are `QCPGraph`s on one `QCPSoADataSource`: the vectors are moved in once and never copied ({doc}`graphs`).
 - Each view reduces the data to its own pixel columns, so both stay fluid while panning ({doc}`performance`).
 
 ![Ten million samples, overview and detail](images/gallery-ten-million-points.png)

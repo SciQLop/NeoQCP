@@ -4,7 +4,7 @@
 #include <vector>
 
 class QCustomPlot;
-class QCPMultiDataSource;
+class QCPDataSource;
 
 class TestColorByScalar : public QObject
 {
@@ -89,6 +89,6 @@ private slots:
 
 private:
     QCustomPlot* mPlot = nullptr;
-    static std::shared_ptr<QCPMultiDataSource> makeSource(
+    static std::shared_ptr<QCPDataSource> makeSource(
         std::vector<double> keys, std::vector<std::vector<double>> columns);
 };

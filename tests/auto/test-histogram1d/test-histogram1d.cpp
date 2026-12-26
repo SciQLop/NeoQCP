@@ -1,11 +1,11 @@
 #include "test-histogram1d.h"
 #include "datasource/histogram-binner-1d.h"
-#include "datasource/soa-multi-datasource.h"
+#include "datasource/soa-datasource.h"
 #include <limits>
 
 using namespace qcp::algo;
 namespace {
-using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+using Src = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 Src source(std::vector<std::vector<double>> columns)
 {
     std::vector<double> keys(columns.front().size());
@@ -176,7 +176,7 @@ void TestHistogram1D::histogramBinsInScaleSpace()
     // binning would pile them at the two ends ({0, 3, 3, 0}).
     const auto at = [&](double scaleValue) { return symlog.fromScale(scaleValue); };
     std::vector<double> keys { 0, 1, 2, 3, 4, 5 };
-    Src src(keys, {{ at(-5), at(-3), at(-1), at(1), at(3), at(5) }});
+    Src src(keys, std::vector { at(-5), at(-3), at(-1), at(1), at(3), at(5) });
     const auto h = bin1d(src, QCPRange(-100, 100), 4, symlog);
     QCOMPARE(h.heights[0], (std::vector<double>{ 2, 1, 1, 2 }));
 
