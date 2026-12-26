@@ -1,0 +1,374 @@
+#include "test-vector-field.h"
+
+#include "../misuse-recorder.h"
+#include "qcustomplot.h"
+
+#include <painting/draw-commands.h>
+
+#include <QCoreApplication>
+#include <cmath>
+#include <limits>
+#include <variant>
+#include <vector>
+
+namespace
+{
+QCPHandle<QCPVectorField> fieldSample(QCPAxisRect* rect)
+{
+    return rect->quiver(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 },
+                        std::vector<double> { 1.0, 0.0 }, std::vector<double> { 0.0, 1.0 },
+                        { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Tail,
+                          .name = QStringLiteral("wind") });
+}
+} // namespace
+
+void TestVectorField::init()
+{
+    mPlot = new QCustomPlot;
+    mPlot->resize(400, 300);
+    mPlot->xAxis->setRange(-1, 2);
+    mPlot->yAxis->setRange(-1, 2);
+}
+
+void TestVectorField::cleanup()
+{
+    delete mPlot;
+    mPlot = nullptr;
+    mField = nullptr;
+}
+
+void TestVectorField::recordedArrowsFollowTheScaleAndAngle()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mPlot->replot();
+    std::vector<QCP::PixelOffset> deltas;
+    int heads = 0;
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&line->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&line->b);
+            QVERIFY(a && b);
+            deltas.push_back(QCP::PixelOffset { b->offset.dx - a->offset.dx,
+                                               b->offset.dy - a->offset.dy });
+        }
+        else if (std::holds_alternative<qcp::PolygonCmd>(command))
+            ++heads;
+    QCOMPARE(deltas.size(), std::size_t(2));
+    QCOMPARE(heads, 2);
+    QCOMPARE(deltas[0].dx, 10.0);
+    QCOMPARE(deltas[0].dy, 0.0);
+    QCOMPARE(deltas[1].dx, 0.0);
+    QCOMPARE(deltas[1].dy, -10.0);
+}
+
+void TestVectorField::pivotsMoveTheArrow()
+{
+    const auto field = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0 }, std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+        std::vector<double> { 0.0 },
+        { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Middle });
+    QVERIFY(field);
+    mField = field.get();
+    mPlot->replot();
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&line->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&line->b);
+            QVERIFY(a && b);
+            QCOMPARE(a->offset.dx, -5.0);
+            QCOMPARE(b->offset.dx, 5.0);
+        }
+    mField->setPivot(QCPVectorField::Pivot::Tip);
+    mPlot->replot();
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&line->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&line->b);
+            QVERIFY(a && b);
+            QCOMPARE(a->offset.dx, -10.0);
+            QCOMPARE(b->offset.dx, 0.0);
+        }
+}
+
+void TestVectorField::zeroVectorDrawsADotAndNanDrawsNothing()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 0.0, 1.0, 2.0 }, std::vector<double> { 0.0, 1.0, 2.0 },
+                          std::vector<double> { 0.0, std::nan(""), 1.0 },
+                          std::vector<double> { 0.0, 1.0, 0.0 }, { .unitsPerPixel = 0.1 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    int lines = 0, heads = 0, dots = 0;
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    {
+        lines += std::holds_alternative<qcp::LineCmd>(command);
+        heads += std::holds_alternative<qcp::PolygonCmd>(command);
+        dots += std::holds_alternative<qcp::CircleCmd>(command);
+    }
+    QCOMPARE(lines, 1);
+    QCOMPARE(heads, 1);
+    QCOMPARE(dots, 1);
+}
+
+void TestVectorField::defaultScaleFitsTheLongestArrowToThePointSpacing()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 0.0 },
+                          std::vector<double> { 2.0, 0.0 }, std::vector<double> { 0.0, 0.0 })
+                 .get();
+    QVERIFY(mField);
+    mPlot->replot();
+    const double spacing = std::abs(mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(0.0));
+    double longest = 0.0;
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&line->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&line->b);
+            QVERIFY(a && b);
+            longest = std::max(longest, std::hypot(b->offset.dx - a->offset.dx,
+                                                   b->offset.dy - a->offset.dy));
+        }
+    QVERIFY(std::abs(longest - spacing) < 1e-6);
+}
+
+void TestVectorField::colorsFollowTheLength()
+{
+    const auto field = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 0.0 },
+        std::vector<double> { 1.0, 2.0 }, std::vector<double> { 0.0, 0.0 },
+        { .unitsPerPixel = 0.1, .colorByLength = true });
+    QVERIFY(field);
+    mField = field.get();
+    bool found = false;
+    QCOMPARE(mField->colorDataBounds(found), QCPRange(1, 2));
+    QVERIFY(found);
+    QVERIFY(mField->colorScale());
+    mPlot->replot();
+    QCPColorGradient gradient = mField->gradient();
+    const QColor low = QColor::fromRgba(
+        qUnpremultiply(gradient.color(1.0, mField->dataRange(), mField->dataScale())));
+    const QColor high = QColor::fromRgba(
+        qUnpremultiply(gradient.color(2.0, mField->dataRange(), mField->dataScale())));
+    QVERIFY(low != high);
+    std::vector<QColor> pens;
+    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::LineCmd>(&command))
+            pens.push_back(line->pen.color());
+    QCOMPARE(pens.size(), std::size_t(2));
+    QCOMPARE(pens[0], low);
+    QCOMPARE(pens[1], high);
+}
+
+void TestVectorField::keyArrowIsTheLegendRowAndIcon()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mField->setKeyArrow(5.0, QStringLiteral("5 m/s"));
+    QCOMPARE(mField->keyArrowLength(), 5.0);
+    QCOMPARE(mField->keyArrowText(), QStringLiteral("5 m/s"));
+    QCOMPARE(mField->name(), QStringLiteral("5 m/s"));
+    mPlot->legend->setVisible(true);
+    mPlot->replot();
+    bool row = false;
+    for (int i = 0; i < mPlot->legend->itemCount(); ++i)
+    {
+        auto* item = qobject_cast<QCPPlottableLegendItem*>(mPlot->legend->item(i).get());
+        if (item && item->plottable().get() == mField)
+            row = true;
+    }
+    QVERIFY(row);
+    QVERIFY(mField->mCore.iconRecordedList().commands.size() > 0);
+}
+
+void TestVectorField::clickSelectsTheArrowRow()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mPlot->setInteractions(QCP::iSelectPlottables);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const QPointF tail = mField->coordsToPixels(0.0, 0.0);
+    const QPointF pixel = tail + QPointF(5.0, 0.0);
+    QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
+    QVERIFY(mField->selected());
+    QVERIFY(mField->selection().contains(0));
+}
+
+void TestVectorField::rectangleSelectsRowsInTheRect()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    const QPointF topLeft = mField->coordsToPixels(0.8, 1.2);
+    const QPointF bottomRight = mField->coordsToPixels(1.2, 0.8);
+    const QCPDataSelection selection
+        = mField->interface1D()->selectTestRect(QRectF(topLeft, bottomRight), false);
+    QVERIFY(selection.contains(1));
+    QVERIFY(!selection.contains(0));
+}
+
+void TestVectorField::rangesCoverTheDrawableArrows()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    bool found = false;
+    QCOMPARE(mField->getKeyRange(found), QCPRange(0, 1));
+    QVERIFY(found);
+    QCOMPARE(mField->getValueRange(found), QCPRange(0, 1));
+    QVERIFY(found);
+}
+
+void TestVectorField::emptyDataHasNoRange()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { }, std::vector<double> { },
+                          std::vector<double> { }, std::vector<double> { })
+                 .get();
+    QVERIFY(mField);
+    bool found = true;
+    (void)mField->getKeyRange(found);
+    QVERIFY(!found);
+    found = true;
+    (void)mField->getValueRange(found);
+    QVERIFY(!found);
+}
+
+void TestVectorField::oneArrowHasItsPointRange()
+{
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 1.0 }, std::vector<double> { 2.0 },
+                          std::vector<double> { 3.0 }, std::vector<double> { 4.0 },
+                          { .unitsPerPixel = 0.1 })
+                 .get();
+    QVERIFY(mField);
+    bool found = false;
+    QCOMPARE(mField->getKeyRange(found), QCPRange(1, 1));
+    QVERIFY(found);
+    QCOMPARE(mField->getValueRange(found), QCPRange(2, 2));
+    QVERIFY(found);
+    mPlot->replot();
+}
+
+void TestVectorField::logAxisRangeStaysPositive()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(0.1, 100);
+    mPlot->yAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setRange(0.1, 100);
+    mField = mPlot->axisRect()
+                 ->quiver(std::vector<double> { 1.0, 10.0 }, std::vector<double> { 2.0, 20.0 },
+                          std::vector<double> { 1.0, 1.0 }, std::vector<double> { 0.0, 0.0 },
+                          { .unitsPerPixel = 0.1 })
+                 .get();
+    QVERIFY(mField);
+    bool found = false;
+    const QCPRange keys = mField->getKeyRange(found, QCP::sdPositive);
+    QVERIFY(found);
+    QVERIFY(keys.lower > 0.0);
+    const QCPRange values = mField->getValueRange(found, QCP::sdPositive);
+    QVERIFY(found);
+    QVERIFY(values.lower > 0.0);
+    mPlot->replot();
+}
+
+void TestVectorField::feedReplacesRows()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    const QCPVectorFieldFeed feed = mField->feed();
+    feed.setData(std::vector<double> { 0.0 }, std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+                 std::vector<double> { 1.0 });
+    QCOMPARE(mField->dataCount(), 2);
+    QCoreApplication::processEvents();
+    QCOMPARE(mField->dataCount(), 1);
+    QCOMPARE(mField->at(0).v, 1.0);
+}
+
+void TestVectorField::setDataReplacesRows()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mField->setData(std::vector<double> { 5.0 }, std::vector<double> { 6.0 }, std::vector<double> { 7.0 },
+                    std::vector<double> { 8.0 });
+    QCOMPARE(mField->dataCount(), 1);
+    QCOMPARE(mField->at(0).key, 5.0);
+    QCOMPARE(mField->at(0).u, 7.0);
+}
+
+void TestVectorField::aPanKeepsTheRecording()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mPlot->replot();
+    mPlot->replot();
+    const int recorded = mField->mCore.recordingCount();
+    mPlot->xAxis->setRange(-0.9, 2.1);
+    mPlot->replot();
+    QCOMPARE(mField->mCore.recordingCount(), recorded);
+}
+
+void TestVectorField::aZoomRecordsAgain()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    mPlot->replot();
+    mPlot->replot();
+    const int recorded = mField->mCore.recordingCount();
+    mPlot->xAxis->setRange(-1, 1);
+    mPlot->replot();
+    QVERIFY(mField->mCore.recordingCount() > recorded);
+}
+
+void TestVectorField::mismatchedDataIsRefusedAndChangesNothing()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    const test_misuse::Scoped misuse;
+    mField->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0 }, QVector<double> { 1.0 },
+                    QVector<double> { 1.0 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(mField->dataCount(), 2);
+    QCOMPARE(mField->at(0).u, 1.0);
+}
+
+void TestVectorField::mismatchedShortcutColumnsAreRefused()
+{
+    const test_misuse::Scoped misuse;
+    const int before = mPlot->plottableCount();
+    const auto field = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+        std::vector<double> { 1.0 });
+    QVERIFY(!field);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(mPlot->plottableCount(), before);
+}
+
+void TestVectorField::invalidOptionsAreRefused()
+{
+    const auto field = fieldSample(mPlot->axisRect());
+    QVERIFY(field);
+    mField = field.get();
+    const test_misuse::Scoped misuse;
+    mField->setUnitsPerPixel(0.0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(*mField->unitsPerPixel(), 0.1);
+    const auto bad = mPlot->axisRect()->quiver(
+        std::vector<double> { 0.0 }, std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+        std::vector<double> { 0.0 }, { .unitsPerPixel = -1.0 });
+    QVERIFY(!bad);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+}

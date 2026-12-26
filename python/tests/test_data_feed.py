@@ -685,7 +685,7 @@ def test_a_feed_made_without_a_plottable_reports_every_call(qapp, call):
         call()
 
 
-@pytest.mark.parametrize("name", ["QCPGraphFeed", "QCPHistogram2DFeed", "QCPColorMapFeed", "QCPEventsFeed", "QCPStackedAreasFeed", "QCPBubblesFeed", "QCPViolinFeed"])
+@pytest.mark.parametrize("name", ["QCPGraphFeed", "QCPHistogram2DFeed", "QCPColorMapFeed", "QCPEventsFeed", "QCPStackedAreasFeed", "QCPBubblesFeed", "QCPViolinFeed", "QCPVectorFieldFeed"])
 def test_a_feed_made_without_a_plottable_is_not_connected(name):
     assert not getattr(NeoQCP, name)().connected()
 

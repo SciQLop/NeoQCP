@@ -338,3 +338,25 @@ DOC_SNIPPET(plottables_violins, 600, 360)
     ax->yAxis().setLabel("value");
     // [/plottables_violins]
 }
+
+DOC_SNIPPET(plottables_quiver, 600, 360)
+{
+    // [plottables_quiver]
+    std::vector<double> x, y, u, v;
+    for (int row = 0; row <= 10; ++row)
+        for (int column = 0; column <= 10; ++column)
+        {
+            const double px = double(row) - 5.0, py = double(column) - 5.0;
+            x.push_back(px);
+            y.push_back(py);
+            u.push_back(-py);
+            v.push_back(px);
+        }
+    auto ax = customPlot->axisRect();
+    ax->quiver(x, y, u, v, { .unitsPerPixel = 0.25,
+                             .pivot = QCPVectorField::Pivot::Middle,
+                             .colorByLength = true });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    // [/plottables_quiver]
+}

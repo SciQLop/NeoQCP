@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Vector field
+:img-top: images/gallery-quiver.png
+:link: gallery-quiver
+:link-type: ref
+:::
+
 :::{grid-item-card} Violins
 :img-top: images/gallery-violins.png
 :link: gallery-violins
@@ -431,6 +437,32 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_violins]
 :end-before: // [/gallery_violins]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-quiver)=
+## Vector field
+
+A vortex on a regular grid, with arrows coloured by their length and a key arrow in the legend.
+
+- `QCPVectorField` draws arrows of `(u, v)` at `(x, y)` with one pixel scale for both components ({doc}`plottables`).
+- `colorByLength` takes the arrow colours from the rect's colour scale, and `setKeyArrow()` labels the legend row.
+
+![Arrows turning around a vortex, coloured by length](images/gallery-quiver.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_quiver
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_quiver]
+:end-before: // [/gallery_quiver]
 :language: cpp
 :dedent:
 ```

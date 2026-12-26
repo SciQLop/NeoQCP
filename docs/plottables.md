@@ -417,6 +417,29 @@ Each row holds the samples' five-number summary, not the samples themselves.
 
 Reference: <a href="api/classQCPViolin.html">QCPViolin</a>.
 
+## Vector fields: QCPVectorField
+
+`QCPVectorField` draws one arrow per row at `(key, value)` for the vector `(u, v)`.
+Both components share one pixel scale, so the angle of an arrow on screen is the angle of `(u, v)`.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_quiver]
+:end-before: // [/plottables_quiver]
+:language: cpp
+:dedent:
+```
+
+![A rotating vector field of coloured arrows](images/plottables-quiver.png)
+
+- `rect->quiver(x, y, u, v, { .unitsPerPixel = 0.1, .pivot = QCPVectorField::Pivot::Middle })` takes one key, value, u and v per arrow.
+- With no `unitsPerPixel`, the longest arrow is as long as the mean distance between the points.
+- `pivot` places the data point at the arrow's tail, middle or tip.
+- A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
+- `colorByLength = true` colours the arrows from their length through the rect's colour scale.
+- `setKeyArrow(length, text)` makes the key arrow the legend icon and names its row.
+
+Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.

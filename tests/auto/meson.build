@@ -105,6 +105,7 @@ test_srcs = [
     'test-events/test-events.cpp',
     'test-bubbles/test-bubbles.cpp',
     'test-violin/test-violin.cpp',
+    'test-vector-field/test-vector-field.cpp',
 ]
 
 test_headers = [
@@ -204,6 +205,7 @@ test_headers = [
     'test-events/test-events.h',
     'test-bubbles/test-bubbles.h',
     'test-violin/test-violin.h',
+    'test-vector-field/test-vector-field.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)
 

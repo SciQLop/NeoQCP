@@ -623,3 +623,28 @@ DOC_SNIPPET(gallery_violins, 640, 420)
     ax->yAxis().setLabel("response");
     // [/gallery_violins]
 }
+
+DOC_SNIPPET(gallery_quiver, 640, 440)
+{
+    // [gallery_quiver]
+    std::vector<double> x, y, u, v;
+    for (int row = 0; row <= 14; ++row)
+        for (int column = 0; column <= 14; ++column)
+        {
+            const double px = double(row) - 7.0, py = double(column) - 7.0;
+            const double radius = px * px + py * py + 1.0;
+            x.push_back(px);
+            y.push_back(py);
+            u.push_back(-py / radius * 4.0);
+            v.push_back(px / radius * 4.0);
+        }
+    auto ax = customPlot->axisRect();
+    auto field = ax->quiver(x, y, u, v, { .unitsPerPixel = 0.05,
+                                          .pivot = QCPVectorField::Pivot::Middle,
+                                          .colorByLength = true });
+    field->setKeyArrow(2.0, "2 units");
+    ax->xAxis().setLabel("x").setRange(-8, 8);
+    ax->yAxis().setLabel("y").setRange(-8, 8);
+    customPlot->legend->setVisible(true);
+    // [/gallery_quiver]
+}

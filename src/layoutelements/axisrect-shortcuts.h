@@ -38,6 +38,7 @@
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
+#include "../plottables/plottable-vectorfield.h"
 #include "../plottables/plottable-violin.h"
 #include "../plottables/box-stats.h"
 #include "../datasource/soa-datasource.h"
@@ -985,6 +986,53 @@ qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& colum
     plot->setNames(options.names);
     plot->setBaseline(options.baseline);
     return plot;
+}
+
+/*!
+  A vector field of arrows (\a u, \a v) at (\a x, \a y) with the default scale, pivot and colour:
+  quiver(x, y, u, v, {}).
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(const X& x, const Y& y, const U& u, const W& v)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return quiver(x, y, u, v, QCPVectorFieldOptions { });
+}
+
+/*!
+  A vector field of arrows (\a u, \a v) at (\a x, \a y), scaled and coloured by \a options.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(const X& x, const Y& y, const U& u, const W& v,
+                                                   const QCPVectorFieldOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    const std::vector<double> us = qcp::toDoubles(u);
+    const std::vector<double> vs = qcp::toDoubles(v);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == us.size()
+                            && keys.size() == vs.size(),
+                        "quiver needs one value, one u and one v per key", { });
+    QCP_CHECK_OR_RETURN(std::all_of(keys.begin(), keys.end(),
+                                    [](double key) { return std::isfinite(key); }),
+                        "keys must be finite", { });
+    QCP_CHECK_OR_RETURN(!options.unitsPerPixel
+                            || (std::isfinite(*options.unitsPerPixel) && *options.unitsPerPixel > 0.0),
+                        "unitsPerPixel must be finite and positive", { });
+    const qcp::HandleFor<QCPVectorField> field = add<QCPVectorField>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!field)
+        return field;
+    field->setUnitsPerPixel(options.unitsPerPixel);
+    field->setPivot(options.pivot);
+    field->setColorByLength(options.colorByLength);
+    if (!options.name.isEmpty())
+        field->setName(options.name);
+    field->setData(keys, values, us, vs);
+    if (options.colorByLength)
+        field->rescaleDataRange();
+    return field;
 }
 
 /*!

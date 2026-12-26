@@ -81,6 +81,8 @@ class QCPBubbles;
 struct QCPBubbleOptions;
 class QCPViolin;
 struct QCPViolinOptions;
+class QCPVectorField;
+struct QCPVectorFieldOptions;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -535,6 +537,13 @@ public:
                                          const QCPEventsOptions& options = { });
     template <QCPNumbersOnly T>
     QCPEventsOps<QCPEvents, void> events(const T& times, const QCPEventsOptions& options = { });
+    // Vector fields: one arrow per (x, y, u, v), with scale, pivot and colour options. Defined in
+    // axisrect-shortcuts.h; the options struct is defined in plottable-vectorfield.h.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+    QCPVectorFieldOps<QCPVectorField, void> quiver(const X& x, const Y& y, const U& u, const W& v);
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+    QCPVectorFieldOps<QCPVectorField, void> quiver(const X& x, const Y& y, const U& u, const W& v,
+                                                   const QCPVectorFieldOptions& options);
     // Violins: one Gaussian density per key from its samples, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange K, std::ranges::forward_range S>

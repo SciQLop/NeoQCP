@@ -92,6 +92,8 @@ class QCPStatisticalBoxOps;
 template <typename T, typename Self = void>
 class QCPTextElementOps;
 template <typename T, typename Self = void>
+class QCPVectorFieldOps;
+template <typename T, typename Self = void>
 class QCPViolinOps;
 template <typename T, typename Self = void>
 class QCPWaterfallGraphOps;

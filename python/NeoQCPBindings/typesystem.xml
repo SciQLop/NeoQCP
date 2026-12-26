@@ -1226,6 +1226,7 @@
     <value-type name="QCPEventsData" default-constructor="QCPEventsData()"/>
     <value-type name="QCPBubblesData" default-constructor="QCPBubblesData()"/>
     <value-type name="QCPViolinData" default-constructor="QCPViolinData()"/>
+    <value-type name="QCPVectorFieldData" default-constructor="QCPVectorFieldData()"/>
 
     <!-- The bins a histogram draws (QCPHistogram.histogram()): lists of numbers, copies like the C++ ones. -->
     <value-type name="QCPHistogram1DOps" default-constructor="QCPHistogram1DOps()">
@@ -3199,6 +3200,30 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- Vector fields: arrows (u, v) at (x, y), with scale, pivot, colour-by-length and name as keywords. -->
+        <add-function signature="quiver(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, PyObject@unitsPerPixel@ = nullptr, QCPVectorField::Pivot@pivot@ = QCPVectorField::Pivot::Tail, bool@colorByLength@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPVectorField*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "x");
+                const auto values = doublesOf(%2, "y");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                std::optional&lt;double> unitsPerPixel;
+                if (!optionalNumber(%5, unitsPerPixel))
+                    return nullptr;
+                QCPVectorFieldOptions options;
+                options.unitsPerPixel = unitsPerPixel;
+                options.pivot = %6;
+                options.colorByLength = %7;
+                options.name = %8;
+                options.keyAxis = axisHandle(%9);
+                options.valueAxis = axisHandle(%10);
+                QCPVectorField* field = %CPPSELF->quiver(*keys, *values, *us, *vs, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPVectorField_IDX]), field, self);
+            </inject-code>
+        </add-function>
         <!-- Violins: keys (numbers or category names), one list of samples per key, width, bandwidth, marks and name as keywords. -->
         <add-function signature="violin(PyObject@keys@, PyObject@samples@, double@width@ = 0.8, PyObject@bandwidth@ = nullptr, bool@median@ = true, bool@quartiles@ = true, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPViolin*">
             <inject-code class="target" position="beginning">
@@ -3778,6 +3803,88 @@
             <inject-code class="target" position="beginning">
                 const QCPStatisticalBoxFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPStatisticalBoxFeed](feed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPVectorField" parent-management="yes">
+        <modify-function signature="QCPVectorField()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <enum-type name="Pivot" python-type="IntEnum"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="setUnitsPerPixel(std::optional&lt;double&gt;)" remove="all"/>
+        <modify-function signature="setUnitsPerPixel(double)" remove="all"/>
+        <modify-function signature="unitsPerPixel()const" remove="all"/>
+        <add-function signature="setUnitsPerPixel(PyObject@unitsPerPixel@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;double> value;
+                if (!optionalNumber(%1, value))
+                    return nullptr;
+                %CPPSELF-&gt;setUnitsPerPixel(value);
+            </inject-code>
+        </add-function>
+        <add-function signature="unitsPerPixel()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto value = %CPPSELF-&gt;unitsPerPixel();
+                if (!value)
+                    Py_RETURN_NONE;
+                %PYARG_0 = PyFloat_FromDouble(*value);
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;setData(*keys, *values, *us, *vs, %5);
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;addData(*keys, *values, *us, *vs, %5);
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPVectorFieldData">
+            <inject-code class="target" position="beginning">
+                const QCPVectorFieldData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPVectorFieldData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPVectorFieldData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPVectorFieldData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPVectorFieldData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPVectorFieldFeed">
+            <inject-code class="target" position="beginning">
+                const QCPVectorFieldFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPVectorFieldFeed](feed);
             </inject-code>
         </add-function>
     </object-type>
@@ -5160,6 +5267,43 @@
                 if (!keys || !samples || keys-&gt;size() != samples-&gt;size())
                     return nullptr;
                 %CPPSELF-&gt;addData(*keys, *samples);
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPVectorFieldFeed" default-constructor="QCPVectorFieldFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;setData(*keys, *values, *us, *vs, %5);
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;addData(*keys, *values, *us, *vs, %5);
             </inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">

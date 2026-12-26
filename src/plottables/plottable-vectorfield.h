@@ -1,0 +1,188 @@
+#pragma once
+
+#include "../handle-fwd.h"
+#include "../axis/range.h"
+#include "../data-adapters.h"
+#include "../global.h"
+#include "plottable-colormapped.h"
+#include "plottable1d.h"
+
+#include <memory>
+#include <optional>
+#include <vector>
+
+class QCPVectorField;
+
+class QCP_LIB_DECL QCPVectorFieldData
+{
+public:
+    QCPVectorFieldData();
+    QCPVectorFieldData(double key, double value, double u, double v);
+
+    [[nodiscard]] inline double sortKey() const { return key; }
+    [[nodiscard]] inline static QCPVectorFieldData fromSortKey(double sortKey)
+    {
+        return QCPVectorFieldData(sortKey, 0, 0, 0);
+    }
+    [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
+    [[nodiscard]] inline double mainKey() const { return key; }
+    [[nodiscard]] inline double mainValue() const { return value; }
+    [[nodiscard]] inline QCPRange valueRange() const { return QCPRange(value, value); }
+
+    double key, value, u, v;
+};
+
+Q_DECLARE_TYPEINFO(QCPVectorFieldData, Q_PRIMITIVE_TYPE);
+
+/*!
+  A vector field: one arrow per row at (key, value), the vector (u, v). Both components use one
+  pixel scale, so the screen angle of an arrow is the angle of (u, v). With unitsPerPixel set an
+  arrow is that many vector units per pixel; otherwise the longest arrow is as long as the mean
+  distance between the points. A zero vector draws a dot; NaN in u or v draws nothing. With
+  colorByLength the arrows take their colour from their length through the rect's colour scale.
+*/
+class QCP_LIB_DECL QCPVectorField : public QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(QCPVectorField)
+    /// \cond INCLUDE_QPROPERTIES
+    Q_PROPERTY(bool colorByLength READ colorByLength WRITE setColorByLength NOTIFY
+                   colorByLengthChanged)
+    /// \endcond
+
+public:
+    template <typename T>
+    using OpsFor = QCPVectorFieldOps<T>;
+
+    enum class Pivot
+    {
+        Tail,
+        Middle,
+        Tip
+    };
+    Q_ENUM(Pivot)
+
+    QCPVectorField();
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
+    QCPVectorField(const K& keys, const V& values, const U& u, const W& v,
+                   bool alreadySorted = false)
+            : QCPVectorField()
+    {
+        setData(keys, values, u, v, alreadySorted);
+    }
+    ~QCPVectorField() override;
+
+    [[nodiscard]] QCPRowsFeed<QCPVectorField> feed();
+
+    using QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::setData;
+    using QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::addData;
+    void setData(const QVector<double>& keys, const QVector<double>& values,
+                 const QVector<double>& u, const QVector<double>& v, bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
+    void setData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values),
+                qcp::detail::toContainer<QVector<double>>(u),
+                qcp::detail::toContainer<QVector<double>>(v), alreadySorted);
+    }
+    void addData(const QVector<double>& keys, const QVector<double>& values,
+                 const QVector<double>& u, const QVector<double>& v, bool alreadySorted = false);
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
+    void addData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+    {
+        addData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values),
+                qcp::detail::toContainer<QVector<double>>(u),
+                qcp::detail::toContainer<QVector<double>>(v), alreadySorted);
+    }
+    void addData(double key, double value, double u, double v);
+
+    [[nodiscard]] std::optional<double> unitsPerPixel() const { return mUnitsPerPixel; }
+    void setUnitsPerPixel(std::optional<double> unitsPerPixel);
+    void setUnitsPerPixel(double unitsPerPixel)
+    {
+        setUnitsPerPixel(std::optional<double>(unitsPerPixel));
+    }
+    [[nodiscard]] Pivot pivot() const { return mPivot; }
+    void setPivot(Pivot pivot);
+    [[nodiscard]] bool colorByLength() const { return mColorByLength; }
+    void setColorByLength(bool enabled);
+    //! The arrow that stands in the legend: its vector length in the field's units and its label.
+    void setKeyArrow(double length, const QString& text);
+    [[nodiscard]] double keyArrowLength() const { return mKeyArrowLength; }
+    [[nodiscard]] QString keyArrowText() const { return mKeyArrowText; }
+
+    [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
+    [[nodiscard]] bool joinsOnArrival() const override { return mColorByLength; }
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
+                                       QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+                                         const QCPRange& inKeyRange = QCPRange()) const override;
+
+signals:
+    void colorByLengthChanged(bool enabled);
+
+protected:
+    void draw(QCPDrawContext& context) const override;
+    void drawLegendIcon(QCPDrawContext& icon) const override;
+    void rowsChanged() override;
+
+private:
+    friend class TestVectorField;
+
+    std::optional<double> mUnitsPerPixel;
+    Pivot mPivot = Pivot::Tail;
+    bool mColorByLength = false;
+    double mKeyArrowLength = 0.0;
+    QString mKeyArrowText;
+};
+
+/*!
+  How the axis rect makes a vector field: the scale, the pivot point of each arrow, whether the
+  arrows take their colour from their length through the rect's colour scale, the name and axes.
+*/
+struct QCP_LIB_DECL QCPVectorFieldOptions
+{
+    std::optional<double> unitsPerPixel = std::nullopt;
+    QCPVectorField::Pivot pivot = QCPVectorField::Pivot::Tail;
+    bool colorByLength = false;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+using QCPVectorFieldFeed = QCPRowsFeed<QCPVectorField>;
+
+template <typename T, typename Self>
+class QCPVectorFieldOps
+        : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPVectorFieldOps<T>>>
+{
+    using Base = QCPPlottableOps<T, qcp::OpsRet<Self, QCPVectorFieldOps<T>>>;
+
+public:
+    using typename Base::Ret;
+    using Base::Base;
+
+    Ret setUnitsPerPixel(std::optional<double> unitsPerPixel)
+    {
+        return this->apply([&](T& f) { f.setUnitsPerPixel(unitsPerPixel); });
+    }
+    Ret setPivot(QCPVectorField::Pivot pivot)
+    {
+        return this->apply([&](T& f) { f.setPivot(pivot); });
+    }
+    Ret setColorByLength(bool enabled)
+    {
+        return this->apply([&](T& f) { f.setColorByLength(enabled); });
+    }
+    Ret setKeyArrow(double length, const QString& text)
+    {
+        return this->apply([&](T& f) { f.setKeyArrow(length, text); });
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
+    Ret setData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+    {
+        return this->apply([&](T& f) { f.setData(keys, values, u, v, alreadySorted); });
+    }
+};

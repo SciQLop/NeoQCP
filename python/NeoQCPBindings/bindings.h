@@ -16,6 +16,7 @@
 #define QCPEventsFeed QCPEventsFeedTemplate
 #define QCPBubblesFeed QCPBubblesFeedTemplate
 #define QCPViolinFeed QCPViolinFeedTemplate
+#define QCPVectorFieldFeed QCPVectorFieldFeedTemplate
 #endif
 #include <qcustomplot.h>
 

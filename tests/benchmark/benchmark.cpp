@@ -171,6 +171,7 @@ private slots:
     void QCPPlottables_Zoom200();
     void QCPEvents_Record1M();
     void QCPBubbles_Record1M();
+    void QCPVectorField_Record1M();
 
     // M6f: a scale's forward and inverse, with their constants cached in the value.
     void QCPScale_ToScale1M();
@@ -3419,6 +3420,30 @@ void Benchmark::QCPBubbles_Record1M()
     QBENCHMARK
     {
         bubbles->update();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPVectorField_Record1M()
+{
+    const int n = 1000000;
+    std::vector<double> x(std::size_t(n)), y(std::size_t(n)), u(std::size_t(n)), v(std::size_t(n));
+    for (int i = 0; i < n; ++i)
+    {
+        x[std::size_t(i)] = 10.0 * i / n;
+        y[std::size_t(i)] = 10.0 * (i % 997) / 997.0;
+        u[std::size_t(i)] = std::cos(0.001 * i);
+        v[std::size_t(i)] = std::sin(0.001 * i);
+    }
+    auto* field = mPlot->add<QCPVectorField>().get();
+    field->setData(x, y, u, v);
+    field->setUnitsPerPixel(0.1);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    mPlot->replot();
+    QBENCHMARK
+    {
+        field->update();
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
 }
