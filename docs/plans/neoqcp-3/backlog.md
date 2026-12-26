@@ -213,7 +213,7 @@ say otherwise.
 | f2 | 5f pictures | Gradients example: 19 maps on one rect share one scale, all show one gradient | fixed 49a257f (docs) | `docs/snippets/colormaps.cpp` |
 | f3 | 5f probe | Unity build: `unitBoxPixels` defined twice in one chunk | fixed 589886e, 06b416f | `plottables/plottable-errorbar.cpp` |
 | f4 | 5f | No unity build in CI: a duplicate-helper clash can come back unnoticed | dev note | CI workflow |
-| f5 | 5f | Old data containers' `remove*` on a NaN key do nothing, unreported (2.x) | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | `datacontainer.h` |
+| f5 | 5f | Old data containers' `remove*` on a NaN key do nothing, unreported (2.x) | gone: every plottable reads a data source, where it is a misuse | `docs/plans/neoqcp-3/older-plottables-rulings.md` |
 | f6 | 5f | Rotated radial tick label: the click box is the upright bounding box, empty corners hit | **fixed** ac7a5302 | `polar/radialaxis.cpp` |
 | f7 | 5f | Error-bar hit test builds the backbone and whisker list per bar on every click | dev note | `plottables/plottable-errorbar.cpp` |
 | f8 | 5f | Curve fill records one polygon per NaN run (GPU: one raster per run) | dev note | `plottables/plottable-curve.cpp` |
