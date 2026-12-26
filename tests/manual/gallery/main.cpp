@@ -48,7 +48,7 @@ static QWidget* wrapPlot(QCustomPlot* plot)
             if (path.isEmpty()) return;
             if (!path.endsWith(QLatin1String(suffix), Qt::CaseInsensitive))
                 path += QLatin1String(suffix);
-            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path,QCPExportOptions { .size = QSize(0, 0), .scale = 2.0 });
+            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path, QCPExportOptions { .size = QSize(0, 0), .scale = 2.0 });
             if (!ok) qDebug() << "Export failed:" << path;
         });
         btnRow->addWidget(btn);

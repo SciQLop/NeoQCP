@@ -105,7 +105,7 @@ def _register_signature_types(bindings):
     when it moves the registration is skipped with a RuntimeWarning, and test_import.py fails. A name another
     extension already put in type_map is left alone and named in a warning."""
     try:
-        from shibokensupport.signature.mapping import type_map
+        from shibokensupport.signature.mapping import namespace, type_map
     except (ImportError, AttributeError) as error:
         warnings.warn(f"NeoQCP could not register its types with PySide's signature parser "
                       f"(shibokensupport.signature.mapping.type_map: {error}); help() shows bare type names",
@@ -120,6 +120,7 @@ def _register_signature_types(bindings):
     if taken:
         warnings.warn(f"NeoQCP left these names alone in PySide's signature type_map, they map to something "
                       f"else already: {sorted(taken)}", RuntimeWarning, stacklevel=3)
+    namespace.setdefault("QCP", bindings.QCP)  # where the parser evaluates a default, "QCP.PixelLength(6)"
     type_map.update({name: item for name, item in ours.items() if name not in taken})
 
 
