@@ -292,7 +292,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     else
     {
         QTemporaryDir dir;
-        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
+        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")), QCPExportOptions { .size = QSize(400, 300) }));
     }
     QVERIFY(!alive);
 }

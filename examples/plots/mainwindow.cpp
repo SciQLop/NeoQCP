@@ -1381,7 +1381,7 @@ bool MainWindow::saveShot(int index, const QString &directory)
 {
   settleDemo();
   ui->customPlot->replot();
-  return ui->customPlot->savePng(QDir(directory).filePath(shotName(index)),QCPExportOptions { .size = QSize(800, 600) });
+  return ui->customPlot->savePng(QDir(directory).filePath(shotName(index)), QCPExportOptions { .size = QSize(800, 600) });
 }
 
 void MainWindow::resetPlot()
