@@ -35,6 +35,10 @@ class QCP_LIB_DECL QCPHistogram2D : public QCPColorMapped
     Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
                    contourLevelsChanged)
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
+    Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
+                   NOTIFY contourStylesChanged)
+    Q_PROPERTY(QCPContourLabelFormat contourLabelFormat READ contourLabelFormat WRITE
+                   setContourLabelFormat NOTIFY contourLabelFormatChanged)
     Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
                    contourLabelEnabledChanged)
     /// \endcond

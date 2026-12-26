@@ -271,6 +271,57 @@ void TestContourLabels::invalidStylesAndFormatAreRefused()
     QVERIFY(map->contourLabelFormat() == before);
 }
 
+void TestContourLabels::zoomedViewKeepsALabelOnTheVisiblePart()
+{
+    const QVector<double> x { 0, 1, 2, 3, 4 };
+    const QVector<double> y { 0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0 };
+    QVector<double> z(x.size() * y.size());
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z[ki * y.size() + vi] = y[vi];
+    QCPColorMap* map = mapWithData(x, y, z);
+    map->setContourLevels({ 2.5 });
+    map->setContourLabelEnabled(true);
+    mPlot->xAxis->setRange(0, 1.5);
+    QVERIFY(!mPlot->toPixmap().isNull());
+    QCOMPARE(map->lastContourLabels().size(), 1);
+    const QPointF position = map->lastContourLabels().first().position;
+    const double left = mPlot->xAxis->coordToPixel(0);
+    const double right = mPlot->xAxis->coordToPixel(1.5);
+    QVERIFY(position.x() >= left && position.x() <= right);
+}
+
+void TestContourLabels::untouchedSegmentsKeepExactDataPoints()
+{
+    const double base = 1.7e9;
+    const QVector<double> x { base, base + 1, base + 2, base + 3, base + 4 };
+    const QVector<double> y { 0, 1, 2, 3, 4 };
+    QVector<double> z(x.size() * y.size());
+    for (int ki = 0; ki < x.size(); ++ki)
+        for (int vi = 0; vi < y.size(); ++vi)
+            z[ki * y.size() + vi] = x[ki];
+    QCPColorMap* map = mapWithData(x, y, z);
+    map->setContourLevels({ base + 2 });
+    map->setContourLabelEnabled(true);
+    QVERIFY(!mPlot->toPixmap().isNull());
+    bool exactBottom = false, exactTop = false;
+    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    {
+        const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
+        if (!line)
+            continue;
+        for (const QPointF& point : *line->points)
+        {
+            if (point.x() == base + 2 && point.y() == 0)
+                exactBottom = true;
+            if (point.x() == base + 2 && point.y() == 4)
+                exactTop = true;
+        }
+    }
+    QVERIFY(exactBottom);
+    QVERIFY(exactTop);
+}
+
 void TestContourLabels::colorMapOptionsCarryContours()
 {
     const QVector<double> x { 0, 1, 2, 3, 4 };
@@ -280,7 +331,7 @@ void TestContourLabels::colorMapOptionsCarryContours()
         for (int vi = 0; vi < y.size(); ++vi)
             z[ki * y.size() + vi] = x[ki];
     const auto map = mPlot->axisRect()->colorMap(
-        x, y, z, { .colorBar = false, .contours = { 1.0, 2.0, 3.0 } });
+        x, y, z, { .colorBar = false, .contours = { .levels = { 1.0, 2.0, 3.0 } } });
     QVERIFY(map);
     QCOMPARE(map->contourLevels(), (QVector<double> { 1.0, 2.0, 3.0 }));
     QVERIFY(map->imageVisible());
@@ -292,7 +343,7 @@ void TestContourLabels::colorMapOptionsCarryContours()
     QCOMPARE(lines, 3);
 
     const auto automatic = mPlot->axisRect()->colorMap(
-        x, y, z, { .colorBar = false, .contours = 4 });
+        x, y, z, { .colorBar = false, .contours = { .levels = 4 } });
     QVERIFY(automatic);
     settle(*mPlot, *automatic.get());
     QCOMPARE(automatic->lastContourLevels().size(), 4);

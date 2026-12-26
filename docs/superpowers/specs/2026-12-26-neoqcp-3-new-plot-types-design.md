@@ -128,7 +128,7 @@ map->setContourLabelFormat({ .format = 'f', .precision = 1 });
 ```
 
 Labels become text commands: real text in PDF and SVG, selectable, drawn once. The line is cut under its label. A level may have a pen
-and a text of its own; `colorMap()` also gets `.contours` in its options, and `rect->contour(x, y, z, levels)` draws contours without the map's
+and a text of its own; `colorMap()` also gets `.contours = { .levels = ... }` in its options, and `rect->contour(x, y, z, levels)` draws contours without the map's
 colours.
 
 ## Not in 3.0

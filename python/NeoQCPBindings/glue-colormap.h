@@ -14,6 +14,7 @@
 #include <vector>
 #include "glue-buffers.h"
 #include "glue-columns.h"
+#include "glue-arguments.h"
 
 // z of a colour map in C order, x-major: z[i * ny + j] belongs to x[i], y[j]. A 2-D array keeps its shape,
 // a flat sequence holds x.size() * y.size() values.
@@ -363,20 +364,20 @@ inline bool contoursArgument(PyObject* object, QCPContourOptions& out)
     if (!isGiven(object))
         return true;
     if (PyBool_Check(object)) {
-        out = QCPContourOptions(object == Py_True);
+        out.levels = QCPContourLevels(object == Py_True);
         return true;
     }
     if (PyLong_Check(object)) {
         const long count = PyLong_AsLong(object);
         if (count == -1 && PyErr_Occurred())
             return false;
-        out = QCPContourOptions(static_cast<int>(count));
+        out.levels = QCPContourLevels(static_cast<int>(count));
         return true;
     }
     const auto levels = neoqcpColumn(object, "contours");
     if (!levels)
         return false;
-    out = QCPContourOptions(asDoubles(levels->numbers));
+    out.levels = QCPContourLevels(asDoubles(levels->numbers));
     return true;
 }
 
@@ -403,6 +404,177 @@ inline QCPColorMap* contourInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, 
     map->setImageVisible(false);
     map->setColorScale(nullptr);
     return map.get();
+}
+
+// A contour style list, one dict per level: {"level": number, "pen": pen or None, "label": str}.
+inline bool contourStylesFromPython(PyObject* object, QVector<QCPContourStyle>& out)
+{
+    out.clear();
+    if (!isGiven(object))
+        return true;
+    const auto readOne = [&](PyObject* item) -> bool {
+        if (!PyDict_Check(item)) {
+            PyErr_SetString(PyExc_TypeError, "each contour style must be a dict");
+            return false;
+        }
+        QCPContourStyle style;
+        PyObject* level = PyDict_GetItemString(item, "level");
+        if (!level || level == Py_None) {
+            PyErr_SetString(PyExc_ValueError, "a contour style needs a level");
+            return false;
+        }
+        style.level = PyFloat_AsDouble(level);
+        if (style.level == -1.0 && PyErr_Occurred())
+            return false;
+        if (PyObject* pen = PyDict_GetItemString(item, "pen"); pen && pen != Py_None) {
+            if (!penArgument(pen, style.pen))
+                return false;
+        }
+        if (PyObject* label = PyDict_GetItemString(item, "label"); label && label != Py_None) {
+            if (!PyUnicode_Check(label)) {
+                PyErr_SetString(PyExc_TypeError, "a contour style label must be a string");
+                return false;
+            }
+            Py_ssize_t size = 0;
+            const char* text = PyUnicode_AsUTF8AndSize(label, &size);
+            if (!text)
+                return false;
+            style.label = QString::fromUtf8(text, int(size));
+        }
+        out.append(style);
+        return true;
+    };
+    if (PyDict_Check(object))
+        return readOne(object);
+    Shiboken::AutoDecRef sequence(PySequence_Fast(object, "contour styles must be a list of dicts"));
+    if (sequence.isNull())
+        return false;
+    const Py_ssize_t count = PySequence_Fast_GET_SIZE(sequence.object());
+    PyObject** items = PySequence_Fast_ITEMS(sequence.object());
+    for (Py_ssize_t i = 0; i < count; ++i)
+        if (!readOne(items[i]))
+            return false;
+    return true;
+}
+
+inline PyObject* contourStylesToPython(const QVector<QCPContourStyle>& styles)
+{
+    SbkConverter* penConverter = Shiboken::Conversions::getConverter("QPen");
+    PyObject* list = PyList_New(styles.size());
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < styles.size(); ++i) {
+        PyObject* item = PyDict_New();
+        if (!item) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        const QCPContourStyle& style = styles[i];
+        PyObject* level = PyFloat_FromDouble(style.level);
+        if (!level || PyDict_SetItemString(item, "level", level) < 0) {
+            Py_XDECREF(level);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(level);
+        PyObject* pen = nullptr;
+        if (style.pen) {
+            if (!penConverter) {
+                PyErr_SetString(PyExc_RuntimeError, "no converter for QPen");
+                Py_DECREF(item);
+                Py_DECREF(list);
+                return nullptr;
+            }
+            pen = Shiboken::Conversions::copyToPython(penConverter, &*style.pen);
+        } else {
+            Py_INCREF(Py_None);
+            pen = Py_None;
+        }
+        if (!pen || PyDict_SetItemString(item, "pen", pen) < 0) {
+            Py_XDECREF(pen);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(pen);
+        const QByteArray labelText = style.label.toUtf8();
+        PyObject* label = PyUnicode_FromStringAndSize(labelText.constData(), labelText.size());
+        if (!label || PyDict_SetItemString(item, "label", label) < 0) {
+            Py_XDECREF(label);
+            Py_DECREF(item);
+            Py_DECREF(list);
+            return nullptr;
+        }
+        Py_DECREF(label);
+        PyList_SET_ITEM(list, i, item);
+    }
+    return list;
+}
+
+inline bool contourLabelFormatChar(PyObject* object, char& out)
+{
+    if (!PyUnicode_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, "contour label format must be a string");
+        return false;
+    }
+    Py_ssize_t size = 0;
+    const char* text = PyUnicode_AsUTF8AndSize(object, &size);
+    if (!text)
+        return false;
+    if (size != 1) {
+        PyErr_SetString(PyExc_ValueError, "contour label format must be one character");
+        return false;
+    }
+    out = text[0];
+    return true;
+}
+
+inline bool contourLabelFormatFromPython(PyObject* formatObject, PyObject* precisionObject,
+                                         QCPContourLabelFormat& out)
+{
+    out = QCPContourLabelFormat{};
+    if (formatObject && PyDict_Check(formatObject)) {
+        if (PyObject* value = PyDict_GetItemString(formatObject, "format"); isGiven(value)) {
+            if (!contourLabelFormatChar(value, out.format))
+                return false;
+        }
+        if (PyObject* value = PyDict_GetItemString(formatObject, "precision"); isGiven(value)) {
+            const long precision = PyLong_AsLong(value);
+            if (precision == -1 && PyErr_Occurred())
+                return false;
+            out.precision = int(precision);
+        }
+        return true;
+    }
+    if (isGiven(formatObject) && !contourLabelFormatChar(formatObject, out.format))
+        return false;
+    if (isGiven(precisionObject)) {
+        const long precision = PyLong_AsLong(precisionObject);
+        if (precision == -1 && PyErr_Occurred())
+            return false;
+        out.precision = int(precision);
+    }
+    return true;
+}
+
+inline PyObject* contourLabelFormatToPython(const QCPContourLabelFormat& format)
+{
+    PyObject* dict = PyDict_New();
+    if (!dict)
+        return nullptr;
+    PyObject* formatChar = PyUnicode_FromStringAndSize(&format.format, 1);
+    PyObject* precision = PyLong_FromLong(format.precision);
+    if (!formatChar || !precision || PyDict_SetItemString(dict, "format", formatChar) < 0
+        || PyDict_SetItemString(dict, "precision", precision) < 0) {
+        Py_XDECREF(formatChar);
+        Py_XDECREF(precision);
+        Py_DECREF(dict);
+        return nullptr;
+    }
+    Py_DECREF(formatChar);
+    Py_DECREF(precision);
+    return dict;
 }
 
 #endif

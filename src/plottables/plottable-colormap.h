@@ -58,8 +58,13 @@ class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
     Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
                    contourLevelsChanged)
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
+    Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
+                   NOTIFY contourStylesChanged)
+    Q_PROPERTY(QCPContourLabelFormat contourLabelFormat READ contourLabelFormat WRITE
+                   setContourLabelFormat NOTIFY contourLabelFormatChanged)
     Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
                    contourLabelEnabledChanged)
+    Q_PROPERTY(bool imageVisible READ imageVisible WRITE setImageVisible NOTIFY imageVisibleChanged)
     Q_PROPERTY(
         bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
     Q_PROPERTY(bool interpolate READ interpolate WRITE setInterpolate NOTIFY interpolateChanged)

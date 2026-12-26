@@ -483,12 +483,12 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const 
         map->setDataRange(*options.dataRange);
     else
         map->rescaleDataRange(true);
-    if (options.contours.enabled)
+    if (options.contours.levels.active())
     {
-        if (!options.contours.levels.isEmpty())
-            map->setContourLevels(options.contours.levels);
+        if (!options.contours.levels.explicitLevels.isEmpty())
+            map->setContourLevels(options.contours.levels.explicitLevels);
         else
-            map->setAutoContourLevels(qMax(1, options.contours.autoLevels));
+            map->setAutoContourLevels(options.contours.levels.autoCount);
         if (options.contours.pen)
             map->setContourPen(*options.contours.pen);
         if (!options.contours.styles.isEmpty())
@@ -549,7 +549,7 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z
     QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
     QCPColorMapOptions options;
     options.colorBar = false;
-    options.contours = levelValues;
+    options.contours = QCPContourOptions { .levels = levelValues };
     const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
     if (map)
         map->setImageVisible(false);
@@ -565,7 +565,7 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(const X& x, const Y& y, const Z
     QCP_CHECK_OR_RETURN(!levelValues.empty(), "contour needs at least one level", { });
     QCPColorMapOptions options;
     options.colorBar = false;
-    options.contours = levelValues;
+    options.contours = QCPContourOptions { .levels = levelValues };
     const qcp::HandleFor<QCPColorMap> map = colorMap(x, y, z, options);
     if (map)
         map->setImageVisible(false);

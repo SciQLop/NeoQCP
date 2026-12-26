@@ -2289,6 +2289,40 @@
         <add-function signature="data()" return-type="QCPColorMapData*">
             <inject-code class="target" position="beginning">%PYARG_0 = colorMapDataToPython(%CPPSELF, self);</inject-code>
         </add-function>
+        <modify-function signature="^setContourStyles\(.*$" remove="all"/>
+        <modify-function signature="^contourStyles\(.*$" remove="all"/>
+        <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
+        <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
+        <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QVector&lt;QCPContourStyle&gt; styles;
+                if (!contourStylesFromPython(%1, styles))
+                    return nullptr;
+                %CPPSELF->setContourStyles(styles);
+            </inject-code>
+        </add-function>
+        <add-function signature="contourStyles()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = contourStylesToPython(%CPPSELF->contourStyles());
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPContourLabelFormat format;
+                if (!contourLabelFormatFromPython(%1, %2, format))
+                    return nullptr;
+                %CPPSELF->setContourLabelFormat(format);
+            </inject-code>
+        </add-function>
+        <add-function signature="contourLabelFormat()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = contourLabelFormatToPython(%CPPSELF->contourLabelFormat());
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPHexbin" parent-management="yes">
         <modify-function signature="QCPHexbin()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -4561,6 +4595,40 @@
                 if (!keys || !values || !hasSameLength(*keys, *values))
                     return nullptr;
                 %CPPSELF->setData(*keys, *values);
+            </inject-code>
+        </add-function>
+        <modify-function signature="^setContourStyles\(.*$" remove="all"/>
+        <modify-function signature="^contourStyles\(.*$" remove="all"/>
+        <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
+        <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
+        <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QVector&lt;QCPContourStyle&gt; styles;
+                if (!contourStylesFromPython(%1, styles))
+                    return nullptr;
+                %CPPSELF->setContourStyles(styles);
+            </inject-code>
+        </add-function>
+        <add-function signature="contourStyles()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = contourStylesToPython(%CPPSELF->contourStyles());
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPContourLabelFormat format;
+                if (!contourLabelFormatFromPython(%1, %2, format))
+                    return nullptr;
+                %CPPSELF->setContourLabelFormat(format);
+            </inject-code>
+        </add-function>
+        <add-function signature="contourLabelFormat()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = contourLabelFormatToPython(%CPPSELF->contourLabelFormat());
+                if (!%PYARG_0)
+                    return nullptr;
             </inject-code>
         </add-function>
     </object-type>

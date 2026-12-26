@@ -36,32 +36,40 @@ struct QCPContourLabelFormat
 };
 
 /*!
-  The contour overlay a colour-map shortcut asks for: true or a count turns on automatic levels
-  (a count of levels), a list of levels sets them explicitly; a pen, per-level styles, a label
-  format and label visibility may be given with the fields.
+  The levels of a contour overlay: true for five automatic levels, a count for that many automatic
+  levels, or a list of explicit levels. None means no contours.
+*/
+struct QCPContourLevels
+{
+    int autoCount = 0;
+    QVector<double> explicitLevels = { };
+
+    QCPContourLevels() = default;
+    QCPContourLevels(bool on) : autoCount(on ? 5 : 0) { }
+    QCPContourLevels(int count) : autoCount(count > 0 ? count : 0) { }
+    QCPContourLevels(std::initializer_list<double> list)
+            : explicitLevels(list.begin(), list.end())
+    {
+    }
+    QCPContourLevels(const QVector<double>& list) : explicitLevels(list) { }
+    QCPContourLevels(const std::vector<double>& list)
+            : explicitLevels(list.begin(), list.end())
+    {
+    }
+    [[nodiscard]] bool active() const { return autoCount > 0 || !explicitLevels.isEmpty(); }
+};
+
+/*!
+  The contour overlay a colour-map shortcut asks for: its levels, and optionally a pen, per-level
+  styles, a label format and label visibility.
 */
 struct QCPContourOptions
 {
-    bool enabled = false;
-    int autoLevels = 0;
-    QVector<double> levels = { };
+    QCPContourLevels levels = { };
     std::optional<QPen> pen = std::nullopt;
     QVector<QCPContourStyle> styles = { };
     QCPContourLabelFormat labelFormat = { };
     bool labels = false;
-
-    QCPContourOptions() = default;
-    QCPContourOptions(bool on) : enabled(on), autoLevels(on ? 5 : 0) { }
-    QCPContourOptions(int count) : enabled(count > 0), autoLevels(count > 0 ? count : 0) { }
-    QCPContourOptions(std::initializer_list<double> list)
-            : enabled(list.size() > 0), levels(list.begin(), list.end())
-    {
-    }
-    QCPContourOptions(const QVector<double>& list) : enabled(!list.isEmpty()), levels(list) { }
-    QCPContourOptions(const std::vector<double>& list)
-            : enabled(!list.empty()), levels(list.begin(), list.end())
-    {
-    }
 };
 
 //! Contour lines and their labels over a colourised grid.
@@ -133,10 +141,23 @@ private:
         bool operator==(const Key&) const = default;
     };
 
+    struct ChainSegment
+    {
+        QPointF a;
+        QPointF b;
+    };
+
+    struct Chain
+    {
+        double level = 0;
+        QVector<ChainSegment> segments;
+    };
+
     struct Lines
     {
         Key key;
         QVector<QCPContourExtractor::ContourLine> lines;
+        QVector<Chain> chains;
     };
 
     struct PlacedLabel
@@ -152,6 +173,7 @@ private:
     [[nodiscard]] QVector<double> resolveLevels(const QCPColorMapData* grid,
                                                 const QCPScale& dataScale) const;
     [[nodiscard]] const Lines& linesFor(const QCPColorMapData* grid, const Key& key, bool exporting);
+    [[nodiscard]] QVector<Chain> buildChains(const QVector<QCPContourExtractor::ContourLine>& lines) const;
     [[nodiscard]] QPen penForLevel(double level) const;
     [[nodiscard]] QString labelForLevel(double level) const;
     [[nodiscard]] QVector<PlacedLabel> placeLabels(const QCPColorMapData* grid, const Lines& lines,
