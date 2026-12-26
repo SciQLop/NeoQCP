@@ -51,6 +51,15 @@ concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
                         "that cell is not within one row or column of the plot layout", false);
     return true;
 }
+
+[[nodiscard]] inline bool gridCellIsUsable(const QCPLayoutGrid& layout, const QCPGridCell& cell)
+{
+    QCP_CHECK_OR_RETURN(cell.row >= 0 && cell.column >= 0 && cell.rowSpan >= 1
+                            && cell.columnSpan >= 1,
+                        "that cell needs a non-negative row and column and spans of at least one",
+                        false);
+    return cellIsNearTheGrid(layout, cell.row, cell.column);
+}
 } // namespace detail
 
 // add<T>(ctorArgs...): T is built from its own arguments, then joins the default axes' system and
@@ -101,6 +110,32 @@ struct Construct<T>
         auto element = std::make_unique<T>(&plot, std::forward<Args>(ctorArgs)...);
         const QCPHandle<QCPLayoutElement> placed
             = plot.plotLayout()->addElement(row, column, std::move(element));
+        QCP_CHECK_OR_RETURN(placed, "that cell of the plot layout is taken", Handle{});
+        return makeHandle<Handle>(static_cast<T*>(placed.get()));
+    }
+
+    template <typename... Args>
+    static HandleFor<T> make(QCustomPlot& plot, const QCPGridCell& cell, Args&&... ctorArgs)
+    {
+        using Handle = HandleFor<T>;
+        static_assert(std::constructible_from<T, QCustomPlot*, Args...>,
+                      "add<T>(cell, args...) needs a T(QCustomPlot*, args...) constructor "
+                      "(a legend is created by the plot)");
+        if (!detail::plotIsUsable(plot)
+            || !detail::gridCellIsUsable(*plot.plotLayout(), cell))
+            return Handle{};
+        bool free = true;
+        for (int row = cell.row; row < cell.row + cell.rowSpan && free; ++row)
+            for (int column = cell.column; column < cell.column + cell.columnSpan; ++column)
+                if (plot.plotLayout()->hasElement(row, column))
+                {
+                    free = false;
+                    break;
+                }
+        QCP_CHECK_OR_RETURN(free, "that cell of the plot layout is taken", Handle{});
+        auto element = std::make_unique<T>(&plot, std::forward<Args>(ctorArgs)...);
+        const QCPHandle<QCPLayoutElement> placed
+            = plot.plotLayout()->addElement(cell, std::move(element));
         QCP_CHECK_OR_RETURN(placed, "that cell of the plot layout is taken", Handle{});
         return makeHandle<Handle>(static_cast<T*>(placed.get()));
     }

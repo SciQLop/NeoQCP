@@ -23,7 +23,7 @@ from NeoQCP import NeoQCPBindings as B
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPGridCell", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
                  *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Financial", "StatisticalBox")),
                  *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "GraphPlottable1D", "Histogram",
                                                  "Intervals", "PolarGraph", "StatisticalBox")),

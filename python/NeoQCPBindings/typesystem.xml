@@ -347,11 +347,14 @@
     <rejection class="QCPLayoutElement" field-name="mSizeConstraintRect"/>
     <rejection class="QCPLayoutGrid" field-name="mColumnSpacing"/>
     <rejection class="QCPLayoutGrid" field-name="mColumnStretchFactors"/>
+    <rejection class="QCPLayoutGrid" field-name="mColumnWidths"/>
     <rejection class="QCPLayoutGrid" field-name="mElements"/>
     <rejection class="QCPLayoutGrid" field-name="mFillOrder"/>
+    <rejection class="QCPLayoutGrid" field-name="mRowHeights"/>
     <rejection class="QCPLayoutGrid" field-name="mRowSpacing"/>
     <rejection class="QCPLayoutGrid" field-name="mRowStretchFactors"/>
     <rejection class="QCPLayoutGrid" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayoutGrid" field-name="mSpans"/>
     <rejection class="QCPLayoutGrid" field-name="mWrap"/>
     <rejection class="QCPLayoutInset" field-name="mElements"/>
     <rejection class="QCPLayoutInset" field-name="mInsetAlignment"/>
@@ -876,6 +879,16 @@
     <value-type name="QCPDataPoint" default-constructor="QCPDataPoint()">
         <add-function signature="QCPDataPoint()">
             <inject-code class="target" position="beginning">cptr = new ::QCPDataPoint;</inject-code>
+        </add-function>
+    </value-type>
+
+    <!-- QCPGridCell: where a grid holds an element and how far it covers. Public fields. -->
+    <value-type name="QCPGridCell" default-constructor="QCPGridCell()">
+        <add-function signature="QCPGridCell()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPGridCell;</inject-code>
+        </add-function>
+        <add-function signature="QCPGridCell(int@row@, int@column@, int@rowSpan@ = 1, int@columnSpan@ = 1)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPGridCell{%1, %2, %3, %4};</inject-code>
         </add-function>
     </value-type>
 
@@ -1721,6 +1734,51 @@
         <add-function signature="element(int@row@, int@column@)const" return-type="QCPLayoutElement*">
             <inject-code class="target" position="beginning">
                 %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(%CPPSELF->element(%1, %2).get());
+            </inject-code>
+        </add-function>
+        <modify-function signature="span(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)const" remove="all"/>
+        <add-function signature="span(QCPLayoutElement*@element@)const" return-type="QCPGridCell">
+            <inject-code class="target" position="beginning">
+                const QCPGridCell span = %CPPSELF->span(QCPHandle&lt;QCPLayoutElement&gt;(%1));
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGridCell](span);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rowHeight(int)const" remove="all"/>
+        <add-function signature="rowHeight(int@row@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = optionalPixelLengthToPython(%CPPSELF->rowHeight(%1));
+            </inject-code>
+        </add-function>
+        <modify-function signature="columnWidth(int)const" remove="all"/>
+        <add-function signature="columnWidth(int@column@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = optionalPixelLengthToPython(%CPPSELF->columnWidth(%1));
+            </inject-code>
+        </add-function>
+        <modify-function signature="setRowHeight(int,std::optional&lt;QCP::PixelLength&gt;)" remove="all"/>
+        <add-function signature="setRowHeight(int@row@, PyObject*@height@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QCP::PixelLength&gt; height;
+                if (!pixelLengthFromPython(%2, height))
+                    return;
+                %CPPSELF->setRowHeight(%1, height);
+            </inject-code>
+        </add-function>
+        <modify-function signature="setColumnWidth(int,std::optional&lt;QCP::PixelLength&gt;)" remove="all"/>
+        <add-function signature="setColumnWidth(int@column@, PyObject*@width@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QCP::PixelLength&gt; width;
+                if (!pixelLengthFromPython(%2, width))
+                    return;
+                %CPPSELF->setColumnWidth(%1, width);
+            </inject-code>
+        </add-function>
+        <add-function signature="addElement(QCPGridCell@cell@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutElement* placed = isPythonMade(%2, %PYARG_2)
+                    ? %CPPSELF->addElement(%1, adoptPythonElement(%2, %PYARG_2)).get()
+                    : %CPPSELF->addElement(%1, QCPHandle&lt;QCPLayoutElement&gt;(%2)).get();
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
             </inject-code>
         </add-function>
         <add-function signature="addElement(int@row@, int@column@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">

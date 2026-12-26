@@ -142,10 +142,20 @@ Create a <a href="api/classQCPAxisRect.html">QCPAxisRect</a> and add it to a cel
 
 ![One wide axis rect on top, two smaller ones below](images/layout-axis-rects.png)
 
-- A grid cell holds one element. Cells do not span. To get one wide rect over two narrow ones, nest a grid in a cell, as here.
+- A grid cell holds one element, or one element covers several cells with a `QCPGridCell`: `plot->add<QCPAxisRect>(QCPGridCell { .row = 0, .column = 0, .columnSpan = 2 })` spans two columns, and `rowSpan` does the same for rows. `span(element)` returns the cell where the element sits; `element(row, column)` and `hasElement(row, column)` answer for every cell it covers, `elementAt(index)` and walks only at its top left cell. Two spans may not share a cell: that is misuse. `insertRow()` and `insertColumn()` make a span one longer when inserted inside it and move it when inserted before it; `simplify()` removes only rows and columns that nothing covers.
+- Fixed cell sizes win over the elements' minimum sizes and count in the layout's own minimum and maximum: `setRowHeight(row, 80_px)`, `setColumnWidth(column, 120_px)`, read back with `rowHeight(row)` and `columnWidth(column)`. `std::nullopt` gives the row or column back to its elements and stretch factor. The spacing between the cells one element spans belongs to it.
 - A new axis rect comes with four axes, the top and right ones hidden. `customPlot->add<QCPAxisRect>(row, column, false)` creates one with no axes; add them with `rect->addAxis(QCPAxis::atBottom)`.
 - An axis belongs to its rect: `rect->xAxis()`, `rect->yAxis()`, and `rect->axis(QCPAxis::atTop)` for the other two. The plot's default rect is `customPlot->axisRect()`, cell (0, 0).
 - `rect->add<QCPGraph>(x, y)` draws in that rect, through its own bottom and left axes; `rect->add<QCPGraph>(key, value, x, y)` names two of its axes.
+
+A cell can span rows and columns, and a row or column can be given a fixed size:
+
+```{literalinclude} snippets/layout.cpp
+:start-after: // [layout_grid_spans]
+:end-before: // [/layout_grid_spans]
+:language: cpp
+:dedent:
+```
 
 Stretch factors share space between rows and columns:
 
@@ -160,7 +170,7 @@ Spacing is the gap between cells, in pixels:
 Other grid tools:
 
 - `insertRow()` and `insertColumn()` add an empty row or column.
-- `addElement(element)` without a cell fills the next free cell, following `setFillOrder()` and `setWrap()`.
+- `addElement(element)` without a cell fills the next cell nothing covers, following `setFillOrder()` and `setWrap()`. `setWrap()` and `setFillOrder(order, true)` place the existing elements again in their order, each with its span, at the first place it fits.
 - `addElement(row, column, std::unique_ptr<QCPLayoutElement>)` takes an element over: the layout
   owns it from then on, and hands it back as a handle. An occupied cell, an element of another plot
   and an empty pointer are each one misuse report, and a refused element is deleted. A layout that
@@ -178,7 +188,7 @@ Other grid tools:
   getter handed out. The layout moves the element out of the cell it sits in, and refuses an element
   of another plot, or any plotted element when the layout has no plot of its own; a refused element
   stays where it was.
-- `simplify()` removes empty rows and columns.
+- `simplify()` removes only rows and columns that nothing covers, so the cover of every span stays intact.
 - `clear()` removes every element, each freed the same way.
 
 Deleting an axis rect deletes its axes, so a handle to one of them reports the object is gone.

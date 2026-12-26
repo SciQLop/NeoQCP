@@ -11,6 +11,15 @@ private slots:
   void layoutGridElementManagement();
   void layoutGridInsertion();
   void layoutGridLayout();
+  void aGridCellCoversItsWholeSpan();
+  void aGridSpanOverlapIsMisuse();
+  void aGridSpanFollowsInsertedRowsAndColumns();
+  void aGridSimplifyKeepsCoveredRows();
+  void aGridFreeCellSkipsCoveredCells();
+  void aGridFillOrderAndWrapReplaceSpans();
+  void aGridFixedSizesWinOverElements();
+  void aGridTakeAndRemoveFreeTheirSpan();
+  void aGridSpanOfAnotherLayoutIsMisuse();
   void alignmentGroupOnTheLeft();
   void alignmentGroupShrinksWithAColorScale();
   void aTakenElementLeavesTheLayoutAndThePlot();
