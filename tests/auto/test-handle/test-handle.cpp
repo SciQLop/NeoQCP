@@ -2457,7 +2457,7 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     const double firstKey = drawn.keyAt(0);
     QVERIFY(firstKey > 0.0);
 
-    plot->xAxis->setRange(count / 2, count - 1);
+    plot->xAxis->setRange(count * 3 / 4, count - 1); // the bins reach a view width around it
     plot->replot(QCustomPlot::rpImmediateRefresh);
 
     QVERIFY(drawn.get() != firstBins);

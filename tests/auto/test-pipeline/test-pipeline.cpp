@@ -6226,6 +6226,11 @@ public:
                     points.insert(points.end(), side->begin(), side->end());
         return points;
     }
+    bool isInView() const
+    {
+        const QCPRange shown = keyAxis()->range();
+        return std::ranges::any_of(outline(), [&](const QPointF& point) { return shown.contains(point.x()); });
+    }
 };
 
 // Two lines, the band between them and their plot, which has shown the view 0..200.
@@ -6316,7 +6321,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange_data()
     QTest::addColumn<QString>("lines");
     QTest::addColumn<QString>("event");
     QTest::addColumn<bool>("onlyMoves"); // the frames move the recordings, until the settle
-    QTest::addColumn<bool>("emptyAtFirst"); // the lines share no key in the first view
+    QTest::addColumn<bool>("emptyAtFirst"); // the lines share no key in the first view, but beside it
     const std::pair<const char*, bool> events[] = {
         { "pan", true }, { "pan without a replot() call", true }, { "pan, then an export", true },
         { "pan and back", false }, { "zoom", false }, { "resize that keeps the pixels per key", true },
@@ -6325,10 +6330,8 @@ void TestPipeline::aBandIsDrawnForThePresentRange_data()
         for (const auto& [event, onlyMoves] : events)
             for (const bool empty : { false, true })
             {
-                // A line without a row in the view is drawn again by the pan, and moved by the way back.
-                const bool movedBack = empty && lines == std::string_view("shown") && event == std::string_view("pan and back");
                 QTest::addRow("lines %s, %s, %s band", lines, event, empty ? "empty" : "filled")
-                    << QString(lines) << QString(event) << (onlyMoves || movedBack) << empty;
+                    << QString(lines) << QString(event) << onlyMoves << empty;
             }
 }
 
@@ -6357,7 +6360,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
             shown.hideBand();
         shown.frame();
         QCOMPARE(shown.first->mCore.hasRecording(), lines != "never drawn");
-        QCOMPARE(shown.band->outline().empty(), emptyAtFirst || bandIs == "never drawn");
+        QCOMPARE(shown.band->isInView(), !emptyAtFirst && bandIs != "never drawn");
         shown.hideLines(lines);
         shown.hideBand();
         shown.frame();
@@ -6399,7 +6402,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         const OutlinedBand* madeNow = shown.addBand();
         shown.frame();
         const std::vector<QPointF> want = madeNow->outline();
-        QCOMPARE(want.empty(), emptyAtFirst && event == "pan and back");
+        QCOMPARE(madeNow->isInView(), !(emptyAtFirst && event == "pan and back"));
         QVERIFY2(shown.band->outline() == want, qPrintable("band " + shown.bandIs + ": not that of the present range"));
     }
 }

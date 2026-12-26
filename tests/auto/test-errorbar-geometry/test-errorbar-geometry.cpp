@@ -395,7 +395,7 @@ void TestErrorBarGeometry::aLongBarAmongShortOnesIsHitFarFromItsPoint()
     for (int i = 0; i < 1000; ++i)
     {
         keys[i] = i;
-        values[i] = i == 5 || i == 995 ? 8 : 2;
+        values[i] = i == 5 ? 8 : i == 995 ? 6 : 2;
     }
     errors[5] = errors[995] = 700;
     auto graph = plot.axisRect()->line(keys, values);
@@ -407,10 +407,11 @@ void TestErrorBarGeometry::aLongBarAmongShortOnesIsHitFarFromItsPoint()
 
     for (const auto& [lower, row] : { std::pair { 640.0, 5 }, std::pair { 310.0, 995 } })
     {
+        const double value = values[std::size_t(row)];
         plot.xAxis->setRange(lower, lower + 10);
         plot.replot(QCustomPlot::rpImmediateRefresh);
         QVariant details;
-        const double distance = bars->selectTest(bars->coordsToPixels(lower + 5, 8), false, &details);
+        const double distance = bars->selectTest(bars->coordsToPixels(lower + 5, value), false, &details);
         QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
         QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(row, row + 1)));
     }

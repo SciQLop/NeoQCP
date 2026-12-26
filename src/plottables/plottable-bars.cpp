@@ -941,7 +941,7 @@ std::optional<double> QCPBars::hitTest(QCP::Pixels at, QVariant* details) const
     // selection tolerance does not grow it. The axis rect check is the adapter's.
     const QPointF pos(at.x, at.y);
     const Rows rows = currentRows();
-    const QCPDataRange near = rowsReaching(rows, keysAround(pos));
+    const QCPDataRange near = visibleRows(rows).intersection(rowsReaching(rows, keysAround(pos)));
     for (qsizetype i = near.begin(); i < near.end(); ++i)
     {
         const QCPBarsData bar = rows[i];

@@ -500,7 +500,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
         || mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect))
     {
         const Rows rows = currentRows();
-        const QCPDataRange near = rowsReaching(rows, keysAround(pos));
+        const QCPDataRange near = visibleRows(rows).intersection(rowsReaching(rows, keysAround(pos)));
         qsizetype closest = rows.size();
         double minDistSqr = (std::numeric_limits<double>::max)();
         const auto consider = [&](qsizetype row, double distSqr)
