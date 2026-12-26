@@ -92,6 +92,8 @@ class QCPStatisticalBoxOps;
 template <typename T, typename Self = void>
 class QCPTextElementOps;
 template <typename T, typename Self = void>
+class QCPViolinOps;
+template <typename T, typename Self = void>
 class QCPWaterfallGraphOps;
 
 #endif // QCP_HANDLE_FWD_H

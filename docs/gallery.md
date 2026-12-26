@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Violins
+:img-top: images/gallery-violins.png
+:link: gallery-violins
+:link-type: ref
+:::
+
 :::{grid-item-card} Bubbles
 :img-top: images/gallery-bubbles.png
 :link: gallery-bubbles
@@ -399,6 +405,32 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_bubbles]
 :end-before: // [/gallery_bubbles]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-violins)=
+## Violins
+
+Four groups whose spread grows with their mean.
+
+- `QCPViolin` draws a Gaussian kernel density per key from one list of samples per key ({doc}`plottables`).
+- The median and quartile marks sit inside each body.
+
+![Four violins with median and quartile marks](images/gallery-violins.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_violins
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_violins]
+:end-before: // [/gallery_violins]
 :language: cpp
 :dedent:
 ```

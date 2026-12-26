@@ -38,6 +38,7 @@
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
+#include "../plottables/plottable-violin.h"
 #include "../plottables/box-stats.h"
 #include "../datasource/soa-datasource.h"
 #include "construct.h"
@@ -984,6 +985,53 @@ qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& colum
     plot->setNames(options.names);
     plot->setBaseline(options.baseline);
     return plot;
+}
+
+/*!
+  Violins of \a keys from one list of samples per key, styled by \a options. A key without a
+  finite sample gets no violin; mismatched key and sample counts are misuse and add nothing.
+*/
+template <QCPNumberRange K, std::ranges::forward_range S>
+qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const K& keys, const S& samplesPerKey,
+                                              const QCPViolinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keyValues = qcp::toDoubles(keys);
+    QCP_CHECK_OR_RETURN(std::ranges::distance(samplesPerKey) == std::ssize(keyValues),
+                        "violin needs one list of samples per key", { });
+    QCP_CHECK_OR_RETURN(std::all_of(keyValues.begin(), keyValues.end(),
+                                    [](double key) { return std::isfinite(key); }),
+                        "keys must be finite", { });
+    QCP_CHECK_OR_RETURN(std::isfinite(options.width) && options.width >= 0.0,
+                        "a violin width must be finite and not negative", { });
+    QCP_CHECK_OR_RETURN(!options.bandwidth
+                            || (std::isfinite(*options.bandwidth) && *options.bandwidth > 0.0),
+                        "a bandwidth must be finite and positive", { });
+    const qcp::HandleFor<QCPViolin> plot = add<QCPViolin>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setWidth(options.width);
+    plot->setMedian(options.median);
+    plot->setQuartiles(options.quartiles);
+    plot->setBandwidth(options.bandwidth);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    plot->setData(keyValues, samplesPerKey);
+    return plot;
+}
+
+/*!
+  One violin per category \a name from its samples, at the name's index on the category axis.
+  Unknown names are added to the axis at the end.
+*/
+template <std::ranges::forward_range S>
+qcp::HandleFor<QCPViolin> QCPAxisRect::violin(const QStringList& names, const S& samplesPerKey,
+                                              const QCPViolinOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
+    return violin(qcp::detail::categoryKeys(keyAxis.get(), names), samplesPerKey, options);
 }
 
 /*!

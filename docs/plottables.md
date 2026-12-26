@@ -395,6 +395,28 @@ from the rect's colour scale.
 
 Reference: <a href="api/classQCPBubbles.html">QCPBubbles</a>.
 
+## Violins: QCPViolin
+
+`QCPViolin` draws one Gaussian kernel density per key as a mirrored filled body.
+Each row holds the samples' five-number summary, not the samples themselves.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_violins]
+:end-before: // [/plottables_violins]
+:language: cpp
+:dedent:
+```
+
+![Three violins of different spreads](images/plottables-violins.png)
+
+- `rect->violin(keys, samplesPerKey, { .width = 0.8, .bandwidth = {}, .median = true, .quartiles = true })` takes one list of samples per key; a key with no finite sample gets no violin.
+- The density is sampled at 128 points between the smallest and largest finite sample of each key.
+- The bandwidth follows Scott's rule unless `setBandwidth()` fixes it.
+- `setMedian(false)` and `setQuartiles(false)` hide the marks inside the bodies.
+- A key may be a category name, added to the category axis when unknown; clicks and rectangle selections pick the key row.
+
+Reference: <a href="api/classQCPViolin.html">QCPViolin</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.

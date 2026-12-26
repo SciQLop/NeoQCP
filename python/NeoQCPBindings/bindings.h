@@ -15,6 +15,7 @@
 #define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
 #define QCPEventsFeed QCPEventsFeedTemplate
 #define QCPBubblesFeed QCPBubblesFeedTemplate
+#define QCPViolinFeed QCPViolinFeedTemplate
 #endif
 #include <qcustomplot.h>
 

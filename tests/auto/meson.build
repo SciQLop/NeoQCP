@@ -104,6 +104,7 @@ test_srcs = [
     'test-stacked-areas/test-stacked-areas.cpp',
     'test-events/test-events.cpp',
     'test-bubbles/test-bubbles.cpp',
+    'test-violin/test-violin.cpp',
 ]
 
 test_headers = [
@@ -202,6 +203,7 @@ test_headers = [
     'test-stacked-areas/test-stacked-areas.h',
     'test-events/test-events.h',
     'test-bubbles/test-bubbles.h',
+    'test-violin/test-violin.h',
 ]
 test_moc_files = qtmod.compile_moc(headers : test_headers)
 

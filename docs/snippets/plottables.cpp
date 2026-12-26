@@ -318,3 +318,23 @@ DOC_SNIPPET(plottables_bubbles, 600, 360)
     customPlot->legend->setVisible(true);
     // [/plottables_bubbles]
 }
+
+DOC_SNIPPET(plottables_violins, 600, 360)
+{
+    // [plottables_violins]
+    std::mt19937 rng(19);
+    std::normal_distribution<double> a(2.0, 0.5), b(3.2, 0.9), c(4.0, 0.3);
+    std::vector<double> keys { 0, 1, 2 };
+    std::vector<std::vector<double>> samples(3);
+    for (int i = 0; i < 300; ++i)
+    {
+        samples[0].push_back(a(rng));
+        samples[1].push_back(b(rng));
+        samples[2].push_back(c(rng));
+    }
+    auto ax = customPlot->axisRect();
+    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true });
+    ax->xAxis().setLabel("week");
+    ax->yAxis().setLabel("value");
+    // [/plottables_violins]
+}

@@ -26,6 +26,10 @@ Colour-map cells and drag axes are typed. QCPColorMapData takes QCP::GridSize, Q
 and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes are one or two axis lists.
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
+Violins. QCPViolin draws one Gaussian kernel density per key as a mirrored body, with Scott's rule
+or a fixed bandwidth, 128 density points, and optional median and quartile marks; rows hold the
+five-number summary, and rect->violin() takes one list of samples per key.
+
 Bubbles. QCPBubbles draws pixel discs whose area follows their size between a size range's ends,
 coloured by value through the rect's colour scale; rect->bubbles() and polar area bubbles() make
 one in a call, and QCPLegend::addSizes() adds size rows that follow the mapping.

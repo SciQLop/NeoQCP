@@ -79,6 +79,8 @@ class QCPEvents;
 struct QCPEventsOptions;
 class QCPBubbles;
 struct QCPBubbleOptions;
+class QCPViolin;
+struct QCPViolinOptions;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -260,6 +262,22 @@ struct QCPHistOptions
     int bins = 10;
     std::optional<QBrush> brush = std::nullopt;
     std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::violin() styles the violins it makes: their width in key units, the fixed
+  bandwidth (unset follows Scott's rule), whether the median and quartile marks show, and the name
+  and axes.
+*/
+struct QCPViolinOptions
+{
+    double width = 0.8;
+    std::optional<double> bandwidth = std::nullopt;
+    bool median = true;
+    bool quartiles = true;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -517,6 +535,15 @@ public:
                                          const QCPEventsOptions& options = { });
     template <QCPNumbersOnly T>
     QCPEventsOps<QCPEvents, void> events(const T& times, const QCPEventsOptions& options = { });
+    // Violins: one Gaussian density per key from its samples, styled by \a options. Defined in
+    // axisrect-shortcuts.h.
+    template <QCPNumberRange K, std::ranges::forward_range S>
+    QCPViolinOps<QCPViolin, void> violin(const K& keys, const S& samplesPerKey,
+                                         const QCPViolinOptions& options = { });
+    //! The category form of violin(): one violin per name, at its index on the category axis.
+    template <std::ranges::forward_range S>
+    QCPViolinOps<QCPViolin, void> violin(const QStringList& names, const S& samplesPerKey,
+                                         const QCPViolinOptions& options = { });
     // The curve through \a t, \a keys and \a values, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>

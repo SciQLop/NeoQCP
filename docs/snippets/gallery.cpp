@@ -606,3 +606,20 @@ DOC_SNIPPET(gallery_bubbles, 640, 440)
     customPlot->legend->setVisible(true);
     // [/gallery_bubbles]
 }
+
+DOC_SNIPPET(gallery_violins, 640, 420)
+{
+    // [gallery_violins]
+    std::mt19937 rng(41);
+    std::normal_distribution<double> noise(0.0, 1.0);
+    std::vector<double> keys { 0, 1, 2, 3 };
+    std::vector<std::vector<double>> samples(4);
+    for (int k = 0; k < 4; ++k)
+        for (int i = 0; i < 250; ++i)
+            samples[std::size_t(k)].push_back((k + 1) * 1.5 + noise(rng) * (0.3 + 0.2 * k));
+    auto ax = customPlot->axisRect();
+    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true });
+    ax->xAxis().setLabel("group");
+    ax->yAxis().setLabel("response");
+    // [/gallery_violins]
+}

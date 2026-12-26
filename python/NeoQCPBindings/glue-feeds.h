@@ -17,6 +17,7 @@
 #undef QCPStackedAreasFeed
 #undef QCPEventsFeed
 #undef QCPBubblesFeed
+#undef QCPViolinFeed
 class QCPBarsFeed : public QCPDataFeed {};
 class QCPCurveFeed : public QCPDataFeed {};
 class QCPFinancialFeed : public QCPDataFeed {};
@@ -27,6 +28,7 @@ class QCPHistogramFeed : public QCPDataFeed {};
 class QCPStackedAreasFeed : public QCPDataFeed {};
 class QCPEventsFeed : public QCPDataFeed {};
 class QCPBubblesFeed : public QCPDataFeed {};
+class QCPViolinFeed : public QCPDataFeed {};
 class QCPGraphPlottable1DFeed : public QCPDataFeed {};
 #else
 using QCPGraphPlottable1DFeed = QCPRowsFeed<QCPPlottable1D<QCPGraphData>>;
