@@ -7072,6 +7072,29 @@ void TestGraph::aPanMovesTheLinesItHas()
     QVERIFY2(draws(frame, cameIntoView, isBlue), "the markers end before the edge");
 }
 
+// About ten seconds in epoch seconds, with ends computed on their own: each is rounded in its own way.
+void TestGraph::aPanOfAFewSecondsIsNoZoom()
+{
+    const double start = 1.7e9;
+    std::vector<double> keys(2000), values(2000, 1.0);
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        keys[i] = start + 0.02 * double(i);
+    auto* graph = mPlot->addGraph().get();
+    graph->setData(keys, values);
+    mPlot->xAxis->setRange(start + 10, start + 20.1);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const int recordings = graph->mCore.recordingCount();
+
+    for (int step = 1; step <= 50; ++step)
+    {
+        mPlot->xAxis->setRange(start + (10 + 0.0373 * step), start + (20.1 + 0.0373 * step));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+
+    QCOMPARE(graph->mCore.recordingCount(), recordings);
+}
+
 // Each frame of a zoom is made for itself. The first pan after it makes the lines beside the view.
 void TestGraph::aZoomPreparesOnlyTheView()
 {

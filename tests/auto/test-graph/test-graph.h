@@ -325,6 +325,7 @@ private slots:
     void panningABigGraphDoesNotRecord();
     void aPanMovesTheLinesItHas_data();
     void aPanMovesTheLinesItHas();
+    void aPanOfAFewSecondsIsNoZoom();
     void aZoomPreparesOnlyTheView();
     void aZoomKeepsTheErrorBarsBesideTheView();
     void panPastTheWindowRecordsFreshLines();

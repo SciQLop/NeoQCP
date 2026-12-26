@@ -6239,16 +6239,17 @@ public:
         return points;
     }
     // The lines are level: the keys where each side starts and ends in the view say what is seen.
-    std::vector<QCPRange> seen() const
+    std::vector<std::pair<int, int>> seen() const
     {
         const QCPRange shown = keyAxis()->range();
-        std::vector<QCPRange> sides;
+        std::vector<std::pair<int, int>> sides; // pixels
+        const auto pixelInView = [&](double key)
+        { return qRound(keyAxis()->coordToPixel(std::clamp(key, shown.lower, shown.upper))); };
         for (const auto& command : mCore.recordedList().commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 for (const auto& side : { fill->upper, fill->lower })
                     if (!side->empty())
-                        sides.emplace_back(std::clamp(side->front().x(), shown.lower, shown.upper),
-                                           std::clamp(side->back().x(), shown.lower, shown.upper));
+                        sides.emplace_back(pixelInView(side->front().x()), pixelInView(side->back().x()));
         return sides;
     }
     bool isInView() const
@@ -6376,7 +6377,6 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.plot->xAxis->setRange(0, 200);
         QVERIFY(shown.plot->addLayer("lines") && shown.plot->addLayer("band"));
         shown.plot->layer("lines")->setVisible(lines != "never drawn");
-        shown.frame(); // the margins settle: a rect that changes size is a zoom
         // Rows in a quarter of the view: too few for the band to bin them, so a pan keeps its recording.
         shown.first = shown.addLine(150, 0);
         shown.second = shown.addLine(emptyAtFirst ? 250 : 150, 1);
