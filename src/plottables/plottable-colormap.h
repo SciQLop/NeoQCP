@@ -66,6 +66,7 @@ class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
     /// \endcond
     friend class QCPDataLocator;
     friend class TestColorMap;
+    friend class TestContourLabels;
     friend class TestPipeline;
 
 public:
@@ -169,7 +170,15 @@ public:
     void setContourPen(const QPen& pen);
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
 
-    //! Writes each contour's level on it, along the line, in the contour pen's colour.
+    //! Per-level pens and label texts; a level not listed uses contourPen() and the formatted level.
+    void setContourStyles(const QVector<QCPContourStyle>& styles);
+    [[nodiscard]] QVector<QCPContourStyle> contourStyles() const { return mContours.styles(); }
+
+    //! How labels write levels: printf-style format letter and precision.
+    void setContourLabelFormat(const QCPContourLabelFormat& format);
+    [[nodiscard]] QCPContourLabelFormat contourLabelFormat() const { return mContours.labelFormat(); }
+
+    //! Writes each contour's label on it, along the line, in the contour pen's colour.
     void setContourLabelEnabled(bool enabled);
     [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
 
@@ -205,6 +214,8 @@ signals:
     void interpolateChanged(bool interpolate);
     void contourLevelsChanged(const QVector<double>& contourLevels);
     void contourPenChanged(const QPen& contourPen);
+    void contourStylesChanged();
+    void contourLabelFormatChanged();
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
@@ -327,6 +338,14 @@ public:
     Ret setContourPen(const QPen& pen)
     {
         return this->apply([&](T& p) { p.setContourPen(pen); });
+    }
+    Ret setContourStyles(const QVector<QCPContourStyle>& styles)
+    {
+        return this->apply([&](T& p) { p.setContourStyles(styles); });
+    }
+    Ret setContourLabelFormat(const QCPContourLabelFormat& format)
+    {
+        return this->apply([&](T& p) { p.setContourLabelFormat(format); });
     }
     Ret setContourLabelEnabled(bool enabled)
     {

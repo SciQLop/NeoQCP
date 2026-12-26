@@ -647,6 +647,36 @@ void QCPColorMap::setContourPen(const QPen& pen)
     qcpEmit(this, mParentPlot, &QCPColorMap::contourPenChanged, contourPen());
 }
 
+void QCPColorMap::setContourStyles(const QVector<QCPContourStyle>& styles)
+{
+    for (const QCPContourStyle& style : styles)
+        QCP_CHECK_OR_RETURN(std::isfinite(style.level),
+                            "contour styles need finite levels");
+    if (styles == contourStyles())
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mContours.setStyles(styles);
+    contoursChanged();
+    qcpEmit(this, mParentPlot, &QCPColorMap::contourStylesChanged);
+}
+
+void QCPColorMap::setContourLabelFormat(const QCPContourLabelFormat& format)
+{
+    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
+                        "contour label precision must be between 0 and 99");
+    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
+                            || format.format == 'g' || format.format == 'G',
+                        "contour label format must be one of e, E, f, g, G");
+    if (format == contourLabelFormat())
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mContours.setLabelFormat(format);
+    contoursChanged();
+    qcpEmit(this, mParentPlot, &QCPColorMap::contourLabelFormatChanged);
+}
+
 void QCPColorMap::setContourLabelEnabled(bool enabled)
 {
     const QCPEmissionScope scope;

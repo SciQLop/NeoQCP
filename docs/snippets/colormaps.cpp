@@ -137,6 +137,8 @@ DOC_SNIPPET(colormaps_contours, 600, 360)
     map->setDataRange(QCPRange(-1, 1));
     map->setContourLevels({ -0.4, -0.2, 0.2, 0.4, 0.6, 0.8 });
     map->setContourPen(QPen(Qt::black, 1));
+    map->setContourStyles({ { .level = 0.2, .pen = QPen(Qt::red, 2), .label = "zero" } });
+    map->setContourLabelFormat({ .format = 'f', .precision = 1 });
     map->setContourLabelEnabled(true);   // writes each level on its line
     // [/colormaps_contours]
 }

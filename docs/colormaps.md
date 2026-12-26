@@ -163,8 +163,10 @@ same bar, so the first map changes with it. Give the second map a colour scale o
 ![Contour lines with their levels written on them](images/colormaps-contours.png)
 
 - `setContourLevels()` takes explicit levels. `setAutoContourLevels(n)` spreads `n` levels over the data range instead.
-- `setContourPen()` sets the colour. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
-- `setContourLabelEnabled(true)` writes each level on its line, in the pen colour, with a thin halo so the text stays readable over the line.
+- `setContourPen()` sets the colour of the levels without a style. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
+- `setContourStyles({ { .level = 0.2, .pen = thick, .label = "zero" } })` gives a level its own pen and label text; other levels keep the contour pen and the formatted level.
+- `setContourLabelFormat({ .format = 'f', .precision = 1 })` sets how levels are written.
+- `setContourLabelEnabled(true)` places one label per contour piece on its longest straight part, turned along it and never upside down, with the line cut under the label. Labels are text commands: real selectable text in PDF and SVG.
 - Labels of one level are at least 120 pixels apart, and any two labels at least 30 pixels apart.
 - Lines and labels follow log and reversed axes, like the image.
 

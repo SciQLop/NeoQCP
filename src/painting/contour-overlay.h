@@ -3,20 +3,41 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
+#include <QSize>
+#include <QString>
 #include <QVector>
 #include <axis/axis.h>
 #include <cstdint>
+#include <optional>
 #include <painting/contour-extractor.h>
 
 class QCPColorMapData;
 class QCPDrawContext;
 class QPainter;
 
+//! How one contour level is drawn and labelled: its own pen and text when set, else the contour
+//! pen and the formatted level.
+struct QCPContourStyle
+{
+    double level = 0;
+    std::optional<QPen> pen = std::nullopt;
+    QString label = { };
+    bool operator==(const QCPContourStyle&) const = default;
+};
+
+//! How contour levels are written: printf-style format letter and precision.
+struct QCPContourLabelFormat
+{
+    char format = 'g';
+    int precision = 4;
+    bool operator==(const QCPContourLabelFormat&) const = default;
+};
+
 //! Contour lines and their labels over a colourised grid.
 //!
 //! The lines are recorded as data-space polylines, so a pan, an axis scale change or a reversal
-//! need no rebuild. The labels go in one transparent image over the visible part of the grid,
-//! recorded last so it draws above the image and its lines.
+//! need no rebuild. Labels are text commands recorded once over the lines, with the line cut
+//! under each label's box.
 class QCPContourOverlay
 {
 public:
@@ -45,6 +66,14 @@ public:
     void setPen(const QPen& pen);
 
     [[nodiscard]] QPen pen() const { return mPen; }
+
+    void setStyles(const QVector<QCPContourStyle>& styles);
+
+    [[nodiscard]] QVector<QCPContourStyle> styles() const { return mStyles; }
+
+    void setLabelFormat(const QCPContourLabelFormat& format);
+
+    [[nodiscard]] QCPContourLabelFormat labelFormat() const { return mLabelFormat; }
 
     void setLabelsEnabled(bool enabled) { mLabelsEnabled = enabled; }
 
@@ -79,24 +108,39 @@ private:
         QVector<QCPContourExtractor::ContourLine> lines;
     };
 
+    struct PlacedLabel
+    {
+        double level = 0;
+        QPointF position;
+        QString text;
+        QSize glyphSize;
+        double angle = 0;
+        QPen pen;
+    };
+
     [[nodiscard]] QVector<double> resolveLevels(const QCPColorMapData* grid,
                                                 const QCPScale& dataScale) const;
     [[nodiscard]] const Lines& linesFor(const QCPColorMapData* grid, const Key& key, bool exporting);
+    [[nodiscard]] QPen penForLevel(double level) const;
+    [[nodiscard]] QString labelForLevel(double level) const;
+    [[nodiscard]] QVector<PlacedLabel> placeLabels(const QCPColorMapData* grid, const Lines& lines,
+                                                   const QCPAxis* keyAxis,
+                                                   const QCPAxis* valueAxis);
     void recordLines(QCPDrawContext& context, const QCPColorMapData* grid, const Lines& lines,
-                     const QCPScale& keyScale, const QCPScale& valueScale) const;
-    void recordLabels(QCPDrawContext& context, const QCPColorMapData* grid, const QCPAxis* keyAxis,
-                      const QCPAxis* valueAxis);
+                     const QCPScale& keyScale, const QCPScale& valueScale,
+                     const QVector<PlacedLabel>& labels) const;
+    void recordLabels(QCPDrawContext& context, const QVector<PlacedLabel>& labels) const;
     void clear();
 
     void invalidate() { ++mGeneration; }
 
     [[nodiscard]] bool labelFits(const QPointF& at, double level) const;
-    void paintLabels(QPainter* painter, const QRectF& imageRect, const QRectF& visible,
-                     bool keyIsVertical);
 
     QVector<double> mLevels;
     int mAutoCount = 0;
     QPen mPen { Qt::white, 1.0 };
+    QVector<QCPContourStyle> mStyles;
+    QCPContourLabelFormat mLabelFormat;
     bool mLabelsEnabled = false;
 
     uint64_t mGeneration = 1;
