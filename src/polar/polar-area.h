@@ -124,6 +124,8 @@ public:
         if (!plot)
             return plot;
         plot->setDiameters(options.diameters.first, options.diameters.second);
+        if (options.gradient)
+            plot->setGradient(*options.gradient);
         if (!options.name.isEmpty())
             plot->setName(options.name);
         if (options.values)
@@ -367,6 +369,7 @@ protected:
 protected:
     //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.
     QList<QCPLayerable*> ownedLayerables() const;
+    void putOnItsLayer(QCPLayerable* part);
 
     // non-property members:
     QCPPolarAxisAngular* mAngularAxis = nullptr;

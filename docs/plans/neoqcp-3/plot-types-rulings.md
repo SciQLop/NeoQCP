@@ -37,6 +37,14 @@ What follows was decided while the code was written and reviewed.
 19. **The value range of a row of stacked areas is that of its whole stack**, as it is drawn.
 20. **Only an area that places a colour scale owns one**: axis rects and polar areas name the layer it goes on. A map on an area class of
     your own has no bar, as before.
+21. **Streamlines are evenly spaced** (Jobard and Lefer 1997): a line starts one spacing beside another and ends half a spacing
+    from any. The first version ended a line at the first grid square another line had touched, which left short stubs where
+    lines run diagonally. A closed orbit joins up. The density goes up to 40: 1200 lines side by side.
+22. **The axes of a polar area are on the "axes" layer and its grid on "grid"**, as those of an axis rect. They were on the
+    layer current when the area was made, so bars and colour maps covered the radial axis and its labels. Five polar
+    reference pictures and three guide pictures change: the axis now crosses above the curves.
+23. **A contour label takes the first free place** among the straight parts of its line, not only the straightest one.
+24. **Bubbles and arrows take a `gradient`** in their options, like hexbins and colour maps.
 
 ## Reviews
 

@@ -86,6 +86,16 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
                                           : nullptr;
             return layer ? layer : layerRaw();
         });
+    if (parentPlot)
+        for (QCPLayerable* part : ownedLayerables())
+            putOnItsLayer(part);
+}
+
+//! The grid goes below the data and the axes above it, as on an axis rect.
+void QCPPolarArea::putOnItsLayer(QCPLayerable* part)
+{
+    part->setLayer(standardLayer(part->parentPlot(), part == mGrid ? QLatin1String("grid")
+                                                                   : QLatin1String("axes")));
 }
 
 QCPPolarArea::~QCPPolarArea()
@@ -236,6 +246,8 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
     {
         const auto newAxis = new QCPPolarAxisRadial(this);
         mRadialAxes.append(newAxis);
+        if (mParentPlot)
+            putOnItsLayer(newAxis);
         return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(newAxis);
     }
     // Another area's radial axis stays that area's: this one cannot take it, and silence would hide
@@ -481,8 +493,7 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
         if (!part->parentPlot())
             part->initializeParentPlot(parentPlot);
         if (!part->layer())
-            if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
-                part->setLayer(current);
+            putOnItsLayer(part);
     }
     colorScaleHost()->joinPlot(parentPlot);
 }

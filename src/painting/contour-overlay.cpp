@@ -181,8 +181,14 @@ std::vector<Strand> visibleStrands(const Segments& segments, const QRectF& image
 std::optional<LabelSpot> spotAt(const Strand& strand, std::size_t first, const QSizeF& size)
 {
     std::size_t last = first + 1;
+    double along = 0;
     while (last < strand.size() && pixelsBetween(strand[first], strand[last]) < size.width())
+    {
+        along += pixelsBetween(strand[last - 1], strand[last]);
+        if (along > 3 * size.width()) // it curls up here: no use following it to its end
+            return std::nullopt;
         ++last;
+    }
     if (last >= strand.size())
         return std::nullopt;
     const QPointF chord = strand[last] - strand[first];

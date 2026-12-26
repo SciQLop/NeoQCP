@@ -124,6 +124,7 @@ private slots:
     void QCPGpu_Text1k();
     void QCPGpu_MixedLayer();
     void QCPGpu_ColorMapPan();
+    void QCPGpu_ContourLabelsPan();
     void QCPGpu_ArrayColorMapPan();
     void QCPGpu_ArrayColorMapZoom();
     void QCPGpu_Histogram2DPan();
@@ -2408,6 +2409,37 @@ void Benchmark::QCPGpu_ColorMapPan()
         if (left + 2 > 10)
             left = 0; // wrap: one measurement runs far more steps than the data is wide
         plot->xAxis->setRange(left, left + 2);
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+// Ripples and noise: long contours, thousands of small ones, and every label is placed again per step.
+void Benchmark::QCPGpu_ContourLabelsPan()
+{
+    QWidget host;
+    QCustomPlot* plot = nullptr;
+    if (!makeGpuPlot(host, plot))
+        QSKIP("no QRhi on this platform (qoffscreen)");
+    const int n = 500;
+    auto* map = plot->add<QCPColorMap>().get();
+    map->data()->setSize(QCP::GridSize { n, n });
+    map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
+    for (int x = 0; x < n; ++x)
+        for (int y = 0; y < n; ++y)
+            map->data()->setCell(QCP::CellIndex { x, y },
+                                 std::sin(x * 0.03) * std::cos(y * 0.03)
+                                     + 0.0002 * double((x * 31 + y * 17) % 1000));
+    map->setContourLevels({ -0.6, -0.3, 0, 0.3, 0.6, 0.9 });
+    map->setContourLabelEnabled(true);
+    map->rescaleDataRange();
+    plot->xAxis->setRange(0, 8);
+    plot->yAxis->setRange(0, 10);
+    settleGpuPlot(plot);
+    double left = 0;
+    QBENCHMARK
+    {
+        left = left < 1.9 ? left + 0.08 : 0;
+        plot->xAxis->setRange(left, left + 8);
         plot->replot(QCustomPlot::rpImmediateRefresh);
     }
 }

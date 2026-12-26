@@ -39,7 +39,7 @@ Q_DECLARE_TYPEINFO(QCPBubblesData, Q_PRIMITIVE_TYPE);
 
 /*!
   How the axis rect and the polar area make bubbles: the colour values (none draws the cycle colour),
-  the smallest and largest diameters, the name, and the axes of an axis rect.
+  the smallest and largest diameters, the gradient of the values, the name, and the axes of an axis rect.
 */
 struct QCP_LIB_DECL QCPBubbleOptions
 {
@@ -47,6 +47,7 @@ struct QCP_LIB_DECL QCPBubbleOptions
     std::pair<QCP::PixelLength, QCP::PixelLength> diameters {
         QCP::PixelLength { 4.0 }, QCP::PixelLength { 40.0 }
     };
+    std::optional<QCPColorGradient> gradient = std::nullopt;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };

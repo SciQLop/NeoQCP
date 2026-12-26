@@ -323,6 +323,7 @@ DOC_SNIPPET(plottables_stacked_areas, 600, 360)
     ax->xAxis().setLabel("month");
     ax->yAxis().setLabel("share (%)");
     customPlot->legend->setVisible(true);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignLeft);
     // [/plottables_stacked_areas]
 }
 
@@ -358,7 +359,8 @@ DOC_SNIPPET(plottables_bubbles, 600, 360)
     }
     auto ax = customPlot->axisRect();
     auto bubbles = ax->bubbles(x, y, sizes,
-                               { .values = values, .diameters = { 4_px, 40_px } });
+                               { .values = values, .diameters = { 4_px, 40_px },
+                                 .gradient = QCPColorGradient::gpViridis, .name = "samples" });
     customPlot->legend->addSizes(bubbles, { 10, 50, 100 });
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("y");
@@ -476,7 +478,8 @@ DOC_SNIPPET(plottables_quiver, 600, 360)
     auto ax = customPlot->axisRect();
     ax->quiver(x, y, u, v, { .unitsPerPixel = 0.25,
                              .pivot = QCPVectorField::Pivot::Middle,
-                             .colorByLength = true });
+                             .colorByLength = true,
+                             .gradient = QCPColorGradient::gpViridis });
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("y");
     // [/plottables_quiver]
@@ -502,6 +505,5 @@ DOC_SNIPPET(plottables_streamlines, 600, 360)
     ax->streamlines(x, y, u, v, { .density = 1.5 });
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("y");
-    customPlot->legend->setVisible(true);
     // [/plottables_streamlines]
 }

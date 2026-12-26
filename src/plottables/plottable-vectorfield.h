@@ -177,13 +177,14 @@ private:
 
 /*!
   How the axis rect makes a vector field: the scale, the pivot point of each arrow, whether the
-  arrows take their colour from their length through the rect's colour scale, the name and axes.
+  arrows take their colour from their length through the rect's colour scale, their gradient, the name and axes.
 */
 struct QCP_LIB_DECL QCPVectorFieldOptions
 {
     std::optional<double> unitsPerPixel = std::nullopt;
     QCPVectorField::Pivot pivot = QCPVectorField::Pivot::Tail;
     bool colorByLength = false;
+    std::optional<QCPColorGradient> gradient = std::nullopt;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };

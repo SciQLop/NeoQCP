@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import NeoQCP
-from NeoQCP import QCPBubbleSizeLegendItem, QCPBubbles, QCPPolarArea, QCustomPlot
+from NeoQCP import QCPBubbleSizeLegendItem, QCPBubbles, QCPColorGradient, QCPPolarArea, QCustomPlot
 
 
 @pytest.fixture
@@ -92,3 +92,10 @@ def test_bubbles_on_a_polar_area(qapp):
     bubbles = area.bubbles(np.array([0.0, 1.0]), np.array([0.5, 1.0]), np.array([1.0, 4.0]))
     assert isinstance(bubbles, QCPBubbles)
     assert bubbles.dataCount() == 2
+
+
+def test_bubbles_take_a_gradient(rect):
+    bubbles = rect.bubbles([1, 2], [1, 2], [1, 4], values=[0.0, 1.0], gradient=QCPColorGradient.gpViridis)
+    assert bubbles.gradient() == QCPColorGradient(QCPColorGradient.gpViridis)
+    with pytest.raises(TypeError):
+        rect.bubbles([1, 2], [1, 2], [1, 4], values=[0.0, 1.0], gradient=3.5)

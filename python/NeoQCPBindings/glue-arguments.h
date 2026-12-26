@@ -177,6 +177,18 @@ inline bool gradientArgument(PyObject* object, QCPColorGradient& gradient)
     return true;
 }
 
+//! Leaves \a gradient alone when none is given; false with a Python error for anything else.
+inline bool optionalGradient(PyObject* object, std::optional<QCPColorGradient>& gradient)
+{
+    QCPColorGradient given;
+    if (!isGiven(object))
+        return true;
+    if (!gradientArgument(object, given))
+        return false;
+    gradient = given;
+    return true;
+}
+
 // The value a keyword pointer names, or nullopt (the item's own default) when it is null.
 template <typename T>
 std::optional<T> optionalOf(const T* value)
