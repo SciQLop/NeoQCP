@@ -33,6 +33,8 @@ Known limits lifted. Breaking: the click signals and the tracer calls, see "One 
   - axis->addTag(value, text) puts an arrow-shaped label over the tick labels, which follows its value.
   - Grid cells span rows and columns, QCPAxisRect at QCPGridCell { .row, .column, .rowSpan, .columnSpan }, and
         setRowHeight()/setColumnWidth() give a row or a column a fixed size.
+  - rescaleDataRange() of a colour map whose cells all have one value puts that value in the middle of the range, as
+        QCPColorScale::rescaleDataRange() does. It used to change nothing.
   - Intervals have addData(), removeData() and clearData(), work on a vertical key axis, and number rows without ids.
   - Click signals carry handles and a QCPDataPoint { row, component }.
   - A polar area makes its items: area->add<QCPItem...>(), text(), annotation(), arrow().

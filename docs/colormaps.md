@@ -112,6 +112,7 @@ Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change
 
 `rescaleDataRange(true)` fits the data range to the smallest and largest z of your data, so it works right after `setData()` or `setCell()`.
 `rescaleDataRange()` fits it to the values on screen, which are averages when cells are smaller than a pixel. While the picture is still of older data, it reads your data too.
+If every cell has the same value, the range keeps its width and that value comes to its middle.
 NaN and infinite values are left out.
 
 ## One call: `ax->colorMap`
