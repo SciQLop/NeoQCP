@@ -65,7 +65,7 @@ namespace qcp::detail
 {
 // The system of two axes of one area, raw: the library's own lookups ask it, so QCPAxis hands it the
 // rect raw rather than a handle.
-QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
+QCP_LIB_DECL QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
 } // namespace qcp::detail
 
 namespace qcp::transform

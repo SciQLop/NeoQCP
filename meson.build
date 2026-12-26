@@ -460,6 +460,8 @@ NeoQCP = build_target('NeoQCP',
            neoqcp_moc_files,
            include_directories: NEOQCP_INCLUDE_DIR,
            target_type: get_option('shared') ? 'shared_library' : 'static_library',
+           # Only what is exported can be used, on every platform as on Windows.
+           gnu_symbol_visibility: get_option('shared') ? 'hidden' : '',
            cpp_args: cpp_args + library_compile_args,
            dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
            install: true,
@@ -472,6 +474,16 @@ NeoQCP_dep = declare_dependency(link_with: NeoQCP,
                                 include_directories: NEOQCP_INCLUDE_DIR,
                                 dependencies: [qtdeps, profiling_hook_dep] + optional_deps,
                                 compile_args: cpp_args + consumer_compile_args)
+
+# The unit tests and the benchmarks reach into the library. A shared one hides its inside, so they take
+# its objects; the examples and the programs of the docs use the library as a user does.
+NeoQCP_inside_dep = NeoQCP_dep
+if get_option('shared')
+    NeoQCP_inside_dep = declare_dependency(objects: NeoQCP.extract_all_objects(recursive: true),
+                                           include_directories: NEOQCP_INCLUDE_DIR,
+                                           dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
+                                           compile_args: cpp_args + library_compile_args)
+endif
 
 subdir('docs/snippets')
 

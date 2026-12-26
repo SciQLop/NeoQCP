@@ -39,7 +39,7 @@ struct SeriesRow
 
 //! Whether a fill may reach \a partner: the same coordinate system, or, on a cartesian frame,
 //! across value axes.
-bool canFillTo(const QCPGraph& owner, const QCPGraph& partner);
+QCP_LIB_DECL bool canFillTo(const QCPGraph& owner, const QCPGraph& partner);
 
 //! 2.x's channel between y and y2: both cartesian, on one key axis (so one area), with another
 //! value axis of the same orientation. The partner's values then map through pixels.

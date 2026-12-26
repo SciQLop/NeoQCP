@@ -47,3 +47,10 @@ test('check-nodiscard',
      args: [meson.project_source_root() / 'tests' / 'check-nodiscard.py',
             meson.project_source_root()],
      timeout: 120)
+
+# A shared build on Windows hides a class without QCP_LIB_DECL.
+test('check-exports',
+     python3,
+     args: [meson.project_source_root() / 'tests' / 'check-exports.py',
+            meson.project_source_root()],
+     timeout: 120)

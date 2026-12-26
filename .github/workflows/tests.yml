@@ -11,7 +11,7 @@ env:
 
 jobs:
   build_and_test:
-    name: Build and test on ${{ matrix.os }}
+    name: Build and test on ${{ matrix.os }}${{ matrix.variant }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -21,7 +21,7 @@ jobs:
             arch: x86_64
             qt_host: linux
             qt_dir: gcc_64
-            shared: true  # the one shared leg: compiles the shared branch of src/global.h
+            shared: true  # with the DLL leg: they compile the shared branch of src/global.h
           - os: ubuntu-24.04-arm
             arch: aarch64
             qt_host: linux_arm64
@@ -30,6 +30,12 @@ jobs:
             arch: x86_64
             qt_host: windows
             qt_dir: msvc2022_64
+          - os: windows-latest
+            arch: x86_64
+            qt_host: windows
+            qt_dir: msvc2022_64
+            shared: true
+            variant: ' (DLL)'
           - os: macos-latest # Apple Silicon; follows GitHub's current macOS, no migration per release
             arch: arm64
             qt_host: mac
@@ -104,8 +110,8 @@ jobs:
           # The default cocoa platform uses that session.
 
       # Linux only: the adapter tests fetch Eigen, xtensor and mdspan through meson wraps.
-      # One Linux leg (x86_64, ubuntu-latest) also builds NeoQCP as a shared library, so the
-      # exported branch of src/global.h is compiled and tested in CI; every other leg stays static.
+      # One Linux leg (x86_64, ubuntu-latest) and one Windows leg build NeoQCP as a shared library: the
+      # examples and the programs of the docs then use what it exports. Every other leg stays static.
       - name: Build
         run: |
           meson setup --buildtype debugoptimized build ${{ runner.os == 'Linux' && '-Dwith_third_party_tests=true' || '' }} ${{ matrix.shared && '-Dshared=true' || '' }}
@@ -146,5 +152,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: testlogs-${{ matrix.os }}
+          name: testlogs-${{ matrix.os }}${{ matrix.shared && '-shared' || '' }}
           path: testlogs/

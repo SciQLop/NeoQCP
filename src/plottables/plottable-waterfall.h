@@ -9,7 +9,7 @@
 // never observe a parameter change, a source swap, or a freed source. The graph
 // gives it a snapshot of a source that is edited in place, so an edit never
 // reaches it either.
-class QCPWaterfallDataAdapter : public QCPDataSource {
+class QCP_LIB_DECL QCPWaterfallDataAdapter : public QCPDataSource {
 public:
     QCPWaterfallDataAdapter(std::shared_ptr<const QCPDataSource> source,
                             QVector<double> offsets, QVector<double> normFactors,

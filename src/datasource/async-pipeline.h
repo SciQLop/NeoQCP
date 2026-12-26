@@ -20,7 +20,7 @@ class QCPAxis;
 class QCPAxisRect;
 class QCPDataSource;
 
-struct ViewportParams {
+struct QCP_LIB_DECL ViewportParams {
     QCPRange keyRange;
     QCPRange valueRange;
     int plotWidthPx = 0;
@@ -83,7 +83,7 @@ template <typename Work>
 
 enum class TransformKind { ViewportIndependent, ViewportDependent };
 
-class QCPAsyncPipelineBase : public QObject
+class QCP_LIB_DECL QCPAsyncPipelineBase : public QObject
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPAsyncPipelineBase)

@@ -47,6 +47,8 @@ add_library(NeoQCP::NeoQCP ALIAS NeoQCP)
 if(NEOQCP_SHARED)
     target_compile_definitions(NeoQCP PRIVATE QCUSTOMPLOT_COMPILE_LIBRARY)
     target_compile_definitions(NeoQCP INTERFACE QCUSTOMPLOT_USE_LIBRARY)
+    # Only what is exported can be used, on every platform as on Windows.
+    set_target_properties(NeoQCP PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 endif()
 # No fused multiply-add contraction, as in meson.build: the same colours on every architecture.
 # clang-cl is CMAKE_CXX_COMPILER_ID Clang with the MSVC command line, where the flag needs /clang:

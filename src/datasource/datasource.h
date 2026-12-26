@@ -3,7 +3,7 @@
 #include "algorithms.h"
 #include <atomic>
 
-class QCPDataSource {
+class QCP_LIB_DECL QCPDataSource {
 public:
     virtual ~QCPDataSource() = default;
 
