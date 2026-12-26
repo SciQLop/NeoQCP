@@ -30,6 +30,7 @@
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-fillbetween.h"
 #include "../plottables/plottable-bars.h"
+#include "../plottables/plottable-bubbles.h"
 #include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-curve.h"
 #include "../plottables/plottable-events.h"
@@ -982,6 +983,51 @@ qcp::HandleFor<QCPStackedAreas> QCPAxisRect::stack(const K& keys, const C& colum
     plot->setData(keys, columns);
     plot->setNames(options.names);
     plot->setBaseline(options.baseline);
+    return plot;
+}
+
+/*!
+  Bubbles of \a sizes at (\a x, \a y) with the default colour and diameters:
+  bubbles(x, y, sizes, {}).
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+qcp::HandleFor<QCPBubbles> QCPAxisRect::bubbles(const X& x, const Y& y, const S& sizes)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return bubbles(x, y, sizes, QCPBubbleOptions { });
+}
+
+/*!
+  Bubbles of \a sizes at (\a x, \a y), coloured by \a options.values when given, between
+  \a options.diameters, on the axes \a options names.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+qcp::HandleFor<QCPBubbles> QCPAxisRect::bubbles(const X& x, const Y& y, const S& sizes,
+                                                const QCPBubbleOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(x);
+    const std::vector<double> values = qcp::toDoubles(y);
+    const std::vector<double> bubbleSizes = qcp::toDoubles(sizes);
+    QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == bubbleSizes.size(),
+                        "bubbles need one value and one size per key", { });
+    if (options.values)
+        QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                            "each bubble needs one colour value", { });
+    const qcp::HandleFor<QCPBubbles> plot = add<QCPBubbles>(
+        qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options));
+    if (!plot)
+        return plot;
+    plot->setDiameters(options.diameters.first, options.diameters.second);
+    if (!options.name.isEmpty())
+        plot->setName(options.name);
+    if (options.values)
+    {
+        plot->setData(keys, values, bubbleSizes, *options.values);
+        plot->rescaleDataRange();
+    }
+    else
+        plot->setData(keys, values, bubbleSizes);
     return plot;
 }
 

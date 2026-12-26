@@ -77,6 +77,8 @@ class QCPStackedAreas;
 struct QCPStackOptions;
 class QCPEvents;
 struct QCPEventsOptions;
+class QCPBubbles;
+struct QCPBubbleOptions;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 class QCPItemStraightLine;
@@ -501,6 +503,13 @@ public:
     template <QCPNumberRange K, QCPColumns C>
     QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns,
                                                     const QCPStackOptions& options);
+    // Bubbles of \a sizes at (\a x, \a y), with optional colour values and diameters. Defined in
+    // axisrect-shortcuts.h; the options struct is defined in plottable-bubbles.h.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes);
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
+                                            const QCPBubbleOptions& options);
     // Event ticks of one row of times per line: offsets and tick length are options. Defined in
     // axisrect-shortcuts.h.
     template <QCPColumns C>

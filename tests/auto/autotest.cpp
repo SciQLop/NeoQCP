@@ -91,6 +91,7 @@
 #include "test-categories/test-categories.h"
 #include "test-stacked-areas/test-stacked-areas.h"
 #include "test-events/test-events.h"
+#include "test-bubbles/test-bubbles.h"
 
 #include "reference-image.h"
 
@@ -273,6 +274,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestCategories);
     QCPTEST(TestStackedAreas);
     QCPTEST(TestEvents);
+    QCPTEST(TestBubbles);
 
     return failures == 0 ? 0 : 1;
 }

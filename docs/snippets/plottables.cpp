@@ -294,3 +294,27 @@ DOC_SNIPPET(plottables_events, 600, 360)
     ax->yAxis().setLabel("detector");
     // [/plottables_events]
 }
+
+DOC_SNIPPET(plottables_bubbles, 600, 360)
+{
+    // [plottables_bubbles]
+    using namespace QCP::Literals;
+    std::mt19937 rng(23);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> x(80), y(80), sizes(80), values(80);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = unit(rng) * 10.0;
+        y[i] = unit(rng) * 10.0;
+        sizes[i] = 1.0 + 99.0 * unit(rng) * unit(rng);
+        values[i] = unit(rng);
+    }
+    auto ax = customPlot->axisRect();
+    auto bubbles = ax->bubbles(x, y, sizes,
+                               { .values = values, .diameters = { 4_px, 40_px } });
+    customPlot->legend->addSizes(bubbles, { 10, 50, 100 });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
+    customPlot->legend->setVisible(true);
+    // [/plottables_bubbles]
+}

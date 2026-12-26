@@ -83,6 +83,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable.cpp
     src/plottables/plottable-line.cpp
     src/plottables/plottable-bars.cpp
+    src/plottables/plottable-bubbles.cpp
     src/plottables/plottable-colormap.cpp
     src/plottables/plottable-curve.cpp
     src/plottables/plottable-errorbar.cpp
@@ -202,6 +203,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable.h
     src/plottables/plottable-line.h
     src/plottables/plottable-bars.h
+    src/plottables/plottable-bubbles.h
     src/plottables/plottable-colormap.h
     src/plottables/plottable-curve.h
     src/plottables/plottable-errorbar.h

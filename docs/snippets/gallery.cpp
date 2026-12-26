@@ -583,3 +583,26 @@ DOC_SNIPPET(gallery_events, 640, 400)
     ax->yAxis().setLabel("trigger");
     // [/gallery_events]
 }
+
+DOC_SNIPPET(gallery_bubbles, 640, 440)
+{
+    // [gallery_bubbles]
+    using namespace QCP::Literals;
+    std::mt19937 rng(31);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> x(60), y(60), sizes(60), values(60);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = unit(rng) * 12.0;
+        y[i] = unit(rng) * 8.0;
+        sizes[i] = 5.0 + 200.0 * unit(rng) * unit(rng) * unit(rng);
+        values[i] = sizes[i];
+    }
+    auto ax = customPlot->axisRect();
+    auto bubbles = ax->bubbles(x, y, sizes, { .values = values, .diameters = { 5_px, 54_px } });
+    customPlot->legend->addSizes(bubbles, { 10, 50, 200 });
+    ax->xAxis().setLabel("longitude").setRange(0, 12);
+    ax->yAxis().setLabel("latitude").setRange(0, 8);
+    customPlot->legend->setVisible(true);
+    // [/gallery_bubbles]
+}

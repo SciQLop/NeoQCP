@@ -14,6 +14,7 @@
 #define QCPHistogramFeed QCPHistogramFeedTemplate
 #define QCPStackedAreasFeed QCPStackedAreasFeedTemplate
 #define QCPEventsFeed QCPEventsFeedTemplate
+#define QCPBubblesFeed QCPBubblesFeedTemplate
 #endif
 #include <qcustomplot.h>
 

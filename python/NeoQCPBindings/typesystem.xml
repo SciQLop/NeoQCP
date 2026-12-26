@@ -1224,6 +1224,7 @@
     <value-type name="QCPStatisticalBoxData" default-constructor="QCPStatisticalBoxData()"/>
     <value-type name="QCPErrorBarsData" default-constructor="QCPErrorBarsData()"/>
     <value-type name="QCPEventsData" default-constructor="QCPEventsData()"/>
+    <value-type name="QCPBubblesData" default-constructor="QCPBubblesData()"/>
 
     <!-- The bins a histogram draws (QCPHistogram.histogram()): lists of numbers, copies like the C++ ones. -->
     <value-type name="QCPHistogram1DOps" default-constructor="QCPHistogram1DOps()">
@@ -3197,6 +3198,30 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- Bubbles: x, y, sizes, optional colour values and diameters as keywords; colours go through the rect's scale. -->
+        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBubbles*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "x");
+                const auto values = doublesOf(%2, "y");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                QCPBubbleOptions options;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "values");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    options.values = *colors;
+                }
+                if (!bubbleDiametersOf(%5, options.diameters))
+                    return nullptr;
+                options.name = %6;
+                options.keyAxis = axisHandle(%7);
+                options.valueAxis = axisHandle(%8);
+                QCPBubbles* bubbles = %CPPSELF->bubbles(*keys, *values, *sizes, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBubbles_IDX]), bubbles, self);
+            </inject-code>
+        </add-function>
         <!-- Event ticks: one array per line, offsets, tick length and name as keywords. -->
         <add-function signature="events(PyObject@timesPerRow@, PyObject@offsets@ = nullptr, double@length@ = 0.8, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPEvents*">
             <inject-code class="target" position="beginning">
@@ -3723,6 +3748,97 @@
             </inject-code>
         </add-function>
     </object-type>
+    <object-type name="QCPBubbles" parent-management="yes">
+        <modify-function signature="QCPBubbles()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="setDiameters(QCP::PixelLength,QCP::PixelLength)" remove="all"/>
+        <add-function signature="setDiameters(double@minimum@, double@maximum@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setDiameters(QCP::PixelLength{%1}, QCP::PixelLength{%2});</inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, %5);
+                }
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(QList&lt;QCPBubblesData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, %5);
+                }
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(QList&lt;QCPBubblesData&gt;@rows@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPBubblesData">
+            <inject-code class="target" position="beginning">
+                const QCPBubblesData row = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPBubblesData](row);
+            </inject-code>
+        </add-function>
+        <add-function signature="rows()const" return-type="QList&lt;QCPBubblesData&gt;">
+            <inject-code class="target" position="beginning">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPBubblesData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPBubblesData&gt;](rows);
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPBubblesFeed">
+            <inject-code class="target" position="beginning">
+                const QCPBubblesFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPBubblesFeed](feed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPBubbleSizeLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPBubbleSizeLegendItem(QCPLegend*,QCPBubbles*,double)" remove="all"/>
+        <modify-function signature="bubbles()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <add-function signature="bubbles()const" return-type="QCPBubbles*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->bubbles().get(), self);</inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPEvents" parent-management="yes">
         <modify-function signature="QCPEvents()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -4158,6 +4274,28 @@
         <add-function signature="grid()const" return-type="QCPPolarGrid*">
             <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->grid().get(), self);</inject-code>
         </add-function>
+        <!-- Bubbles on the polar area: the same columns and keywords as the rect's bubbles. -->
+        <add-function signature="bubbles(PyObject@x@, PyObject@y@, PyObject@sizes@, PyObject@values@ = nullptr, PyObject@diameters@ = nullptr, QString@name@ = QString())" return-type="QCPBubbles*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "x");
+                const auto values = doublesOf(%2, "y");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                QCPBubbleOptions options;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "values");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    options.values = *colors;
+                }
+                if (!bubbleDiametersOf(%5, options.diameters))
+                    return nullptr;
+                options.name = %6;
+                QCPBubbles* bubbles = %CPPSELF->bubbles(*keys, *values, *sizes, options).get();
+                %PYARG_0 = createdPartToPython(bubbles, self);
+            </inject-code>
+        </add-function>
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">
@@ -4582,6 +4720,14 @@
         <add-function signature="removeItem(QCPLegendItem*@item@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->removeItem(QCPHandle&lt;QCPLegendItem&gt;(%1));</inject-code>
         </add-function>
+        <add-function signature="addSizes(QCPBubbles*@bubbles@, PyObject@sizes@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto numbers = doublesOf(%2, "sizes");
+                if (!numbers)
+                    return nullptr;
+                %CPPSELF->addSizes(QCPHandle&lt;QCPBubbles&gt;(%1), QVector&lt;double&gt;(numbers-&gt;begin(), numbers-&gt;end()));
+            </inject-code>
+        </add-function>
         <modify-function signature="hasItemWithPlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;)const" remove="all"/>
         <add-function signature="hasItemWithPlottable(QCPPlottable*@plottable@)const" return-type="bool">
             <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF->hasItemWithPlottable(QCPHandle&lt;QCPPlottable&gt;(%1)));</inject-code>
@@ -4820,6 +4966,53 @@
             <inject-code class="target" position="beginning">
                 if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
                     return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@sortKey@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataAfter(%1);</inject-code>
+        </add-function>
+        <add-function signature="removeData(double@from_@, double@to@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPBubblesFeed" default-constructor="QCPBubblesFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, %5);
+                }
+            </inject-code>
+        </add-function>
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, %5);
+                }
             </inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">

@@ -20,6 +20,8 @@ class QCPBarsGroupOps;
 template <typename T, typename Self = void>
 class QCPBarsOps;
 template <typename T, typename Self = void>
+class QCPBubblesOps;
+template <typename T, typename Self = void>
 class QCPColorMapOps;
 template <typename T, typename Self = void>
 class QCPColorScaleOps;

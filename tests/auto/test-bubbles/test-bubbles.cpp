@@ -1,0 +1,349 @@
+#include "test-bubbles.h"
+
+#include "../misuse-recorder.h"
+#include "polar/polar-area.h"
+#include "qcustomplot.h"
+
+#include <painting/draw-commands.h>
+
+#include <QCoreApplication>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <variant>
+#include <vector>
+
+namespace
+{
+QCPHandle<QCPBubbles> bubbleSample(QCPAxisRect* rect)
+{
+    return rect->bubbles(std::vector<double> { 0, 1, 2 }, std::vector<double> { 1, 2, 1 },
+                         std::vector<double> { 1, 4, 9 },
+                         { .values = std::vector<double> { 0, 1, 2 },
+                           .diameters = { QCP::PixelLength { 4.0 }, QCP::PixelLength { 40.0 } },
+                           .name = QStringLiteral("bubbles") });
+}
+} // namespace
+
+void TestBubbles::init()
+{
+    mPlot = new QCustomPlot;
+    mPlot->resize(400, 300);
+    mPlot->xAxis->setRange(-1, 3);
+    mPlot->yAxis->setRange(0, 3);
+}
+
+void TestBubbles::cleanup()
+{
+    delete mPlot;
+    mPlot = nullptr;
+    mBubbles = nullptr;
+}
+
+void TestBubbles::recordedDiscsGoBigToSmall()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    mPlot->replot();
+    std::vector<double> radii;
+    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+        if (const auto* circle = std::get_if<qcp::CircleCmd>(&command))
+        {
+            radii.push_back(circle->radius);
+            const auto& centre = std::get<QCP::Data>(circle->centre);
+            QVERIFY(centre.x >= 0.0 && centre.x <= 2.0);
+        }
+    QCOMPARE(radii.size(), std::size_t(3));
+    QVERIFY(std::is_sorted(radii.begin(), radii.end(), std::greater<>()));
+    QCOMPARE(radii.front(), 20.0);
+    QCOMPARE(radii.back(), 2.0);
+}
+
+void TestBubbles::recordedColoursFollowTheValues()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    bool found = false;
+    QCOMPARE(mBubbles->colorDataBounds(found), QCPRange(0, 2));
+    QVERIFY(found);
+    mPlot->replot();
+    QCPColorGradient gradient = mBubbles->gradient();
+    const QColor low = QColor::fromRgba(
+        qUnpremultiply(gradient.color(0.0, mBubbles->dataRange(), mBubbles->dataScale())));
+    const QColor high = QColor::fromRgba(
+        qUnpremultiply(gradient.color(2.0, mBubbles->dataRange(), mBubbles->dataScale())));
+    QVERIFY(low != high);
+    bool sawLow = false, sawHigh = false;
+    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+        if (const auto* circle = std::get_if<qcp::CircleCmd>(&command))
+        {
+            sawLow = sawLow || circle->brush.color() == low;
+            sawHigh = sawHigh || circle->brush.color() == high;
+        }
+    QVERIFY(sawLow);
+    QVERIFY(sawHigh);
+}
+
+void TestBubbles::areaGrowsWithSize()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    QCOMPARE(mBubbles->sizeRange(), QCPRange(1, 9));
+    QCOMPARE(mBubbles->diameterForSize(1), 4.0);
+    QCOMPARE(mBubbles->diameterForSize(9), 40.0);
+    const double areaMid = 0.5 * (4.0 * 4.0 + 40.0 * 40.0);
+    QVERIFY(std::abs(mBubbles->diameterForSize(5) * mBubbles->diameterForSize(5) - areaMid) < 1e-9);
+}
+
+void TestBubbles::sizeRangeCanBeFixed()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    mBubbles->setSizeRange(0, 100);
+    QCOMPARE(mBubbles->sizeRange(), QCPRange(0, 100));
+    QCOMPARE(mBubbles->diameterForSize(0), 4.0);
+    QCOMPARE(mBubbles->diameterForSize(100), 40.0);
+    const double areaMid = 0.5 * (4.0 * 4.0 + 40.0 * 40.0);
+    QVERIFY(std::abs(mBubbles->diameterForSize(50) * mBubbles->diameterForSize(50) - areaMid) < 1e-9);
+}
+
+void TestBubbles::clickSelectsTheSmallBubbleOnTop()
+{
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { 0.5, 0.5 }, std::vector<double> { 1.0, 1.0 },
+                             std::vector<double> { 9.0, 1.0 },
+                             { .diameters = { QCP::PixelLength { 4.0 }, QCP::PixelLength { 40.0 } } })
+                   .get();
+    QVERIFY(mBubbles);
+    mPlot->setInteractions(QCP::iSelectPlottables);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const QPointF pixel = mBubbles->coordsToPixels(0.5, 1.0);
+    QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
+    QVERIFY(mBubbles->selected());
+    QVERIFY(mBubbles->selection().contains(1));
+}
+
+void TestBubbles::rectangleSelectsRowsInTheRect()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    const QPointF topLeft = mBubbles->coordsToPixels(0.9, 2.4);
+    const QPointF bottomRight = mBubbles->coordsToPixels(1.1, 1.6);
+    const QCPDataSelection selection
+        = mBubbles->interface1D()->selectTestRect(QRectF(topLeft, bottomRight), false);
+    QVERIFY(selection.contains(1));
+    QVERIFY(!selection.contains(0));
+}
+
+void TestBubbles::rangesCoverTheDrawableBubbles()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    bool found = false;
+    QCOMPARE(mBubbles->getKeyRange(found), QCPRange(0, 2));
+    QVERIFY(found);
+    QCOMPARE(mBubbles->getValueRange(found), QCPRange(1, 2));
+    QVERIFY(found);
+}
+
+void TestBubbles::nanSizeIsIgnored()
+{
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 1.0, 2.0 },
+                             std::vector<double> { 1.0, std::nan("") })
+                   .get();
+    QVERIFY(mBubbles);
+    bool found = false;
+    QCOMPARE(mBubbles->getKeyRange(found), QCPRange(0, 0));
+    QVERIFY(found);
+    QCOMPARE(mBubbles->getValueRange(found), QCPRange(1, 1));
+    QVERIFY(found);
+    mPlot->replot();
+}
+
+void TestBubbles::emptyDataHasNoRange()
+{
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { }, std::vector<double> { },
+                             std::vector<double> { })
+                   .get();
+    QVERIFY(mBubbles);
+    bool found = true;
+    (void)mBubbles->getKeyRange(found);
+    QVERIFY(!found);
+    found = true;
+    (void)mBubbles->getValueRange(found);
+    QVERIFY(!found);
+}
+
+void TestBubbles::oneBubbleHasItsPointRange()
+{
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { 1.0 }, std::vector<double> { 2.0 },
+                             std::vector<double> { 5.0 })
+                   .get();
+    QVERIFY(mBubbles);
+    bool found = false;
+    QCOMPARE(mBubbles->getKeyRange(found), QCPRange(1, 1));
+    QVERIFY(found);
+    QCOMPARE(mBubbles->getValueRange(found), QCPRange(2, 2));
+    QVERIFY(found);
+    mPlot->replot();
+}
+
+void TestBubbles::logAxisRangeStaysPositive()
+{
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(0.1, 100);
+    mPlot->yAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setRange(0.1, 100);
+    mBubbles = mPlot->axisRect()
+                   ->bubbles(std::vector<double> { 1.0, 10.0 }, std::vector<double> { 2.0, 20.0 },
+                             std::vector<double> { 1.0, 2.0 })
+                   .get();
+    QVERIFY(mBubbles);
+    bool found = false;
+    const QCPRange keys = mBubbles->getKeyRange(found, QCP::sdPositive);
+    QVERIFY(found);
+    QVERIFY(keys.lower > 0.0);
+    const QCPRange values = mBubbles->getValueRange(found, QCP::sdPositive);
+    QVERIFY(found);
+    QVERIFY(values.lower > 0.0);
+    mPlot->replot();
+}
+
+void TestBubbles::legendSizeRowsFollowTheMapping()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    QCPLegend* legend = mPlot->legend.get();
+    legend->addSizes(bubbles, { 1.0, 9.0 });
+    std::vector<QCPBubbleSizeLegendItem*> rows;
+    for (int i = 0; i < legend->itemCount(); ++i)
+        if (auto* item = qobject_cast<QCPBubbleSizeLegendItem*>(legend->item(i));
+            item && item->bubbles().get() == mBubbles)
+            rows.push_back(item);
+    QCOMPARE(rows.size(), std::size_t(2));
+    QCOMPARE(rows[0]->diameter().px, 4.0);
+    QCOMPARE(rows[1]->diameter().px, 40.0);
+    mBubbles->setSizeRange(0, 100);
+    QCOMPARE(rows[0]->diameter().px, mBubbles->diameterForSize(1.0));
+    QVERIFY(rows[0]->diameter().px < 40.0);
+    mBubbles->setDiameters(QCP::PixelLength { 8.0 }, QCP::PixelLength { 40.0 });
+    QVERIFY(rows[0]->diameter().px >= 8.0);
+}
+
+void TestBubbles::legendSizeRowsAreReplaced()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    QCPLegend* legend = mPlot->legend.get();
+    legend->addSizes(bubbles, { 1.0, 9.0 });
+    legend->addSizes(bubbles, { 4.0 });
+    int count = 0;
+    for (int i = 0; i < legend->itemCount(); ++i)
+        if (auto* item = qobject_cast<QCPBubbleSizeLegendItem*>(legend->item(i));
+            item && item->bubbles().get() == mBubbles)
+            ++count;
+    QCOMPARE(count, 1);
+}
+
+void TestBubbles::feedReplacesRows()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    const QCPBubblesFeed feed = mBubbles->feed();
+    feed.setData(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 1.0, 2.0 },
+                 std::vector<double> { 2.0, 3.0 }, std::vector<double> { 0.5, 0.5 });
+    QCOMPARE(mBubbles->dataCount(), 3);
+    QCoreApplication::processEvents();
+    QCOMPARE(mBubbles->dataCount(), 2);
+    QCOMPARE(mBubbles->at(1).size, 3.0);
+}
+
+void TestBubbles::setDataReplacesRows()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    mBubbles->setData(std::vector<double> { 0.0 }, std::vector<double> { 1.0 },
+                      std::vector<double> { 2.0 }, std::vector<double> { 3.0 });
+    QCOMPARE(mBubbles->dataCount(), 1);
+    QCOMPARE(mBubbles->at(0).color, 3.0);
+    mBubbles->setData(std::vector<double> { }, std::vector<double> { }, std::vector<double> { });
+    QCOMPARE(mBubbles->dataCount(), 0);
+}
+
+void TestBubbles::aPanKeepsTheRecording()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    mPlot->replot();
+    mPlot->replot();
+    const int recorded = mBubbles->mCore.recordingCount();
+    mPlot->xAxis->setRange(-0.9, 3.1);
+    mPlot->replot();
+    QCOMPARE(mBubbles->mCore.recordingCount(), recorded);
+}
+
+void TestBubbles::mismatchedDataIsRefusedAndChangesNothing()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    const test_misuse::Scoped misuse;
+    mBubbles->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 2.0 },
+                      QVector<double> { 3.0 }, QVector<double> { 0.0, 0.0 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(mBubbles->dataCount(), 3);
+    QCOMPARE(mBubbles->at(0).size, 1.0);
+}
+
+void TestBubbles::mismatchedShortcutColumnsAreRefused()
+{
+    const test_misuse::Scoped misuse;
+    const int before = mPlot->plottableCount();
+    const auto bubbles = mPlot->axisRect()->bubbles(
+        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 1.0 },
+        std::vector<double> { 1.0, 2.0 });
+    QVERIFY(!bubbles);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(mPlot->plottableCount(), before);
+}
+
+void TestBubbles::invalidSizeRangeIsRefused()
+{
+    const auto bubbles = bubbleSample(mPlot->axisRect());
+    QVERIFY(bubbles);
+    mBubbles = bubbles.get();
+    const test_misuse::Scoped misuse;
+    mBubbles->setSizeRange(10, 1);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(mBubbles->sizeRange(), QCPRange(1, 9));
+}
+
+void TestBubbles::bubblesOnAPolarArea()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.plotLayout()->clear();
+    auto* area = new QCPPolarArea(&plot);
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+    const auto bubbles = area->bubbles(std::vector<double> { 0.0, 1.0 },
+                                       std::vector<double> { 0.5, 1.0 },
+                                       std::vector<double> { 1.0, 4.0 },
+                                       { .values = std::vector<double> { 1.0, 2.0 } });
+    QVERIFY(bubbles);
+    QCOMPARE(bubbles->dataCount(), 2);
+    plot.replot();
+}

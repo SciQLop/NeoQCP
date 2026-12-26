@@ -376,6 +376,10 @@ TEARDOWN_EXCLUDED = (
         "the row QCPStackedAreas joins a legend with, cleared like any other",
     ),
     (
+        "QCPBubbleSizeLegendItem",
+        "the size row QCPLegend::addSizes makes: the legend clears it like any other",
+    ),
+    (
         "QCPPlottableGroupLegendItem",
         "the row QCPPlottableGroup makes and removes: the QCPPlottableGroup row's slot runs there",
     ),

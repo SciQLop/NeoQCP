@@ -9,6 +9,12 @@ Every plot also runs in your browser, built with Qt for WebAssembly: pan, zoom a
 ::::{grid} 2 2 4 4
 :gutter: 2
 
+:::{grid-item-card} Bubbles
+:img-top: images/gallery-bubbles.png
+:link: gallery-bubbles
+:link-type: ref
+:::
+
 :::{grid-item-card} Event ticks
 :img-top: images/gallery-events.png
 :link: gallery-events
@@ -366,6 +372,33 @@ Try it online
 ```{literalinclude} snippets/gallery.cpp
 :start-after: // [gallery_events]
 :end-before: // [/gallery_events]
+:language: cpp
+:dedent:
+```
+:::
+
+(gallery-bubbles)=
+## Bubbles
+
+Sixty stations drawn as discs whose areas follow their counts, coloured by the same value, with a
+size legend.
+
+- `QCPBubbles` draws pixel discs sized by a size range and coloured through the rect's colour scale ({doc}`plottables`).
+- `legend->addSizes()` adds rows drawn from the same mapping.
+
+![Discs of several sizes with a size legend](images/gallery-bubbles.png)
+
+```{button-link} https://sciqlop.github.io/NeoQCP/?plot=gallery_bubbles
+:color: primary
+:outline:
+
+Try it online
+```
+
+:::{dropdown} Code
+```{literalinclude} snippets/gallery.cpp
+:start-after: // [gallery_bubbles]
+:end-before: // [/gallery_bubbles]
 :language: cpp
 :dedent:
 ```

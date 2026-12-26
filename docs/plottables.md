@@ -373,6 +373,28 @@ Reference: <a href="api/classQCPStackedAreas.html">QCPStackedAreas</a>.
 
 Reference: <a href="api/classQCPEvents.html">QCPEvents</a>.
 
+## Bubbles: QCPBubbles
+
+`QCPBubbles` draws one disc per row, with an area that grows with its size and an optional colour
+from the rect's colour scale.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_bubbles]
+:end-before: // [/plottables_bubbles]
+:language: cpp
+:dedent:
+```
+
+![Bubbles of several sizes coloured by value](images/plottables-bubbles.png)
+
+- `rect->bubbles(x, y, sizes, { .values = colours, .diameters = { 4_px, 40_px } })` takes one key, value, size and optional colour value per disc.
+- The disc's area is linear in its size between the smallest and largest sizes of the data; `setSizeRange()` fixes the ends and `setDiameters()` sets the smallest and largest diameter.
+- Discs are in pixels, so they stay round on a log axis and on a polar area; `area->bubbles()` works the same.
+- Large discs draw first, so small ones stay visible and clickable.
+- `legend->addSizes(bubbles, { 10, 50, 100 })` adds size rows drawn from the same mapping; they follow `setSizeRange()` and `setDiameters()`.
+
+Reference: <a href="api/classQCPBubbles.html">QCPBubbles</a>.
+
 ## Data calls they share
 
 `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPPolarGraph` keep rows sorted by one key.

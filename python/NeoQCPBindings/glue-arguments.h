@@ -100,6 +100,29 @@ inline bool penArgument(PyObject* object, std::optional<QPen>& pen)
     return true;
 }
 
+// The two bubble diameters of a call: None keeps the defaults, any sequence of two numbers sets them.
+inline bool bubbleDiametersOf(PyObject* object, std::pair<QCP::PixelLength, QCP::PixelLength>& out)
+{
+    if (!isGiven(object))
+        return true;
+    Shiboken::AutoDecRef sequence(PySequence_Fast(object, "diameters must be a pair of numbers"));
+    if (sequence.isNull())
+        return false;
+    if (PySequence_Fast_GET_SIZE(sequence.object()) != 2) {
+        PyErr_SetString(PyExc_ValueError, "diameters needs two numbers");
+        return false;
+    }
+    PyObject** items = PySequence_Fast_ITEMS(sequence.object());
+    const double minimum = PyFloat_AsDouble(items[0]);
+    if (minimum == -1.0 && PyErr_Occurred())
+        return false;
+    const double maximum = PyFloat_AsDouble(items[1]);
+    if (maximum == -1.0 && PyErr_Occurred())
+        return false;
+    out = { QCP::PixelLength{minimum}, QCP::PixelLength{maximum} };
+    return true;
+}
+
 // The gradient a colour map call names: a QCPColorGradient object, or a preset (QCPColorGradient.gp...). False
 // with the error set when it is neither.
 inline bool gradientArgument(PyObject* object, QCPColorGradient& gradient)

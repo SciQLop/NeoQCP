@@ -31,6 +31,8 @@
 #include "../global.h"
 #include "../handle-ops.h"
 #include "../layoutelements/area.h"
+#include "../plottables/plottable-bubbles.h"
+#include "../data-adapters.h"
 #include <QPointer>
 #include <memory>
 
@@ -84,6 +86,37 @@ public:
 
     // Scans the plot's plottables: out of line, QCustomPlot is incomplete here.
     [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
+
+    //! Bubbles of \a sizes at the polar positions (\a x angle, \a y radius), with colours and
+    //! diameters from \a options when given.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
+    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
+                                            const QCPBubbleOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        const std::vector<double> keys = qcp::toDoubles(x);
+        const std::vector<double> values = qcp::toDoubles(y);
+        const std::vector<double> bubbleSizes = qcp::toDoubles(sizes);
+        QCP_CHECK_OR_RETURN(keys.size() == values.size() && keys.size() == bubbleSizes.size(),
+                            "bubbles need one value and one size per key", { });
+        if (options.values)
+            QCP_CHECK_OR_RETURN(options.values->size() == keys.size(),
+                                "each bubble needs one colour value", { });
+        const qcp::HandleFor<QCPBubbles> plot = add<QCPBubbles>();
+        if (!plot)
+            return plot;
+        plot->setDiameters(options.diameters.first, options.diameters.second);
+        if (!options.name.isEmpty())
+            plot->setName(options.name);
+        if (options.values)
+        {
+            plot->setData(keys, values, bubbleSizes, *options.values);
+            plot->rescaleDataRange();
+        }
+        else
+            plot->setData(keys, values, bubbleSizes);
+        return plot;
+    }
 
     // non-property methods:
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(

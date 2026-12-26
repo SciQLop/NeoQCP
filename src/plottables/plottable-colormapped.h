@@ -25,6 +25,10 @@ public:
     explicit QCPColorMapped(bool transparentNan = false,
                             QCP::Capabilities required = QCP::capRectangular
                                 | QCP::capStraightKey | QCP::capColourScale);
+    explicit QCPColorMapped(QCP::Capabilities required)
+            : QCPColorMapped(false, required)
+    {
+    }
     ~QCPColorMapped() override;
 
     // getters:

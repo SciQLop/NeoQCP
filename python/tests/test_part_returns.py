@@ -24,8 +24,8 @@ from NeoQCP import NeoQCPBindings as B
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
 VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHistogram1DOps", "QCPDataBox", "QCPDataFeed", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
-                 *(f"QCP{name}Data" for name in ("Bars", "Curve", "ErrorBars", "Events", "Financial", "StatisticalBox")),
-                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Events", "GraphPlottable1D", "Histogram",
+                 *(f"QCP{name}Data" for name in ("Bars", "Bubbles", "Curve", "ErrorBars", "Events", "Financial", "StatisticalBox")),
+                 *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Bubbles", "Events", "GraphPlottable1D", "Histogram",
                                                  "Intervals", "PolarGraph", "StackedAreas", "StatisticalBox")),
                  "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
@@ -132,6 +132,13 @@ def stacked_row(e):
     return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPStackedAreasLegendItem))
 
 
+def bubble_size_row(e):
+    bubbles = e.rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0])
+    e.plot.legend().addSizes(bubbles, [1.0, 4.0])
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPBubbleSizeLegendItem))
+
+
 def group_graph_row(e):
     e.rect.line([0.0, 1.0], np.array([[0.0, 1.0], [1.0, 2.0]]), name="two")
     legend = e.plot.legend()
@@ -226,6 +233,7 @@ COVERED = {
     "boxplot": (lambda e: e.rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]]), B.QCPStatisticalBox),
     "stack": (lambda e: e.rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 1.0]]), B.QCPStackedAreas),
     "events": (lambda e: e.rect.events([[0.2, 0.5], [0.3]]), B.QCPEvents),
+    "bubbles": (lambda e: e.rect.bubbles([0.0, 1.0], [1.0, 2.0], [1.0, 4.0]), B.QCPBubbles),
     "stackedAreas": (lambda e: stacked_row(e).stackedAreas(), B.QCPStackedAreas),
     "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
     "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
@@ -287,6 +295,7 @@ SAME_NAME_CREATORS = {
     "QCPPolarArea.grid": (lambda e: polar_area(e).grid(), B.QCPPolarGrid),
     "QCPPolarGrid.radialAxis": (lambda e: polar_area(e).grid().radialAxis(), B.QCPPolarAxisRadial),
     "QCPIntervalsLegendItem.intervals": (lambda e: intervals_row(e).intervals(), B.QCPIntervals),
+    "QCPBubbleSizeLegendItem.bubbles": (lambda e: bubble_size_row(e).bubbles(), B.QCPBubbles),
     "QCPPlottableGroup.members": (lambda e: filled_group(e).members(), B.QCPPlottable),
     "QCustomPlot.plottableGroups": (lambda e: (filled_group(e), e.plot.plottableGroups())[1], B.QCPPlottableGroup),
     "QCPAlignmentGroup.elements": (lambda e: aligned(e).elements(), B.QCPLayoutElement),
