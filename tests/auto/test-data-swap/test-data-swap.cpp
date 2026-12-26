@@ -777,7 +777,10 @@ void TestDataSwap::aStagedSourceBecomesReadyInAStream()
     QCOMPARE(graph->pipeline().currentGeneration(), generation);
     jobs.open();
     for (const QDeadlineTimer limit(10'000); graph->hasPendingData() && !limit.hasExpired();)
+    {
         appendEveryTurn();
+        QThread::msleep(1); // on a busy machine, the rows of a slow job would else be enough for another one
+    }
     QVERIFY(!graph->hasPendingData());
     appendEveryTurn();
     QVERIFY(!graph->hasPendingData());
