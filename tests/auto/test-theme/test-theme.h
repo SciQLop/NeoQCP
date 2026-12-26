@@ -22,6 +22,7 @@ private slots:
     void themeSharing();
     void setThemeNull_revertsToOwned();
     void qssProxyProperties();
+    void themeShortcutOnSharedThemeCopiesOwn();
     void coalescing();
     void applyThemePropagatesColorScaleAxis();
     void applyThemeReachesTheRectsOwnScale();

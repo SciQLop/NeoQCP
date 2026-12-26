@@ -183,6 +183,61 @@ void TestTheme::qssProxyProperties()
     QCOMPARE(mPlot->xAxis->basePen().color(), QColor("#e0e0e0"));
 }
 
+void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
+{
+    const auto shared = QCPTheme::dark(mPlot);
+    shared->setColorCycle(QList<QColor>{ QColor(Qt::red), QColor(Qt::green) });
+    shared->setTooltipBackground(QColor(1, 2, 3));
+    shared->setTooltipBorder(QColor(4, 5, 6));
+    shared->setTooltipText(QColor(7, 8, 9));
+    shared->setTooltipCornerRadius(9.0);
+    shared->setCrosshairColor(QColor(10, 11, 12));
+    shared->setBusyIndicatorSymbol(QStringLiteral("*"));
+    shared->setBusyFadeAlpha(0.7);
+    shared->setBusyShowDelayMs(123);
+    shared->setBusyHideDelayMs(456);
+
+    auto* other = new QCustomPlot(nullptr);
+    other->show();
+    mPlot->setTheme(shared);
+    other->setTheme(shared);
+
+    const QColor sharedForeground = shared->foreground();
+    int themeChanges = 0;
+    connect(mPlot, &QCustomPlot::themeChanged, mPlot, [&themeChanges] { ++themeChanges; });
+    QSignalSpy sharedChanges(shared, &QCPTheme::changed);
+
+    mPlot->setProperty("themeForeground", QColor(Qt::magenta));
+
+    QCOMPARE(themeChanges, 1);
+    QCOMPARE(sharedChanges.count(), 0);
+    QCOMPARE(shared->foreground(), sharedForeground);
+    QCOMPARE(other->theme()->foreground(), sharedForeground);
+    QCOMPARE(other->themeForeground(), sharedForeground);
+
+    const auto own = mPlot->theme();
+    QVERIFY(own != shared);
+    QCOMPARE(own->foreground(), QColor(Qt::magenta));
+    QCOMPARE(own->background(), shared->background());
+    QCOMPARE(own->grid(), shared->grid());
+    QCOMPARE(own->subGrid(), shared->subGrid());
+    QCOMPARE(own->selection(), shared->selection());
+    QCOMPARE(own->legendBackground(), shared->legendBackground());
+    QCOMPARE(own->legendBorder(), shared->legendBorder());
+    QCOMPARE(own->tooltipBackground(), shared->tooltipBackground());
+    QCOMPARE(own->tooltipBorder(), shared->tooltipBorder());
+    QCOMPARE(own->tooltipText(), shared->tooltipText());
+    QCOMPARE(own->tooltipCornerRadius(), shared->tooltipCornerRadius());
+    QCOMPARE(own->crosshairColor(), shared->crosshairColor());
+    QCOMPARE(own->colorCycle(), shared->colorCycle());
+    QCOMPARE(own->busyIndicatorSymbol(), shared->busyIndicatorSymbol());
+    QCOMPARE(own->busyFadeAlpha(), shared->busyFadeAlpha());
+    QCOMPARE(own->busyShowDelayMs(), shared->busyShowDelayMs());
+    QCOMPARE(own->busyHideDelayMs(), shared->busyHideDelayMs());
+
+    delete other;
+}
+
 void TestTheme::coalescing()
 {
     int replotCount = 0;

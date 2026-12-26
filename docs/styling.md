@@ -100,9 +100,11 @@ QCustomPlot#lightPlot {
 }
 ```
 
-These properties write into the theme the plot currently uses.
-If several plots share one theme, a stylesheet rule that matches one of them changes all of them.
-The tooltip, crosshair and busy colours have no stylesheet property. Set them in C++.
+These properties write into the plot's own theme.
+On a plot that shows a theme shared with other plots, the first write copies the shared theme's
+values into the plot's own theme, makes the plot use it, and then sets the colour. The shared theme
+and the other plots that use it do not change.
+The tooltip, crosshair and busy values have no stylesheet property. Set them in C++.
 
 ## The colour cycle
 

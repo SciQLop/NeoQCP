@@ -14,6 +14,10 @@ Rows are counted in qsizetype. QCPDataRange, QCPDataSelection, click signals and
 row indices as qsizetype, so selections and clicks work past INT_MAX rows; the limit left docs/limits.md.
 Breaking: see "Rows are qsizetype" in docs/migrating.md.
 
+Theme shortcuts copy a shared theme. The seven theme* stylesheet properties and their setters copy the
+shown theme into the plot's own theme first, so a stylesheet or setter on one plot leaves the other plots
+sharing that theme unchanged. Breaking: see "Theme shortcuts copy a shared theme" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

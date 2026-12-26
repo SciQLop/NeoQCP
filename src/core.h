@@ -838,6 +838,7 @@ private:
     // take a handle and refuse a dead one.
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);
     void setThemeRaw(QCPTheme* theme);
+    void writeOwnTheme(const std::function<void(QCPTheme&)>& write);
     // The stored callables the templates above adapt: the creation state calls them with raw items.
     void installItemCreator(qcp::detail::ItemCreator creator);
     [[nodiscard]] const qcp::detail::ItemCreator& itemCreator() const { return mItemCreator; }

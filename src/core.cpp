@@ -1018,26 +1018,65 @@ void QCustomPlot::applyTheme()
     requestRepaint();
 }
 
+void QCustomPlot::writeOwnTheme(const std::function<void(QCPTheme&)>& write)
+{
+    if (isBeingDestroyed())
+        return;
+    if (mOwnedTheme && mTheme == mOwnedTheme.data())
+    {
+        write(*mTheme);
+        return;
+    }
+    QCPTheme* own = ownedTheme();
+    if (!own)
+        return;
+    {
+        const QSignalBlocker blocker(own);
+        if (mTheme)
+        {
+            own->setBackground(mTheme->background());
+            own->setForeground(mTheme->foreground());
+            own->setGrid(mTheme->grid());
+            own->setSubGrid(mTheme->subGrid());
+            own->setSelection(mTheme->selection());
+            own->setLegendBackground(mTheme->legendBackground());
+            own->setLegendBorder(mTheme->legendBorder());
+            own->setTooltipBackground(mTheme->tooltipBackground());
+            own->setTooltipBorder(mTheme->tooltipBorder());
+            own->setTooltipText(mTheme->tooltipText());
+            own->setTooltipCornerRadius(mTheme->tooltipCornerRadius());
+            own->setCrosshairColor(mTheme->crosshairColor());
+            own->setColorCycle(mTheme->colorCycle());
+            own->setBusyIndicatorSymbol(mTheme->busyIndicatorSymbol());
+            own->setBusyFadeAlpha(mTheme->busyFadeAlpha());
+            own->setBusyShowDelayMs(mTheme->busyShowDelayMs());
+            own->setBusyHideDelayMs(mTheme->busyHideDelayMs());
+        }
+        write(*own);
+    }
+    setThemeRaw(own);
+}
+
 QColor QCustomPlot::themeBackground() const { return mTheme ? mTheme->background() : QColor(); }
-void QCustomPlot::setThemeBackground(const QColor& c) { if (mTheme) mTheme->setBackground(c); }
+void QCustomPlot::setThemeBackground(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setBackground(c); }); }
 
 QColor QCustomPlot::themeForeground() const { return mTheme ? mTheme->foreground() : QColor(); }
-void QCustomPlot::setThemeForeground(const QColor& c) { if (mTheme) mTheme->setForeground(c); }
+void QCustomPlot::setThemeForeground(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setForeground(c); }); }
 
 QColor QCustomPlot::themeGrid() const { return mTheme ? mTheme->grid() : QColor(); }
-void QCustomPlot::setThemeGrid(const QColor& c) { if (mTheme) mTheme->setGrid(c); }
+void QCustomPlot::setThemeGrid(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setGrid(c); }); }
 
 QColor QCustomPlot::themeSubGrid() const { return mTheme ? mTheme->subGrid() : QColor(); }
-void QCustomPlot::setThemeSubGrid(const QColor& c) { if (mTheme) mTheme->setSubGrid(c); }
+void QCustomPlot::setThemeSubGrid(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setSubGrid(c); }); }
 
 QColor QCustomPlot::themeSelection() const { return mTheme ? mTheme->selection() : QColor(); }
-void QCustomPlot::setThemeSelection(const QColor& c) { if (mTheme) mTheme->setSelection(c); }
+void QCustomPlot::setThemeSelection(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setSelection(c); }); }
 
 QColor QCustomPlot::themeLegendBackground() const { return mTheme ? mTheme->legendBackground() : QColor(); }
-void QCustomPlot::setThemeLegendBackground(const QColor& c) { if (mTheme) mTheme->setLegendBackground(c); }
+void QCustomPlot::setThemeLegendBackground(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setLegendBackground(c); }); }
 
 QColor QCustomPlot::themeLegendBorder() const { return mTheme ? mTheme->legendBorder() : QColor(); }
-void QCustomPlot::setThemeLegendBorder(const QColor& c) { if (mTheme) mTheme->setLegendBorder(c); }
+void QCustomPlot::setThemeLegendBorder(const QColor& c) { writeOwnTheme([&](QCPTheme& t) { t.setLegendBorder(c); }); }
 
 QCPHandle<QCPPipelineScheduler> QCustomPlot::pipelineScheduler() const
 {
