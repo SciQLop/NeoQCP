@@ -436,7 +436,7 @@ void QCPAxisBase::setTicker(QSharedPointer<QCPAxisTicker> ticker)
 {
     if (!ticker)
     {
-        qDebug() << Q_FUNC_INFO << "can not set nullptr as axis ticker";
+        qcp::reportMisuse(Q_FUNC_INFO, "an axis needs a ticker");
         return;
     }
     if (mTicker == ticker)

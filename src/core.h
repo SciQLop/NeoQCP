@@ -30,6 +30,7 @@
 #include "coords.h"
 #include "axis/range.h"
 #include "global.h"
+#include <chrono>
 #include "handle-ops.h"
 #include "items/item.h"
 #include "layoutelements/axisrect-grid.h"
@@ -258,6 +259,18 @@ namespace qcp::detail
 class InputEventScope;
 } // namespace qcp::detail
 
+struct QCP_LIB_DECL QCPExportOptions
+{
+    QSize size { };
+    double scale = 1.0;
+    int quality = -1;
+    int resolution = 96;
+    QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch;
+    QCP::ExportPen exportPen = QCP::epAllowCosmetic;
+    QString pdfCreator;
+    QString pdfTitle;
+};
+
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {
     Q_OBJECT
@@ -311,10 +324,10 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
     Q_PROPERTY(bool skipReplotsWhenHidden READ skipReplotsWhenHidden WRITE setSkipReplotsWhenHidden
                    NOTIFY skipReplotsWhenHiddenChanged)
     Q_PROPERTY(bool itemIndexing READ itemIndexing WRITE setItemIndexing NOTIFY itemIndexingChanged)
-    Q_PROPERTY(int dataSwapDebounceMs READ dataSwapDebounceMs WRITE setDataSwapDebounceMs NOTIFY
-                   dataSwapDebounceMsChanged)
-    Q_PROPERTY(int dataSwapMaxWaitMs READ dataSwapMaxWaitMs WRITE setDataSwapMaxWaitMs NOTIFY
-                   dataSwapMaxWaitMsChanged)
+    Q_PROPERTY(std::chrono::milliseconds dataSwapDebounce READ dataSwapDebounce WRITE setDataSwapDebounce NOTIFY
+                   dataSwapDebounceChanged)
+    Q_PROPERTY(std::chrono::milliseconds dataSwapMaxWait READ dataSwapMaxWait WRITE setDataSwapMaxWait NOTIFY
+                   dataSwapMaxWaitChanged)
     Q_PROPERTY(
         QCPLayer* currentLayer READ currentLayer WRITE setCurrentLayerRaw NOTIFY currentLayerChanged)
     /// \endcond
@@ -566,21 +579,21 @@ public:
 
     // Deferred data swap: plottables that staged a replacement data source call
     // requestDataSwap() once it is ready. The first request opens a window of
-    // dataSwapDebounceMs; every plottable ready by the end of it is committed and
+    // dataSwapDebounce; every plottable ready by the end of it is committed and
     // drawn in a single replot. Swapping mid-pan costs a full repaint in the
     // middle of a drag, so the window also acts as a settle timer: if the view
-    // translated (panned) within the last dataSwapDebounceMs, the commit is
-    // deferred by another window — but never later than dataSwapMaxWaitMs after
+    // translated (panned) within the last dataSwapDebounce, the commit is
+    // deferred by another window — but never later than dataSwapMaxWait after
     // the original request, so a continuously panning/auto-scrolling plot still
     // gets its data.
     Q_INVOKABLE void requestDataSwap();
-    void setDataSwapDebounceMs(int ms);
+    void setDataSwapDebounce(std::chrono::milliseconds delay);
 
-    [[nodiscard]] int dataSwapDebounceMs() const { return mDataSwapDebounceMs; }
+    [[nodiscard]] std::chrono::milliseconds dataSwapDebounce() const { return mDataSwapDebounce; }
 
-    void setDataSwapMaxWaitMs(int ms);
+    void setDataSwapMaxWait(std::chrono::milliseconds delay);
 
-    [[nodiscard]] int dataSwapMaxWaitMs() const { return mDataSwapMaxWaitMs; }
+    [[nodiscard]] std::chrono::milliseconds dataSwapMaxWait() const { return mDataSwapMaxWait; }
 
     // Whether the widget has been shown at least once (used by the hidden-replot guard).
     [[nodiscard]] bool wasShown() const { return mWasShown; }
@@ -727,25 +740,17 @@ public:
     [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
     Q_SLOT void deselectAll();
 
-    Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName, int width = 0, int height = 0,
-                                           QCP::ExportPen exportPen = QCP::epAllowCosmetic,
-                                           const QString& pdfCreator = QString(),
-                                           const QString& pdfTitle = QString());
-    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int quality = -1,
-                                           int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int quality = -1,
-                                           int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName, int width = 0, int height = 0,
-                                           double scale = 1.0, int resolution = 96,
-                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    [[nodiscard]] bool saveRastered(const QString& fileName, int width, int height, double scale,
-                                    const char* format, int quality = -1, int resolution = 96,
-                                    QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    [[nodiscard]] QPixmap toPixmap(int width = 0, int height = 0, double scale = 1.0);
+    Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName,
+                                           const QCPExportOptions& options = { });
+    [[nodiscard]] bool saveRastered(const QString& fileName, const char* format,
+                                    const QCPExportOptions& options = { });
+    [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
     Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority
                        = QCustomPlot::rpImmediateRefresh);
@@ -802,8 +807,8 @@ signals:
     void selectionRectChanged(QCPSelectionRect* selectionRect);
     void skipReplotsWhenHiddenChanged(bool skipReplotsWhenHidden);
     void itemIndexingChanged(bool itemIndexing);
-    void dataSwapDebounceMsChanged(int dataSwapDebounceMs);
-    void dataSwapMaxWaitMsChanged(int dataSwapMaxWaitMs);
+    void dataSwapDebounceChanged(std::chrono::milliseconds dataSwapDebounce);
+    void dataSwapMaxWaitChanged(std::chrono::milliseconds dataSwapMaxWait);
     void currentLayerChanged(QCPLayer* currentLayer);
 
     //! Announces that \a plottable has left this plot, the way a Qt model announces a removal: it is
@@ -936,11 +941,11 @@ protected:
     // layer instead of redrawing it, i.e. the view is being panned.
     QElapsedTimer mLastTranslation;
     QTimer mDataSwapTimer;
-    int mDataSwapDebounceMs = 200;
+    std::chrono::milliseconds mDataSwapDebounce { 200 };
     // Started when requestDataSwap() arms mDataSwapTimer (not on ride-along
     // calls), so commitPendingData() can cap how long it defers for a settling pan.
     QElapsedTimer mDataSwapRequested;
-    int mDataSwapMaxWaitMs = 1000;
+    std::chrono::milliseconds mDataSwapMaxWait { 1000 };
     // Runs every plottable's commitPendingData() and replots (queued, robust
     // against a replot already in progress) only if at least one actually
     // committed — a window where every pending source was superseded is a

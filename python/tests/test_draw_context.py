@@ -1,5 +1,6 @@
 """The whole QCPDrawContext, driven through a minimal Python item."""
 
+from NeoQCP import QCPExportOptions
 import contextlib
 import sys
 
@@ -54,7 +55,7 @@ def _pixel(rect, x, y):
 
 
 def _image(plot):
-    return plot.toPixmap(500, 400).toImage()
+    return plot.toPixmap(QCPExportOptions(size=QSize(500, 400))).toImage()
 
 
 def _background(image, rect):

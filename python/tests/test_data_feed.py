@@ -1,6 +1,9 @@
 """graph.feed(), histogram.feed() and colormap.feed(): a worker thread sends data, the plot's thread shows it. QCPGraph.addData reads
 its arguments as the graph's feed does, so its cases are here too."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
+from NeoQCP import QCP
 import os
 import subprocess
 import sys
@@ -324,7 +327,7 @@ def test_what_changed_in_place_shows_after_the_first_edit(qapp, plot, edit, thro
     plot.yAxis.setRange(-1.0, 1.0)
 
     def is_high():
-        return has_red(plot.toPixmap(200, 150).toImage().copy(0, 0, 200, 50))
+        return has_red(plot.toPixmap(QCPExportOptions(size=QSize(200, 150))).toImage().copy(0, 0, 200, 50))
 
     assert not is_high()
     if changed == "values":

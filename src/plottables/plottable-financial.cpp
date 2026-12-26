@@ -162,16 +162,9 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
 /*!
   Constructs a data point with key and all values set to zero.
 */
-QCPFinancialData::QCPFinancialData() : key(0), open(0), high(0), low(0), close(0) { }
-
 /*!
   Constructs a data point with the specified \a key and OHLC values.
 */
-QCPFinancialData::QCPFinancialData(double key, double open, double high, double low, double close)
-        : key(key), open(open), high(high), low(low), close(close)
-{
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPFinancial
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -492,9 +485,9 @@ void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& o
 
   \see timeSeriesToOhlc
 */
-void QCPFinancial::addData(double key, double open, double high, double low, double close)
+void QCPFinancial::addData(const QCPFinancialData& data)
 {
-    addRow(QCPFinancialData(key, open, high, low, close));
+    addRow(data);
 }
 
 /*!
@@ -606,7 +599,7 @@ QVector<QCPFinancialData> QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
     if (count == 0)
         return data;
 
-    QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
+    QCPFinancialData currentBinData { .key = 0, .open = value.first(), .high = value.first(), .low = value.first(), .close = value.first() };
     int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
     for (qsizetype i = 0; i < count; ++i)
     {

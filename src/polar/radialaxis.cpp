@@ -414,17 +414,10 @@ QCPPolarAxisRadial::LabelMode QCPPolarAxisRadial::tickLabelMode() const
 }
 
 /* No documentation as it is a property getter */
-QString QCPPolarAxisRadial::numberFormat() const
+QCP::NumberFormat QCPPolarAxisRadial::numberFormat() const
 {
-    QString result;
-    result.append(mNumberFormatChar);
-    if (mNumberBeautifulPowers)
-    {
-        result.append(QLatin1Char('b'));
-        if (mNumberMultiplyCross)
-            result.append(QLatin1Char('c'));
-    }
-    return result;
+    return QCP::NumberFormat { mNumberFormatChar.toLatin1(), mNumberBeautifulPowers,
+                               mNumberMultiplyCross };
 }
 
 /* No documentation as it is a property getter */
@@ -623,68 +616,17 @@ void QCPPolarAxisRadial::setTickLabelMode(LabelMode mode)
   \li \c hello illegal format code, since first char is not 'e', 'E', 'f', 'g' or 'G'. Current
   format code will not be changed.
 */
-void QCPPolarAxisRadial::setNumberFormat(const QString& formatCode)
+void QCPPolarAxisRadial::setNumberFormat(QCP::NumberFormat format)
 {
-    const QChar previousChar = mNumberFormatChar;
-    const bool previousBeautiful = mNumberBeautifulPowers;
-    const bool previousCross = mNumberMultiplyCross;
-    if (formatCode.isEmpty())
-    {
-        qDebug() << Q_FUNC_INFO << "Passed formatCode is empty";
+    QCP_CHECK_OR_RETURN(QStringLiteral("eEfgG").contains(QLatin1Char(format.format)),
+                        "number format must use e, E, f, g or G");
+    if (mNumberFormatChar == QLatin1Char(format.format)
+        && mNumberBeautifulPowers == format.beautiful
+        && mNumberMultiplyCross == format.multiplyCross)
         return;
-    }
-    // mCachedMarginValid = false;
-
-    // interpret first char as number format char:
-    QString allowedFormatChars(QLatin1String("eEfgG"));
-    if (allowedFormatChars.contains(formatCode.at(0)))
-    {
-        mNumberFormatChar = QLatin1Char(formatCode.at(0).toLatin1());
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Invalid number format code (first char not in 'eEfgG'):" << formatCode;
-        return;
-    }
-
-    if (formatCode.length() < 2)
-    {
-        mNumberBeautifulPowers = false;
-        mNumberMultiplyCross = false;
-    }
-    else
-    {
-        // interpret second char as indicator for beautiful decimal powers:
-        if (formatCode.at(1) == QLatin1Char('b')
-            && (mNumberFormatChar == QLatin1Char('e') || mNumberFormatChar == QLatin1Char('g')))
-            mNumberBeautifulPowers = true;
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "Invalid number format code (second char not 'b' or first char neither 'e' "
-                        "nor 'g'):"
-                     << formatCode;
-
-        if (formatCode.length() < 3)
-        {
-            mNumberMultiplyCross = false;
-        }
-        else
-        {
-            // interpret third char as indicator for dot or cross multiplication symbol:
-            if (formatCode.at(2) == QLatin1Char('c'))
-                mNumberMultiplyCross = true;
-            else if (formatCode.at(2) == QLatin1Char('d'))
-                mNumberMultiplyCross = false;
-            else
-                qDebug() << Q_FUNC_INFO
-                         << "Invalid number format code (third char neither 'c' nor 'd'):"
-                         << formatCode;
-        }
-    }
-    if (mNumberFormatChar == previousChar && mNumberBeautifulPowers == previousBeautiful
-        && mNumberMultiplyCross == previousCross)
-        return;
+    mNumberFormatChar = QLatin1Char(format.format);
+    mNumberBeautifulPowers = format.beautiful;
+    mNumberMultiplyCross = format.multiplyCross;
     update();
     mLabelPainter.setSubstituteExponent(mNumberBeautifulPowers);
     mLabelPainter.setMultiplicationSymbol(mNumberMultiplyCross ? QCPLabelPainterPrivate::SymbolCross

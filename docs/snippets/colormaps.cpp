@@ -84,7 +84,7 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     auto scale = ax->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat("eb");   // 10^n labels
+    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });   // 10^n labels
     scaleAxis->setNumberPrecision(0);
 
     auto map = customPlot->add<QCPColorMap>();

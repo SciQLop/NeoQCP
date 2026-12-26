@@ -815,17 +815,10 @@ QCPAxis::LabelSide QCPAxis::tickLabelSide() const
 }
 
 /* No documentation as it is a property getter */
-QString QCPAxis::numberFormat() const
+QCP::NumberFormat QCPAxis::numberFormat() const
 {
-    QString result;
-    result.append(mNumberFormatChar);
-    if (mNumberBeautifulPowers)
-    {
-        result.append(QLatin1Char('b'));
-        if (mAxisPainter->numberMultiplyCross)
-            result.append(QLatin1Char('c'));
-    }
-    return result;
+    return QCP::NumberFormat { mNumberFormatChar.toLatin1(), mNumberBeautifulPowers,
+                               mAxisPainter->numberMultiplyCross };
 }
 
 /* No documentation as it is a property getter */
@@ -1126,62 +1119,18 @@ void QCPAxis::setTickLabelSide(LabelSide side)
   \li \c hello illegal format code, since first char is not 'e', 'E', 'f', 'g' or 'G'. Current
   format code will not be changed.
 */
-void QCPAxis::setNumberFormat(const QString& formatCode)
+void QCPAxis::setNumberFormat(QCP::NumberFormat format)
 {
-    if (formatCode.isEmpty())
-    {
-        qDebug() << Q_FUNC_INFO << "Passed formatCode is empty";
-        return;
-    }
-
-    // interpret first char as number format char:
-    QString allowedFormatChars(QLatin1String("eEfgG"));
-    if (!allowedFormatChars.contains(formatCode.at(0)))
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Invalid number format code (first char not in 'eEfgG'):" << formatCode;
-        return;
-    }
-    const char formatChar = formatCode.at(0).toLatin1();
-    bool beautifulPowers = false;
-    bool multiplyCross = false;
-    if (formatCode.length() > 1)
-    {
-        // interpret second char as indicator for beautiful decimal powers:
-        if (formatCode.at(1) == QLatin1Char('b') && (formatChar == 'e' || formatChar == 'g'))
-        {
-            beautifulPowers = true;
-        }
-        else
-        {
-            qDebug() << Q_FUNC_INFO
-                     << "Invalid number format code (second char not 'b' or first char neither "
-                        "'e' nor 'g'):"
-                     << formatCode;
-            return;
-        }
-        // interpret third char as indicator for dot or cross multiplication symbol:
-        if (formatCode.length() > 2)
-        {
-            if (formatCode.at(2) == QLatin1Char('c'))
-                multiplyCross = true;
-            else if (formatCode.at(2) != QLatin1Char('d'))
-            {
-                qDebug() << Q_FUNC_INFO
-                         << "Invalid number format code (third char neither 'c' nor 'd'):"
-                         << formatCode;
-                return;
-            }
-        }
-    }
-
-    if (mNumberFormatChar == formatChar && mNumberBeautifulPowers == beautifulPowers
-        && mAxisPainter->numberMultiplyCross == multiplyCross)
+    QCP_CHECK_OR_RETURN(QStringLiteral("eEfgG").contains(QLatin1Char(format.format)),
+                        "number format must use e, E, f, g or G");
+    const QLatin1Char formatChar(format.format);
+    if (mNumberFormatChar == formatChar && mNumberBeautifulPowers == format.beautiful
+        && mAxisPainter->numberMultiplyCross == format.multiplyCross)
         return;
     mCachedMarginValid = false;
-    mNumberFormatChar = QLatin1Char(formatChar);
-    mNumberBeautifulPowers = beautifulPowers;
-    mAxisPainter->numberMultiplyCross = multiplyCross;
+    mNumberFormatChar = formatChar;
+    mNumberBeautifulPowers = format.beautiful;
+    mAxisPainter->numberMultiplyCross = format.multiplyCross;
     markAppearanceDirty();
     qcpEmit(this, mParentPlot, &QCPAxis::numberFormatChanged, numberFormat());
 }

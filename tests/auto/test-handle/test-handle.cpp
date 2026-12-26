@@ -2985,7 +2985,7 @@ void TestHandle::aNewAxisPaintsOnTheFirstReplot()
     const int marginAfter = rect->outerRect().right() - rect->rect().right();
     QVERIFY2(marginAfter > marginBefore, "the new axis took no margin on its first replot");
 
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect band(rect->rect().right() + 1, rect->rect().top(), marginAfter - 2,
                      rect->rect().height());
     QVERIFY2(inkIn(image, band) > 20, "the new axis drew nothing on its first replot");
@@ -3290,7 +3290,7 @@ void TestHandle::theAxisLinkTakesHandles()
     plot.xAxis->setScaleRatio(deadAxis);
     QCOMPARE(gMisuses, 4);
     QCOMPARE(plot.xAxis->range(), before);
-    QVERIFY(!plot.toPixmap(400, 300).isNull()); // lays the axes out: without it the rects still have no size
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull()); // lays the axes out: without it the rects still have no size
     const double ownPixels = plot.xAxis->axisRect()->width();
     const double otherPixels = plot.yAxis->axisRect()->height();
     QVERIFY(ownPixels > 0.0);
@@ -3529,7 +3529,7 @@ void TestHandle::anAxisRatioNeedsALiveAxis()
     plot.resize(200, 200);
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
-    QVERIFY(!plot.toPixmap(400, 300).isNull());
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const QCPRange before = plot.yAxis->range();
 
     plot.yAxis->setScaleRatio(nullptr);
@@ -4786,11 +4786,11 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
     QVERIFY(row);
     QCOMPARE(row->parentPlot().get(), &plot);
     QVERIFY(row->layer());
-    const QImage drawn = plot.toPixmap(400, 300).toImage();
+    const QImage drawn = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(row->selectTest(row->outerRect().center(), false) >= 0,
              "the row is hit after the round trip");
     row->setVisible(false);
-    const QImage hidden = plot.toPixmap(400, 300).toImage();
+    const QImage hidden = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(drawn != hidden, "the row paints after the round trip");
 
     QCustomPlot host;
@@ -4807,7 +4807,7 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
     QVERIFY(host.plotLayout()->addElement(1, 0, std::move(holder)));
     QCOMPARE(nested->parentPlot().get(), &host);
     QVERIFY(nested->layer());
-    QVERIFY(!host.toPixmap(400, 300).isNull());
+    QVERIFY(!host.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY2(nested->selectTest(nested->outerRect().center(), false) >= 0,
              "a row of a legend that joined the plot with its grid is hit");
 }

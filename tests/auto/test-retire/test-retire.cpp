@@ -51,7 +51,7 @@ private:
 
 QImage rendered(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 QColor pixelAt(const QImage& image, const QCPAxis& keyAxis, const QCPAxis& valueAxis, double key,
@@ -2142,7 +2142,7 @@ void TestRetire::aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport(
     const QCPHandle<QCPGraph> other = plot.addGraph();
     other->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.2, 0.8 });
     remover->victim = other;
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(!image.isNull());
     QVERIFY2(other.state() == qcp::HandleState::GoingAway, "the export fit removed no graph");
     QVERIFY2(test_misuse::calls.empty(), "the export fit reported a removal from a range query");

@@ -1,5 +1,8 @@
 """A twin's picture is compared with its C++ program's picture, with the reference-image tolerance."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
+from NeoQCP import QCP
 import importlib
 import os
 import subprocess
@@ -39,7 +42,7 @@ def test_twin_draws_the_cpp_picture(qapp, tmp_path, target):
     plot = twin.make()
     plot.replot()
     py = tmp_path / "py.png"
-    assert plot.savePng(str(py), plot.width(), plot.height())
+    assert plot.savePng(str(py),QCPExportOptions(size=QSize(plot.width(), plot.height())))
     pictures.assert_same_picture(QImage(str(py)), pictures.cpp_picture(target, tmp_path), tmp_path)
 
 
@@ -50,7 +53,7 @@ def test_the_shear_doc_twin_draws_the_cpp_picture(qapp, tmp_path):
     plot = twin.make()
     plot.replot()
     py = tmp_path / "py.png"
-    assert plot.savePng(str(py), plot.width(), plot.height(), 2.0)
+    assert plot.savePng(str(py),QCPExportOptions(size=QSize(plot.width(), plot.height()), scale=2.0))
     pictures.assert_same_picture(QImage(str(py)), pictures.doc_picture("systems_shear", tmp_path), tmp_path)
 
 

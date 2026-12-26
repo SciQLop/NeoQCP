@@ -50,8 +50,8 @@ A pan in progress should not be interrupted by a full repaint. So `QCPGraph` doe
 
 1. `setData()` or `setDataSource()` stages the new data. The old data stays on screen.
 2. When the new data is ready (resampled, if it is large), the graph asks the plot for a swap with `QCustomPlot::requestDataSwap()`.
-3. The plot waits for a short window, `dataSwapDebounceMs()` (200 ms by default). Every graph ready by the end of the window is swapped in, and the plot replots once.
-4. If the view was panned during the window, the swap waits for another window. It never waits more than `dataSwapMaxWaitMs()` (1000 ms by default) after the first request, so a plot that scrolls all the time still gets its data.
+3. The plot waits for a short window, `dataSwapDebounce()` (200 ms by default). Every graph ready by the end of the window is swapped in, and the plot replots once.
+4. If the view was panned during the window, the swap waits for another window. It never waits more than `dataSwapMaxWait()` (1000 ms by default) after the first request, so a plot that scrolls all the time still gets its data.
 
 Both delays are settings of the plot (<a href="api/classQCustomPlot.html">QCustomPlot</a>):
 
@@ -89,7 +89,7 @@ These calls live on <a href="api/classQCPPlottable.html">QCPPlottable</a>. A plo
 
 - `busy()` is the current state.
 - `busyChanged(bool)` is emitted the moment it changes.
-- `visuallyBusy()` and `visuallyBusyChanged(bool)` follow the same state, with a delay. A plottable busy for more than 500 ms is drawn faded, and its legend entry gets a ⟳ prefix. It goes back to normal 500 ms after it stops being busy. The delays, the fade and the symbol come from the theme (`QCPTheme::setBusyShowDelayMs()` and its neighbours) and can be overridden per plottable (`setBusyShowDelayMs()`, `setBusyFadeAlpha()`, ...).
+- `visuallyBusy()` and `visuallyBusyChanged(bool)` follow the same state, with a delay. A plottable busy for more than 500 ms is drawn faded, and its legend entry gets a ⟳ prefix. It goes back to normal 500 ms after it stops being busy. The delays, the fade and the symbol come from the theme (`QCPTheme::setBusyShowDelay()` and its neighbours) and can be overridden per plottable (`setBusyShowDelay()`, `setBusyFadeAlpha()`, ...).
 - `setBusy(true)` marks a plottable busy from the outside, for example while your application downloads its data.
 
 ### Reading results right after `setData()`

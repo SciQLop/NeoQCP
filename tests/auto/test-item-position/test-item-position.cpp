@@ -537,7 +537,7 @@ void TestItemPosition::farOffscreenItemsDoNotOverflow()
         positions[i]->set(QCP::Data { coord + i, coord + 2 * i });
 
     QVERIFY(item->selectTest(QPointF(100, 100), false) != 0);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()

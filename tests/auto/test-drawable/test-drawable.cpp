@@ -1,4 +1,5 @@
 #include "test-drawable.h"
+#include <chrono>
 
 #include <algorithm>
 #include <drawable.h>
@@ -1386,7 +1387,7 @@ void TestDrawable::fadeSplitsTheRun()
 
     // The second one fades: its alpha no longer matches, so it must keep its own run instead of
     // being folded into the first object's and drawn at the wrong opacity.
-    second->setBusyShowDelayMs(0);
+    second->setBusyShowDelay(std::chrono::milliseconds { 0 });
     second->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(second->visuallyBusy(), 5000);
     f.plot->replot();
@@ -1405,7 +1406,7 @@ void TestDrawable::exportDoesNotPoisonTheResolveCache()
     const quint64 remaps = shape->remaps();
     QVERIFY2(remaps > 0, "the first frame must resolve the line");
 
-    const QPixmap exported = f.plot->toPixmap(800, 600); // its own transform, its own pixels
+    const QPixmap exported = f.plot->toPixmap(QCPExportOptions { .size = QSize(800, 600) }); // its own transform, its own pixels
     QVERIFY(!exported.isNull());
     QCOMPARE(shape->remaps(), remaps);
 
@@ -1638,14 +1639,14 @@ void TestDrawable::aUserPlottableIsNotRestyledWhenSelected()
     f.plot->setInteractions(QCP::iSelectPlottables);
     f.plot->replot();
 
-    const QImage before = f.plot->toPixmap(300, 200).toImage();
+    const QImage before = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     const QPointF middle(f.plot->xAxis->coordToPixel(5), f.plot->yAxis->coordToPixel(5));
     const QColor drawn = before.pixelColor(int(middle.x()), int(middle.y()));
     QVERIFY2(drawn.red() > 150 && drawn.green() < 100, qPrintable(drawn.name()));
 
     line->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
     QVERIFY(line->selected());
-    const QImage after = f.plot->toPixmap(300, 200).toImage();
+    const QImage after = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     QCOMPARE(after, before);
     QCOMPARE(after.pixelColor(int(middle.x()), int(middle.y())), drawn);
@@ -2253,7 +2254,7 @@ void TestDrawable::rangeBandExampleDraws()
     f.plot->xAxis->grid()->setVisible(false);
     f.plot->yAxis->grid()->setVisible(false);
     f.plot->replot();
-    const QImage frame = f.plot->toPixmap(300, 200).toImage();
+    const QImage frame = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     QCOMPARE(pixelAt(frame, f.plot.get(), 2.0, 4.0), fill);
     QCOMPARE(pixelAt(frame, f.plot.get(), 8.0, 3.5), fill);
@@ -2342,7 +2343,7 @@ void TestDrawable::rangeBandLegendIconIsInked()
     f.plot->legend->setVisible(true);
     f.plot->replot();
 
-    const QImage frame = f.plot->toPixmap(300, 200).toImage();
+    const QImage frame = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     int inked = 0;
     for (int y = 0; y < frame.height(); ++y)
         for (int x = 0; x < frame.width(); ++x)
@@ -2399,7 +2400,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     QVERIFY2(onScreen > 20,
              qPrintable(QStringLiteral("%1 glyph pixels under the bars on screen").arg(onScreen)));
 
-    const QImage pixmap = f.plot->toPixmap(300, 200).toImage();
+    const QImage pixmap = f.plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
     const int inPixmap = inkIn(pixmap, glyphBox);
     QVERIFY2(qAbs(inPixmap - onScreen) <= onScreen / 4 + 2,
              qPrintable(QStringLiteral("toPixmap stacks %1 glyph pixels, the screen %2")
@@ -2409,7 +2410,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("out.png"));
-    QVERIFY(f.plot->savePng(path, 300, 200));
+    QVERIFY(f.plot->savePng(path,QCPExportOptions { .size = QSize(300, 200) }));
     const QImage png = QImage(path).convertToFormat(QImage::Format_ARGB32);
     QVERIFY(!png.isNull());
     const int inPng = inkIn(png, glyphBox);

@@ -77,7 +77,7 @@ QImage renderSpan(const std::function<void(QCustomPlot&)>& setup)
     }
     setup(plot);
     plot.replot();
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 void checkReference(const QImage& image, const char* name)
@@ -286,7 +286,7 @@ void TestSpan::exportFallbackRendersSpan()
     span->setBrush(QBrush(QColor(255, 0, 0, 128)));
     span->setBorderPen(Qt::NoPen);
     mPlot->replot();
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
     QImage img = pm.toImage();
     const QPoint at = pointOf(vertical, rangeAxis(mPlot, vertical)->coordToPixel(5),
@@ -333,7 +333,7 @@ void TestSpan::multiAxisRectSpans()
     span2->setBrush(QBrush(QColor(0, 0, 255, 80)));
 
     mPlot->replot();
-    QPixmap pm = mPlot->toPixmap(600, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(600, 300) });
     QVERIFY(!pm.isNull());
 }
 
@@ -638,7 +638,7 @@ void TestSpan::spanFollowsADataPanAndKeepsItsRatioSide()
     mPlot->replot();
     QCOMPARE(span->recordings(), 1);
 
-    QImage image = mPlot->toPixmap(400, 300).toImage();
+    QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QRect rect = mPlot->axisRect()->rect();
     const int middle = qRound(acrossMiddle(mPlot, vertical));
     const QPoint inside = pointOf(vertical, along->coordToPixel(5), middle).toPoint();
@@ -649,7 +649,7 @@ void TestSpan::spanFollowsADataPanAndKeepsItsRatioSide()
     across->setRange(across->range().lower + 5, across->range().upper + 5);
     mPlot->replot();
     QCOMPARE(span->recordings(), 1);
-    image = mPlot->toPixmap(400, 300).toImage();
+    image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QPoint nearStart
         = pointOf(vertical, along->coordToPixel(5), vertical ? rect.top() + 3 : rect.left() + 3)
               .toPoint();

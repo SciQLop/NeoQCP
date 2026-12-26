@@ -269,7 +269,7 @@ void TestGraph::editedDataSourceIsThePendingOneWhileASwapWaits()
     mg->setData(std::vector<double>{0.0, 1.0}, std::vector<std::vector<double>>{{1.0, 2.0}});
     mPlot->replot();
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     mg->setData(std::vector<double>{10.0, 20.0}, std::vector<std::vector<double>>{{100.0, 200.0}});
     QVERIFY(mg->hasPendingData());
@@ -289,7 +289,7 @@ void TestGraph::addDataWithAPendingSwapAppendsToTheStagedSource()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     mg->setData(std::vector<double>{10.0, 20.0}, std::vector<std::vector<double>>{{100.0, 200.0}});
     QVERIFY(mg->hasPendingData());
@@ -507,7 +507,7 @@ void TestGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
     mg->setData(QVector<double>(keys.begin(), keys.end()),
                 QVector<double>(values.begin(), values.end()));
     mg->setComponentPens({QPen(Qt::black, 1)});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     int lineBreaks = 0;
@@ -557,7 +557,7 @@ void TestGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCartesia
     mg->setData(std::move(firstKeys), std::vector<std::vector<double>>{std::move(firstValues)});
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> secondKeys(n), secondValues(n);
     for (int i = 0; i < n; ++i)
@@ -655,7 +655,7 @@ void TestGraph::aBusyAppendGoesThroughTheDeferredSwap()
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(mg->hasRenderedRange(), 10'000);
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> keys2(n), values2(n);
     for (int i = 0; i < n; ++i)
@@ -812,7 +812,7 @@ void TestGraph::aBusyRemoveGoesThroughTheDeferredSwap()
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(mg->hasRenderedRange(), 10'000);
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> keys2(n), values2(n);
     for (int i = 0; i < n; ++i)
@@ -842,7 +842,7 @@ void TestGraph::removeWithAPendingSwapEditsTheStagedSource()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     mg->setData(std::vector<double>{10.0, 20.0, 30.0}, std::vector<std::vector<double>>{{1.0, 2.0, 3.0}});
     QVERIFY(mg->hasPendingData());
@@ -1355,7 +1355,7 @@ void TestGraph::aCopyLandsOnlyOnItsOwnRows()
     QFETCH(bool, lands);
     QFETCH(std::vector<double>, firstValues);
     QFETCH(int, rows);
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     const QPointer<QCPGraph> mg = drawnBigRamp(mPlot);
     QVERIFY(mg);
     const OnePipelineThread oneThread;
@@ -1393,7 +1393,7 @@ void TestGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     const auto* displayed = mg->dataSource().get();
     const auto bins = mg->mL1Cache;
@@ -2106,7 +2106,7 @@ void TestGraph::aBigBlockGoesToAJob()
     appendRamp(mg, 10);
     removeFront(mg, 1000);
     QCOMPARE(highestInANewFrame(mg), lastBefore);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(highestDrawn(mg), newestValue(mg)); // an export has every row
     QCOMPARE(highestInANewFrame(mg), lastBefore);
 
@@ -2304,7 +2304,7 @@ SelfFedGraph* viewedRamp(QCustomPlot* plot, const std::shared_ptr<Arrays>& array
     show(plot, 2.0 * double(arrays->keys.size()));
     if (!staged)
         return graph;
-    plot->setDataSwapDebounceMs(10'000);
+    plot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     graph->setDeferredDataSwap(true);
     graph->setDataSource(viewOf(arrays));
     const bool isReady = QTest::qWaitFor([&] { return !graph->pipeline().isBusy(); }, 10'000);
@@ -3054,7 +3054,7 @@ void TestGraph::theFeedGoesOnWhateverHappensDuringTheCopy()
     const std::weak_ptr<Arrays> viewed = arrays;
     const QPointer<QCPGraph> mg = viewedRamp(mPlot, std::exchange(arrays, nullptr), staged);
     QVERIFY(mg);
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
     feedRamp(mg, 10);
@@ -3097,7 +3097,7 @@ void TestGraph::failingJobsDoNotHoldUpTheSwap()
     rampGraph(mPlot, 2);
     auto* mg = summarisedRamp(mPlot, rows);
     QVERIFY(mg);
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> keys(rows, 0.0);
     mg->setData(keys, keys); // on one key: no summary
@@ -3266,7 +3266,7 @@ void TestGraph::anInsertKeepsTheRawRowsOnScreen()
     QVERIFY(highestDrawn(mg) >= visible);
     if (staged)
     {
-        mPlot->setDataSwapDebounceMs(1);
+        mPlot->setDataSwapDebounce(std::chrono::milliseconds { 1 });
         mg->setDeferredDataSwap(true);
         std::vector<double> keys(static_cast<std::size_t>(rows));
         std::iota(keys.begin(), keys.end(), 0.0);
@@ -3303,7 +3303,7 @@ void TestGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
     rampGraph(mPlot, 2);
     auto* mg = summarisedRamp(mPlot, kResampledRows);
     QVERIFY(mg);
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> keys(300'000);
     std::iota(keys.begin(), keys.end(), 0.0);
@@ -3348,7 +3348,7 @@ void TestGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
     QVERIFY(mg->mL2Result);
     const double highest = highestDrawn(mg);
     const int points = mg->mCore.recordedPolylinePointCount();
-    QVERIFY(!mPlot->toPixmap(picture.width(), picture.height()).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(picture.width(), picture.height()) }).isNull());
 
     PipelineGate gate(mPlot);
     edit(mg);
@@ -3375,7 +3375,7 @@ void TestGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
         QCOMPARE(rawRows, shownTo == 100);
         for (const QSize& size : { QSize(3000, 300), QSize(150, 100) })
         {
-            QVERIFY(!mPlot->toPixmap(size.width(), size.height()).isNull());
+            QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(size.width(), size.height()) }).isNull());
             QCOMPARE(mg->mL2Result, bins);
             QVERIFY(mg->mBinnedView == view);
             QCOMPARE(mg->mL2HasOrigin, hasOrigin);
@@ -3501,7 +3501,7 @@ void TestGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
     QVERIFY(settles(mg));
     show(mPlot, 100);
     QVERIFY(mg->mRawRowsOnScreen);
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     mg->setDeferredDataSwap(true);
     PipelineGate gate(mPlot);
     mg->setData(rows, std::vector { rows, rows }); // more columns than the displayed source has
@@ -4028,7 +4028,7 @@ void TestGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     std::vector<double> secondKeys(n), secondValues(n);
     for (int i = 0; i < n; ++i)
@@ -4063,7 +4063,7 @@ void TestGraph::theGapThresholdIsSetOnTheInstalledSource()
 
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(10'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     mg->setDeferredDataSwap(true);
     mg->setData(std::vector<double>{0, 1, 2}, std::vector<std::vector<double>>{{4, 5, 6}});
     QVERIFY(mg->hasPendingData());
@@ -4543,7 +4543,7 @@ void TestGraph::legendCollapsedFitsBusyIndicator()
     // pushed out of the drawn text rect by the marker.
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("b_gse");
-    mg->setBusyShowDelayMs(10);
+    mg->setBusyShowDelay(std::chrono::milliseconds { 10 });
     mg->addToLegend();
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mg->setBusy(true);
@@ -4977,7 +4977,7 @@ void TestGraph::componentLineStyleOnlyChangesThatComponent()
 
     QCOMPARE(mg->component(0).lineStyle, QCPGraph::lsNone);
     QCOMPARE(mg->component(1).lineStyle, QCPGraph::lsLine);
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor hidden = pixelOnLine(image, mPlot, 1);
     const QColor shown = pixelOnLine(image, mPlot, 2);
     QVERIFY2(!isRed(hidden), qPrintable(QString("component 0 still drawn: %1").arg(hidden.name())));
@@ -5244,7 +5244,7 @@ void TestGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1, 10, 100 }, std::vector<std::vector<double>> { { 1, 2, 1 } });
     mg->setLineStyle(QCPGraph::lsStepCenter);
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->xAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(1, 100);
     mPlot->yAxis->setRange(-1, 3);
@@ -5423,7 +5423,7 @@ void TestGraph::fillDefaultBrushIsTheOwnerColourAtQuarterAlpha()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::green, Qt::blue});
-    mg->setComponentFill(0, 0.0);
+    mg->setComponentFill({ .owner = 0, .target = 0.0 });
     const QBrush b = mg->effectiveFillBrush(*mg->componentFill(0));
     QCOMPARE(b.color().rgb(), QColor(Qt::red).rgb());
     QCOMPARE(b.color().alpha(), 64);
@@ -5431,7 +5431,7 @@ void TestGraph::fillDefaultBrushIsTheOwnerColourAtQuarterAlpha()
 
 static QImage renderOf(QCustomPlot* plot)
 {
-    return plot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 static bool isRedish(QColor c) { return c.red() > 150 && c.green() < 120 && c.blue() < 120; }
@@ -5492,7 +5492,7 @@ void TestGraph::fillToZeroColoursBelowTheCurveOnly()
     for (int i = 0; i < 200; ++i) { x[i] = i; y[i] = 5.0; }
     mg->setData(std::move(x), std::vector<std::vector<double>>{std::move(y)});
     mg->setComponentColors({Qt::red});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->xAxis->setRange(0, 199);
     mPlot->yAxis->setRange(-5, 10);
     const QImage img = renderOf(mPlot);
@@ -5540,7 +5540,7 @@ void TestGraph::fillBreaksAtAKeyGap()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0, 1, 2, 3, 20, 21, 22, 23},
                 std::vector<std::vector<double>>{{5, 5, 5, 5, 5, 5, 5, 5}});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->xAxis->setRange(0, 23);
     mPlot->yAxis->setRange(-1, 6);
     const QImage img = renderOf(mPlot);
@@ -5556,7 +5556,7 @@ void TestGraph::fillBreaksAtAKeyGapPastTheFirstRow()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{-100, -99, -98, -97, 0, 1, 2, 3, 20, 21, 22, 23},
                 std::vector<std::vector<double>>{std::vector<double>(12, 5.0)});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->xAxis->setRange(0, 23);
     mPlot->yAxis->setRange(-1, 6);
     const QImage img = renderOf(mPlot);
@@ -5572,7 +5572,7 @@ void TestGraph::fillOnALogAxisClampsAZeroBaseline()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2, 3}, std::vector<std::vector<double>>{{10, 10, 10}});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(1, 3);
     mPlot->yAxis->setRange(0.1, 100);
@@ -5677,7 +5677,7 @@ void TestGraph::fillFollowsADownsampledLine()
         values[i] = std::sin(2 * M_PI * i / period);
     }
     mg->setData(std::move(keys), std::vector<std::vector<double>>{std::move(values)});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -5695,7 +5695,7 @@ void TestGraph::legendIconDrawsTheLineOverTheSwatch()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 1}});
     mg->setComponentPens({QPen(Qt::blue, 3)});
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -5885,7 +5885,7 @@ void TestGraph::errorBarsAreDroppedWhenABoundColumnDisappears()
 void TestGraph::anEmptySourceKeepsFillsAndErrorBars()
 {
     auto* mg = threeColumnGraph(mPlot);
-    mg->setComponentFill(2, 0.0);
+    mg->setComponentFill({ .owner = 2, .target = 0.0 });
     mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>{{}});
     QCOMPARE(mg->componentCount(), 3);
@@ -5950,9 +5950,9 @@ void TestGraph::aFirstEmptySourceAcceptsItsColumns()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
     QCOMPARE(mg->componentCount(), 0);
-    mg->setComponentFill(4, 0.0);
+    mg->setComponentFill({ .owner = 4, .target = 0.0 });
     MisuseScope misuse;
-    mg->setComponentFill(5, 0.0); // no such column: refused
+    mg->setComponentFill({ .owner = 5, .target = 0.0 }); // no such column: refused
     QCOMPARE(MisuseScope::count(), std::size_t(1));
     QVERIFY(!mg->componentFill(5).has_value());
 }
@@ -5962,7 +5962,7 @@ void TestGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
-    mg->setComponentFill(4, 0.0);
+    mg->setComponentFill({ .owner = 4, .target = 0.0 });
     mg->setComponentErrorBars({ .value = 0, .lower = 3, .upper = 4 });
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 2}, {3, 4}});
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(5, {1, 2}));
@@ -5976,7 +5976,7 @@ void TestGraph::keptComponentsStayEditableDuringAnEmptyWindow()
     QVERIFY(commitEmptyWindow(mPlot, mg));
     mg->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     MisuseScope misuse;
-    mg->setComponentFill(3, 0.0); // no such column: refused
+    mg->setComponentFill({ .owner = 3, .target = 0.0 }); // no such column: refused
     QCOMPARE(MisuseScope::count(), std::size_t(1));
     QVERIFY(!mg->componentFill(3).has_value());
 }
@@ -6118,14 +6118,14 @@ void TestGraph::settingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
-    mg->setComponentFill(0, 0.0);
+    mg->setComponentFill({ .owner = 0, .target = 0.0 });
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
 void TestGraph::clearingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    mg->setComponentFill(0, 0.0);
+    mg->setComponentFill({ .owner = 0, .target = 0.0 });
     settleAndPan(mPlot);
     mg->clearComponentFill(0);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
@@ -6134,7 +6134,7 @@ void TestGraph::clearingAFillRepaintsTheLayer()
 void TestGraph::changingAFillBrushRepaintsTheLayerInTheNewBrush()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     settleAndPan(mPlot);
     mg->setComponentFillBrush(0, QBrush(Qt::blue));
     QCOMPARE(mg->componentFill(0)->brush.color(), QColor(Qt::blue));
@@ -6219,7 +6219,7 @@ void TestGraph::aFillWithoutItsComponentYetIsGray()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
-    mg->setComponentFill(0, 0.0);
+    mg->setComponentFill({ .owner = 0, .target = 0.0 });
     const QColor fill = mg->effectiveFillBrush(*mg->componentFill(0)).color();
     QCOMPARE(fill.rgb(), QColor(Qt::gray).rgb());
     QCOMPARE(fill.alpha(), 64);
@@ -6282,7 +6282,7 @@ void TestGraph::aFillOnAColumnOnlyTheStagedSourceHasIsNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
-    mg->setComponentFill(3, 0.0, QBrush(Qt::red));
+    mg->setComponentFill({ .owner = 3, .target = 0.0, .brush = QBrush(Qt::red) });
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 0.5))));
 }
 
@@ -6801,7 +6801,7 @@ void TestGraph::setBrushAfterAComponentFillRefillsEveryComponent()
     auto* mg = redAndBlueHorizontalLines(mPlot);
     const QBrush brush(QColor(0, 160, 255, 120));
     mg->setBrush(brush);
-    mg->setComponentFill(0, 0.0, QBrush(QColor(255, 0, 255, 120)));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(QColor(255, 0, 255, 120)) });
     const QImage overridden = renderOf(mPlot);
 
     mg->setBrush(brush);
@@ -7002,7 +7002,7 @@ void TestGraph::exportBeforeTheFirstResampleHasTheLines()
     mPlot->yAxis->setRange(-1.5, 1.5);
 
     // No replot first: the export is the first frame.
-    const QImage image = mPlot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(draws(image, mPlot->axisRect()->rect(), isRed),
              "the export right after setData has no lines");
 }
@@ -7440,7 +7440,7 @@ void TestGraph::aCrossingFillIsTwoLobesOnTheGpu()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1 }, std::vector<std::vector<double>> { { -1, 1 } });
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->setComponentFill(0, 0.0, QBrush(Qt::green));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::green) });
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setRange(-1, 1);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -8029,7 +8029,7 @@ void TestGraph::aGraphRowCastsToAPlottableRow()
 void TestGraph::setBrushKeepsAFillsConstantTarget()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
-    mg->setComponentFill(0, 5.0, QBrush(Qt::green));
+    mg->setComponentFill({ .owner = 0, .target = 5.0, .brush = QBrush(Qt::green) });
     const QBrush brush(QColor(255, 0, 0, 120));
     mg->setBrush(brush);
 

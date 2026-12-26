@@ -30,6 +30,8 @@ Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing
 
 Angles and widths are typed. Tick-label rotations, text rotations, polar angles and connector angles take QCP::Degrees (`45_deg`); QCPTextStyle::rotation replaces rotationDegrees. Bar and financial widths and bar-group spacing take QCP::Length (axis units, QCP::PixelLength or QCP::RatioLength); WidthType and SpacingType are gone. Breaking: see "Angles and widths" in docs/migrating.md.
 
+Structs, durations and number formats. Exports take QCPExportOptions, setComponentFill takes QCPGraph::Fill, per-row additions take QCPFinancialData/QCPStatisticalBoxData, busy and data-swap delays use std::chrono::milliseconds without the Ms suffix, and axis number formats take QCP::NumberFormat. Breaking: see "Structs, durations and number formats" in docs/migrating.md.
+
 Every plottable reads its rows from a data source. QCPDataContainer is gone. Breaking: see "The data container" in
 docs/migrating.md.
   - Bars, curves, candles, boxes, polar graphs and your own QCPPlottable1D types take setData(), addData(),

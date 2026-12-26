@@ -79,7 +79,7 @@ public:
 
 int pixelsOfColor(QCustomPlot& plot, const QColor& color)
 {
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     int count = 0;
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
@@ -1052,7 +1052,7 @@ void roundTripThroughADeadPlot(Feed feed)
 {
     QCustomPlot b;
     settle(b);
-    const QImage empty = b.toPixmap(400, 300).toImage();
+    const QImage empty = b.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto* a = new QCustomPlot;
     auto handle = a->add<T>();
@@ -1071,7 +1071,7 @@ void roundTripThroughADeadPlot(Feed feed)
     QTRY_VERIFY_WITH_TIMEOUT(!moved->busy(), 5000);
     b.rescaleAxes();
     settle(b);
-    QVERIFY(b.toPixmap(400, 300).toImage() != empty);
+    QVERIFY(b.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != empty);
 }
 } // namespace
 
@@ -1144,11 +1144,11 @@ void TestBuilder::multiGraphScatterColoursChangeTheDrawing()
     g->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 9 }));
     QTRY_VERIFY_WITH_TIMEOUT(!g->busy(), 5000);
     settle(plot);
-    const QImage plain = plot.toPixmap(400, 300).toImage();
+    const QImage plain = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     g.setGradient(QCPColorGradient(QCPColorGradient::gpHot))
         .setColorValues(std::vector<double>{0, 5, 10});
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != plain);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != plain);
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1162,7 +1162,7 @@ void TestBuilder::addPolar()
     area->angularAxis()->setRange(0, 360);
     area->radialAxis(0)->setRange(0, 10);
     settle(plot);
-    const QImage withoutGraph = plot.toPixmap(400, 300).toImage();
+    const QImage withoutGraph = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues).setName("p");
     QVERIFY(graph);
@@ -1170,7 +1170,7 @@ void TestBuilder::addPolar()
     QCOMPARE(graph->dataCount(), 3);
     QCOMPARE(plot.legend->itemCount(), 1);
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != withoutGraph);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != withoutGraph);
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1210,13 +1210,13 @@ void TestBuilder::takePolarGraph()
     area->angularAxis()->setRange(0, 360);
     area->radialAxis(0)->setRange(0, 10);
     settle(plot);
-    const QImage withoutGraph = plot.toPixmap(400, 300).toImage();
+    const QImage withoutGraph = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);
     QVERIFY(graph);
     QCOMPARE(plot.legend->itemCount(), 1);
     settle(plot);
-    QVERIFY(plot.toPixmap(400, 300).toImage() != withoutGraph);
+    QVERIFY(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage() != withoutGraph);
 
     auto taken = plot.take(graph);
     QVERIFY(taken);
@@ -1225,7 +1225,7 @@ void TestBuilder::takePolarGraph()
     QCOMPARE(taken->keyAxis(), nullptr);
     // Nothing of the graph is left on the axis: the plot draws what it drew before it.
     settle(plot);
-    QCOMPARE(plot.toPixmap(400, 300).toImage(), withoutGraph);
+    QCOMPARE(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), withoutGraph);
     QCOMPARE(gMisuses, 0);
 
     // A polar graph is owned by a polar area, so the plot cannot take one back: the refused add

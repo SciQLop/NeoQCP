@@ -53,7 +53,7 @@ int polygonCount(const QCPDrawList& list)
 
 QImage renderOf(QCustomPlot* plot)
 {
-  return plot->toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+  return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! A setter every drawing path must honour: the layer it dirties and the pixels it changes.

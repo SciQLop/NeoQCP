@@ -371,7 +371,7 @@ void TestIntervals::emptyDataDrawsNothing()
 {
     QCPLaneLayout layout;
     QVERIFY(mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get());
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull()); // must not crash
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull()); // must not crash
 }
 
 void TestIntervals::barsAreDrawnOnTheirLanes()
@@ -379,7 +379,7 @@ void TestIntervals::barsAreDrawnOnTheirLanes()
     QCPLaneLayout layout;
     layout.setPlacement(QCPLaneLayout::Placement::Lanes);
     twoBars(mPlot, &layout);
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const double laneA = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
     const double laneB = laneA * 3;
     QVERIFY(isRedish(pixelAt(image, mPlot, 25, laneA)));    // inside bar 0
@@ -415,15 +415,15 @@ void TestIntervals::barsRebuildOnlyWhenTheViewChanges()
 {
     QCPLaneLayout layout;
     auto* iv = twoBars(mPlot, &layout);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto builds = iv->buildCount();
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(iv->buildCount(), builds);
     mPlot->xAxis->setRange(5, 105);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(iv->buildCount(), builds + 1);
     layout.setLaneHeight(20);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(iv->buildCount(), builds + 2);
 }
 
@@ -431,7 +431,7 @@ void TestIntervals::stripPlacementIsTranslucent()
 {
     QCPLaneLayout layout; // Placement::Strip by default
     twoBars(mPlot, &layout);
-    const QColor c = pixelAt(mPlot->toPixmap(400, 300).toImage(), mPlot, 25, 7);
+    const QColor c = pixelAt(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), mPlot, 25, 7);
     QVERIFY2(c.red() > 150 && c.green() > 40, qPrintable(c.name())); // red blended with white
 }
 
@@ -446,7 +446,7 @@ void TestIntervals::labelIsDrawnOnlyWhenItFits()
     iv->setData(std::move(c));
     iv->setCategoryColors({ Qt::white });
     mPlot->xAxis->setRange(0, 100);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(iv->mLabelRects.size(), std::size_t { 1 });
     QCOMPARE(iv->mLabelRects[0].row, 0);
 }
@@ -556,7 +556,7 @@ void TestIntervals::mergedBarsGetNoLabel()
     iv->setData(std::move(c));
     iv->setCategoryColors({ Qt::red });
     mPlot->xAxis->setRange(0, 100);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QVERIFY(iv->mLabelRects.empty());
 }
 
@@ -650,7 +650,7 @@ void TestIntervals::recordedIntervalsMatchTheirReferences()
     }
     plot.replot();
     QVERIFY2(intervals->mCore.recordedCommandCount() > 0, "the intervals recorded nothing");
-    checkReference(plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32), name);
+    checkReference(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32), name);
 }
 
 void TestIntervals::aPannedIntervalStaysCorrect()
@@ -666,14 +666,14 @@ void TestIntervals::aPannedIntervalStaysCorrect()
     const double centre = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
     const int rowY = qRound(mPlot->axisRect()->rect().top() + centre);
     const int oldX = qRound(mPlot->xAxis->coordToPixel(25));
-    const QImage before = mPlot->toPixmap(400, 300).toImage();
+    const QImage before = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY2(iv->mCore.recordedCommandCount() > 0, "the intervals recorded nothing");
     QVERIFY2(isRedish(pixelAt(before, mPlot, 25, centre)), "the visible bar was not drawn");
     const int recordings = iv->mCore.recordingCount();
 
     // The bars are pixels: a pan remakes the recording, and the bar that was out of view comes in.
     mPlot->xAxis->setRange(100, 300);
-    const QImage after = mPlot->toPixmap(400, 300).toImage();
+    const QImage after = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QCOMPARE(iv->mCore.recordingCount(), recordings + 1);
     const double dpr = after.devicePixelRatio();
     QVERIFY2(!isRedish(after.pixelColor(qRound(oldX * dpr), qRound(rowY * dpr))),
@@ -694,7 +694,7 @@ void TestIntervals::labelsStayAboveTheBars()
     auto c = columns({ 0 }, { 100 }, { layout.laneIndex("A") });
     c.labels = QStringList { labelSpanningHalfTheAxisRect(mPlot) };
     iv->setData(std::move(c));
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const double centre = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
     QVERIFY(isRedish(pixelAt(image, mPlot, 5, centre)));
     QVERIFY2(labelPixels(image, mPlot, centre) > 5, "the label is under the bars");
@@ -746,7 +746,7 @@ void TestIntervals::labelsAndLaneNamesUseThePlotFont()
     labelled->setData(std::move(c));
     const QRect rect = mPlot->axisRect()->rect();
     const int laneHeight = qRound(lanes.lanePixelHeight(rect));
-    const QImage withLabel = mPlot->toPixmap(400, 300).toImage();
+    const QImage withLabel = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const int label = darkRows(withLabel, QRect(rect.left() + 2, rect.top() + 1, rect.width() - 4,
                                                 laneHeight - 2));
     QVERIFY2(label >= capHeight - 2,
@@ -757,7 +757,7 @@ void TestIntervals::labelsAndLaneNamesUseThePlotFont()
     QCPLaneLayout strip; // Placement::Strip: the lane names are drawn at the left edge
     auto* named = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&strip)).get();
     named->setData(columns({ 60 }, { 90 }, { strip.laneIndex("A") }));
-    const QImage withName = mPlot->toPixmap(400, 300).toImage();
+    const QImage withName = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const int name = darkColumns(withName, QRect(rect.left() + 2, rect.top() + 1, 60, rect.height() - 2));
     const int width = QFontMetrics(font).boundingRect(QLatin1Char('A')).width();
     QVERIFY2(name >= width - 2,
@@ -777,13 +777,13 @@ void TestIntervals::aDataChangeRedrawsTheLabels()
     c.labels = QStringList { labelSpanningHalfTheAxisRect(mPlot) };
     iv->setData(std::move(c));
     const double centre = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
-    QVERIFY(labelPixels(mPlot->toPixmap(400, 300).toImage(), mPlot, centre) > 5);
+    QVERIFY(labelPixels(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), mPlot, centre) > 5);
 
     // The labels live on a layer of their own: new data must repaint it too.
     auto again = columns({ 0 }, { 100 }, { layout.laneIndex("A") });
     again.labels = QStringList { QString() };
     iv->setData(std::move(again));
-    QCOMPARE(labelPixels(mPlot->toPixmap(400, 300).toImage(), mPlot, centre), 0);
+    QCOMPARE(labelPixels(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), mPlot, centre), 0);
 }
 
 void TestIntervals::hitTestOnEmptyPlottable()
@@ -1387,7 +1387,7 @@ void TestIntervals::labelCentresInTheVisiblePart()
     c.labels = QStringList { "long interval" };
     iv->setData(std::move(c));
     mPlot->xAxis->setRange(0, 100);
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(iv->mLabelRects.size(), std::size_t { 1 });
     const QRectF label = iv->mLabelRects[0].rect;
     const double visibleCentre = (mPlot->axisRect()->rect().left() + mPlot->xAxis->coordToPixel(60)) / 2;
@@ -1405,7 +1405,7 @@ QImage waveImage(QCustomPlot* plot, QCPLaneLayout* layout, QCPIntervals::Style s
     iv->setData(columns({ 20 }, { 80 }, { layout->laneIndex("A") }));
     layout->laneIndex("B");
     plot->xAxis->setRange(0, 100);
-    return plot->toPixmap(400, 300).toImage();
+    return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 }
 
 QColor background(QCustomPlot* plot) { return plot->backgroundBrush().color(); }
@@ -1615,7 +1615,7 @@ void TestIntervals::stackedLaneHasAnIdleLinePerRow()
     iv->setCategoryColors({ Qt::red });
     iv->setData(columns({ 40, 50 }, { 80, 90 }, { layout.laneIndex("A"), layout.laneIndex("A") }));
     mPlot->xAxis->setRange(0, 100);
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const double row = layout.lanePixelHeight(mPlot->axisRect()->rect());
     const QColor background = mPlot->backgroundBrush().color();
     QVERIFY(pixelAt(image, mPlot, 10, row / 2) != background);      // first row's line
@@ -1750,7 +1750,7 @@ void TestIntervals::categoryStackNamesItsRows()
 {
     QCPLaneLayout layout;
     auto* iv = modes(mPlot, &layout, { 0, 40 }, { 30, 70 }, { 1, 0 });
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     const auto names = iv->rowNames();
     QCOMPARE(names.size(), std::size_t { 2 });
     QCOMPARE(names[0].second, QString("HKM")); // first seen
@@ -1930,7 +1930,7 @@ void TestIntervals::aTickLabelColourChangeReInksTheWaveBackdrop()
 
     mPlot->xAxis->setTickLabelColor(QColor(0, 0, 255));
     mPlot->replot();
-    const QColor blueInk = pixelAt(mPlot->toPixmap(400, 300).toImage(), mPlot, 10, lane + 3);
+    const QColor blueInk = pixelAt(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), mPlot, 10, lane + 3);
 
     QVERIFY2(redInk.red() > redInk.blue(), "the shading is not in the tick label colour");
     QVERIFY2(blueInk.blue() > blueInk.red(), "the shading kept the old tick label colour");
@@ -1958,7 +1958,7 @@ void TestIntervals::theLegendIconIsRecorded()
     mPlot->legend->setVisible(true);
     mPlot->legend->clearItems();
     QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, intervals)));
-    [[maybe_unused]] const QPixmap painted = mPlot->toPixmap(300, 200);
+    [[maybe_unused]] const QPixmap painted = mPlot->toPixmap(QCPExportOptions { .size = QSize(300, 200) });
     const QCPDrawList& icon = intervals->mCore.iconRecordedList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
     // The icon names positions in the icon rect: no data box, or the replay would fit it.
@@ -1977,7 +1977,7 @@ int blendedIconPixels(QCustomPlot& plot, const QColor& fill)
     // The plot's default forces antialiasing on every plottable: each layerable keeps its own here.
     plot.setAntialiasedElements(QCP::aeNone);
     plot.resize(400, 300);
-    const QImage image = plot.toPixmap(400, 300, 1.0).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 1.0 }).toImage();
     const QRect icon(plot.legend->item(0)->rect().topLeft(), plot.legend->iconSize());
     int blended = 0;
     for (int y = icon.top(); y <= icon.bottom(); ++y)

@@ -417,7 +417,7 @@ void TestMetaSurface::spikeBindingDrivesTheSetterAndRepaints()
     auto [calledTarget, calledSource] = c.make(*called);
     write(calledSource, c.property, c.other);
     write(calledTarget, c.property, c.other);
-    QCOMPARE(bound->toPixmap(400, 300).toImage(), called->toPixmap(400, 300).toImage());
+    QCOMPARE(bound->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), called->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage());
 }
 
 void TestMetaSurface::spikeSlotDeletingTheObject_data() { addSpikeRowsWithTiming(); }
@@ -1003,11 +1003,12 @@ const QVector<Exception>& exceptions()
 {
     static const QVector<Exception> list {
         { &QCPAxis::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter" },
         { &QCPAxis::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "clamps to [-90, 90]" },
         { &QCPPlottable::staticMetaObject, "selection", Rule::TrimmedBySelectable,
           [](QObject* object)
@@ -1024,24 +1025,28 @@ const QVector<Exception>& exceptions()
           [](QObject*) { return QVariant(QPen(Qt::blue, 3)); }, nullptr,
           "repaints when only a component differs (plottable-line.cpp:84)" },
         { &QCPPolarAxisAngular::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one (angularaxis.cpp)" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter (angularaxis.cpp)" },
         { &QCPPolarAxisRadial::staticMetaObject, "numberFormat", Rule::Refuses,
-          [](QObject*) { return QVariant(QStringLiteral("eb")); },
-          [](QObject*) { return QVariant(QStringLiteral("xb")); },
-          "parses the format code and refuses an invalid one (radialaxis.cpp)" },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'e', true, false }); },
+          [](QObject*) { return QVariant::fromValue(QCP::NumberFormat { 'x', true, false }); },
+          "refuses an invalid format letter (radialaxis.cpp)" },
         { &QCPPolarAxisAngular::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "the label painter clamps to [-90, 90]" },
         { &QCPPolarAxisRadial::staticMetaObject, "tickLabelRotation", Rule::Clamps,
-          [](QObject*) { return QVariant(45.0); }, [](QObject*) { return QVariant(120.0); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 45.0 }); },
+          [](QObject*) { return QVariant::fromValue(QCP::Degrees { 120.0 }); },
           "the label painter clamps to [-90, 90]" },
-        { &QCustomPlot::staticMetaObject, "dataSwapDebounceMs", Rule::Clamps,
-          [](QObject*) { return QVariant(250); }, [](QObject*) { return QVariant(-5); },
+        { &QCustomPlot::staticMetaObject, "dataSwapDebounce", Rule::Clamps,
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(250)); },
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(-5)); },
           "a negative window is none (core.cpp)" },
-        { &QCustomPlot::staticMetaObject, "dataSwapMaxWaitMs", Rule::Clamps,
-          [](QObject*) { return QVariant(1500); }, [](QObject*) { return QVariant(-5); },
+        { &QCustomPlot::staticMetaObject, "dataSwapMaxWait", Rule::Clamps,
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(1500)); },
+          [](QObject*) { return QVariant::fromValue(std::chrono::milliseconds(-5)); },
           "a negative wait is none (core.cpp)" },
         { &QCustomPlot::staticMetaObject, "currentLayer", Rule::Refuses,
           [](QObject* object)
@@ -2433,8 +2438,8 @@ const QVector<FormRow>& formRows()
                        { "creationModeEnabled", "creationModifier", "bufferDevicePixelRatio",
                          "antialiasedElements", "notAntialiasedElements", "interactions",
                          "plottingHints", "selectionRectMode", "selectionRect",
-                         "skipReplotsWhenHidden", "itemIndexing", "dataSwapDebounceMs",
-                         "dataSwapMaxWaitMs", "currentLayer" });
+                         "skipReplotsWhenHidden", "itemIndexing", "dataSwapDebounce",
+                         "dataSwapMaxWait", "currentLayer" });
         r += plainRows(&QCPItemRichText::staticMetaObject, { "cornerRadius" });
         r += plainRows(&QCPItemRSpan::staticMetaObject, { "keyRange", "valueRange" });
         r += plainRows(&QCPItemSpan::staticMetaObject, { "range" });
@@ -2733,12 +2738,12 @@ void TestMetaSurface::polarNumberFormatIsWhatIsDrawn()
     // The angular axis ticks every 30 by default: a few ticks, not a million.
     if (auto fixed = axis->ticker().dynamicCast<QCPAxisTickerFixed>())
         fixed->setTickStep(1e7);
-    const QImage before = plot->toPixmap(400, 300).toImage();
+    const QImage before = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QVariant reported = axis->property("numberFormat");
-    QVERIFY(axis->setProperty("numberFormat", QStringLiteral("e")));
+    QVERIFY(axis->setProperty("numberFormat", QVariant::fromValue(QCP::NumberFormat { 'e', false, false })));
     QVERIFY(axis->setProperty("numberFormat", reported));
     QCOMPARE(axis->property("numberFormat"), reported);
-    QCOMPARE(plot->toPixmap(400, 300).toImage(), before);
+    QCOMPARE(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(), before);
 }
 
 void TestMetaSurface::revisionNotifiesThroughChanged_data()

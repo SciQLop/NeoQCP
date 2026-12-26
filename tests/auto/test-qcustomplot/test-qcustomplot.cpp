@@ -42,7 +42,7 @@ void TestQCustomPlot::anEmptyPlotReplotsQuietly()
     QCPGraph* graph = plot.axisRect()->add<QCPGraph>();
     graph->setData(QVector<double> { 0.0, 1.0, 2.0 }, QVector<double> { 0.0, 1.0, 0.0 });
     plot.replot();
-    const QImage before = plot.toPixmap(640, 480).toImage();
+    const QImage before = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage();
     QVERIFY(!before.isNull());
 
     // A replot at an empty size draws nothing and says nothing.
@@ -62,7 +62,7 @@ void TestQCustomPlot::anEmptyPlotReplotsQuietly()
     // A real size again draws what it drew before.
     plot.resize(640, 480);
     plot.replot();
-    const QImage after = plot.toPixmap(640, 480).toImage();
+    const QImage after = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage();
     QCOMPARE(after, before);
 }
 

@@ -29,7 +29,7 @@ int main(int argc, char** argv)
     plot.rescaleAxes();
 
     const QString file = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("consumer.png");
-    if (!plot.savePng(file, 400, 300))
+    if (!plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }))
         return fail("savePng returned false");
     if (QImage(file).size() != QSize(400, 300))
         return fail("the saved image does not have the requested size");

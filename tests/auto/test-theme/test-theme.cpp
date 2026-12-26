@@ -1,4 +1,5 @@
 #include "test-theme.h"
+#include <chrono>
 #include "misuse-recorder.h"
 
 #include <QMetaProperty>
@@ -196,8 +197,8 @@ void TestTheme::themeShortcutOnSharedThemeCopiesOwn()
     shared->setCrosshairColor(QColor(10, 11, 12));
     shared->setBusyIndicatorSymbol(QStringLiteral("*"));
     shared->setBusyFadeAlpha(0.7);
-    shared->setBusyShowDelayMs(123);
-    shared->setBusyHideDelayMs(456);
+    shared->setBusyShowDelay(std::chrono::milliseconds { 123 });
+    shared->setBusyHideDelay(std::chrono::milliseconds { 456 });
 
     auto* other = new QCustomPlot(nullptr);
     other->show();
@@ -296,8 +297,8 @@ void TestTheme::busyIndicatorDefaults()
     QCPTheme theme;
     QCOMPARE(theme.busyIndicatorSymbol(), QStringLiteral("⟳"));
     QCOMPARE(theme.busyFadeAlpha(), 0.3);
-    QCOMPARE(theme.busyShowDelayMs(), 500);
-    QCOMPARE(theme.busyHideDelayMs(), 500);
+    QCOMPARE(theme.busyShowDelay(), std::chrono::milliseconds(500));
+    QCOMPARE(theme.busyHideDelay(), std::chrono::milliseconds(500));
 }
 
 void TestTheme::busyIndicatorLightFactory()
@@ -305,8 +306,8 @@ void TestTheme::busyIndicatorLightFactory()
     const auto theme = QCPTheme::light(mPlot);
     QCOMPARE(theme->busyIndicatorSymbol(), QStringLiteral("⟳"));
     QCOMPARE(theme->busyFadeAlpha(), 0.3);
-    QCOMPARE(theme->busyShowDelayMs(), 500);
-    QCOMPARE(theme->busyHideDelayMs(), 500);
+    QCOMPARE(theme->busyShowDelay(), std::chrono::milliseconds(500));
+    QCOMPARE(theme->busyHideDelay(), std::chrono::milliseconds(500));
 }
 
 namespace
@@ -447,7 +448,7 @@ void TestTheme::aTextColourReachesThePicture()
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark);
-    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage darkShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red draws red on a dark theme");
     QVERIFY2(holdsColour(darkShot, pixelBox(*unset), dark->foreground()),
@@ -456,7 +457,7 @@ void TestTheme::aTextColourReachesThePicture()
              "no dark ink inside it: it did not keep the light theme's colour");
 
     mPlot->setTheme(light);
-    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage lightShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(lightShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red keeps it on a light theme");
     QVERIFY2(holdsColour(lightShot, pixelBox(*unset), light->foreground()),
@@ -490,13 +491,13 @@ void TestTheme::aRichTextFollowsTheColour()
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark);
-    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage darkShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(darkShot, topHalf, dark->foreground()),
              "html given no colour draws the theme foreground");
     QVERIFY2(holdsColour(darkShot, bottomHalf, QColor(Qt::red)), "html given red draws red");
 
     mPlot->setTheme(light);
-    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
+    const QImage lightShot = mPlot->toPixmap(QCPExportOptions { .size = QSize(240, 200) }).toImage();
     QVERIFY2(holdsColour(lightShot, topHalf, light->foreground()),
              "html follows the light theme too");
     mPlot->setTheme(nullptr);
@@ -574,5 +575,5 @@ void TestTheme::aDeletedThemeLeavesBlackText()
 
     QCOMPARE(text->color(), QColor(Qt::black));
     QCOMPARE(text->selectedColor(), QColor(Qt::blue));
-    QVERIFY(!mPlot->toPixmap(200, 150).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) }).isNull());
 }

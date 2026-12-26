@@ -34,7 +34,7 @@ What that means for your code:
 - `setBufferDevicePixelRatio()` still exists. The ratio also follows the screen on its own when the window moves.
 - The `NEOQCP_RHI_BACKEND` environment variable forces a backend: `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12`.
 
-Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`, `toPainter()`) keep their signatures and still draw with `QPainter`.
+Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`) take `QCPExportOptions` (see "Structs, durations and number formats" below); `toPainter()` keeps its arguments. They still draw with `QPainter`.
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
@@ -883,3 +883,21 @@ Angles are a `QCP::Degrees` (`45_deg`, or `QCP::Degrees { 45 }`); widths and spa
 | `group->setSpacingType(QCPBarsGroup::stAbsolute); group->setSpacing(4)` | `group->setSpacing(4_px)` |
 | `group->setSpacingType(QCPBarsGroup::stPlotCoords)` / `stAxisRectRatio` | `group->setSpacing(0.1)` / `setSpacing(QCP::RatioLength { 0.1 })` |
 | `QCPBars::widthType()`, `QCPFinancial::widthType()`, `QCPBarsGroup::spacingType()` | gone: `width()` and `spacing()` return `QCP::Length` |
+
+## Structs, durations and number formats
+
+Exports take a `QCPExportOptions` struct; per-row additions take the row's data struct; delays take
+`std::chrono::milliseconds`; axis number formats take `QCP::NumberFormat`.
+
+| 2.x code | What to write |
+|---|---|
+| `plot.toPixmap(width, height, scale)` | `plot.toPixmap(QCPExportOptions { .size = QSize(width, height), .scale = scale })` |
+| `plot.savePng(path, width, height, scale, quality, resolution, unit)` | `plot.savePng(path, QCPExportOptions { .size = QSize(width, height), .scale = scale, .quality = quality, .resolution = resolution, .resolutionUnit = unit })` |
+| `saveJpg`, `saveBmp`, `savePdf`, `saveRastered` extra arguments | the matching `QCPExportOptions` fields (`.exportPen`, `.pdfCreator`, `.pdfTitle` for PDF) |
+| `graph->setComponentFill(owner, value, brush)` | `graph->setComponentFill({ .owner = owner, .target = value, .brush = brush })` |
+| `financial->addData(key, open, high, low, close)` | `financial->addData(QCPFinancialData { .key = key, .open = open, .high = high, .low = low, .close = close })` |
+| `box->addData(key, min, q1, median, q3, max, outliers)` | `box->addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` |
+| `setBusyShowDelayMs(ms)`, `setBusyHideDelayMs(ms)`, `resetBusyShowDelayMs()`, `effectiveBusyShowDelayMs()` | `setBusyShowDelay(ms)`, `setBusyHideDelay(ms)`, `resetBusyShowDelay()`, `effectiveBusyShowDelay()` taking/returning `std::chrono::milliseconds` (`200ms`) |
+| `QCPTheme::setBusyShowDelayMs`, `busyShowDelayMs` and the hide twins | `setBusyShowDelay`, `busyShowDelay` and the hide twins (`std::chrono::milliseconds`) |
+| `plot->setDataSwapDebounceMs(ms)`, `setDataSwapMaxWaitMs(ms)`, `dataSwapDebounceMs()`, `dataSwapMaxWaitMs()` | `setDataSwapDebounce(ms)`, `setDataSwapMaxWait(ms)`, `dataSwapDebounce()`, `dataSwapMaxWait()` (`std::chrono::milliseconds`; the changed signals lose the `Ms`) |
+| `axis->setNumberFormat(QStringLiteral("eb"))` | `axis->setNumberFormat(QCP::NumberFormat { 'e', true, false })` (fields: format letter, beautiful powers, multiplication cross) |

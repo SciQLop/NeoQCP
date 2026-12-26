@@ -63,7 +63,7 @@ QImage frameOf(QCustomPlot* plot)
     plot->xAxis->grid()->setVisible(false);
     plot->yAxis->grid()->setVisible(false);
     plot->resize(300, 200);
-    return plot->toPixmap(300, 200).toImage();
+    return plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 }
 
 QColor pixelAt(const QImage& frame, QCustomPlot* plot, double key, double value)
@@ -731,7 +731,7 @@ void TestQCPBars::barsSelectionReRecordsAndUsesTheDecorator()
 
     const auto pixelOfBar = [this](double key)
     {
-        const QImage image = mPlot->toPixmap(300, 200).toImage();
+        const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
         const double dpr = image.devicePixelRatio();
         return image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key) * dpr),
                                 qRound(mPlot->yAxis->coordToPixel(1) * dpr));

@@ -3,6 +3,7 @@ and plottable groups with their legend rows, lanes and intervals, the waterfall,
 
 import gc
 import os
+from datetime import timedelta
 import subprocess
 import sys
 import textwrap
@@ -452,19 +453,21 @@ def test_waterfall_refuses_unequal_lengths_and_appends(qapp):
 def test_busy_indicator_options_have_defaults_and_resets(qapp):
     graph = QCustomPlot().axisRect().line([0.0, 1.0], [0.0, 1.0])
     default = (graph.effectiveBusyIndicatorSymbol(), graph.effectiveBusyFadeAlpha(),
-               graph.effectiveBusyShowDelayMs(), graph.effectiveBusyHideDelayMs())
+               graph.effectiveBusyShowDelay(), graph.effectiveBusyHideDelay())
     graph.setBusyIndicatorSymbol("...")
     graph.setBusyFadeAlpha(0.25)
-    graph.setBusyShowDelayMs(7)
-    graph.setBusyHideDelayMs(9)
+    graph.setBusyShowDelay(7)
+    graph.setBusyHideDelay(timedelta(milliseconds=9))
     assert (graph.effectiveBusyIndicatorSymbol(), graph.effectiveBusyFadeAlpha(),
-            graph.effectiveBusyShowDelayMs(), graph.effectiveBusyHideDelayMs()) == ("...", 0.25, 7, 9)
+            graph.effectiveBusyShowDelay(), graph.effectiveBusyHideDelay()) == ("...", 0.25, timedelta(milliseconds=7), timedelta(milliseconds=9))
     graph.resetBusyIndicatorSymbol()
     graph.resetBusyFadeAlpha()
-    graph.resetBusyShowDelayMs()
-    graph.resetBusyHideDelayMs()
+    graph.resetBusyShowDelay()
+    graph.resetBusyHideDelay()
     assert (graph.effectiveBusyIndicatorSymbol(), graph.effectiveBusyFadeAlpha(),
-            graph.effectiveBusyShowDelayMs(), graph.effectiveBusyHideDelayMs()) == default
+            graph.effectiveBusyShowDelay(), graph.effectiveBusyHideDelay()) == default
+    graph.setBusyShowDelay(timedelta(milliseconds=3))
+    assert graph.effectiveBusyShowDelay() == timedelta(milliseconds=3)
 
 
 def test_busy_flag_is_reported_by_busy_and_its_signal(qapp):

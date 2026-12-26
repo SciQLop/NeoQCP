@@ -1194,7 +1194,7 @@ void TestDataSource2D::colormapExportToPixmap()
     cm->rescaleAxes();
 
     // Export immediately — no event loop pumping, so async pipeline has no result
-    QPixmap pix = mPlot->toPixmap(400, 300);
+    QPixmap pix = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pix.isNull());
 
     // Verify the colormap actually rendered: the center of the plot area should

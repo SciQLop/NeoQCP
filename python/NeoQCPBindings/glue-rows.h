@@ -117,7 +117,7 @@ bool addBoxes(Plottable& boxes, std::initializer_list<NamedArgument> arguments, 
         return false;
     }
     const QCPStatisticalBoxData& box = rows.front();
-    boxes.addData(box.key, box.minimum, box.lowerQuartile, box.median, box.upperQuartile, box.maximum, asQVector(*beyond));
+    boxes.addData(box, asQVector(*beyond));
     return true;
 }
 

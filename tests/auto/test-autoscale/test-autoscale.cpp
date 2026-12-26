@@ -287,7 +287,7 @@ void TestAutoscale::anExportFitsToo()
     prepare(plot);
     graphOn(plot, 10.0);
 
-    QVERIFY(!plot.toPixmap(200, 150).isNull());
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(200, 150) }).isNull());
 
     verifyRange(plot.xAxis->range(), -0.5, 10.5);
 }

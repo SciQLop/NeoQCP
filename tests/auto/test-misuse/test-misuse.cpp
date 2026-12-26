@@ -451,7 +451,7 @@ void TestMisuse::setComponentFillRefusesAnUnknownColumn()
     QCPGraph* graph = plot.addGraph();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 2 });
 
-    graph->setComponentFill(5, 0.0);
+    graph->setComponentFill({ .owner = 5, .target = 0.0 });
 
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(!graph->componentFill(5));

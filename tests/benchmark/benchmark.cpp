@@ -1728,7 +1728,7 @@ void Benchmark::QCPGraph_Standard()
                                   std::vector<double>(y1.begin(), y1.end()),
                                   std::vector<double>(y2.begin(), y2.end()),
                                   std::vector<double>(y3.begin(), y3.end())});
-    mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100)));
+    mg->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(QColor(100, 0, 0, 100)) });
     mPlot->rescaleAxes();
     mPlot->xAxis->scaleRange(0.7, mPlot->xAxis->range().center());
 
@@ -3321,7 +3321,7 @@ void Benchmark::QCPPolar_Export10k()
     mPlot->replot();
     QBENCHMARK
     {
-        Q_UNUSED(mPlot->toPixmap(400, 300));
+        Q_UNUSED(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }));
     }
 }
 

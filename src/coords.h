@@ -20,6 +20,7 @@
 #include "spatial-index.h"
 
 #include <QDebug>
+#include <chrono>
 #include <QPointF>
 #include <QRectF>
 #include <compare>
@@ -356,6 +357,7 @@ Q_DECLARE_METATYPE(QCP::Extent)
 Q_DECLARE_METATYPE(QCP::NumberFormat)
 Q_DECLARE_METATYPE(QCP::ViewportRatio)
 Q_DECLARE_METATYPE(QCP::RatioOffset)
+Q_DECLARE_METATYPE(std::chrono::milliseconds)
 
 // The custom mapping is written in the position types above: it comes after them, not before.
 #include "coords-custom.h"

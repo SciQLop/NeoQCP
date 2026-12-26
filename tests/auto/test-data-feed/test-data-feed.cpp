@@ -1,4 +1,5 @@
 #include "test-data-feed.h"
+#include <chrono>
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
 #include "datasource/data-feed.h"
@@ -1610,7 +1611,7 @@ void TestDataFeed::aWaitGoesOnUntilThereIsRoom()
 void TestDataFeed::aStagedGraphWaitsForRoomThroughTheSwap()
 {
     QCustomPlot plot;
-    plot.setDataSwapDebounceMs(10'000);
+    plot.setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     QCPGraph* graph = graphWithRows(plot, { 0, 1 });
     plot.replot(QCustomPlot::rpImmediateRefresh);
     graph->setDeferredDataSwap(true);

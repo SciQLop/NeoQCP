@@ -475,8 +475,8 @@
     <rejection class="QCustomPlot" field-name="mCreationModeEnabled"/>
     <rejection class="QCustomPlot" field-name="mCreationModifier"/>
     <rejection class="QCustomPlot" field-name="mCurrentLayer"/>
-    <rejection class="QCustomPlot" field-name="mDataSwapDebounceMs"/>
-    <rejection class="QCustomPlot" field-name="mDataSwapMaxWaitMs"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapDebounce"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapMaxWait"/>
     <rejection class="QCustomPlot" field-name="mDataSwapRequested"/>
     <rejection class="QCustomPlot" field-name="mDataSwapTimer"/>
     <rejection class="QCustomPlot" field-name="mDeliveringReplotSignal"/>
@@ -986,6 +986,41 @@
         </add-function>
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
             <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+    </value-type>
+
+    <!-- std::chrono::milliseconds: Python passes milliseconds as a number or a datetime.timedelta and reads a timedelta. -->
+    <primitive-type name="std::chrono::milliseconds" target-lang-api-name="PyObject">
+        <conversion-rule>
+            <native-to-target>return millisecondsToPython(%in);</native-to-target>
+            <target-to-native>
+                <add-conversion type="PyObject" check="isPythonMilliseconds(%in)">%out = millisecondsFromPython(%in);</add-conversion>
+            </target-to-native>
+        </conversion-rule>
+    </primitive-type>
+
+    <!-- QCPExportOptions: the arguments of toPixmap() and save*(). Its fields are the export settings, and its
+         constructor takes them as keywords with the C++ defaults. -->
+    <value-type name="QCPExportOptions" default-constructor="QCPExportOptions()">
+        <modify-function signature="QCPExportOptions(const QCPExportOptions&amp;)" remove="all"/>
+        <add-function signature="QCPExportOptions()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions;</inject-code>
+        </add-function>
+        <add-function signature="QCPExportOptions(QSize@size@ = QSize(), double@scale@ = 1.0, int@quality@ = -1, int@resolution@ = 96, QCP::ResolutionUnit@resolutionUnit@ = QCP::ruDotsPerInch, QCP::ExportPen@exportPen@ = QCP::epAllowCosmetic, QString@pdfCreator@ = QString(), QString@pdfTitle@ = QString())">
+            <inject-code class="target" position="beginning">
+                cptr = new ::QCPExportOptions;
+                cptr->size = %1;
+                cptr->scale = %2;
+                cptr->quality = %3;
+                cptr->resolution = %4;
+                cptr->resolutionUnit = %5;
+                cptr->exportPen = %6;
+                cptr->pdfCreator = %7;
+                cptr->pdfTitle = %8;
+            </inject-code>
+        </add-function>
+        <add-function signature="QCPExportOptions(QCPExportOptions@other@)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions(%1);</inject-code>
         </add-function>
     </value-type>
 

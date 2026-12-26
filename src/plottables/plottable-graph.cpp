@@ -1497,11 +1497,11 @@ void QCPGraph::setFill(Fill fill)
     decorationsChanged();
 }
 
-void QCPGraph::setComponentFill(int owner, double value, const QBrush& brush)
+void QCPGraph::setComponentFill(const Fill& fill)
 {
-    QCP_CHECK_OR_RETURN(isValidColumn(owner),
+    QCP_CHECK_OR_RETURN(isValidColumn(fill.owner),
                         "the fill column is not a column of this graph");
-    setFill({owner, value, brush});
+    setFill(fill);
 }
 
 void QCPGraph::setComponentFillBrush(int owner, const QBrush& brush)
@@ -1727,7 +1727,7 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
     else if (componentFill(index))
         setComponentFillBrush(index, brush);
     else
-        setComponentFill(index, 0.0, brush);
+        setComponentFill(Fill { .owner = index, .target = 0.0, .brush = brush });
 }
 
 // A staged source is what the values will colour once the swap lands.

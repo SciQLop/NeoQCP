@@ -590,15 +590,15 @@ const SignalPointerTypes signalPointerTypes;
   signals.
 */
 
-/*! \fn void QCustomPlot::dataSwapDebounceMsChanged(int dataSwapDebounceMs)
+/*! \fn void QCustomPlot::dataSwapDebounceChanged(std::chrono::milliseconds dataSwapDebounce)
 
-  This signal is emitted when \ref dataSwapDebounceMs changes, after the plot delivers its deferred
+  This signal is emitted when \ref dataSwapDebounce changes, after the plot delivers its deferred
   signals.
 */
 
-/*! \fn void QCustomPlot::dataSwapMaxWaitMsChanged(int dataSwapMaxWaitMs)
+/*! \fn void QCustomPlot::dataSwapMaxWaitChanged(std::chrono::milliseconds dataSwapMaxWait)
 
-  This signal is emitted when \ref dataSwapMaxWaitMs changes, after the plot delivers its deferred
+  This signal is emitted when \ref dataSwapMaxWait changes, after the plot delivers its deferred
   signals.
 */
 
@@ -3690,25 +3690,31 @@ void QCustomPlot::requestDataSwap()
     // timer, so the swap latency is bounded by one window under streaming data.
     if (!mDataSwapTimer.isActive())
     {
-        mDataSwapTimer.start(mDataSwapDebounceMs);
+        mDataSwapTimer.start(int(mDataSwapDebounce.count()));
         mDataSwapRequested.start();
     }
 }
 
-void QCustomPlot::setDataSwapDebounceMs(int ms)
+void QCustomPlot::setDataSwapDebounce(std::chrono::milliseconds delay)
 {
-    if (qMax(0, ms) == mDataSwapDebounceMs)
+    const QCPEmissionScope scope;
+    if (delay < std::chrono::milliseconds::zero())
+        delay = std::chrono::milliseconds::zero();
+    if (delay == mDataSwapDebounce)
         return;
-    mDataSwapDebounceMs = qMax(0, ms);
-    qcpEmit(this, this, &QCustomPlot::dataSwapDebounceMsChanged, mDataSwapDebounceMs);
+    mDataSwapDebounce = delay;
+    qcpEmit(this, this, &QCustomPlot::dataSwapDebounceChanged, mDataSwapDebounce);
 }
 
-void QCustomPlot::setDataSwapMaxWaitMs(int ms)
+void QCustomPlot::setDataSwapMaxWait(std::chrono::milliseconds delay)
 {
-    if (qMax(0, ms) == mDataSwapMaxWaitMs)
+    const QCPEmissionScope scope;
+    if (delay < std::chrono::milliseconds::zero())
+        delay = std::chrono::milliseconds::zero();
+    if (delay == mDataSwapMaxWait)
         return;
-    mDataSwapMaxWaitMs = qMax(0, ms);
-    qcpEmit(this, this, &QCustomPlot::dataSwapMaxWaitMsChanged, mDataSwapMaxWaitMs);
+    mDataSwapMaxWait = delay;
+    qcpEmit(this, this, &QCustomPlot::dataSwapMaxWaitChanged, mDataSwapMaxWait);
 }
 
 void QCustomPlot::commitPendingData()
@@ -3717,11 +3723,11 @@ void QCustomPlot::commitPendingData()
     // the view to be still for one window, but never longer than the cap so an
     // auto-scrolling plot still gets its data.
     const bool panning = mLastTranslation.isValid()
-        && mLastTranslation.elapsed() < mDataSwapDebounceMs;
-    const bool capped = mDataSwapRequested.elapsed() >= mDataSwapMaxWaitMs;
+        && mLastTranslation.elapsed() < mDataSwapDebounce.count();
+    const bool capped = mDataSwapRequested.elapsed() >= mDataSwapMaxWait.count();
     if (panning && !capped)
     {
-        mDataSwapTimer.start(mDataSwapDebounceMs);
+        mDataSwapTimer.start(int(mDataSwapDebounce.count()));
         return;
     }
 
@@ -4140,10 +4146,8 @@ void QCustomPlot::fitAutoscalingAxes()
 
   \see savePng, saveBmp, saveJpg, saveRastered
 */
-bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unused]] int width,
-                          [[maybe_unused]] int height, [[maybe_unused]] QCP::ExportPen exportPen,
-                          [[maybe_unused]] const QString& pdfCreator,
-                          [[maybe_unused]] const QString& pdfTitle)
+bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
+                          [[maybe_unused]] const QCPExportOptions& options)
 {
     bool success = false;
 #ifdef QT_NO_PRINTER
@@ -4156,23 +4160,23 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
     if (!alive)
         return false;
     int newWidth, newHeight;
-    if (width == 0 || height == 0)
+    if (options.size.width() == 0 || options.size.height() == 0)
     {
         newWidth = this->width();
         newHeight = this->height();
     }
     else
     {
-        newWidth = width;
-        newHeight = height;
+        newWidth = options.size.width();
+        newHeight = options.size.height();
     }
 
     QPrinter printer(QPrinter::ScreenResolution);
     printer.setOutputFileName(fileName);
     printer.setOutputFormat(QPrinter::PdfFormat);
     printer.setColorMode(QPrinter::Color);
-    printer.printEngine()->setProperty(QPrintEngine::PPK_Creator, pdfCreator);
-    printer.printEngine()->setProperty(QPrintEngine::PPK_DocumentName, pdfTitle);
+    printer.printEngine()->setProperty(QPrintEngine::PPK_Creator, options.pdfCreator);
+    printer.printEngine()->setProperty(QPrintEngine::PPK_DocumentName, options.pdfTitle);
     const ExportViewport exportViewport(this, newWidth, newHeight);
 
     QPageLayout pageLayout;
@@ -4188,7 +4192,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
     {
         printpainter.setMode(QCPPainter::pmVectorized);
         printpainter.setMode(QCPPainter::pmNoCaching);
-        printpainter.setMode(QCPPainter::pmNonCosmetic, exportPen == QCP::epNoCosmetic);
+        printpainter.setMode(QCPPainter::pmNonCosmetic, options.exportPen == QCP::epNoCosmetic);
         printpainter.setWindow(mViewport);
         if (mBackgroundBrush.style() != Qt::NoBrush && mBackgroundBrush.color() != Qt::white
             && mBackgroundBrush.color() != Qt::transparent
@@ -4248,10 +4252,9 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
 
   \see savePdf, saveBmp, saveJpg, saveRastered
 */
-bool QCustomPlot::savePng(const QString& fileName, int width, int height, double scale, int quality,
-                          int resolution, QCP::ResolutionUnit resolutionUnit)
+bool QCustomPlot::savePng(const QString& fileName, const QCPExportOptions& options)
 {
-    return saveRastered(fileName, width, height, scale, "PNG", quality, resolution, resolutionUnit);
+    return saveRastered(fileName, "PNG", options);
 }
 
 /*!
@@ -4296,10 +4299,9 @@ bool QCustomPlot::savePng(const QString& fileName, int width, int height, double
 
   \see savePdf, savePng, saveBmp, saveRastered
 */
-bool QCustomPlot::saveJpg(const QString& fileName, int width, int height, double scale, int quality,
-                          int resolution, QCP::ResolutionUnit resolutionUnit)
+bool QCustomPlot::saveJpg(const QString& fileName, const QCPExportOptions& options)
 {
-    return saveRastered(fileName, width, height, scale, "JPG", quality, resolution, resolutionUnit);
+    return saveRastered(fileName, "JPG", options);
 }
 
 /*!
@@ -4341,10 +4343,11 @@ bool QCustomPlot::saveJpg(const QString& fileName, int width, int height, double
 
   \see savePdf, savePng, saveJpg, saveRastered
 */
-bool QCustomPlot::saveBmp(const QString& fileName, int width, int height, double scale,
-                          int resolution, QCP::ResolutionUnit resolutionUnit)
+bool QCustomPlot::saveBmp(const QString& fileName, const QCPExportOptions& options)
 {
-    return saveRastered(fileName, width, height, scale, "BMP", -1, resolution, resolutionUnit);
+    QCPExportOptions bmp = options;
+    bmp.quality = -1;
+    return saveRastered(fileName, "BMP", bmp);
 }
 
 /*! \internal
@@ -6070,23 +6073,22 @@ QList<QCPLayerable*> QCustomPlot::layerableListAt(const QPointF& pos, bool onlyS
 
   \see saveBmp, saveJpg, savePng, savePdf
 */
-bool QCustomPlot::saveRastered(const QString& fileName, int width, int height, double scale,
-                               const char* format, int quality, int resolution,
-                               QCP::ResolutionUnit resolutionUnit)
+bool QCustomPlot::saveRastered(const QString& fileName, const char* format,
+                               const QCPExportOptions& options)
 {
-    QImage buffer = toPixmap(width, height, scale).toImage();
+    QImage buffer = toPixmap(options).toImage();
 
     int dotsPerMeter = 0;
-    switch (resolutionUnit)
+    switch (options.resolutionUnit)
     {
         case QCP::ruDotsPerMeter:
-            dotsPerMeter = resolution;
+            dotsPerMeter = options.resolution;
             break;
         case QCP::ruDotsPerCentimeter:
-            dotsPerMeter = resolution * 100;
+            dotsPerMeter = options.resolution * 100;
             break;
         case QCP::ruDotsPerInch:
-            dotsPerMeter = int(resolution / 0.0254);
+            dotsPerMeter = int(options.resolution / 0.0254);
             break;
     }
     buffer.setDotsPerMeterX(dotsPerMeter); // this is saved together with some image formats, e.g.
@@ -6094,7 +6096,7 @@ bool QCustomPlot::saveRastered(const QString& fileName, int width, int height, d
     buffer.setDotsPerMeterY(dotsPerMeter); // this is saved together with some image formats, e.g.
                                            // PNG, and is relevant when opening image in other tools
     if (!buffer.isNull())
-        return buffer.save(fileName, format, quality);
+        return buffer.save(fileName, format, options.quality);
     else
         return false;
 }
@@ -6107,7 +6109,7 @@ bool QCustomPlot::saveRastered(const QString& fileName, int width, int height, d
 
   \see toPainter, saveRastered, saveBmp, savePng, saveJpg, savePdf
 */
-QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
+QPixmap QCustomPlot::toPixmap(const QCPExportOptions& options)
 {
     const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
@@ -6117,18 +6119,18 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
     // Temporarily mutates mViewport for export. Safe because single-threaded and mReplotting
     // prevents recursive replot. Viewport is restored before returning.
     int newWidth, newHeight;
-    if (width == 0 || height == 0)
+    if (options.size.width() == 0 || options.size.height() == 0)
     {
         newWidth = this->width();
         newHeight = this->height();
     }
     else
     {
-        newWidth = width;
-        newHeight = height;
+        newWidth = options.size.width();
+        newHeight = options.size.height();
     }
-    int scaledWidth = qRound(scale * newWidth);
-    int scaledHeight = qRound(scale * newHeight);
+    int scaledWidth = qRound(options.scale * newWidth);
+    int scaledHeight = qRound(options.scale * newHeight);
     QCP_CHECK_OR_RETURN(scaledWidth > 0 && scaledHeight > 0,
                         "cannot export a plot with a zero size", QPixmap());
 
@@ -6146,12 +6148,12 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
     {
         const ExportViewport exportViewport(this, newWidth, newHeight);
         painter.setMode(QCPPainter::pmNoCaching);
-        if (!qFuzzyCompare(scale, 1.0))
+        if (!qFuzzyCompare(options.scale, 1.0))
         {
-            if (scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
-                             // else lines might disappear for very small scales
+            if (options.scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
+                                     // else lines might disappear for very small scales
                 painter.setMode(QCPPainter::pmNonCosmetic);
-            painter.scale(scale, scale);
+            painter.scale(options.scale, options.scale);
         }
         if (mBackgroundBrush.style() != Qt::SolidPattern
             && mBackgroundBrush.style()

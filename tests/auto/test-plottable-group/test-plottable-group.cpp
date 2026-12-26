@@ -1,4 +1,5 @@
 #include "test-plottable-group.h"
+#include <chrono>
 
 #include "misuse-recorder.h"
 
@@ -268,7 +269,7 @@ void TestPlottableGroup::rowRepaintsWhenMembersHide()
 void TestPlottableGroup::busyMemberShowsTheBusySymbol()
 {
     QCPGraph* a = mPlot->addGraph();
-    a->setBusyShowDelayMs(10);
+    a->setBusyShowDelay(std::chrono::milliseconds { 10 });
     QCPPlottableGroup* group = mPlot->addPlottableGroup("Shue");
     group->addMember(QCPHandle<QCPPlottable>(a));
     QCOMPARE(groupRow()->rowText(), QStringLiteral("Shue"));
@@ -444,7 +445,7 @@ void TestPlottableGroup::iconIsTheFirstVisibleMembers()
     hidden->setVisible(false);
 
     mPlot->resize(400, 300);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QSize iconSize = mPlot->legend->iconSize();
     const QPoint iconCentre
         = groupRow()->rect().topLeft() + QPoint(iconSize.width() / 2, iconSize.height() / 2);
@@ -460,7 +461,7 @@ void TestPlottableGroup::anEmptyGraphsIconIsItsPen()
     group->addMember(QCPHandle<QCPPlottable>(empty));
 
     mPlot->resize(400, 300);
-    const QImage img = mPlot->toPixmap(400, 300).toImage();
+    const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QSize iconSize = mPlot->legend->iconSize();
     const QPoint iconCentre
         = groupRow()->rect().topLeft() + QPoint(iconSize.width() / 2, iconSize.height() / 2);
@@ -495,7 +496,7 @@ void TestPlottableGroup::financialAndErrorBarIconsShowInTheGroupRow()
         const QSize iconSize = plot.legend->iconSize();
         const auto iconAt = [&](const QCPLayoutElement* row)
         {
-            const QImage image = plot.toPixmap(400, 300).toImage(); // lays the legend out first
+            const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); // lays the legend out first
             return image.copy(QRect(row->rect().topLeft(), iconSize));
         };
         const QImage own

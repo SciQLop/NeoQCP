@@ -30,7 +30,7 @@ double image(int column, int row)
 
 QImage rendered(QCustomPlot& plot)
 {
-    return plot.toPixmap(plot.width(), plot.height())
+    return plot.toPixmap(QCPExportOptions { .size = QSize(plot.width(), plot.height()) })
         .toImage()
         .convertToFormat(QImage::Format_ARGB32);
 }

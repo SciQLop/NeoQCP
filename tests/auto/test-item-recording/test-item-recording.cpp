@@ -121,7 +121,7 @@ QImage renderItem(int* commands, const std::function<void(QCustomPlot&, Item*)>&
     setup(plot, item);
     plot.replot();
     *commands = item->recordedCommands();
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! The four coloured quadrants the reference scenes draw: its size is what a pixmap item shows.
@@ -290,7 +290,7 @@ void TestItemRecording::aPannedArrowIsRightAfterThePan()
     plot.replot();
     QVERIFY2(line->recordings() > before, "the arrowed line kept a stale recording");
 
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QPointF end = line->end->pixelPosition();
     const QColor atEnd = image.pixelColor(qRound(end.x()) - 1, qRound(end.y()));
     QVERIFY2(atEnd.blue() > 100 && atEnd.blue() > atEnd.red() + 40,
@@ -324,7 +324,7 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     plot.xAxis->setRange(1, 7);
     plot.replot();
     QVERIFY2(line->recordings() > before, "the arrowed line kept a stale recording");
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QPointF end = line->end->pixelPosition();
     QVERIFY2(end != oldEnd, "the pan did not move the anchored end");
     QVERIFY2(bluePixelsNear(image, end, 7) > 40,
@@ -362,7 +362,7 @@ void TestItemRecording::aRatioArrowFollowsTheAxisRect()
     const QPointF after = line->end->pixelPosition();
     QVERIFY2(after != oldEnd, "the longer tick labels did not move the axis rect");
     QVERIFY2(line->recordings() > before, "the ratio arrow kept a stale recording");
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(bluePixelsNear(image, after, 7) > 40,
              qPrintable(QStringLiteral("the arrow head stayed at the old axis rect: %1,%2 -> %3,%4")
                             .arg(oldEnd.x())
@@ -429,7 +429,7 @@ void TestItemRecording::aTracerOnAnotherLayerFollowsItsGraph()
     QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
     plot.replot();
     const QPointF atLow(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.2));
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, atLow, 8) > 0, "the tracer did not draw its marker");
     // Read after the pixmap: toPixmap() changes the viewport, which re-records view dependent
     // drawings by itself.
@@ -439,7 +439,7 @@ void TestItemRecording::aTracerOnAnotherLayerFollowsItsGraph()
     plot.replot();
     QVERIFY2(tracer->recordings() > before,
              "a tracer on another layer than its graph kept the recording");
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QPointF atHigh(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.8));
     QVERIFY2(redPixelsNear(image, atHigh, 8) > 0, "the tracer did not follow the graph's new data");
     QCOMPARE(redPixelsNear(image, atLow, 8), 0);
@@ -464,7 +464,7 @@ void TestItemRecording::anErrorBarOnAnotherLayerFollowsItsGraph()
     QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
     plot.replot();
     const QPointF atLowWhisker(plot.xAxis->coordToPixel(2.0), plot.yAxis->coordToPixel(0.05));
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(bluePixelsNear(image, atLowWhisker, 4) > 0,
              "the error bar did not draw its whisker");
     // Read after the pixmap: toPixmap() changes the viewport, which re-records view dependent
@@ -475,7 +475,7 @@ void TestItemRecording::anErrorBarOnAnotherLayerFollowsItsGraph()
     plot.replot();
     QVERIFY2(bars->recordings() > before,
              "error bars on another layer than their graph kept the recording");
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QPointF atHighWhisker(plot.xAxis->coordToPixel(2.0), plot.yAxis->coordToPixel(0.55));
     QVERIFY2(bluePixelsNear(image, atHighWhisker, 4) > 0,
              "the error bar did not follow the graph's new data");
@@ -506,7 +506,7 @@ void TestItemRecording::aPixelOnlyItemDrawsWithoutAxes()
     plot.replot();
     QVERIFY2(rect->recordings() > 0, "the pixel rectangle has no recording without axes");
     QVERIFY2(pixmap->recordings() > 0, "the viewport ratio pixmap has no recording without axes");
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, QPointF(40, 80), 4) > 0,
              "the pixel rectangle did not draw without axes");
     // The pixmap spans 0.5..0.9 of the 400x300 viewport, and its top left quadrant is blue.
@@ -532,7 +532,7 @@ void TestItemRecording::aPixelWatermarkSurvivesClearingTheLayout()
     plot.plotLayout()->clear();
     plot.replot();
     QCOMPARE(plot.itemCount(), 1);
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(bluePixelsNear(image, QPointF(200, 150), 40) > 0,
              "the pixel watermark did not draw without the rect it clips to");
 }
@@ -557,7 +557,7 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
     rect->setBrush(QBrush(Qt::NoBrush));
     plot.replot();
     QCOMPARE(rect->recordings(), 0);
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(redPixelsNear(image, QPointF(200, 150), 200), 0);
 }
 
@@ -582,7 +582,7 @@ void TestItemRecording::aHugeDataEllipseExports()
         QElapsedTimer timer;
         timer.start();
         const QImage image
-            = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+            = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
         const qint64 elapsed = timer.elapsed();
         QVERIFY2(elapsed < 2000, qPrintable(QStringLiteral("a %1-wide ellipse took %2 ms")
                                                 .arg(extent)
@@ -797,13 +797,13 @@ void TestItemRecording::aTracerFollowsItsGraph()
 
     const QPointF low(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.2));
     const QPointF high(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.8));
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, low, 8) > 0, "the tracer did not draw its marker");
 
     graph->setData(QVector<double> { 1, 2, 3, 4 }, QVector<double> { 0.8, 0.8, 0.8, 0.8 });
     plot.replot();
 
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, high, 8) > 0, "the marker did not follow the graph's new data");
     QCOMPARE(redPixelsNear(image, low, 8), 0);
 }
@@ -847,12 +847,12 @@ void TestItemRecording::aTracerFollowsSetGraphKey()
     {
         return QPointF(plot.xAxis->coordToPixel(key), plot.yAxis->coordToPixel(value));
     };
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, markerAt(2.0, 0.3), 8) > 0, "the marker is not at its key");
 
     tracer->setGraphKey(4.0);
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, markerAt(4.0, 0.5), 8) > 0, "the marker did not follow the new key");
     QCOMPARE(redPixelsNear(image, markerAt(2.0, 0.3), 8), 0);
 }
@@ -876,13 +876,13 @@ void TestItemRecording::aTracerFollowsInterpolation()
     {
         return QPointF(plot.xAxis->coordToPixel(key), plot.yAxis->coordToPixel(value));
     };
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     // Not interpolating, the tracer sits on the nearer sample's key, not on the queried one.
     QVERIFY2(redPixelsNear(image, markerAt(1.0, 0.2), 8) > 0, "the marker did not snap to the nearer sample");
 
     tracer->setInterpolating(true);
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, markerAt(2.0, 0.3), 8) > 0, "the marker did not interpolate");
     QCOMPARE(redPixelsNear(image, markerAt(1.0, 0.2), 8), 0);
 }
@@ -908,7 +908,7 @@ void TestItemRecording::theTracerFollowsAMultiGraphComponent()
 
     QCOMPARE(tracer->position->coords(), QPointF(2.5, 0.35));
     const QPointF at(plot.xAxis->coordToPixel(2.5), plot.yAxis->coordToPixel(0.35));
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, at, 8) > 0, "the marker is not on the component's line");
 
     // A stepped component still follows the 2.x tracer: interpolation is linear between samples.
@@ -959,7 +959,7 @@ void TestItemRecording::theTracerOnAGapIsInert()
     plot.replot();
 
     QVERIFY2(!std::isfinite(tracer->position->coords().y()), "the tracer left the NaN gap");
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(!imageHasRed(image), "a tracer on a gap drew a marker");
 }
 
@@ -985,7 +985,7 @@ void TestItemRecording::aTracerWhoseComponentDisappearsIsInert()
     plot.replot();
     QCOMPARE(tracer->component(), 1);
     QCOMPARE(tracer->recordedCommands(), 0);
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(!imageHasRed(image), "the tracer kept marking a component that disappeared");
 }
 
@@ -1019,7 +1019,7 @@ void TestItemRecording::deletingTheTracedMultiGraphLeavesTheTracerInert()
     delete graph;
     QVERIFY(!tracer->graph());
     plot.replot();
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(!imageHasRed(image), "the tracer outlived the graph it followed");
 }
 
@@ -1150,14 +1150,14 @@ void TestItemRecording::aSwappedGraphContainerReRecords()
     const int before = tracer->recordings();
     const QPointF low(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.2));
     const QPointF high(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.8));
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, low, 8) > 0, "the tracer did not draw its marker");
 
     graph->setData(keys, second);
     plot.replot();
     QVERIFY2(tracer->recordings() > before,
              "a swapped container with the same revision kept the recording");
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(redPixelsNear(image, high, 8) > 0, "the tracer did not follow the swapped container");
     QCOMPARE(redPixelsNear(image, low, 8), 0);
 }

@@ -73,7 +73,7 @@ void MainWindow::genScatterStyles()
   {
     scatterIt.next();
     customPlot->graph()->setScatterStyle(QCPScatterStyle(scatterIt.key(),QCP::PixelLength { 8.5 }));
-    QPixmap pm = customPlot->toPixmap(16, 16);
+    QPixmap pm = customPlot->toPixmap(QCPExportOptions { .size = QSize(16, 16) });
     check(pm.save(dir.filePath(scatterIt.value()+".png")), scatterIt.value());
   }
 }
@@ -426,9 +426,9 @@ void MainWindow::genAxisTickers()
   customPlot->xAxis->ticker()->setTickCount(9);
   savePng("axisticker-log.png", 600, 50);
   
-  QString formatBefore = customPlot->xAxis->numberFormat();
+  QCP::NumberFormat formatBefore = customPlot->xAxis->numberFormat();
   int precBefore = customPlot->xAxis->numberPrecision();
-  customPlot->xAxis->setNumberFormat("eb");
+  customPlot->xAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   customPlot->xAxis->setNumberPrecision(0);
   savePng("axisticker-log-powers.png", 600, 50);
   customPlot->xAxis->setScale(QCPScale::linear());
@@ -726,9 +726,9 @@ void MainWindow::genQCPStatisticalBox()
   customPlot->yAxis->setTickLabels(false);
   
   QCPStatisticalBox *statistical = customPlot->add<QCPStatisticalBox>().get();
-  statistical->addData(-1, -1.2, -0.35, 0.1, 0.4, 1.1);
-  statistical->addData(0, -1.4, -0.7, -0.1, 0.34, 0.9);
-  statistical->addData(1, -0.6, -0.2, 0.15, 0.6, 1.2, {-0.9, -1, 1.35, 1.4, 1.1});
+  statistical->addData(QCPStatisticalBoxData { .key = -1, .minimum = -1.2, .lowerQuartile = -0.35, .median = 0.1, .upperQuartile = 0.4, .maximum = 1.1 });
+  statistical->addData(QCPStatisticalBoxData { .key = 0, .minimum = -1.4, .lowerQuartile = -0.7, .median = -0.1, .upperQuartile = 0.34, .maximum = 0.9 });
+  statistical->addData(QCPStatisticalBoxData { .key = 1, .minimum = -0.6, .lowerQuartile = -0.2, .median = 0.15, .upperQuartile = 0.6, .maximum = 1.2 }, {-0.9, -1, 1.35, 1.4, 1.1});
   statistical->setBrush(QColor(0, 0, 255, 20));
   
   statistical->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::blue,QCP::PixelLength { 5 }));
@@ -925,7 +925,7 @@ void MainWindow::genQCPColorScale()
   colorScaleV->setDataScale(QCPScale::log());
   colorScaleV->setDataRange(QCPRange(1, 1000));
   colorScaleV->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-  colorScaleV->axis()->setNumberFormat("eb");
+  colorScaleV->axis()->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   colorScaleV->axis()->setNumberPrecision(0);
   
   QCPColorScale *colorScaleH = new QCPColorScale(customPlot);
@@ -998,7 +998,7 @@ void MainWindow::genQCPColorGradient()
     text->position->setCoords(0.5, -0.12);
     text->setFont(QFont(font().family(), 10));
     text->setText(gradientName);
-    collagePainter.drawPixmap(subImageWidth*(i%imageColumns), subImageHeight*(i/imageColumns), customPlot->toPixmap(subImageWidth, subImageHeight));
+    collagePainter.drawPixmap(subImageWidth*(i%imageColumns), subImageHeight*(i/imageColumns), customPlot->toPixmap(QCPExportOptions { .size = QSize(subImageWidth, subImageHeight) }));
   }
   check(collage.save(dir.filePath("QCPColorGradient.png")), "QCPColorGradient.png");
 }
@@ -1380,7 +1380,7 @@ void MainWindow::genQCPColorGradient_Periodic()
 
 void MainWindow::savePng(const QString &fileName, int width, int height)
 {
-  check(customPlot->savePng(dir.filePath(fileName), width, height), fileName);
+  check(customPlot->savePng(dir.filePath(fileName),QCPExportOptions { .size = QSize(width, height) }), fileName);
 }
 
 void MainWindow::check(bool saved, const QString &fileName)

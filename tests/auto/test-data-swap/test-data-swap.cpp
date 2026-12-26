@@ -1,4 +1,5 @@
 #include "test-data-swap.h"
+#include <chrono>
 #include "misuse.h"
 #include "qcustomplot.h"
 #include "plottables/plottable-graph.h"
@@ -183,7 +184,7 @@ void TestDataSwap::requestsWithinWindowCommitOnce()
 {
     auto* a = mPlot->add<PendingStub>().get();
     auto* b = mPlot->add<PendingStub>().get();
-    mPlot->setDataSwapDebounceMs(400);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 400 });
     QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
 
     QElapsedTimer clock;
@@ -211,7 +212,7 @@ void TestDataSwap::requestsWithinWindowCommitOnce()
 void TestDataSwap::requestAfterWindowCommitsAgain()
 {
     auto* a = mPlot->add<PendingStub>().get();
-    mPlot->setDataSwapDebounceMs(20);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 20 });
     mPlot->requestDataSwap();
     QTRY_COMPARE_WITH_TIMEOUT(a->commits, 1, 2000);
     mPlot->requestDataSwap();
@@ -223,8 +224,8 @@ void TestDataSwap::swapWaitsForPanToSettle()
     auto* a = mPlot->add<PendingStub>().get();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     a->stall = QPointF(3, 0);              // from now on replots translate
-    mPlot->setDataSwapDebounceMs(100);
-    mPlot->setDataSwapMaxWaitMs(5000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100 });
+    mPlot->setDataSwapMaxWait(std::chrono::milliseconds { 5000 });
     mPlot->requestDataSwap();
 
     // Keep "panning": a translating replot every 40 ms for 400 ms.
@@ -247,8 +248,8 @@ void TestDataSwap::swapCapForcesCommitWhilePanning()
     auto* a = mPlot->add<PendingStub>().get();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     a->stall = QPointF(3, 0);
-    mPlot->setDataSwapDebounceMs(100);
-    mPlot->setDataSwapMaxWaitMs(300);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100 });
+    mPlot->setDataSwapMaxWait(std::chrono::milliseconds { 300 });
     mPlot->requestDataSwap();
 
     QElapsedTimer clock;
@@ -314,7 +315,7 @@ void TestDataSwap::deferredSwapKeepsTheOldDataUntilCommit()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(60'000); // the test commits by hand
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 }); // the test commits by hand
     constexpr int m = 100;
     mg->setData(ramp(m, 1000.0), sines(m, 1));
 
@@ -340,7 +341,7 @@ void TestDataSwap::turningTheDeferredSwapOffAppliesThePendingData()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(60'000); // nothing would commit before the test ends
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 }); // nothing would commit before the test ends
     constexpr int m = 100;
     mg->setData(ramp(m, 1000.0), sines(m, 1));
     QVERIFY(mg->hasPendingData());
@@ -361,7 +362,7 @@ void TestDataSwap::viewDataTwiceWhilePendingShowsTheLatest()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(60'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 });
     const std::vector<double> keysA = ramp(20, 1000.0);
     const std::vector<double> keysB = ramp(20, 2000.0);
     const std::vector<double> valuesA(20, 1.0);
@@ -401,7 +402,7 @@ void TestDataSwap::dataCommittedAtTheSwap()
     QVERIFY(mg->hasRenderedRange());
 
     QSignalSpy committed(mg, &QCPPlottable::dataCommitted);
-    mPlot->setDataSwapDebounceMs(60'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 });
     mg->setData(ramp(100, 1000.0), sines(100, 1));
     QVERIFY(mg->hasPendingData());
     QCOMPARE(committed.count(), 0);
@@ -419,7 +420,7 @@ void TestDataSwap::gettersReadTheDisplayedData()
     mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(60'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 60'000 });
     mg->setData(ramp(20, 1000.0), sines(20, 1));
     QVERIFY(mg->hasPendingData());
     QCOMPARE(mg->dataCount(), 10);
@@ -446,7 +447,7 @@ void TestDataSwap::multiGraphKeepsTranslationWhileDataPending()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(200);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 200 });
     mg->setData(ramp(n, 1000.0), sines(n, 2));
     QVERIFY(mg->hasPendingData());
     QVERIFY(mg->busy());
@@ -473,7 +474,7 @@ void TestDataSwap::multiGraphCommitsAfterWindow()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    mPlot->setDataSwapDebounceMs(30);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 30 });
     QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
     mg->setData(ramp(n, 1000.0), sines(n, 2));
     QVERIFY(mg->hasPendingData());
@@ -510,7 +511,7 @@ void TestDataSwap::multiGraphLatestPendingWins()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    mPlot->setDataSwapDebounceMs(30);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 30 });
     mg->setData(ramp(n, 1000.0), sines(n, 2));
     mg->setData(ramp(n, 2000.0), sines(n, 3));
     QCOMPARE(mg->componentCount(), 3);
@@ -546,7 +547,7 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
     QVERIFY(mg->hasRenderedRange());
     QCOMPARE(mg->dataSource()->columnCount(), 2);
 
-    mPlot->setDataSwapDebounceMs(200);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 200 });
     mg->setData(ramp(n, 50.0), sines(n, 3)); // stage a wider, 3-column replacement
     QVERIFY(mg->hasPendingData());
     QCOMPARE(mg->componentCount(), 3);
@@ -599,7 +600,7 @@ void TestDataSwap::multiGraphSmallPendingIgnoresLateLargeJob()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->hasRenderedRange());
 
-    mPlot->setDataSwapDebounceMs(300);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 300 });
     mg->setData(ramp(n, 1000.0), sines(n, 2)); // large source A: kicks a resample job
     constexpr int nSmall = 500;
     mg->setData(ramp(nSmall, 2000.0), sines(nSmall, 2)); // small source B: no transform, ready at once
@@ -664,7 +665,7 @@ void TestDataSwap::anEditWhilePendingKeepsTheDisplayedGeometry()
     QVERIFY(graph->hasRenderedRange());
     const auto* displayed = graph->dataSource().get();
 
-    mPlot->setDataSwapDebounceMs(200);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 200 });
     graph->setData(ramp(n, 1000.0), sines(n, 2));
     QVERIFY(graph->hasPendingData());
     const auto stagedGeneration = graph->pipeline().currentGeneration();
@@ -698,7 +699,7 @@ void TestDataSwap::streamingShowsEveryRow()
     QFETCH(int, way);
     QCPGraph* graph = mPlot->addGraph().get();
     graph->setDeferredDataSwap(true);
-    mPlot->setDataSwapDebounceMs(20);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 20 });
     Stream rows;
     bool staged = false;
     for (int i = 0; i < Stream::capacity; ++i)
@@ -721,7 +722,7 @@ void TestDataSwap::aFeedOnAStagedSourceShowsEveryRow()
     constexpr int batchRows = 100;
     QCPGraph* graph = drawnLargeGraph(mPlot, n);
     QVERIFY(graph->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(20);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 20 });
     bool stagedWhileFed = false;
     connect(&graph->pipeline(), &QCPGraphPipeline::busyChanged, this,
             [&] { stagedWhileFed = stagedWhileFed || graph->hasPendingData(); });
@@ -758,7 +759,7 @@ void TestDataSwap::aStagedSourceBecomesReadyInAStream()
     constexpr int n = 120'000;
     QCPGraph* graph = drawnLargeGraph(mPlot, n);
     QVERIFY(graph->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(1);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 1 });
     const JobsHeldBack jobs(*mPlot);
     graph->setData(ramp(n, 1000.0), sines(n, 2));
     const auto generation = graph->pipeline().currentGeneration();
@@ -807,7 +808,7 @@ void TestDataSwap::aReadyStagedSourceTakesAStream()
     QFETCH(bool, needsAJob);
     QCPGraph* graph = drawnLargeGraph(mPlot, 120'000);
     QVERIFY(graph->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     graph->setData(ramp(stagedRows), sines(stagedRows, 2));
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
     const auto generation = graph->pipeline().currentGeneration();
@@ -836,7 +837,7 @@ void TestDataSwap::aStagedJobWithoutASummaryGivesWayToNewerRows()
     constexpr int block = 50'000;
     QCPGraph* graph = drawnLargeGraph(mPlot, n);
     QVERIFY(graph->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(1);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 1 });
     const JobsHeldBack jobs(*mPlot);
     graph->setData(std::vector<double>(n, 0.0), sines(n, 2)); // one key: no summary
     const auto generation = graph->pipeline().currentGeneration();
@@ -871,7 +872,7 @@ void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph()
     mPlot->xAxis->setRange(0, 100);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(graph->hasRenderedRange());
-    mPlot->setDataSwapDebounceMs(100'000);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     graph->setData(ramp(0), sines(0, 2));
     QVERIFY(graph->hasPendingData());
     QCOMPARE(graph->legendComponents(), QVector<int> { 0 });
@@ -903,7 +904,7 @@ void TestDataSwap::noCommitNoReplot()
 {
     auto* p = mPlot->add<PendingStub>().get();
     p->committer = false; // commitPendingData() returns false: nothing was committed
-    mPlot->setDataSwapDebounceMs(20);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 20 });
     mPlot->replot(); // the first draw a new plot queues
     QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
 
@@ -931,7 +932,7 @@ void TestDataSwap::commitRemovingAPlottableStillCommitsTheOthers()
     mPlot->add<SelfRemoving>();
     auto* c = mPlot->add<PendingStub>().get();
     auto* d = mPlot->add<PendingStub>().get();
-    mPlot->setDataSwapDebounceMs(0);
+    mPlot->setDataSwapDebounce(std::chrono::milliseconds { 0 });
     mPlot->requestDataSwap();
     QTRY_COMPARE_WITH_TIMEOUT(b->commits, 1, 2000);
     QCOMPARE(c->commits, 1);

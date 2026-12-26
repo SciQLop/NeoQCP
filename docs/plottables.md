@@ -148,7 +148,7 @@ You compute these numbers yourself; the plottable only draws them.
 
 ![Three boxes, two with outliers](images/plottables-statistical-box.png)
 
-- `addData(key, min, q1, median, q3, max, outliers)` adds one box. The outliers are optional.
+- `addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` adds one box. The outliers are optional.
 - `setData()` takes six vectors, for boxes without outliers.
 - `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps in key units, 0.2 by default.
 - `setMedianPen()`, `setWhiskerPen()` and `setWhiskerBarPen()` style the median, the whisker lines and the end caps.

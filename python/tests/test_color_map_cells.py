@@ -1,6 +1,8 @@
 """The cells of a colour map: add<QCPColorMap>() is addColorMap(), and its cells are set through data()
 (QCPColorMapData), exactly as docs/colormaps.md shows it for C++."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import math
 
 import numpy as np
@@ -41,7 +43,7 @@ def test_the_documented_example_runs_and_draws_its_cells(qapp):
     assert data.cell(QCP.CellIndex(100, 75)) == pytest.approx(math.sin(2 * data.cellToCoord(QCP.CellIndex(100, 75))[0]) * math.cos(2 * data.cellToCoord(QCP.CellIndex(100, 75))[1])
                                               * math.exp(-sum(c * c for c in data.cellToCoord(QCP.CellIndex(100, 75))) / 8))
     assert map.dataRange().lower < 0.0 < map.dataRange().upper
-    image = plot.toPixmap(300, 200).toImage()
+    image = plot.toPixmap(QCPExportOptions(size=QSize(300, 200))).toImage()
     assert len({image.pixelColor(x, 100).rgb() for x in range(40, 260, 3)}) > 10
 
 
@@ -94,9 +96,9 @@ def test_interpolation_changes_what_is_drawn(qapp):
     map.data().setCell((1, 1), 4.0)
     map.rescaleDataRange(True)
     map.setColorScale(None)
-    sharp = plot.toPixmap(60, 60).toImage()
+    sharp = plot.toPixmap(QCPExportOptions(size=QSize(60, 60))).toImage()
     map.setInterpolate(True)
-    assert plot.toPixmap(60, 60).toImage() != sharp
+    assert plot.toPixmap(QCPExportOptions(size=QSize(60, 60))).toImage() != sharp
 
 
 def test_the_rect_creator_takes_both_axes_or_neither(qapp):
@@ -131,9 +133,9 @@ def test_an_edit_shows_in_the_export_that_follows(qapp):
     map.data().setSize((3, 3))
     map.setDataRange(QCPRange(0.0, 1.0))
     plot.rescaleAxes()
-    before = plot.toPixmap(120, 120).toImage()
+    before = plot.toPixmap(QCPExportOptions(size=QSize(120, 120))).toImage()
     map.data().setCell(QCP.CellIndex(1, 1), 1.0)
-    assert plot.toPixmap(120, 120).toImage() != before
+    assert plot.toPixmap(QCPExportOptions(size=QSize(120, 120))).toImage() != before
 
 
 def test_the_data_cannot_be_made_in_python(qapp):

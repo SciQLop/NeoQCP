@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QList>
 #include <QObject>
+#include <chrono>
 
 class QCP_LIB_DECL QCPTheme : public QObject
 {
@@ -27,8 +28,8 @@ class QCP_LIB_DECL QCPTheme : public QObject
     Q_PROPERTY(QList<QColor> colorCycle READ colorCycle WRITE setColorCycle NOTIFY changed)
     Q_PROPERTY(QString busyIndicatorSymbol READ busyIndicatorSymbol WRITE setBusyIndicatorSymbol NOTIFY changed)
     Q_PROPERTY(qreal busyFadeAlpha READ busyFadeAlpha WRITE setBusyFadeAlpha NOTIFY changed)
-    Q_PROPERTY(int busyShowDelayMs READ busyShowDelayMs WRITE setBusyShowDelayMs NOTIFY changed)
-    Q_PROPERTY(int busyHideDelayMs READ busyHideDelayMs WRITE setBusyHideDelayMs NOTIFY changed)
+    Q_PROPERTY(std::chrono::milliseconds busyShowDelay READ busyShowDelay WRITE setBusyShowDelay NOTIFY changed)
+    Q_PROPERTY(std::chrono::milliseconds busyHideDelay READ busyHideDelay WRITE setBusyHideDelay NOTIFY changed)
 
 public:
     explicit QCPTheme(QObject* parent = nullptr);
@@ -50,8 +51,8 @@ public:
     [[nodiscard]] QList<QColor> colorCycle() const { return mColorCycle; }
     [[nodiscard]] QString busyIndicatorSymbol() const { return mBusyIndicatorSymbol; }
     [[nodiscard]] qreal busyFadeAlpha() const { return mBusyFadeAlpha; }
-    [[nodiscard]] int busyShowDelayMs() const { return mBusyShowDelayMs; }
-    [[nodiscard]] int busyHideDelayMs() const { return mBusyHideDelayMs; }
+    [[nodiscard]] std::chrono::milliseconds busyShowDelay() const { return mBusyShowDelay; }
+    [[nodiscard]] std::chrono::milliseconds busyHideDelay() const { return mBusyHideDelay; }
 
     void setBackground(const QColor& color);
     void setForeground(const QColor& color);
@@ -69,8 +70,8 @@ public:
     void setColorCycle(const QList<QColor>& colors);
     void setBusyIndicatorSymbol(const QString& symbol);
     void setBusyFadeAlpha(qreal alpha);
-    void setBusyShowDelayMs(int ms);
-    void setBusyHideDelayMs(int ms);
+    void setBusyShowDelay(std::chrono::milliseconds delay);
+    void setBusyHideDelay(std::chrono::milliseconds delay);
 
     //! The ten colours a theme starts with: matplotlib's tab10, the cycle 2.x handed out.
     [[nodiscard]] static QList<QColor> defaultColorCycle();
@@ -101,8 +102,8 @@ private:
     QList<QColor> mColorCycle;
     QString mBusyIndicatorSymbol = QStringLiteral("⟳");
     qreal mBusyFadeAlpha = 0.3;
-    int mBusyShowDelayMs = 500;
-    int mBusyHideDelayMs = 500;
+    std::chrono::milliseconds mBusyShowDelay { 500 };
+    std::chrono::milliseconds mBusyHideDelay { 500 };
 };
 
 #endif // QCP_THEME_H

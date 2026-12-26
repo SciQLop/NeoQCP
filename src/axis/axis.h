@@ -198,7 +198,7 @@ class QCP_LIB_DECL QCPAxis : public QCPAxisBase
     Q_PROPERTY(LabelSide tickLabelSide READ tickLabelSide WRITE setTickLabelSide NOTIFY
                    tickLabelSideChanged)
     Q_PROPERTY(
-        QString numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
+        QCP::NumberFormat numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
     Q_PROPERTY(int numberPrecision READ numberPrecision WRITE setNumberPrecision NOTIFY
                    numberPrecisionChanged)
     Q_PROPERTY(QCP::PixelLength tickLengthIn READ tickLengthIn WRITE setTickLengthIn NOTIFY tickLengthInChanged)
@@ -302,7 +302,7 @@ public:
 
     [[nodiscard]] QCP::Degrees tickLabelRotation() const;
     [[nodiscard]] LabelSide tickLabelSide() const;
-    [[nodiscard]] QString numberFormat() const;
+    [[nodiscard]] QCP::NumberFormat numberFormat() const;
 
     [[nodiscard]] int numberPrecision() const { return mNumberPrecision; }
 
@@ -367,7 +367,7 @@ public:
     void setTickLabelColor(const QColor& color);
     void setTickLabelRotation(QCP::Degrees degrees);
     void setTickLabelSide(LabelSide side);
-    void setNumberFormat(const QString& formatCode);
+    void setNumberFormat(QCP::NumberFormat format);
     void setNumberPrecision(int precision);
     void setTickLengthIn(QCP::PixelLength inside);
     void setTickLengthOut(QCP::PixelLength outside);
@@ -448,7 +448,7 @@ signals:
     void tickLabelColorChanged(const QColor& tickLabelColor);
     void tickLabelRotationChanged(QCP::Degrees tickLabelRotation);
     void tickLabelSideChanged(QCPAxis::LabelSide tickLabelSide);
-    void numberFormatChanged(const QString& numberFormat);
+    void numberFormatChanged(const QCP::NumberFormat& numberFormat);
     void numberPrecisionChanged(int numberPrecision);
     void tickLengthInChanged(QCP::PixelLength tickLengthIn);
     void tickLengthOutChanged(QCP::PixelLength tickLengthOut);
@@ -814,6 +814,10 @@ public:
         return this->apply([&](T& a) { a.setSubTickLengthOut(outside); });
     }
 
+    Ret setNumberFormat(const QCP::NumberFormat& format)
+    {
+        return this->apply([&](T& a) { a.setNumberFormat(format); });
+    }
     //! Chains \ref QCPAxis::setUpperEnding.
     Ret setUpperEnding(const QCPLineEnding& ending)
     {

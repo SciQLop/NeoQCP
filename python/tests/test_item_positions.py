@@ -1,6 +1,8 @@
 """Item positions and anchors: every QCP.Position form can be built and read back, positions and anchors can be
 read and moved, and the style and title setters that were removed for shiboken come back."""
 
+from NeoQCP import QCPExportOptions
+from PySide6.QtCore import QSize
 import gc
 import math
 import warnings
@@ -153,7 +155,7 @@ def test_a_nan_shrink_draws_as_a_zero_shrink(qapp):
     def picture(shrink):
         plot = QCustomPlot()
         plot.axisRect().annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=shrink)
-        return plot.toPixmap(200, 150).toImage()
+        return plot.toPixmap(QCPExportOptions(size=QSize(200, 150))).toImage()
 
     assert picture(math.nan) == picture(0.0)
 

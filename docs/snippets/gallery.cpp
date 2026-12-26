@@ -68,7 +68,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
     auto scaleAxis = scale->axis();
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scaleAxis->setNumberFormat("eb");
+    scaleAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
     scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));

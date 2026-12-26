@@ -48,7 +48,7 @@ static QWidget* wrapPlot(QCustomPlot* plot)
             if (path.isEmpty()) return;
             if (!path.endsWith(QLatin1String(suffix), Qt::CaseInsensitive))
                 path += QLatin1String(suffix);
-            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path, 0, 0, 2.0);
+            bool ok = isPdf ? plot->savePdf(path) : plot->savePng(path,QCPExportOptions { .size = QSize(0, 0), .scale = 2.0 });
             if (!ok) qDebug() << "Export failed:" << path;
         });
         btnRow->addWidget(btn);
@@ -846,12 +846,12 @@ static QWidget* createStatBoxTab()
         auto* box = plot->add<QCPStatisticalBox>().get();
         double center = 50 + i * 10 + std::sin(i) * 5;
         double spread = 8 + i * 2;
-        box->addData(i + 1,
-                     center - spread * 1.8,  // min
-                     center - spread * 0.5,  // Q1
-                     center,                  // median
-                     center + spread * 0.6,  // Q3
-                     center + spread * 2.0,  // max
+        box->addData(QCPStatisticalBoxData { .key = double(i + 1),
+                                          .minimum = center - spread * 1.8,
+                                          .lowerQuartile = center - spread * 0.5,
+                                          .median = center,
+                                          .upperQuartile = center + spread * 0.6,
+                                          .maximum = center + spread * 2.0 },
                      QVector<double>{center - spread * 2.5, center + spread * 2.8}); // outliers
         box->setPen(QPen(colors[i]));
         box->setBrush(QColor(colors[i].red(), colors[i].green(), colors[i].blue(), 60));
@@ -1440,7 +1440,7 @@ static QWidget* createBusyIndicatorTab()
         if (!theme) return;
         theme->setBusyIndicatorSymbol(symbolCombo->currentText());
         theme->setBusyFadeAlpha(alphaSpin->value());
-        theme->setBusyShowDelayMs(static_cast<int>(showDelaySpin->value()));
+        theme->setBusyShowDelay(std::chrono::milliseconds { static_cast<int>(showDelaySpin->value()) });
     };
 
     QObject::connect(symbolCombo, &QComboBox::currentTextChanged, [=](const QString&) { applyConfig(); });

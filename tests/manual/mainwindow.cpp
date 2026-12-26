@@ -239,12 +239,12 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
     customPlot->graph()->setPen(QPen(Qt::blue, penWidth));
   }
   customPlot->rescaleAxes();
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"), 500, 400, QCP::epAllowCosmetic);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"), 500, 400, QCP::epNoCosmetic);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"), 500, 400);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"), 500, 400, 2);
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"), 500, 400);
-  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"), 500, 400, 2);
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_cosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epAllowCosmetic });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_noncosmetic.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_1x.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"),QCPExportOptions { .size = QSize(500, 400), .scale = 2 });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test floating-point precision of vectorized (pdf) export:
@@ -263,10 +263,10 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->xAxis->setRange(0, 1.1);
   customPlot->yAxis->setRange(0, 101);
   //customPlot->setAntialiasedElements(QCP::aeAll);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"), 500, 400, 0.2);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"), 500, 400);
-  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"), 500, 400, 5);
-  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"), 500, 400);
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster0.2x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 0.2 });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"),QCPExportOptions { .size = QSize(500, 400), .scale = 5 });
+  qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"),QCPExportOptions { .size = QSize(500, 400) });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test transparent/colored background:
@@ -281,11 +281,11 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->graph()->setData(x, y);
   customPlot->rescaleAxes();
   customPlot->setBackground(Qt::transparent);
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"), 500, 400);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"), 500, 400, QCP::epNoCosmetic);
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_transparent.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_transparent.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   customPlot->setBackground(QColor(100, 100, 155));
-  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"), 500, 400);
-  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"), 500, 400, QCP::epNoCosmetic);
+  qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"),QCPExportOptions { .size = QSize(500, 400) });
+  qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"),QCPExportOptions { .size = QSize(500, 400), .exportPen = QCP::epNoCosmetic });
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   QTimer::singleShot(100, qApp, SLOT(quit()));
@@ -322,15 +322,15 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   customPlot->yAxis->setRange(1, 10000);
   customPlot->setAntialiasedElement(QCP::aeAxes, true);
   customPlot->setAntialiasedElement(QCP::aeGrid, true);
-  qDebug() << customPlot->savePdf("./out.pdf", 400, 300);
-  qDebug() << customPlot->savePng("./out.png", 400, 300, 3.0);
+  qDebug() << customPlot->savePdf("./out.pdf",QCPExportOptions { .size = QSize(400, 300) });
+  qDebug() << customPlot->savePng("./out.png",QCPExportOptions { .size = QSize(400, 300), .scale = 3.0 });
 }
 
 void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)
 {
   customPlot->yAxis->setScale(QCPScale::log());
   customPlot->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-  customPlot->yAxis->setNumberFormat("eb");
+  customPlot->yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   customPlot->yAxis->setNumberPrecision(0);
   customPlot->yAxis->grid()->setSubGridVisible(true);
   int n = 11;
@@ -1235,9 +1235,9 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   curve->setSelectable(QCP::stMultipleDataRanges);
   
   QCPStatisticalBox *statBox = customPlot->add<QCPStatisticalBox>().get();
-  statBox->addData(10, 1, 3, 3.5, 5, 7);
-  statBox->addData(11, 2, 3.5, 5, 6, 7.5, QVector<double>() << 0 << 0.5 << 7.9 << 9 << 11);
-  statBox->addData(12, 3, 4, 5, 6.5, 9);
+  statBox->addData(QCPStatisticalBoxData { .key = 10, .minimum = 1, .lowerQuartile = 3, .median = 3.5, .upperQuartile = 5, .maximum = 7 });
+  statBox->addData(QCPStatisticalBoxData { .key = 11, .minimum = 2, .lowerQuartile = 3.5, .median = 5, .upperQuartile = 6, .maximum = 7.5 }, QVector<double>() << 0 << 0.5 << 7.9 << 9 << 11);
+  statBox->addData(QCPStatisticalBoxData { .key = 12, .minimum = 3, .lowerQuartile = 4, .median = 5, .upperQuartile = 6.5, .maximum = 9 });
   statBox->setSelectable(QCP::stMultipleDataRanges);
   
   QCPBars *bars = customPlot->add<QCPBars>().get();
@@ -1247,9 +1247,9 @@ void MainWindow::setupDataSelectTest(QCustomPlot *customPlot)
   bars->setSelectable(QCP::stMultipleDataRanges);
   
   QCPFinancial *financial = customPlot->add<QCPFinancial>().get();
-  financial->addData(16, 1, 3, 0, 2.2);
-  financial->addData(17, 2, 3.5, 1.2, 3.2);
-  financial->addData(18, 3, 7, 2, 6);
+  financial->addData(QCPFinancialData { .key = 16, .open = 1, .high = 3, .low = 0, .close = 2.2 });
+  financial->addData(QCPFinancialData { .key = 17, .open = 2, .high = 3.5, .low = 1.2, .close = 3.2 });
+  financial->addData(QCPFinancialData { .key = 18, .open = 3, .high = 7, .low = 2, .close = 6 });
   financial->setTwoColored(true);
   financial->setChartStyle(QCPFinancial::csCandlestick);
   financial->setSelectable(QCP::stMultipleDataRanges);

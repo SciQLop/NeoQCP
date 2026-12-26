@@ -39,14 +39,11 @@ class QCPAxis;
 class QCP_LIB_DECL QCPFinancialData
 {
 public:
-    QCPFinancialData();
-    QCPFinancialData(double key, double open, double high, double low, double close);
-
     [[nodiscard]] inline double sortKey() const { return key; }
 
     [[nodiscard]] inline static QCPFinancialData fromSortKey(double sortKey)
     {
-        return QCPFinancialData(sortKey, 0, 0, 0, 0);
+        return QCPFinancialData { .key = sortKey };
     }
 
     [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
@@ -170,7 +167,7 @@ public:
                 qcp::detail::toContainer<QVector<double>>(low),
                 qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
     }
-    void addData(double key, double open, double high, double low, double close);
+    void addData(const QCPFinancialData& data);
 
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,

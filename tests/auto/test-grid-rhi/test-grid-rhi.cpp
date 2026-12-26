@@ -59,7 +59,7 @@ void TestGridRhi::colorScaleTicksAreDrawnOnScreen()
 
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height(), dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = dpr }).toImage();
     // The bar itself: its ticks point inwards, where nothing else is dark. Counted as runs of
     // inked rows, one per tick, so a tick's thickness (a cosmetic pen is one device pixel on a
     // painted screen buffer, two in a 2x export) does not count.
@@ -109,7 +109,7 @@ void TestGridRhi::aGpuGridOnSymlogMatchesThePainterGrid()
 
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height(), dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = dpr }).toImage();
     const QRect rect = mPlot->axisRect()->rect();
     const int row = qRound((rect.top() + rect.height() * 0.4) * dpr);
 
@@ -164,7 +164,7 @@ void TestGridRhi::thinLinesAreOneLogicalPixelOnScreen()
 
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(mPlot->width(), mPlot->height(), dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = dpr }).toImage();
     // The bottom axis' width-0 base line, which the painter draws.
     const int x = qRound(mPlot->xAxis->coordToPixel(0.3) * dpr);
     const int bottom = mPlot->axisRect()->rect().bottom();
@@ -262,7 +262,7 @@ void TestGridRhi::dirtyDetectionRebuildsOnPenChange()
 
 void TestGridRhi::exportStillUsesQPainter()
 {
-    QPixmap pm = mPlot->toPixmap(200, 150);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
     QVERIFY(!pm.isNull());
     QCOMPARE(pm.width(), 200);
     QCOMPARE(pm.height(), 150);
@@ -282,7 +282,7 @@ void TestGridRhi::rasterExportOfAShownPlotKeepsGpuLinesAndFills()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCoreApplication::processEvents();
 
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     int red = 0, blue = 0;
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
@@ -339,7 +339,7 @@ void TestGridRhi::gradientGraphFillLooksTheSameOnScreenAndInExports()
     QCoreApplication::processEvents();
 
     const QImage screen = mPlot->grabFramebuffer();
-    const QImage exported = mPlot->toPixmap(400, 300, screen.devicePixelRatio()).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = screen.devicePixelRatio() }).toImage();
     const int x = qRound(mPlot->xAxis->coordToPixel(0) * screen.devicePixelRatio());
     const int y = qRound(mPlot->yAxis->coordToPixel(2) * screen.devicePixelRatio());
     const QColor onScreen = screen.pixelColor(x, y), inExport = exported.pixelColor(x, y);
@@ -380,7 +380,7 @@ void TestGridRhi::dashedGridPenIsDashedOnScreen()
 
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(400, 300, dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = dpr }).toImage();
     double tick = 0; // a tick other than 0, which the zero-line pen draws
     for (double t : mPlot->xAxis->tickVector())
         if (t != 0 && t > mPlot->xAxis->range().lower && t < mPlot->xAxis->range().upper)
@@ -408,7 +408,7 @@ void TestGridRhi::zeroLineIsNotOverdrawnOnScreen()
 
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    const QImage exported = mPlot->toPixmap(400, 300, dpr).toImage();
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = dpr }).toImage();
     QCOMPARE(gridLineInk(exported, mPlot, 0, dpr), 0.0);
     QCOMPARE(gridLineInk(frame, mPlot, 0, dpr), 0.0);
 }

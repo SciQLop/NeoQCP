@@ -239,7 +239,7 @@ QList<QCPLayoutElement*> colourScaleLayout(QCustomPlot& plot, Grouping grouping)
     vertical->setDataScale(QCPScale::log());
     vertical->setDataRange(QCPRange(1, 1000));
     vertical->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-    vertical->axis()->setNumberFormat("eb");
+    vertical->axis()->setNumberFormat(QCP::NumberFormat { 'e', true, false });
     vertical->axis()->setNumberPrecision(0);
     auto* horizontal = new QCPColorScale(&plot);
     QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(horizontal)),

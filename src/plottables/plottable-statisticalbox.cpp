@@ -127,26 +127,10 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 /*!
   Constructs a data point with key and all values set to zero.
 */
-QCPStatisticalBoxData::QCPStatisticalBoxData()
-        : key(0), minimum(0), lowerQuartile(0), median(0), upperQuartile(0), maximum(0)
-{
-}
-
 /*!
   Constructs a data point with the specified \a key, \a minimum, \a lowerQuartile, \a median, \a
   upperQuartile and \a maximum.
 */
-QCPStatisticalBoxData::QCPStatisticalBoxData(double key, double minimum, double lowerQuartile,
-                                             double median, double upperQuartile, double maximum)
-        : key(key)
-        , minimum(minimum)
-        , lowerQuartile(lowerQuartile)
-        , median(median)
-        , upperQuartile(upperQuartile)
-        , maximum(maximum)
-{
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPStatisticalBox
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -465,15 +449,14 @@ void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<doubl
   Adds the provided data point as \a key, \a minimum, \a lowerQuartile, \a median, \a upperQuartile
   and \a maximum to the current data, with its \a outliers.
 */
-void QCPStatisticalBox::addData(double key, double minimum, double lowerQuartile, double median,
-                                double upperQuartile, double maximum,
+void QCPStatisticalBox::addData(const QCPStatisticalBoxData& data,
                                 const QVector<double>& outliers)
 {
     const QCPEmissionScope scope; // the box and its outliers are one change
-    if (!addRow(QCPStatisticalBoxData(key, minimum, lowerQuartile, median, upperQuartile, maximum)))
+    if (!addRow(data))
         return;
     [[maybe_unused]] const bool taken
-        = mOutliers->append(QVector<double>(outliers.size(), key), { outliers });
+        = mOutliers->append(QVector<double>(outliers.size(), data.key), { outliers });
     Q_ASSERT(taken); // the row was, with the same key
 }
 

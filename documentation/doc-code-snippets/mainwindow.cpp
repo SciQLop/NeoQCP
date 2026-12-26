@@ -196,7 +196,7 @@ void MainWindow::snippetQCPStatisticalBox()
   
   //! [qcpstatisticalbox-creation-2]
   newStatistical->setName("Measurement Series 1");
-  newStatistical->addData(1000, 1, 3, 4, 5, 7);
+  newStatistical->addData(QCPStatisticalBoxData { .key = 1000, .minimum = 1, .lowerQuartile = 3, .median = 4, .upperQuartile = 5, .maximum = 7 });
   //! [qcpstatisticalbox-creation-2]
 }
 

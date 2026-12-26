@@ -54,7 +54,7 @@ void TestOwnership::cleanup()
 void TestOwnership::draw()
 {
     mPlot->replot();
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 QCPLegend* TestOwnership::addSecondLegend()
@@ -79,7 +79,7 @@ QCPGraph* TestOwnership::addRedGraph()
 
 bool TestOwnership::drawsRed()
 {
-    const QImage image = mPlot->toPixmap(400, 300).toImage();
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x)
         {
@@ -160,7 +160,7 @@ void TestOwnership::deletingAPlottableFromAnotherDrawKeepsTheDeferredPainterSafe
     deleter->setData({ 4.0, 5.0 }, { 1.0, 2.0 });
     mPlot->rescaleAxes();
 
-    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(mPlot->plottableCount(), 1);
 }
 
@@ -900,7 +900,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     sendMouse(plot, QEvent::MouseMove, pos.toPoint() + QPoint(30, 20), Qt::LeftButton);
     sendMouse(plot, QEvent::MouseButtonRelease, pos.toPoint() + QPoint(30, 20), Qt::NoButton);
     plot->replot();
-    QVERIFY(!plot->toPixmap(400, 300).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 } // namespace
 

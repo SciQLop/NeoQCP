@@ -169,7 +169,7 @@ void TestPipeline::bufferedMainLayerRendersSameAsLogical()
 
     QCOMPARE(mPlot->layer("main")->mode(), QCPLayer::lmBuffered);
 
-    QPixmap pixmap = mPlot->toPixmap(400, 300);
+    QPixmap pixmap = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pixmap.isNull());
 }
 

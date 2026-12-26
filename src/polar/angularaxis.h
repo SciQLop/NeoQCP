@@ -40,7 +40,7 @@ class QCP_LIB_DECL QCPPolarAxisAngular : public QCPAxisBase
     Q_PROPERTY(LabelMode tickLabelMode READ tickLabelMode WRITE setTickLabelMode NOTIFY
                    tickLabelModeChanged)
     Q_PROPERTY(
-        QString numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
+        QCP::NumberFormat numberFormat READ numberFormat WRITE setNumberFormat NOTIFY numberFormatChanged)
     Q_PROPERTY(int numberPrecision READ numberPrecision WRITE setNumberPrecision NOTIFY
                    numberPrecisionChanged)
     Q_PROPERTY(QCP::PixelLength tickLengthIn READ tickLengthIn WRITE setTickLengthIn NOTIFY tickLengthInChanged)
@@ -118,7 +118,7 @@ public:
     [[nodiscard]] QCP::Degrees tickLabelRotation() const { return QCP::Degrees { mLabelPainter.rotation() }; }
 
     [[nodiscard]] LabelMode tickLabelMode() const;
-    [[nodiscard]] QString numberFormat() const;
+    [[nodiscard]] QCP::NumberFormat numberFormat() const;
 
     [[nodiscard]] int numberPrecision() const { return mNumberPrecision; }
 
@@ -169,7 +169,7 @@ public:
     void setTickLabelColor(const QColor& color);
     void setTickLabelRotation(QCP::Degrees degrees);
     void setTickLabelMode(LabelMode mode);
-    void setNumberFormat(const QString& formatCode);
+    void setNumberFormat(QCP::NumberFormat format);
     void setNumberPrecision(int precision);
     void setTickLengthIn(QCP::PixelLength inside);
     void setTickLengthOut(QCP::PixelLength outside);
@@ -228,7 +228,7 @@ signals:
     void tickLabelColorChanged(const QColor& tickLabelColor);
     void tickLabelRotationChanged(QCP::Degrees tickLabelRotation);
     void tickLabelModeChanged(QCPPolarAxisAngular::LabelMode tickLabelMode);
-    void numberFormatChanged(const QString& numberFormat);
+    void numberFormatChanged(const QCP::NumberFormat& numberFormat);
     void numberPrecisionChanged(int numberPrecision);
     void tickLengthInChanged(QCP::PixelLength tickLengthIn);
     void tickLengthOutChanged(QCP::PixelLength tickLengthOut);
@@ -386,9 +386,9 @@ public:
         return this->apply([&](T& o) { o.setTickLabelRotation(degrees); });
     }
 
-    Ret setNumberFormat(const QString& formatCode)
+    Ret setNumberFormat(const QCP::NumberFormat& format)
     {
-        return this->apply([&](T& o) { o.setNumberFormat(formatCode); });
+        return this->apply([&](T& o) { o.setNumberFormat(format); });
     }
 
     Ret setNumberPrecision(int precision)

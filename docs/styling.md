@@ -76,7 +76,7 @@ The colour roles:
 - `selection`: everything selected, and the selection rectangle.
 - `legendBackground` and `legendBorder`.
 - `tooltipBackground`, `tooltipBorder`, `tooltipText`, `tooltipCornerRadius` and `crosshairColor`: NeoQCP draws no tooltips or crosshairs itself. These roles let an application that does follow the theme.
-- `busyIndicatorSymbol`, `busyFadeAlpha`, `busyShowDelayMs` and `busyHideDelayMs`: the {doc}`busy indicator <interactions>`.
+- `busyIndicatorSymbol`, `busyFadeAlpha`, `busyShowDelay` and `busyHideDelay`: the {doc}`busy indicator <interactions>`.
 
 ## Theme from a Qt stylesheet
 

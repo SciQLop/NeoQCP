@@ -647,7 +647,7 @@ void TestItemIndex::anItemWithAPixelOffsetEndIsNotCulled()
     QCoreApplication::processEvents();
 
     const QPointF drawnAt(plot.xAxis->coordToPixel(5.0), plot.yAxis->coordToPixel(5.0));
-    const QColor pixel = plot.toPixmap(400, 300).toImage().pixelColor(drawnAt.toPoint());
+    const QColor pixel = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(drawnAt.toPoint());
     QVERIFY2(pixel.lightness() < 120,
              qPrintable(QStringLiteral("the line is not drawn where its offset end is: %1,%2,%3")
                             .arg(pixel.red())

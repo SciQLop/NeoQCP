@@ -175,9 +175,12 @@ BoxesOfSamples boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
             = qcp::stats::boxStats(qcp::toDoubles(samples));
         if (!stats)
             continue;
-        made.boxes.append(QCPStatisticalBoxData(key, stats->minimum, stats->lowerQuartile,
-                                                stats->median, stats->upperQuartile,
-                                                stats->maximum));
+        made.boxes.append(QCPStatisticalBoxData { .key = key,
+                                               .minimum = stats->minimum,
+                                               .lowerQuartile = stats->lowerQuartile,
+                                               .median = stats->median,
+                                               .upperQuartile = stats->upperQuartile,
+                                               .maximum = stats->maximum });
         for (const double outlier : stats->outliers)
         {
             made.outlierKeys.append(key);

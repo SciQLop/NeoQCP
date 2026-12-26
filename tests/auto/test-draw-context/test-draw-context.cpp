@@ -2141,7 +2141,7 @@ void TestDrawContext::everyHelperDrawsTheSamePicture()
     prepareReferencePlot(plot);
     plot.replot();
     const QImage exported
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(exported, dir, name, &why), qPrintable(why));
     // The export writes the picture: the GPU replay is compared to it on the next

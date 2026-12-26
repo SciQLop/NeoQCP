@@ -39,7 +39,7 @@ DOC_SNIPPET(axes_log, 600, 360)
     for (auto axis : { ax->xAxis(), ax->yAxis() })
     {
         axis.setScale(QCPScale::log()).setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-        axis->setNumberFormat("eb"); // 10^n instead of 1e+03
+        axis->setNumberFormat(QCP::NumberFormat { 'e', true, false }); // 10^n instead of 1e+03
         axis->setNumberPrecision(0);
         axis->grid()->setSubGridVisible(true);
     }
@@ -108,7 +108,7 @@ DOC_SNIPPET(axes_tickers, 600, 640)
 
     auto logAxis = addRow(QSharedPointer<QCPAxisTickerLog>::create(), "QCPAxisTickerLog", 1e-2, 1e4);
     logAxis.setScale(QCPScale::log());
-    logAxis->setNumberFormat("eb");
+    logAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
     logAxis->setNumberPrecision(0);
 
     auto days = QSharedPointer<QCPAxisTickerText>::create();

@@ -82,6 +82,27 @@ concept SpacingTypeTakes = requires(T& group, A spacing) { group.setSpacingType(
 template <typename T, typename A>
 concept CurveAnglesTake = requires(A angle) { T::curve(angle, angle); };
 
+template <typename T, typename... A>
+concept ToPixmapTakes = requires(T& plot, A... args) { plot.toPixmap(args...); };
+
+template <typename T, typename... A>
+concept SavePngTakes = requires(T& plot, A... args) { plot.savePng(QString(), args...); };
+
+template <typename T, typename... A>
+concept SetComponentFillTakes = requires(T& graph, A... args) { graph.setComponentFill(args...); };
+
+template <typename T, typename... A>
+concept AddDataTakes = requires(T& plottable, A... args) { plottable.addData(args...); };
+
+template <typename T, typename A>
+concept SetNumberFormatTakes = requires(T& axis, A format) { axis.setNumberFormat(format); };
+
+template <typename T, typename A>
+concept SetDataSwapDebounceTakes = requires(T& plot, A delay) { plot.setDataSwapDebounce(delay); };
+
+template <typename T, typename A>
+concept SetBusyShowDelayTakes = requires(T& plottable, A delay) { plottable.setBusyShowDelay(delay); };
+
 // A laid-out plot: coordToPixel reads the axis rect, which only exists after one layout pass.
 std::unique_ptr<QCustomPlot> layoutPlot()
 {
@@ -649,7 +670,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
     const QPointF corner = item->position->pixelPosition();
-    QVERIFY(!plot->toPixmap(0, 0).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(0, 0) }).isNull());
     const double distance = item->selectTest(corner, false);
     qcp::setMisuseHandler(previous);
     // The misuse report is latched once per process, so this test is the only one in the class's
@@ -665,7 +686,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     line->end->set(QCP::Pixels { 9, 9 });
     line->setPen(QPen(Qt::red, 2));
     line->setClipToAxisRect(false);
-    const QImage shot = plot->toPixmap(10, 10).toImage();
+    const QImage shot = plot->toPixmap(QCPExportOptions { .size = QSize(10, 10) }).toImage();
     int red = 0;
     for (int y = 0; y < shot.height(); ++y)
         for (int x = 0; x < shot.width(); ++x)
@@ -955,7 +976,7 @@ void TestCoords::offsetOnlyChangeRepaintsTheItem()
     item->bottomRight->setAxes(plot->xAxis, plot->yAxis);
     item->topLeft->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 5, 5 });
     item->bottomRight->set(QCP::Data { 80, 100 } + QCP::PixelOffset { 5, 5 });
-    const auto painted = [&plot] { return plot->toPixmap(kCanvasWidth, kCanvasHeight).toImage(); };
+    const auto painted = [&plot] { return plot->toPixmap(QCPExportOptions { .size = QSize(kCanvasWidth, kCanvasHeight) }).toImage(); };
     plot->replot();
     const QImage nudged = painted();
 
@@ -1123,7 +1144,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     gPreviousHandler = qInstallMessageHandler(countMessage);
     gMessages = 0;
     plot->replot();
-    QVERIFY(!plot->toPixmap(200, 30).isNull());
+    QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(200, 30) }).isNull());
     qInstallMessageHandler(gPreviousHandler);
     gPreviousHandler = nullptr;
     QVERIFY2(gMessages == 0, "a plot with no size draws nothing, and says nothing, rather than drawing NaN");
@@ -1135,7 +1156,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     const QRect rect = plot->axisRect()->rect();
     QVERIFY(!rect.isEmpty());
     const QPointF dot(rect.left() + rect.width() * 0.25, rect.bottom() - rect.height() * 0.75);
-    const QImage shot = plot->toPixmap(400, 300).toImage();
+    const QImage shot = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     int red = 0;
     for (int y = qMax(0, int(dot.y()) - 6); y < qMin(shot.height(), int(dot.y()) + 7); ++y)
         for (int x = qMax(0, int(dot.x()) - 6); x < qMin(shot.width(), int(dot.x()) + 7); ++x)
@@ -1287,6 +1308,26 @@ void TestCoords::valueTypesEnforceUnits()
     static_assert(requires(QCPBarsGroup& group, QCP::PixelLength spacing) { group.setSpacing(spacing); });
     static_assert(!CurveAnglesTake<QCPConnector, double>);
     static_assert(CurveAnglesTake<QCPConnector, QCP::Degrees>);
+    static_assert(std::is_aggregate_v<QCPExportOptions>);
+    static_assert(std::is_aggregate_v<QCPFinancialData>);
+    static_assert(std::is_aggregate_v<QCPStatisticalBoxData>);
+    static_assert(!ToPixmapTakes<QCustomPlot, int, int>);
+    static_assert(ToPixmapTakes<QCustomPlot, QCPExportOptions>);
+    static_assert(!SavePngTakes<QCustomPlot, int, int>);
+    static_assert(SavePngTakes<QCustomPlot, QCPExportOptions>);
+    static_assert(!SetComponentFillTakes<QCPGraph, int, double, QBrush>);
+    static_assert(SetComponentFillTakes<QCPGraph, QCPGraph::Fill>);
+    static_assert(!AddDataTakes<QCPFinancial, double, double, double, double, double>);
+    static_assert(AddDataTakes<QCPFinancial, QCPFinancialData>);
+    static_assert(!AddDataTakes<QCPStatisticalBox, double, double, double, double, double, double>);
+    static_assert(AddDataTakes<QCPStatisticalBox, QCPStatisticalBoxData>);
+    static_assert(AddDataTakes<QCPStatisticalBox, QCPStatisticalBoxData, QVector<double>>);
+    static_assert(!SetNumberFormatTakes<QCPAxis, QString>);
+    static_assert(SetNumberFormatTakes<QCPAxis, QCP::NumberFormat>);
+    static_assert(!SetDataSwapDebounceTakes<QCustomPlot, int>);
+    static_assert(SetDataSwapDebounceTakes<QCustomPlot, std::chrono::milliseconds>);
+    static_assert(!SetBusyShowDelayTakes<QCPPlottable, int>);
+    static_assert(SetBusyShowDelayTakes<QCPPlottable, std::chrono::milliseconds>);
     QVERIFY(true);
 }
 

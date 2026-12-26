@@ -240,7 +240,7 @@ public:
         QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
     };
     //! Fills between a column and a constant. An unknown column is reported as misuse.
-    void setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
+    void setComponentFill(const Fill& fill);
     void setComponentFillBrush(int owner, const QBrush& brush);
     void clearComponentFill(int owner);
     [[nodiscard]] std::optional<Fill> componentFill(int owner) const;
@@ -845,6 +845,11 @@ public:
     Ret setComponentVisible(int index, bool visible)
     {
         return this->apply([&](T& o) { o.setComponentVisible(index, visible); });
+    }
+
+    Ret setComponentFill(const QCPGraph::Fill& fill)
+    {
+        return this->apply([&](T& o) { o.setComponentFill(fill); });
     }
 
     Ret setComponentFillBrush(int owner, const QBrush& brush)

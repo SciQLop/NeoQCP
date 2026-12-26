@@ -100,7 +100,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 
 QImage render(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage();
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 }
 
 int lightnessAt(const QImage& image, QPointF at)
@@ -2160,7 +2160,7 @@ void TestUserSystem::aMultiGraphFillFollowsTheSkewMapping()
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 4, 6 }, std::vector<QVector<double>> { QVector<double> { 2, 6, 3 } });
     const QColor brush(255, 0, 0, 80);
-    graph->setComponentFill(0, 0.0, brush);
+    graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = brush });
     settle(plot);
 
     // The fill runs from the line down to value zero, in data space: its base pixel follows the
@@ -2187,7 +2187,7 @@ void TestUserSystem::aMultiGraphFillOnALogAxisStopsAtTheBoundNearerZero()
         graph->setData(QVector<double> { 2, 4 },
                        std::vector<QVector<double>> {
                            QVector<double> { negative ? -4.0 : 4.0, negative ? -8.0 : 8.0 } });
-        graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));
+        graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(255, 0, 0, 80) });
         settle(plot);
 
         const double baseline = negative ? -1.0 : 1.0;
@@ -2217,7 +2217,7 @@ void TestUserSystem::aMultiGraphNaNSplitsLineAndFill()
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 3, 4, 5, 6 },
                    std::vector<QVector<double>> { QVector<double> { 2, 4, qQNaN(), 6, 7 } });
-    graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));
+    graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(255, 0, 0, 80) });
     settle(plot);
 
     bool sawNaN = false;
@@ -2367,7 +2367,7 @@ void TestUserSystem::aStepCentreOnALogKeyUserSystemTurnsInLogSpace()
     graph->setData(QVector<double> { 1, 10, 100 },
                    std::vector<QVector<double>> { QVector<double> { 1, 2, 1 } });
     graph->setLineStyle(QCPGraph::lsStepCenter);
-    graph->setComponentFill(0, 0.0, QBrush(Qt::red));
+    graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QBrush(Qt::red) });
     settle(plot);
 
     bool lineFound = false;
@@ -2571,7 +2571,7 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
                                                   QVector<double> { 5, 1, 6 },
                                                   QVector<double> { 1, 0.5, 0 },
                                                   QVector<double> { 3, 2, 4 } });
-    graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
+    graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(40, 110, 200, 70) });
     graph->setComponentErrorBars({ .value = 1, .lower = 2, .upper = 3, .capWidthPx = QCP::PixelLength { 6.0 } });
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));

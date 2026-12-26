@@ -43,7 +43,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 
 QColor pixelAt(QCustomPlot& plot, QPoint pos)
 {
-    return QColor(plot.toPixmap(400, 300).toImage().pixel(pos));
+    return QColor(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixel(pos));
 }
 
 // The selectable part the axis reports under pos, or spNone where it reports nothing.
@@ -126,7 +126,7 @@ double chordRimKey(double angleA, double fractionA, double angleB, double fracti
 
 QImage imageOf(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage();
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 }
 
 bool isInk(const QColor& color)
@@ -1609,9 +1609,9 @@ std::vector<QPoint> labelInk(QCustomPlot& plot, Axis* axis)
 {
     plot.setBackground(QBrush(Qt::white));
     axis->setTickLabelColor(Qt::white);
-    const QImage blank = plot.toPixmap(400, 300).toImage();
+    const QImage blank = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     axis->setTickLabelColor(Qt::black);
-    const QImage drawn = plot.toPixmap(400, 300).toImage();
+    const QImage drawn = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     std::vector<QPoint> ink;
     for (int y = 0; y < drawn.height(); ++y)
         for (int x = 0; x < drawn.width(); ++x)

@@ -175,7 +175,7 @@ private:
 
 QColor pixelAt(QCustomPlot& plot, QPoint pos)
 {
-    return QColor(plot.toPixmap(400, 300).toImage().pixel(pos));
+    return QColor(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixel(pos));
 }
 
 //! Catches the messages Qt would print: a library path that has nothing to rescale must say none.

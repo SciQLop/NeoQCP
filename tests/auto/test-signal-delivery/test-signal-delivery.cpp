@@ -236,7 +236,7 @@ void TestSignalDelivery::afterLayoutSeesExportViewport()
     QList<QSize> seen;
     connect(plot.get(), &QCustomPlot::afterLayout, plot.get(),
             [&] { seen.append(plot->viewport().size()); });
-    const QPixmap pixmap = plot->toPixmap(800, 600);
+    const QPixmap pixmap = plot->toPixmap(QCPExportOptions { .size = QSize(800, 600) });
     QVERIFY(!pixmap.isNull());
     QVERIFY(seen.contains(QSize(800, 600)));
     QCOMPARE(seen.last(), screen);
@@ -282,7 +282,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     const QPointer<QCustomPlot> alive(plot);
     connect(plot, &QCustomPlot::afterLayout, plot, [plot] { delete plot; });
     if (format == QLatin1String("toPixmap"))
-        QVERIFY(!plot->toPixmap(400, 300).isNull());
+        QVERIFY(!plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     else if (format == QLatin1String("toPainter"))
     {
         QPixmap target(400, 300);
@@ -292,7 +292,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     else
     {
         QTemporaryDir dir;
-        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")), 400, 300));
+        QVERIFY(!plot->savePdf(dir.filePath(QStringLiteral("plot.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
     }
     QVERIFY(!alive);
 }

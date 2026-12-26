@@ -41,15 +41,11 @@ class QCPAxis;
 class QCP_LIB_DECL QCPStatisticalBoxData
 {
 public:
-    QCPStatisticalBoxData();
-    QCPStatisticalBoxData(double key, double minimum, double lowerQuartile, double median,
-                          double upperQuartile, double maximum);
-
     [[nodiscard]] inline double sortKey() const { return key; }
 
     [[nodiscard]] inline static QCPStatisticalBoxData fromSortKey(double sortKey)
     {
-        return QCPStatisticalBoxData(sortKey, 0, 0, 0, 0, 0);
+        return QCPStatisticalBoxData { .key = sortKey };
     }
 
     [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
@@ -180,9 +176,7 @@ public:
                 qcp::detail::toContainer<QVector<double>>(upperQuartile),
                 qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
     }
-    void addData(double key, double minimum, double lowerQuartile, double median,
-                 double upperQuartile, double maximum,
-                 const QVector<double>& outliers = QVector<double>());
+    void addData(const QCPStatisticalBoxData& data, const QVector<double>& outliers);
 
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,

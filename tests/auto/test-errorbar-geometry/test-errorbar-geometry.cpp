@@ -71,7 +71,7 @@ struct Scene
 
 QImage imageOf(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 //! How many of the pixels in the box around \a at are the bars' red.
@@ -485,7 +485,7 @@ void TestErrorBarGeometry::aDecoratorScatterStyleReachesTheSelectedOutliers()
     plot.xAxis->setRange(0, 6);
     plot.yAxis->setRange(0, 10);
     auto* box = plot.add<QCPStatisticalBox>().get();
-    box->addData(2.0, 1.0, 3.0, 4.0, 6.0, 7.0, QVector<double> { 9.0 });
+    box->addData(QCPStatisticalBoxData { .key = 2.0, .minimum = 1.0, .lowerQuartile = 3.0, .median = 4.0, .upperQuartile = 6.0, .maximum = 7.0 }, QVector<double> { 9.0 });
     box->setOutlierStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 5 }));
     box->setSelectable(QCP::stDataRange);
     box->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
@@ -639,7 +639,7 @@ void TestErrorBarGeometry::theLegendIconIsRecorded()
     QCustomPlot plot;
     auto* bars = plot.add<RecordingErrorBars>().get();
     plot.legend->setVisible(true);
-    [[maybe_unused]] const QPixmap painted = plot.toPixmap(300, 200);
+    [[maybe_unused]] const QPixmap painted = plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });
     const QCPDrawList& icon = bars->iconList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
     // No data box: the painter gets the icon rect itself, which an icon with no data position is

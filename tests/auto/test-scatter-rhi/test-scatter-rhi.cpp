@@ -159,7 +159,7 @@ void TestScatterRhi::exportWithScatterStillWorks()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     // toPixmap uses QPainter fallback path — verify it doesn't crash
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
     QCOMPARE(pm.width(), 400);
     QCOMPARE(pm.height(), 300);
@@ -204,7 +204,7 @@ void TestScatterRhi::painterFallbackAppliesScatterColorValues()
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QVERIFY2(hueBuckets(mPlot->toPixmap(400, 300)) > 5,
+    QVERIFY2(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5,
              "exported scatters are monochrome — the colour axis was ignored");
 }
 
@@ -215,7 +215,7 @@ void TestScatterRhi::painterFallbackWithoutColorValuesUsesPen()
     graph->setPen(QPen(QColor(Qt::red)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QCOMPARE(hueBuckets(mPlot->toPixmap(400, 300)), 1);
+    QCOMPARE(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })), 1);
 }
 
 void TestScatterRhi::painterFallbackTintsBrushOfFilledShapes()
@@ -230,7 +230,7 @@ void TestScatterRhi::painterFallbackTintsBrushOfFilledShapes()
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    QVERIFY(hueBuckets(mPlot->toPixmap(400, 300)) > 5);
+    QVERIFY(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5);
 }
 
 namespace {
@@ -252,7 +252,7 @@ void TestScatterRhi::painterFallbackToleratesShortColorValues()
     QCOMPARE(gShortValueMisuses, 1);
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
 
-    QPixmap pm = mPlot->toPixmap(400, 300);
+    QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
     QVERIFY(!pm.isNull());
 }
 

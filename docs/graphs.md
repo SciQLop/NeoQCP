@@ -361,7 +361,7 @@ Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 
 ### Fill under a component
 
-`setComponentFill(column, value)` fills the area between a component and a constant value.
+`setComponentFill({ .owner = column, .target = value })` fills the area between a component and a constant value.
 The brush is optional. Without one, the fill takes the component's pen colour, mostly see-through.
 
 ```{literalinclude} snippets/graphs.cpp

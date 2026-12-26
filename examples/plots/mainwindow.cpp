@@ -237,7 +237,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
   auto xAxis = ax->xAxis();
   xAxis->setTickLabelRotation(QCP::Degrees { 30 });
   xAxis->ticker()->setTickCount(9);
-  xAxis->setNumberFormat("ebc");
+  xAxis->setNumberFormat(QCP::NumberFormat { 'e', true, true });
   xAxis->setNumberPrecision(1);
   xAxis->moveRange(-10);
   // make top right axes clones of bottom left axes. Looks prettier:
@@ -597,7 +597,7 @@ void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
   auto logTicker = QSharedPointer<QCPAxisTickerLog>::create();
   yAxis.setTicker(logTicker);
   rightAxis.setTicker(logTicker);
-  yAxis->setNumberFormat("eb"); // e = exponential, b = beautiful decimal powers
+  yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false }); // e = exponential, b = beautiful decimal powers
   yAxis->setNumberPrecision(0); // makes sure "1*10^4" is displayed only as "10^4"
   xAxis.setRange(0, 19.9);
   yAxis.setRange(1e-2, 1e10);
@@ -773,9 +773,9 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
   statistical.setBrush(boxBrush);
 
   // specify data:
-  statistical->addData(1, 1.1, 1.9, 2.25, 2.7, 4.2);
-  statistical->addData(2, 0.8, 1.6, 2.2, 3.2, 4.9, QVector<double>() << 0.7 << 0.34 << 0.45 << 6.2 << 5.84); // provide some outliers as QVector
-  statistical->addData(3, 0.2, 0.7, 1.1, 1.6, 2.9);
+  statistical->addData(QCPStatisticalBoxData { .key = 1, .minimum = 1.1, .lowerQuartile = 1.9, .median = 2.25, .upperQuartile = 2.7, .maximum = 4.2 });
+  statistical->addData(QCPStatisticalBoxData { .key = 2, .minimum = 0.8, .lowerQuartile = 1.6, .median = 2.2, .upperQuartile = 3.2, .maximum = 4.9 }, QVector<double>() << 0.7 << 0.34 << 0.45 << 6.2 << 5.84); // provide some outliers as QVector
+  statistical->addData(QCPStatisticalBoxData { .key = 3, .minimum = 0.2, .lowerQuartile = 0.7, .median = 1.1, .upperQuartile = 1.6, .maximum = 2.9 });
 
   // prepare manual x axis labels:
   auto xAxis = ax->xAxis();
@@ -1381,7 +1381,7 @@ bool MainWindow::saveShot(int index, const QString &directory)
 {
   settleDemo();
   ui->customPlot->replot();
-  return ui->customPlot->savePng(QDir(directory).filePath(shotName(index)), 800, 600);
+  return ui->customPlot->savePng(QDir(directory).filePath(shotName(index)),QCPExportOptions { .size = QSize(800, 600) });
 }
 
 void MainWindow::resetPlot()

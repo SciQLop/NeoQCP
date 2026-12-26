@@ -261,7 +261,7 @@ void TestQCPGraph::aLineEvenOnALogAxisIsWhole()
   mPlot->yAxis->setRange(-1, 1);
   mPlot->xAxis->grid()->setVisible(false);
   mPlot->yAxis->grid()->setVisible(false);
-  const QImage image = mPlot->toPixmap(400, 300, 1).toImage();
+  const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 1 }).toImage();
   const QRect area = mPlot->axisRect()->rect();
   const int y = qRound(mPlot->yAxis->coordToPixel(0));
   for (int x = area.left() + 4; x < area.right() - 4; ++x)

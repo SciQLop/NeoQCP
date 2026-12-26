@@ -1,4 +1,5 @@
 #include "test-repaint.h"
+#include <chrono>
 #include "../wait-for-rhi.h"
 #include "axis/labelrenderer.h"
 #include "datasource/soa-datasource.h"
@@ -204,11 +205,11 @@ double blueColumn(const QImage& image);
 QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
 {
     if (how == QLatin1String("toPixmap"))
-        return plot.toPixmap(400, 300).toImage();
+        return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     if (how == QLatin1String("savePng"))
     {
         const QString file = dir + QStringLiteral("/plot.png");
-        return plot.savePng(file, 400, 300) ? QImage(file) : QImage();
+        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     }
     if (how == QLatin1String("toPainter"))
     {
@@ -219,7 +220,7 @@ QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
         painter.end();
         return pixmap.toImage();
     }
-    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"), 400, 300);
+    [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"),QCPExportOptions { .size = QSize(400, 300) });
     return { }; // the caller checks the file
 }
 
@@ -473,7 +474,7 @@ void TestRepaint::exportSettlesFirst()
     QVERIFY(dir.isValid());
     auto plot = settledPlot();
     auto* pending = plot->add<PendingStub>().get();
-    plot->setDataSwapDebounceMs(10000);
+    plot->setDataSwapDebounce(std::chrono::milliseconds { 10000 });
     plot->requestDataSwap();
     const QColor newColor(0, 0, 255);
     plot->graph(0)->setPen(QPen(newColor, 4));
@@ -504,13 +505,13 @@ void TestRepaint::exportShowsReadyStagedData()
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.replot();
-    plot.setDataSwapDebounceMs(10000);
+    plot.setDataSwapDebounce(std::chrono::milliseconds { 10000 });
     using Source = QCPSoADataSource<std::vector<double>, std::vector<double>>;
     mg->setDataSource(std::make_shared<Source>(std::vector<double> { 0, 10 },
                                                std::vector<std::vector<double>> { { 8, 8 } }));
     QVERIFY(mg->hasPendingData());
 
-    const QImage image = plot.toPixmap(400, 300).toImage();
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     QVERIFY(!mg->hasPendingData());
     QVERIFY(plot.isRepaintQueued());
@@ -614,7 +615,7 @@ const QVector<AxisAppearanceCase>& axisAppearanceCases()
         { "axis.setTickLabelSide",
           [](QCustomPlot& plot) { plot.xAxis->setTickLabelSide(QCPAxis::lsInside); } },
         { "axis.setNumberFormat",
-          [](QCustomPlot& plot) { plot.xAxis->setNumberFormat(QStringLiteral("e")); } },
+          [](QCustomPlot& plot) { plot.xAxis->setNumberFormat(QCP::NumberFormat { 'e', false, false }); } },
         { "axis.setNumberPrecision", [](QCustomPlot& plot)
           { plot.xAxis->setNumberPrecision(plot.xAxis->numberPrecision() + 2); } },
         { "axis.setTickLength", [](QCustomPlot& plot) { plot.xAxis->setTickLengthIn(QCP::PixelLength { 9 }); plot.xAxis->setTickLengthOut(QCP::PixelLength { 0 }); } },
@@ -1227,7 +1228,7 @@ const QVector<RemainingCase>& remainingCases()
               return area->angularAxis();
           },
           [](QObject* o)
-          { static_cast<QCPPolarAxisAngular*>(o)->setNumberFormat(QStringLiteral("f")); } },
+          { static_cast<QCPPolarAxisAngular*>(o)->setNumberFormat(QCP::NumberFormat { 'f', false, false }); } },
         { "polarArea.setBackground",
           [](QCustomPlot& plot) -> QObject*
           {
@@ -1622,7 +1623,7 @@ void TestRepaint::exportSettlesPendingTheme()
     plot->setTheme(QCPHandle<QCPTheme>(&dark));
     // Mutating the theme only queues a 0 ms timer; the export must not show the old colours.
     dark.setBackground(Qt::darkMagenta);
-    const QImage image = plot->toPixmap(200, 150).toImage();
+    const QImage image = plot->toPixmap(QCPExportOptions { .size = QSize(200, 150) }).toImage();
     const QColor corner = image.pixelColor(1, 1);
     QVERIFY2(qAbs(corner.hue() - QColor(Qt::darkMagenta).hue()) < 20, qPrintable(corner.name()));
 }
@@ -2456,7 +2457,7 @@ void TestRepaint::exportUsesTheIndex()
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")), 800, 600, 2.0));
+    QVERIFY(plot->savePng(dir.filePath(QStringLiteral("export.png")),QCPExportOptions { .size = QSize(800, 600), .scale = 2.0 }));
 
     // The export leaves its own layout in place until the next screen frame (pre-existing), so the
     // screen redraws once before the user can click: the export must not have poisoned the cache.
@@ -2551,7 +2552,7 @@ void TestRepaint::layoutDescribesTheScreenAfterAnExport()
     const QRect screenRect = plot.axisRect()->rect();
     const double screenX = plot.xAxis->coordToPixel(5);
 
-    const QPixmap image = plot.toPixmap(800, 600);
+    const QPixmap image = plot.toPixmap(QCPExportOptions { .size = QSize(800, 600) });
     QCOMPARE(image.size(), QSize(800, 600));
     QCOMPARE(plot.axisRect()->rect(), screenRect);
     QCOMPARE(plot.xAxis->coordToPixel(5), screenX);
@@ -2749,7 +2750,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
     item->setPadding(padding);
     item->setRotation(QCP::Degrees { 30 });
     plot->replot();
-    const QImage painted = plot->toPixmap(300, 200).toImage();
+    const QImage painted = plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     const QPointF position = item->position->pixelPosition();
     const QFont font = item->font();
@@ -2777,7 +2778,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
                                    Qt::black, words, int(Qt::TextDontClip | textAlignment));
     };
     plot->replot();
-    const QImage expected = plot->toPixmap(300, 200).toImage();
+    const QImage expected = plot->toPixmap(QCPExportOptions { .size = QSize(300, 200) }).toImage();
 
     const auto near = [](const QColor& a, const QColor& b)
     {
@@ -2894,7 +2895,7 @@ void TestRepaint::dashPhaseSurvivesPan()
     const QVector<int> screenColumns = inkedColumns(plot, screenOf(plot));
     QVERIFY2(screenColumns.size() > 20, "the pan drew no dashed line at all");
     const int screenRuns = runs(screenColumns);
-    const int exportRuns = runs(inkedColumns(plot, plot->toPixmap(400, 300).toImage()));
+    const int exportRuns = runs(inkedColumns(plot, plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage()));
     QVERIFY(screenRuns > 3);
     QVERIFY2(qAbs(screenRuns - exportRuns) <= 1,
              qPrintable(QStringLiteral("after the pan: screen %1 dashes, export %2")
@@ -2931,7 +2932,7 @@ void TestRepaint::dashedLineMatchesExportDashes()
         return count;
     };
     const int screenRuns = runs(inkedColumns(plot, screenOf(plot)));
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const int exportRuns = runs(inkedColumns(plot, exported));
     QVERIFY(screenRuns > 3);
     // The GPU pattern and the QPainter one start at the same place; allow one dash of slack.
@@ -3310,9 +3311,9 @@ void TestRepaint::aLineCrossingZeroIsContinuous()
 
     check(screenOf(plot), QStringLiteral("the screen"));
     // The painter export, the path a PDF export takes, at two raster sizes.
-    check(plot->toPixmap(400, 300, plot->bufferDevicePixelRatio()).toImage(),
+    check(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = plot->bufferDevicePixelRatio() }).toImage(),
           QStringLiteral("the export"));
-    check(plot->toPixmap(400, 300, 3).toImage(), QStringLiteral("the print-sized raster"));
+    check(plot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 3 }).toImage(), QStringLiteral("the print-sized raster"));
 }
 
 // A wheel zoom on a log axis changes the log-space slope: the recorded geometry must be built
@@ -3656,7 +3657,7 @@ void TestRepaint::overlappingMergedBarsKeepPaintersOrder()
     QVERIFY(layer->dashedDrawEntries().isEmpty());
 
     const QImage screen = screenOf(plot);
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto near = [](const QColor& a, const QColor& b)
     {
         return qAbs(a.red() - b.red()) <= 40 && qAbs(a.green() - b.green()) <= 40
@@ -3789,7 +3790,7 @@ void TestRepaint::gradientFillMatchesExport()
     auto* hook = new DrawHook(plot, QStringLiteral("overlay"));
     hook->onPaint = [&](QCPPainter* painter)
     { qcpReplayWithPainter(context.drawList(), *painter, context.frame()); };
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     delete hook;
 
     const double dpr = plot->bufferDevicePixelRatio();
@@ -4364,7 +4365,7 @@ void TestRepaint::imageFollowsReversedAxes()
     QVERIFY(pureRed(pixelAt(plot, screen, 250, 150)));
     QVERIFY(pureBlue(pixelAt(plot, screen, 50, 150)));
 
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     QVERIFY(pureRed(pixelAt(plot, exported, 250, 150)));
     QVERIFY(pureBlue(pixelAt(plot, exported, 50, 150)));
 }
@@ -4493,7 +4494,7 @@ void TestRepaint::vectorExportKeepsSharpCells()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.path() + QStringLiteral("/plot.pdf");
-    QVERIFY(plot->savePdf(path, 400, 300));
+    QVERIFY(plot->savePdf(path,QCPExportOptions { .size = QSize(400, 300) }));
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(embeddedImageWidths(file.readAll()), QVector<int> { 6 });
@@ -4552,11 +4553,11 @@ void TestRepaint::busyFadeCoversTheGpuCommandsInAnExport()
     const auto exportImage = [&](const QString& name)
     {
         const QString file = dir.filePath(name);
-        return plot.savePng(file, 400, 300) ? QImage(file) : QImage();
+        return plot.savePng(file,QCPExportOptions { .size = QSize(400, 300) }) ? QImage(file) : QImage();
     };
     const QImage solid = exportImage(QStringLiteral("solid.png"));
 
-    bars->setBusyShowDelayMs(0);
+    bars->setBusyShowDelay(std::chrono::milliseconds { 0 });
     bars->setBusy(true);
     QTest::qWait(5); // the busy state settles through the plottable's debounce timer
     plot.replot();
@@ -5131,7 +5132,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());
     QVERIFY2(onScreen.blue() > 120 && onScreen.red() < 100,
              "the marker is not over the text on the screen");
-    const QColor exported = plot->toPixmap(400, 300).toImage().pixelColor(centre.toPoint());
+    const QColor exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().pixelColor(centre.toPoint());
     QVERIFY2(exported.blue() > 120 && exported.red() < 100,
              qPrintable(QStringLiteral("the export puts the text over the marker: %1,%2,%3")
                             .arg(exported.red())
@@ -5162,7 +5163,7 @@ void TestRepaint::anExportKeepsAPlainLayerableOfAShownPlot()
     QCPPlottableRhiLayer* layer = qcp::gpuLayer(plot, rect->layer(), false);
     QVERIFY(layer);
     const int slices = layer->sliceImageCount();
-    const QImage exported = plot->toPixmap(400, 300).toImage();
+    const QImage exported = plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const QColor inExport = exported.pixelColor(centre.toPoint());
     QVERIFY2(inExport.green() > 120 && inExport.red() < 100,
              qPrintable(QStringLiteral("the export lost the plain layerable: %1,%2,%3")
@@ -5232,7 +5233,7 @@ void TestRepaint::aSliceFadesOnlyItsOwnChild()
     prepareCallOrderPlot(*plot);
     auto busy = plot->add<CallOrderPlottable>();
     busy->parts = CallOrderParts::RectThenText;
-    busy->setBusyShowDelayMs(0);
+    busy->setBusyShowDelay(std::chrono::milliseconds { 0 });
     busy->setBusy(true);
     QTest::qWait(5); // the busy state settles through the plottable's debounce timer
     const QPointF spot(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.05));

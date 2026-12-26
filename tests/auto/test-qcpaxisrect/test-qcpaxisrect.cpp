@@ -260,7 +260,7 @@ namespace
 {
 QImage exported(QCustomPlot& plot)
 {
-    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // The ink box of the dark pixels in rows [top, bottom) of image, over the data rect's columns only
@@ -744,7 +744,7 @@ void TestQCPAxisRect::anInsetDiesWithItsParent()
     QVERIFY2(!inset, "the inset goes with its parent");
     QVERIFY2(!graph, "and so does its plottable");
     QCOMPARE(plot.axisRectCount(), 1);
-    QVERIFY(!plot.toPixmap(400, 300).isNull());
+    QVERIFY(!plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
 }
 
 void TestQCPAxisRect::anInsetTakesTheMouseFirst()
@@ -775,7 +775,7 @@ void TestQCPAxisRect::anInsetDrawsAboveItsParent()
     parent->yAxis()->setRange(0, 1);
     parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                  { .pen = QPen(Qt::red, 9) });
-    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect inside = inset->rect().adjusted(3, 3, -3, -3);
     int red = 0;
     for (int y = inside.top(); y <= inside.bottom(); ++y)
@@ -807,14 +807,14 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
     shownPlot.replot(QCustomPlot::rpImmediateRefresh);
     QCustomPlot hiddenPlot;
     auto hiddenInset = build(hiddenPlot);
-    QVERIFY(!hiddenPlot.toPixmap(400, 300).isNull());
+    QVERIFY(!hiddenPlot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
     QCOMPARE(hiddenInset->rect(), shownInset->rect());
     QCOMPARE(hiddenPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 
     QCustomPlot pdfPlot;
     auto pdfInset = build(pdfPlot);
     QTemporaryDir dir;
-    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")), 400, 300));
+    QVERIFY(pdfPlot.savePdf(dir.filePath(QStringLiteral("grid.pdf")),QCPExportOptions { .size = QSize(400, 300) }));
     QCOMPARE(pdfInset->rect(), shownInset->rect());
     QCOMPARE(pdfPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 }
@@ -852,7 +852,7 @@ void TestQCPAxisRect::gridTitlesPicture()
         }
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("grid-titles.png"), &why),
@@ -897,7 +897,7 @@ void TestQCPAxisRect::insetZoomPicture()
     inset->yAxis()->setRange(-1.6, 1.6);
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("inset-zoom-single-rect.png"), &why),
@@ -1054,7 +1054,7 @@ void TestQCPAxisRect::theNewestInsetIsOnTop()
     newer->setBackground(QBrush(Qt::green));
     nested->setBackground(QBrush(Qt::blue));
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     const QRect overlap = older->rect().intersected(newer->rect());
     QVERIFY2(!overlap.isEmpty(), "the two insets overlap");
@@ -1082,7 +1082,7 @@ void TestQCPAxisRect::aSecondNestedInsetIsOnTop()
     first->setBackground(QBrush(Qt::red));
     second->setBackground(QBrush(Qt::green));
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     const QRect overlap = first->rect().intersected(second->rect());
     QVERIFY2(!overlap.isEmpty(), "the two nested insets overlap");
@@ -1111,13 +1111,13 @@ void TestQCPAxisRect::aPlottableMovedOntoAnInsetIsDrawn()
 
     qcp::ops::setAxisRect(*graph, inset);
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed) > 0,
              "a plottable moved onto an inset is drawn in it");
 
     qcp::ops::setAxisRect(*graph, QCPHandle<QCPAxisRect>(parent));
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
     QCOMPARE(graph->layer(), plot.layer(QStringLiteral("main")).get());
 }
@@ -1143,14 +1143,14 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     item->setPen(QPen(Qt::NoPen));
 
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed) > 100,
              "an item placed on an inset is drawn in it");
 
     for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
     plot.replot();
-    image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed), 0);
     QCOMPARE(item->layer(), plot.layer(QStringLiteral("annotations")).get());
 }
@@ -1338,7 +1338,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
-    QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
 
     auto item = plot.add<QCPItemRect>();
@@ -1388,7 +1388,7 @@ void TestQCPAxisRect::thePlotBackgroundReachesAnInset()
     QCOMPARE(inset->backgroundBrush().color(), QColor(255, 255, 0));
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QColor inside = image.pixelColor(inset->rect().center());
     QVERIFY2(inside.red() > 200 && inside.green() > 200 && inside.blue() < 80,
              qPrintable(QStringLiteral("the inset follows the plot's background, found %1,%2,%3")
@@ -1429,7 +1429,7 @@ void TestQCPAxisRect::anInsetsTitleAndScaleGoOnItsAxesLayer()
 
     QCOMPARE(nested->colorScale()->layer(), nested->xAxis()->layer());
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
     const QRect band(nested->rect().left(), nested->rect().top() - 22, nested->rect().width(), 22);
     const int title = countColour(image, band.intersected(image.rect()),
                                   [](const QColor& c)
@@ -2099,7 +2099,7 @@ void TestQCPAxisRect::axisLabelRedrawnForExports()
   mPlot->xAxis->setLabel("time");
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
   const int draws = renderer.draws;
-  QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+  QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
   QVERIFY(renderer.draws > draws);
   mPlot->xAxis->setLabelRenderer(nullptr);
 }
@@ -2174,14 +2174,14 @@ void TestQCPAxisRect::logAxisMarginIsRightOnTheFirstFrame()
   plot.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
   plot.yAxis->setScale(QCPScale::log());
   plot.yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-  plot.yAxis->setNumberFormat("eb");
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   plot.yAxis->setNumberPrecision(0);
   plot.yAxis->setTickLabelFont(QFont("sans", 30)); // makes the "1·" prefix hard to miss
   plot.yAxis->setRange(1e-3, 1e8);
   plot.replot();
   const int firstFrame = plot.axisRect()->left();
-  plot.yAxis->setNumberFormat("ebc"); // measured again, now after a draw
-  plot.yAxis->setNumberFormat("eb");
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, true }); // measured again, now after a draw
+  plot.yAxis->setNumberFormat(QCP::NumberFormat { 'e', true, false });
   plot.replot();
   QCOMPARE(firstFrame, plot.axisRect()->left());
 }
@@ -2800,7 +2800,7 @@ void TestQCPAxisRect::spectrogramSingleRect()
     QVERIFY2(waitUntilIdle(plot), "the colour map did not finish its first picture in 10 s");
     plot.replot();
     const QImage image
-        = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32);
 
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
@@ -2838,7 +2838,7 @@ void TestQCPAxisRect::sharedXTargetPicture()
 
     plot.replot();
     const QImage image
-        = plot.toPixmap(640, 480).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(640, 480) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("shared-x-target.png"), &why),
@@ -2881,7 +2881,7 @@ void TestQCPAxisRect::symlogTargetPicture()
 
     plot.replot();
     const QImage image
-        = plot.toPixmap(640, 720).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(640, 720) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("symlog-target.png"), &why),
@@ -2927,7 +2927,7 @@ void TestQCPAxisRect::spectrogramTargetPicture()
              "the colour bar spans the top row only");
 
     const QImage image
-        = plot.toPixmap(720, 560).toImage().convertToFormat(QImage::Format_ARGB32);
+        = plot.toPixmap(QCPExportOptions { .size = QSize(720, 560) }).toImage().convertToFormat(QImage::Format_ARGB32);
     QString why;
     QVERIFY2(qcp::test::matchesReference(image, QStringLiteral("test-qcpaxisrect"),
                                          QStringLiteral("spectrogram-target.png"), &why),

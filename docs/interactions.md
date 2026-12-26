@@ -302,7 +302,7 @@ The look comes from the {doc}`theme <styling>`, and each plottable can override 
 
 - `setBusyFadeAlpha()`: the opacity while busy, 0.3 by default.
 - `setBusyIndicatorSymbol()`: the legend prefix. An empty string shows none.
-- `setBusyShowDelayMs()` and `setBusyHideDelayMs()`: the two delays.
+- `setBusyShowDelay()` and `setBusyHideDelay()`: the two delays, as `std::chrono::milliseconds`.
 
 The `reset...()` methods drop a plottable's override and fall back to the theme again.
 

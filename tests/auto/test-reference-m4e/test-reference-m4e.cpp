@@ -38,7 +38,7 @@ QImage render(const std::function<void(QCustomPlot&)>& setup,
     }
     setup(plot);
     plot.replot();
-    return plot.toPixmap(size.width(), size.height())
+    return plot.toPixmap(QCPExportOptions { .size = QSize(size.width(), size.height()) })
         .toImage()
         .convertToFormat(QImage::Format_ARGB32);
 }
@@ -164,9 +164,9 @@ QImage statisticalBoxScene(bool verticalKey, bool selected, bool legend, bool lo
             key->setRange(0, 4);
             value->setRange(logValue ? 0.1 : 0, 10);
             auto* box = key->axisRect()->add<QCPStatisticalBox>(key, value).get();
-            box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
-            box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
-            box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
+            box->addData(QCPStatisticalBoxData { .key = 0.8, .minimum = 1.0, .lowerQuartile = 2.5, .median = 4.0, .upperQuartile = 6.0, .maximum = 8.5 });
+            box->addData(QCPStatisticalBoxData { .key = 1.8, .minimum = 0.5, .lowerQuartile = 3.0, .median = 5.2, .upperQuartile = 7.0, .maximum = 9.5 });
+            box->addData(QCPStatisticalBoxData { .key = 2.8, .minimum = 2.0, .lowerQuartile = 3.5, .median = 5.5, .upperQuartile = 7.5, .maximum = 9.0 });
             box->setWidth(0.5);
             box->setWhiskerWidth(0.3);
             if (selected)
@@ -626,7 +626,7 @@ QImage userSystemMultiGraphScene()
             graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
             graph->setComponentVisible(2, false);
             graph->setComponentVisible(3, false);
-            graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
+            graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = QColor(40, 110, 200, 70) });
             QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
                                 .secondComponent = 0 }));
@@ -799,7 +799,7 @@ QImage lollipopScene()
                        qRound(plot.yAxis->coordToPixel(fifth.value)));
     QTest::mouseClick(&plot, Qt::LeftButton, Qt::NoModifier, click);
     plot.replot();
-    return plot.toPixmap(640, 400).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(640, 400) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 } // namespace
@@ -998,7 +998,7 @@ QImage calloutScene()
     drag(plot, peak->boxCentrePixels().toPoint(), QPoint(40, 20));
     drag(plot, peak->cornerPixels().toPoint(), QPoint(30, 10));
     plot.replot();
-    return plot.toPixmap(720, 460).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(720, 460) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // Copied from examples/user-code/peak-fit/main.cpp: the fit and the peak bands, dragged like the
@@ -1181,7 +1181,7 @@ QImage peakFitScene()
                           - spectrum->xAxis()->coordToPixel(52.0));
     drag(plot, from, QPoint(by, 0));
     plot.replot();
-    return plot.toPixmap(800, 560).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 560) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 namespace
@@ -1253,7 +1253,7 @@ QImage brickBreakerScene()
     ax->add<Ball>(1.0)->setCentre(QPointF(50, 6));
 
     plot.replot();
-    return plot.toPixmap(800, 520).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 520) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 
 // The Asteroids target's own rules and items, copied from the example.
@@ -1516,7 +1516,7 @@ QImage asteroidsScene(bool over)
     hud->setScore(game.score);
     hud->setGameOver(game.over);
     plot.replot();
-    return plot.toPixmap(800, 600).toImage().convertToFormat(QImage::Format_ARGB32);
+    return plot.toPixmap(QCPExportOptions { .size = QSize(800, 600) }).toImage().convertToFormat(QImage::Format_ARGB32);
 }
 } // namespace
 

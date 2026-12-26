@@ -5,6 +5,8 @@
 
 #include <qcustomplot.h>
 #include <shiboken.h>
+#include <chrono>
+#include <cmath>
 #include <type_traits>
 
 // A Python int or float, not a bool: bool is an int subclass and never names a length or an angle.
@@ -31,6 +33,75 @@ Value pythonValueType(const char* typeName, PyObject* object)
     Value value {};
     Shiboken::Conversions::pythonToCppCopy(converter, object, &value);
     return value;
+}
+
+
+inline PyObject* pythonTimedeltaClass()
+{
+    static PyObject* cls = nullptr;
+    if (!cls) {
+        PyObject* module = PyImport_ImportModule("datetime");
+        if (!module)
+            return nullptr;
+        cls = PyObject_GetAttrString(module, "timedelta");
+        Py_DECREF(module);
+    }
+    return cls;
+}
+
+inline bool isPythonMilliseconds(PyObject* object)
+{
+    if (isPythonRealNumber(object))
+        return true;
+    PyObject* cls = pythonTimedeltaClass();
+    if (!cls) {
+        PyErr_Clear();
+        return false;
+    }
+    const int matches = PyObject_IsInstance(object, cls);
+    if (matches < 0) {
+        PyErr_Clear();
+        return false;
+    }
+    return matches == 1;
+}
+
+inline std::chrono::milliseconds millisecondsFromPython(PyObject* object)
+{
+    if (isPythonRealNumber(object))
+        return std::chrono::milliseconds(static_cast<long long>(std::llround(pythonRealNumber(object))));
+    long long totalMicroseconds = 0;
+    for (const auto& [name, multiplier] : { std::pair { "days", 86400000000LL },
+                                             std::pair { "seconds", 1000000LL },
+                                             std::pair { "microseconds", 1LL } }) {
+        PyObject* part = PyObject_GetAttrString(object, name);
+        const long long count = part ? PyLong_AsLongLong(part) : 0;
+        Py_XDECREF(part);
+        if (PyErr_Occurred()) {
+            PyErr_Clear();
+            return std::chrono::milliseconds::zero();
+        }
+        totalMicroseconds += count * multiplier;
+    }
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::microseconds(totalMicroseconds));
+}
+
+inline PyObject* millisecondsToPython(std::chrono::milliseconds duration)
+{
+    long long remainingMs = duration.count();
+    long long days = remainingMs / 86400000;
+    remainingMs %= 86400000;
+    if (remainingMs < 0) {
+        remainingMs += 86400000;
+        --days;
+    }
+    const long long seconds = remainingMs / 1000;
+    const long long microseconds = (remainingMs % 1000) * 1000;
+    PyObject* cls = pythonTimedeltaClass();
+    if (!cls)
+        return nullptr;
+    return PyObject_CallFunction(cls, "LLL", days, seconds, microseconds);
 }
 
 inline bool isPythonLength(PyObject* object)
