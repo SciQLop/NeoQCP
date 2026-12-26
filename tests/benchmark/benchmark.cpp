@@ -117,6 +117,7 @@ private slots:
     void QCPGpu_GraphZoom1M();
     void QCPGpu_CloudZoom1M();
     void QCPGpu_GraphColored100kPan();
+    void QCPGpu_StackedAreasPan100k();
     void QCPGpu_CurvePan100k();
     void QCPGpu_Bars10k();
     void QCPGpu_BarsPan10k();
@@ -2168,6 +2169,33 @@ void Benchmark::QCPGpu_GraphColored100kPan()
     {
         left += 0.01; // 1 % of the window
         plot->xAxis->setRange(left, left + 1);
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+}
+
+void Benchmark::QCPGpu_StackedAreasPan100k()
+{
+    QWidget host;
+    QCustomPlot* plot = nullptr;
+    if (!makeGpuPlot(host, plot))
+        QSKIP("no QRhi on this platform (qoffscreen)");
+    std::vector<double> keys;
+    std::vector<std::vector<double>> values;
+    fillSineMulti(100000, 100.0, 5, keys, values);
+    for (std::vector<double>& column : values)
+        for (double& value : column)
+            value += 1.2; // all above the baseline
+    QVERIFY(plot->axisRect()->stack(keys, values));
+    plot->xAxis->setRange(20, 60); // 40000 rows in the view: many on each pixel
+    plot->yAxis->setRange(0, 12);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    double left = 20;
+    QBENCHMARK
+    {
+        left += 0.4; // 1 % of the window
+        if (left > 60)
+            left = 20;
+        plot->xAxis->setRange(left, left + 40);
         plot->replot(QCustomPlot::rpImmediateRefresh);
     }
 }
