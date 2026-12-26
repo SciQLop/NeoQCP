@@ -386,7 +386,10 @@ void TestQCPLayout::aGridCellCoversItsWholeSpan()
   QVERIFY(!layout->elementAt(1));
   QVERIFY(!layout->elementAt(layout->rowColToIndex(1, 1)));
   QVERIFY(!layout->elementAt(layout->rowColToIndex(2, 2)));
-  QCOMPARE(layout->elements(false).size(), 3);
+  int elements = 0;
+  for (const auto& element : layout->elements(false))
+    elements += bool(element);
+  QCOMPARE(elements, 3); // the covered cells list none, as empty ones do
 
   QCPGridCell span = layout->span(wide);
   QCOMPARE(span.row, 0);
@@ -426,7 +429,7 @@ void TestQCPLayout::aGridSpanOverlapIsMisuse()
   QCOMPARE(gMisuses, 1);
   QVERIFY2(gLastMisuse == "that cell of the plot layout is taken", gLastMisuse.c_str());
 
-  QVERIFY(!layout->addElement(QCPGridCell { .row = 1, .column = 1, .rowSpan = 1,
+  QVERIFY(!layout->addElement(QCPGridCell { .row = 0, .column = 1, .rowSpan = 2,
                                            .columnSpan = 2 },
                               std::make_unique<QCPAxisRect>(mPlot)));
   QCOMPARE(gMisuses, 2);
@@ -672,7 +675,7 @@ void TestQCPLayout::aGridFixedSizesWinOverElements()
   layout->setRowHeight(0, 60_px);
   QVERIFY(layout->columnWidth(0) == 80_px);
   QVERIFY(layout->rowHeight(0) == 60_px);
-  QCOMPARE(layout->minimumOuterSizeHint(), QSize(80, 60));
+  QCOMPARE(layout->minimumOuterSizeHint(), QSize(80 + 50, 60 + 50)); // the other column and row keep a rect's least size
   QVERIFY(!layout->columnWidth(2).has_value());
   QVERIFY(!layout->rowHeight(2).has_value());
 

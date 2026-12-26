@@ -195,7 +195,7 @@ void TestPlottableWithoutAxes::everyBuiltInPlottableTakesItsData()
     QCOMPARE(colorMap->data()->valueSize(), 5);
 
     const auto arrayMap = rect->add<QCPColorMap>(
-        std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 2, 3 });
+        std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 2, 3, 4, 5 });
     QVERIFY(arrayMap);
 
     const auto histogram2D = rect->add<QCPHistogram2D>(keys, values);

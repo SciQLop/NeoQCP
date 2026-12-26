@@ -442,10 +442,8 @@ void TestItemSystem::anUnclippedPolarItemIsNotClipped()
         position->setSystem(QCPHandle<QCPCoordinateSystem>(area->system(area->angularAxis(), area->radialAxis())));
     // The ellipse runs from the top of the disc to a point at 1.2 radii on the +x ray: the
     // rightmost pixel is ink outside the disc.
-    item->topLeft->setType(QCPItemPosition::ptAxisRectRatio);
-    item->topLeft->set(QCP::AxisRatio { 0.0, 1.0 });
-    item->bottomRight->setType(QCPItemPosition::ptAxisRectRatio);
-    item->bottomRight->set(QCP::AxisRatio { 0.25, 1.2 });
+    item->topLeft->set(QCP::Pixels(area->center() - QPointF(0, area->radius())));
+    item->bottomRight->set(QCP::Pixels(area->center() + QPointF(1.2 * area->radius(), 0)));
     // The clip area is set, but the clip flag is off: the item is not clipped, as on an axis rect.
     item->setClipArea(QCPHandle<QCPArea>(area));
     item->setClipToAxisRect(false);

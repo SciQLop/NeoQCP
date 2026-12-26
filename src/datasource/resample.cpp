@@ -287,17 +287,17 @@ void resampleRange(
     const std::vector<double>& yEdges, const QCPRange& yRange,
     int ny, qsizetype ys,
     const QCPScale& xScale, const QCPScale& yScale, AxisSpace xSpace, AxisSpace ySpace, bool variableY,
-    const QCPScale& zScale, const QCPRange& loneColumn, const QCPRange& loneRow,
+    const QCPScale& zScale, const QCPDataSource2D& source, bool columnsAreGiven, bool rowsAreGiven,
     const unsigned char* alpha, qsizetype alphaColumns,
     double* accum, uint32_t* counts, uint8_t* nonPositive, double* weights)
 {
     auto computeYBinRanges = [&](qsizetype col, std::vector<BinRange>& ranges) {
         for (qsizetype yj = 0; yj < ys; ++yj)
         {
-            CellSpan row { loneRow.lower, loneRow.upper };
-            if (loneRow.size() <= 0)
-                row = cellSpan(ySpace, yScale, yj > 0 ? acc.yAt(col, yj - 1) : kNoNeighbour,
-                               acc.yAt(col, yj), yj < ys - 1 ? acc.yAt(col, yj + 1) : kNoNeighbour);
+            const CellSpan row = rowsAreGiven
+                ? *givenRowSpan(source, col, yj)
+                : cellSpan(ySpace, yScale, yj > 0 ? acc.yAt(col, yj - 1) : kNoNeighbour,
+                           acc.yAt(col, yj), yj < ys - 1 ? acc.yAt(col, yj + 1) : kNoNeighbour);
             ranges[yj]
                 = row.overlaps(yRange.lower, yRange.upper) ? binsOf(row, yEdges) : BinRange { 0, -1 };
         }
@@ -338,11 +338,10 @@ void resampleRange(
             bool gapLeft = (ci > 0) && gapBetween[ci - 1];
             bool gapRight = (ci < ctxCount - 1) && gapBetween[ci];
 
-            CellSpan column { loneColumn.lower, loneColumn.upper };
-            if (loneColumn.size() <= 0)
-                column = cellSpan(xSpace, xScale,
-                                  ci > 0 && !gapLeft ? acc.xAt(xi - 1) : kNoNeighbour, xVal,
-                                  ci < ctxCount - 1 && !gapRight ? acc.xAt(xi + 1) : kNoNeighbour);
+            const CellSpan column = columnsAreGiven
+                ? *givenColumnSpan(source, xi)
+                : cellSpan(xSpace, xScale, ci > 0 && !gapLeft ? acc.xAt(xi - 1) : kNoNeighbour, xVal,
+                           ci < ctxCount - 1 && !gapRight ? acc.xAt(xi + 1) : kNoNeighbour);
             const auto [fillLo, fillHi] = column;
             if (!column.overlaps(binLo, binHi))
                 continue;
@@ -411,7 +410,7 @@ void resampleImpl(
     const std::vector<double>& xEdges, const std::vector<double>& yEdges, const QCPRange& yRange,
     int nx, int ny, qsizetype ys,
     bool variableY, const ResampleOptions& options,
-    const QCPRange& loneColumn, const QCPRange& loneRow,
+    const QCPDataSource2D& source, bool columnsAreGiven, bool rowsAreGiven,
     const unsigned char* alpha, qsizetype alphaColumns,
     double* outData, unsigned char* outAlpha,
     ResampleCache* cache)
@@ -468,7 +467,7 @@ void resampleImpl(
                 resampleRange<decltype(space)::value, decltype(withAlpha)::value>(
                     acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin, ctxCount, xEdges, gapBetween,
                     yEdges, yRange, ny, ys, xScale, yScale, xSpace, ySpace, variableY, zScale,
-                    loneColumn, loneRow, alpha, alphaColumns, accum.data(), counts.data(),
+                    source, columnsAreGiven, rowsAreGiven, alpha, alphaColumns, accum.data(), counts.data(),
                     nonPositive.data(), weights.data());
             };
             if (alpha)
@@ -541,9 +540,9 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
     const qsizetype srcCount = xEnd - xBegin;
     if (srcCount < 1 || targetWidth < 1 || targetHeight < 1)
         return nullptr;
-    const QCPRange loneColumn = src.xSize() == 1 ? src.loneColumn() : QCPRange();
-    const QCPRange loneRow = src.ySize() == 1 ? src.loneRow() : QCPRange();
-    if (src.xSize() == 1 && loneColumn.size() <= 0)
+    const bool columnsAreGiven = givenColumnSpan(src, 0).has_value();
+    const bool rowsAreGiven = src.ySize() > 0 && givenRowSpan(src, 0, 0);
+    if (src.xSize() == 1 && !columnsAreGiven)
         return nullptr;
     if (xRange.lower >= xRange.upper || yRange.lower >= yRange.upper)
         return nullptr;
@@ -594,12 +593,20 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
                      xAxis, yAxis, xEdges, yEdges, yRange, nx, ny, ys,
-                     variableY, options, loneColumn, loneRow, alpha, src.xSize(),
+                     variableY, options, src, columnsAreGiven, rowsAreGiven, alpha, src.xSize(),
                      cells.data(), outAlpha, cache);
     };
+    // Edges keep no centres: computed once here, they are read as fast as any other.
+    std::vector<double> xCentres, yCentres;
+    if (src.hasXEdges())
+        for (qsizetype i = 0; i < src.xSize(); ++i)
+            xCentres.push_back(src.xAt(i));
+    if (src.hasYEdges() && !variableY)
+        for (qsizetype j = 0; j < ys; ++j)
+            yCentres.push_back(src.yAt(0, j));
     bool ranRaw = false;
-    if (const double* rawX = src.rawX())
-        ranRaw = visitRawColumn(src.rawY(), [&](auto y) {
+    if (const double* rawX = xCentres.empty() ? src.rawX() : xCentres.data())
+        ranRaw = visitRawColumn(yCentres.empty() ? src.rawY() : QCPRawColumn::of(yCentres.data()), [&](auto y) {
                      if (const double* rows = src.rawZRows(); rows && !variableY)
                      {
                          run(RowsAccessor<decltype(y)>{rawX, y, rows, src.xSize()});

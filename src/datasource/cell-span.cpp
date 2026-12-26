@@ -10,12 +10,15 @@ double columnAt(const QCPDataSource2D& source, qsizetype i)
     return i < 0 || i >= source.xSize() ? kNoNeighbour : source.xAt(i);
 }
 
+CellSpan between(double edge, double other)
+{
+    return { std::min(edge, other), std::max(edge, other) };
+}
+
 CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout& layout)
 {
-    if (source.hasXEdges())
-        return { source.xEdge(i), source.xEdge(i + 1) };
-    if (const QCPRange lone = source.loneColumn(); source.xSize() == 1 && lone.size() > 0)
-        return { lone.lower, lone.upper };
+    if (const auto given = givenColumnSpan(source, i))
+        return *given;
     const CellAxis& axis = layout.keys;
     return cellSpan(axisSpace(axis.scale, axis.visible), axis.scale,
                     joinsNext(source, i - 1, layout.keys, layout.gapThreshold) ? source.xAt(i - 1) : kNoNeighbour,
@@ -26,10 +29,8 @@ CellSpan columnSpan(const QCPDataSource2D& source, qsizetype i, const CellLayout
 CellSpan rowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row,
                  const CellLayout& layout)
 {
-    if (source.hasYEdges())
-        return { source.yEdge(column, row), source.yEdge(column, row + 1) };
-    if (const QCPRange lone = source.loneRow(); source.ySize() == 1 && lone.size() > 0)
-        return { lone.lower, lone.upper };
+    if (const auto given = givenRowSpan(source, column, row))
+        return *given;
     const CellAxis& axis = layout.values;
     return cellSpan(axisSpace(axis.scale, axis.visible), axis.scale,
                     row > 0 ? source.yAt(column, row - 1) : kNoNeighbour, source.yAt(column, row),
@@ -117,10 +118,30 @@ std::optional<qsizetype> spanAt(const SpanAt& spanOf, qsizetype begin, qsizetype
 
 } // namespace
 
+std::optional<CellSpan> givenColumnSpan(const QCPDataSource2D& source, qsizetype i)
+{
+    if (source.hasXEdges())
+        return between(source.xEdge(i), source.xEdge(i + 1));
+    if (const QCPRange lone = source.loneColumn(); source.xSize() == 1 && lone.size() > 0)
+        return CellSpan { lone.lower, lone.upper };
+    return std::nullopt;
+}
+
+std::optional<CellSpan> givenRowSpan(const QCPDataSource2D& source, qsizetype column, qsizetype row)
+{
+    if (source.hasYEdges())
+        return between(source.yEdge(column, row), source.yEdge(column, row + 1));
+    if (const QCPRange lone = source.loneRow(); source.ySize() == 1 && lone.size() > 0)
+        return CellSpan { lone.lower, lone.upper };
+    return std::nullopt;
+}
+
 bool joinsNext(const QCPDataSource2D& source, qsizetype i, const CellAxis& keys, double gapThreshold)
 {
     if (i < 0 || i + 1 >= source.xSize())
         return false;
+    if (source.hasXEdges())
+        return true; // cells that share an edge
     const ColumnStep step { columnAt(source, i - 1), source.xAt(i), source.xAt(i + 1),
                             columnAt(source, i + 2) };
     return !isGap(step, axisSpace(keys.scale, keys.visible), keys.scale, gapThreshold);
@@ -148,7 +169,7 @@ std::optional<QCPRange> columnsExtent(const QCPDataSource2D& source, const CellL
 
 std::optional<QCPRange> rowsExtent(const QCPDataSource2D& source, const CellLayout& layout)
 {
-    if (source.ySize() > 0 && source.hasYEdges())
+    if (source.ySize() > 0 && source.hasYEdges() && !source.yIs2D())
         return QCPRange(source.yEdge(0, 0), source.yEdge(0, source.ySize()));
     if (source.ySize() == 1 && source.loneRow().size() > 0)
         return source.loneRow();

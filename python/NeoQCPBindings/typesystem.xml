@@ -1834,18 +1834,16 @@
         <add-function signature="setRowHeight(int@row@, PyObject*@height@)" return-type="void">
             <inject-code class="target" position="beginning">
                 std::optional&lt;QCP::PixelLength&gt; height;
-                if (!pixelLengthFromPython(%2, height))
-                    return;
-                %CPPSELF->setRowHeight(%1, height);
+                if (pixelLengthFromPython(%2, height))
+                    %CPPSELF->setRowHeight(%1, height);
             </inject-code>
         </add-function>
         <modify-function signature="setColumnWidth(int,std::optional&lt;QCP::PixelLength&gt;)" remove="all"/>
         <add-function signature="setColumnWidth(int@column@, PyObject*@width@)" return-type="void">
             <inject-code class="target" position="beginning">
                 std::optional&lt;QCP::PixelLength&gt; width;
-                if (!pixelLengthFromPython(%2, width))
-                    return;
-                %CPPSELF->setColumnWidth(%1, width);
+                if (pixelLengthFromPython(%2, width))
+                    %CPPSELF->setColumnWidth(%1, width);
             </inject-code>
         </add-function>
         <add-function signature="addElement(QCPGridCell@cell@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
