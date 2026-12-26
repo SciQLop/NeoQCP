@@ -49,3 +49,13 @@ def test_streamlines_bad_grid_raises(rect):
     x, y, u, v = vortex(5)
     with pytest.raises(ValueError):
         rect.streamlines(x, y, u[:-1], v)
+    with pytest.raises(ValueError):
+        rect.streamlines([0.0], [0.0], [1.0], [0.0])
+
+
+def test_streamlines_descending_grid_is_accepted(rect):
+    x, y, u, v = vortex(7)
+    xd, yd = x[::-1], y[::-1]
+    px, py = np.meshgrid(xd, yd, indexing="ij")
+    lines = rect.streamlines(xd, yd, -py.ravel(), px.ravel())
+    assert lines.lineCount() > 0

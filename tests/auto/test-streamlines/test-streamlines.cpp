@@ -88,12 +88,43 @@ void TestStreamlines::recordedLinesHaveArrowHeads()
         else if (const auto* arrow = std::get_if<qcp::LineCmd>(&command))
         {
             ++heads;
-            QVERIFY(std::holds_alternative<QCP::Data>(arrow->a));
-            QVERIFY(std::holds_alternative<QCP::Data>(arrow->b));
+            QVERIFY(std::holds_alternative<QCP::DataOffset>(arrow->a));
+            QVERIFY(std::holds_alternative<QCP::DataOffset>(arrow->b));
         }
     }
     QVERIFY(polylines > 0);
     QCOMPARE(heads, 2 * polylines);
+}
+
+void TestStreamlines::arrowHeadsUsePixelOffsets()
+{
+    std::vector<double> x, y, u, v;
+    makeUniform(x, y, u, v, 6);
+    const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 });
+    QVERIFY(lines);
+    mLines = lines.get();
+    mPlot->yAxis->setRange(-2, 2);
+    mPlot->replot();
+    double firstLength = 0.0;
+    int arrows = 0;
+    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+        if (const auto* arrow = std::get_if<qcp::LineCmd>(&command))
+        {
+            const auto* a = std::get_if<QCP::DataOffset>(&arrow->a);
+            const auto* b = std::get_if<QCP::DataOffset>(&arrow->b);
+            QVERIFY(a && b);
+            QCOMPARE(a->at.x, b->at.x);
+            QCOMPARE(a->at.y, b->at.y);
+            const double length = std::hypot(b->offset.dx - a->offset.dx,
+                                             b->offset.dy - a->offset.dy);
+            QVERIFY(length > 0.0);
+            if (arrows == 0)
+                firstLength = length;
+            QVERIFY(std::abs(length - firstLength) < 1e-9);
+            ++arrows;
+        }
+    QVERIFY(arrows > 0);
+    QVERIFY(firstLength < 10.0);
 }
 
 void TestStreamlines::densityAddsLines()
@@ -191,17 +222,135 @@ void TestStreamlines::emptyDataHasNoRange()
 
 void TestStreamlines::onePointGridHasItsPointRange()
 {
-    mLines = mPlot->axisRect()
-                 ->streamlines(std::vector<double> { 1.0 }, std::vector<double> { 2.0 },
-                               std::vector<double> { 0.0 }, std::vector<double> { 1.0 })
-                 .get();
-    QVERIFY(mLines);
-    bool found = false;
-    QCOMPARE(mLines->getKeyRange(found), QCPRange(1, 1));
-    QVERIFY(found);
-    QCOMPARE(mLines->getValueRange(found), QCPRange(2, 2));
-    QVERIFY(found);
+    const test_misuse::Scoped misuse;
+    const auto lines = mPlot->axisRect()->streamlines(
+        std::vector<double> { 1.0 }, std::vector<double> { 2.0 },
+        std::vector<double> { 0.0 }, std::vector<double> { 1.0 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    if (lines)
+    {
+        bool found = false;
+        (void)lines->getKeyRange(found);
+        QVERIFY(!found);
+        found = false;
+        (void)lines->getValueRange(found);
+        QVERIFY(!found);
+    }
+}
+
+void TestStreamlines::scaledXKeepsTheLinesScaled()
+{
+    constexpr double scale = 1e5;
+    std::vector<double> x, y, u, v, xs, us;
+    makeVortex(x, y, u, v, 9);
+    xs = x;
+    us = u;
+    for (double& value : xs)
+        value *= scale;
+    for (double& value : us)
+        value *= scale;
+    const auto original = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.8 });
+    QVERIFY(original);
     mPlot->replot();
+    const auto scaled = mPlot->axisRect()->streamlines(xs, y, us, v, { .density = 0.8 });
+    QVERIFY(scaled);
+    mPlot->replot();
+    QCOMPARE(scaled->lines().size(), original->lines().size());
+    QVERIFY(!original->lines().empty());
+    for (std::size_t l = 0; l < original->lines().size(); ++l)
+    {
+        const auto& a = original->lines()[l];
+        const auto& b = scaled->lines()[l];
+        QCOMPARE(b.size(), a.size());
+        for (std::size_t i = 0; i < a.size(); ++i)
+        {
+            QVERIFY(std::abs(b[i].x() - a[i].x() * scale) < 1e-4 * scale);
+            QVERIFY(std::abs(b[i].y() - a[i].y()) < 1e-6);
+        }
+    }
+}
+
+void TestStreamlines::linesIntegrateBothWaysFromTheSeed()
+{
+    std::vector<double> x, y, u, v;
+    makeUniform(x, y, u, v, 6);
+    const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.4 });
+    QVERIFY(lines);
+    bool spansBothEnds = false;
+    for (const auto& line : lines->lines())
+        if (line.size() >= 2 && line.front().x() < 0.01 && line.back().x() > 0.99)
+            spansBothEnds = true;
+    QVERIFY(spansBothEnds);
+}
+
+void TestStreamlines::closedOrbitStopsOnARevisitedCell()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 12);
+    const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.3 });
+    QVERIFY(lines);
+    bool closedFound = false;
+    for (const auto& line : lines->lines())
+        if (line.size() >= 2 && line.size() < 100
+            && QLineF(line.front(), line.back()).length() < 0.5)
+            closedFound = true;
+    QVERIFY(closedFound);
+}
+
+void TestStreamlines::descendingGridsAreAccepted()
+{
+    std::vector<double> x, y, u, v;
+    makeVortex(x, y, u, v, 7);
+    std::vector<double> xd { 2.0, 1.0, 0.5, 0.0, -0.4, -1.0, -2.0 };
+    std::vector<double> yd { 2.0, 1.2, 0.4, 0.0, -0.5, -1.3, -2.0 };
+    std::vector<double> ud, vd;
+    for (int i = 0; i < 7; ++i)
+        for (int j = 0; j < 7; ++j)
+        {
+            ud.push_back(-yd[std::size_t(j)]);
+            vd.push_back(xd[std::size_t(i)]);
+        }
+    std::vector<double> xa { -2.0, -1.0, -0.4, 0.0, 0.5, 1.0, 2.0 };
+    std::vector<double> ya { -2.0, -1.3, -0.5, 0.0, 0.4, 1.2, 2.0 };
+    std::vector<double> ua, va;
+    for (int i = 0; i < 7; ++i)
+        for (int j = 0; j < 7; ++j)
+        {
+            ua.push_back(-ya[std::size_t(j)]);
+            va.push_back(xa[std::size_t(i)]);
+        }
+    const test_misuse::Scoped misuse;
+    const auto descending = mPlot->axisRect()->streamlines(xd, yd, ud, vd, { .density = 0.5 });
+    QVERIFY(descending);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
+    const auto ascending = mPlot->axisRect()->streamlines(xa, ya, ua, va, { .density = 0.5 });
+    QVERIFY(ascending);
+    QCOMPARE(descending->lines().size(), ascending->lines().size());
+    QVERIFY(!descending->lines().empty());
+    QCOMPARE(descending->lines().front().size(), ascending->lines().front().size());
+    for (std::size_t i = 0; i < descending->lines().front().size(); ++i)
+    {
+        QVERIFY(QLineF(descending->lines().front()[i], ascending->lines().front()[i]).length() < 1e-6);
+    }
+}
+
+void TestStreamlines::linesStopAtNaN()
+{
+    std::vector<double> x { 0.0, 0.25, 0.5, 0.75, 1.0 };
+    std::vector<double> y { 0.0, 0.5, 1.0 };
+    std::vector<double> u, v;
+    for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 3; ++j)
+        {
+            u.push_back(i == 2 ? std::nan("") : 1.0);
+            v.push_back(0.0);
+        }
+    const auto lines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.6 });
+    QVERIFY(lines);
+    QVERIFY(!lines->lines().empty());
+    for (const auto& line : lines->lines())
+        for (const QPointF& point : line)
+            QVERIFY(point.x() <= 0.25 + 1e-9 || point.x() >= 0.75 - 1e-9);
 }
 
 void TestStreamlines::logAxisRangeStaysPositive()

@@ -13,6 +13,7 @@ private slots:
     void cleanup();
 
     void recordedLinesHaveArrowHeads();
+    void arrowHeadsUsePixelOffsets();
     void densityAddsLines();
     void costDoesNotFollowTheGrid();
     void panAndZoomReuseTheRecording();
@@ -20,6 +21,11 @@ private slots:
     void rangesCoverTheGrid();
     void emptyDataHasNoRange();
     void onePointGridHasItsPointRange();
+    void scaledXKeepsTheLinesScaled();
+    void linesIntegrateBothWaysFromTheSeed();
+    void closedOrbitStopsOnARevisitedCell();
+    void descendingGridsAreAccepted();
+    void linesStopAtNaN();
     void logAxisRangeStaysPositive();
     void legendHasARow();
     void setDataReplacesTheField();

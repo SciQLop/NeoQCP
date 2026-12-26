@@ -530,8 +530,11 @@ It takes its field as two 2-D sources, the source type of a colour map, one for 
 ![Streamlines turning around a vortex](images/plottables-streamlines.png)
 
 - `rect->streamlines(x, y, u, v, { .density = 1.5 })` takes the grid axes and flat x-major fields: `u[i * y.size() + j]` at `x[i], y[j]`.
-- The field is sampled bilinearly; lines are integrated with RK4 at a fixed step of a fifth of a seed cell.
-- Seeds sit on a spacing grid controlled by `density`; a line stops near another line or at the grid edge.
+- The field is sampled bilinearly; lines are integrated with RK4 in the normalised grid box, each axis scaled by its own span, at a fixed step of a fifth of a seed cell.
+- Seeds sit on a spacing grid controlled by `density`, and each line is integrated both ways from its seed and joined.
+- A line stops near another line, at the grid edge, at a NaN cell, or when it returns to a cell it left before (its current or just-left cell excepted).
+- The arrow head in the middle is drawn with pixel offsets, so asymmetric axes and zoom keep it unskewed and the same size.
+- Grids with y per column, fewer than two rows or columns, mismatched sizes or a zero span are refused by `setDataSource()` with a misuse message; descending x or y grids are accepted.
 - The cost depends on the density, not on the grid size: the grid is only sampled, never walked.
 - Lines are computed once in data coordinates at the first draw after a change: a pan and a zoom reuse the recording.
 

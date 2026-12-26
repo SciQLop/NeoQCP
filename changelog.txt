@@ -27,9 +27,12 @@ and QCP::Data, QCPHistogram2D::setBins takes QCP::GridSize, and drag/zoom axes a
 Breaking: see "Cells and drag axes" in docs/migrating.md.
 
 Streamlines. QCPStreamlines integrates a field on a grid, taken as two 2-D field sources, with RK4
-at a fifth of a seed cell; lines start on a density spacing grid, stop near another line and carry
-an arrow head in the middle. Computed once in data coordinates, a pan and a zoom reuse them;
-rect->streamlines() makes one in a call.
+at a fifth of a seed cell in the normalised grid box; lines start on a density spacing grid and
+integrate both ways from each seed, stop near another line, at a NaN cell or on returning to a cell
+they left before, and carry an arrow head in the middle drawn with pixel offsets. Grids without
+two rows and columns, with mismatched sizes or with y per column are refused by setDataSource(),
+while descending grids are accepted; computed once in data coordinates, a pan and a zoom reuse
+them, and rect->streamlines() makes one in a call.
 
 Polar colour maps. QCPPolarColorMap colours a polar disc from a two-dimensional angle-by-radius
 source through an inverse polar transform, with transparent NaN cells, wrapping angles, screen

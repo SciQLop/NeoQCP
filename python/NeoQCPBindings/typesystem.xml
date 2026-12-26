@@ -3889,6 +3889,10 @@
                     PyErr_SetString(PyExc_ValueError, "u and v need the same grid");
                     return nullptr;
                 }
+                if (uSource-&gt;xSize() &lt; 2 || uSource-&gt;ySize() &lt; 2) {
+                    PyErr_SetString(PyExc_ValueError, "streamlines need at least two rows and two columns");
+                    return nullptr;
+                }
                 %CPPSELF-&gt;setDataSource(std::shared_ptr&lt;const QCPDataSource2D&gt;(uSource),
                                        std::shared_ptr&lt;const QCPDataSource2D&gt;(vSource));
             </inject-code>

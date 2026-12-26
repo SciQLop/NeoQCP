@@ -34,8 +34,11 @@ rect->streamlines(x, y, u, v, { .density = 1.5 });   // u, v on the grid x × y
   A key arrow of a given length, `setKeyArrow(length, text)`, is drawn at the plot scale as the legend icon and its row shows
   `text` without changing the plottable's name.
   A row sorts by its key; NaN in u or v draws nothing; a zero vector draws a dot.
-- `QCPStreamlines`: takes a field on a grid, the source of a colour map twice. Lines are integrated in the grid (RK4 with a fixed
-  step of a fifth of a cell), start on a spacing grid and stop near another line. An arrow head in the middle of each. The cost depends on the
+- `QCPStreamlines`: takes a field on a grid, the source of a colour map twice. Lines are integrated in the normalised grid box
+  (RK4 with a fixed step of a fifth of a cell, u and v divided by the axis spans), start on a spacing grid, integrate both ways
+  into one joined line, and stop near another line, at a NaN cell or on returning to a cell they left before (except the current
+  or just-left cell). An arrow head in the middle of each is drawn with pixel offsets. Grids with fewer than two rows or columns,
+  mismatched sizes or y per column are refused by setDataSource(); descending grids are accepted. The cost depends on the
   density and not on the grid. Computed at the first draw after a change, in data coordinates: a pan and a zoom reuse it.
 
 ### Polar bars and polar colour maps (n2)

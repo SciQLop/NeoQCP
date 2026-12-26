@@ -73,7 +73,6 @@ private:
     double mDensity = 1.0;
     mutable bool mLinesValid = false;
     mutable std::vector<std::vector<QPointF>> mLines;
-    mutable double mHeadLength = 0.0;
 };
 
 template <typename T, typename Self>
