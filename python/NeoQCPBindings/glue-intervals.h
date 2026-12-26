@@ -151,6 +151,10 @@ inline bool labelsOf(PyObject* object, QStringList& out)
 {
     if (!isGiven(object))
         return true;
+    if (PyUnicode_Check(object)) {
+        PyErr_SetString(PyExc_TypeError, "expected one string per entry, not a single string");
+        return false;
+    }
     Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
     if (iterator.isNull())
         return false;

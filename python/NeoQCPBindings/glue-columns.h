@@ -266,6 +266,15 @@ inline std::optional<std::vector<NeoqcpColumn>> appendedColumns(PyObject* values
     return columns;
 }
 
+// The rows of \a values: one array per row of a 2-D array, else what appendedColumns() reads.
+inline std::optional<std::vector<NeoqcpColumn>> rowsOfArray(PyObject* values, const char* name)
+{
+    if (dimensionsOf(values) != 2)
+        return appendedColumns(values, name);
+    Shiboken::AutoDecRef transposed(PyObject_GetAttrString(values, "T"));
+    return transposed.isNull() ? std::nullopt : neoqcpColumns(transposed.object(), name);
+}
+
 inline QVector<double> asQVector(const NeoqcpColumn& column)
 {
     return std::visit([](const auto& span) { return QVector<double>(span.begin(), span.end()); }, column.numbers);

@@ -57,3 +57,11 @@ def test_events_legend_row(rect):
     rows = [legend.item(i) for i in range(legend.itemCount())
             if isinstance(legend.item(i), NeoQCP.QCPPlottableLegendItem)]
     assert any(row.plottable() == events for row in rows)
+
+
+def test_each_row_of_an_array_is_one_line_of_events(rect):
+    events = rect.events(np.array([[0.2, 0.5, 0.6], [0.3, 0.7, 0.8]]), offsets=[0.0, 2.0])
+    lines = {0.0: [], 2.0: []}
+    for i in range(events.dataCount()):
+        lines[events.at(i).line].append(events.at(i).key)
+    assert lines == {0.0: [0.2, 0.5, 0.6], 2.0: [0.3, 0.7, 0.8]}

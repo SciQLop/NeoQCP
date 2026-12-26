@@ -186,3 +186,12 @@ def test_an_axis_of_another_rect_in_a_list_is_accepted_as_in_cpp(qapp):
         warnings.simplefilter("error")
         mine.setRangeDragAxes([foreign])
     assert mine.rangeDragAxes(H) == [foreign]
+
+
+def test_a_twin_axis_has_its_own_range(rect):
+    rect.line([0.0, 1.0], [0.0, 1.0])
+    twin = rect.twinY()
+    rect.line([0.0, 1.0], [1000.0, 1020.0], valueAxis=twin)
+    rect.parentPlot().replot()
+    assert twin.visible() and not twin.grid().visible()
+    assert twin.range().lower > 990 and rect.yAxis().range().upper < 2

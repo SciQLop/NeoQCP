@@ -223,6 +223,8 @@ COVERED = {
     "moveTarget": (lambda e: e.x.moveTarget(), B.QCPAxis),
     "axis": (lambda e: e.rect.axis(AXIS.atLeft), B.QCPAxis),
     "addAxis": (lambda e: e.rect.addAxis(AXIS.atTop), B.QCPAxis),
+    "twinY": (lambda e: e.rect.twinY(), B.QCPAxis),
+    "twinX": (lambda e: e.rect.twinX(), B.QCPAxis),
     "addAxes": (lambda e: e.rect.addAxes(AXIS.atTop | AXIS.atRight), B.QCPAxis),
     "rangeDragAxis": (lambda e: e.rect.rangeDragAxis(Qt.Orientation.Horizontal), B.QCPAxis),
     "rangeZoomAxis": (lambda e: e.rect.rangeZoomAxis(Qt.Orientation.Horizontal), B.QCPAxis),

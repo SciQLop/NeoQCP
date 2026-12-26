@@ -129,6 +129,14 @@ def test_line_circle_and_ellipse(qapp, tmp_path):
     _save(plot, tmp_path)
 
 
+@pytest.mark.parametrize("radius, reaches_3_7, reaches_4_3", [(1.5, True, False), (2, True, True), (QCP.PixelLength(10), False, False)])
+def test_a_circles_plain_radius_is_in_data_units(qapp, radius, reaches_3_7, reaches_4_3):
+    _, rect, _, image = _draw_and_image(
+        lambda context: context.circle(QCP.Data(2.5, 2.5), radius, QPen(Qt.PenStyle.NoPen), _brush(GREEN)))
+    greens = [image.pixelColor(_pixel(rect, x, 2.6)) == GREEN for x in (3.7, 4.3)]
+    assert greens == [reaches_3_7, reaches_4_3]
+
+
 def test_polygon_rounded_rect_and_three_polyline_forms(qapp, tmp_path):
     def draw(context):
         context.polygon([QCP.Data(1.0, 5.0), QCP.Data(3.5, 5.0), QCP.Data(2.2, 7.5)],

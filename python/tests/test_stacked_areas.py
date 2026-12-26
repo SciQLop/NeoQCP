@@ -70,3 +70,8 @@ def test_feed_replaces_rows(rect, qapp):
         qapp.processEvents()
     assert plot.rowCount() == 2
     assert plot.valueAt(1, 1) == 7.0
+
+
+def test_one_string_is_not_a_list_of_names(rect):
+    with pytest.raises(TypeError):
+        rect.stack([0.0, 1.0], [[1.0, 2.0], [2.0, 3.0]], names="AB")

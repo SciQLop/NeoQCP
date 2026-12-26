@@ -2754,7 +2754,7 @@
              cell is one misuse and None. -->
         <add-function signature="polarArea(int@row@ = 0, int@column@ = 0)" return-type="QCPPolarArea*">
             <inject-code class="target" position="beginning">
-                QCPPolarArea* area = %CPPSELF->add&lt;QCPPolarArea&gt;(%1, %2).get();
+                QCPPolarArea* area = %CPPSELF->polarArea(%1, %2).get();
                 %PYARG_0 = createdPartToPython(area, self);
             </inject-code>
         </add-function>
@@ -2892,6 +2892,7 @@
              native overloads are removed: a conversion rule would name the handle type in the signature,
              which Python cannot evaluate. -->
         <modify-function signature="axisRect(int)const" remove="all"/>
+        <modify-function signature="polarArea(int,int)" remove="all"/>
         <modify-function signature="axisRect(int,int)const" remove="all"/>
         <modify-function signature="layer(const QString&amp;)const" remove="all"/>
         <modify-function signature="layer(int)const" remove="all"/>
@@ -3543,8 +3544,8 @@
         <!-- Event ticks: one array per line, offsets, tick length and name as keywords. -->
         <add-function signature="events(PyObject@timesPerRow@, PyObject@offsets@ = nullptr, double@length@ = 0.8, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPEvents*">
             <inject-code class="target" position="beginning">
-                const auto columns = appendedColumns(%1, "timesPerRow");
-                if (!columns)
+                const auto rows = rowsOfArray(%1, "timesPerRow");
+                if (!rows)
                     return nullptr;
                 QCPEventsOptions options;
                 if (isGiven(%2)) {
@@ -3557,7 +3558,7 @@
                 options.name = %4;
                 options.keyAxis = axisHandle(%5);
                 options.valueAxis = axisHandle(%6);
-                QCPEvents* events = %CPPSELF->events(copiesOf(*columns), options).get();
+                QCPEvents* events = %CPPSELF->events(copiesOf(*rows), options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPEvents_IDX]), events, self);
             </inject-code>
         </add-function>

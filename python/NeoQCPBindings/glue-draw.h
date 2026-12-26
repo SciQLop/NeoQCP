@@ -386,10 +386,10 @@ inline bool drawCircle(QCPDrawContext *context, PyObject *centreObject, PyObject
     QCP::Position centre;
     if (!drawPosition(centreObject, "centre", centre))
         return false;
-    QCP::PixelLength length;
-    SbkConverter *lengthConverter = Shiboken::Conversions::getConverter("QCP::PixelLength");
-    if (lengthConverter
-        && Shiboken::Conversions::isPythonToCppConvertible(lengthConverter, radiusObject)) {
+    // Each converts to the other, so the type decides: a plain number is in data units.
+    PyTypeObject *lengthType = Shiboken::Conversions::getPythonTypeObject("QCP::PixelLength");
+    if (lengthType && PyObject_TypeCheck(radiusObject, lengthType)) {
+        QCP::PixelLength length;
         if (!drawPixelLength(radiusObject, "radius", length))
             return false;
         context->circle(centre, length, pen, brush);

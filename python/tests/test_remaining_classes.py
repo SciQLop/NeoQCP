@@ -300,17 +300,18 @@ def test_histogram_without_a_bin_is_a_misuse_warning_and_keeps_the_default_bins(
 
 def test_plot_polar_area_takes_the_cell_it_names(qapp):
     plot = QCustomPlot()
-    plot.plotLayout().clear()
-    area = plot.polarArea()
+    area = plot.polarArea()  # in the place of the unused axis rect
     assert isinstance(area, QCPPolarArea)
     assert plot.plotLayout().element(0, 0) is area
+    assert plot.polarArea() is area
     area.angularAxis().setRange(0.0, 360.0)
     assert area.polarGraph([0.0, 90.0], [1.0, 2.0]).dataCount() == 2
 
 
-def test_plot_polar_area_in_a_taken_cell_is_a_misuse_and_none(qapp):
+def test_plot_polar_area_in_a_used_cell_is_a_misuse_and_none(qapp):
     plot = QCustomPlot()
-    with pytest.warns(MisuseWarning, match="taken"):
+    plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    with pytest.warns(MisuseWarning, match="in use"):
         assert plot.polarArea() is None
 
 
