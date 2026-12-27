@@ -97,10 +97,16 @@ public:
     {
         change(mVisible, on, &QCPLayerable::visibleChanged);
     }
+    void setVisibleThroughRedraw(bool on)
+    {
+        changeWith(mVisible, on, &QCPLayerable::visibleChanged, &QCPLayerable::update);
+    }
     int updates = 0;
+    bool redrawSawVisible = false;
 
     void update() override
     {
+        redrawSawVisible = mVisible;
         ++updates;
         QCPLayerable::update();
     }
@@ -540,6 +546,23 @@ void TestRepaint::aSetterHelperSurvivesASlotDeletingTheObject()
 
     QVERIFY(alive.isNull());
     waitUntilSettled(*plot);
+}
+
+void TestRepaint::aSetterHelperRedrawSeesTheNewValue()
+{
+    auto plot = settledPlot();
+    auto* probe = new ChangeProbe(plot.get(), QStringLiteral("overlay"));
+    waitUntilSettled(*plot);
+    waitUntilSettled(*plot);
+    probe->updates = 0;
+    const bool next = !probe->visible();
+    probe->redrawSawVisible = !next;
+
+    probe->setVisibleThroughRedraw(next);
+
+    QCOMPARE(probe->redrawSawVisible, next);
+    QCOMPARE(probe->updates, 1);
+    QVERIFY(plot->isReplotQueued());
 }
 
 void TestRepaint::layerKeptWhileBusyIsNotRequeued()

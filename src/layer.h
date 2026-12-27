@@ -439,8 +439,10 @@ protected:
     void change(Value& member, const std::type_identity_t<Value>& value,
                 void (Owner::*changed)(Arg));
 
-    //! The same, with \a redraw called instead of update(): a class whose look change dirties more
-    //! than its own layer calls this from its own change().
+    //! The same, with \a redraw called instead of update() after the new value is stored, so it
+    //! sees it. \a redraw is a callable or a member function of the class that announces the
+    //! value; a class whose look change dirties more than its own layer calls this from its own
+    //! change().
     template <typename Value, typename Owner, typename Arg, typename Redraw>
     void changeWith(Value& member, const std::type_identity_t<Value>& value,
                     void (Owner::*changed)(Arg), Redraw&& redraw);

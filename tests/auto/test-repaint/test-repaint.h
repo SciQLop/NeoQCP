@@ -18,6 +18,7 @@ private slots:
     void aSetterHelperIgnoresAnEqualValue();
     void aSetterHelperRedrawsAndSignalsOnceForANewValue();
     void aSetterHelperSurvivesASlotDeletingTheObject();
+    void aSetterHelperRedrawSeesTheNewValue();
     void layerKeptWhileBusyIsNotRequeued();
     void syncReplotStillWorks();
     void syncReplotCancelsTheQueuedOne();

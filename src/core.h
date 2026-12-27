@@ -1363,9 +1363,17 @@ void QCPLayerable::changeWith(Value& member, const std::type_identity_t<Value>& 
     const QCPEmissionScope scope;
     if (member == value)
         return;
-    redraw();
     member = value;
-    qcpEmit(static_cast<Owner*>(this), mParentPlot, changed, member);
+    if constexpr (std::is_member_function_pointer_v<std::decay_t<Redraw>>)
+        std::invoke(redraw, static_cast<Owner*>(this));
+    else
+        std::invoke(redraw);
+    if constexpr (std::is_same_v<std::decay_t<Arg>, QCP::PixelLength>
+                  && std::is_arithmetic_v<std::decay_t<Value>>)
+        qcpEmit(static_cast<Owner*>(this), mParentPlot, changed,
+                QCP::PixelLength { double(member) });
+    else
+        qcpEmit(static_cast<Owner*>(this), mParentPlot, changed, member);
 }
 
 /*!
