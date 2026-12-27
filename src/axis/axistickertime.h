@@ -79,7 +79,7 @@ protected:
                                  int precision) override;
 
     // non-virtual methods:
-    void replaceUnit(QString& text, TimeUnit unit, int value) const;
+    void replaceUnit(QString& text, TimeUnit unit, double value) const;
 };
 
 #endif // QCP_AXISTICKERTIME_H

@@ -25,6 +25,7 @@
 
 #include "axistickerfixed.h"
 #include "axisticker-utils.h"
+#include <cmath>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerFixed
@@ -66,10 +67,10 @@ QCPAxisTickerFixed::QCPAxisTickerFixed() : mTickStep(1.0), mScaleStrategy(ssNone
 */
 void QCPAxisTickerFixed::setTickStep(double step)
 {
-    if (step > 0)
+    if (step > 0 && std::isfinite(step))
         mTickStep = step;
     else
-        qDebug() << Q_FUNC_INFO << "tick step must be greater than zero:" << step;
+        qDebug() << Q_FUNC_INFO << "tick step must be finite and greater than zero:" << step;
 }
 
 /*!
@@ -108,12 +109,13 @@ double QCPAxisTickerFixed::getTickStep(const QCPRange& range)
             if (exactStep < mTickStep)
                 return mTickStep;
             else
-                return qint64(cleanMantissa(exactStep / mTickStep) + 0.5) * mTickStep;
+                return std::floor(cleanMantissa(exactStep / mTickStep) + 0.5) * mTickStep;
         }
         case ssPowers:
         {
             double exactStep = range.size() / double(mTickCount + qcp::kTickCountEpsilon);
-            return qPow(mTickStep, int(qLn(exactStep) / qLn(mTickStep) + 0.5));
+            const double power = std::trunc(qLn(exactStep) / qLn(mTickStep) + 0.5);
+            return std::isfinite(power) ? qPow(mTickStep, power) : mTickStep; // one has no other power
         }
     }
     return mTickStep;

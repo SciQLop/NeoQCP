@@ -23,7 +23,7 @@ protected:
     bool mLinearFallback = false;
 
     [[nodiscard]] double decadeStep() const;
-    [[nodiscard]] QVector<double> symlogDecades(const QCPRange& range) const;
+    [[nodiscard]] QVector<double> symlogDecades(const QCPRange& range);
     void addBandSubTicks(QVector<double>& candidates, int subTickCount) const;
     void addOutsideSubTicks(std::vector<double>& candidates, int subTickCount,
                             const QVector<double>& ticks) const;

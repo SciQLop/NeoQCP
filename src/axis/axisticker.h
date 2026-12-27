@@ -97,8 +97,13 @@ protected:
     [[nodiscard]] double pickClosest(double target, const QVector<double>& candidates) const;
     [[nodiscard]] double getMantissa(double input, double* magnitude = nullptr) const;
     [[nodiscard]] double cleanMantissa(double input) const;
+    //! Whether an axis can show \a count ticks. A count it cannot show, or that is not finite, is
+    //! warned about once, until one fits again: a ticker is asked at every replot.
+    [[nodiscard]] bool fitsAxis(double count);
 
 private:
+    bool mToldOfTooManyTicks = false;
+
     Q_DISABLE_COPY(QCPAxisTicker)
 };
 Q_DECLARE_METATYPE(QSharedPointer<QCPAxisTicker>)

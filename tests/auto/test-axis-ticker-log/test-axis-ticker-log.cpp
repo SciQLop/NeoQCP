@@ -1,4 +1,5 @@
 #include "test-axis-ticker-log.h"
+#include "../misuse-recorder.h"
 #include "qcustomplot.h"
 
 namespace
@@ -70,4 +71,25 @@ void TestAxisTickerLog::tinyRangeFallsBackToEvenSteps()
     const double step = ticks[1] - ticks[0];
     for (int i = 2; i < ticks.size(); ++i)
         QVERIFY(qFuzzyCompare(ticks[i] - ticks[i - 1], step));
+}
+
+void TestAxisTickerLog::aBaseWithoutPowersIsRefused_data()
+{
+    QTest::addColumn<double>("base");
+    QTest::newRow("one") << 1.0;
+    QTest::newRow("below one") << 0.5;
+    QTest::newRow("zero") << 0.0;
+    QTest::newRow("negative") << -10.0;
+    QTest::newRow("infinite") << qInf();
+    QTest::newRow("not a number") << qQNaN();
+}
+
+void TestAxisTickerLog::aBaseWithoutPowersIsRefused()
+{
+    QFETCH(double, base);
+    const test_misuse::Scoped reports;
+    QCPAxisTickerLog ticker;
+    ticker.setLogBase(base);
+    QCOMPARE(ticker.logBase(), 10.0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }

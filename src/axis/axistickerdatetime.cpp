@@ -338,7 +338,8 @@ QVector<double> QCPAxisTickerDateTime::createTickVector(double tickStep, const Q
             {
                 tickDateTime = keyToDateTime(result.at(i));
                 tickDateTime.setTime(uniformDateTime.time());
-                result[i] = dateTimeToKey(tickDateTime);
+                if (tickDateTime.isValid()) // a tick no date reaches keeps its place
+                    result[i] = dateTimeToKey(tickDateTime);
             }
         }
         else if (mDateStrategy == dsUniformDayInMonth)
@@ -366,7 +367,8 @@ QVector<double> QCPAxisTickerDateTime::createTickVector(double tickStep, const Q
                     tickDateTime = tickDateTime.addMonths(-1);
                 tickDateTime.setDate(
                     QDate(tickDateTime.date().year(), tickDateTime.date().month(), thisUniformDay));
-                result[i] = dateTimeToKey(tickDateTime);
+                if (tickDateTime.isValid())
+                    result[i] = dateTimeToKey(tickDateTime);
             }
         }
     }
@@ -380,11 +382,15 @@ QVector<double> QCPAxisTickerDateTime::createTickVector(double tickStep, const Q
   The accuracy achieved by this method is one millisecond, irrespective of the used Qt version (it
   works around the lack of a QDateTime::fromMSecsSinceEpoch in Qt 4.6)
 
+  A \a key no QDateTime reaches, or that is not a number, gives an invalid QDateTime.
+
   \see dateTimeToKey
 */
 QDateTime QCPAxisTickerDateTime::keyToDateTime(double key)
 {
-    return QDateTime::fromMSecsSinceEpoch(qint64(key * 1000.0));
+    constexpr double farthest = 9.2e18; // what 64 bits hold, with room for a time zone
+    const double msecs = key * 1000.0;
+    return qAbs(msecs) < farthest ? QDateTime::fromMSecsSinceEpoch(qint64(msecs)) : QDateTime();
 }
 
 /*! \overload
