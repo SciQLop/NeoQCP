@@ -145,7 +145,7 @@ DOC_CODE(concepts_queued_replot)
     auto ax = customPlot->axisRect();
     QObject::connect(ax->xAxis(), &QCPAxis::rangeChanged, customPlot,
                      [customPlot](const QCPRange&) {
-                         customPlot->replot(QCustomPlot::rpQueuedReplot);
+                         customPlot->requestReplot();
                      });
     // [/concepts_queued_replot]
     ax->xAxis().setRange(0, 10);

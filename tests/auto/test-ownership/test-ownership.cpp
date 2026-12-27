@@ -433,7 +433,7 @@ void TestOwnership::clearItemsKeepsOtherLayersOrder()
             QVERIFY2(!qobject_cast<QCPItem*>(kid), "an item is still in the layer");
     }
     QVERIFY(upper->children().isEmpty());
-    QVERIFY(mPlot->isRepaintQueued());
+    QVERIFY(mPlot->isReplotQueued());
     draw();
 }
 
@@ -593,7 +593,7 @@ void TestOwnership::deletedGridStaysDeleted()
 
     mPlot->xAxis->setRange(1, 7); // dirty-marks the axis rect's layers
     draw();
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     QCoreApplication::processEvents();
 
     QVERIFY(mPlot->xAxis->gridIfExists() == nullptr);

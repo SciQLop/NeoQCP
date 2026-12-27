@@ -480,11 +480,11 @@ void TestIntervals::barsAndLabelsShowOnTheGpu()
     auto* iv = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
     iv->setCategoryColors({ Qt::red });
     mPlot->xAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto c = columns({ 0 }, { 100 }, { layout.laneIndex("A") });
     c.labels = QStringList { labelSpanningHalfTheAxisRect(mPlot) };
     iv->setData(std::move(c));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage frame = mPlot->grabFramebuffer();
     const double laneCentre = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
     QVERIFY(isRedish(pixelAt(frame, mPlot, 5, laneCentre)));
@@ -503,11 +503,11 @@ QCPIntervals* drawnLabelledBar(QCustomPlot* plot, QCPLaneLayout* layout)
     auto* iv = plot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(layout)).get();
     iv->setCategoryColors({ Qt::red });
     plot->xAxis->setRange(0, 100);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     auto c = columns({ 0 }, { 100 }, { layout->laneIndex("A") });
     c.labels = QStringList { labelSpanningHalfTheAxisRect(plot) };
     iv->setData(std::move(c));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     return iv;
 }
 
@@ -533,7 +533,7 @@ void TestIntervals::labelsFollowAPanOnTheGpu()
     // now are; drawn again, it is centred in the bar's visible part (keys 40..100), about
     // keys 45..95, so text shows up in 46..62 only if the labels were redrawn.
     mPlot->xAxis->setRange(40, 140);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 46, 62, laneCentre) > 5);
 }
 
@@ -546,7 +546,7 @@ void TestIntervals::selectionOutlineShowsOnTheGpu()
     QCOMPARE(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 5, 20, 1.5), 0);
 
     iv->setSelectedRows({ 0 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 5, 20, 1.5) > 5,
              "the selection outline was not drawn");
 }

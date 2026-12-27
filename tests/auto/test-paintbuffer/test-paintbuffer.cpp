@@ -25,7 +25,7 @@ void TestPaintBuffer::contentDirty_newBufferIsDirty()
 
 void TestPaintBuffer::contentDirty_resetAfterReplot()
 {
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     for (const auto& buf : mPlot->mPaintBuffers)
         QVERIFY2(!buf->contentDirty(), qPrintable(buf->layerName()));
 }
@@ -59,7 +59,7 @@ void TestPaintBuffer::contentDirty_markDirtyLayer()
     QVERIFY(mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove));
     QCPLayer* overlay = mPlot->layer("vis_test");
     overlay->setMode(QCPLayer::lmBuffered);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     for (const auto& buf : mPlot->mPaintBuffers)
         QVERIFY(!buf->contentDirty());
@@ -97,7 +97,7 @@ void TestPaintBuffer::axisDelete_dirtiesPlottableLayer()
     QCPGraph* graph = mPlot->addGraph();
     graph->setLayer(QCPHandle<QCPLayer>(layer));
     graph->setData(QVector<double>{0, 1, 2}, QVector<double>{0, 1, 0});
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto buf = layer->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
@@ -112,7 +112,7 @@ void TestPaintBuffer::axisDelete_dirtiesItemLayer()
     QCPLayer* layer = ownBufferedLayer(mPlot, "item_layer");
     auto item = mPlot->add<QCPItemLine>();
     item->setLayer(QCPHandle<QCPLayer>(layer));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto buf = layer->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
@@ -124,12 +124,12 @@ void TestPaintBuffer::axisDelete_dirtiesItemLayer()
 
 void TestPaintBuffer::contentDirty_fallbackMarksAllDirty()
 {
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     for (const auto& buf : mPlot->mPaintBuffers)
         QVERIFY(!buf->contentDirty());
 
     // replot() without prior update() should still repaint everything
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     for (const auto& buf : mPlot->mPaintBuffers)
         QVERIFY(!buf->contentDirty());
 }
@@ -149,11 +149,11 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
     line->start->set(QCP::Data { 1, 1 });
     line->end->set(QCP::Data { 3, 3 });
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Mark only main dirty, replot incrementally
     data->markDirty();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // All buffers should be clean after replot
     for (const auto& buf : mPlot->mPaintBuffers)
@@ -175,7 +175,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
     line->start->setPixelPosition(QCP::Pixels { 50, 50 });
     line->end->setPixelPosition(QCP::Pixels { 150, 150 });
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Capture overlay buffer content before incremental replot
     auto overlayBuf = overlay->mPaintBuffer.toStrongRef();
@@ -189,7 +189,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
 
     // Incremental replot: only main dirty
     data->markDirty();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Overlay buffer content should be identical (not cleared/repainted)
     QPixmap afterReplot(overlayBuf->size());
@@ -204,7 +204,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
 void TestPaintBuffer::replotAndExport_smokeTest()
 {
     mPlot->addGraph()->setData({1.0, 2.0}, {3.0, 4.0});
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QPixmap result = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
     QVERIFY(!result.isNull());
@@ -293,7 +293,7 @@ void TestPaintBuffer::skipRepaint_multiGraphPanOnly()
     graph2->setData(std::move(keys), std::move(vals));
     mPlot->xAxis->setRange(0, 6);
     mPlot->yAxis->setRange(0, 6);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(0.5, 6.5);
     QCPAxisRect* axisRect = mPlot->axisRect();
@@ -323,7 +323,7 @@ void TestPaintBuffer::skipRepaint_disabledWithItems()
 
     mPlot->xAxis->setRange(0, 6);
     mPlot->yAxis->setRange(0, 6);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(0.5, 6.5);
     mPlot->axisRect()->markAffectedLayersDirty();
@@ -340,7 +340,7 @@ void TestPaintBuffer::skipRepaint_disabledOnInvalidation()
     graph2->setData(std::move(keys), std::move(vals));
     mPlot->xAxis->setRange(0, 6);
     mPlot->yAxis->setRange(0, 6);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto mainBuf = mPlot->layer("main")->mPaintBuffer.toStrongRef();
     QVERIFY(mainBuf);
@@ -370,7 +370,7 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
     line->end->set(QCP::Data { 3, 3 });
     line->setVisible(false);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto buf = overlay->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
@@ -379,7 +379,7 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
     QVERIFY2(buf->contentDirty(),
              "setVisible(false→true) must dirty the layer buffer");
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!buf->contentDirty());
 
     line->setVisible(false);
@@ -400,7 +400,7 @@ void TestPaintBuffer::setVisible_noOpWhenUnchanged()
     line->start->set(QCP::Data { 1, 1 });
     line->end->set(QCP::Data { 3, 3 });
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto buf = overlay->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
@@ -419,7 +419,7 @@ void TestPaintBuffer::skipRepaint_bufferNotReuploadedOnPan()
     mPlot->yAxis->setRange(0, 6);
 
     // Full replot to establish baseline
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     auto mainBuf = mainLayer->mPaintBuffer.toStrongRef();
@@ -432,7 +432,7 @@ void TestPaintBuffer::skipRepaint_bufferNotReuploadedOnPan()
     QVERIFY(mainBuf->contentDirty());
 
     // Replot — skip should kick in
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // contentDirty should be cleared
     QVERIFY(!mainBuf->contentDirty());
@@ -455,7 +455,7 @@ void TestPaintBuffer::colormap_panDirtiesLayerBuffer()
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto buf = cm->layer()->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
@@ -479,7 +479,7 @@ void TestPaintBuffer::colormap_panDirtiesLayerBufferLogY()
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto buf = cm->layer()->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
@@ -613,7 +613,7 @@ void TestPaintBuffer::bufferedLayerAddedLate_leavesNoStaleAxisLabels()
     mPlot->legend->setVisible(true);
     mPlot->xAxis->setRange(0, 5);
     mPlot->yAxis->setRange(0, 5);
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     QTest::qWait(50);
 
     // A buffered layer inserted after content was rendered shifts every later
@@ -623,7 +623,7 @@ void TestPaintBuffer::bufferedLayerAddedLate_leavesNoStaleAxisLabels()
 
     mPlot->xAxis->setRange(-40, 60);
     mPlot->yAxis->setRange(-40, 60);
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     QTest::qWait(50);
 
     QList<QImage> incremental;
@@ -632,7 +632,7 @@ void TestPaintBuffer::bufferedLayerAddedLate_leavesNoStaleAxisLabels()
 
     for (const auto& buf : std::as_const(mPlot->mPaintBuffers))
         buf->setInvalidated();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     for (int i = 0; i < mPlot->mPaintBuffers.size(); ++i)
         QVERIFY2(incremental[i] == bufferImage(mPlot->mPaintBuffers[i]),

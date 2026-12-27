@@ -120,7 +120,7 @@ void TestBubbles::clickSelectsTheSmallBubbleOnTop()
                    .get();
     QVERIFY(mBubbles);
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mBubbles->coordsToPixels(0.5, 1.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mBubbles->selected());

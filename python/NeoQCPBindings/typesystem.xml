@@ -2753,7 +2753,6 @@
          installPartConverters). Handles are not pointers, so each handle type keeps a primitive-type entry. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
-        <enum-type name="RefreshPriority" python-type="IntEnum"/>
         <enum-type name="LayerInsertMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>

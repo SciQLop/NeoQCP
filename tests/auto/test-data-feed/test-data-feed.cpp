@@ -1356,7 +1356,7 @@ void TestDataFeed::aBurstRepaintsOnce()
     QCPGraph* graph = plot.addGraph().get();
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
-    QTRY_VERIFY(!plot.isRepaintQueued()); // the repaints of the show itself are over
+    QTRY_VERIFY(!plot.isReplotQueued()); // the repaints of the show itself are over
     int replots = 0;
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
 
@@ -1630,7 +1630,7 @@ void TestDataFeed::aStagedGraphWaitsForRoomThroughTheSwap()
     QCustomPlot plot;
     plot.setDataSwapDebounce(std::chrono::milliseconds { 10'000 });
     QCPGraph* graph = graphWithRows(plot, { 0, 1 });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     graph->setDeferredDataSwap(true);
     graph->setData(rampRows(kFullRows), rampRows(kFullRows));
     QVERIFY(graph->hasPendingData());
@@ -1970,7 +1970,7 @@ void TestDataFeed::aBurstOnAHistogramRepaintsAFewTimes()
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
     QTRY_VERIFY(!histogram->pipeline().isBusy());
-    QTRY_VERIFY(!plot.isRepaintQueued()); // the repaints of the show itself are over
+    QTRY_VERIFY(!plot.isReplotQueued()); // the repaints of the show itself are over
     int replots = 0;
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
     int binnings = 0;

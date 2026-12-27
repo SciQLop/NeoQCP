@@ -157,7 +157,7 @@ void TestStackedAreas::clickSelectsTheRowUnderThePointer()
     QVERIFY(stacked);
     mStacked = stacked.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mStacked->coordsToPixels(0.5, 1.8);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mStacked->selected());

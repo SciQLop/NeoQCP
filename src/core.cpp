@@ -974,7 +974,7 @@ void QCustomPlot::applyTheme()
     // working out which layer a theme field reaches costs more than one repaint.
     for (QCPLayer* layer : mLayers)
         layer->invalidatePaintBuffer();
-    requestRepaint();
+    requestReplot();
 }
 
 void QCustomPlot::writeOwnTheme(const std::function<void(QCPTheme&)>& write)
@@ -1105,7 +1105,7 @@ void QCustomPlot::setItemIndexing(bool on)
     mItemIndexing = on;
     for (QCPLayer* layer : std::as_const(mLayers))
         layer->invalidateItemIndex();
-    requestRepaint();
+    requestReplot();
     qcpEmit(this, this, &QCustomPlot::itemIndexingChanged, itemIndexing());
 }
 
@@ -1560,7 +1560,7 @@ void QCustomPlot::setCreationModeEnabled(bool enabled)
         if (mCreationState)
             mCreationState->cancel();
     }
-    replot(rpQueuedReplot);
+    requestReplot();
     qcpEmit(this, this, &QCustomPlot::creationModeEnabledChanged, mCreationModeEnabled);
 }
 
@@ -3587,13 +3587,9 @@ bool QCustomPlot::deselectAllExcept(const QCPLayerable* kept)
   refreshed with the new buffer contents. This is the method that must be called to make changes to
   the plot, e.g. on the axis ranges or data points of graphs, visible.
 
-  The parameter \a refreshPriority can be used to fine-tune the timing of the replot. For example
-  if your application calls \ref replot very quickly in succession (e.g. multiple independent
-  functions change some aspects of the plot and each wants to make sure the change gets replotted),
-  it is advisable to set \a refreshPriority to \ref QCustomPlot::rpQueuedReplot. This way, the
-  actual replotting is deferred to the next event loop iteration. Multiple successive calls of \ref
-  replot with this priority will only cause a single replot, avoiding redundant replots and
-  improving performance.
+  Code that may ask many times in succession (e.g. multiple independent functions change some aspects
+  of the plot and each wants to make sure the change gets replotted) calls \ref requestReplot
+  instead: all the calls of one turn of the event loop cause a single replot, on the next one.
 
   Under a few circumstances, QCustomPlot causes a replot by itself. Those are resize events of the
   QCustomPlot widget and user interactions (object selection and range dragging/zooming).
@@ -3607,7 +3603,7 @@ bool QCustomPlot::deselectAllExcept(const QCPLayerable* kept)
   replot only that specific layer via \ref QCPLayer::replot. See the documentation there for
   details.
 
-  \see replotTime
+  \see requestReplot, replotTime
 */
 void QCustomPlot::requestDataSwap()
 {
@@ -3657,7 +3653,7 @@ void QCustomPlot::commitPendingData()
     }
 
     if (commitEveryPendingSource())
-        replot(QCustomPlot::rpQueuedReplot);
+        requestReplot();
 }
 
 bool QCustomPlot::commitEveryPendingSource()
@@ -3691,8 +3687,9 @@ void QCustomPlot::takeEveryEdit()
             plottable->takeEdits();
 }
 
-void QCustomPlot::requestRepaint()
+void QCustomPlot::requestReplot()
 {
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     if (isBeingDestroyed())
         return;
     if (mReplotting)
@@ -3783,16 +3780,13 @@ void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
         emission();
 }
 
-void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
+void QCustomPlot::replot()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     PROFILE_HERE;
     const QCPEmissionScope scope;
     if (isBeingDestroyed())
         return;
-    if (refreshPriority == QCustomPlot::rpQueuedReplot)
-        return requestRepaint();
-
     if (mReplotting || mDeliveringReplotSignal) // a replot signal's slot calls replot
         return;
 
@@ -4323,7 +4317,7 @@ void QCustomPlot::resizeEvent([[maybe_unused]] QResizeEvent* event)
     if (mGridRhiLayer)
         mGridRhiLayer->markGeometryDirty();
     notifyAlignmentGroups();
-    replot(rpImmediateRefresh);
+    replot();
 }
 
 /*! \internal
@@ -4476,7 +4470,7 @@ void QCustomPlot::showEvent(QShowEvent* event)
     QRhiWidget::showEvent(event);
     mWasShown = true;
     if (std::exchange(mReplotSkippedWhileHidden, false))
-        replot(rpQueuedReplot);
+        requestReplot();
     relayoutAlignmentGroups();
 }
 
@@ -4825,7 +4819,7 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
     if (alive)
         releaseDrag(event);
     if (alive && noAntialiasingOnDrag())
-        replot(rpQueuedReplot);
+        requestReplot();
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
                      // QWidget event system, QCustomPlot wants to accept the event.
@@ -5099,7 +5093,7 @@ void QCustomPlot::pinchStep(const QEventPoint& a, const QEventPoint& b)
     if (rect && mInteractions.testFlag(QCP::iRangeDrag))
         rect->panByPixels(QCP::PixelOffset { mid.x() - lastMid.x(), mid.y() - lastMid.y() });
     if (alive)
-        replot(rpQueuedReplot);
+        requestReplot();
 }
 
 /*! \internal
@@ -5119,7 +5113,7 @@ bool QCustomPlot::nativeGestureEvent(QNativeGestureEvent* event)
     const QPointer<QCustomPlot> alive(this); // a rangeChanged slot may delete the plot
     rect->zoomAt(QCP::Pixels { event->position() }, 1.0 / (1.0 + event->value()));
     if (alive)
-        replot(rpQueuedReplot);
+        requestReplot();
     return true;
 }
 
@@ -5383,7 +5377,7 @@ void QCustomPlot::settleAlignment(QCPLayoutGrid* layout)
     // (a size that follows its own margin) and would replot forever.
     mUnsettledLayouts = qMin(mUnsettledLayouts + 1, 3); // 3: reported, quiet from now on
     if (mUnsettledLayouts == 1)
-        requestRepaint();
+        requestReplot();
     else if (mUnsettledLayouts == 2)
         qcp::reportMisuse(Q_FUNC_INFO, "an aligned layout never settles: an element's size follows "
                                        "its own margin");
@@ -5626,7 +5620,7 @@ void QCustomPlot::processRectZoom(QRect rect, [[maybe_unused]] QMouseEvent* even
         if (!alive)
             return;
     }
-    replot(rpQueuedReplot); // always replot to make selection rect disappear
+    requestReplot(); // always replot to make selection rect disappear
 }
 
 /*! \internal
@@ -5670,7 +5664,7 @@ void QCustomPlot::processPointSelection(QMouseEvent* event)
 
 void QCustomPlot::announceUserSelection()
 {
-    replot(rpQueuedReplot);
+    requestReplot();
     qcpEmit(this, this, &QCustomPlot::selectionChangedByUser); // last: a slot may delete the plot
 }
 

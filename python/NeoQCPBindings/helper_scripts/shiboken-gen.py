@@ -51,8 +51,7 @@ shiboken_constant_args = [
     # shiboken 6.12 rejects -std=c++23 (its language-level whitelist stops at c++20).
     # The NeoQCP headers parse cleanly as C++20: concepts and std::ranges are C++20.
     '-std=c++20',
-    # src/core.h hides the deprecated RefreshPriority aliases from the generator: they repeat
-    # rpImmediateRefresh's value and shiboken turns each into a duplicate case label.
+    # Some headers name for the generator what it does not see through a template (plottable1d.h).
     '--clang-option=-DQCP_SHIBOKEN_GENERATOR',
 ]
 

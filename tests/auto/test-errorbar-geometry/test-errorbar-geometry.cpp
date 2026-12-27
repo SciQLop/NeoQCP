@@ -409,7 +409,7 @@ void TestErrorBarGeometry::aLongBarAmongShortOnesIsHitFarFromItsPoint()
     {
         const double value = values[std::size_t(row)];
         plot.xAxis->setRange(lower, lower + 10);
-        plot.replot(QCustomPlot::rpImmediateRefresh);
+        plot.replot();
         QVariant details;
         const double distance = bars->selectTest(bars->coordsToPixels(lower + 5, value), false, &details);
         QVERIFY2(distance >= 0 && distance < 1, qPrintable(QString::number(distance)));
@@ -438,7 +438,7 @@ void TestErrorBarGeometry::theErrorBarsOfGroupedBarsAreHitWhereTheyAre()
     }
     plot.xAxis->setRange(0, 200);
     plot.yAxis->setRange(0, 10);
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
 
     const QPointF centre = errors->interface1D()->dataPixelPosition(100);
     QVERIFY(qAbs(centre.x() - plot.xAxis->coordToPixel(100)) > 20);

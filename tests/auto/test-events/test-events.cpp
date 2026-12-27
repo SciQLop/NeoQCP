@@ -62,7 +62,7 @@ void TestEvents::clickSelectsTheEventRow()
     QVERIFY(events);
     mEvents = events.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mEvents->coordsToPixels(0.2, 0.4);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mEvents->selected());

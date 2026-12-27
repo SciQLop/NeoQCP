@@ -282,7 +282,7 @@ void QCPItemRSpan::mouseMoveEvent(QCPMouseEvent* event)
 
     mEdgesQuiet = false; // a slot of the signal below that moves an edge is heard
     if (mParentPlot)
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
     emitDraggedRanges();
 }
 

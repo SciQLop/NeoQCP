@@ -1118,7 +1118,7 @@ void QCPGraph::dataChanged()
     if (mPipeline.hasTransform())
         mPipeline.onDataChanged();
     else if (mParentPlot)
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot); // once for a burst of edits
+        mParentPlot->requestReplot(); // once for a burst of edits
     if (!alive)
         return; // a busyChanged slot deleted this graph
 

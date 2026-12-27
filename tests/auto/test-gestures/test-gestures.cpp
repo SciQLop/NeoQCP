@@ -9,10 +9,10 @@ void TestGestures::init()
     mPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(0, 10);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     mPlot->show();
     QVERIFY(QTest::qWaitForWindowExposed(mPlot));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);   // the layout of the shown plot
+    mPlot->replot();   // the layout of the shown plot
 }
 
 void TestGestures::cleanup()
@@ -59,7 +59,7 @@ void TestGestures::swipePansALogAxis()
     mPlot->setInteraction(QCP::iGestures);
     mPlot->xAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(1, 1000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const double expectedLower = mPlot->xAxis->pixelToCoord(mPlot->xAxis->coordToPixel(1) - 40);
     wheel({40, 0}, {40, 0});
     const QCPRange r = mPlot->xAxis->range();

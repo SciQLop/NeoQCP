@@ -21,7 +21,7 @@ void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -1442,7 +1442,7 @@ void TestPolar::angularWheelZoomRequeuesTheRepaint()
     plot.setInteractions(QCP::iRangeZoom);
     angular->setRange(0, 360);
     settle(plot);
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
 
     const QPointF cursor = area->center() + QPointF(0.5 * area->radius(), 0);
     QWheelEvent wheel(cursor, plot.mapToGlobal(cursor.toPoint()), QPoint(), QPoint(0, 120),
@@ -1451,7 +1451,7 @@ void TestPolar::angularWheelZoomRequeuesTheRepaint()
 
     QVERIFY2(angular->range().size() < 360,
              qPrintable(QString::number(angular->range().size())));
-    QVERIFY2(plot.isRepaintQueued(), "an angular-only wheel zoom scheduled no repaint");
+    QVERIFY2(plot.isReplotQueued(), "an angular-only wheel zoom scheduled no repaint");
 }
 
 void TestPolar::polarAxisPartsAreClickable()

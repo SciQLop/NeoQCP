@@ -47,7 +47,7 @@ double fitKeyPixelsPerUnit(QCustomPlot* plot, const QCPDataSource& src)
     bool found = false;
     const QCPRange values = src.valueRange(0, found);
     plot->yAxis->setRange(values.lower, values.upper);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     const double pixels = qAbs(plot->xAxis->coordToPixel(src.keyAt(0))
                                - plot->xAxis->coordToPixel(src.keyAt(src.size() - 1)));
     return pixels / (src.keyAt(src.size() - 1) - src.keyAt(0));
@@ -611,7 +611,7 @@ void TestDataSource::viewedBufferLivesWhileTheGraphReadsIt()
     values.reset();
     QVERIFY(!keysWeak.expired());
     QVERIFY(!valuesWeak.expired());
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->removeGraph(QCPHandle<QCPGraph>(graph));
     QVERIFY(!keysWeak.expired()); // still waiting for its deferred free
@@ -665,7 +665,7 @@ void TestDataSource::everyNumberTypeIsDrawn()
     const auto middleIsDrawn = [&]
     {
         graph->rescaleAxes();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
         const QPointF at(mPlot->xAxis->coordToPixel(1), mPlot->yAxis->coordToPixel(50));
         const QColor colour = image.pixelColor(at.toPoint());
@@ -706,7 +706,7 @@ void TestDataSource::multiGraphLineStyles()
     {
         graph->setLineStyle(style);
         QCOMPARE(graph->lineStyle(), style);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -723,11 +723,11 @@ void TestDataSource::multiGraphScatterStyle()
 
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle,QCP::PixelLength { 8 }));
     QCOMPARE(graph->component(0).scatterStyle.shape(), QCPScatterStyle::ssCircle);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross,QCP::PixelLength { 6 }));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSource::multiGraphScatterSkip()
@@ -747,7 +747,7 @@ void TestDataSource::multiGraphScatterSkip()
     graph->setScatterSkip(-5);
     QCOMPARE(graph->scatterSkip(), 0);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSource::multiGraphLineStyleNoneWithScatter()
@@ -760,10 +760,10 @@ void TestDataSource::multiGraphLineStyleNoneWithScatter()
     graph->rescaleAxes();
 
     graph->setLineStyle(QCPGraph::lsNone);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssPlus,QCP::PixelLength { 8 }));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSource::keeperNeedsAChoice()

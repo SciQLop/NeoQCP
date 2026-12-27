@@ -1118,13 +1118,13 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
   }
   qDebug() << "create" << timer.nsecsElapsed()/1e6 << "ms";
   customPlot->rescaleAxes();
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
   
   timer.start();
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   qDebug() << "remove" << timer.nsecsElapsed()/1e6 << "ms";
   
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
   
   // create next set right away:
   for (int n=0; n<10; ++n)
@@ -1139,7 +1139,7 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
     g->setData(keys, values, true);
   }
   customPlot->rescaleAxes();
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
 #else
   qDebug() << Q_FUNC_INFO << "unavailable in Qt < 4.7";
 #endif

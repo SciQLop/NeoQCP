@@ -118,7 +118,7 @@ void TestQCPLegend::itemTextColorRepaintsTheLegend()
   graph->setName("dimmed");
   graph->addToLegend();
   QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
   QVERIFY(buffer);
@@ -129,7 +129,7 @@ void TestQCPLegend::itemTextColorRepaintsTheLegend()
   item->setTextColor(Qt::red);
   QVERIFY2(buffer->contentDirty(), "a new text colour must repaint the legend");
 
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QVERIFY(!buffer->contentDirty());
   item->setTextColor(Qt::red);
   QVERIFY2(!buffer->contentDirty(), "an unchanged colour must not repaint it");
@@ -142,7 +142,7 @@ void TestQCPLegend::groupRowFollowsComponentVisibility()
               std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
   mg->addToLegend();
   QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
   QVERIFY(buffer);
@@ -280,7 +280,7 @@ void TestQCPLegend::aRowAddedAsAnElementBelongsToItsNewLegend()
   QCOMPARE(row->parentLegend().get(), other);
 
   delete mPlot->legend;
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QCOMPARE(row->parentLegend().get(), other);
 }
 
@@ -302,14 +302,14 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
 
   delete other.data();
   mPlot->setInteractions(QCP::iSelectLegend);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QVERIFY(!row->parentLegend());
   QVERIFY(static_cast<QCPLayoutElement*>(row)->minimumOuterSizeHint().width() > 0);
   QCOMPARE(row->selectTest(row->rect().center(), true), -1.0);
   row->setSelected(true); // no legend to tell: nothing to dereference either
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   delete graph;            // the row leaves no legend
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 }
 
 // A row taken out of a legend goes back to the plot for a moment, and that step tells the legend its
@@ -456,7 +456,7 @@ void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
   QVERIFY(ran);
   QVERIFY(!other);
   QVERIFY(!row);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 }
 
 // Removing a row re-wraps the legend: the grid's stretch factors signal once, with the final list,
@@ -494,7 +494,7 @@ void TestQCPLegend::aStretchSlotDeletingTheLegendOnRemovalIsSafe()
   mPlot->legend->removeItem(0);
   QVERIFY(ran);
   QCOMPARE(mPlot->legend, nullptr);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 }
 
 void TestQCPLegend::aRatioOnlyIconIsDrawn()

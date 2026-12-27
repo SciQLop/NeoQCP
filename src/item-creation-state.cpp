@@ -97,7 +97,7 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
 
         mState = State::Drawing;
         mPlot->setCursor(Qt::CrossCursor);
-        mPlot->replot(QCustomPlot::rpQueuedReplot);
+        mPlot->requestReplot();
         return true;
     }
     else if (mState == State::Drawing)
@@ -126,7 +126,7 @@ bool QCPItemCreationState::handleMouseMove(QMouseEvent* event)
         mValueAxis = nullptr;
         return true;
     }
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     return true;
 }
 
@@ -183,7 +183,7 @@ void QCPItemCreationState::commitItem()
     mState = State::Idle;
     if (!mPlot->creationModeEnabled())
         mPlot->setCursor(Qt::ArrowCursor);
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     if (item)
         qcpEmitIf(this, mPlot, &QCPItemCreationState::itemCreated,
                   [alive = QPointer<QCPItem>(item)]
@@ -204,7 +204,7 @@ void QCPItemCreationState::cancelItem()
     mState = State::Idle;
     if (!mPlot->creationModeEnabled())
         mPlot->setCursor(Qt::ArrowCursor);
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     qcpEmit(this, mPlot, &QCPItemCreationState::itemCanceled);
 }
 

@@ -371,31 +371,6 @@ public:
     };
     Q_ENUM(LayerInsertMode)
 
-    /*!
-      Defines with what timing the QCustomPlot surface is refreshed after a replot.
-
-      \see replot
-    */
-    enum RefreshPriority
-    {
-        rpImmediateRefresh ///< Replots immediately. Under QRhiWidget, the
-                           ///< widget repaint is always queued via update().
-        ,
-#ifndef QCP_SHIBOKEN_GENERATOR // the Python generator would emit duplicate case labels for these aliases
-        rpQueuedRefresh [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
-        ,
-        rpRefreshHint [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
-        ,
-#endif
-        rpQueuedReplot
-        = 3 ///< Queues the entire replot for the next event loop iteration. This way
-            ///< multiple redundant replots can be avoided.
-            ///< (Value 3 preserves ABI; 1–2 were the former rpQueuedRefresh/rpRefreshHint.)
-    };
-    Q_ENUM(RefreshPriority)
-
     explicit QCustomPlot(QWidget* parent = nullptr);
     virtual ~QCustomPlot() override;
 
@@ -558,13 +533,9 @@ public:
 
     [[nodiscard]] bool isReplotting() const { return mReplotting; }
 
-    // Schedules one queued replot for the next event-loop turn; requests and layer marks coalesce
-    // into it. Asked during a replot, it runs in the turn after that replot. GUI thread only.
-    Q_INVOKABLE void requestRepaint();
-
     // False also while a hidden plot owes a change: it is drawn when the plot shows again, and
     // nothing is queued meanwhile (setSkipReplotsWhenHidden).
-    [[nodiscard]] bool isRepaintQueued() const { return mReplotQueued; }
+    [[nodiscard]] bool isReplotQueued() const { return mReplotQueued; }
 
     // The export barrier, run first by every export: commits pending data swaps that are ready, so
     // the export shows the newest data. Does not wait for worker-thread pipelines, and does not
@@ -776,8 +747,11 @@ public:
                                     const QCPExportOptions& options = { });
     [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
-    Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority
-                       = QCustomPlot::rpImmediateRefresh);
+    //! Draws the plot now.
+    Q_SLOT void replot();
+    //! Draws the plot once, on the next turn of the event loop, however many requests and changes
+    //! there are until then. Asked during a replot, it runs in the turn after that replot.
+    Q_SLOT void requestReplot();
     [[nodiscard]] double replotTime(bool average = false) const;
 
     // ~QCPAxis calls axisRemoved and ~QCPLegend calls legendRemoved, and both drop the matching
@@ -984,7 +958,7 @@ protected:
     // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current
     // one.
     quint64 mPaintGeneration = 0;
-    // An explicit rpQueuedReplot during a replot: the end of that replot schedules it.
+    // A requestReplot() during a replot: the end of that replot schedules it.
     bool mRepaintAskedDuringReplot = false;
     // An aligned element's layout moved an edge its margin was computed from (settleAlignment).
     bool mAlignmentUnsettled = false;

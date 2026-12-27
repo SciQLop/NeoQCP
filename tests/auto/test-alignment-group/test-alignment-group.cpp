@@ -1296,7 +1296,7 @@ void TestAlignmentGroup::anUnsettledLayoutStopsAndRepaintsLater()
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     QCOMPARE(restless->passes, 4); // the pass, then the three extra ones
-    QVERIFY(plot.isRepaintQueued()); // the next replot carries on
+    QVERIFY(plot.isReplotQueued()); // the next replot carries on
 }
 
 /* A side whose automatic margin is switched off takes no part in its group. Its edge, as the
@@ -1312,7 +1312,7 @@ void TestAlignmentGroup::aSideSwitchedToManualStopsAligning()
         { plot.axisRect(), QCPHandle<QCPLayoutElement>(lower) },
         QCP::msLeft | QCP::msRight));
     renderOnce(plot, QSize(400, 300));
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
 
     lower->setAutoMargins(QCP::msTop | QCP::msBottom);
     lower->setMargins(QMargins(80, 0, 20, 0));
@@ -1321,7 +1321,7 @@ void TestAlignmentGroup::aSideSwitchedToManualStopsAligning()
     lower->passes = 0;
     plot.replot();
     QCOMPARE(lower->passes, 1);
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
     QCOMPARE(gMisuses, 0);
 }
 
@@ -1338,7 +1338,7 @@ void TestAlignmentGroup::anOscillatingLayoutGoesQuiet()
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     int replots = 1;
-    while (plot.isRepaintQueued() && replots < 10)
+    while (plot.isReplotQueued() && replots < 10)
     {
         plot.replot(); // what the queued repaint does
         ++replots;
@@ -1347,7 +1347,7 @@ void TestAlignmentGroup::anOscillatingLayoutGoesQuiet()
     QCOMPARE(gMisuses, 1);
 
     plot.replot(); // a later replot of the same layout neither asks again nor repeats the report
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
     QCOMPARE(gMisuses, 1);
 }
 

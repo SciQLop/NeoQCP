@@ -1075,10 +1075,10 @@ void TestDrawable::translatedLayerRevealsAnEnteringLabel()
     line->mLine = std::make_shared<const std::vector<QPointF>>(
         std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });
     line->labelAt = QPointF(12.0, 5.0); // just right of the visible key range
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
 
     f.plot->xAxis->setRange(5, 15); // a pan: the label's anchor is well inside now
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QImage frame = f.plot->grabFramebuffer();
     const QRect box = deviceRect(f.plot.get(), frame, { 12.0, 4.4 }, { 14.0, 5.6 });
     const int ink = countPixels(frame, box, isBlue);
@@ -1099,10 +1099,10 @@ void TestDrawable::translatedLayerRevealsAClippedRaster()
     hideAxes(f.plot.get());
     auto* line = f.plot->add<TestLine>().get();
     line->rasterRect = true; // a gradient from (2,2) to (14,6): half of it is outside the view
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
 
     f.plot->xAxis->setRange(4, 14); // a pan: the rect is inside the view, its right half is new
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QImage frame = f.plot->grabFramebuffer();
     const QRect box = deviceRect(f.plot.get(), frame, { 10.5, 2.5 }, { 13.5, 5.5 });
     const int ink = countPixels(frame, box, isInk);
@@ -1177,7 +1177,7 @@ void TestDrawable::recordedErrorBarsAreDrawn()
         QSKIP("No QRhi available - the raster fallback is a GPU path");
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::ErrorBars;
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QImage frame = f.plot->grabFramebuffer();
     // The bar over key 5 spans values 3 to 7: a gradient pen cannot be a vertex colour, so the
     // stroke is an image. Count its ink down the bar's column.
@@ -1203,7 +1203,7 @@ void TestDrawable::brokenDashedPipelineStillDraws()
     auto* layer = f.plot->plottableRhiLayer(shape->layer());
     QVERIFY(layer);
     layer->breakDashedPipelineForTest();
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
 
     // Dashes leave gaps, so the count down the line, not one pixel, says the stroke is there.
     const auto ink = [&](const QImage& frame)
@@ -1221,7 +1221,7 @@ void TestDrawable::brokenDashedPipelineStillDraws()
 
     // The stroke became an image, and an image is kept: the pan only shifts it.
     f.plot->xAxis->setRange(0, 11);
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     QVERIFY2(ink(f.plot->grabFramebuffer()) > 10, "the pan lost the rasterised dash");
 }
 
@@ -1237,14 +1237,14 @@ void TestDrawable::brokenDashedPipelineKeepsTheOutline()
     bars->setBrush(Qt::NoBrush);
     bars->setWidth(1.0);
     bars->setData(QVector<double> { 2.0 }, QVector<double> { 1.0 });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     auto* layer = f.plot->plottableRhiLayer(bars->layer());
     QVERIFY(layer);
     layer->breakDashedPipelineForTest();
     QVERIFY(!layer->dashedAvailable());
     // A re-record made now has no dashed pipeline to draw its stroke.
     bars->setData(QVector<double> { 2.0 }, QVector<double> { 1.5 });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     QVERIFY(!layer->dashedAvailable());
 
     const QImage frame = f.plot->grabFramebuffer();
@@ -1269,7 +1269,7 @@ void TestDrawable::rasterisedDashesStopTheLayerFromTranslating()
     bars->setBrush(QColor(200, 60, 60));
     bars->setWidth(1.0);
     bars->setData(QVector<double> { 2.0 }, QVector<double> { 1.0 });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     f.plot->xAxis->setRange(0.5, 10.5);
     QVERIFY2(!bars->stallPixelOffset().isNull(),
              "a recording of solid strokes and fills can be shifted as a whole");
@@ -1280,7 +1280,7 @@ void TestDrawable::rasterisedDashesStopTheLayerFromTranslating()
     layer->breakDashedPipelineForTest();
     bars->setPen(QPen(Qt::black, 2, Qt::DashLine));
     bars->setData(QVector<double> { 2.0 }, QVector<double> { 1.5 });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     QVERIFY(!layer->dashedAvailable());
     f.plot->xAxis->setRange(1.0, 11.0);
     QVERIFY2(bars->stallPixelOffset().isNull(),
@@ -1350,7 +1350,7 @@ void TestDrawable::gradientBarsStackAsOne()
     shape->filledBars = true;
     shape->gradientBars = true; // more images than one layer can take
     shape->setLayer(QLatin1String("main")); // the graph's layer: only then can the two mix
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
 
     const QImage frame = f.plot->grabFramebuffer();
     // Every bar's crossing pixel must be the graph's red: the recording is painted whole by the
@@ -1424,7 +1424,7 @@ void TestDrawable::drawnPolygonStacksAboveAnEarlierGpuGraph()
     graph->setPen(QPen(Qt::red, 24));
     auto shape = f.plot->add<TestShape>(); // created after the graph: it must land above it
     shape->fill = QColor(Qt::blue);
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
 
     const QColor colour = pixelAt(f.plot->grabFramebuffer(), f.plot.get(), 4, 4);
     QVERIFY2(isBlue(colour), qPrintable(QString("the item drew as %1").arg(colour.name())));
@@ -2052,13 +2052,13 @@ void TestDrawable::mixedCornerRectFollowsAPan()
     hideAxes(f.plot.get());
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::MixedRect; // data (2, 2) to pixel (50, 50)
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QRect before = inkedBounds(f.plot->grabFramebuffer());
     const double corner = f.plot->yAxis->coordToPixel(2.0);
     QVERIFY2(!before.isNull(), "the rect must be painted");
 
     f.plot->yAxis->setRange(2, 12); // a pan: only the data corner's pixels move
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QRect after = inkedBounds(f.plot->grabFramebuffer());
     const double moved = f.plot->yAxis->coordToPixel(2.0) - corner;
     QVERIFY2(qAbs((after.bottom() - before.bottom()) - moved) <= 2,
@@ -2084,14 +2084,14 @@ void TestDrawable::anchoredShapeFollowsItsParent()
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Anchored; // a quad at the anchor, 20 px across
     shape->externalAnchor = host->start;
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QRect before = inkedBounds(f.plot->grabFramebuffer());
     QVERIFY2(!before.isNull(), "the anchored shape must be painted");
     const int records = shape->recordings();
     const quint64 strokes = QCPLineExtruder::extruderCallCount();
 
     host->start->set(QCP::Data { 6, 6 });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     // The recording is kept - the anchor moved, nothing the object knows changed - and its vertices
     // are rebuilt because a recording of positions is neither data-only nor static, so it may not
     // be re-emitted from the kept geometry of another frame.
@@ -2120,13 +2120,13 @@ void TestDrawable::verticalSpanFollowsAnXPan()
     hideAxes(f.plot.get());
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::Ratio; // keys 2 to 6, values 0.2 to 0.8 of the axis rect
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QRect before = inkedBounds(f.plot->grabFramebuffer());
     const double edge = f.plot->xAxis->coordToPixel(2.0);
     QVERIFY2(!before.isNull(), "the span must be painted");
 
     f.plot->xAxis->setRange(1, 11); // a pan
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QRect after = inkedBounds(f.plot->grabFramebuffer());
     const double moved = f.plot->xAxis->coordToPixel(2.0) - edge;
     QVERIFY2(qAbs((after.left() - before.left()) - moved) <= 2,
@@ -2148,7 +2148,7 @@ void TestDrawable::dashedUnderOpaqueRectKeepsTheOrderOnAPan()
     hideAxes(f.plot.get());
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::DashedUnderRect; // blue dashes, then a green rect from (2,2) to (8,8)
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     QImage frame = f.plot->grabFramebuffer();
     int covered
         = countPixels(frame, deviceRect(f.plot.get(), frame, { 2.5, 2.5 }, { 7.5, 7.5 }), isBlue);
@@ -2158,7 +2158,7 @@ void TestDrawable::dashedUnderOpaqueRectKeepsTheOrderOnAPan()
                             .arg(covered)));
 
     f.plot->xAxis->setRange(1, 11); // a pan: the kept runs are re-submitted
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     frame = f.plot->grabFramebuffer();
     covered
         = countPixels(frame, deviceRect(f.plot.get(), frame, { 2.5, 2.5 }, { 7.5, 7.5 }), isBlue);
@@ -2178,12 +2178,12 @@ void TestDrawable::rasterUnderOpaqueRectKeepsTheOrderOnAPan()
     hideAxes(f.plot.get());
     auto shape = f.plot->add<TestShape>();
     shape->mode = TestShape::RasterUnderRect; // a gradient from (2,2) to (7,7), green over 3..6
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     QVERIFY2(isGreenInk(pixelAt(f.plot->grabFramebuffer(), f.plot.get(), 4.5, 4.5)),
              "the opaque rect is not over the raster on the first frame");
 
     f.plot->xAxis->setRange(1, 11); // a pan: the kept runs are re-submitted
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const QColor centre = pixelAt(f.plot->grabFramebuffer(), f.plot.get(), 4.5, 4.5);
     QVERIFY2(isGreenInk(centre),
              qPrintable(QStringLiteral("the raster was drawn over the rect on the pan frame: %1")
@@ -2202,7 +2202,7 @@ void TestDrawable::pannedTimeAxisKeepsTheShapeOnAxis()
     auto* line = f.plot->add<TestLine>().get();
     line->mLine = std::make_shared<const std::vector<QPointF>>(
         std::initializer_list<QPointF> { { start + 10.0, 2.0 }, { start + 90.0, 8.0 } });
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const int before = inkedBounds(f.plot->grabFramebuffer()).left();
     const double lineStart = f.plot->xAxis->coordToPixel(start + 10.0);
     QVERIFY2(before > 0, "the line must be painted");
@@ -2211,7 +2211,7 @@ void TestDrawable::pannedTimeAxisKeepsTheShapeOnAxis()
     // must be the delta of the visible pixels, not the one measured at data 0.
     const double draggedSpan = span * (1.0 + 4e-9);
     f.plot->xAxis->setRange(start + 1.0, start + 1.0 + draggedSpan);
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const int after = inkedBounds(f.plot->grabFramebuffer()).left();
     const double moved = f.plot->xAxis->coordToPixel(start + 10.0) - lineStart;
     QVERIFY2(qAbs((after - before) - moved) <= 1.0,
@@ -2395,7 +2395,7 @@ void TestDrawable::exportStacksLikeTheScreen()
         return ink;
     };
 
-    f.plot->replot(QCustomPlot::rpImmediateRefresh);
+    f.plot->replot();
     const int onScreen = inkIn(f.plot->grabFramebuffer(), glyphBox);
     QVERIFY2(onScreen > 20,
              qPrintable(QStringLiteral("%1 glyph pixels under the bars on screen").arg(onScreen)));

@@ -1424,10 +1424,10 @@ void TestColorMap::QCPColorMap_contourLabelsShowOnTheGpuFrame()
   settleColorMap(mPlot, cm);
   QVERIFY2(cm->mCore.recordedCommandCount() > 0, "sanity: the image is recorded");
 
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   const QImage without = mPlot->grabFramebuffer();
   cm->setContourLabelEnabled(true);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   const QImage with = mPlot->grabFramebuffer();
   QVERIFY(!cm->lastContourLabels().isEmpty());
 
@@ -1491,12 +1491,12 @@ void TestColorMap::QCPColorMap_unchangedLabelsAreNotUploadedAgain()
   if (!cm)
     QSKIP("no QRhi available in this environment");
   cm->setContourLabelEnabled(true);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   mPlot->grabFramebuffer(); // renders, so the labels are recorded
   QVERIFY(!cm->lastContourLabels().isEmpty());
   const quint64 recordings = cm->mCore.recordingCount();
   cm->layer()->markDirty();
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QCOMPARE(cm->mCore.recordingCount(), recordings);
   QVERIFY(!cm->lastContourLabels().isEmpty());
 }
@@ -2610,7 +2610,7 @@ void TestColorMap::editedCellsShowInTheNextReplot()
     GreyCells cells;
     showMap(&cells.plot, cells.map);
     cells.map->data()->setCell(QCP::CellIndex { 1, 2 }, 0.5);
-    QVERIFY(cells.plot.isRepaintQueued());
+    QVERIFY(cells.plot.isReplotQueued());
     QVERIFY(QTest::qWaitFor([&] { return cells.map->pipeline().result()->dataBounds().upper == 0.5; }));
 }
 

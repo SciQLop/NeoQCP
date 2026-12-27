@@ -37,20 +37,17 @@ Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
-## Replot priorities
+## Replot now, or on the next turn
 
+`RefreshPriority` is gone, and `replot()` takes no argument.
 Under `QRhiWidget` the widget repaint is always queued; there is no synchronous repaint.
 
-| `RefreshPriority` | Upstream | NeoQCP |
-|---|---|---|
-| `rpImmediateRefresh` | replot, then repaint at once | replot now, repaint on the next frame |
-| `rpQueuedRefresh` | replot, then queue the repaint | deprecated alias of `rpImmediateRefresh` |
-| `rpRefreshHint` | depends on `phImmediateRefresh` | deprecated alias of `rpImmediateRefresh` |
-| `rpQueuedReplot` | replot on the next event-loop pass | unchanged |
+| 2.x | 3.0 |
+|---|---|
+| `replot()`, `replot(rpImmediateRefresh)`, `replot(rpQueuedRefresh)`, `replot(rpRefreshHint)` | `replot()`: replot now, repaint on the next frame |
+| `replot(rpQueuedReplot)` | `requestReplot()`: replot once, on the next event-loop pass |
 
-The default argument of `replot()` is now `rpImmediateRefresh` (it was `rpRefreshHint`). The `QCP::phImmediateRefresh` plotting hint is still accepted but has no effect any more.
-
-Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation warning.
+The `QCP::phImmediateRefresh` plotting hint is still accepted but has no effect any more.
 
 ## Changed defaults
 

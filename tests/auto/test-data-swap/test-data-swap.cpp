@@ -45,10 +45,10 @@ QCPGraph* drawnLargeGraph(QCustomPlot* plot, int rows)
     graph->setData(ramp(rows), sines(rows, 2));
     plot->xAxis->setRange(0, rows);
     plot->yAxis->setRange(-1.5, 1.5);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     [[maybe_unused]] const bool resampled
         = QTest::qWaitFor([graph] { return !graph->pipeline().isBusy(); }, 5000);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     return graph;
 }
 
@@ -222,7 +222,7 @@ void TestDataSwap::requestAfterWindowCommitsAgain()
 void TestDataSwap::swapWaitsForPanToSettle()
 {
     auto* a = mPlot->add<PendingStub>().get();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     a->stall = QPointF(3, 0);              // from now on replots translate
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100 });
     mPlot->setDataSwapMaxWait(std::chrono::milliseconds { 5000 });
@@ -233,7 +233,7 @@ void TestDataSwap::swapWaitsForPanToSettle()
     clock.start();
     while (clock.elapsed() < 400)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QTest::qWait(40);
     }
     QCOMPARE(a->commits, 0);
@@ -246,7 +246,7 @@ void TestDataSwap::swapWaitsForPanToSettle()
 void TestDataSwap::swapCapForcesCommitWhilePanning()
 {
     auto* a = mPlot->add<PendingStub>().get();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     a->stall = QPointF(3, 0);
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100 });
     mPlot->setDataSwapMaxWait(std::chrono::milliseconds { 300 });
@@ -256,7 +256,7 @@ void TestDataSwap::swapCapForcesCommitWhilePanning()
     clock.start();
     while (clock.elapsed() < 700 && a->commits == 0)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QTest::qWait(40);
     }
     QCOMPARE(a->commits, 1);
@@ -442,9 +442,9 @@ void TestDataSwap::multiGraphKeepsTranslationWhileDataPending()
     mg->setData(ramp(n), sines(n, 2));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 200 });
@@ -457,7 +457,7 @@ void TestDataSwap::multiGraphKeepsTranslationWhileDataPending()
     mPlot->xAxis->setRange(50, n + 50);
     QVERIFY(!mg->stallPixelOffset().isNull());
     QVERIFY(mPlot->layer("main")->canSkipRepaintForTranslation());
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasPendingData());
     QCOMPARE(mg->dataSource()->keyAt(0), 0.0);
 }
@@ -470,9 +470,9 @@ void TestDataSwap::multiGraphCommitsAfterWindow()
     mg->setData(ramp(n), sines(n, 2));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 30 });
     QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
@@ -486,7 +486,7 @@ void TestDataSwap::multiGraphCommitsAfterWindow()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->busy(), 5000);
     // The committed source draws from its own resampled cache: the next replot
     // must not fall back to the "pipeline active, no L1" early return.
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 }
 
@@ -507,9 +507,9 @@ void TestDataSwap::multiGraphLatestPendingWins()
     mg->setData(ramp(n), sines(n, 2));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 30 });
     mg->setData(ramp(n, 1000.0), sines(n, 2));
@@ -543,7 +543,7 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
                                          qcp::unowned);
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     QCOMPARE(mg->dataSource()->columnCount(), 2);
 
@@ -557,7 +557,7 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
     // before the commit lands: none of these may read past the displayed
     // (narrower) source's columns.
     mPlot->xAxis->setRange(5, n + 5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     bool found = false;
     const QCPRange valueRange = mg->getValueRange(found);
@@ -595,9 +595,9 @@ void TestDataSwap::multiGraphSmallPendingIgnoresLateLargeJob()
     mg->setData(ramp(n), sines(n, 2));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 300 });
@@ -607,7 +607,7 @@ void TestDataSwap::multiGraphSmallPendingIgnoresLateLargeJob()
 
     QTRY_VERIFY_WITH_TIMEOUT(!mg->hasPendingData(), 5000);
     QCOMPARE(mg->dataSource()->size(), nSmall);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
     QTest::qWait(500); // let A's job finish, in case it still races in
@@ -631,9 +631,9 @@ void TestDataSwap::multiGraphLateLargeJobDoesNotContaminateCommittedSmallSource(
     mg->setData(ramp(n), sines(n, 2));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
     mg->setData(ramp(n, 1000.0), sines(n, 2)); // large source A: stages + dispatches a resample job
@@ -649,7 +649,7 @@ void TestDataSwap::multiGraphLateLargeJobDoesNotContaminateCommittedSmallSource(
     QVERIFY(!mg->mL1Cache);
 
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000); // let A's job actually finish
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY2(!mg->mL1Cache,
              "A's late resample result leaked into B's cache after B had already committed");
@@ -681,7 +681,7 @@ void TestDataSwap::anEditWhilePendingKeepsTheDisplayedGeometry()
     QTRY_VERIFY_WITH_TIMEOUT(!graph->hasPendingData(), 5000);
     QCOMPARE(graph->dataSource()->keyAt(0), 1500.0);
     QCOMPARE(graph->dataCount(), n - 500);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->hasRenderedRange());
 }
 
@@ -706,7 +706,7 @@ void TestDataSwap::streamingShowsEveryRow()
     {
         rows.grow();
         waysToStream().at(way).showNewRow(*graph, rows);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         staged = staged || graph->hasPendingData();
     }
     QCOMPARE(staged, qstrcmp(waysToStream().at(way).name, "addData") != 0); // appends do not swap
@@ -873,7 +873,7 @@ void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph()
     graph->setData(ramp(100), sines(100, 3));
     graph->setComponentErrorBars({ .value = 0, .lower = 1, .upper = 2 });
     mPlot->xAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->hasRenderedRange());
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     graph->setData(ramp(0), sines(0, 2));
@@ -884,7 +884,7 @@ void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph()
             Qt::DirectConnection);
     appendTo(*graph, 0, rows);
     QVERIFY(!graph);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSwap::anAppendWithNothingStagedStagesNothing()

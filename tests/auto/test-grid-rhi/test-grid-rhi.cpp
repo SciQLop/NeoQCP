@@ -37,7 +37,7 @@ void TestGridRhi::theGridLayerIsMadeWithTheRhi()
     QVERIFY(!mPlot->gridRhiLayer());
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the GPU grid needs a real backend");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mPlot->gridRhiLayer());
 }
 
@@ -56,7 +56,7 @@ void TestGridRhi::colorScaleTicksAreDrawnOnScreen()
     light.setColorStopAt(1, Qt::yellow);
     map->setGradient(light);
     map->setDataRange(QCPRange(0, 10));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage frame = mPlot->grabFramebuffer();
@@ -106,7 +106,7 @@ void TestGridRhi::aGpuGridOnSymlogMatchesThePainterGrid()
     for (const double tick : ticks)
         ticker->addTick(tick, QString::number(tick));
     mPlot->xAxis->setTicker(ticker);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage frame = mPlot->grabFramebuffer();
@@ -140,7 +140,7 @@ void TestGridRhi::aGpuGridOnSymlogMatchesThePainterGrid()
     const int oldColumn = columnOf(2.0);
     mPlot->xAxis->setScale(QCPScale::symlog(3));
     mPlot->xAxis->setTicker(ticker);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     const QImage moved = mPlot->grabFramebuffer();
     QVERIFY2(columnOf(2.0) != oldColumn, "symlog(3) must map x = 2 to another pixel");
@@ -161,7 +161,7 @@ void TestGridRhi::thinLinesAreOneLogicalPixelOnScreen()
     mPlot->yAxis->grid()->setVisible(false);
     mPlot->xAxis->setTicks(false); // the base line alone: the ticks are GPU-drawn on screen
     mPlot->xAxis->setSubTicks(false);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage frame = mPlot->grabFramebuffer();
@@ -256,7 +256,7 @@ void TestGridRhi::rasterExportOfAShownPlotKeepsGpuLinesAndFills()
     graph->setData(QVector<double> { -4, 0, 4 }, QVector<double> { -4, 4, -4 });
     graph->setPen(QPen(Qt::red, 4));
     graph->setBrush(QBrush(Qt::blue));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
@@ -285,7 +285,7 @@ void TestGridRhi::layerReplotDoesNotStackGpuGeometry()
     graph->setLayer(QCPHandle<QCPLayer>(layer));
     graph->setData(QVector<double> { -4, 0, 4 }, QVector<double> { -4, 4, -4 });
     graph->setPen(QPen(Qt::red, 2));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     auto* prl = mPlot->plottableRhiLayer(layer);
     QVERIFY(prl);
@@ -312,7 +312,7 @@ void TestGridRhi::gradientGraphFillLooksTheSameOnScreenAndInExports()
     gradient.setColorAt(0, Qt::red);
     gradient.setColorAt(1, Qt::blue);
     graph->setBrush(gradient);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage screen = mPlot->grabFramebuffer();
@@ -352,7 +352,7 @@ void TestGridRhi::dashedGridPenIsDashedOnScreen()
         QSKIP("No QRhi available — the GPU grid needs a real backend");
     mPlot->yAxis->grid()->setVisible(false);
     mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2, Qt::DashLine));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage frame = mPlot->grabFramebuffer();
@@ -380,7 +380,7 @@ void TestGridRhi::zeroLineIsNotOverdrawnOnScreen()
     mPlot->yAxis->grid()->setVisible(false);
     mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2));
     mPlot->xAxis->grid()->setZeroLinePen(QPen(QColor(220, 220, 220), 2));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     const QImage frame = mPlot->grabFramebuffer();
@@ -414,10 +414,10 @@ void TestGridRhi::theZeroLineIsDrawnBetweenTicks()
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the GPU grid needs a real backend");
     mPlot->xAxis->setRange(0.1, 8.4); // the same ticks, no zero
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     mPlot->xAxis->setRange(-0.3, 8.1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()) > 0.95);
@@ -438,7 +438,7 @@ void TestGridRhi::theZeroLineReplacesNoOtherTickOfASymlogAxis()
 
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the GPU grid needs a real backend");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY(gridLineInk(frame, mPlot, 1, frame.devicePixelRatio()) > 0.95);
@@ -455,7 +455,7 @@ void TestGridRhi::aSubTickAtZeroDoesNotHideTheZeroLineOnScreen()
     mPlot->xAxis->ticker()->setTickCount(5);
     mPlot->xAxis->grid()->setSubGridVisible(true);
     mPlot->xAxis->grid()->setSubGridPen(QPen(QColor(220, 220, 220), 2));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()) > 0.95);
@@ -469,7 +469,7 @@ void TestGridRhi::theGridOnScreenFollowsItsTicksAndPen()
     mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2));
     const auto inkAt = [&](double tick)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QCoreApplication::processEvents();
         const QImage frame = mPlot->grabFramebuffer();
         return gridLineInk(frame, mPlot, tick, frame.devicePixelRatio());
@@ -493,7 +493,7 @@ void TestGridRhi::tickMarksFollowPanWithoutRebuild()
     // Ranges chosen so a small pan keeps the same major tick set.
     mPlot->xAxis->setRange(0.5, 10.5);
     mPlot->yAxis->setRange(0.5, 10.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     auto* grl = mPlot->gridRhiLayer();
@@ -537,7 +537,7 @@ void TestGridRhi::tickMarksFollowPanWithoutRebuild()
 
     const auto ticksBefore = mPlot->xAxis->tickVector();
     mPlot->xAxis->setRange(0.6, 10.6);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(mPlot->xAxis->tickVector(), ticksBefore); // same ticks: no rebuild expected
     upload();
 
@@ -564,7 +564,7 @@ void TestGridRhi::gridLinesStayAlignedWithTicksAtEpochScale()
     mPlot->xAxis->setRange(lower, upper);
     mPlot->xAxis->setSubTicks(false);
     mPlot->yAxis->grid()->setVisible(false); // isolate the x axis's grid lines
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     auto* grl = mPlot->gridRhiLayer();
@@ -617,7 +617,7 @@ void TestGridRhi::aZoomedSymlogGridKeepsTheTicksAligned()
     for (const double tick : ticks)
         ticker->addTick(tick, QString::number(tick, 'f', 4));
     mPlot->xAxis->setTicker(ticker);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     auto* grl = mPlot->gridRhiLayer();
@@ -697,7 +697,7 @@ void TestGridRhi::deletedGridKeepsTickCache()
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the grid RHI layer needs a real backend");
     delete mPlot->xAxis->grid();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCoreApplication::processEvents();
 
     auto* grl = mPlot->gridRhiLayer();

@@ -267,7 +267,7 @@ void TestQCPCurve::dataSharing()
 void TestQCPCurve::curveIsOnePolylineCommand()
 {
   setFivePoints(mCurve);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const QCPDrawList& recording = inspectable(mCurve)->recording();
   const std::vector<const qcp::PolylineDataCmd*> lines = polylines(recording);
@@ -325,7 +325,7 @@ void TestQCPCurve::curveColoursByValue()
   mCurve->setDataRange(QCPRange(0, 4));
   mCurve->setColorValues(std::vector<double> { 0, 1, 2, 3, 4 });
   QVERIFY(mCurve->hasColorValues());
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const std::vector<const qcp::PolylineDataCmd*> lines
       = polylines(inspectable(mCurve)->recording());
@@ -345,7 +345,7 @@ void TestQCPCurve::newDataOfAnotherSizeDrawsUncoloured()
   mCurve->setDataRange(QCPRange(0, 4));
   mCurve->setColorValues(std::vector<double> { 0, 1, 2, 3, 4 });
   mCurve->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const std::vector<const qcp::PolylineDataCmd*> lines
       = polylines(inspectable(mCurve)->recording());
@@ -359,7 +359,7 @@ void TestQCPCurve::curveFillIsAPolygon()
 {
   setFivePoints(mCurve);
   mCurve->setBrush(QBrush(QColor(0, 160, 255, 120)));
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const QCPDrawList& recording = inspectable(mCurve)->recording();
   QCOMPARE(polygonCount(recording), 1);
@@ -373,7 +373,7 @@ void TestQCPCurve::curveFillIsAPolygon()
       }
 
   mCurve->setBrush(Qt::NoBrush);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QCOMPARE(polygonCount(inspectable(mCurve)->recording()), 0);
 }
 
@@ -387,7 +387,7 @@ void TestQCPCurve::selectedSegmentUsesTheSelectedPen()
   mCurve->setSelection(QCPDataSelection(QCPDataRange(2, 6)));
   const QPen selectedPen(QColor(220, 0, 0), 7);
   mCurve->selectionDecorator()->setPen(selectedPen);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const std::vector<const qcp::PolylineDataCmd*> lines
       = polylines(inspectable(mCurve)->recording());
@@ -410,7 +410,7 @@ void TestQCPCurve::selectedSegmentUsesTheSelectedPen()
 void TestQCPCurve::clickOnASegmentSelectsTheCurve()
 {
   mCurve->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 1, 1 });
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const QPointF pos(mPlot->xAxis->coordToPixel(0.5), mPlot->yAxis->coordToPixel(1.0));
   const QPointF first(mPlot->xAxis->coordToPixel(0.0), mPlot->yAxis->coordToPixel(1.0));
@@ -432,7 +432,7 @@ void TestQCPCurve::clickOnASegmentSelectsTheCurve()
 void TestQCPCurve::nanBreaksTheCurveLine()
 {
   mCurve->setData(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 0, 1, qQNaN(), 3 });
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   const std::vector<const qcp::PolylineDataCmd*> lines
       = polylines(inspectable(mCurve)->recording());
@@ -511,7 +511,7 @@ void TestQCPCurve::noSetterIsIgnored()
   plot.yAxis->setRange(0, 3);
   if (it->prepare)
       it->prepare(curve);
-  plot.replot(QCustomPlot::rpImmediateRefresh);
+  plot.replot();
   QVERIFY2(!plot.hasInvalidatedPaintBuffers(), "the frame was not clean before the change");
   const QImage before = renderOf(&plot);
 
@@ -519,7 +519,7 @@ void TestQCPCurve::noSetterIsIgnored()
 
   QVERIFY2(plot.hasInvalidatedPaintBuffers(),
            qPrintable(setter + QStringLiteral(" marked nothing dirty")));
-  plot.replot(QCustomPlot::rpImmediateRefresh);
+  plot.replot();
   const QImage after = renderOf(&plot);
   QVERIFY2(before != after, qPrintable(setter + QStringLiteral(" changed nothing it draws")));
 }
@@ -542,7 +542,7 @@ void TestQCPCurve::aClickFindsTheNearestRowOfALongCurve()
   mCurve->setData(t, keys, values);
   mPlot->xAxis->setRange(-8, 12);
   mPlot->yAxis->setRange(-12, 8);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   std::vector<QPointF> pixels;
   for (std::size_t i = 0; i < t.size(); ++i)
     pixels.push_back(mCurve->coordsToPixels(keys[i], values[i]));
@@ -575,7 +575,7 @@ void TestQCPCurve::aClickFollowsAnEditOfTheRows()
   mCurve->setData(std::vector<double> { 0, 1 }, std::vector<double> { 1, 2 }, std::vector<double> { 1, 1 });
   mPlot->xAxis->setRange(0, 10);
   mPlot->yAxis->setRange(0, 10);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   const QPointF far = mCurve->coordsToPixels(9, 9);
   QVERIFY(mCurve->selectTest(far, false) > mPlot->selectionTolerance().px);
 

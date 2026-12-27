@@ -274,9 +274,9 @@ void TestBusyIndicator::visualBusyToggleForcesLayerRepaint()
     graph->setData(std::move(keys), std::move(values));
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     QVERIFY(mainLayer);
@@ -303,7 +303,7 @@ void TestBusyIndicator::visualBusyToggleForcesLayerRepaint()
     QTRY_VERIFY_WITH_TIMEOUT(graph->visuallyBusy(), 2000);
     QVERIFY(invalidatedAtToggle);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     mPlot->xAxis->setRange(100, 1100);
     QVERIFY(mainLayer->canSkipRepaintForTranslation());
 
@@ -323,7 +323,7 @@ void TestBusyIndicator::visualBusyToggleRepaintsTheLegend()
     graph->setData(std::vector<double>{1.0, 2.0}, std::vector<double>{1.0, 2.0});
     graph->addToLegend();
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* legendLayer = mPlot->layer("legend");
     QVERIFY(legendLayer);
@@ -342,7 +342,7 @@ void TestBusyIndicator::visualBusyToggleRepaintsTheLegend()
     QTRY_VERIFY_WITH_TIMEOUT(graph->visuallyBusy(), 2000);
     QVERIFY2(legendDirtyAtToggle, "the busy symbol appears only on the next legend repaint");
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!legendBuffer->contentDirty());
 
     legendDirtyAtToggle = false;
@@ -369,9 +369,9 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
     graph->setBusyHideDelay(std::chrono::milliseconds { 0 });
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto* prl = mPlot->plottableRhiLayer(mPlot->layer("main"));
     QVERIFY(prl);
@@ -386,7 +386,7 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
 
     graph->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(graph->visuallyBusy(), 2000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!prl->drawEntries().isEmpty());
     const float fade = static_cast<float>(graph->effectiveBusyFadeAlpha());
     for (const auto& e : prl->drawEntries())
@@ -397,7 +397,7 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
 
     graph->setBusy(false);
     QTRY_VERIFY_WITH_TIMEOUT(!graph->visuallyBusy(), 2000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     for (const auto& e : prl->drawEntries())
         QCOMPARE(e.alpha, 1.0f);
     for (const auto& e : srl->drawEntries())

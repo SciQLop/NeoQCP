@@ -350,7 +350,7 @@ void TestVectorField::clickSelectsTheArrowRow()
     QVERIFY(field);
     mField = field.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF tail = mField->coordsToPixels(0.0, 0.0);
     const QPointF pixel = tail + QPointF(5.0, 0.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
@@ -641,7 +641,7 @@ void TestVectorField::theLegendFollowsTheKeyArrow()
     mPlot->layer("legend")->setMode(QCPLayer::lmBuffered); // not painted with the axes
     const auto repaintsTheLegend = [&](const std::function<void()>& change)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
         const bool clean = buffer && !buffer->contentDirty();
         change();

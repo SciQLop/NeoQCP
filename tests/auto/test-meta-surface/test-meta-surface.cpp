@@ -28,7 +28,7 @@ std::unique_ptr<QCustomPlot> newPlot()
 void settle(QCustomPlot& plot)
 {
     plot.replot();
-    QTRY_VERIFY(!plot.isRepaintQueued());
+    QTRY_VERIFY(!plot.isReplotQueued());
 }
 
 QCPGraph* graphOn(QCustomPlot& plot)
@@ -411,7 +411,7 @@ void TestMetaSurface::spikeBindingDrivesTheSetterAndRepaints()
     write(source, c.property, c.other);
     QCOMPARE(target->property(c.property), c.other);
     QCOMPARE(spy.count(), 1);
-    QVERIFY2(bound->isRepaintQueued(), "the binding changed the value and scheduled no repaint");
+    QVERIFY2(bound->isReplotQueued(), "the binding changed the value and scheduled no repaint");
     QVERIFY(c.bindable(target, c.property).hasBinding());
 
     auto called = newPlot();
@@ -603,7 +603,7 @@ void TestMetaSurface::componentRepenRepaintsWithoutPenChanged()
     graph->setPen(QPen(Qt::red));
 
     QCOMPARE(spy.count(), 0);
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QCOMPARE(graph->component(0).pen, QPen(Qt::red));
 }
 
@@ -2879,7 +2879,7 @@ void TestMetaSurface::exceptionRulesHold()
             spy.clear();
             QVERIFY(meta.write(object, QVariant(line->pen())));
             QCOMPARE(spy.count(), 0);
-            QVERIFY(plot->isRepaintQueued());
+            QVERIFY(plot->isReplotQueued());
             break;
         }
         case Rule::Refuses:
@@ -2962,7 +2962,6 @@ const QVector<EnumRow>& publicEnums()
         { &QCPAxis::staticMetaObject, "AxisTypes", true },
         { &QCPLayer::staticMetaObject, "LayerMode", false },
         { &QCustomPlot::staticMetaObject, "LayerInsertMode", false },
-        { &QCustomPlot::staticMetaObject, "RefreshPriority", false },
         { &QCPLayoutElement::staticMetaObject, "UpdatePhase", false },
         { &QCPLayoutGrid::staticMetaObject, "FillOrder", false },
         { &QCPLayoutInset::staticMetaObject, "InsetPlacement", false },
@@ -3053,7 +3052,7 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPLabelPainterPrivate::AnchorMode), TYPE_ROW(QCPLabelPainterPrivate::AnchorSide),
         TYPE_ROW(QCPColorGradient::ColorInterpolation), TYPE_ROW(QCPColorGradient::NanHandling),
         TYPE_ROW(QCPColorGradient::GradientPreset), TYPE_ROW(QCustomPlot::LayerInsertMode),
-        TYPE_ROW(QCustomPlot::RefreshPriority), TYPE_ROW(QCPItemBracket::BracketStyle),
+        TYPE_ROW(QCPItemBracket::BracketStyle),
         TYPE_ROW(QCPItemTracer::TracerStyle), TYPE_ROW(QCPItemPosition::PositionType),
         TYPE_ROW(QCPLayer::LayerMode), TYPE_ROW(QCPLayoutElement::UpdatePhase),
         TYPE_ROW(QCPLayoutGrid::FillOrder), TYPE_ROW(QCPLayoutInset::InsetPlacement),
@@ -3124,7 +3123,6 @@ const QVector<InvokableRow>& invokables()
         { &QCPAxisBase::staticMetaObject, "rescale()" },
         { &QCPAxisBase::staticMetaObject, "rescale(QCPRescaleOptions)" },
         { &QCPAxisBase::staticMetaObject, "unlink()" },
-        { &QCustomPlot::staticMetaObject, "requestRepaint()" },
         { &QCustomPlot::staticMetaObject, "settle()" },
         { &QCustomPlot::staticMetaObject, "requestDataSwap()" },
         { &QCustomPlot::staticMetaObject, "removePlottable(int)" },

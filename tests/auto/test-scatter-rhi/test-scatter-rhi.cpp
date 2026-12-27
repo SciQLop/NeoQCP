@@ -100,23 +100,23 @@ void TestScatterRhi::replotWithScatterDoesNotCrash()
 {
     addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssCircle);
     // Multiple replots should not crash
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
+    mPlot->replot();
+    mPlot->replot();
     QVERIFY(true);
 }
 
 void TestScatterRhi::replotScatterDiscDoesNotCrash()
 {
     addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssDisc);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
 void TestScatterRhi::replotScatterSquareDoesNotCrash()
 {
     addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssSquare);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -138,14 +138,14 @@ void TestScatterRhi::replotScatterCustomDoesNotCrash()
     mPlot->xAxis->setRange(0, 50);
     mPlot->yAxis->setRange(0, 25);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
 void TestScatterRhi::exportWithScatterStillWorks()
 {
     addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssCircle);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // toPixmap uses QPainter fallback path — verify it doesn't crash
     QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) });
@@ -191,7 +191,7 @@ void TestScatterRhi::painterFallbackAppliesScatterColorValues()
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setColorValues(rampColorValues(n));
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY2(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5,
              "exported scatters are monochrome — the colour axis was ignored");
@@ -202,7 +202,7 @@ void TestScatterRhi::painterFallbackWithoutColorValuesUsesPen()
     auto* graph = addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssDisc, 100);
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setPen(QPen(QColor(Qt::red)));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })), 1);
 }
@@ -217,7 +217,7 @@ void TestScatterRhi::painterFallbackTintsBrushOfFilledShapes()
     graph->setScatterStyle(style);
     graph->setColorValues(rampColorValues(n));
     graph->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(hueBuckets(mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) })) > 5);
 }
@@ -260,7 +260,7 @@ void TestScatterRhi::emptyDataDoesNotCrash()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -271,7 +271,7 @@ void TestScatterRhi::singlePointDoesNotCrash()
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
     graph->setData(std::vector<double>{0.5}, std::vector<double>{0.5});
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -286,7 +286,7 @@ void TestScatterRhi::allNaNDoesNotCrash()
         std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
             std::vector<double>{nan, nan, nan},
             std::vector<std::vector<double>>{{nan, nan, nan}}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -301,7 +301,7 @@ void TestScatterRhi::mixedNaNDoesNotCrash()
             std::vector<double>{0.1, nan, 0.5, 0.9},
             std::vector<std::vector<double>>{{0.2, 0.3, nan, 0.8}}));
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -314,7 +314,7 @@ void TestScatterRhi::infDataDoesNotCrash()
     graph->setData(std::vector<double>{0.1, 0.5, 0.9},
                    std::vector<double>{inf, -inf, 0.5});
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -327,7 +327,7 @@ void TestScatterRhi::aSkippedMarkerIsNotDrawn()
     graph->setData(std::vector<double> { 1, 2, 3 }, std::vector<double> { 1, 1, 1 });
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 3);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
     const auto isRedAt = [&](double key)
@@ -348,7 +348,7 @@ void TestScatterRhi::scatterPlusLineDoesNotCrash()
     graph->setData(std::vector<double>{0.1, 0.3, 0.5, 0.7, 0.9},
                    std::vector<double>{0.2, 0.8, 0.4, 0.9, 0.1});
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -372,7 +372,7 @@ void TestScatterRhi::multiGraphScatterDoesNotCrash()
     mg->setComponentScatterStyle(1, QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue,QCP::PixelLength { 6 }));
 
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(true);
 }
 
@@ -421,7 +421,7 @@ void TestScatterRhi::scattersOnOneLayerKeepTheirOwnMarker()
     blue->setScatterStyle(filledSquare(Qt::blue));
     blue->setData(std::vector<double>{1, 2, 3}, std::vector<double>{2, 2, 2});
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage frame = mPlot->grabFramebuffer();
     const QColor first = pixelAt(frame, mPlot, 2, 1);
@@ -442,7 +442,7 @@ void TestScatterRhi::multiGraphComponentsKeepTheirOwnMarker()
     mg->setComponentScatterStyle(0, filledSquare(Qt::red));
     mg->setComponentScatterStyle(1, filledSquare(Qt::blue));
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage frame = mPlot->grabFramebuffer();
     const QColor first = pixelAt(frame, mPlot, 2, 1);
@@ -461,11 +461,11 @@ void TestScatterRhi::multiGraphLineStyleChangeAfterFirstDrawIsShown()
     graph->setPen(QPen(Qt::red, 4));
     graph->setData(std::vector<double>{1, 3}, std::vector<double>{1, 2});
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(isRed(pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1.5)));
 
     graph->setLineStyle(QCPGraph::lsStepLeft); // holds 1 until x = 3
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY2(isRed(pixelAt(frame, mPlot, 2, 1)), "step line not drawn");
     QVERIFY2(!isRed(pixelAt(frame, mPlot, 2, 1.5)), "old straight line still drawn");
@@ -480,11 +480,11 @@ void TestScatterRhi::multiGraphScatterStyleChangeAfterFirstDrawIsShown()
     graph->setScatterStyle(filledSquare(Qt::red));
     graph->setData(std::vector<double>{1, 2, 3}, std::vector<double>{1, 1, 1});
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(isRed(pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1)));
 
     graph->setScatterStyle(filledSquare(Qt::blue));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QColor marker = pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1);
     QVERIFY2(isBlue(marker), qPrintable(QString("marker drawn as %1").arg(marker.name())));
 }
@@ -504,11 +504,11 @@ void TestScatterRhi::multiGraphScatterColorValuesChangeAfterFirstDrawIsShown()
     graph->setData(std::vector<double>{1, 2, 3}, std::vector<double>{1, 1, 1});
     graph->setColorValues(std::vector<double> {0, 0, 0});
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(isRed(pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1)));
 
     graph->setColorValues(std::vector<double> {1, 1, 1});
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QColor marker = pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1);
     QVERIFY2(isBlue(marker), qPrintable(QString("marker drawn as %1").arg(marker.name())));
 }
@@ -528,10 +528,10 @@ void TestScatterRhi::multiGraphFirstColorValuesAfterFirstDrawAreShown()
     graph->setGradient(redToBlue);
     graph->setData(std::vector<double>{1, 2, 3}, std::vector<double>{1, 1, 1});
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     graph->setColorValues(std::vector<double> {1, 1, 1});
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QColor marker = pixelAt(mPlot->grabFramebuffer(), mPlot, 2, 1);
     QVERIFY2(isBlue(marker), qPrintable(QString("marker drawn as %1").arg(marker.name())));
 }
@@ -549,7 +549,7 @@ void TestScatterRhi::uncolouredMarkersCommandDrawsEveryMarker()
     mg->setComponentPens({ QPen(Qt::red) });
     mg->setComponentScatterStyle(0, filledSquare(Qt::red));
     setFixedRanges(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage frame = mPlot->grabFramebuffer();
     for (std::size_t i = 0; i < keys.size(); ++i)

@@ -60,6 +60,9 @@ Shorter calls, and what a review of the whole library found.
         form has them all. In Python the options are keywords, and rescale(0.1) is a TypeError.
   - Breaking: rescaleDataRange() of a colour map takes no flag and always fits all the data; without the flag it fitted the
         averages on screen. A colour scale fits its visible maps, and all of them with { .onlyVisible = false }.
+  - Breaking: replot() draws now and requestReplot() once on the next turn of the event loop, without arguments, so
+        any signal connects to them. QCustomPlot::RefreshPriority and requestRepaint() are gone, and isRepaintQueued()
+        is isReplotQueued().
   - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.
@@ -326,14 +329,14 @@ Removing: handle.remove() asks the owner: an axis through its rect, a layer thro
         deleted. The plot widget has no remove() (close the window or call deleteLater()).
 Automatic repaint:
   - Every appearance and data setter schedules one repaint for the next event-loop turn; no replot()
-        is needed to see a change. requestRepaint() schedules one by hand (after changing a shared
-        ticker in place, for example); isRepaintQueued() tells whether one is pending.
+        is needed to see a change. requestReplot() schedules one by hand (after changing a shared
+        ticker in place, for example); isReplotQueued() tells whether one is pending.
   - replot() stays synchronous, for tests and for code that reads pixels or layout right after a
         change. settle() applies everything pending (a theme change, ready staged data) without
         drawing the screen; every export (savePng, toPixmap, ...) settles first.
   - A colour map's data (map->data()->setCell(...), setSize, fill, ...) repaints its map; a cell-by-cell
         fill costs one mark. Not seen by the plot: a ticker changed in place and a selection
-        decorator's pen; call requestRepaint() after changing them.
+        decorator's pen; call requestReplot() after changing them.
   - A layer marked after it was drawn in a replot gets one more repaint on the next turn.
   - The setter rule (for subclass authors, see QCPLayerable::update()): return early on an equal
         value, mark, then store and emit. A call that changes nothing never marks, and nothing marks

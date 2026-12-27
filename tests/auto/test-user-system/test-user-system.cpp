@@ -27,14 +27,14 @@ void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
 //! Draws what a scheduleRepaint asked for, without a manual replot: the test of a dirty mark.
 void flushRepaints(QCustomPlot& plot)
 {
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -1005,7 +1005,7 @@ void TestUserSystem::aShearChangeRepaints()
 
     const int recordings = curve->recordings();
     system->setShear(0.5);
-    QVERIFY2(plot.isRepaintQueued(), "a shear change left every layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a shear change left every layer clean");
     flushRepaints(plot);
 
     const QPointF curveAfter = pixelOf(system->pixelOf(5, 5));
@@ -1082,7 +1082,7 @@ void TestUserSystem::anAxisRangeChangeRepaintsASkewCurve()
 
     // The value axis alone moves it: the two ends of the key range keep the point inside the rect.
     rect->axis(QCPAxis::atLeft)->setRange(0, 20);
-    QVERIFY2(plot.isRepaintQueued(), "a range change left the curve's layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a range change left the curve's layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(8, 1));
@@ -1150,7 +1150,7 @@ void TestUserSystem::anAxisRangeChangeRepaintsASkewGraph()
     QVERIFY2(lightnessAt(render(plot), before) < 128, "the graph starts on its mapping");
 
     rect->axis(QCPAxis::atLeft)->setRange(0, 20);
-    QVERIFY2(plot.isRepaintQueued(), "a range change left the graph's layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a range change left the graph's layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(8, 1));
@@ -2159,7 +2159,7 @@ void TestUserSystem::aShearChangeRedrawsAMultiGraph()
     QVERIFY2(lightnessAt(render(plot), before) < 200, "the multigraph starts off its mapping");
 
     system->setShear(0.5);
-    QVERIFY2(plot.isRepaintQueued(), "a shear change left every layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a shear change left every layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(5, 5));

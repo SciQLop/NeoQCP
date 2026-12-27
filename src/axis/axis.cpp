@@ -2048,7 +2048,7 @@ void QCPAxis::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
 
         if (mParentPlot->noAntialiasingOnDrag())
             mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
     }
 }
 
@@ -2119,7 +2119,7 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
     // A zoom whose axis left the plot stops here: neither it nor the plot it named is left to replot.
     if (alive && targetAlive && !qcp::detail::goingAway(alive.data())
         && !qcp::detail::goingAway(targetAlive.data()))
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
 }
 
 /*! \internal

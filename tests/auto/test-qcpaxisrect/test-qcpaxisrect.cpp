@@ -592,7 +592,7 @@ void TestQCPAxisRect::aCentredTextIsHitWhereItIsDrawn()
     auto* text = new QCPTextElement(&plot, QStringLiteral("centred"));
     QVERIFY(plot.plotLayout()->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(text)));
     exported(plot);
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     const QRect area = text->rect();
     QVERIFY(area.width() > 200);
     QVERIFY2(text->selectTest(QPointF(area.center()), false) >= 0, "the text is hit where it is drawn");
@@ -704,7 +704,7 @@ void TestQCPAxisRect::anInsetSitsInTheParentsAxisRatio()
                                   QCP::AxisRatio { ratio.right(), ratio.bottom() });
     QVERIFY(inset);
     QCOMPARE(inset->axes().size(), 4);
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY2(near(inset->rect(), ratioOf(parent, ratio)),
              qPrintable(describe(inset->rect()) + " for " + describe(ratioOf(parent, ratio))));
     QVERIFY2(inset->outerRect().contains(inset->rect()), "its tick labels sit outside its data rect");
@@ -719,9 +719,9 @@ void TestQCPAxisRect::anInsetFollowsItsParent()
     const QRectF ratio(0.1, 0.1, 0.5, 0.5);
     auto inset = parent->addInset(QCP::AxisRatio { ratio.x(), ratio.y() },
                                   QCP::AxisRatio { ratio.right(), ratio.bottom() });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     plot.resize(600, 500);
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY2(near(inset->rect(), ratioOf(parent, ratio)),
              qPrintable(describe(inset->rect()) + " for " + describe(ratioOf(parent, ratio))));
     const auto rects = plot.axisRects();
@@ -753,7 +753,7 @@ void TestQCPAxisRect::anInsetTakesTheMouseFirst()
     mPlot->setInteractions(QCP::iRangeDrag);
     QCPAxisRect* parent = mPlot->axisRect().get();
     auto inset = parent->addInset(QCP::AxisRatio{0.4, 0.1}, QCP::AxisRatio{0.9, 0.6});
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QCPRange parentX = parent->xAxis()->range();
     const QCPRange insetX = inset->xAxis()->range();
     const QPoint start = inset->rect().center();
@@ -804,7 +804,7 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
     QCustomPlot shownPlot;
     auto shownInset = build(shownPlot);
     shownPlot.show();
-    shownPlot.replot(QCustomPlot::rpImmediateRefresh);
+    shownPlot.replot();
     QCustomPlot hiddenPlot;
     auto hiddenInset = build(hiddenPlot);
     QVERIFY(!hiddenPlot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
@@ -920,7 +920,7 @@ void TestQCPAxisRect::anInsetGridShowsOnTheGpu()
     inset->yAxis()->setRange(0, 3);
     inset->xAxis()->grid()->setPen(QPen(Qt::blue));
     inset->yAxis()->grid()->setPen(QPen(Qt::blue));
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
 
     const QImage frame = plot.grabFramebuffer();
     const double scale = frame.width() / double(plot.width());
@@ -981,10 +981,10 @@ void TestQCPAxisRect::aLegendKeepsItsPixelsOverAnInset()
     const auto line = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.97, 0.97 },
                                   { .pen = QPen(Qt::red, 18),
                                     .name = QStringLiteral("inset signal") });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QCoreApplication::processEvents();
     QVERIFY(!plot.grabFramebuffer().isNull()); // the frame the graph's geometry lands in is the next one
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QCoreApplication::processEvents();
 
     const QImage frame = plot.grabFramebuffer();
@@ -1029,7 +1029,7 @@ void TestQCPAxisRect::anInsetDrawsAboveItsParentOnTheGpu()
     auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
     parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                  { .pen = QPen(Qt::red, 9) });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
 
     const QImage frame = plot.grabFramebuffer();
     const double scale = frame.width() / double(plot.width());
@@ -2067,25 +2067,25 @@ void TestQCPAxisRect::axisLabelLaidOutOncePerChange()
   CountingLabelRenderer renderer;
   mPlot->yAxis->setLabelRenderer(&renderer);
   mPlot->yAxis->setLabel("B_gse\n[nT]");
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QVERIFY(renderer.draws > 0);
   const int draws = renderer.draws, measures = renderer.measures;
 
   for (int i = 0; i < 5; ++i)
   {
     mPlot->yAxis->setRange(i, i + 10);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
   }
   QCOMPARE(renderer.draws, draws);
   QCOMPARE(renderer.measures, measures);
 
   mPlot->yAxis->setLabel("B_gsm\n[nT]");
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QVERIFY(renderer.draws > draws);
   const int afterText = renderer.draws;
 
   mPlot->yAxis->setLabelColor(Qt::red);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QVERIFY(renderer.draws > afterText);
   mPlot->yAxis->setLabelRenderer(nullptr);
 }
@@ -2096,7 +2096,7 @@ void TestQCPAxisRect::axisLabelRedrawnForExports()
   CountingLabelRenderer renderer;
   mPlot->xAxis->setLabelRenderer(&renderer);
   mPlot->xAxis->setLabel("time");
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   const int draws = renderer.draws;
   QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
   QVERIFY(renderer.draws > draws);

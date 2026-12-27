@@ -179,7 +179,7 @@ sequenceDiagram
     QRhiWidget->>QCustomPlot: initialize(cb)
     QCustomPlot->>QCustomPlot: Create sampler, quad buffers
     QCustomPlot->>PaintBuffer: Recreate paint buffers
-    QCustomPlot->>QCustomPlot: replot(rpImmediateRefresh)
+    QCustomPlot->>QCustomPlot: replot()
 
     Note over QRhiWidget: Each frame
     QRhiWidget->>QCustomPlot: render(cb)

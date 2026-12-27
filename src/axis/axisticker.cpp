@@ -40,7 +40,7 @@
   axes can share the same ticker instance.
 
   A ticker is a shared value: editing it in place changes nothing the axes can observe, so call
-  \ref QCustomPlot::requestRepaint after such an edit.
+  \ref QCustomPlot::requestReplot after such an edit.
 
   This base class generates normal tick coordinates and numeric labels for linear axes. It picks a
   reasonable tick step (the separation between ticks) which results in readable tick labels. The

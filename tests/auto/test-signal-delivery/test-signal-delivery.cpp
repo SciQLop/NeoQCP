@@ -241,7 +241,7 @@ void TestSignalDelivery::anEditBeforeAReplotAsksForNoSecondOne()
     plot->replot();
     QTest::qWait(50);
     QCOMPARE(frames, 1);
-    plot->replot(QCustomPlot::rpQueuedReplot); // a later request counts again
+    plot->requestReplot(); // a later request counts again
     QTRY_COMPARE(frames, 2);
 }
 

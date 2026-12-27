@@ -233,7 +233,7 @@ void TestViolin::clickSelectsTheViolinRow()
     QVERIFY(violin);
     mViolin = violin.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mViolin->coordsToPixels(0.0, 3.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mViolin->selected());

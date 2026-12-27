@@ -11,6 +11,7 @@ private slots:
     void markAfterDrawSurvivesAnotherDirtyBuffer();
     void appearanceChangeIsNotHiddenByTranslation();
     void requestDuringReplotRunsNextTurn();
+    void anySignalConnectsToBothReplots();
     void afterReplotSlotDirtyingEveryTimeDoesNotStarve();
     void hiddenPlotQueuesNoVisibleWork();
     void markDirtyWithoutPlotIsNoOp();

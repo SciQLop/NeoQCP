@@ -25,7 +25,7 @@ QCPPolarArea* makeArea(QCustomPlot& plot)
               "the plot cannot take the polar area");
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
     return area;
 }
@@ -160,7 +160,7 @@ void TestPolarBars::clickSelectsTheWedgeNotItsBox()
     QVERIFY(bars);
     mBars = bars.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPoint outsideBoxPoint = mBars->coordsToPixels(48.0, 0.65).toPoint();
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, outsideBoxPoint);
     QVERIFY(!mBars->selected());

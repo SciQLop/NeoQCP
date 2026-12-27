@@ -79,7 +79,7 @@ void TestWaterfall::normalizationFactors()
     std::vector<std::vector<double>> vals = {{5.0, -3.0, 1.0}, {1.0, 2.0, -1.0}};
     wf->setData(std::move(keys), std::move(vals));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     bool found = false;
     QCPRange range = wf->getValueRange(found);
@@ -123,7 +123,7 @@ void TestWaterfall::invalidateNormalization()
                  std::vector<std::span<const double>>{std::span<const double>(*vals0)},
                  qcp::keep(keys, vals0));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(wf->dataMainValue(0), 1.0);
 
     (*vals0)[0] = 10.0;
@@ -134,7 +134,7 @@ void TestWaterfall::invalidateNormalization()
     // swap window to commit it instead of expecting an immediate replace.
     wf->invalidateNormalization();
     QTRY_VERIFY_WITH_TIMEOUT(!wf->hasPendingData(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(wf->dataMainValue(0), 1.0);
 
@@ -169,7 +169,7 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
                  std::vector<std::span<const double>>{std::span<const double>(*vals0)},
                  qcp::keep(keys, vals0));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(wf->dataMainValue(0), 1.0); // maxAbs 2.0 -> norm factor 0.5 -> 2.0*0.5
 
     (*vals0)[0] = 10.0; // new max: norm factor should become 0.1
@@ -178,7 +178,7 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
                  std::vector<std::span<const double>>{std::span<const double>(*vals0)},
                  qcp::keep(keys, vals0));
     QTRY_VERIFY_WITH_TIMEOUT(!wf->hasPendingData(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(wf->dataMainValue(0), 1.0); // 10.0 * new norm factor 0.1
 }
@@ -195,7 +195,7 @@ void TestWaterfall::adapterValueAt()
     std::vector<std::vector<double>> vals = {{3.0, -1.0}, {5.0, 2.0}};
     wf->setData(std::move(keys), std::move(vals));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     double v = wf->dataMainValue(0);
     QCOMPARE(v, 56.0);
@@ -213,7 +213,7 @@ void TestWaterfall::singleComponentValueRange()
     std::vector<std::vector<double>> vals = {{-3.0, 0.0, 5.0}};
     wf->setData(std::move(keys), std::move(vals));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     bool found = false;
     QCPRange range = wf->getValueRange(found);
@@ -302,10 +302,10 @@ void TestWaterfall::drawDoesNotCrash()
     };
     wf->setData(std::move(keys), std::move(vals));
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(mPlot->add<QCPWaterfallGraph>().get());
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestWaterfall::parameterChangesApplyWithoutDraw()
@@ -356,7 +356,7 @@ void TestWaterfall::concurrentParameterAndDataChangesAreSafe()
         wf->setData(std::move(keys), std::move(vals)); // kicks an L1 job
         wf->setGain(1.0 + iter);                        // raced the job pre-fix
         wf->setUniformSpacing(2.0 + iter);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh); // draw raced it too
+        mPlot->replot(); // draw raced it too
         QCoreApplication::processEvents();
     }
     // drain in-flight jobs before the plot dies

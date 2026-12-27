@@ -699,7 +699,7 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
         {
             if (mParentPlot->noAntialiasingOnDrag())
                 mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-            mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+            mParentPlot->requestReplot();
         }
     }
 }
@@ -749,7 +749,7 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
         }
     }
     if (alive && doReplot)
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
 }
 
 /*!

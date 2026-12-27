@@ -2430,9 +2430,9 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     plot->xAxis->setRange(0, count - 1);
     plot->yAxis->setRange(-1, 1);
     graph->setData(std::move(keys), std::move(values));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
 
     QCPDataSourceOps<QCPGraph, const QCPDataSource> drawn = graph->drawnDataSource();
     QVERIFY(drawn);
@@ -2442,7 +2442,7 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     QVERIFY(firstKey > 0.0);
 
     plot->xAxis->setRange(count * 3 / 4, count - 1); // the bins reach a view width around it
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
 
     QVERIFY(drawn.get() != firstBins);
     QVERIFY(drawn.keyAt(0) > firstKey);

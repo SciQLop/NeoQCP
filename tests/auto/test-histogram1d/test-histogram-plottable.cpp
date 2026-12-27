@@ -251,7 +251,7 @@ void TestHistogramPlottable::emptyDataAfterDataHasNoRangeAndNoCrash()
     QVERIFY(valueRange == QCPRange());
     QVERIFY(!found);
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     h->setDataSource(values({1, 2}));
     QVERIFY(waitForResult(h));
     QVERIFY(h->histogram());
@@ -839,7 +839,7 @@ void TestHistogramPlottable::barsAreDrawnOnTheGpu()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
     const auto px = [&](double x, double y) {
@@ -1186,7 +1186,7 @@ void TestHistogramPlottable::theSameBinCountDoesNotRebin()
 
 bool TestHistogramPlottable::repaintFollows(QCPHistogram* h, const std::function<void()>& change)
 {
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(20);
     const auto buffer = h->layer()->mPaintBuffer.toStrongRef();
     if (!buffer || buffer->contentDirty())

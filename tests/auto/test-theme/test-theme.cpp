@@ -250,7 +250,7 @@ void TestTheme::coalescing()
     QCOMPARE(replotCount, 0);
 
     // Two processEvents() calls needed: the first processes the coalesced
-    // theme timer (which calls applyTheme → replot(rpQueuedReplot)),
+    // theme timer (which calls applyTheme → requestReplot()),
     // the second processes the queued replot timer.
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();

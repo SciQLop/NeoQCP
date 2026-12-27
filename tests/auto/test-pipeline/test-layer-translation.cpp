@@ -33,17 +33,17 @@ void TestPipeline::stallPixelOffsetMultiGraphBusy()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Should be zero when not busy
     QCOMPARE(graph->stallPixelOffset(), QPointF(0, 0));
 
     // Pan to trigger busy state
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     if (graph->pipeline().isBusy())
     {
@@ -64,10 +64,10 @@ void TestPipeline::stallPixelOffsetIdleIsZero()
 
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(graph->stallPixelOffset(), QPointF(0, 0));
 }
@@ -84,10 +84,10 @@ void TestPipeline::layerPixelOffsetFromBusyChild()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     QVERIFY(mainLayer);
@@ -97,7 +97,7 @@ void TestPipeline::layerPixelOffsetFromBusyChild()
 
     // Pan to trigger busy state
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     if (graph->pipeline().isBusy())
     {
@@ -132,14 +132,14 @@ void TestPipeline::layerTranslationClippedToAxisRect()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-2, 2);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Large pan — layer offset will be very large, scissor must prevent GPU artifacts
     mPlot->xAxis->setRange(200000, 300000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Verify the layer has a nonzero offset (translation is active)
     QCPLayer* mainLayer = mPlot->layer("main");
@@ -147,7 +147,7 @@ void TestPipeline::layerTranslationClippedToAxisRect()
         QVERIFY(!mainLayer->pixelOffset().isNull());
 
     // Another replot should not crash with the large offset + scissor
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::bufferedMainLayerRendersSameAsLogical()
@@ -162,10 +162,10 @@ void TestPipeline::bufferedMainLayerRendersSameAsLogical()
 
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(mPlot->layer("main")->mode(), QCPLayer::lmBuffered);
 
@@ -185,15 +185,15 @@ void TestPipeline::existingMultiGraphTranslationUnaffected()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(graph->hasRenderedRange());
 
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     if (graph->pipeline().isBusy())
     {
@@ -223,9 +223,9 @@ void TestPipeline::hiddenElementDoesNotBlockTranslation()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(10000, 110000); // pure horizontal pan
     QVERIFY(!graph->stallPixelOffset().isNull());
@@ -252,9 +252,9 @@ void TestPipeline::visibleElementStillBlocksTranslation()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(10000, 110000);
     QVERIFY(!mPlot->layer("main")->canTranslateInsteadOfRepaint());
@@ -278,9 +278,9 @@ void TestPipeline::colormapQuadFollowsPanWhileTranslating()
 
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(0, 63);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const quint64 recordings = cm->mCore.recordingCount();
     const auto corners = [&]
@@ -296,7 +296,7 @@ void TestPipeline::colormapQuadFollowsPanWhileTranslating()
     QVERIFY(!before.isEmpty());
 
     mPlot->xAxis->setRange(100, 1100); // pure horizontal pan
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* layer = cm->layer();
     if (!layer->canSkipRepaintForTranslation())
@@ -329,16 +329,16 @@ void TestPipeline::plottableOffsetsRefreshedAtRenderTime()
 
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     QVERIFY(mainLayer);
 
     // Pan A with a replot: translation path engages (replot-time offset set).
     mPlot->xAxis->setRange(100, 1100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     if (!mainLayer->canSkipRepaintForTranslation())
         QSKIP("layer repainted instead of translating — nothing to verify");
 
@@ -373,9 +373,9 @@ void TestPipeline::visibilityToggleForcesLayerRepaint()
     graph->setData(std::move(keys), std::move(values));
     mPlot->xAxis->setRange(0, 1000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     QVERIFY(mainLayer);
@@ -385,7 +385,7 @@ void TestPipeline::visibilityToggleForcesLayerRepaint()
     graph->setVisible(false);
     QVERIFY2(!mainLayer->canSkipRepaintForTranslation(), "hiding must repaint, not translate");
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     mPlot->xAxis->setRange(100, 1100);
     graph->setVisible(true);
     QVERIFY2(!mainLayer->canSkipRepaintForTranslation(), "showing must repaint, not translate");
@@ -430,9 +430,9 @@ void TestPipeline::pannedReuseKeepsBarsUnderTheirKeys()
 
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(0, 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCPLayer* mainLayer = mPlot->layer("main");
     QVERIFY(mainLayer);
@@ -443,13 +443,13 @@ void TestPipeline::pannedReuseKeepsBarsUnderTheirKeys()
     mPlot->xAxis->setRange(10, 110);
     graph->setLineStyle(QCPGraph::lsStepLeft);
     QVERIFY2(!mainLayer->canSkipRepaintForTranslation(), "fresh lines must repaint the layer");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(isBarInk(barInk()), "the reused bars must follow the pan that repainted the layer");
 
     // Frame C: a clean pan, translated instead of repainted.
     mPlot->xAxis->setRange(20, 120);
     QVERIFY2(mainLayer->canSkipRepaintForTranslation(), "the clean pan must translate the layer");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QColor inked = barInk();
     QVERIFY2(isBarInk(inked),
              qPrintable(QString("the bar must stay under its key after the pans, found %1")

@@ -220,7 +220,7 @@ Each buffered layer costs one more texture, so do not make every layer buffered.
 Changing a plot does not redraw it.
 Setting data, ranges or pens only stores the new state.
 `replot()` then lays out the plot, redraws the layers that changed, and asks the widget to repaint.
-Calls like `setData()` or `setRange()` ask for that redraw themselves, so a program rarely calls `replot()`. Use `requestRepaint()` for the changes the plot cannot see: a ticker modified in place, a selection decorator's pen.
+Calls like `setData()` or `setRange()` ask for that redraw themselves, so a program rarely calls `replot()`. Use `requestReplot()` for the changes the plot cannot see: a ticker modified in place, a selection decorator's pen.
 
 ```{literalinclude} snippets/concepts.cpp
 :start-after: // [concepts_replot_batch]
@@ -232,12 +232,12 @@ Calls like `setData()` or `setRange()` ask for that redraw themselves, so a prog
 Batch your changes and replot once.
 Each `replot()` redraws every layer that changed, so ten replots cost about ten times one.
 
-`replot()` takes a refresh priority:
+There are two calls, and any signal connects to either:
 
-- `QCustomPlot::rpImmediateRefresh` (the default): redraw now. The widget repaint itself is always queued by Qt.
-- `QCustomPlot::rpQueuedReplot`: redraw on the next event loop iteration. Many calls before then give a single redraw.
+- `replot()` redraws now. The widget repaint itself is always queued by Qt.
+- `requestReplot()` redraws on the next event loop iteration. Many calls before then give a single redraw.
 
-Use `rpQueuedReplot` in code that may run many times per event: slots connected to range changes, data callbacks, timers.
+Use `requestReplot()` in code that may run many times per event: slots connected to range changes, data callbacks, timers.
 
 ```{literalinclude} snippets/concepts.cpp
 :start-after: // [concepts_queued_replot]

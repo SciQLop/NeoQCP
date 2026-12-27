@@ -846,7 +846,7 @@ void TestColorByScalar::coloredImpulsesFollowThePanOffset()
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(20));
     mg->setLineStyle(QCPGraph::lsImpulse);
     mPlot->xAxis->setRange(-10, 199);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     const int recordings = mg->mCore.recordingCount();
     const double staleRedPixel = mPlot->xAxis->coordToPixel(0); // pre-pan pixel of key 0
@@ -854,7 +854,7 @@ void TestColorByScalar::coloredImpulsesFollowThePanOffset()
     // Pure pan: same-size range shift, comfortably clear of the y-axis spine
     // on both sides (see the coordToPixel comment in coloredImpulsesRenderTheGradient).
     mPlot->xAxis->setRange(-20, 189);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
     const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); // an export records afresh
@@ -877,13 +877,13 @@ void TestColorByScalar::plainImpulsesFollowThePanOffset()
     mg->setLineStyle(QCPGraph::lsImpulse);
     mPlot->xAxis->setRange(-10, 199);
     mPlot->yAxis->setRange(-1, 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     const int recordings = mg->mCore.recordingCount();
     const double stalePixel = mPlot->xAxis->coordToPixel(0); // pre-pan pixel of key 0
 
     mPlot->xAxis->setRange(-20, 189); // pure pan, same range size
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
     const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); // an export records afresh
@@ -906,14 +906,14 @@ void TestColorByScalar::exportAfterOnscreenPanUsesCurrentPixelsNotStaleOffset()
     mg->setComponentPens({QPen(Qt::black, 6)});
     mPlot->xAxis->setRange(0, 199);
     mPlot->yAxis->setRange(-1, 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     const int recordings = mg->mCore.recordingCount();
     const int staleY = qRound(mPlot->yAxis->coordToPixel(0.5)); // pre-pan pixel of its value
 
     // Pure pan: same-size range shift.
     mPlot->yAxis->setRange(-1.2, 0.8);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(mg->mCore.recordingCount(), recordings); // translated, not recorded again
 
     const QImage img = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
@@ -1325,7 +1325,7 @@ void TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere()
     mg->removeDataBefore(10);
     QVERIFY(!mg->hasColorValues());
     mg->setColorValues(coloursOf(mg));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(mg->pipeline().currentGeneration(), generation);
     QVERIFY(mg->mL2Result && mg->mL2HasOrigin);
 
@@ -1371,7 +1371,7 @@ void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
     mPlot->xAxis->setRange(0, n + block);
     mPlot->yAxis->setRange(0, n + block);
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
     mPlot->setDataSwapDebounce(std::chrono::milliseconds { 100'000 });
     mg->setData(ramp(0, n), ramp(0, n));

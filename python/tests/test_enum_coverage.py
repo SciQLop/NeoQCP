@@ -33,7 +33,6 @@ ENUMS = [
     ("QCPVectorField", "Pivot", ["Tail", "Middle", "Tip"]),
     ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
-    ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are hidden from the generator (src/core.h)
     ("QCustomPlot", "LayerInsertMode", ["limBelow", "limAbove"]),
     (None, "QCPDrawnSide", ["Key", "Value"]),
     (None, "TransformKind", ["ViewportIndependent", "ViewportDependent"]),
@@ -154,9 +153,8 @@ def test_scatter_properties_flags_copy_named_parts():
     assert dst.size().px == 7.0
 
 
-def test_refresh_priority_and_layer_insert_mode(qapp):
+def test_layer_insert_mode(qapp):
     plot = NeoQCP.QCustomPlot()
-    plot.replot(NeoQCP.QCustomPlot.RefreshPriority.rpQueuedReplot)
     a = plot.addLayer("a")
     b = plot.addLayer("b")
     plot.moveLayer(b, a, NeoQCP.QCustomPlot.LayerInsertMode.limBelow)
@@ -168,8 +166,3 @@ def test_sticky_values_takes_drawn_side(qapp):
     g = NeoQCP.QCustomPlot().axisRect().line([0.0, 1.0], [0.0, 1.0])
     for side in (NeoQCP.QCPDrawnSide.Key, NeoQCP.QCPDrawnSide.Value):
         assert isinstance(g.stickyValues(side), list)
-
-
-def test_refresh_priority_has_no_deprecated_aliases():
-    names = {n for n in dir(NeoQCP.QCustomPlot.RefreshPriority) if n.startswith("rp")}
-    assert names == {"rpImmediateRefresh", "rpQueuedReplot"}

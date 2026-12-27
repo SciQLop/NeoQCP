@@ -240,7 +240,7 @@ def viewed_line(qapp, plot, rows):
     graph = plot.axisRect().line(numbers, numbers)
     wait_until(qapp, lambda: not graph.busy())
     plot.rescaleAxes()
-    plot.replot(QCustomPlot.rpImmediateRefresh)
+    plot.replot()
     return graph
 
 
@@ -296,7 +296,7 @@ def test_the_line_stays_while_the_graph_takes_over_its_rows(qapp, plot, edit):
 
     def shows_the_line():
         qapp.processEvents()
-        plot.replot(QCustomPlot.rpImmediateRefresh)
+        plot.replot()
         frame = plot.grabFramebuffer()
         # The offscreen platform has no screen to look at: ask what a frame would draw from.
         return graph.canProduceContent() if frame.isNull() else has_red(frame)

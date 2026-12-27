@@ -59,7 +59,7 @@ std::unique_ptr<QCustomPlot> settledPlot()
     plot->xAxis->setRange(0, 10);
     plot->yAxis->setRange(0, 10);
     plot->replot();
-    for (int i = 0; i < 10 && plot->isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot->isReplotQueued(); ++i)
         QCoreApplication::processEvents();
     return plot;
 }
@@ -172,7 +172,7 @@ const QColor kBlue(0, 0, 255);
 
 void waitUntilSettled(QCustomPlot& plot)
 {
-    QTRY_VERIFY(!plot.isRepaintQueued());
+    QTRY_VERIFY(!plot.isReplotQueued());
     QCoreApplication::processEvents();
 }
 
@@ -238,12 +238,12 @@ void TestRepaint::markDirtySchedulesOneRepaint()
     QSignalSpy after(plot.get(), &QCustomPlot::afterReplot);
     for (int i = 0; i < 1000; ++i)
         plot->graph(0)->update();
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QCOMPARE(after.count(), 0);
     QTRY_COMPARE(after.count(), 1);
     QCoreApplication::processEvents();
     QCOMPARE(after.count(), 1);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 }
 
 void TestRepaint::dirtyAfterDrawRepaintsNextTurn()
@@ -263,7 +263,7 @@ void TestRepaint::dirtyAfterDrawRepaintsNextTurn()
             });
     plot->replot();
     QCOMPARE(count, 1);
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QTRY_COMPARE(count, 2);
     for (int i = 0; i < 3; ++i)
         QCoreApplication::processEvents();
@@ -289,7 +289,7 @@ void TestRepaint::markDuringDrawRepaintsNextTurn()
     QSignalSpy after(plot.get(), &QCustomPlot::afterReplot);
     plot->replot();
     QCOMPARE(after.count(), 1);
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QTRY_COMPARE(after.count(), 2);
     for (int i = 0; i < 3; ++i)
         QCoreApplication::processEvents();
@@ -349,15 +349,49 @@ void TestRepaint::requestDuringReplotRunsNextTurn()
     hook->onDraw = [&]
     {
         if (++draws == 1)
-            plot->requestRepaint();
+            plot->requestReplot();
     };
     QSignalSpy after(plot.get(), &QCustomPlot::afterReplot);
     plot->replot();
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QTRY_COMPARE(after.count(), 2);
     for (int i = 0; i < 3; ++i)
         QCoreApplication::processEvents();
     QCOMPARE(after.count(), 2);
+}
+
+namespace
+{
+template <typename Plot>
+concept ReplotsWithAnArgument = requires(Plot& plot) { plot.replot(3); }
+    || requires(Plot& plot) { plot.requestReplot(3); } || requires { typename Plot::RefreshPriority; };
+}
+
+void TestRepaint::anySignalConnectsToBothReplots()
+{
+    static_assert(!ReplotsWithAnArgument<QCustomPlot>);
+    QVERIFY(QCustomPlot::staticMetaObject.indexOfSlot("replot()") >= 0);
+    QVERIFY(QCustomPlot::staticMetaObject.indexOfSlot("requestReplot()") >= 0);
+
+    auto plot = settledPlot();
+    QSignalSpy after(plot.get(), &QCustomPlot::afterReplot);
+
+    connect(plot->xAxis, &QCPAxis::rangeChanged, plot.get(), &QCustomPlot::replot);
+    plot->xAxis->setRange(2, 3);
+    QCOMPARE(after.count(), 1);
+    waitUntilSettled(*plot);
+    disconnect(plot->xAxis, nullptr, plot.get(), nullptr);
+
+    after.clear();
+    QObject source;
+    connect(&source, &QObject::objectNameChanged, plot.get(), &QCustomPlot::requestReplot);
+    source.setObjectName(QStringLiteral("one"));
+    source.setObjectName(QStringLiteral("two"));
+    QCOMPARE(after.count(), 0);
+    QVERIFY(plot->isReplotQueued());
+    QTRY_COMPARE(after.count(), 1);
+    waitUntilSettled(*plot);
+    QCOMPARE(after.count(), 1);
 }
 
 void TestRepaint::afterReplotSlotDirtyingEveryTimeDoesNotStarve()
@@ -392,14 +426,14 @@ void TestRepaint::hiddenPlotQueuesNoVisibleWork()
     plot->show();
     QVERIFY(QTest::qWaitForWindowExposed(plot.get()));
     plot->hide();
-    for (int i = 0; i < 10 && plot->isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot->isReplotQueued(); ++i)
         QCoreApplication::processEvents();
     QSignalSpy after(plot.get(), &QCustomPlot::afterReplot);
     plot->graph(0)->setPen(QPen(kBlue, 4));
     plot->graph(0)->update();
     QCoreApplication::processEvents();
     QCOMPARE(after.count(), 0);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
     plot->show();
     QTRY_VERIFY(after.count() > 0);
     waitUntilSettled(*plot);
@@ -419,7 +453,7 @@ void TestRepaint::markDirtyWithoutPlotIsNoOp()
     layerless->leaveItsLayer();
     waitUntilSettled(*plot); // joining and leaving a layer repaints it
     layerless->update();
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
     QCOMPARE(gMisuses, 0);
     qcp::setMisuseHandler(previous);
 }
@@ -433,7 +467,7 @@ void TestRepaint::layerKeptWhileBusyIsNotRequeued()
     for (int i = 0; i < 3; ++i)
     {
         plot.replot();
-        QVERIFY(!plot.isRepaintQueued());
+        QVERIFY(!plot.isReplotQueued());
     }
 }
 
@@ -452,7 +486,7 @@ void TestRepaint::syncReplotCancelsTheQueuedOne()
     plot->graph(0)->update();
     plot->replot();
     QCOMPARE(after.count(), 1);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
     for (int i = 0; i < 3; ++i)
         QCoreApplication::processEvents();
     QCOMPARE(after.count(), 1);
@@ -483,7 +517,7 @@ void TestRepaint::exportSettlesFirst()
     const QImage image = exportWith(*plot, how, dir.path());
 
     QCOMPARE(pending->commits, 1);
-    QVERIFY(plot->isRepaintQueued()); // the screen catches up next turn
+    QVERIFY(plot->isReplotQueued()); // the screen catches up next turn
     if (how == QLatin1String("savePdf"))
         QVERIFY(QFileInfo(dir.path() + QStringLiteral("/plot.pdf")).size() > 0);
     else
@@ -514,7 +548,7 @@ void TestRepaint::exportShowsReadyStagedData()
     const QImage image = plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
 
     QVERIFY(!mg->hasPendingData());
-    QVERIFY(plot.isRepaintQueued());
+    QVERIFY(plot.isReplotQueued());
     const int x = qRound(plot.xAxis->coordToPixel(5));
     const auto redNear = [&](double value)
     {
@@ -562,7 +596,7 @@ void TestRepaint::setLayerRepaintsTheLayerLeft()
     QVERIFY(pixelsOfColor(screenOf(plot.get()), Qt::red) > 50);
 
     plot->graph(0)->setLayer(QStringLiteral("overlay"));
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     waitUntilSettled(*plot);
     QCOMPARE(pixelsOfColor(screenOf(plot.get()), Qt::red), 0);
 }
@@ -717,7 +751,7 @@ void TestRepaint::axisSettersScheduleRepaint()
 {
     QFETCH(QString, setter);
     auto plot = settledPlot();
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 
     const auto& cases = axisAppearanceCases();
     auto it = std::find_if(cases.cbegin(), cases.cend(), [&setter](const AxisAppearanceCase& c)
@@ -725,7 +759,7 @@ void TestRepaint::axisSettersScheduleRepaint()
     QVERIFY(it != cases.cend());
     it->change(*plot);
 
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
 }
 
 namespace
@@ -877,10 +911,10 @@ void TestRepaint::plottableSettersScheduleRepaint()
     QCPPlottable* plottable = it->prepare(*plot);
     QVERIFY(plottable);
     waitUntilSettled(*plot);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 
     it->change(plottable);
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
 }
 
 void TestRepaint::plottableEqualValueDoesNotDirty_data()
@@ -907,11 +941,11 @@ void TestRepaint::plottableEqualValueDoesNotDirty()
     waitUntilSettled(*plot);
 
     it->change(plottable);
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
     waitUntilSettled(*plot);
 
     it->change(plottable); // same value: there is nothing new to draw
-    QVERIFY2(!plot->isRepaintQueued(),
+    QVERIFY2(!plot->isReplotQueued(),
              qPrintable(setter + QStringLiteral(" repainted an equal value")));
 }
 
@@ -924,7 +958,7 @@ void TestRepaint::plottableGroupVisibilityRepaints()
     waitUntilSettled(*plot);
 
     group->setVisible(false);
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
 }
 
 void TestRepaint::axisMarginChangeDuringPanRepaints()
@@ -1038,13 +1072,13 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     waitUntilSettled(*plot);
 
     rect->removeAxis(inner); // outer inherits the offset, and the changed margins repaint
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
 
     waitUntilSettled(*plot);
     delete outer; // the rect takes the axis out of its lists on the way out
     waitUntilSettled(*plot);
     plot->replot();
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 }
 
 void TestRepaint::equalValueDoesNotDirty_data()
@@ -1066,11 +1100,11 @@ void TestRepaint::equalValueDoesNotDirty()
     waitUntilSettled(*plot);
 
     it->change(*plot);
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
     waitUntilSettled(*plot);
 
     it->change(*plot); // same value: there is nothing new to draw
-    QVERIFY2(!plot->isRepaintQueued(),
+    QVERIFY2(!plot->isReplotQueued(),
              qPrintable(setter + QStringLiteral(" repainted an equal value")));
 }
 
@@ -1352,11 +1386,11 @@ void TestRepaint::remainingEqualValueDoesNotDirty()
     waitUntilSettled(*plot);
 
     it->change(object);
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" changed nothing")));
     waitUntilSettled(*plot);
 
     it->change(object); // same value: nothing new to draw
-    QVERIFY2(!plot->isRepaintQueued(),
+    QVERIFY2(!plot->isReplotQueued(),
              qPrintable(setter + QStringLiteral(" repainted an equal value")));
 }
 
@@ -1379,10 +1413,10 @@ void TestRepaint::remainingSettersScheduleRepaint()
     QObject* object = it->prepare(*plot);
     waitUntilSettled(*plot);
     waitUntilSettled(*plot); // a prepare may queue twice
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 
     it->change(object);
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + QStringLiteral(" scheduled no repaint")));
 }
 
 void TestRepaint::orphanPlottableKeepsName()
@@ -1462,7 +1496,7 @@ void TestRepaint::polarPlotSettles()
     QObject::connect(plot.get(), &QCustomPlot::afterReplot, [&replots] { ++replots; });
     QTest::qWait(200);
     QCOMPARE(replots, 0);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 }
 
 void TestRepaint::rangeChangeRepaintsItsLayers_data()
@@ -1646,7 +1680,7 @@ void TestRepaint::layoutSettersIgnoreEqualValues()
     grid->setRowSpacing(grid->rowSpacing());
     grid->setColumnSpacing(grid->columnSpacing());
 
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 }
 
 void TestRepaint::anEqualScatterStyleDoesNotRepaint()
@@ -1657,7 +1691,7 @@ void TestRepaint::anEqualScatterStyleDoesNotRepaint()
     waitUntilSettled(*plot);
 
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    QVERIFY2(!plot->isRepaintQueued(), "an equal scatter style repainted");
+    QVERIFY2(!plot->isReplotQueued(), "an equal scatter style repainted");
 }
 
 void TestRepaint::anEqualComponentScatterStyleDoesNotRepaint()
@@ -1668,7 +1702,7 @@ void TestRepaint::anEqualComponentScatterStyleDoesNotRepaint()
     waitUntilSettled(*plot);
 
     graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    QVERIFY2(!plot->isRepaintQueued(), "an equal component scatter style repainted");
+    QVERIFY2(!plot->isReplotQueued(), "an equal component scatter style repainted");
 }
 
 void TestRepaint::clearingTheColoursOfAnUncolouredGraphDoesNotRepaint()
@@ -1678,7 +1712,7 @@ void TestRepaint::clearingTheColoursOfAnUncolouredGraphDoesNotRepaint()
     waitUntilSettled(*plot);
 
     graph->setColorValues(std::vector<double> {});
-    QVERIFY2(!plot->isRepaintQueued(), "clearing the colours of an uncoloured graph repainted");
+    QVERIFY2(!plot->isReplotQueued(), "clearing the colours of an uncoloured graph repainted");
 }
 
 void TestRepaint::restackingBarsToTheSamePlaceDoesNotRepaint()
@@ -1690,7 +1724,7 @@ void TestRepaint::restackingBarsToTheSamePlaceDoesNotRepaint()
     waitUntilSettled(*plot);
 
     upper->moveAbove(lower);
-    QVERIFY2(!plot->isRepaintQueued(), "restacking to the same place repainted");
+    QVERIFY2(!plot->isReplotQueued(), "restacking to the same place repainted");
 }
 
 void TestRepaint::unstackingAnUnstackedBarDoesNotRepaint()
@@ -1700,7 +1734,7 @@ void TestRepaint::unstackingAnUnstackedBarDoesNotRepaint()
     waitUntilSettled(*plot);
 
     lone->moveAbove(nullptr);
-    QVERIFY2(!plot->isRepaintQueued(), "unstacking an unstacked bar repainted");
+    QVERIFY2(!plot->isReplotQueued(), "unstacking an unstacked bar repainted");
 }
 
 void TestRepaint::graphTracerSettles()
@@ -1717,7 +1751,7 @@ void TestRepaint::graphTracerSettles()
     QObject::connect(plot.get(), &QCustomPlot::afterReplot, [&replots]() { ++replots; });
     QTest::qWait(200);
     QCOMPARE(replots, 0);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 }
 
 namespace
@@ -1886,14 +1920,14 @@ void TestRepaint::colorMapDataSettersRepaint()
     map->data()->setRange(QCP::Extent { QCPRange(0, 10), QCPRange(0, 10) });
     map->setDataRange(QCPRange(0, 1));
     waitUntilDrawn(*plot, *map);
-    QVERIFY(!plot->isRepaintQueued());
+    QVERIFY(!plot->isReplotQueued());
 
     const auto found = std::find_if(colorMapDataCases().cbegin(), colorMapDataCases().cend(),
                                     [&](const ColorMapDataCase& colorMapCase)
                                     { return setter == QLatin1String(colorMapCase.name); });
     QVERIFY(found != colorMapDataCases().cend());
     found->change(*map->data().get());
-    QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + " scheduled no repaint"));
+    QVERIFY2(plot->isReplotQueued(), qPrintable(setter + " scheduled no repaint"));
 }
 
 void TestRepaint::colorMapDataPixelFollowsSetCell()
@@ -3102,7 +3136,7 @@ void TestRepaint::panDoesNotMarkTheLayerDirty()
     graph->setData(keys, values);
     plot->rescaleAxes();
     plot->replot();
-    QTRY_VERIFY_WITH_TIMEOUT(!plot->isRepaintQueued(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!plot->isReplotQueued(), 5000);
     auto* layer = plot->plottableRhiLayer(graph->layer());
     QVERIFY(layer);
     // The upload happens in the compositor's frame, not in replot(): wait for it.
