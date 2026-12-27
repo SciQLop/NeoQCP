@@ -248,7 +248,7 @@ void QCPLayoutElement::setMargins(const QMargins& margins)
 void QCPLayoutElement::setMinimumMargins(const QMargins& margins)
 {
     changeWith(mMinimumMargins, margins, &QCPLayoutElement::minimumMarginsChanged,
-               [this] { markLayoutAppearanceDirty(); });
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -264,7 +264,7 @@ void QCPLayoutElement::setMinimumMargins(const QMargins& margins)
 void QCPLayoutElement::setAutoMargins(QCP::MarginSides sides)
 {
     changeWith(mAutoMargins, sides, &QCPLayoutElement::autoMarginsChanged,
-               [this] { markLayoutAppearanceDirty(); });
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -1997,7 +1997,7 @@ void QCPLayoutGrid::setColumnStretchFactors(const QList<double>& factors)
             factor = 1;
         }
     changeWith(mColumnStretchFactors, sane, &QCPLayoutGrid::columnStretchFactorsChanged,
-               [this] { markLayoutAppearanceDirty(); });
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -2059,7 +2059,7 @@ void QCPLayoutGrid::setRowStretchFactors(const QList<double>& factors)
             factor = 1;
         }
     changeWith(mRowStretchFactors, sane, &QCPLayoutGrid::rowStretchFactorsChanged,
-               [this] { markLayoutAppearanceDirty(); });
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -2070,11 +2070,8 @@ void QCPLayoutGrid::setRowStretchFactors(const QList<double>& factors)
 void QCPLayoutGrid::setColumnSpacing(QCP::PixelLength pixels)
 {
     const int rounded = int(std::lround(pixels.px));
-    if (rounded == mColumnSpacing)
-        return;
-    markLayoutAppearanceDirty();
-    mColumnSpacing = rounded;
-    qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnSpacingChanged, columnSpacing());
+    changeWith(mColumnSpacing, rounded, &QCPLayoutGrid::columnSpacingChanged,
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -2085,11 +2082,8 @@ void QCPLayoutGrid::setColumnSpacing(QCP::PixelLength pixels)
 void QCPLayoutGrid::setRowSpacing(QCP::PixelLength pixels)
 {
     const int rounded = int(std::lround(pixels.px));
-    if (rounded == mRowSpacing)
-        return;
-    markLayoutAppearanceDirty();
-    mRowSpacing = rounded;
-    qcpEmit(this, mParentPlot, &QCPLayoutGrid::rowSpacingChanged, rowSpacing());
+    changeWith(mRowSpacing, rounded, &QCPLayoutGrid::rowSpacingChanged,
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
@@ -2113,7 +2107,7 @@ void QCPLayoutGrid::setWrap(int count)
 {
     count = qMax(0, count);
     changeWith(mWrap, count, &QCPLayoutGrid::wrapChanged,
-               [this] { markLayoutAppearanceDirty(); });
+               &QCPLayoutElement::markLayoutAppearanceDirty);
 }
 
 /*!
