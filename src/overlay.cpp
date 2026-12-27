@@ -70,31 +70,24 @@ void QCPOverlay::setCollapsible(bool enabled)
 
 void QCPOverlay::setCollapsed(bool collapsed)
 {
-    if (mCollapsed == collapsed)
-        return;
-    mCollapsed = collapsed;
-    redraw();
-    qcpEmit(this, mParentPlot, &QCPOverlay::collapsedChanged, mCollapsed);
+    changeWith(mCollapsed, collapsed, &QCPOverlay::collapsedChanged, [this] { redraw(); });
 }
 
 void QCPOverlay::setOpacity(qreal opacity)
 {
-    if (qBound(0.0, opacity, 1.0) == mOpacity)
-        return;
-    mOpacity = qBound(0.0, opacity, 1.0);
-    if (visible())
-        redraw();
-    qcpEmit(this, mParentPlot, &QCPOverlay::opacityChanged, mOpacity);
+    const qreal clamped = qBound(0.0, opacity, 1.0);
+    changeWith(mOpacity, clamped, &QCPOverlay::opacityChanged, [this] {
+        if (visible())
+            redraw();
+    });
 }
 
 void QCPOverlay::setFont(const QFont& font)
 {
-    if (font == mFont)
-        return;
-    mFont = font;
-    if (visible())
-        redraw();
-    qcpEmit(this, mParentPlot, &QCPOverlay::fontChanged, mFont);
+    changeWith(mFont, font, &QCPOverlay::fontChanged, [this] {
+        if (visible())
+            redraw();
+    });
 }
 
 // The notification layer is buffered: a replot alone repaints the old message.

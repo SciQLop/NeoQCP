@@ -247,12 +247,8 @@ void QCPLayoutElement::setMargins(const QMargins& margins)
 */
 void QCPLayoutElement::setMinimumMargins(const QMargins& margins)
 {
-    if (mMinimumMargins != margins)
-    {
-        markLayoutAppearanceDirty();
-        mMinimumMargins = margins;
-        qcpEmit(this, mParentPlot, &QCPLayoutElement::minimumMarginsChanged, minimumMargins());
-    }
+    changeWith(mMinimumMargins, margins, &QCPLayoutElement::minimumMarginsChanged,
+               [this] { markLayoutAppearanceDirty(); });
 }
 
 /*!
@@ -267,11 +263,8 @@ void QCPLayoutElement::setMinimumMargins(const QMargins& margins)
 */
 void QCPLayoutElement::setAutoMargins(QCP::MarginSides sides)
 {
-    if (sides == mAutoMargins)
-        return;
-    markLayoutAppearanceDirty();
-    mAutoMargins = sides;
-    qcpEmit(this, mParentPlot, &QCPLayoutElement::autoMarginsChanged, autoMargins());
+    changeWith(mAutoMargins, sides, &QCPLayoutElement::autoMarginsChanged,
+               [this] { markLayoutAppearanceDirty(); });
 }
 
 /*!
@@ -2003,11 +1996,8 @@ void QCPLayoutGrid::setColumnStretchFactors(const QList<double>& factors)
             qDebug() << Q_FUNC_INFO << "Invalid stretch factor, must be positive:" << factor;
             factor = 1;
         }
-    if (sane == mColumnStretchFactors)
-        return;
-    markLayoutAppearanceDirty();
-    mColumnStretchFactors = sane;
-    qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnStretchFactorsChanged, mColumnStretchFactors);
+    changeWith(mColumnStretchFactors, sane, &QCPLayoutGrid::columnStretchFactorsChanged,
+               [this] { markLayoutAppearanceDirty(); });
 }
 
 /*!
@@ -2068,11 +2058,8 @@ void QCPLayoutGrid::setRowStretchFactors(const QList<double>& factors)
             qDebug() << Q_FUNC_INFO << "Invalid stretch factor, must be positive:" << factor;
             factor = 1;
         }
-    if (sane == mRowStretchFactors)
-        return;
-    markLayoutAppearanceDirty();
-    mRowStretchFactors = sane;
-    qcpEmit(this, mParentPlot, &QCPLayoutGrid::rowStretchFactorsChanged, mRowStretchFactors);
+    changeWith(mRowStretchFactors, sane, &QCPLayoutGrid::rowStretchFactorsChanged,
+               [this] { markLayoutAppearanceDirty(); });
 }
 
 /*!
@@ -2125,11 +2112,8 @@ void QCPLayoutGrid::setRowSpacing(QCP::PixelLength pixels)
 void QCPLayoutGrid::setWrap(int count)
 {
     count = qMax(0, count);
-    if (count == mWrap)
-        return;
-    markLayoutAppearanceDirty();
-    mWrap = count;
-    qcpEmit(this, mParentPlot, &QCPLayoutGrid::wrapChanged, wrap());
+    changeWith(mWrap, count, &QCPLayoutGrid::wrapChanged,
+               [this] { markLayoutAppearanceDirty(); });
 }
 
 /*!
