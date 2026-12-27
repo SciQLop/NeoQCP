@@ -277,12 +277,7 @@ void QCPErrorBars::detachDataPlottable()
 */
 void QCPErrorBars::setErrorType(ErrorType type)
 {
-    const QCPEmissionScope scope;
-    if (mErrorType == type)
-        return;
-    update();
-    mErrorType = type;
-    qcpEmit(this, mParentPlot, &QCPErrorBars::errorTypeChanged, errorType());
+    change(mErrorType, type, &QCPErrorBars::errorTypeChanged);
 }
 
 /*!

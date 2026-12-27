@@ -85,12 +85,7 @@ void QCPVectorField::setUnitsPerPixel(std::optional<double> unitsPerPixel)
 
 void QCPVectorField::setPivot(Pivot pivot)
 {
-    const QCPEmissionScope scope;
-    if (mPivot == pivot)
-        return;
-    mPivot = pivot;
-    update();
-    qcpEmit(this, mParentPlot, &QCPVectorField::pivotChanged, mPivot);
+    change(mPivot, pivot, &QCPVectorField::pivotChanged);
 }
 
 void QCPVectorField::setColorByLength(bool enabled)

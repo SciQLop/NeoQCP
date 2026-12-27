@@ -342,12 +342,7 @@ bool QCPColorMap::hasRenderedRange() const
 
 void QCPColorMap::setImageVisible(bool visible)
 {
-    if (mImageVisible == visible)
-        return;
-    const QCPEmissionScope scope;
-    update();
-    mImageVisible = visible;
-    qcpEmit(this, mParentPlot, &QCPColorMap::imageVisibleChanged, mImageVisible);
+    change(mImageVisible, visible, &QCPColorMap::imageVisibleChanged);
 }
 
 //! A new setting shows now, not on the next pan. Without a source there is no job to run, and

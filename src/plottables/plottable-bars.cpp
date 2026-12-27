@@ -750,12 +750,7 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 */
 void QCPBars::setBaseValue(double baseValue)
 {
-    const QCPEmissionScope scope;
-    if (mBaseValue == baseValue)
-        return;
-    update();
-    mBaseValue = baseValue;
-    qcpEmit(this, mParentPlot, &QCPBars::baseValueChanged, this->baseValue());
+    change(mBaseValue, baseValue, &QCPBars::baseValueChanged);
 }
 
 /*!
