@@ -74,7 +74,7 @@ PATTERNS = (
     r"\bset(?:Sub)?TickLength\(", 
     r"\bsetIconSize\(\s*[^,()]+?\s*,",
     r"\bset(?:Minimum|Maximum)Size\(\s*[^,()]+?\s*,\s*[^,()]+?\s*\)",
-    r"\bset(?:TickLabelPadding|LabelPadding|Padding|Offset|TickLengthIn|TickLengthOut|SubTickLengthIn|SubTickLengthOut|SelectionTolerance|RowSpacing|ColumnSpacing|IconTextPadding|BarWidth|WhiskerWidth|SymbolGap|StackingGap|CornerRadius|BracketWidth|BracketHeight|TooltipCornerRadius|Length|Size)\(\s*-?\d[\d.]*\s*[,)]",
+    r"\bset(?:TickLabelPadding|LabelPadding|Padding|Offset|TickLengthIn|TickLengthOut|SubTickLengthIn|SubTickLengthOut|SelectionTolerance|RowSpacing|ColumnSpacing|IconTextPadding|BarWidth|WhiskerWidth|SymbolGap|StackingGap|CornerRadius|TooltipCornerRadius|Length|Size)\(\s*-?\d[\d.]*\s*[,)]",
     r"\bQCPLineEnding\([^;()]*,\s*-?[\d.]+\s*[,)]",
     r"\bQCPScatterStyle\(\s*[^;()]*,\s*-?\d+(?:\.\d+)?\s*\)",
     r"\bsetComponentErrorBars\(\s*[^;{,\)]+\s*,",

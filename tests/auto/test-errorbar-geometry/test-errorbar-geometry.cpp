@@ -67,6 +67,16 @@ public:
     [[nodiscard]] const QCPDrawList& iconList() const { return Internals::iconRecordedList(mCore); }
 };
 
+//! A decorator with a decoration of its own, so the recording has a decorator callback to keep.
+class DrawingDecorator : public QCPSelectionDecorator
+{
+public:
+    void drawDecoration(QCPPainter* painter, QCPDataSelection) override
+    {
+        painter->drawPoint(QPointF(0, 0));
+    }
+};
+
 struct Scene
 {
     QImage image;
@@ -511,7 +521,7 @@ void TestErrorBarGeometry::aDecoratorChangeReRecords()
     RecordingErrorBars* bars = nullptr;
     auto plot = makeBarsPlot(&bars);
     int before = bars->recordings();
-    bars->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
+    bars->setSelectionDecorator(std::make_unique<DrawingDecorator>());
     plot->replot();
     QVERIFY2(bars->recordings() > before, "a new selection decorator kept the old recording");
     before = bars->recordings();
@@ -533,7 +543,7 @@ void TestErrorBarGeometry::clearingTheDecoratorWhileSelectedIsSafe()
     auto plot = makeBarsPlot(&bars);
     bars->setSelectable(QCP::stDataRange);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
-    bars->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
+    bars->setSelectionDecorator(std::make_unique<DrawingDecorator>());
     plot->replot();
     const int before = bars->recordings();
     bars->setSelectionDecorator(nullptr);

@@ -30,7 +30,6 @@ ENUMS = [
     ("QCPHistogram", "Style", ["Bars", "Step"]),
     ("QCPStackedAreas", "Baseline", ["Zero", "Centered"]),
     ("QCPVectorField", "Pivot", ["Tail", "Middle", "Tip"]),
-    ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
     ("QCustomPlot", "LayerInsertMode", ["limBelow", "limAbove"]),
     (None, "QCPDrawnSide", ["Key", "Value"]),

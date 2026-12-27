@@ -136,7 +136,6 @@
 #include "polar/radialaxis.h"
 #include "scatterstyle.h"
 #include "selection.h"
-#include "selectiondecorator-bracket.h"
 #include "selectionrect.h"
 #include "data-locator.h"
 #include "vector2d.h"

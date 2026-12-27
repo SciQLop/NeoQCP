@@ -401,8 +401,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   until a different one or `None` is set.
 - A selection decorator is installed with `plottable.setSelectionDecorator(decorator_or_None)`: the plottable owns it
   from then on, and the Python wrapper of the decorator it replaces raises `RuntimeError` afterwards. A decorator that
-  is already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` and `QCPSelectionDecoratorBracket`
-  are bound without their drawing functions. Calling Qt's `QObject.setProperty(obj, ...)` unbound, or
+  is already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` is bound without its drawing
+  function. Calling Qt's `QObject.setProperty(obj, ...)` unbound, or
   `QMetaProperty.write()`, bypasses the bindings: for `selectionDecorator` that can delete the decorator twice, so use
   `setSelectionDecorator()` or `plottable.setProperty(...)`.
 - A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.

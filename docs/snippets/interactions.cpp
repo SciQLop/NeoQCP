@@ -90,14 +90,11 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
                      ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5_px) })
                      .setSelectable(QCP::stDataRange);
 
-    auto decorator = std::make_unique<QCPSelectionDecoratorBracket>();
+    auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(QColor(214, 39, 40), 2.5));
     decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 7_px),
                                QCPScatterStyle::spPen | QCPScatterStyle::spShape
                                    | QCPScatterStyle::spSize);
-    decorator->setBracketPen(QPen(Qt::black, 1.5));
-    decorator->setBracketHeight(30_px);
-    decorator->setTangentToData(true);
     graph->setSelectionDecorator(std::move(decorator)); // the graph owns it now
 
     graph->setSelection(QCPDataSelection(QCPDataRange(20, 36)));

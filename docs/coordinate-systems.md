@@ -180,8 +180,6 @@ space is inherited.
 - **No dense error band.** A `QCPGraph` on a system of your own records one bar per row. The
   cartesian path turns bars closer than three cap widths into a band; this branch does not, so a dense
   graph pays for every bar on every frame.
-- **No bracket decoration.** `QCPSelectionDecoratorBracket` measures its brackets along the cartesian
-  key axis: on a system of your own a selection shows its pen and brush, without brackets.
 - **No automatic colour scale for curves.** A curve on a system of your own does not follow the rect's
   colour scale; give it one with `setColorScale()`.
 - **The axes and the grid stay cartesian.** They belong to the rect, not the system: in the sheared

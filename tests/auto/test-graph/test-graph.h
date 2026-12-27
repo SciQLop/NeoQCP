@@ -398,7 +398,6 @@ private slots:
     void theDecoratorPenIsUsed();
     void aDecoratorStyledBackToDefaultCountsAsUsers();
     void freshDecoratorsStayUnstyled();
-    void theBracketDecoratorDraws();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();
     void aFewRowsInsideOnePixelAreDrawnSelected();
@@ -430,7 +429,6 @@ private slots:
     void aRectSelectionHonoursStSingleData();
     void makingAGraphUnselectableClearsEveryComponent();
     void theDataAccessorsAnswerZeroOutsideTheData();
-    void aBracketOnASelectionBeyondTheDataDoesNotReadPastIt();
     void manySelectedRangesMarkEachRow();
     void theTwoXPropertiesAnswer();
     void aGraphIsSelectableBeyondTheRectWhenAsked();

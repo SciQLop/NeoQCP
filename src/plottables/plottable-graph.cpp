@@ -15,7 +15,6 @@
 #include "../datasource/marker-rows.h"
 #include "../painting/scatter-rhi-layer.h"
 #include "../painting/viewport-offset.h"
-#include "../selectiondecorator-bracket.h"
 #include "../vector2d.h"
 #include "nearest-row.h"
 #include "plottable-draw-utils.h"
@@ -3209,13 +3208,6 @@ void QCPGraph::recordSelectionDecoration(QCPDrawContext& context) const
     // recording a painter callback for it would make every selection change a view change.
     if (!mSelectionDecorator || selection().isEmpty()
         || typeid(*mSelectionDecorator) == typeid(QCPSelectionDecorator))
-        return;
-    // The built-in bracket's shapes are recorded after the lines, so the replay draws them over
-    // what the GPU draws. A custom style, or a subclass that may redraw its brackets, stays on the
-    // painter callback.
-    const auto* bracket = dynamic_cast<const QCPSelectionDecoratorBracket*>(mSelectionDecorator);
-    const bool builtInBracket = bracket && typeid(*bracket) == typeid(QCPSelectionDecoratorBracket);
-    if (builtInBracket && bracket->recordDecoration(context, selection()))
         return;
     context.painter(
         [this](QCPPainter& painter, const QCPTransform&)

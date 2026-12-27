@@ -754,10 +754,6 @@ def test_a_decorator_remembers_it_was_styled_and_copies_the_flag(qapp):
     fresh = NeoQCP.QCPSelectionDecorator()
     copy.copyFrom(fresh)
     assert copy.isStyled() is False
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    assert bracket.isStyled() is False
-    bracket.setBracketWidth(8)
-    assert bracket.isStyled() is True
 
 
 def test_fresh_decorators_stay_unstyled(qapp):
@@ -830,39 +826,37 @@ def a_line(plot):
     return plot.axisRect().line([1.0, 2.0], [3.0, 4.0])
 
 
-def test_an_installed_bracket_is_read_back_as_the_same_object(qapp):
+def test_an_installed_decorator_is_read_back_as_the_same_object(qapp):
     plot = NeoQCP.QCustomPlot()
     line = a_line(plot)
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    bracket.setBracketStyle(NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus)
-    bracket.setBracketWidth(11)
-    line.setSelectionDecorator(bracket)
-    assert line.selectionDecorator() is bracket
-    assert bracket.bracketWidth().px == 11.0
-    assert bracket.bracketStyle() == NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus
+    decorator = NeoQCP.QCPSelectionDecorator()
+    decorator.setPen(QPen(QColor("red"), 11))
+    line.setSelectionDecorator(decorator)
+    assert line.selectionDecorator() is decorator
+    assert decorator.pen().width() == 11
 
 
 def test_a_replaced_decorator_raises_instead_of_crashing(qapp):
     plot = NeoQCP.QCustomPlot()
     line = a_line(plot)
     old = line.selectionDecorator()
-    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
     with pytest.raises(RuntimeError):
         old.pen()
-    first = NeoQCP.QCPSelectionDecoratorBracket()
+    first = NeoQCP.QCPSelectionDecorator()
     line.setSelectionDecorator(first)
     line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
     with pytest.raises(RuntimeError):
-        first.bracketWidth()
+        first.pen()
 
 
 def test_an_installed_decorator_raises_once_its_plot_is_deleted(qapp):
     plot = NeoQCP.QCustomPlot()
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    a_line(plot).setSelectionDecorator(bracket)
+    decorator = NeoQCP.QCPSelectionDecorator()
+    a_line(plot).setSelectionDecorator(decorator)
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
-        bracket.bracketWidth()
+        decorator.pen()
 
 
 def test_an_installed_decorator_raises_once_its_plottable_is_removed(qapp):
@@ -870,13 +864,13 @@ def test_an_installed_decorator_raises_once_its_plottable_is_removed(qapp):
 
     plot = NeoQCP.QCustomPlot()
     line = a_line(plot)
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    line.setSelectionDecorator(bracket)
+    decorator = NeoQCP.QCPSelectionDecorator()
+    line.setSelectionDecorator(decorator)
     plot.removePlottable(line)
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     gc.collect()
     with pytest.raises(RuntimeError):
-        bracket.bracketWidth()
+        decorator.pen()
 
 
 def test_the_default_decorator_raises_once_its_plottable_is_removed(qapp):
@@ -912,23 +906,23 @@ def test_a_decorator_must_be_a_decorator(qapp):
 def test_a_decorator_installed_on_one_plottable_is_refused_on_another(qapp):
     plot = NeoQCP.QCustomPlot()
     first, second = a_line(plot), a_line(plot)
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    first.setSelectionDecorator(bracket)
+    decorator = NeoQCP.QCPSelectionDecorator()
+    first.setSelectionDecorator(decorator)
     with pytest.raises(ValueError, match="already installed"):
-        second.setSelectionDecorator(bracket)
+        second.setSelectionDecorator(decorator)
     with pytest.raises(ValueError, match="already installed"):
         second.setSelectionDecorator(first.selectionDecorator())
-    assert first.selectionDecorator() is bracket
-    bracket.bracketWidth()
+    assert first.selectionDecorator() is decorator
+    decorator.pen()
 
 
 def test_installing_the_installed_decorator_again_changes_nothing(qapp):
     line = a_line(NeoQCP.QCustomPlot())
-    bracket = NeoQCP.QCPSelectionDecoratorBracket()
-    line.setSelectionDecorator(bracket)
-    line.setSelectionDecorator(bracket)
-    assert line.selectionDecorator() is bracket
-    bracket.bracketWidth()
+    decorator = NeoQCP.QCPSelectionDecorator()
+    line.setSelectionDecorator(decorator)
+    line.setSelectionDecorator(decorator)
+    assert line.selectionDecorator() is decorator
+    decorator.pen()
 
 
 def test_a_python_ticker_survives_the_deletion_of_its_plot(qapp):
@@ -1146,7 +1140,7 @@ def plot_dies_after(build):
 
 def test_an_installed_decorator_does_not_keep_the_plot_alive(qapp):
     def build(plot):
-        a_line(plot).setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        a_line(plot).setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
 
     assert plot_dies_after(build)
 
@@ -1154,7 +1148,7 @@ def test_an_installed_decorator_does_not_keep_the_plot_alive(qapp):
 def test_a_read_back_installed_decorator_does_not_keep_the_plot_alive(qapp):
     def build(plot):
         line = a_line(plot)
-        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
         line.selectionDecorator().pen()
 
     assert plot_dies_after(build)
@@ -1163,8 +1157,8 @@ def test_a_read_back_installed_decorator_does_not_keep_the_plot_alive(qapp):
 def test_a_replaced_decorator_does_not_keep_the_plot_alive(qapp):
     def build(plot):
         line = a_line(plot)
-        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
-        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
 
     assert plot_dies_after(build)
 
@@ -1172,7 +1166,7 @@ def test_a_replaced_decorator_does_not_keep_the_plot_alive(qapp):
 def test_a_decorator_set_to_none_does_not_keep_the_plot_alive(qapp):
     def build(plot):
         line = a_line(plot)
-        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
         line.setSelectionDecorator(None)
 
     assert plot_dies_after(build)
@@ -1198,13 +1192,13 @@ def test_a_python_made_bars_group_read_back_does_not_keep_the_plot_alive(qapp):
 def test_a_replaced_decorator_is_refused_as_dead_not_as_installed(qapp):
     plot = NeoQCP.QCustomPlot()
     line, other = a_line(plot), a_line(plot)
-    first = NeoQCP.QCPSelectionDecoratorBracket()
+    first = NeoQCP.QCPSelectionDecorator()
     line.setSelectionDecorator(first)
-    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
     with pytest.raises(RuntimeError):
         other.setSelectionDecorator(first)
     default = line.selectionDecorator()
-    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
     with pytest.raises(RuntimeError):
         other.setSelectionDecorator(default)
 

@@ -40,7 +40,6 @@ private slots:
     void aChangedSlotMayDeleteTheAxis();
     void aMovedPlottableFollowsItsNewArea();
     void aTakenPlottableFollowsItsNewPlot();
-    void aBracketDecorationNeedsAKeyAxis();
     void rescaleAxesVisitsEveryArea();
     void aRadialFitDoesNotGoBelowZero();
     void axisPlottablesKeepTheirOrder();

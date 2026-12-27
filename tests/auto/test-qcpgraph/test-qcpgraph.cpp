@@ -125,12 +125,6 @@ void TestQCPGraph::dataManipulation()
 
 namespace
 {
-int gDebugMessages = 0;
-void countDebug(QtMsgType type, const QMessageLogContext&, const QString&)
-{
-  if (type == QtDebugMsg)
-    ++gDebugMessages;
-}
 int gWarnings = 0;
 QtMessageHandler gPreviousHandler = nullptr;
 void countWarning(QtMsgType type, const QMessageLogContext& context, const QString& message)
@@ -164,31 +158,6 @@ void TestQCPGraph::aShapeAtANonFinitePositionSaysNothing()
   gPreviousHandler = nullptr;
 
   QCOMPARE(gWarnings, 0);
-}
-
-// A bracket that follows the data's tangent printed the number of points it averaged, once per
-// bracket per draw: a stray debug line kept from 2.x.
-void TestQCPGraph::aTangentBracketPrintsNothing()
-{
-  mGraph->setData({ 0, 1, 2, 3, 4 }, { 0, 1, 0, 1, 0 });
-  auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
-  bracket->setTangentToData(true);
-  QCPSelectionDecoratorBracket* drawn = bracket.get();
-  mGraph->setSelectionDecorator(std::move(bracket));
-  mGraph->setSelectable(QCP::stDataRange);
-  mGraph->setSelection(QCPDataSelection(QCPDataRange(1, 4)));
-  mPlot->xAxis->setRange(0, 4);
-  mPlot->yAxis->setRange(-1, 2);
-  gDebugMessages = 0;
-  const QtMessageHandler previous = qInstallMessageHandler(countDebug);
-  QPicture picture;
-  {
-    QCPPainter painter(&picture);
-    drawn->drawDecoration(&painter, mGraph->selection());
-  }
-  qInstallMessageHandler(previous);
-  QVERIFY(!picture.boundingRect().isEmpty());
-  QCOMPARE(gDebugMessages, 0);
 }
 
 void TestQCPGraph::anImpulseGraphFitsItsBaseline()

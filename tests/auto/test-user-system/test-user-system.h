@@ -94,5 +94,4 @@ private slots:
     void aMultiGraphColourWithoutAScaleIsRefused();
     void aMapMovedOffAnAxisRectLeavesItsScale();
     void aDecoratedMultiGraphJoinsASkewRect();
-    void aSelectedSkewGraphDrawsItsBrackets();
 };

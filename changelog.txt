@@ -199,7 +199,7 @@ Category axes. QCPAxis::setCategories() installs a QCPAxisTickerCategory with na
 and sets the range to (-0.5, n - 0.5); bar(), line(), scatter() and boxplot() take a list of names as
 keys, and unknown names are added to the axis at the end. Huge ranges clamp before casting, and
 crowded category names keep a regular step by category index; other axes keep the older rule.
-Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing, legend, colour-scale and plot spacing, and shape sizes (scatter, tracer, line endings, brackets, error-bar and bar gaps, corner radii, selection brackets) take QCP::PixelLength; the two-number tick-length and layout-size overloads are gone and getters return QCP::PixelLength. Breaking: see "Pixel lengths" in docs/migrating.md.
+Pixel lengths are typed. Axis tick lengths, paddings and offsets, layout spacing, legend, colour-scale and plot spacing, and shape sizes (scatter, tracer, line endings, brackets, error-bar and bar gaps, corner radii) take QCP::PixelLength; the two-number tick-length and layout-size overloads are gone and getters return QCP::PixelLength. Breaking: see "Pixel lengths" in docs/migrating.md.
 
 Angles and widths are typed. Tick-label rotations, text rotations, polar angles and connector angles take QCP::Degrees (`45_deg`); QCPTextStyle::rotation replaces rotationDegrees. Bar and financial widths and bar-group spacing take QCP::Length (axis units, QCP::PixelLength or QCP::RatioLength); WidthType and SpacingType are gone. Breaking: see "Angles and widths" in docs/migrating.md.
 
@@ -1149,7 +1149,7 @@ Milestone 5f (the triage). Every backlog item is fixed, scheduled, or written do
   - setBrush on a graph keeps each fill's target (constant or column) and changes only the brush.
   - Removing graph data at a NaN key reports a misuse and changes nothing.
   - Alignment groups follow a move of a plot's container widget.
-  - Fix: the step histogram drew boxes instead of an outline; the bracket decorator on a user system; error-bar
+  - Fix: the step histogram drew boxes instead of an outline; error-bar
         whisker clicks; polar tick-label click boxes; a NaN row in a filled curve; a linked axis switched to
         log; a curve given data of another size kept its colour values; a colour map moved to another rect
         kept the old scale; a legend re-wrap sent a burst of stretch signals; a legend row's legend pointer.
@@ -1223,7 +1223,7 @@ goes. Source-breaking for code that subclassed plottables, used margin groups or
         pixel). Plottables and grids keep the cosmetic pen in the painter fallback: on screen the GPU
         draws them, and stroking a dense polyline one logical pixel wide is several times slower.
         The same holds for a linked axis' grid, a colour scale's grid and plottable painter()
-        callbacks (the bracket decorator, financial decorations). Ratio 1 is unchanged.
+        callbacks (financial decorations). Ratio 1 is unchanged.
   - A scaled export (toPixmap/savePng with a scale, epNoCosmetic PDFs) now also turns an explicitly
         cosmetic pen wider than 0 into a non-cosmetic one, so it scales with the picture (before,
         only width-0 pens were changed).
@@ -1233,7 +1233,7 @@ goes. Source-breaking for code that subclassed plottables, used margin groups or
   - Fix: an aligned side switched to a manual margin kept its group unsettled, and the plot
         replotted forever after a resize; a layout that really oscillates now stops after one
         follow-up replot, with one misuse; deleting an alignment group relays its members out;
-        a tangent bracket printed its point count on every draw; examples/text-document-integration
+        examples/text-document-integration
         builds again.
 
 Behaviour changes for 2.x users:
@@ -1431,6 +1431,9 @@ and pass them to setData(); see "Removed APIs" in docs/migrating.md.
 
 QCPAxisTickerTime is removed. For durations below a day, use QCPAxisTickerDateTime in UTC with a
 "hh:mm:ss" format; see "Removed APIs" in docs/migrating.md.
+
+QCPSelectionDecoratorBracket is removed. Subclass QCPSelectionDecorator and override
+drawDecoration() for a decoration of your own; see "Removed APIs" in docs/migrating.md.
 
 #### NeoQCP, unreleased ####
 

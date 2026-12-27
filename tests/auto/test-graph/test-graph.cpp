@@ -8238,18 +8238,6 @@ bool greenNear(const QImage& img, QPoint p)
                         [](QColor c) { return c.green() - std::max(c.red(), c.blue()) > 80; });
 }
 
-bool magentaNear(const QImage& img, QPoint p, int radius)
-{
-    for (int dx = -radius; dx <= radius; ++dx)
-        for (int dy = -radius; dy <= radius; ++dy)
-        {
-            const QColor c = img.pixelColor(p + QPoint(dx, dy));
-            if (c.red() > 150 && c.blue() > 150 && c.green() < 100)
-                return true;
-        }
-    return false;
-}
-
 //! The red and blue lines, selectable by rows, with a green selected pen on both.
 QCPGraph* selectableLines(QCustomPlot* plot)
 {
@@ -8313,10 +8301,6 @@ void TestGraph::aDecoratorStyledBackToDefaultCountsAsUsers()
     QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 1)), "the component selected pen was not used");
     QVERIFY2(greenNear(img, pixelOf(mPlot, 0.5, 2)), "the component selected pen was not used");
 
-    QCPSelectionDecoratorBracket bracket;
-    QVERIFY(!bracket.isStyled());
-    bracket.setBracketWidth(QCP::PixelLength { 10 });
-    QVERIFY(bracket.isStyled());
 }
 
 void TestGraph::freshDecoratorsStayUnstyled()
@@ -8340,27 +8324,6 @@ void TestGraph::freshDecoratorsStayUnstyled()
     QCPSelectionDecorator fresh;
     graph->selectionDecorator()->copyFrom(&fresh);
     unstyled();
-}
-
-// The bracket decorator draws its brackets at the ends of the selected rows.
-void TestGraph::theBracketDecoratorDraws()
-{
-    auto* mg = redAndBlueHorizontalLines(mPlot);
-    mg->setSelectable(QCP::stDataRange);
-    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
-    bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
-    bracket->setBracketPen(QPen(QColor(220, 0, 220), 3));
-    bracket->setBracketWidth(QCP::PixelLength { 10 });
-    bracket->setBracketHeight(QCP::PixelLength { 40 });
-    mg->setSelectionDecorator(std::move(bracket));
-    mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
-
-    const QImage img = renderOf(mPlot);
-    // The square bracket's stroke runs 20 px above and under the row's point.
-    const QPoint open = pixelOf(mPlot, 1, 1) + QPoint(0, 14);
-    const QPoint close = pixelOf(mPlot, 2, 1) + QPoint(0, 14);
-    QVERIFY2(magentaNear(img, open, 2), "no opening bracket");
-    QVERIFY2(magentaNear(img, close, 2), "no closing bracket");
 }
 
 namespace
@@ -8927,21 +8890,6 @@ void TestGraph::theDataAccessorsAnswerZeroOutsideTheData()
     QCOMPARE(mg->dataMainValue(5), 0.0);
     QCOMPARE(mg->dataValueRange(5), QCPRange(0, 0));
     QCOMPARE(mg->dataPixelPosition(5), QPointF());
-}
-
-// I4: a rolling window keeps a selection of rows that are gone; the bracket must not read them.
-void TestGraph::aBracketOnASelectionBeyondTheDataDoesNotReadPastIt()
-{
-    auto* mg = rampGraph(mPlot, 100);
-    mg->setSelectable(QCP::stDataRange);
-    mg->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
-    mg->rescaleAxes();
-    mg->setSelection(QCPDataSelection(QCPDataRange(90, 100)));
-    renderOf(mPlot);
-
-    mg->removeDataBefore(50);
-    QCOMPARE(mg->dataCount(), 50);
-    renderOf(mPlot); // ASan: no read past the 50 rows
 }
 
 // I5: the per-vertex lookup is a search, not a scan; it must still answer every row right, on the

@@ -36,7 +36,6 @@ set(NEOQCP_SOURCES
     src/painting/contour-overlay.cpp
     src/scatterstyle.cpp
     src/selection.cpp
-    src/selectiondecorator-bracket.cpp
     src/selectionrect.cpp
     src/vector2d.cpp
     src/axis/axis-base.cpp
@@ -248,7 +247,6 @@ set(NEOQCP_MOC_HEADERS
     src/qcp.h
     src/scatterstyle.h
     src/selection.h
-    src/selectiondecorator-bracket.h
     src/selectionrect.h
     src/vector2d.h
     src/polar/angularaxis.h

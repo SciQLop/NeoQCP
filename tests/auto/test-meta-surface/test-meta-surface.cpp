@@ -2460,9 +2460,6 @@ const QVector<FormRow>& formRows()
              QVector<std::pair<const QMetaObject*, QVector<const char*>>> {
                  { &QCPSelectionDecorator::staticMetaObject,
                    { "pen", "brush", "usedScatterProperties" } },
-                 { &QCPSelectionDecoratorBracket::staticMetaObject,
-                   { "bracketPen", "bracketBrush", "bracketWidth", "bracketHeight", "bracketStyle",
-                     "tangentToData", "tangentAverage" } },
                  { &QCPPainter::staticMetaObject, { "antialiasing", "modes" } },
                  { &QCPAsyncPipelineBase::staticMetaObject, { "scheduler" } },
                  { &QCPPipelineScheduler::staticMetaObject, { "maxThreads" } } })
@@ -3059,7 +3056,7 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPPainter::PainterMode),
         TYPE_ROW(QCPFinancial::ChartStyle),
         TYPE_ROW(QCPPolarGrid::GridType), TYPE_ROW(QCPScatterStyle::ScatterProperty),
-        TYPE_ROW(QCPScatterStyle::ScatterShape), TYPE_ROW(QCPSelectionDecoratorBracket::BracketStyle),
+        TYPE_ROW(QCPScatterStyle::ScatterShape),
         { "QCPCurve::LineStyle", QMetaType::fromType<QCPCurve::LineStyle>(), "QCPLine::LineStyle" },
          TYPE_ROW(QCPDataSelection),
         TYPE_ROW(QSharedPointer<QCPAxisTicker>), TYPE_ROW(QCPSelectionDecorator*),

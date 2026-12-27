@@ -66,8 +66,7 @@
 
   Selection decorators can also themselves perform drawing operations by reimplementing \ref
   drawDecoration, which is called by the plottable's draw method. The base class \ref
-  QCPSelectionDecorator does not make use of this however. For example, \ref
-  QCPSelectionDecoratorBracket draws brackets around selected data segments.
+  QCPSelectionDecorator does not make use of this however.
 */
 
 /*!

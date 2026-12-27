@@ -116,7 +116,7 @@ def _skip_unless_glibc_must_reuse():
 # object, then releases the wrapper again if any wrapper is still registered at the address. PYTHONMALLOC=debug makes
 # that second release read freed memory and crash every time.
 HANDOVERS = {
-    "decorator": ("NeoQCP.QCPSelectionDecoratorBracket()", "line.setSelectionDecorator(obj)"),
+    "decorator": ("NeoQCP.QCPSelectionDecorator()", "line.setSelectionDecorator(obj)"),
     "layout element": ('NeoQCP.QCPTextElement(None, "t")', "plot.plotLayout().addElement(1, 0, obj)"),
 }
 
@@ -154,7 +154,7 @@ def test_a_python_made_object_on_a_leftover_reads_its_own_meta_object(make, clas
 NOT_QOBJECTS = {"QCP", "QCPAxisTicker", "QCPAxisTickerCategory", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog",
                 "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPColorMapData",
                 "QCPCustomMapping", "QCPDrawContext", "QCPItemAnchor", "QCPItemPosition", "QCPLabelRenderer",
-                "QCPMouseEvent", "QCPPlottableInterface1D", "QCPSelectionDecorator", "QCPSelectionDecoratorBracket",
+                "QCPMouseEvent", "QCPPlottableInterface1D", "QCPSelectionDecorator",
                 "QCPTeardown"}
 
 # Classes the generic attempts (no argument, then None) cannot construct, with the arguments they need. `Made` is the

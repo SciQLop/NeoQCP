@@ -484,6 +484,7 @@ Plot-wide settings:
 | `QCustomPlot::saveBmp()` | `saveRastered(fileName, "BMP", options)` |
 | `QCPFinancial::timeSeriesToOhlc()` | bin the series into open/high/low/close rows yourself and give them to `setData()`, or pass the columns to `setData(keys, open, high, low, close)` |
 | `QCPAxisTickerTime` | for durations below a day, `QCPAxisTickerDateTime` with `setDateTimeSpec(Qt::UTC)` (or `setTimeZone(QTimeZone(QTimeZone::UTC))`) and a `"hh:mm:ss"` format; otherwise a `QCPAxisTicker` subclass |
+| `QCPSelectionDecoratorBracket` | subclass `QCPSelectionDecorator` and override `drawDecoration(QCPPainter*, QCPDataSelection)` for a decoration of your own |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 
@@ -894,7 +895,6 @@ and returns a `QCP::PixelLength`.
 | `QCPErrorBars::setWhiskerWidth(n)` / `setSymbolGap(n)` | `QCP::PixelLength` |
 | `QCPBars::setStackingGap(n)` | `QCP::PixelLength` |
 | `QCPItemRichText::setCornerRadius(n)`, `QCPTheme::setTooltipCornerRadius(n)` | `QCP::PixelLength` |
-| `QCPSelectionDecoratorBracket::setBracketWidth(n)` / `setBracketHeight(n)` | `QCP::PixelLength` |
 | `graph->setComponentErrorBars(value, lower, upper, cap, pen)` | `graph->setComponentErrorBars({ .value = value, .lower = lower, .upper = upper, .pen = pen, .capWidth = QCP::PixelLength { cap } })` |
 
 ## Angles and widths

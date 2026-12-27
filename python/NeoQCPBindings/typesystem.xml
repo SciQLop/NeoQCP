@@ -468,13 +468,6 @@
     <rejection class="QCPPlottable" function-name="valueAxisRaw"/>
     <rejection class="QCPAxis" field-name="mLabelRenderer"/>
     <rejection class="QCPPlottable" field-name="mSelectionDecorator"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketPen"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketBrush"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketWidth"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketHeight"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketStyle"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mTangentToData"/>
-    <rejection class="QCPSelectionDecoratorBracket" field-name="mTangentAverage"/>
     <rejection class="QCPSelectionDecorator" field-name="mBrush"/>
     <rejection class="QCPSelectionDecorator" field-name="mPen"/>
     <rejection class="QCPSelectionDecorator" field-name="mPlottable"/>
@@ -2100,12 +2093,6 @@
          owns it from then on) and reads back the one a plottable has. Drawing is not bound. -->
     <object-type name="QCPSelectionDecorator" copyable="no">
         <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
-    </object-type>
-    <object-type name="QCPSelectionDecoratorBracket" copyable="no">
-        <enum-type name="BracketStyle" python-type="IntEnum"/>
-        <modify-function signature="drawBracket(QCPPainter*,int)const" remove="all"/>
-        <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
-        <modify-function signature="recordDecoration(QCPDrawContext&amp;,QCPDataSelection)const" remove="all"/>
     </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
         <modify-function signature="QCPAxisBase(QCPArea*,Qt::Orientation)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>

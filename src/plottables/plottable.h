@@ -635,7 +635,6 @@ private:
     friend class QCPAxis;
     friend class QCPAxisBase; // its raw plottable list is the plot's, in the plot's order
     friend class QCPErrorBars; // its per-point paths read the interface raw
-    friend class QCPSelectionDecoratorBracket; // its per-bracket recording reads it raw too
     friend class QCPPlottableLegendItem;
     friend class QCPPlottableGroup;
     friend class QCPPlottableGroupLegendItem;

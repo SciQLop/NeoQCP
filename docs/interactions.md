@@ -107,7 +107,7 @@ A plottable is not simply selected or not. It holds a `QCPDataSelection`: a list
 - `QCP::stMultipleDataRanges`: any combination of points and ranges.
 
 A click selects the nearest point. A {ref}`selection rect <selection-rect>` selects every point inside it.
-This example selects a range from code, and draws it with brackets:
+This example selects a range from code, and gives the selection a look of its own with a decorator:
 
 ```{literalinclude} snippets/interactions.cpp
 :start-after: // [interactions_selection_types]
@@ -116,7 +116,7 @@ This example selects a range from code, and draws it with brackets:
 :dedent:
 ```
 
-![A data range drawn in red between two brackets](images/interactions-selection-types.png)
+![A data range selected in red](images/interactions-selection-types.png)
 
 `setSelection()` trims what you give it to the selectable type. It emits the plottable's `selectionChanged` signal, but not `QCustomPlot::selectionChangedByUser`.
 
@@ -148,7 +148,7 @@ The default one draws a blue pen, 2.5 pixels wide.
 
 - `selectionDecorator()->setPen()` and `setBrush()` change the selected line and fill.
 - `setScatterStyle(style, properties)` changes the selected scatter symbols. `properties` says which parts of `style` to use, for example only the pen (`QCPScatterStyle::spPen`). The rest comes from the unselected style.
-- `QCPSelectionDecoratorBracket` also draws a bracket at each end of each selected range. Pick the shape with `setBracketStyle()`: square brackets, half ellipses, ellipses or plus signs.
+- A `QCPSelectionDecorator` subclass can draw a decoration of its own around the selection by overriding `drawDecoration()`.
 - `setSelectionDecorator()` takes a `std::unique_ptr` and replaces the decorator, which the plottable then owns. An empty pointer removes it, and selected data then looks like the rest.
 
 A `QCPGraph` keeps one selection per component. It draws the selected segments with each component's selected pen. Once you style the decorator, or set one of your own, the line takes the decorator's pen and the markers its marker style. Error bars of a selected component use its selected pen. See {doc}`graphs`.

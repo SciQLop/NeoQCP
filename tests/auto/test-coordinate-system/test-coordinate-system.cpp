@@ -1103,28 +1103,6 @@ void TestCoordinateSystem::axisPlottablesKeepTheirOrder()
     QCOMPARE(qcp::pointers(rect1->axis(QCPAxis::atLeft)->graphs()), (QList<QCPGraph*> { g1, g2 }));
 }
 
-void TestCoordinateSystem::aBracketDecorationNeedsAKeyAxis()
-{
-    QCustomPlot plot;
-    QCPPolarArea* area = polarArea(plot);
-    auto* arc = area->add<ArcPlottable>().get();
-    arc->setData(QVector<QCPGraphData> { { 0, 0.5 }, { 90, 0.5 } });
-    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
-    QCPSelectionDecoratorBracket* drawn = bracket.get();
-    arc->setSelectionDecorator(std::move(bracket));
-    arc->setSelectable(QCP::stSingleData);
-    arc->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
-    settle(plot);
-
-    // A bracket is a cartesian caption: without a key axis there is no direction to face, and
-    // drawing one would pin it to the origin of the image.
-    QPicture picture;
-    QCPPainter painter(&picture);
-    drawn->drawDecoration(&painter, arc->selection());
-    painter.end();
-    QVERIFY(picture.boundingRect().isEmpty());
-}
-
 // A radius has no negative side: a fit of data that reaches the centre keeps 0 on the axis instead
 // of leaving the margin below it.
 void TestCoordinateSystem::aRadialFitDoesNotGoBelowZero()
