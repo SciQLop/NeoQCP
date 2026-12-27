@@ -2487,27 +2487,13 @@ QCPItemAnchorOps QCPItem::createAnchor(const QString& name, std::function<QCP::P
 void QCPItem::selectEvent([[maybe_unused]] QMouseEvent* event, bool additive,
                           [[maybe_unused]] const QVariant& details, bool* selectionStateChanged)
 {
-    if (mSelectable)
-    {
-        bool selBefore = mSelected;
-        const QPointer<QCPItem> alive(this);
-        setSelected(additive ? !mSelected : true);
-        if (selectionStateChanged)
-            *selectionStateChanged = !alive || mSelected != selBefore;
-    }
+    selectWhole(this, mSelectable, additive, selectionStateChanged);
 }
 
 /* inherits documentation from base class */
 void QCPItem::deselectEvent(bool* selectionStateChanged)
 {
-    if (mSelectable)
-    {
-        bool selBefore = mSelected;
-        const QPointer<QCPItem> alive(this);
-        setSelected(false);
-        if (selectionStateChanged)
-            *selectionStateChanged = !alive || mSelected != selBefore;
-    }
+    deselectWhole(this, mSelectable, selectionStateChanged);
 }
 
 /* inherits documentation from base class */

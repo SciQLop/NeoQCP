@@ -425,6 +425,32 @@ protected:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
                              bool* selectionStateChanged);
     virtual void deselectEvent(bool* selectionStateChanged);
+    //! The whole-object selectEvent(): selects, or toggles with \a additive, when \a selectable.
+    //! Reports whether the state moved, even when a slot of setSelected() deleted \a object.
+    template <typename Selectable>
+    static void selectWhole(Selectable* object, bool selectable, bool additive,
+                            bool* selectionStateChanged)
+    {
+        if (!selectable)
+            return;
+        const bool before = object->selected();
+        const QPointer<Selectable> alive(object);
+        object->setSelected(additive ? !before : true);
+        if (selectionStateChanged)
+            *selectionStateChanged = !alive || object->selected() != before;
+    }
+    //! The whole-object deselectEvent(), with the same report.
+    template <typename Selectable>
+    static void deselectWhole(Selectable* object, bool selectable, bool* selectionStateChanged)
+    {
+        if (!selectable)
+            return;
+        const bool before = object->selected();
+        const QPointer<Selectable> alive(object);
+        object->setSelected(false);
+        if (selectionStateChanged)
+            *selectionStateChanged = !alive || object->selected() != before;
+    }
     // low-level mouse events:
     virtual void mousePressEvent(QMouseEvent* event, const QVariant& details);
     virtual void mouseMoveEvent(QMouseEvent* event, const QPointF& startPos);

@@ -215,10 +215,7 @@ void QCPHistogram2D::setColumnNormalized(bool normalized)
 
 void QCPHistogram2D::colorMappingChanged()
 {
-    mRenderer.setDataScale(dataScale());
-    mRenderer.setDataRange(dataRange());
-    mRenderer.setGradient(gradient());
-    update();
+    applyColorMapping(mRenderer);
 }
 
 const QCPColorMapData* QCPHistogram2D::binned() const

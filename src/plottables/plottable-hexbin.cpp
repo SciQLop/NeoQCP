@@ -579,10 +579,7 @@ void QCPHexbin::queueSettleShape()
 
 void QCPHexbin::colorMappingChanged()
 {
-    mRenderer.setDataScale(dataScale());
-    mRenderer.setDataRange(dataRange());
-    mRenderer.setGradient(gradient());
-    update();
+    applyColorMapping(mRenderer);
 }
 
 void QCPHexbin::invalidateBoundsCache() const

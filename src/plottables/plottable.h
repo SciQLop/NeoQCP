@@ -423,6 +423,21 @@ protected:
     //! The keys within the selection tolerance of \a pos: a click further than that from a row misses it.
     //! Asks for a key axis.
     [[nodiscard]] QCPRange keysAround(const QPointF& pos) const;
+    //! The key range of \a rows, widened by half \a width on each side (bars, candles, boxes).
+    template <typename Rows>
+    [[nodiscard]] static QCPRange keyRangeWithWidth(const Rows& rows, double width,
+                                                    bool& foundRange, QCP::SignDomain inSignDomain)
+    {
+        QCPRange range = rows.keyRange(foundRange, inSignDomain);
+        if (foundRange)
+        {
+            if (inSignDomain != QCP::sdPositive || range.lower - width * 0.5 > 0)
+                range.lower -= width * 0.5;
+            if (inSignDomain != QCP::sdNegative || range.upper + width * 0.5 < 0)
+                range.upper += width * 0.5;
+        }
+        return range;
+    }
     //! Sends dataCommitted() through the plot's emission scope.
     void emitDataCommitted();
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.

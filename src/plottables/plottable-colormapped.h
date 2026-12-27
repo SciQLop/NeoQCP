@@ -4,6 +4,8 @@
 #include <colorgradient.h>
 #include <layoutelements/layoutelement-colorscale.h>
 
+class QCPColormapRenderer;
+
 namespace qcp::detail
 {
 // The colour part of a map's options, on a map that has its data: a range that is not given is
@@ -107,6 +109,9 @@ protected:
 
     //! Called after the gradient, range or data scale changed: repaint, or hand it to a renderer.
     virtual void colorMappingChanged() { update(); }
+
+    //! Pushes the gradient, data range and data scale into \a renderer, then repaints.
+    void applyColorMapping(QCPColormapRenderer& renderer);
 
     //! Sets the data range to \a bounds; bounds of one value come to the middle of the range.
     void fitDataRange(const QCPRange& bounds);

@@ -400,27 +400,13 @@ void QCPTextElement::selectEvent([[maybe_unused]] QMouseEvent* event, bool addit
                                  [[maybe_unused]] const QVariant& details,
                                  bool* selectionStateChanged)
 {
-    if (mSelectable)
-    {
-        bool selBefore = mSelected;
-        const QPointer<QCPTextElement> alive(this);
-        setSelected(additive ? !mSelected : true);
-        if (selectionStateChanged)
-            *selectionStateChanged = !alive || mSelected != selBefore;
-    }
+    selectWhole(this, mSelectable, additive, selectionStateChanged);
 }
 
 /* inherits documentation from base class */
 void QCPTextElement::deselectEvent(bool* selectionStateChanged)
 {
-    if (mSelectable)
-    {
-        bool selBefore = mSelected;
-        const QPointer<QCPTextElement> alive(this);
-        setSelected(false);
-        if (selectionStateChanged)
-            *selectionStateChanged = !alive || mSelected != selBefore;
-    }
+    deselectWhole(this, mSelectable, selectionStateChanged);
 }
 
 /*!
