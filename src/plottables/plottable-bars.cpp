@@ -760,12 +760,7 @@ void QCPBars::setBaseValue(double baseValue)
 */
 void QCPBars::setStackingGap(QCP::PixelLength pixels)
 {
-    const QCPEmissionScope scope;
-    if (mStackingGap == pixels.px)
-        return;
-    update();
-    mStackingGap = pixels.px;
-    qcpEmit(this, mParentPlot, &QCPBars::stackingGapChanged, stackingGap());
+    change(mStackingGap, pixels.px, &QCPBars::stackingGapChanged);
 }
 
 /*! \overload
