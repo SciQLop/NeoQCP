@@ -578,6 +578,32 @@ void TestColorMap::QCPColorMap_contourExportFollowsALogValueAxis()
   }
 }
 
+// The image of the new view is still on its way: the export makes its own.
+void TestColorMap::QCPColorMap_anExportOfANewViewReportsItsLabels()
+{
+  mPlot->resize(400, 300);
+  mPlot->xAxis->setRange(0, 4);
+  mPlot->yAxis->setRange(0, 4);
+  std::vector<double> x = {0, 1, 2, 3, 4}, y = {0, 1, 2, 3, 4}, z(25);
+  for (int ki = 0; ki < 5; ++ki)
+    for (int vi = 0; vi < 5; ++vi)
+      z[ki * 5 + vi] = vi;
+  auto* cm = mPlot->add<QCPColorMap>().get();
+  cm->setData(x, y, z);
+  settleColorMap(mPlot, cm);
+  cm->setContourLevels({2.0});
+  cm->setContourLabelEnabled(true);
+  mPlot->yAxis->setRange(1, 4);
+  QVERIFY(cm->pipeline().isBusy());
+
+  QVERIFY(!mPlot->toPixmap().isNull());
+  QCOMPARE(cm->lastContourLevels(), QVector<double>{2.0});
+  QCOMPARE(cm->lastContourLabels().size(), 1);
+  const double cell = mPlot->yAxis->coordToPixel(0) - mPlot->yAxis->coordToPixel(1);
+  const double row = mPlot->yAxis->coordToPixel(2.0);
+  QVERIFY(qAbs(cm->lastContourLabels().first().position.y() - row) <= cell / 2 + 1);
+}
+
 // Auto levels change with the colour scale type; the labels must not keep the old ones.
 // A reversed axis flips the image; the export must show each value at its own coordinate,
 // exactly like the GPU quad does.

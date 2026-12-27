@@ -28,6 +28,7 @@ private slots:
   void QCPColorMap_contourLinesComeBackAfterAPanAwayAndBack();
   void QCPColorMap_unchangedLabelsAreNotUploadedAgain();
   void QCPColorMap_contourExportFollowsALogValueAxis();
+  void QCPColorMap_anExportOfANewViewReportsItsLabels();
   void QCPColorMap_exportDrawsTheImageOnAReversedAxis();
   void QCPColorMap_contourLabelsFollowAColourScaleToggle();
   void QCPColorMap_contourDegenerateDataClearsLines();

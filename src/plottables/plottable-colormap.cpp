@@ -491,9 +491,9 @@ void QCPColorMap::recordExport(QCPDrawContext& context)
     {
         QCPColormapRenderer renderer = mRenderer;
         renderer.updateMapImage(grid.get(), keyAxisRaw()->orientation() == Qt::Vertical);
-        QCPContourOverlay contours = mContours;
-        contours.dataChanged();
-        recordImage(context, *grid, renderer, contours);
+        mContours.dataChanged();
+        recordImage(context, *grid, renderer, mContours);
+        mContours.dataChanged(); // the screen shows another grid
     }
     else if (mPipeline.result() && !mPipeline.resultIsOfOlderData())
         recordImage(context, *mPipeline.result(), mRenderer, mContours);
