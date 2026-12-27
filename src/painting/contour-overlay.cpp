@@ -16,38 +16,57 @@
 #include <utility>
 #include <vector>
 
-void QCPContourOverlay::setLevels(const QVector<double>& levels)
+bool QCPContourOverlay::setLevels(const QVector<double>& levels)
 {
+    const bool changed = mLevels != levels;
     mLevels = levels;
     mAutoCount = 0;
     invalidate();
+    return changed;
 }
 
-void QCPContourOverlay::setAutoLevels(int count)
+bool QCPContourOverlay::setAutoLevels(int count)
 {
+    const bool changed = !mLevels.isEmpty();
     mAutoCount = qMax(0, count);
     mLevels.clear();
     invalidate();
+    return changed;
 }
 
-void QCPContourOverlay::setPen(const QPen& pen)
+bool QCPContourOverlay::setPen(const QPen& pen)
 {
+    if (pen == mPen)
+        return false;
     mPen = pen;
     invalidate();
+    return true;
 }
 
-void QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
+bool QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
 {
+    if (styles == mStyles)
+        return false;
     mStyles = styles;
     invalidate();
+    return true;
 }
 
-void QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
+bool QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
 {
-    if (mLabelFormat.format == format.format && mLabelFormat.precision == format.precision)
-        return;
+    if (mLabelFormat == format)
+        return false;
     mLabelFormat = format;
     invalidate();
+    return true;
+}
+
+bool QCPContourOverlay::setLabelsEnabled(bool enabled)
+{
+    if (enabled == mLabelsEnabled)
+        return false;
+    mLabelsEnabled = enabled;
+    return true;
 }
 
 namespace

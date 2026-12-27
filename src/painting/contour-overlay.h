@@ -96,27 +96,29 @@ public:
 
     QCPContourOverlay() = default;
 
-    void setLevels(const QVector<double>& levels);
+    // The setters return whether the value they report moved: an equal pen, style, format or flag
+    // is left alone; the levels always apply, since they also choose between automatic and explicit.
+    [[nodiscard]] bool setLevels(const QVector<double>& levels);
 
     [[nodiscard]] QVector<double> levels() const { return mLevels; }
 
-    void setAutoLevels(int count);
+    [[nodiscard]] bool setAutoLevels(int count);
 
     [[nodiscard]] int autoLevelCount() const { return mAutoCount; }
 
-    void setPen(const QPen& pen);
+    [[nodiscard]] bool setPen(const QPen& pen);
 
     [[nodiscard]] QPen pen() const { return mPen; }
 
-    void setStyles(const QVector<QCPContourStyle>& styles);
+    [[nodiscard]] bool setStyles(const QVector<QCPContourStyle>& styles);
 
     [[nodiscard]] QVector<QCPContourStyle> styles() const { return mStyles; }
 
-    void setLabelFormat(const QCPContourLabelFormat& format);
+    [[nodiscard]] bool setLabelFormat(const QCPContourLabelFormat& format);
 
     [[nodiscard]] QCPContourLabelFormat labelFormat() const { return mLabelFormat; }
 
-    void setLabelsEnabled(bool enabled) { mLabelsEnabled = enabled; }
+    [[nodiscard]] bool setLabelsEnabled(bool enabled);
 
     [[nodiscard]] bool labelsEnabled() const { return mLabelsEnabled; }
 
@@ -206,3 +208,17 @@ private:
     QVector<double> mLastLevels;
     QVector<Label> mLastLabels;
 };
+
+namespace qcp::detail
+{
+// The shared body of a contour setter: mark the plottable before and after \a edit changes the
+// overlay, and pass on whether the overlay reports a change.
+template <typename Plottable, typename Edit>
+bool editContours(Plottable* plottable, Edit&& edit)
+{
+    plottable->update();
+    const bool changed = edit();
+    plottable->update();
+    return changed;
+}
+} // namespace qcp::detail

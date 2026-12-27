@@ -293,7 +293,6 @@ private:
     QCPColormapRenderer mRenderer;
 
     QCPContourOverlay mContours;
-    void contoursChanged();
 
     void onViewportChanged();
     void followAxes();

@@ -195,7 +195,6 @@ protected:
     [[nodiscard]] bool canProduceContent() const override;
 
 private:
-    void redrawLater();
     void followAxisScales();
 
     std::shared_ptr<QCPDataSource> mDataSource;
@@ -249,7 +248,6 @@ private:
     //! The cells as drawn: binned(), or theirs after the normalization.
     [[nodiscard]] const QCPColorMapData* shown() const;
     void invalidateShown();
-    void contoursChanged();
     void queueRefreshBinning();
     //! False when the data gives no cells to draw.
     [[nodiscard]] bool binForExport();
