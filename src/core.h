@@ -1349,6 +1349,26 @@ void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArg
     qcpEmitHeard(sender, plot, signal, std::forward<Args>(args)...);
 }
 
+template <typename Self, typename Value, typename Owner, typename Arg>
+void QCPLayerable::change(this Self& self, Value& member, const std::type_identity_t<Value>& value,
+                          void (Owner::*changed)(Arg))
+{
+    self.changeWith(member, value, changed, [&self] { self.update(); });
+}
+
+template <typename Self, typename Value, typename Owner, typename Arg, typename Redraw>
+void QCPLayerable::changeWith(this Self& self, Value& member,
+                              const std::type_identity_t<Value>& value,
+                              void (Owner::*changed)(Arg), Redraw&& redraw)
+{
+    const QCPEmissionScope scope;
+    if (member == value)
+        return;
+    redraw();
+    member = value;
+    qcpEmit(static_cast<Owner*>(&self), self.mParentPlot, changed, member);
+}
+
 /*!
   Like qcpEmit, for a signal that reports a state: \a current is read when the signal is
   delivered, not when it is queued. A setter that queues it after a nested call (setScale after
