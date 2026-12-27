@@ -25,7 +25,7 @@ bool usableStretch(const QList<double>& factors)
     return true;
 }
 
-//! A grid is built from axis rects only: a title row or a nested layout is refused (P-6, M8).
+//! A grid is built from axis rects only: a title row or a nested layout is refused.
 bool gridCellsAreRects(QCPLayoutGrid& layout)
 {
     for (int row = 0; row < layout.rowCount(); ++row)
@@ -92,7 +92,7 @@ QList<QCPHandle<QCPLayoutElement>> gridRow(QCPLayoutGrid& layout, int row, int c
     return members;
 }
 
-// Undoes the shares a previous call made (P-5): the grid's followers leave their sources, the axes
+// Undoes the shares a previous call made: the grid's followers leave their sources, the axes
 // the share handed over return to the source they had (a full axes box's top axis, say), and the
 // tick labels the grid hid show again (even if the user set them while shared: the grid cannot
 // tell). A label the user hid before the share stays hidden, and an axis the user relinked since
@@ -179,8 +179,8 @@ bool sharesAreLinkable(const QList<std::pair<QCPAxis*, QCPAxis*>>& pairs)
                         });
 }
 
-// Shares the planned pairs (P-2): records what unsharing restores first, for every axis taking part,
-// before any link moves (C4: the identity followers a follower drives are handed to its source),
+// Shares the planned pairs: records what unsharing restores first, for every axis taking part,
+// before any link moves (the identity followers a follower drives are handed to its source),
 // then links and hides the followers' tick labels.
 void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGridOptions& options,
                QList<QCPAxisRectGridState::Share>& shares)
@@ -311,7 +311,7 @@ void qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
     const QPointer<QCPLayoutElement> keptLegend(plot->legend.get());
     rescueLegend(layout, keptLegend, rows, columns);
 
-    // Drop the rects outside the new grid, with everything they own (C1).
+    // Drop the rects outside the new grid, with everything they own.
     const int oldRows = layout.rowCount();
     const int oldColumns = layout.columnCount();
     for (int row = 0; row < oldRows; ++row)
@@ -368,7 +368,7 @@ void qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
         return;
 
     // One group per column and per row: every column's data edges share a left and a right edge,
-    // every row's a top and a bottom one, shared axes or not (P-1). A single rect needs no group.
+    // every row's a top and a bottom one, shared axes or not. A single rect needs no group.
     for (int column = 0; column < columns; ++column)
     {
         const QList<QCPHandle<QCPLayoutElement>> members = gridColumn(layout, column, rows);

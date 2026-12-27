@@ -443,7 +443,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
     }
 
     // A position in pixels or anchored is a snapshot of this frame: the recording is remade every
-    // frame (P-5).
+    // frame.
     context.recordEveryFrame();
     const QPointF center(raw(position)->pixelPosition());
     const double w = mSize / 2.0;

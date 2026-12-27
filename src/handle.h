@@ -180,7 +180,7 @@ public:
         requireQObject();
     }
 
-    // `QCPHandle<T> h = nullptr;` copy-initialises, like a QPointer (Opus M-2).
+    // `QCPHandle<T> h = nullptr;` copy-initialises, like a QPointer.
     QCPHandle(std::nullptr_t) : mObject(nullptr) { requireQObject(); }
 
     // A handle of a derived class makes a handle of a base one. The object is carried untyped: an
@@ -223,7 +223,7 @@ public:
     }
 
     // QPointer's assignment. A raw pointer, nullptr, 0 and {} all take this operator: without a
-    // separate nullptr_t overload the null spellings are not ambiguous (opencode I-2).
+    // separate nullptr_t overload the null spellings are not ambiguous.
     QCPHandle& operator=(T* object)
     {
         mObject = object;
@@ -232,7 +232,7 @@ public:
         return *this;
     }
 
-    // A derived handle assigns to a base one (Opus I1). A base handle does not assign to a derived
+    // A derived handle assigns to a base one. A base handle does not assign to a derived
     // one: the constraint only goes up the hierarchy, like the converting constructor.
     template <typename U>
         requires std::derived_from<U, T>
@@ -636,7 +636,7 @@ protected:
 
 private:
     //! The part a handle built on a fixed part names, without the owner check. The owner's own
-    //! per-frame code reads its parts this way: the owner is alive while its code runs (R-6).
+    //! per-frame code reads its parts this way: the owner is alive while its code runs.
     [[nodiscard]] Part* rawPart() const { return mPart; }
     friend Owner;
 

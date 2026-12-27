@@ -1479,7 +1479,7 @@ void QCPIntervals::draw(QCPDrawContext& context) const
         return;
     // The bars are merged per pixel and laid out in pixel bands, and the wave style slants their
     // ends: the geometry is pixels, so the recording is made from the view and remade whenever the
-    // view changes, a pan included (P-6). The recording is the only cache the bars need.
+    // view changes, a pan included. The recording is the only cache the bars need.
     mRecordedBarsTransform = context.transform();
     mRecordedBars = mergedBars();
     mRecordedBarsValid = true;

@@ -13,7 +13,7 @@ namespace
 // bracket around a delete the library runs itself.
 thread_local int libraryFrees = 0;
 
-//! Frees \a object now when nothing may queue it (ruling 1: its own owner is tearing down, or the
+//! Frees \a object now when nothing may queue it (its own owner is tearing down, or the
 //! plot has run its last drain), and retires it otherwise, with a null \a plot included.
 void retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot, bool ownerTeardown)
 {

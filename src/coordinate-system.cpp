@@ -114,7 +114,7 @@ QList<QCPPlottableOps<QCPPlottable>> QCPCoordinateSystem::plottables() const
 
 /*! \internal
 
-  The plottables raw: QCPAxisBase::plottables collects them per axis (K8).
+  The plottables raw: QCPAxisBase::plottables collects them per axis.
 */
 QList<QCPPlottable*> QCPCoordinateSystem::plottablesRaw() const
 {

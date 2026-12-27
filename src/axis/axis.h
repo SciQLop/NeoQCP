@@ -587,9 +587,9 @@ private:
     [[nodiscard]] bool isOffLogScale(double value) const;
     [[nodiscard]] double offLogScalePixel() const;
 
-    //! The rect this axis draws in raw, for the per-object and per-frame paths (K8). Defined in axis.cpp.
+    //! The rect this axis draws in raw, for the per-object and per-frame paths. Defined in axis.cpp.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
-    //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass (K8).
+    //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass.
     [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.get(); }
     //! The installed typesetter raw, null when none: the Q_PROPERTY, which cannot hold a reference.
     [[nodiscard]] QCPLabelRenderer* labelRendererRaw() const { return mLabelRenderer; }

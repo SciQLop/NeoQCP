@@ -185,7 +185,7 @@ protected:
     // ones, and each refuses the pairs it cannot map.
     [[nodiscard]] virtual QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) = 0;
 
-    //! The axes raw, for the area's own system lookup (K8): a subclass that can answer without
+    //! The axes raw, for the area's own system lookup: a subclass that can answer without
     //! building handles overrides it. The default converts allAxes().
     virtual QList<QCPAxisBase*> allAxesRaw() const { return qcp::pointers(allAxes()); }
 
@@ -207,9 +207,9 @@ private:
     static void detachSystemPlottables(QCPCoordinateSystem* system);
     //! Drops the systems a direct `delete` left behind as null pointers.
     void pruneSystems() const;
-    // The systems raw: QCPAxisBase::plottables walks them per axis, so it reads this one (K8).
+    // The systems raw: QCPAxisBase::plottables walks them per axis, so it reads this one.
     QList<QCPCoordinateSystem*> systemsRaw() const;
-    // The system lookup raw: an item position asks per position, so it skips the handle (K8).
+    // The system lookup raw: an item position asks per position, so it skips the handle.
     QCPCoordinateSystem* systemRaw(QCPAxisBase* key, QCPAxisBase* value);
     friend class QCPAxisBase;
     friend QCPCoordinateSystem* qcp::detail::systemOfAxes(QCPAxis*, QCPAxis*);

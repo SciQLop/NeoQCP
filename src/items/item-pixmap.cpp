@@ -172,7 +172,7 @@ void QCPItemPixmap::setScaled(bool scaled, Qt::AspectRatioMode aspectRatioMode,
     mAspectRatioMode = aspectRatioMode;
     mTransformationMode = transformationMode;
     mScaledPixmapInvalidated = true;
-    // The two modes are off the surface (E-11): a change of them alone repaints with no signal.
+    // The two modes are off the surface: a change of them alone repaints with no signal.
     if (moved)
         qcpEmit(this, mParentPlot, &QCPItemPixmap::scaledChanged, mScaled);
 }

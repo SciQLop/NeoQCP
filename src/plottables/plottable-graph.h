@@ -143,7 +143,7 @@ public:
         if constexpr (std::is_same_v<std::ranges::range_value_t<KD>, double>
                       && std::is_same_v<std::ranges::range_value_t<VD>, double>)
         {
-            // I4/C1: the growable source refuses a shape or a non-finite key before it sorts or
+            // The growable source refuses a shape or a non-finite key before it sorts or
             // indexes anything. A refused source is empty: installing it would clear the graph.
             const auto keyCount = std::ranges::size(keys);
             const auto columnCount = valueColumns.size();
@@ -340,7 +340,7 @@ signals:
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
-    //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
+    //! scale: the setter refuses them and setSystem refuses to join such a frame without one.
     void doSetSystemRaw(QCPCoordinateSystem* system) override;
     [[nodiscard]] QString componentDefaultName(int index) const override;
     void doAddToLegend(QCPLegend* legend) override;
@@ -351,7 +351,7 @@ protected:
     [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     //! The lines, markers, fills or error bars changed: a counting bump, not a rebuild. On the
-    //! data-space branch the system's revision is part of it (B4): the frame reads its key window
+    //! data-space branch the system's revision is part of it: the frame reads its key window
     //! and its baseline.
     [[nodiscard]] quint64 dependencyRevision() const override;
 
@@ -365,7 +365,7 @@ protected:
     //! Stops the viewport debounce and turns a resample still in flight into a no-op.
     void retireParts() override;
 
-    //! B5: the graph draws through its system's transform when that system is not cartesian.
+    //! The graph draws through its system's transform when that system is not cartesian.
     [[nodiscard]] bool drawsInDataSpace() const;
     //! The key scale the frame draws in: the system's own key axis, whatever its kind.
     [[nodiscard]] QCPScale shownKeyScale() const;
@@ -373,7 +373,7 @@ protected:
     [[nodiscard]] std::optional<double> nearestMappedPoint(const QPointF& pos,
                                                            QVariant* details) const;
     [[nodiscard]] qcp::NearestRow nearestOnMappedLine(int column, const QPointF& pos) const;
-    //! Value 0, or on a log value axis the range bound nearer zero (the 4j baseline).
+    //! Value 0, or on a log value axis the range bound nearer zero .
     [[nodiscard]] double dataSpaceBaseline() const;
     //! The value the stems of an impulse graph stand on, when that is a fixed value: nullopt when no
     //! visible component draws impulses, and on a log value axis, where the baseline is the range

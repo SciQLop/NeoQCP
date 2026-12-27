@@ -1563,7 +1563,7 @@
          instantiated: shiboken makes each derived handle look up its base handle's converter at
          import, and the base is created later, so the lookup returns null and the import segfaults. -->
 
-    <!-- NeoQCP base classes, bound (Task 2): the derived classes keep their inherited
+    <!-- NeoQCP base classes, bound: the derived classes keep their inherited
          API and isinstance(x, <base>) works. The plain (non-QObject) bases carry no
          parent-management. QCPDrawable and QCPArea are not declared here: shiboken then
          reports "Base class ... not found in the type system for setting up inheritance"
@@ -2936,7 +2936,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, self);
             </inject-code>
         </add-function>
-        <!-- setAxisRectGrid's options struct becomes keyword arguments (ruling 6). -->
+        <!-- setAxisRectGrid's options struct becomes keyword arguments. -->
         <add-function signature="setAxisRectGrid(int@rows@, int@columns@, bool@shareX@ = false, bool@shareY@ = false, QList&lt;double&gt;@rowStretch@ = QList&lt;double&gt;(), QList&lt;double&gt;@columnStretch@ = QList&lt;double&gt;())" return-type="void">
             <inject-code class="target" position="beginning">
                 QCPAxisRectGridOptions options;

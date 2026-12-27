@@ -1300,7 +1300,7 @@ bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
 }
 
 // The z order within one layer: an object placed below another draws under it, whatever order the two
-// were added in (P-3). An index in the layer is a draw order, so inserting at other's index puts
+// were added in. An index in the layer is a draw order, so inserting at other's index puts
 // this object immediately below it. A layerable on another layer moves to other's layer first: for
 // two lines on different layers, "below" means below the first line on that line's layer.
 void QCPLayerable::moveBelow(const QCPLayerable* other)
@@ -1842,7 +1842,7 @@ const std::vector<std::uint8_t>& QCPLayer::itemCandidates(const QRectF& pixelAre
         // item of it stays a candidate, exactly as for a dead axis. An axis that left the plot is
         // dead even before its free: it has no rect left to map through.
         // simplify: a system-side dataBoxOf(pixelRect) (a polar disc query) replaces the axis-pair
-        // conversion when the index learns non-rectangular systems (4j).
+        // conversion when the index learns non-rectangular systems.
         const bool dead = group.systemKeyed
             ? group.system.isNull()
             : group.keyAxis.isNull() || group.valueAxis.isNull()

@@ -60,7 +60,7 @@ signals:
 
 private:
     QCPPlottableGroup(QCustomPlot* parentPlot, const QString& name);
-    //! The live members raw (K8): the classes that read them per legend-row draw build no handles.
+    //! The live members raw: the classes that read them per legend-row draw build no handles.
     [[nodiscard]] QList<QCPPlottable*> membersRaw() const;
     void detach(QCPPlottable* plottable, bool restoreRow);
     //! Takes the group out without freeing it: retired, out of the plot's list, out of its row, its

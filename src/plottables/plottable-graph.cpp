@@ -115,7 +115,7 @@ double QCPGraph::dataSpaceBaseline() const
 std::optional<double> QCPGraph::impulseBaseline() const
 {
     // Drawing decides per component: a component set to impulse draws stems even when the graph's
-    // own style is a line, and a graph whose visible components all draw lines has none (I-3).
+    // own style is a line, and a graph whose visible components all draw lines has none.
     const bool impulses = std::any_of(mComponents.cbegin(), mComponents.cend(),
                                       [](const QCPLineComponent& c) {
                                           return c.visible && c.lineStyle == lsImpulse;
@@ -123,7 +123,7 @@ std::optional<double> QCPGraph::impulseBaseline() const
     if (!impulses)
         return std::nullopt;
     // On a log value axis the baseline is the current bound nearer zero, not a data value: holding
-    // it in the fit would make the fit depend on the range it replaces, so it takes no part (I-2).
+    // it in the fit would make the fit depend on the range it replaces, so it takes no part.
     const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
     if (valueAxis && valueAxis->scale().isLog())
         return std::nullopt;
@@ -138,7 +138,7 @@ double QCPGraph::dataSpaceFillValue(double value) const
 
 quint64 QCPGraph::dependencyRevision() const
 {
-    // B4: on the data-space branch the recording reads the system's key window and its baseline,
+    // On the data-space branch the recording reads the system's key window and its baseline,
     // so a mapping change has to make it stale even though no data or style moved.
     return drawsInDataSpace() ? qHashMulti(0, mRevision, mSystem->revision()) : mRevision;
 }
@@ -239,7 +239,7 @@ void QCPGraph::restartL1Cache()
 
 void QCPGraph::systemDidChange()
 {
-    // B2: the pipeline belongs to the cartesian branch. Entering a user system drops its L1/L2 and
+    // The pipeline belongs to the cartesian branch. Entering a user system drops its L1/L2 and
     // starts nothing; leaving one re-arms it for the displayed source. An axis change within the
     // cartesian branch is not a branch change: its L1 survives and followAxes() only dirties L2.
     followAxes();
@@ -256,7 +256,7 @@ void QCPGraph::systemDidChange()
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
         mAcceptedGeneration = firstGenerationToAccept();
-        // I1: the job a pending source started on the cartesian branch has nothing to deliver to
+        // The job a pending source started on the cartesian branch has nothing to deliver to
         // this branch, and the staged source needs no L1 here. It is shown by the next swap.
         if (mPendingSource)
         {
@@ -272,7 +272,7 @@ void QCPGraph::systemDidChange()
     mL2Result.reset();
     mRawRowsOnScreen = false; // no frame of this branch has drawn them yet
     mNeedsResampling = mDataSource && isAboveResampleThreshold(*mDataSource);
-    // I2: returning to cartesian with a staged source re-stages that source, so its job carries
+    // Returning to cartesian with a staged source re-stages that source, so its job carries
     // its own generation and its L1 can never be the displayed source's. Colour values stashed for
     // the staged source survive the re-stage.
     if (mPendingSource)
@@ -935,7 +935,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPDataSource> source)
     mNeedsResampling = mDataSource && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
     if (drawsInDataSpace() || !mDataSource)
     {
-        // B2: the displayed source is drawn directly; no job is started or consulted.
+        // The displayed source is drawn directly; no job is started or consulted.
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
         mPipelineBypassed = drawsInDataSpace();
@@ -1619,7 +1619,7 @@ void QCPGraph::updateBaseSelection()
 
 void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 {
-    // A9: an area that is not an axis rect hands out no colour scale to join, so colour values
+    // An area that is not an axis rect hands out no colour scale to join, so colour values
     // need an explicit one before the frame is taken.
     if (system && system->kind() != QCPTransform::Kind::Cartesian && mColor.hasValues()
         && !hasUserColorScale() && !qobject_cast<QCPAxisRect*>(system->area()))
@@ -1630,7 +1630,7 @@ void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
     // The base's signals wait for the colour scale join below: a slot may delete this graph.
     const QCPEmissionScope scope;
     QCPColorMapped::doSetSystemRaw(system);
-    // I6: colour values join the colour scale of the area they are on. A move inside one plot is
+    // Colour values join the colour scale of the area they are on. A move inside one plot is
     // not an adoption, so the join has to be redone here; an explicit scale is the user's and stays.
     if (mColor.hasValues() && !hasUserColorScale() && areaIsAxisRect())
         followKeyAxisRectScale();
@@ -2039,7 +2039,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
 
     if (drawsInDataSpace())
     {
-        // B3: every candidate row is mapped once, in one batch, and kept when its pixel is in the
+        // Every candidate row is mapped once, in one batch, and kept when its pixel is in the
         // band. The key window reads a cartesian key axis, so there is none here.
         const int columns = qMin(mComponents.size(), mDataSource->columnCount());
         std::vector<int> shown;
@@ -2219,7 +2219,7 @@ bool QCPGraph::canProduceContent() const
 {
     if (!mDataSource || mDataSource->empty())
         return false;
-    // B2: the data-space branch draws the displayed source, whatever the pipeline holds.
+    // The data-space branch draws the displayed source, whatever the pipeline holds.
     if (drawsInDataSpace())
         return true;
     // A lost system is not "waiting for data": the layer must draw the object so drawableAxes()
@@ -2668,7 +2668,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     recordSelectionDecoration(context);
 }
 
-// B2/P-4: the data-space branch on a system that is not cartesian. It records positions and the
+// The data-space branch on a system that is not cartesian. It records positions and the
 // fill, error-bar and colour commands the replay maps through the frame's transform; it reads the
 // displayed source directly, with no thinning (pixelsPerKey = 0) and no L1/L2.
 void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
@@ -2713,7 +2713,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
             continue;
 
         // simplify: no decimation on this branch; every row is recorded and mapped per frame.
-        // Upgrade: the J-6 box query and data-space decimation by keyWindow().
+        // Upgrade: a box query and data-space decimation by keyWindow().
         const bool wantsRows = coloured || !comp.selection.isEmpty();
         std::vector<qsizetype> sourceIndices;
         std::vector<QPointF> line

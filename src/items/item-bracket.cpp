@@ -180,7 +180,7 @@ void QCPItemBracket::draw(QCPDrawContext& context) const
     QCPVector2D centerVec = (rightVec + leftVec) * 0.5 - lengthVec;
 
     // The bracket is recorded in pixels, so the view decides where it is: reading the transform
-    // remakes the recording whenever the view changes (P-6).
+    // remakes the recording whenever the view changes.
     const QCPTransform& transform = context.transform();
     Q_UNUSED(transform)
 

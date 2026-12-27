@@ -107,7 +107,7 @@ void recordBand(QCPDrawContext& context, const QCPAxis* keyAxis, const QBrush& b
 // them.
 QCPFillBetween::QCPFillBetween() : QCPPlottable(QCP::capStraightSegments)
 {
-    // A click inside the band reaches the lines under it and pans the view (P-5).
+    // A click inside the band reaches the lines under it and pans the view.
     setSelectable(QCP::stNone);
     // A translucent band in the cycle colour, as bars fill: no brush given means the cycle's.
     mBrush.setColor(QColor(0, 0, 0, 30));
@@ -185,7 +185,7 @@ void QCPFillBetween::detachLines()
     mSecondDestroyed = QMetaObject::Connection();
 }
 
-// A line that goes away leaves the fill in the plot drawing nothing (P-4): its QPointer is already
+// A line that goes away leaves the fill in the plot drawing nothing: its QPointer is already
 // null when the line's destroyed() arrives, so update() is all it takes to draw again.
 bool QCPFillBetween::componentDraws(const QCPGraph& line, int component)
 {
@@ -319,7 +319,7 @@ quint64 QCPFillBetween::dependencyRevision() const
         second ? second->keyAxis().get() : nullptr, second ? second->valueAxis().get() : nullptr,
         mFirstComponent, mSecondComponent, first && first->visible(), second && second->visible());
     // In data space the recording reads the system's mapping, so a shear or a resize makes it stale
-    // (the graph's B4 rule). A cartesian band is pixels of its frame: a pan must reuse it.
+    // (the graph's rule). A cartesian band is pixels of its frame: a pan must reuse it.
     if (const QCPCoordinateSystem* frame = system().get();
         frame && frame->kind() != QCPTransform::Kind::Cartesian)
         revision = qHashMulti(revision, frame->revision());

@@ -433,7 +433,7 @@ QDebug operator<<(QDebug debug, const QCPDataPoint& point)
   forwarders such as \ref setThemeBackground). It carries no value: a slot reads the property it
   cares about. Delivered after the plot's deferred signals.
 
-  It is one signal for the whole theme (E-5b): it also fires for a theme value no \c theme*
+  It is one signal for the whole theme: it also fires for a theme value no \c theme*
   property reads (the tooltip, crosshair and busy fields), and on \ref setTheme to a theme with the
   same colours.
 */
@@ -628,7 +628,7 @@ QDebug operator<<(QDebug debug, const QCPDataPoint& point)
 
   A complete axis rect, built the way the constructor builds the default one: the constructor and
   setAxisRectGrid both come through here, so a grid's rects differ from the default one only by the
-  legend it adds (C9).
+  legend it adds.
 */
 QCPAxisRect* QCustomPlot::createAxisRect()
 {
@@ -868,7 +868,7 @@ QCPHandle<QCPLayoutGrid> QCustomPlot::plotLayout() const
 /*! \internal
 
   The raw root layout, made again when it is gone. The public getter hands out a handle; the
-  library reads this one (K8).
+  library reads this one.
 */
 QCPLayoutGrid* QCustomPlot::plotLayoutRaw() const
 {
@@ -938,7 +938,7 @@ void QCustomPlot::connectThemeSignal()
                 applyTheme();
             });
         }
-        // The theme* properties read the theme: they moved now (E-5b).
+        // The theme* properties read the theme: they moved now.
         qcpEmit(this, this, &QCustomPlot::themeChanged);
     });
 }
@@ -3242,9 +3242,9 @@ void QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
   rect nested in a dropped rect is deleted with it, and \ref legend becomes null.
 
   Every column shares a left and a right edge and every row a top and a bottom edge, whether the
-  axes are shared or not, so the data areas line up like matplotlib subplots (P-1). A second call
+  axes are shared or not, so the data areas line up like matplotlib subplots. A second call
   undoes the previous grid's alignment groups and stretch factors before applying the new ones; a
-  row or column whose stretch factor is missing from \a options is reset to 1 (M9).
+  row or column whose stretch factor is missing from \a options is reset to 1.
 
   Refused with one misuse report and no change: a non-positive row or column count, more stretch
   factors than rows or columns, a stretch factor that is not finite and greater than zero, and a
@@ -3391,7 +3391,7 @@ QList<qcp::HandleFor<QCPAxisRect>> QCustomPlot::axisRects() const
 
 /*! \internal
 
-  The same list as axisRects(), raw: the library's loops read this one (K8).
+  The same list as axisRects(), raw: the library's loops read this one.
 */
 QList<QCPAxisRect*> QCustomPlot::axisRectsRaw() const
 {
@@ -3414,7 +3414,7 @@ QList<QCPHandle<QCPArea>> QCustomPlot::areas() const
 
 /*! \internal
 
-  The same list as areas(), raw: axisRectsRaw() and the library's loops read this one (K8).
+  The same list as areas(), raw: axisRectsRaw() and the library's loops read this one.
 */
 QList<QCPArea*> QCustomPlot::areasRaw() const
 {
@@ -3424,7 +3424,7 @@ QList<QCPArea*> QCustomPlot::areasRaw() const
         elementQueue.enqueue(mPlotLayout);
 
     // Breadth-first: the layout's own cells first, in the fill order, then the rects nested in them
-    // (insets, nested layouts), in layout order (M1, P-7).
+    // (insets, nested layouts), in layout order.
     while (!elementQueue.isEmpty())
     {
         for (QCPLayoutElement* element : elementQueue.dequeue()->elementsRaw(false))
@@ -3454,7 +3454,7 @@ QCPHandle<QCPArea> QCustomPlot::areaAt(const QPointF& pos) const
 
 /*! \internal
 
-  areaAt() raw: the mouse handlers and the selection code read this one (K8).
+  areaAt() raw: the mouse handlers and the selection code read this one.
 */
 QCPArea* QCustomPlot::areaAtRaw(const QPointF& pos) const
 {
@@ -3480,7 +3480,7 @@ QCPHandle<QCPLayoutElement> QCustomPlot::layoutElementAt(const QPointF& pos) con
 
 /*! \internal
 
-  layoutElementAt() raw: the hit tests, mouse handlers and the library's loops read this one (K8).
+  layoutElementAt() raw: the hit tests, mouse handlers and the library's loops read this one.
 */
 QCPLayoutElement* QCustomPlot::layoutElementAtRaw(const QPointF& pos) const
 {
@@ -3520,7 +3520,7 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRectAt(const QPointF& pos) const
 
 /*! \internal
 
-  axisRectAt() raw: the mouse handlers read this one (K8).
+  axisRectAt() raw: the mouse handlers read this one.
 */
 QCPAxisRect* QCustomPlot::axisRectAtRaw(const QPointF& pos) const
 {
@@ -4070,7 +4070,7 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     const QCPEmissionScope scope;
     const QList<QPointer<QCPAxisBase>> axes = allAxes();
 
-    // An identity follower is fitted with its source, once per link (decision 13), unless the source
+    // An identity follower is fitted with its source, once per link, unless the source
     // is outside the layout (a rect taken out and still held): then the follower fits the link.
     const auto walked = [&](const QCPAxisBase* source)
     {

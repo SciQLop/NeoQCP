@@ -635,7 +635,7 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::axes(QCPAxis::AxisTypes types) const
 
 /*! \internal
 
-  The axes of the given sides, raw: the rect's own update, zoom and range passes read this one (K8).
+  The axes of the given sides, raw: the rect's own update, zoom and range passes read this one.
 */
 QList<QCPAxis*> QCPAxisRect::axesRaw(QCPAxis::AxisTypes types) const
 {
@@ -665,7 +665,7 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::axes() const
 
 /*! \internal
 
-  Every axis of the rect, raw: the layout passes and the zoom read this one (K8).
+  Every axis of the rect, raw: the layout passes and the zoom read this one.
 */
 QList<QCPAxis*> QCPAxisRect::axesRaw() const
 {
@@ -965,7 +965,7 @@ void QCPAxisRect::markLayersUsingAxisDirty(const QCPAxis* axis)
     for (QCPPlottable* p : mParentPlot->mPlottables)
     {
         // Through the system, in any kind: a plottable on a system of the user's own has no
-        // projection to compare with (J-2), and its axis is the system's.
+        // projection to compare with, and its axis is the system's.
         QCPCoordinateSystem* system = p->systemRaw();
         if (!(system && system->usesAxis(axis)))
             continue;

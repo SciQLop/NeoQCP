@@ -250,7 +250,7 @@ private:
     mutable int mItemIndexBuilds = 0;
 
     // Every cache derived from the child list (index, axes, plottables) is stale after it changes.
-    // The raw list the library's hot paths read (K8).
+    // The raw list the library's hot paths read.
     [[nodiscard]] QList<QCPLayerable*> childrenRaw() const { return mChildren; }
     //! Whether \a layerable is still one of this layer's children: a pass asks the list before it
     //! reads an object a draw override may have deleted outright.
@@ -454,11 +454,11 @@ protected:
 
 private:
     void reportConnectionsToThePlot();
-    //! The identity of this object raw, for the per-object view builders (K8).
+    //! The identity of this object raw, for the per-object view builders.
     [[nodiscard]] QCustomPlot* parentPlotRaw() const { return mParentPlot; }
     [[nodiscard]] QCPLayer* layerRaw() const { return mLayer; }
     void setLayerRaw(QCPLayer* layer);
-    //! The plot's theme raw, for the per-object view builders (K8). Defined in layer.cpp.
+    //! The plot's theme raw, for the per-object view builders. Defined in layer.cpp.
     [[nodiscard]] QCPTheme* themeRaw() const;
 
     Q_DISABLE_COPY_MOVE(QCPLayerable)

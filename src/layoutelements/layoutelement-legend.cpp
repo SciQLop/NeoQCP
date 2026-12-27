@@ -1007,7 +1007,7 @@ QCPHandle<QCPLegendItem> QCPLegend::item(int index) const
 
 /*! \internal
 
-  The row raw: the legend's own loops (fonts, colours, selection) read this one (K8).
+  The row raw: the legend's own loops (fonts, colours, selection) read this one.
 */
 QCPLegendItem* QCPLegend::itemRaw(int index) const
 {

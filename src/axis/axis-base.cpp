@@ -146,7 +146,7 @@ void QCPAxisBase::detachLinks()
 */
 void QCPAxisBase::setScale(const QCPScale& scale)
 {
-    // An identity follower shows its source's values: the scale belongs to the source (P-3), which
+    // An identity follower shows its source's values: the scale belongs to the source, which
     // hands it back to every identity follower.
     if (isIdentityFollower() && scale != mScale)
     {
@@ -546,7 +546,7 @@ QList<QCPPlottableOps<QCPPlottable>> QCPAxisBase::plottables() const
 /*! \internal
 
   The plottables raw, in the plot's order: rescale() walks them per axis, and QCPAxisRect's passes
-  read this one (K8). One name, one order (M1): a cartesian axis used to hide this with a list of
+  read this one. One name, one order: a cartesian axis used to hide this with a list of
   its own.
 */
 QList<QCPPlottable*> QCPAxisBase::plottablesRaw() const
@@ -719,7 +719,7 @@ bool QCPAxisBase::ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signD
                                QCPRange& range, QVector<double>& sticky) const
 {
     bool haveRange = false;
-    // Through the virtual list: a user axis that drops a plottable must be honoured (M1).
+    // Through the virtual list: a user axis that drops a plottable must be honoured.
     for (const QCPHandle<QCPPlottable>& plottable : plottables())
     {
         QCPPlottable* const livePlottable = plottable.read(nullptr, nullptr).live();
@@ -839,7 +839,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
     QCP_CHECK_OR_RETURN(static_cast<bool>(forward) == static_cast<bool>(inverse),
                         "a link needs both its forward and its inverse function", );
     const bool identity = !forward;
-    // Identity links stay a star (pre-flight C4): one to an identity follower goes to its source.
+    // Identity links stay a star: one to an identity follower goes to its source.
     if (identity && source->isIdentityFollower())
         source = source->mLink->source.data();
     QCP_CHECK_OR_RETURN(source != this, "the source already follows this axis", );
@@ -895,7 +895,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
             user->linkTo(QCPHandle<QCPAxisBase>(source));
         }
     if (identity && mScale != source->mScale)
-        applyScale(source->mScale); // shares the source's scale (P-3); the same scale keeps a ticker
+        applyScale(source->mScale); // shares the source's scale; the same scale keeps a ticker
     if (identity && mRescaleMargin != source->mRescaleMargin)
         applyRescaleMargin(source->mRescaleMargin); // a fit through either axis uses one margin
     if (mAutoscale != source->mAutoscale)

@@ -130,9 +130,9 @@ protected:
     void connectNotify(const QMetaMethod& signal) override;
     void disconnectNotify(const QMetaMethod& signal) override;
 
-    //! The frame's area raw, for the per-object view builders (K8).
+    //! The frame's area raw, for the per-object view builders.
     [[nodiscard]] QCPArea* areaRaw() const { return mArea; }
-    //! The two axes raw, for the item index's per-item box (K8).
+    //! The two axes raw, for the item index's per-item box.
     [[nodiscard]] QCPAxisBase* keyAxisRaw() const { return mKeyAxis; }
     [[nodiscard]] QCPAxisBase* valueAxisRaw() const { return mValueAxis; }
 
@@ -142,7 +142,7 @@ protected:
     quint64 mRevision = qcp::nextSystemRevision();
     int mChangedListeners = 0;
 
-    // The plottables raw: QCPAxisBase::plottables collects them per axis, so it reads this one (K8).
+    // The plottables raw: QCPAxisBase::plottables collects them per axis, so it reads this one.
     [[nodiscard]] QList<QCPPlottable*> plottablesRaw() const;
     friend class QCPAxisBase;
 

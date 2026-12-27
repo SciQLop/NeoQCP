@@ -224,7 +224,7 @@ protected:
     void doAddToLegend(QCPLegend* legend) override;
     void doRemoveFromLegend(QCPLegend* legend) const override;
 
-    //! The label layer, raw: the area marks it dirty with the plottable's own (K8).
+    //! The label layer, raw: the area marks it dirty with the plottable's own.
     [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;
 
     void draw(QCPDrawContext& context) const override;
@@ -377,7 +377,7 @@ protected:
 
     // The label layer draws what the plottable's recording does not: lane names, the selection and
     // the preview, all above the bars by their own layer. Stacking alone would no longer need it
-    // (C-4 replays text recorded after a rect over it), so this is public API plus that content.
+    // (a layer replays text recorded after a rect over it), so this is public API plus that content.
     class LabelLayer;
     //! The plot's layerable for this plottable's labels: it dies with the plot, so a move makes a
     //! fresh one.
