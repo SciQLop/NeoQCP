@@ -1,6 +1,9 @@
 #include "test-span-rhi.h"
+#include "internals.h"
 #include <QtWidgets/qtestsupport_widgets.h>
 #include "../../../src/qcp.h"
+
+using qcp::detail::Internals;
 
 void TestSpanRhi::init()
 {
@@ -31,7 +34,7 @@ class RecordingSpan : public QCPItemSpan
 public:
     using QCPItemSpan::QCPItemSpan;
 
-    int recordedCommands() const { return mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 };
 
 bool waitForRhi(QCustomPlot* plot)

@@ -82,7 +82,7 @@
 quint64 qcp::nextFrameEpoch()
 {
     // One counter for the process: a plot's address may be reused after it is deleted, an epoch may
-    // not. See QCustomPlot::frameEpoch().
+    // not. See QCustomPlot::mFrameEpoch.
     static std::atomic<quint64> counter { 0 };
     return ++counter;
 }

@@ -30,6 +30,7 @@
 #include <cmath>
 #include <utility>
 #include <core.h>
+#include <internals.h>
 #include <painting/draw-context.h>
 #include <layoutelements/layoutelement-axisrect.h>
 #include <axis/axis.h>
@@ -332,6 +333,11 @@ void QCPColorMap::setTightBoundary(bool enabled)
 void QCPColorMap::setInterpolate(bool enabled)
 {
     changeResampling(mInterpolate, enabled, &QCPColorMap::interpolateChanged);
+}
+
+bool QCPColorMap::hasRenderedRange() const
+{
+    return qcp::detail::Internals::recordedCommandCount(mCore) > 0;
 }
 
 void QCPColorMap::setImageVisible(bool visible)

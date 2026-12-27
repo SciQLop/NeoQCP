@@ -46,6 +46,7 @@ struct QCPAxisLink;
 
 namespace qcp::detail
 {
+struct Internals;
 // Where a range that reaches the axis came from:
 enum class RangeOrigin
 {
@@ -155,9 +156,6 @@ public:
 
     //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
     [[nodiscard]] bool autoscale() const;
-
-    //! How many replots have fitted this axis: the scheduler's own count, asked by the tests.
-    [[nodiscard]] int fitCount() const { return mFitCount; }
 
     [[nodiscard]] QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
 
@@ -300,7 +298,7 @@ protected:
     quint64 mFitStamp = 0;
     bool mFitted = false;
     bool mFitRequested = true;
-    int mFitCount = 0;
+    int mFitCount = 0; // how many replots have fitted this axis
 
     // reimplemented virtual methods:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
@@ -385,6 +383,7 @@ private:
 
     // The replot's fit: asks whether a fit is current and marks the one it ran.
     friend class QCustomPlot;
+    friend struct qcp::detail::Internals;
 
     // Tells the area its axis maps differently: the systems that use it are stale from now on.
     void notifyMappingChanged();

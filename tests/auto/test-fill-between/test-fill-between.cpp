@@ -1,4 +1,5 @@
 #include "test-fill-between.h"
+#include "internals.h"
 
 #include "misuse-recorder.h"
 #include "qcustomplot.h"
@@ -9,6 +10,8 @@
 #include <cmath>
 #include <string>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -422,7 +425,7 @@ void TestFillBetween::aZoomedFillRecordsOnlyItsWindow()
             QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
         mPlot->replot();
         int points = 0;
-        for (const qcp::QCPDrawCommand& command : fill->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(fill->mCore).commands)
             if (const auto* band = std::get_if<qcp::FillBetweenCmd>(&command))
                 points += int(band->upper->size());
         return points;
@@ -502,7 +505,7 @@ void TestFillBetween::aFillThatCrossesOftenRecordsOneBandPerSide()
     const auto brushesOf = [](const QCPFillBetween& fill)
     {
         std::vector<QColor> brushes;
-        for (const qcp::QCPDrawCommand& command : fill.mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(fill.mCore).commands)
             if (const auto* band = std::get_if<qcp::FillBetweenCmd>(&command))
                 brushes.push_back(band->brush.color());
         return brushes;
@@ -514,7 +517,7 @@ void TestFillBetween::aFillThatCrossesOftenRecordsOneBandPerSide()
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), twoBrushes);
     QVERIFY(split);
     mPlot->replot();
-    QCOMPARE(split->mCore.recordedCommandCount(), 2);
+    QCOMPARE(Internals::recordedCommandCount(split->mCore), 2);
     const std::vector<QColor> brushes = brushesOf(*split);
     QVERIFY2(std::find(brushes.begin(), brushes.end(), kGreen) != brushes.end(),
              "the above side is not one green band");
@@ -526,7 +529,7 @@ void TestFillBetween::aFillThatCrossesOftenRecordsOneBandPerSide()
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(oneSide);
     mPlot->replot();
-    QCOMPARE(oneSide->mCore.recordedCommandCount(), 1);
+    QCOMPARE(Internals::recordedCommandCount(oneSide->mCore), 1);
 }
 
 void TestFillBetween::aFillsLegendIconShowsItsBrushes()

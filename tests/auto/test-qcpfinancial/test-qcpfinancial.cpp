@@ -1,10 +1,13 @@
 #include "test-qcpfinancial.h"
+#include "internals.h"
 #include "painting/draw-commands.h"
 #include "qcustomplot.h"
 #include "reference-image.h"
 #include <QImage>
 #include <QMainWindow>
 #include <functional>
+
+using qcp::detail::Internals;
 
 void TestQCPFinancial::init()
 {
@@ -175,9 +178,9 @@ public:
   using QCPFinancial::drawLegendIcon;
 
   [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
-  [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
-  [[nodiscard]] const QCPDrawList& recordedList() const { return mCore.recordedList(); }
-  [[nodiscard]] const QCPDrawList& iconList() const { return mCore.iconRecordedList(); }
+  [[nodiscard]] int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
+  [[nodiscard]] const QCPDrawList& recordedList() const { return Internals::recordedList(mCore); }
+  [[nodiscard]] const QCPDrawList& iconList() const { return Internals::iconRecordedList(mCore); }
 };
 
 struct Scene

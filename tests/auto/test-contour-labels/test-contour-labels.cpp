@@ -1,4 +1,5 @@
 #include "test-contour-labels.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -9,6 +10,8 @@
 #include <cmath>
 #include <limits>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -81,7 +84,7 @@ void TestContourLabels::labelsAreTextCommandsAndLineIsCut()
     int lineCommands = 0;
     double minDistance = std::numeric_limits<double>::infinity();
     bool sawBefore = false, sawAfter = false;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
     {
         if (const auto* text = std::get_if<qcp::TextCmd>(&command))
         {
@@ -149,7 +152,7 @@ void TestContourLabels::stylesGiveEachLevelItsPenAndText()
     QMap<double, QPen> linePens;
     QStringList texts;
     QMap<QString, QColor> textColours;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
@@ -196,7 +199,7 @@ void TestContourLabels::twoPiecesOfOneLevelEachGetALabel()
     settle(*mPlot, *map);
     QCOMPARE(map->lastContourLabels().size(), 2);
     int textCommands = 0;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (std::get_if<qcp::TextCmd>(&command))
             ++textCommands;
     QCOMPARE(textCommands, 2);
@@ -221,7 +224,7 @@ void TestContourLabels::labelFormatChangesTheText()
     map->setContourLabelFormat({ .format = 'f', .precision = 1 });
     settle(*mPlot, *map);
     QString text;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (const auto* cmd = std::get_if<qcp::TextCmd>(&command))
             text = cmd->text;
     QCOMPARE(text, QStringLiteral("2.0"));
@@ -245,7 +248,7 @@ void TestContourLabels::labelsAreNeverUpsideDown()
     settle(*mPlot, *map);
     QVERIFY(!map->lastContourLabels().isEmpty());
     bool sawText = false;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (const auto* text = std::get_if<qcp::TextCmd>(&command))
         {
             sawText = true;
@@ -308,7 +311,7 @@ void TestContourLabels::untouchedSegmentsKeepExactDataPoints()
     {
         settle(*mPlot, *map);
         QVector<QPointF> found;
-        for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
             if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
                 for (const QPointF& point : *line->points)
                     if (std::isfinite(point.x()))
@@ -343,7 +346,7 @@ void TestContourLabels::colorMapOptionsCarryContours()
     QVERIFY(map->imageVisible());
     settle(*mPlot, *map.get());
     int lines = 0;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (std::get_if<qcp::PolylineDataCmd>(&command))
             ++lines;
     QCOMPARE(lines, 3);
@@ -385,7 +388,7 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
     map->setContourLabelEnabled(true);
     settle(*mPlot, *map.get());
     int images = 0, lines = 0, texts = 0, styled = 0;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
     {
         if (std::get_if<qcp::ImageCmd>(&command))
             ++images;
@@ -484,7 +487,7 @@ void TestContourLabels::contoursOnNegativeLogRanges()
     map->setContourLevels({ 1.5 });
     settle(*mPlot, *map);
     int points = 0;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
                 if (std::isfinite(point.x()))
@@ -513,7 +516,7 @@ void TestContourLabels::shortSegmentsUnderALabelAreNotDrawn()
     QCOMPARE(map->lastContourLabels().size(), 1);
     const QPointF label = map->lastContourLabels().first().position;
     int points = 0;
-    for (const qcp::QCPDrawCommand& command : map->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
             {

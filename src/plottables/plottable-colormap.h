@@ -166,7 +166,7 @@ public:
     [[nodiscard]] QCPColormapPipeline& pipeline() { return mPipeline; }
     [[nodiscard]] const QCPColormapPipeline& pipeline() const { return mPipeline; }
 
-    [[nodiscard]] bool hasRenderedRange() const { return mCore.recordedCommandCount() > 0; }
+    [[nodiscard]] bool hasRenderedRange() const;
 
     //! The recording is the data: a new source makes it stale, a pan does not.
     [[nodiscard]] const void* dataSourceIdentity() const override { return mDataSource.get(); }

@@ -1,10 +1,13 @@
 #include "test-statisticalbox.h"
+#include "internals.h"
 #include "painting/draw-commands.h"
 #include "reference-image.h"
 #include <QImage>
 #include <algorithm>
 #include <functional>
 #include <variant>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -19,15 +22,15 @@ public:
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
-    [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
+    [[nodiscard]] int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 
     [[nodiscard]] int recordedMarkers() const
     {
-        return int(std::ranges::count_if(mCore.recordedList().commands, [](const auto& command)
+        return int(std::ranges::count_if(Internals::recordedList(mCore).commands, [](const auto& command)
                                          { return std::holds_alternative<qcp::MarkersCmd>(command); }));
     }
 
-    [[nodiscard]] const QCPDrawList& iconList() const { return mCore.iconRecordedList(); }
+    [[nodiscard]] const QCPDrawList& iconList() const { return Internals::iconRecordedList(mCore); }
 };
 
 struct Scene

@@ -1,4 +1,5 @@
 #include "test-repaint.h"
+#include "internals.h"
 #include <chrono>
 #include "../wait-for-rhi.h"
 #include "axis/labelrenderer.h"
@@ -47,6 +48,8 @@
 #include <memory>
 #include "../misuse-recorder.h"
 #include "misuse.h"
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -2993,7 +2996,7 @@ void TestRepaint::solidLinesKeepTheirVertexFormat()
     plot->replot();
     waitUntilSettled(*plot);
 
-    auto* layer = plot->plottableRhiLayer(graph->layer());
+    auto* layer = Internals::plottableRhiLayer(*plot, graph->layer());
     QVERIFY(layer);
     // A solid line never reaches the dashed pipeline, and its vertices keep the 6-float format.
     QVERIFY(layer->dashedDrawEntries().isEmpty());
@@ -3020,12 +3023,12 @@ void TestRepaint::mergeStopsAtAnUnlikeNeighbour()
                  QBrush(Qt::NoBrush));
     context.rect(QCP::Data { 75, 10 }, QCP::Data { 100, 40 }, QPen(Qt::black, 2.0), brush);
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     // The dashed submission sits between the two solid ones. Folding the second solid rect into
@@ -3056,12 +3059,12 @@ void TestRepaint::dashesMergeOnlyWithEqualPhase()
     shifted.setDashOffset(3.0);
     context.polyline(third, shifted);
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     // The first two dashes share pattern, width and phase: one run. The shifted one restarts the
@@ -3137,7 +3140,7 @@ void TestRepaint::panDoesNotMarkTheLayerDirty()
     plot->rescaleAxes();
     plot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!plot->isReplotQueued(), 5000);
-    auto* layer = plot->plottableRhiLayer(graph->layer());
+    auto* layer = Internals::plottableRhiLayer(*plot, graph->layer());
     QVERIFY(layer);
     // The upload happens in the compositor's frame, not in replot(): wait for it.
     QTRY_VERIFY_WITH_TIMEOUT(layer->solidVertexUploads() > 0, 5000);
@@ -3239,7 +3242,7 @@ void TestRepaint::aPanReusesGeometryAndMatchesAFreshReplot()
         QSKIP("no QRhi on this platform");
     waitUntilSettled(*plot);
     QCPGraph* graph = plot->graph(0);
-    auto* layer = plot->plottableRhiLayer(graph->layer());
+    auto* layer = Internals::plottableRhiLayer(*plot, graph->layer());
     QVERIFY(layer);
     QTRY_VERIFY_WITH_TIMEOUT(layer->solidVertexUploads() > 0, 5000);
 
@@ -3459,12 +3462,12 @@ void TestRepaint::gpuRectFillsBeforeStroking()
     const QBrush brush(QColor(40, 160, 90));
     context.rect(QCP::Data { 10, 10 }, QCP::Data { 80, 60 }, QPen(Qt::black, 2.0), brush);
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     const auto& entries = layer->drawEntries();
@@ -3488,12 +3491,12 @@ void TestRepaint::unequalFillBetweenBecomesAnImage()
         std::vector<QPointF> { { 0, 0 }, { 10, 1 } });
     context.fillBetween(upper, lower, QBrush(QColor(60, 60, 200)));
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     // Pairing two series of different lengths is not a ribbon: the fill is rasterised instead, and
@@ -3553,7 +3556,7 @@ void TestRepaint::textureBrushStacksLikeSolid()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     const QImage texture = flatTexture(QColor(240, 140, 20));
     const auto crossingColour = [&](bool rectLast)
@@ -3579,7 +3582,7 @@ void TestRepaint::textureBrushStacksLikeSolid()
         layer->clear();
         QCPResolveCache cache;
         qcp::QCPRasterFallback fallback;
-        qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
         return sampleAt(plot, screenOf(plot), 200, 150);
@@ -3615,12 +3618,12 @@ void TestRepaint::freePolygonFillKeepsItsPlace()
         std::vector<QPointF> { { 30, 175 }, { 110, 175 } });
     context.polyline(line, QPen(Qt::blue, 8));
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     const QImage image = screenOf(plot);
@@ -3683,7 +3686,7 @@ void TestRepaint::overlappingMergedBarsKeepPaintersOrder()
     plot->replot();
     waitUntilSettled(*plot);
 
-    auto* layer = plot->plottableRhiLayer(bars->layer());
+    auto* layer = Internals::plottableRhiLayer(*plot, bars->layer());
     QVERIFY(layer);
     // Six solid commands with the same clip, offset and alpha, their vertices one after the other:
     // the whole stack is one submission, which is what makes its vertex order decide the pixels.
@@ -3768,13 +3771,13 @@ void TestRepaint::pannedFallbackDoesNotReupload()
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.rect(QCP::Data { 60, 60 }, QCP::Data { 340, 240 }, QPen(Qt::NoPen), gradientBrush());
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
     const auto replay = [&]
     {
-        qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
     };
@@ -3810,12 +3813,12 @@ void TestRepaint::gradientFillMatchesExport()
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.rect(QCP::Data { 60, 60 }, QCP::Data { 340, 240 }, QPen(Qt::NoPen), gradientBrush());
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     const QImage screen = screenOf(plot);
@@ -3852,13 +3855,13 @@ void TestRepaint::rasterFallbackIsCapped()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     const QSize viewport = plot->rhiOutputSize();
     const auto replayWith
         = [&](QCPDrawContext& context, QCPResolveCache& cache, qcp::QCPRasterFallback& fallback)
     {
-        qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                          viewport);
     };
@@ -3948,7 +3951,7 @@ void TestRepaint::reusedRecordingKeepsItsImagesAtTheCap()
         QSKIP("no QRhi on this platform");
     plot->xAxis->setRange(0, 6);
     plot->yAxis->setRange(0, 2);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
 
     const QColor solid(200, 60, 60);
@@ -4020,7 +4023,7 @@ void TestRepaint::zoomedFallbackIsRepainted()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext recording(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     // Far wider than the viewport: any range crops it to the same device rect.
@@ -4031,7 +4034,7 @@ void TestRepaint::zoomedFallbackIsRepainted()
     const auto replayThrough = [&](const QCPDrawFrame& frame)
     {
         layer->clear();
-        qcpReplayWithRhi(recording.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(recording.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          frame, cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
         return pixelAt(plot, screenOf(plot), 100, 150);
@@ -4062,7 +4065,7 @@ void TestRepaint::clippedFallbackFollowsTheShape()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext recording(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     // A U wider than the viewport, with its concavity at widget x 150..250.
@@ -4077,7 +4080,7 @@ void TestRepaint::clippedFallbackFollowsTheShape()
     const auto replayThrough = [&](const QCPDrawFrame& frame)
     {
         layer->clear();
-        qcpReplayWithRhi(recording.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(recording.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          frame, cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
         return screenOf(plot);
@@ -4110,7 +4113,7 @@ void TestRepaint::twoRecordingsDoNotShareAnImage()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
@@ -4121,7 +4124,7 @@ void TestRepaint::twoRecordingsDoNotShareAnImage()
         context.rect(QCP::Data { 60, 60 }, QCP::Data { 340, 240 }, QPen(Qt::NoPen),
                      flatGradientBrush(colour));
         layer->clear();
-        qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
         return pixelAt(plot, screenOf(plot), 200, 150);
@@ -4148,7 +4151,7 @@ void TestRepaint::eachRasterisedCommandDrawsAtItsPlace()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.rect(QCP::Data { 60, 60 }, QCP::Data { 160, 240 }, QPen(Qt::NoPen),
@@ -4159,7 +4162,7 @@ void TestRepaint::eachRasterisedCommandDrawsAtItsPlace()
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     QCOMPARE(int(layer->imageDrawEntries().size()), 2);
@@ -4182,7 +4185,7 @@ void TestRepaint::brokenImagePipelineFallsBackToThePainter()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.rect(QCP::Data { 60, 60 }, QCP::Data { 340, 240 }, QPen(Qt::NoPen), gradientBrush());
@@ -4193,7 +4196,7 @@ void TestRepaint::brokenImagePipelineFallsBackToThePainter()
 
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
     QVERIFY2(layer->imageDrawEntries().isEmpty(), "the layer took an image it cannot draw");
@@ -4224,7 +4227,7 @@ void TestRepaint::unusedFallbackTexturesAreReleased()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext withImage(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     withImage.rect(QCP::Data { 60, 60 }, QCP::Data { 340, 240 }, QPen(Qt::NoPen), gradientBrush());
@@ -4238,7 +4241,7 @@ void TestRepaint::unusedFallbackTexturesAreReleased()
     const auto replay = [&](const QCPDrawContext& context)
     {
         layer->clear();
-        qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+        qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                          context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                          plot->rhiOutputSize());
         return screenOf(plot);
@@ -4315,7 +4318,7 @@ void TestRepaint::anImageIsAGpuCommand()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot); // data units are widget pixels
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.image(QCP::Data { 100, 100 }, QCP::Data { 300, 200 }, redBlueImage());
@@ -4323,7 +4326,7 @@ void TestRepaint::anImageIsAGpuCommand()
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
 
@@ -4356,7 +4359,7 @@ void TestRepaint::aPannedImageIsNotUploadedAgain()
     auto item = plot->add<ImageItem>(QCP::Data { 100, 100 }, QCP::Data { 300, 200 }, redBlueImage());
     plot->replot();
     waitUntilSettled(*plot);
-    auto* layer = plot->plottableRhiLayer(item->layer());
+    auto* layer = Internals::plottableRhiLayer(*plot, item->layer());
     QVERIFY(layer);
     QCOMPARE(int(layer->imageDrawEntries().size()), 1);
     const int uploads = layer->imageUploads();
@@ -4466,14 +4469,14 @@ void TestRepaint::anImageTooBigForATextureIsPainted()
     QImage huge(limit + 1, 1, QImage::Format_ARGB32_Premultiplied);
     huge.fill(QColor(40, 180, 60));
 
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     context.image(QCP::Data { 100, 100 }, QCP::Data { 300, 200 }, huge);
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
 
@@ -4542,7 +4545,7 @@ void TestRepaint::fiveImagesOnOneLayerStayOnTheGpu()
     if (!plot)
         QSKIP("no QRhi on this platform");
     usePixelRanges(plot);
-    auto* layer = plot->plottableRhiLayer(plot->currentLayer());
+    auto* layer = Internals::plottableRhiLayer(*plot, plot->currentLayer());
     QVERIFY(layer);
     QCPDrawContext context(plot->xAxis, plot->yAxis, plot->axisRect(), nullptr);
     for (int i = 0; i < 5; ++i)
@@ -4556,7 +4559,7 @@ void TestRepaint::fiveImagesOnOneLayerStayOnTheGpu()
     layer->clear();
     QCPResolveCache cache;
     qcp::QCPRasterFallback fallback;
-    qcpReplayWithRhi(context.drawList(), *layer, *plot->scatterRhiLayer(plot->currentLayer()),
+    qcpReplayWithRhi(context.drawList(), *layer, *Internals::scatterRhiLayer(*plot, plot->currentLayer()),
                      context.frame(), cache, fallback, plot->bufferDevicePixelRatio(),
                      plot->rhiOutputSize());
 

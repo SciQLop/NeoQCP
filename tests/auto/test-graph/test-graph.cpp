@@ -1,4 +1,5 @@
 #include "test-graph.h"
+#include "internals.h"
 #include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include "../plain-row-summary.h"
@@ -39,6 +40,8 @@
 #include <span>
 #include <thread>
 #include <vector>
+
+using qcp::detail::Internals;
 
 void TestGraph::init()
 {
@@ -791,7 +794,7 @@ void TestGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
 
     int lineBreaks = 0;
     int fillJoins = 0;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
@@ -1815,7 +1818,7 @@ Q_DECLARE_METATYPE(Edit)
 // a QRhi there is no framebuffer to read: the recording the frame was made from answers alone.
 bool TestGraph::shownInRed(QCPGraph* graph, double key, double value)
 {
-    if (graph->mCore.recordedPolylinePointCount() == 0)
+    if (Internals::recordedPolylinePointCount(graph->mCore) == 0)
         return false;
     QCustomPlot* plot = graph->parentPlot();
     const QImage frame = plot->grabFramebuffer();
@@ -1923,7 +1926,7 @@ void TestGraph::theOldBinsTakeNoColourFromTheEditedRows()
     mPlot->replot();
     QVERIFY(mg->mL2Result);
     QVERIFY(!mg->mL2HasOrigin);
-    QVERIFY(mg->mCore.recordedPolylinePointCount() > 0);
+    QVERIFY(Internals::recordedPolylinePointCount(mg->mCore) > 0);
 
     gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
@@ -1983,7 +1986,7 @@ void TestGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
 
     const auto bandStart = [&]
     {
-        for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(band->mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 return fill->upper->front().x();
         return std::numeric_limits<double>::infinity();
@@ -2161,7 +2164,7 @@ QString TestGraph::staleness(const QCPGraph* graph)
 double TestGraph::highestDrawn(const QCPGraph* graph)
 {
     double highest = qQNaN();
-    for (const qcp::QCPDrawCommand& command : graph->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(graph->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
                 highest = std::fmax(highest, point.y());
@@ -2237,7 +2240,7 @@ void TestGraph::aSelectedRangeIsDrawnAtItsRowsInAStream()
     QVERIFY(mg->mL1Cache && mg->mL2Result);
 
     std::vector<double> keys;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
             line && line->pen.color() == QColor(Qt::blue))
             for (const QPointF& point : *line->points)
@@ -3626,14 +3629,14 @@ void TestGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
     show(mPlot, shownTo);
     QVERIFY(mg->mL2Result);
     const double highest = highestDrawn(mg);
-    const int points = mg->mCore.recordedPolylinePointCount();
+    const int points = Internals::recordedPolylinePointCount(mg->mCore);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(picture.width(), picture.height()) }).isNull());
 
     PipelineGate gate(mPlot);
     edit(mg);
     QVERIFY(mg->pipeline().isBusy());
     QCOMPARE(highestInANewFrame(mg), highest);
-    QCOMPARE(mg->mCore.recordedPolylinePointCount(), points);
+    QCOMPARE(Internals::recordedPolylinePointCount(mg->mCore), points);
     gate.open();
     QVERIFY(settles(mg));
     QCOMPARE(staleness(mg), QString());
@@ -4003,7 +4006,7 @@ void TestGraph::aBandFollowsAStream()
     mPlot->replot();
     const auto bandEnd = [&]
     {
-        for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(band->mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 return fill->upper->back().y();
         return qQNaN();
@@ -4070,11 +4073,11 @@ void TestGraph::aNegativeLogRangeIsThinned()
     mPlot->replot();
 
     const int width = mPlot->axisRect()->width();
-    const int points = mg->mCore.recordedPolylinePointCount();
+    const int points = Internals::recordedPolylinePointCount(mg->mCore);
     QVERIFY(points > width);
     QVERIFY2(points <= 4 * width, qPrintable(QString("%1 points, %2 pixels").arg(points).arg(width)));
     std::vector<QPointF> found;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             std::ranges::copy_if(*line->points, std::back_inserter(found),
                                  [](const QPointF& point) { return qAbs(point.y()) == 5.0; });
@@ -4118,10 +4121,10 @@ void TestGraph::rowsWithoutAKeyAreSkipped()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     mPlot->replot();
 
-    QCOMPARE(mg->mCore.recordedPolylineNaNs(), 0);
+    QCOMPARE(Internals::recordedPolylineNaNs(mg->mCore), 0);
     double before = 0.0;
     const double pixel = double(rows) / mPlot->axisRect()->width();
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
             {
@@ -4175,7 +4178,7 @@ void TestGraph::aSelectedRangeIsDrawnAtItsKeys()
             if (qIsFinite(point.x()))
                 keys.push_back(point.x());
     };
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
     {
         const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
         const auto* markers = std::get_if<qcp::MarkersCmd>(&command);
@@ -5389,7 +5392,7 @@ void TestGraph::zoomedOutLinesAreThinnedToThePixelWidth()
 
     // ~2 points per pixel plus a few interval endpoints; unthinned L2 is ~8 per pixel.
     const int budget = 3 * mPlot->xAxis->axisRect()->width() * columns;
-    const int points = mg->mCore.recordedPolylinePointCount();
+    const int points = Internals::recordedPolylinePointCount(mg->mCore);
     QVERIFY2(points <= budget,
              qPrintable(QString("recorded %1 points for a budget of %2").arg(points).arg(budget)));
 }
@@ -5678,7 +5681,7 @@ void TestGraph::adaptiveSamplingOffRecordsEveryRow()
     mPlot->xAxis->setRange(0, n - 1);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot();
-    QCOMPARE(mg->mCore.recordedPolylinePointCount(), n);
+    QCOMPARE(Internals::recordedPolylinePointCount(mg->mCore), n);
 }
 
 // On a log value axis an impulse drops to the axis' bottom, which moves with the value range: a
@@ -5712,7 +5715,7 @@ void TestGraph::logKeyCentreStepSitsHalfwayOnScreen()
     mPlot->replot();
 
     bool found = false;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
                 found = found || std::abs(point.x() - std::sqrt(10.0)) < 1e-9;
@@ -5732,7 +5735,7 @@ void TestGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
     mPlot->replot();
 
     bool found = false;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
             for (const QPointF& point : *fill->upper)
                 found = found || std::abs(point.x() - std::sqrt(10.0)) < 1e-9;
@@ -5752,7 +5755,7 @@ void TestGraph::anEmptyViewDoesNotOutliveAZoomOut()
     const auto drawnInView = [&]
     {
         int points = 0;
-        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
             if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
                 points += int(std::ranges::count_if(*line->points, [&](const QPointF& point)
                                                     { return mPlot->xAxis->range().contains(point.x()); }));
@@ -6131,7 +6134,7 @@ void TestGraph::fillsFollowTheViewOnTheGpu()
     mPlot->xAxis->setRange(1, 3);
     mPlot->yAxis->setRange(-1, 5);
     mPlot->replot();
-    QVERIFY(mPlot->plottableRhiLayer(mg->layer())); // the GPU branch ran, not only the export one
+    QVERIFY(Internals::plottableRhiLayer(*mPlot, mg->layer())); // the GPU branch ran, not only the export one
     const QPoint inside(int(mPlot->xAxis->coordToPixel(2)), int(mPlot->yAxis->coordToPixel(1.5)));
     QVERIFY2(isRedish(colourAt(mPlot->grabFramebuffer(), inside)),
              "the fill is not drawn for the first view");
@@ -6157,7 +6160,7 @@ void TestGraph::bandEdgeAtZeroOnALogAxisStaysPastTheEdgeUnderAGpuPan()
     mPlot->axisRect()->setMargins(QMargins(50, 20, 20, 30));
     mPlot->xAxis->setTicks(false);
     mPlot->replot();
-    QVERIFY(mPlot->plottableRhiLayer(mg->layer()));
+    QVERIFY(Internals::plottableRhiLayer(*mPlot, mg->layer()));
 
     mPlot->yAxis->setRange(0.05, 50); // the content moves up a tenth of the axis
     mPlot->replot();
@@ -6381,7 +6384,7 @@ void TestGraph::anAlternatingDenseErrorBandRecordsTwoFills()
     mPlot->yAxis->setRange(0, 10);
     renderOf(mPlot);
     int fills = 0;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
     {
         const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command);
         if (!fill)
@@ -6402,7 +6405,7 @@ void TestGraph::dashedErrorBarsAreDrawn()
     const QPen bars[] = { QPen(Qt::red, 2, Qt::DashLine), QPen(Qt::red, 2) };
     mg->setComponentPens({ bars[0], bars[1], bars[1] });
     mPlot->replot();
-    QVERIFY(mPlot->plottableRhiLayer(mg->layer())); // the GPU branch ran, not only the export one
+    QVERIFY(Internals::plottableRhiLayer(*mPlot, mg->layer())); // the GPU branch ran, not only the export one
 
     // How many pixels of the bar over key 2, between the values 3 and 7, are inked at all: a dash
     // pattern leaves gaps down the column, so the count is what says the bar is drawn.
@@ -7541,7 +7544,7 @@ void TestGraph::aPanOfAFewSecondsIsNoZoom()
 void TestGraph::aZoomPreparesOnlyTheView()
 {
     auto* graph = denseGraphDrawn(mPlot);
-    const auto recordedKeys = [&] { return graph->mCore.recordedList().keyWindow->keys; };
+    const auto recordedKeys = [&] { return Internals::recordedList(graph->mCore).keyWindow->keys; };
     const auto binnedKeys = [&]
     { return QCPRange(graph->mL2Result->keyAt(0), graph->mL2Result->keyAt(graph->mL2Result->size() - 1)); };
 
@@ -7706,7 +7709,7 @@ void TestGraph::colouredLineIsOneCommandPerComponent()
     mPlot->replot();
 
     QCOMPARE(mg->componentCount(), 3);
-    QCOMPARE(mg->mCore.recordedCommandCount(), 3);
+    QCOMPARE(Internals::recordedCommandCount(mg->mCore), 3);
 }
 
 // The waterfall shifts each row through its own source: the drawn lines must sit at the offsets.
@@ -7756,7 +7759,7 @@ void TestGraph::logKeyAxisBigGraphIsThinned()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10000);
     mPlot->replot();
 
-    const int points = mg->mCore.recordedPolylinePointCount();
+    const int points = Internals::recordedPolylinePointCount(mg->mCore);
     const int budget = 4 * mPlot->axisRect()->width();
     QVERIFY2(points > 0, "nothing was recorded");
     QVERIFY2(points <= budget,
@@ -7779,9 +7782,9 @@ void TestGraph::fillIsOneRibbonCommand()
     const qcp::FillBetweenCmd* fill = nullptr;
     int fills = 0;
     int painterCommands = 0;
-    for (int i = 0; i < band->mCore.recordedCommandCount(); ++i)
+    for (int i = 0; i < Internals::recordedCommandCount(band->mCore); ++i)
     {
-        const qcp::QCPDrawCommand& command = band->mCore.recordedList().commands[i];
+        const qcp::QCPDrawCommand& command = Internals::recordedList(band->mCore).commands[i];
         if (const auto* candidate = std::get_if<qcp::FillBetweenCmd>(&command))
         {
             fill = candidate;
@@ -7795,7 +7798,7 @@ void TestGraph::fillIsOneRibbonCommand()
     QCOMPARE(fill->upper->size(), std::size_t(3));
     QCOMPARE(fill->lower->size(), std::size_t(3));
     QCOMPARE(fill->brush.color().alpha(), 64);
-    QVERIFY(qcp::commandKind(band->mCore.recordedList().commands[0]).gpu);
+    QVERIFY(qcp::commandKind(Internals::recordedList(band->mCore).commands[0]).gpu);
 }
 
 // A fill between two components is still one ribbon: both edges are series of the same length.
@@ -7811,7 +7814,7 @@ void TestGraph::fillBetweenComponentsIsOneRibbon()
     renderOf(mPlot);
 
     const qcp::FillBetweenCmd* fill = nullptr;
-    for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(band->mCore).commands)
         if (const auto* candidate = std::get_if<qcp::FillBetweenCmd>(&command))
             fill = candidate;
     QVERIFY(fill);
@@ -8023,10 +8026,10 @@ void TestGraph::theBandStaysOnTheGpuRibbon()
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 4);
     mPlot->replot();
-    QVERIFY(mPlot->plottableRhiLayer(pair.owner->layer()));
+    QVERIFY(Internals::plottableRhiLayer(*mPlot, pair.owner->layer()));
 
     const qcp::FillBetweenCmd* fill = nullptr;
-    for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(band->mCore).commands)
         if (const auto* candidate = std::get_if<qcp::FillBetweenCmd>(&command))
             fill = candidate;
     QVERIFY(fill);
@@ -8055,11 +8058,11 @@ void TestGraph::fillsDrawUnderErrorBarsUnderLines()
     const QImage image = renderOf(mPlot);
 
     int fills = 0;
-    for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(band->mCore).commands)
         fills += std::get_if<qcp::FillBetweenCmd>(&command) != nullptr;
     QVERIFY2(fills >= 1, "the fill recorded no band");
     int bars = -1, line = -1;
-    const auto& commands = mg->mCore.recordedList().commands;
+    const auto& commands = Internals::recordedList(mg->mCore).commands;
     for (int i = 0; i < int(commands.size()); ++i)
     {
         if (bars < 0 && std::get_if<qcp::ErrorBarsCmd>(&commands[i]))
@@ -8100,7 +8103,7 @@ void TestGraph::fillsDrawUnderLinesOnTheGpu()
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot();
-    QVERIFY(mPlot->plottableRhiLayer(mg->layer()));
+    QVERIFY(Internals::plottableRhiLayer(*mPlot, mg->layer()));
     const QImage frame = mPlot->grabFramebuffer();
     QVERIFY2(isRedish(colourAt(frame, pixelOf(mPlot, 2.5, 5.0))),
              "the line must draw over the fill on the GPU");
@@ -8141,7 +8144,7 @@ void TestGraph::errorBarsAreOneCommand()
 
     const qcp::ErrorBarsCmd* bars = nullptr;
     int count = 0;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* candidate = std::get_if<qcp::ErrorBarsCmd>(&command))
         {
             bars = candidate;
@@ -8170,7 +8173,7 @@ void TestGraph::denseErrorBarsAreABand()
 
     int fills = 0, bars = 0;
     const qcp::FillBetweenCmd* fill = nullptr;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
     {
         if (const auto* candidate = std::get_if<qcp::FillBetweenCmd>(&command))
         {
@@ -8216,7 +8219,7 @@ void TestGraph::legendIconShowsEachComponent()
     QCOMPARE(image.pixelColor(50, 10).rgb(), QColor(Qt::blue).rgb());
 
     int lines = 0;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.iconRecordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::iconRecordedList(mg->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
             ++lines;
@@ -8446,7 +8449,7 @@ void TestGraph::aClickedRowIsDrawnSelected()
         mPlot->replot();
         QCOMPARE(bool(mg->mL2Result), rows >= kResampledRows);
         const QPointF clicked(row, noise(row));
-        const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+        const std::vector<QPointF> drawn = selectedPoints(Internals::recordedList(mg->mCore).commands);
         // A thinned line draws a row up to a pixel beside its key.
         QVERIFY2(std::ranges::any_of(drawn, [&](const QPointF& p)
                                      { return p.y() == clicked.y() && qAbs(p.x() - clicked.x()) <= pixel; }),
@@ -8471,7 +8474,7 @@ void TestGraph::aFewRowsInsideOnePixelAreDrawnSelected()
     const auto rows = std::views::iota(first, first + 10);
     const int lowest = std::ranges::min(rows, {}, noise);
     const int highest = std::ranges::max(rows, {}, noise);
-    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    const std::vector<QPointF> drawn = selectedPoints(Internals::recordedList(mg->mCore).commands);
     QVERIFY(isAmong(drawn, QPointF(lowest, noise(lowest))));
     QVERIFY(isAmong(drawn, QPointF(highest, noise(highest))));
     for (const QPointF& point : drawn)
@@ -8500,7 +8503,7 @@ void TestGraph::theSelectedRowsOfANoisyLineAreDrawn()
     mg->setSelection(band);
     mPlot->replot();
 
-    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    const std::vector<QPointF> drawn = selectedPoints(Internals::recordedList(mg->mCore).commands);
     const double width = mPlot->axisRect()->width();
     QVERIFY2(drawn.size() <= 8.0 * width, qPrintable(QString::number(drawn.size())));
     for (const QPointF& point : drawn)
@@ -8525,13 +8528,13 @@ void TestGraph::aClickedRowOnALogAxisIsDrawnSelected()
         mg->setSelection(QCPDataSelection(QCPDataRange(row, row + 1)));
         mPlot->replot();
         QVERIFY(mg->mL2Result);
-        const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+        const std::vector<QPointF> drawn = selectedPoints(Internals::recordedList(mg->mCore).commands);
         QVERIFY2(isAmong(drawn, QPointF(row, noise(row))), qPrintable(QString::number(row)));
         QVERIFY2(blueNear(renderOf(mPlot), pixelOf(mPlot, row, noise(row))), qPrintable(QString::number(row)));
     }
     mg->setSelection(QCPDataSelection(QCPDataRange(0, 1))); // key 0 has no place on a log axis
     mPlot->replot();
-    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+    QVERIFY(selectedPoints(Internals::recordedList(mg->mCore).commands).empty());
 }
 
 // Two selected rows far apart hold only the edges of their bins: both are drawn.
@@ -8623,7 +8626,7 @@ void TestGraph::aSelectedRangeEndingInRowsWithoutAKeyIsDrawn()
     mPlot->replot();
     QVERIFY(mg->mL2Result);
 
-    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    const std::vector<QPointF> drawn = selectedPoints(Internals::recordedList(mg->mCore).commands);
     const auto countIn = [&](int begin, int end)
     { return std::ranges::count_if(drawn, [&](const QPointF& p) { return p.x() >= begin && p.x() < end; }); };
     QVERIFY(countIn(first, first + 9) > 0);
@@ -8637,7 +8640,7 @@ void TestGraph::theDotOfASelectedRowFollowsThePen()
     {
         mPlot->replot();
         std::vector<QCPScatterStyle> styles;
-        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
             if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
                 styles.push_back(*markers->style);
         return styles;
@@ -8660,16 +8663,16 @@ void TestGraph::aSelectedRowWithNothingToDrawAddsNothing()
     mPlot->yAxis->setRange(0, 2);
     mg->setSelection(QCPDataSelection(QCPDataRange(2, 3))); // no value
     mPlot->replot();
-    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+    QVERIFY(selectedPoints(Internals::recordedList(mg->mCore).commands).empty());
 
     mg->setSelection(QCPDataSelection(QCPDataRange(8, 9))); // no such row
     mPlot->replot();
-    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+    QVERIFY(selectedPoints(Internals::recordedList(mg->mCore).commands).empty());
 
     mg->setSelectable(QCP::stWhole); // the whole line is selected: it needs no point of its own
     mg->setSelection(QCPDataSelection(QCPDataRange(1, 2)));
     mPlot->replot();
-    QVERIFY(std::ranges::none_of(mg->mCore.recordedList().commands,
+    QVERIFY(std::ranges::none_of(Internals::recordedList(mg->mCore).commands,
                                  [](const qcp::QCPDrawCommand& c) { return std::holds_alternative<qcp::MarkersCmd>(c); }));
 }
 
@@ -8686,7 +8689,7 @@ void TestGraph::aSelectedRowIsDrawnInItsColour()
     mPlot->replot();
 
     const qcp::MarkersCmd* dot = nullptr;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
         if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
             dot = markers;
     QVERIFY(dot && dot->points->size() == 1 && dot->colours && dot->colours->size() == 1);
@@ -9174,7 +9177,7 @@ void TestGraph::aCloudOnNegativeLogAxesHasItsMarkers()
     std::ranges::reverse(points);
     const auto* graph = cloudGraph(mPlot, points);
 
-    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+    const std::vector<QPointF> marked = markerPoints(Internals::recordedList(graph->mCore), anyStyle);
     QVERIFY(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))));
 }
 
@@ -9187,7 +9190,7 @@ void TestGraph::aCloudHasAMarkerWhereverItHasRows()
     const std::vector<QPointF> points = cloudOf(rows);
     const auto* graph = cloudGraph(mPlot, points);
 
-    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+    const std::vector<QPointF> marked = markerPoints(Internals::recordedList(graph->mCore), anyStyle);
     QVERIFY2(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))), "a part of the cloud has no marker");
     QVERIFY2(marked.size() < std::size_t(rows), "rows that share a pixel have a marker each");
 }
@@ -9206,7 +9209,7 @@ void TestGraph::aCloudKeepsItsMarkersInAPanAndNotInAZoom()
     {
         mPlot->yAxis->setRange(values);
         mPlot->replot();
-        const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+        const std::vector<QPointF> marked = markerPoints(Internals::recordedList(graph->mCore), anyStyle);
         QVERIFY2(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, points))),
                  qPrintable(QString("%1 markers from %2 on").arg(marked.size()).arg(values.lower)));
     }
@@ -9222,7 +9225,7 @@ void TestGraph::aCloudIsDrawnOnTheWidestLogAxes()
         mPlot->xAxis->setRange(range);
         mPlot->yAxis->setRange(range);
         mPlot->replot();
-        QVERIFY(!markerPoints(graph->mCore.recordedList(), anyStyle).empty());
+        QVERIFY(!markerPoints(Internals::recordedList(graph->mCore), anyStyle).empty());
     }
 }
 
@@ -9242,7 +9245,7 @@ void TestGraph::eachPixelOfTheSelectedRowsHasASelectedMarker()
     for (std::size_t row = 0; row < points.size(); row += 100)
         selected.push_back(points[row]);
     const auto isBlue = [](const QCPScatterStyle& style) { return style.pen().color() == QColor(Qt::blue); };
-    const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), isBlue);
+    const std::vector<QPointF> marked = markerPoints(Internals::recordedList(graph->mCore), isBlue);
     QVERIFY(covers(pixelsOf(*mPlot, marked), pixelsOf(*mPlot, pointsInView(*mPlot, selected))));
     for (const QPointF& point : marked)
         QVERIFY(std::ranges::binary_search(selected, point.x(), {}, &QPointF::x));
@@ -9260,7 +9263,7 @@ void TestGraph::theMarkersLeftOutStayTheSameInAPan()
     {
         mPlot->xAxis->setRange(lower, lower + 10);
         mPlot->replot();
-        const std::vector<QPointF> marked = markerPoints(graph->mCore.recordedList(), anyStyle);
+        const std::vector<QPointF> marked = markerPoints(Internals::recordedList(graph->mCore), anyStyle);
         QVERIFY(!marked.empty());
         for (const QPointF& point : marked)
             QCOMPARE(int(point.x()) % 7, 0);
@@ -9271,7 +9274,7 @@ void TestGraph::fewRowsHaveAMarkerEach()
 {
     const std::vector<QPointF> points = cloudOf(20'000);
     const auto* graph = cloudGraph(mPlot, points);
-    QCOMPARE(markerPoints(graph->mCore.recordedList(), anyStyle), points);
+    QCOMPARE(markerPoints(Internals::recordedList(graph->mCore), anyStyle), points);
 }
 
 void TestGraph::aBurstOfEditsIsShownOnce()

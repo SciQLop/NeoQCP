@@ -1,4 +1,5 @@
 #include "test-pipeline.h"
+#include "internals.h"
 #include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include <QElapsedTimer>
@@ -35,6 +36,8 @@
 #include <plottables/plottable-waterfall.h>
 #include <qcustomplot.h>
 #include <thread>
+
+using qcp::detail::Internals;
 
 namespace {
 using GenericPipeline = QCPAsyncPipeline<QCPDataSource, QCPDataSource>;
@@ -1788,7 +1791,7 @@ void TestPipeline::aGraphWhoseJobThrowsDrawsItsRows()
     graph->setDataSource(source);
     QTRY_VERIFY_WITH_TIMEOUT(!graph->busy() && !graph->hasPendingData(), 5000);
     mPlot->replot();
-    QVERIFY(graph->mCore.recordedPolylinePointCount() > 500);
+    QVERIFY(Internals::recordedPolylinePointCount(graph->mCore) > 500);
     QVERIFY(!graph->mL2Result);
 
     mPlot->xAxis->setRange(0, rows / 2); // nothing asks for the same job again
@@ -1819,7 +1822,7 @@ void TestPipeline::aGraphWhoseColouredJobThrowsDrawsItsRows()
     graph->setColorValues(std::vector<double>(rows, 1.0)); // asks for a summary with row numbers
     QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 5000);
     mPlot->replot();
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->points->size() > 500);
     QVERIFY(line->colours);
     QCOMPARE(ErrorWarnings::seen(), 1);
@@ -2313,7 +2316,7 @@ void TestPipeline::aSummaryAfterAFailedJobIsUsed()
     QCOMPARE(ErrorWarnings::seen(), 1);
     mPlot->replot();
     QVERIFY(graph->mL2Result);
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->colours);
     QVERIFY(line->points->size() < 10'000);
 }
@@ -4012,7 +4015,7 @@ void TestPipeline::reversedKeyAxisKeepsContourLabelsWithTheirLines()
     QCOMPARE(labels.size(), 1);
     // Level 2 sits between the 1 and 3 sample columns: u = 0.25 of the grid, key 6 here.
     double key = qQNaN();
-    for (const auto& command : hist->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(hist->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& candidate : *line->points)
                 if (!std::isnan(candidate.x()))
@@ -4060,7 +4063,7 @@ void TestPipeline::histogram2dContoursMapALogKeyGeometrically()
     QVERIFY(!mPlot->toPixmap().isNull());
 
     QPointF point(qQNaN(), qQNaN());
-    for (const auto& command : hist->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(hist->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
             for (const QPointF& candidate : *line->points)
@@ -4893,13 +4896,13 @@ void TestPipeline::multiGraphGapThresholdZeroDrawsIrregularSteps()
     mPlot->xAxis->setRange(0, 12);
     mPlot->yAxis->setRange(-1, 2);
     mPlot->replot();
-    QCOMPARE(g->mCore.recordedCommandCount(), 1);
-    QVERIFY(g->mCore.recordedPolylineNaNs() > 0);
+    QCOMPARE(Internals::recordedCommandCount(g->mCore), 1);
+    QVERIFY(Internals::recordedPolylineNaNs(g->mCore) > 0);
 
     g->setGapThreshold(0);
     QCOMPARE(g->gapThreshold(), 0.0);
     mPlot->replot();
-    QCOMPARE(g->mCore.recordedPolylineNaNs(), 0);
+    QCOMPARE(Internals::recordedPolylineNaNs(g->mCore), 0);
 }
 
 namespace {
@@ -4936,11 +4939,11 @@ void TestPipeline::multiGraphGapThresholdReachesResampledSource()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
     mPlot->replot();
     QVERIFY(g->mL2Result);
-    QVERIFY(g->mCore.recordedPolylineNaNs() > 0);
+    QVERIFY(Internals::recordedPolylineNaNs(g->mCore) > 0);
 
     g->setGapThreshold(0);
     mPlot->replot();
-    QCOMPARE(g->mCore.recordedPolylineNaNs(), 0);
+    QCOMPARE(Internals::recordedPolylineNaNs(g->mCore), 0);
 }
 
 namespace {
@@ -5001,7 +5004,7 @@ void TestPipeline::multiGraphUniformDataNeverBreaksAtAnyZoom()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
 
     const auto broken = zoomsThatBreakUniformData(
-        mPlot, [g] { return g->mCore.recordedPolylineNaNs(); }, [g] { return bool(g->mL2Result); });
+        mPlot, [g] { return Internals::recordedPolylineNaNs(g->mCore); }, [g] { return bool(g->mL2Result); });
     QVERIFY2(broken.isEmpty(), qPrintable(broken.join("; ")));
     QVERIFY2(g->mL2Result, "the widest zoom must be drawn from L2, or this test checks nothing");
 }
@@ -5029,7 +5032,7 @@ void TestPipeline::multiGraphNaNHoleBreaksTheResampledLine()
         g->setGapThreshold(0);
         mPlot->replot();
         QVERIFY(g->mL2Result);
-        QVERIFY2(g->mCore.recordedPolylineNaNs() > 0, qPrintable(QString::number(perPixel)));
+        QVERIFY2(Internals::recordedPolylineNaNs(g->mCore) > 0, qPrintable(QString::number(perPixel)));
     }
 }
 
@@ -5051,7 +5054,7 @@ void TestPipeline::multiGraphNaNHoleInOneColumnBreaksThatLine()
     mPlot->xAxis->setRange(centre - span / 2, centre + span / 2);
     mPlot->replot();
     QVERIFY(g->mL2Result);
-    const int breaks = g->mCore.recordedPolylineNaNs();
+    const int breaks = Internals::recordedPolylineNaNs(g->mCore);
     qInfo() << "plot width" << mPlot->xAxis->axisRect()->width() << "px, column 0 breaks" << breaks;
     QVERIFY2(breaks > 0, "the hole was bridged: the recorded line has no break");
 }
@@ -5072,7 +5075,7 @@ void TestPipeline::sporadicNaNNeverBreaksTheResampledLine()
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
     QStringList broken = zoomsThatBreakUniformData(
-        mPlot, [g] { return g->mCore.recordedPolylineNaNs(); }, [g] { return bool(g->mL2Result); },
+        mPlot, [g] { return Internals::recordedPolylineNaNs(g->mCore); }, [g] { return bool(g->mL2Result); },
         subPixelNaN);
 
     QVERIFY2(broken.isEmpty(), qPrintable(broken.join("; ")));
@@ -5211,7 +5214,7 @@ void TestPipeline::logKeyAxisPanStaysCovered()
     // The thinned lines depend on the key view, so a pan records them again (no translation):
     // the recording holds data coordinates and must still span the view. A linear key window would stop at 190 and leave the right edge blank.
     double left = std::numeric_limits<double>::max(), right = std::numeric_limits<double>::lowest();
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
     {
         const auto* polyline = std::get_if<qcp::PolylineDataCmd>(&command);
         if (!polyline || !polyline->points)
@@ -5300,7 +5303,7 @@ QCPHistogram2D* bumpHistogram(QCustomPlot* plot)
 int recordedContourLines(const QCPDrawnCore& core)
 {
     int lines = 0;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         lines += std::get_if<qcp::PolylineDataCmd>(&command) != nullptr;
     return lines;
 }
@@ -5738,7 +5741,7 @@ void TestPipeline::graphThinningFollowsTheScaleWindow()
     mPlot->replot();
 
     std::set<int> columns;
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& p : *line->points)
                 if (std::isfinite(p.x()))
@@ -5775,7 +5778,7 @@ void TestPipeline::stepCentreOnASymlogAxis()
     mPlot->replot();
 
     double centre = qQNaN();
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& p : *line->points)
                 if (std::isfinite(p.x()) && std::abs(p.x() - 1.0) > 1e-9
@@ -5802,7 +5805,7 @@ void TestPipeline::stepCentreOnANegativeLogAxis()
     mPlot->replot();
 
     std::vector<QPointF> line;
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* polyline = std::get_if<qcp::PolylineDataCmd>(&command))
             line = *polyline->points;
     const std::vector<QPointF> want { { -1000, 0 }, { -100, 0 }, { -100, 0.5 }, { -10, 0.5 } };
@@ -5884,7 +5887,7 @@ void TestPipeline::aPanShowsTheNewPartAtOnce()
     mPlot->replot();
     QVERIFY(graph->mL2Result);
     const int width = mPlot->axisRect()->rect().width();
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10);
     QTest::qWait(300); // whatever the first frames started is over
     const int recordings = graph->mCore.recordingCount();
 
@@ -5897,12 +5900,12 @@ void TestPipeline::aPanShowsTheNewPartAtOnce()
         mPlot->xAxis->setRange(after);
     mPlot->replot();
     QCOMPARE(graph->mCore.recordingCount(), recordings); // the pan itself moves what is there
-    QVERIFY2(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10,
+    QVERIFY2(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10,
              "the part that came into view is blank");
 
     // The next pan starts from lines made around this view.
     QTRY_COMPARE_WITH_TIMEOUT(graph->mCore.recordingCount(), recordings + 1, 1500);
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10);
 }
 
 QCPGraph* TestPipeline::drawnMillionRows(const QCPScale& scale, const QCPRange& data, const QCPRange& view)
@@ -5969,7 +5972,7 @@ void TestPipeline::aResizeWithANewRangeDrawsTheWholeView()
 
     QTest::qWait(400); // past the 150 ms settle
     mPlot->replot();
-    const int columns = columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis);
+    const int columns = columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis);
     QVERIFY2(columns > width() * 9 / 10, qPrintable(QString("%1 of %2 columns").arg(columns).arg(width())));
 }
 
@@ -6023,7 +6026,7 @@ void TestPipeline::aGraphHiddenDuringAPanIsRightWhenShown()
 
     graph->setVisible(true);
     mPlot->replot();
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
 }
 
 void TestPipeline::aGraphOnlyMeasuredBeforeAPanIsRightWhenShown()
@@ -6044,7 +6047,7 @@ void TestPipeline::aGraphOnlyMeasuredBeforeAPanIsRightWhenShown()
 
     measured->setVisible(true);
     mPlot->replot();
-    QVERIFY(columnsDrawn(measured->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(measured->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
 }
 
 void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
@@ -6123,7 +6126,7 @@ void TestPipeline::theBinsFitTheSizeTheyAreDrawnAt()
         pixels = keyPixels();
     }
 
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     // A lowest and a highest value for each pixel of the view.
     const auto inView = std::ranges::count_if(*line->points, [&](const QPointF& p) { return keyAxis->range().contains(p.x()); });
@@ -6230,7 +6233,7 @@ public:
     std::vector<QPointF> outline() const
     {
         std::vector<QPointF> points;
-        for (const auto& command : mCore.recordedList().commands)
+        for (const auto& command : Internals::recordedList(mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 for (const auto& side : { fill->upper, fill->lower })
                     points.insert(points.end(), side->begin(), side->end());
@@ -6243,7 +6246,7 @@ public:
         std::vector<std::pair<int, int>> sides; // pixels
         const auto pixelInView = [&](double key)
         { return qRound(keyAxis()->coordToPixel(std::clamp(key, shown.lower, shown.upper))); };
-        for (const auto& command : mCore.recordedList().commands)
+        for (const auto& command : Internals::recordedList(mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 for (const auto& side : { fill->upper, fill->lower })
                     if (!side->empty())
@@ -6465,7 +6468,7 @@ void TestPipeline::anExportBeforeTheSummaryMakesOne()
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
     const auto first = source->takeCount();
     QVERIFY2(first < 1.5 * rows, qPrintable(QString::number(first))); // each row once, and those of a few slots
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->points->size() > 500);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(800, 300) }).isNull());
     QVERIFY(source->takeCount() < rows / 10);
@@ -6508,13 +6511,13 @@ void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
     mPlot->replot();
     QVERIFY(!graph->mL1Cache && graph->mL2Result);
     const auto oldBins = graph->mL2Result;
-    const auto points = [&] { return std::vector<QPointF>(*recordedLine(graph->mCore.recordedList())->points); };
+    const auto points = [&] { return std::vector<QPointF>(*recordedLine(Internals::recordedList(graph->mCore))->points); };
     const auto onScreen = points();
     QSignalSpy frames(mPlot, &QCustomPlot::afterReplot);
 
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(900, 300) }).isNull());
     const auto framesOfTheExport = frames.count();
-    const auto* exported = recordedLine(graph->mCore.recordedList());
+    const auto* exported = recordedLine(Internals::recordedList(graph->mCore));
     QCOMPARE(std::ranges::max(*exported->points, {}, &QPointF::y).y(), 5.0); // the new rows
     QVERIFY(exported->points->size() > 1.8 * 800);
     QCOMPARE(bool(exported->colours), coloured);
@@ -6548,7 +6551,7 @@ void TestPipeline::anExportRightAfterColouringIsColoured()
     JobsHeldBack jobs(*mPlot);
     graph->setColorValues(std::vector<double>(rows, 1.0)); // the bins there are know no row numbers
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->colours);
     QVERIFY(line->points->size() < 10'000); // thinned
 }
@@ -6580,7 +6583,7 @@ void TestPipeline::aBandInAnExportFollowsTheNewBins()
     std::vector<QPointF> ofTheLines;
     for (const QCPGraph* line : { shown.first, shown.second })
     {
-        const auto* bins = recordedLine(line->mCore.recordedList());
+        const auto* bins = recordedLine(Internals::recordedList(line->mCore));
         QVERIFY(bins && bins->points->size() > 500 && bins->points->size() < 10'000); // all rows: 100 000
         ofTheLines.insert(ofTheLines.end(), bins->points->begin(), bins->points->end());
     }
@@ -6615,7 +6618,7 @@ void TestPipeline::anExportDrawsTheShownRowsNotTheStagedOnes()
     QVERIFY(graph->hasPendingData());
 
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     for (const QPointF& p : *line->points)
         QCOMPARE(p.y(), 1.0);
@@ -6661,18 +6664,18 @@ void TestPipeline::aLineCrossesAViewWithoutRows()
         mPlot->xAxis->setRange(110, 190);
         mPlot->replot();
         QVERIFY(graph->mL2Result);
-        QVERIFY(graph->mCore.recordedPolylinePointCount() >= 2);
-        QCOMPARE(graph->mCore.recordedPolylineNaNs(), 0);
+        QVERIFY(Internals::recordedPolylinePointCount(graph->mCore) >= 2);
+        QCOMPARE(Internals::recordedPolylineNaNs(graph->mCore), 0);
 
         // The bins say nothing of the rows beside the view: a pan is drawn at once, not when it settles.
         mPlot->xAxis->setRange(150, 230);
         mPlot->replot();
-        QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() / 4);
+        QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() / 4);
     }
     graph->setGapThreshold(qcp::algo::kDefaultGapThreshold);
     mPlot->xAxis->setRange(110, 190);
     mPlot->replot();
-    QCOMPARE(graph->mCore.recordedPolylineNaNs(), 1);
+    QCOMPARE(Internals::recordedPolylineNaNs(graph->mCore), 1);
 }
 
 void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned_data()
@@ -6724,7 +6727,7 @@ void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
         if (coloured)
             graph->setColorValues(std::vector<double>(k.size(), 1.0));
         mPlot->replot();
-        return std::pair(graph->mCore.recordedPolylinePointCount(), graph->mCore.recordedPolylineNaNs());
+        return std::pair(Internals::recordedPolylinePointCount(graph->mCore), Internals::recordedPolylineNaNs(graph->mCore));
     };
     const auto [pointsAlone, breaksAlone] = drawn(keys, values);
     QVERIFY(pointsAlone > 1000 && pointsAlone < 8000);
@@ -6812,7 +6815,7 @@ void TestPipeline::theSourcesOwnLinesAreAskedInEveryView()
     graph->setDataSource(source);
     mPlot->replot();
 
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     const QCPRange window = qcp::algo::lineCacheKeyRange(view, scale);
     // Every row the draw takes, once, as the source draws it.
@@ -6869,7 +6872,7 @@ void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
     const auto crossesTheGap = [&]
     {
         mPlot->replot();
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         const auto isBefore = [&](const QPointF& p) { return (mirrored ? -p.x() : p.x()) < 300; };
         return !line || std::ranges::adjacent_find(*line->points, [&](const QPointF& a, const QPointF& b)
                                                    { return std::isfinite(a.x()) && std::isfinite(b.x())
@@ -6944,7 +6947,7 @@ void TestPipeline::aFarRowStaysApartForASourceThatSeesOnlyTheRowsAskedFor()
         mPlot->xAxis->setRange(mirrored ? QCPRange(-lower - 1000, -lower) : QCPRange(lower, lower + 1000));
         graph->update(); // each view is recorded anew
         mPlot->replot();
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         QVERIFY(line);
         QVERIFY(line->points->size() < 15'000); // thinned
         wrong += std::ranges::adjacent_find(*line->points, [](const QPointF& a, const QPointF& b)
@@ -7019,7 +7022,7 @@ void TestPipeline::theRowsOutsideJoinTheThinnedLine()
     const auto edgeDrawn = [&]
     {
         mPlot->replot();
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         if (!line)
             return Edge {};
         std::vector<QPointF> points = *line->points;

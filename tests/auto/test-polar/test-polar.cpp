@@ -1,4 +1,5 @@
 #include "test-polar.h"
+#include "internals.h"
 #include "coords.h"
 #include "misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -14,6 +15,8 @@
 #include <numbers>
 #include <vector>
 #include "misuse.h"
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -70,7 +73,7 @@ QPointF findPart(QCPAxisBase* axis, const QRect& rect, QCPAxisBase::SelectablePa
 std::vector<std::vector<QPointF>> recordedPolylines(const QCPDrawnCore& core)
 {
     std::vector<std::vector<QPointF>> out;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             out.push_back(*line->points);
     return out;
@@ -79,7 +82,7 @@ std::vector<std::vector<QPointF>> recordedPolylines(const QCPDrawnCore& core)
 // The number of vertices of the recorded fill, zero when it recorded none.
 std::size_t recordedPolygonSize(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* polygon = std::get_if<qcp::PolygonCmd>(&command))
             return polygon->points.size();
     return 0;
@@ -88,7 +91,7 @@ std::size_t recordedPolygonSize(const QCPDrawnCore& core)
 std::size_t recordedPolygonCount(const QCPDrawnCore& core)
 {
     std::size_t count = 0;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (std::get_if<qcp::PolygonCmd>(&command))
             ++count;
     return count;
@@ -96,7 +99,7 @@ std::size_t recordedPolygonCount(const QCPDrawnCore& core)
 
 std::size_t recordedMarkerCount(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
             return markers->points ? markers->points->size() : 0;
     return 0;
@@ -513,7 +516,7 @@ void TestPolar::aValueTheRadialScaleCannotTakeIsAGap()
     // And every recorded point maps: the frame reports no NaN for anything recorded.
     const QCPTransform frame = graph->system()->transform();
     QVERIFY(frame.valid());
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
@@ -1009,7 +1012,7 @@ void TestPolar::aLineSegmentTakesTheSelectedStyleOnlyWhenBothEndsAreSelected()
 
     // 2.x styles a segment when both of its ends are selected: the two segments that touch point 7
     // keep the graph's pen, and only the marker takes the decorated one.
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             QVERIFY2(line->pen.color() != QColor(Qt::red),
                      "a segment with one unselected end took the selection pen");

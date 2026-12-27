@@ -1,4 +1,5 @@
 #include "test-item-recording.h"
+#include "internals.h"
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
 
@@ -10,6 +11,8 @@
 #include <painting/draw-commands.h>
 #include "reference-image.h"
 #include <signal-delivery.h>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -25,12 +28,12 @@ public:
 
     int recordings() const { return this->mCore.recordingCount(); }
 
-    int recordedCommands() const { return this->mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(this->mCore); }
 
     //! The identity of the picture the image command the item recorded last carries.
     qint64 recordedImageKey() const
     {
-        for (const qcp::QCPDrawCommand& command : this->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(this->mCore).commands)
             if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
                 return image->pixels ? image->pixels->image.cacheKey() : 0;
         return 0;
@@ -39,7 +42,7 @@ public:
     //! The top-left pixel of the image command the item recorded last.
     QCP::Pixels recordedImageCorner() const
     {
-        for (const qcp::QCPDrawCommand& command : this->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(this->mCore).commands)
             if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
                 if (const auto* pixels = std::get_if<QCP::Pixels>(&image->a))
                     return *pixels;

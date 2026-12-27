@@ -1,10 +1,13 @@
 #include "test-axis-tag.h"
+#include "internals.h"
 #include "../../../src/painting/draw-commands.h"
 #include "../../../src/qcp.h"
 
 #include <QColor>
 #include <QImage>
 #include <QPen>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -97,7 +100,7 @@ void TestAxisTag::aTagWithoutTextUsesTheAxisTickerLabel()
     QVERIFY(tag->text().isEmpty());
     render(plot);
 
-    const qcp::TextCmd* const text = recordedText(tag->mCore.recordedList());
+    const qcp::TextCmd* const text = recordedText(Internals::recordedList(tag->mCore));
     QVERIFY2(text, "the tag recorded no label");
     QVERIFY2(text->text.contains(QStringLiteral("2021")),
              qPrintable(QStringLiteral("the date ticker was not used: %1").arg(text->text)));
@@ -119,7 +122,7 @@ void TestAxisTag::aTagHidesOutOfRangeAndOnLogNonPositive()
 
     plot.yAxis->setRange(100, 200);
     image = render(plot);
-    QVERIFY2(!recordedText(tag->mCore.recordedList()),
+    QVERIFY2(!recordedText(Internals::recordedList(tag->mCore)),
              "an out-of-range tag recorded a label");
     QCOMPARE(countColorNear(image, QColor(200, 0, 0), QPointF(10, 160), 60), 0);
 
@@ -127,7 +130,7 @@ void TestAxisTag::aTagHidesOutOfRangeAndOnLogNonPositive()
     plot.yAxis->setScale(QCPScale::log());
     tag->setValue(0.0);
     render(plot);
-    QVERIFY2(recordedText(tag->mCore.recordedList()) == nullptr,
+    QVERIFY2(recordedText(Internals::recordedList(tag->mCore)) == nullptr,
              "a non-positive value on a log axis drew a tag");
     tag->setValue(3.0);
     image = render(plot);
@@ -147,7 +150,7 @@ void TestAxisTag::aNegativeLogAxisShowsNegativeTags()
     tag->setBrush(QColor(200, 0, 0));
     tag->setPen(Qt::NoPen);
     render(plot);
-    QVERIFY2(recordedText(tag->mCore.recordedList()),
+    QVERIFY2(recordedText(Internals::recordedList(tag->mCore)),
              "a negative value on a negative log axis drew no tag");
 }
 
@@ -246,7 +249,7 @@ void TestAxisTag::aTagWorksOnAColorScaleAxis()
     const QCPHandle<QCPItemAxisTag> tag = axis->addTag(3.0, QStringLiteral("3"));
     QVERIFY2(tag, "a colour scale axis could not take a tag");
     render(plot);
-    QVERIFY(hasPolygon(tag->mCore.recordedList()));
+    QVERIFY(hasPolygon(Internals::recordedList(tag->mCore)));
 }
 
 void TestAxisTag::aTagIsHitOnItsBodyAndMissesFarAway()
@@ -309,7 +312,7 @@ void TestAxisTag::aTagFormatsTheValue()
     QVERIFY(tag);
     tag->setFormat(QCP::NumberFormat { .format = 'f', .beautiful = false, .multiplyCross = false });
     render(plot);
-    const qcp::TextCmd* text = recordedText(tag->mCore.recordedList());
+    const qcp::TextCmd* text = recordedText(Internals::recordedList(tag->mCore));
     QVERIFY(text);
     QCOMPARE(text->text, QStringLiteral("3.14"));
 
@@ -317,7 +320,7 @@ void TestAxisTag::aTagFormatsTheValue()
     tag->setValue(12000.0);
     tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = true, .multiplyCross = false });
     render(plot);
-    text = recordedText(tag->mCore.recordedList());
+    text = recordedText(Internals::recordedList(tag->mCore));
     QVERIFY(text);
     const QString dotLabel
         = QStringLiteral("1.20") + QChar(0x00B7) + QStringLiteral("10") + QChar(0x2074);
@@ -325,7 +328,7 @@ void TestAxisTag::aTagFormatsTheValue()
 
     tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = true, .multiplyCross = true });
     render(plot);
-    text = recordedText(tag->mCore.recordedList());
+    text = recordedText(Internals::recordedList(tag->mCore));
     QVERIFY(text);
     const QString crossLabel
         = QStringLiteral("1.20") + QChar(0x00D7) + QStringLiteral("10") + QChar(0x2074);
@@ -333,7 +336,7 @@ void TestAxisTag::aTagFormatsTheValue()
 
     tag->setFormat(QCP::NumberFormat { .format = 'e', .beautiful = false, .multiplyCross = false });
     render(plot);
-    text = recordedText(tag->mCore.recordedList());
+    text = recordedText(Internals::recordedList(tag->mCore));
     QVERIFY(text);
     QVERIFY2(text->text.contains(QLatin1Char('e')),
              qPrintable(QStringLiteral("the tag number format was ignored: %1").arg(text->text)));

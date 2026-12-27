@@ -88,6 +88,7 @@ class QCustomPlot;
 
 namespace qcp::detail
 {
+struct Internals;
 // What the plot stores: the creation state calls both with raw pointers.
 using ItemCreator
     = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
@@ -379,42 +380,8 @@ public:
 
     [[nodiscard]] double bufferDevicePixelRatio() const { return mBufferDevicePixelRatio; }
 
-    /*!
-      Bumped whenever the viewport size, the device pixel ratio or the theme changes.
-
-      A recording that contains view-dependent commands (text, images, painter paths, raw painter
-      code) is keyed on this on top of the object's own generation, so a resize re-records it while
-      a pan or a zoom, which changes neither, does not.
-    */
-    [[nodiscard]] quint64 viewEpoch() const { return mViewEpoch; }
-
-    /*!
-      Bumped whenever an item is removed or deleted from the plot.
-
-      A recording that holds a QCP::AnchorOffset keeps a handle on the anchor. The item that owns
-      that anchor may be gone, and the handle then reads none, but the recording would still show
-      the old picture, so such a recording is keyed on this epoch as well.
-    */
-    [[nodiscard]] quint64 itemsEpoch() const { return mItemsEpoch; }
-
-    /*!
-      Bumped once per painted frame, from one process-wide counter (qcp::nextFrameEpoch()).
-
-      An \ref QCPDrawContext::recordEveryFrame "everyFrame()" recording is rebuilt by the frame it
-      is painted in, and every query of that frame - the paint itself, a hit test, a range - sees
-      the recording the frame built, not one per query. A per-plot counter would repeat itself
-      across plots, and a frame cached for one plot (drawable.cpp keys it on the epoch) would then
-      answer for another one that happened to reuse its address.
-    */
-    [[nodiscard]] quint64 frameEpoch() const { return mFrameEpoch; }
-
     [[nodiscard]] QRhi* rhi() const { return mRhi; }
 
-    [[nodiscard]] QCPPlottableRhiLayer* plottableRhiLayer(QCPLayer* layer);
-    [[nodiscard]] QCPScatterRhiLayer* scatterRhiLayer(QCPLayer* layer);
-    //! Whether GPU content is already on screen where \a layer's painter-only content would land:
-    //! the layer's own, and that of the layers below it sharing its paint buffer.
-    [[nodiscard]] bool gpuContentBefore(const QCPLayer* layer) const;
     [[nodiscard]] QSize rhiOutputSize() const;
 
     [[nodiscard]] QPixmap background() const { return mBackgroundPixmap; }
@@ -543,14 +510,6 @@ public:
     Q_INVOKABLE void settle();
     // overlay:
     [[nodiscard]] QCPHandle<QCPOverlay> overlay();
-    // grid GPU layer:
-    [[nodiscard]] QCPGridRhiLayer* gridRhiLayer();
-    // Non-lazy accessor: returns the grid RHI layer only if it already exists and
-    // never creates one. Safe to call from destructors (e.g. ~QCPAxis).
-    [[nodiscard]] QCPGridRhiLayer* gridRhiLayerIfExists() const;
-    // True when the GPU grid layer draws \a axis' grid lines and tick marks on screen, so its
-    // painter leaves them out: an axis of one of the plot's axis rects, not linked.
-    [[nodiscard]] bool gridLayerDraws(const QCPAxis* axis);
     // When enabled, replot() does nothing while the widget is hidden after having
     // been shown at least once, avoiding wasted CPU painting into invisible paint
     // buffers. Never-shown widgets (offscreen rendering, tests) keep the classic
@@ -897,9 +856,17 @@ protected:
     // property members:
     QRect mViewport;
     QSize mViewportWidgetSize; // the widget size the viewport was last taken from
-    quint64 mViewEpoch = 0; // bumped on a viewport, device pixel ratio or theme change (viewEpoch)
-    quint64 mItemsEpoch = 0; // bumped when an item is removed (itemsEpoch)
-    quint64 mFrameEpoch = qcp::nextFrameEpoch(); // bumped when a frame starts painting (frameEpoch)
+    // Bumped when the viewport size, the device pixel ratio or the theme changes. A recording with
+    // view-dependent commands (text, images, painter paths) is keyed on it beside the object's own
+    // generation: a resize records it again, a pan or a zoom does not.
+    quint64 mViewEpoch = 0;
+    // Bumped when an item leaves the plot. A recording that holds a QCP::AnchorOffset is keyed on it:
+    // the handle on the anchor reads none by then, but the recording still shows the old picture.
+    quint64 mItemsEpoch = 0;
+    // Bumped once per painted frame, from one process-wide counter: every query of a frame (the paint,
+    // a hit test, a range) sees the recording that frame built. A counter per plot would repeat
+    // itself across plots, and a frame cached for one would answer for another at its old address.
+    quint64 mFrameEpoch = qcp::nextFrameEpoch();
     double mBufferDevicePixelRatio;
     QPointer<QCPLayoutGrid> mPlotLayout;
     QCPAxisRectGridState mAxisRectGrid;
@@ -1268,6 +1235,22 @@ protected:
     friend class TestRepaint;
     friend class TestItemIndex;
     friend class TestHitRule;
+
+private:
+    friend struct qcp::detail::Internals;
+
+    // The GPU layers behind a layer and behind the grids, made on first use.
+    [[nodiscard]] QCPPlottableRhiLayer* plottableRhiLayer(QCPLayer* layer);
+    [[nodiscard]] QCPScatterRhiLayer* scatterRhiLayer(QCPLayer* layer);
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayer();
+    // Never makes one: safe to call from a destructor (e.g. ~QCPAxis).
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayerIfExists() const;
+    // True when the GPU grid layer draws \a axis' grid lines and tick marks on screen, so its
+    // painter leaves them out: an axis of one of the plot's axis rects, not linked.
+    [[nodiscard]] bool gridLayerDraws(const QCPAxis* axis);
+    // Whether GPU content is already on screen where \a layer's painter-only content would land:
+    // the layer's own, and that of the layers below it sharing its paint buffer.
+    [[nodiscard]] bool gpuContentBefore(const QCPLayer* layer) const;
 };
 
 namespace qcp::detail

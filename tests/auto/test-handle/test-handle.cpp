@@ -130,6 +130,40 @@ constexpr bool aPlotTakesNoRawOwnershipArgument()
     && !requires(Plot& plot, QCPAxis* axis) { plot.addGraph(axis, axis); };
 }
 
+// The GPU layers, the frame counters and what a recording holds are the library's own business: they
+// are reached through internals.h, which qcustomplot.h does not include.
+template <typename Plot>
+constexpr bool aPlotKeepsItsInsides()
+{
+    return !requires(Plot& plot, QCPLayer* layer) { plot.plottableRhiLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.scatterRhiLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.gpuContentBefore(layer); }
+    && !requires(Plot& plot, QCPAxis* axis) { plot.gridLayerDraws(axis); }
+    && !requires(Plot& plot) { plot.gridRhiLayer(); }
+    && !requires(Plot& plot) { plot.gridRhiLayerIfExists(); }
+    && !requires(Plot& plot) { plot.viewEpoch(); } && !requires(Plot& plot) { plot.itemsEpoch(); }
+    && !requires(Plot& plot) { plot.frameEpoch(); };
+}
+
+template <typename Core>
+constexpr bool aRecordingKeepsItsInsides()
+{
+    return !requires(const Core& core) { core.recordedList(); }
+    && !requires(const Core& core) { core.iconRecordedList(); }
+    && !requires(const Core& core) { core.recordedCommandCount(); }
+    && !requires(const Core& core) { core.recordedPolylinePointCount(); }
+    && !requires(const Core& core) { core.recordedPolylineNaNs(); }
+    && !requires(const Core& core) { core.resolveRemapCount(); }
+    && !requires(const Core& core) { core.rasterCount(); };
+}
+
+template <typename Axis>
+concept CountsItsFits = requires(const Axis& axis) { axis.fitCount(); };
+
+static_assert(aPlotKeepsItsInsides<QCustomPlot>());
+static_assert(aRecordingKeepsItsInsides<QCPDrawnCore>());
+static_assert(!CountsItsFits<QCPAxis> && !CountsItsFits<QCPPolarAxisRadial>);
+
 // The plottable's wiring takes handles as well: the axes, the system, a dependent, the scheduler
 // and the legend.
 template <typename Plottable>
@@ -785,13 +819,6 @@ void TestHandle::thePlotHandsOutHandles()
                                  void>);
 
     // H-3: the returns that are not QObjects.
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().gridRhiLayer()), QCPGridRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<const Plot&>().gridRhiLayerIfExists()),
-                                 QCPGridRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottableRhiLayer(nullptr)),
-                                 QCPPlottableRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().scatterRhiLayer(nullptr)),
-                                 QCPScatterRhiLayer*>);
 
     QCustomPlot plot;
     QVERIFY(plot.plottableAt(QPointF()) == nullptr);

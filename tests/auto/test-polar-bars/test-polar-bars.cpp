@@ -1,4 +1,5 @@
 #include "test-polar-bars.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -14,6 +15,8 @@
 #include <limits>
 #include <ranges>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -33,7 +36,7 @@ QCPPolarArea* makeArea(QCustomPlot& plot)
 std::vector<std::vector<QPointF>> recordedPolygons(const QCPDrawnCore& core)
 {
     std::vector<std::vector<QPointF>> polygons;
-    for (const qcp::QCPDrawCommand& command : core.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(core).commands)
         if (const auto* polygon = std::get_if<qcp::PolygonCmd>(&command))
         {
             std::vector<QPointF> points;

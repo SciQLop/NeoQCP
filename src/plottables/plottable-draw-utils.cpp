@@ -2,6 +2,7 @@
 
 #include "../coords.h"
 #include "../core.h"
+#include "../internals.h"
 #include "../painting/line-extruder.h"
 #include "../painting/painter.h"
 #include "../painting/plottable-rhi-layer.h"
@@ -21,8 +22,9 @@ QRectF unitBoxPixels(const QCPTransform& transform)
 
 QCPPlottableRhiLayer* gpuLayer(QCustomPlot* parentPlot, QCPLayer* layer, bool exporting)
 {
-    return parentPlot && parentPlot->rhi() && !exporting ? parentPlot->plottableRhiLayer(layer)
-                                                         : nullptr;
+    return parentPlot && parentPlot->rhi() && !exporting
+        ? qcp::detail::Internals::plottableRhiLayer(*parentPlot, layer)
+        : nullptr;
 }
 
 namespace

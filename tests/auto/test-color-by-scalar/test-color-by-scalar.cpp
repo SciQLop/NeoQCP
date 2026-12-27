@@ -1,4 +1,5 @@
 #include "test-color-by-scalar.h"
+#include "internals.h"
 #include <chrono>
 #include "datasource/algorithms.h"
 #include "datasource/graph-resampler.h"
@@ -22,6 +23,8 @@
 #include <cmath>
 #include <numeric>
 #include <set>
+
+using qcp::detail::Internals;
 
 using SoA = QCPSoADataSource<std::vector<double>, std::vector<double>>;
 
@@ -1331,7 +1334,7 @@ void TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere()
 
     std::set<QRgb> highColours, lowColours;
     double firstDrawn = n, lastDrawn = 0;
-    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
     {
         const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
         if (!line)
@@ -1394,7 +1397,7 @@ void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
     {
         std::set<QRgb> colours;
         const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
-        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mg->mCore).commands)
             if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command); line && line->colours)
                 colours.insert(line->colours->begin(), line->colours->end());
         return colours;

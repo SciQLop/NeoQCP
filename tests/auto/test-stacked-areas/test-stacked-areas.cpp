@@ -1,4 +1,5 @@
 #include "test-stacked-areas.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "qcustomplot.h"
@@ -12,6 +13,8 @@
 #include <set>
 #include <variant>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -52,7 +55,7 @@ void TestStackedAreas::recordedAreasCarryColumnColours()
     std::set<QRgb> brushes;
     bool sawData = false;
     int polygons = 0;
-    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
     {
         polygons += std::holds_alternative<qcp::PolygonCmd>(command);
         if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
@@ -83,7 +86,7 @@ void TestStackedAreas::oneFillPerRunOfEqualLook()
     {
         mPlot->replot();
         int fills = 0;
-        for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
             fills += std::holds_alternative<qcp::FillBetweenCmd>(command);
         return fills;
     };
@@ -92,7 +95,7 @@ void TestStackedAreas::oneFillPerRunOfEqualLook()
     mStacked->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
     QCOMPARE(fillCount(), 4);
     bool sawSelectedBrush = false;
-    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
         if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
             sawSelectedBrush = sawSelectedBrush || fill->brush.color() == QColor(Qt::yellow);
     QVERIFY(sawSelectedBrush);
@@ -108,14 +111,14 @@ void TestStackedAreas::upperEdgePenIsDrawnOnlyWhenSet()
     {
         mPlot->replot();
         int lines = 0;
-        for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
             lines += std::holds_alternative<qcp::PolylineDataCmd>(command);
         return lines;
     };
     QCOMPARE(lineCount(), 0);
     mStacked->setPen(QPen(Qt::red, 2.0));
     QCOMPARE(lineCount(), 2);
-    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
             QCOMPARE(line->pen.color(), QColor(Qt::red));
@@ -138,7 +141,7 @@ void TestStackedAreas::denseRowsAreReducedPerPixelColumn()
     mPlot->replot();
     const int width = mPlot->axisRect()->width();
     int fills = 0;
-    for (const qcp::QCPDrawCommand& command : mStacked->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mStacked->mCore).commands)
         if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
         {
             ++fills;
@@ -429,12 +432,12 @@ void TestStackedAreas::aNewWindowPutsTheSameRowsTogether()
     mStacked = denseStack(mPlot->axisRect()).get();
     QVERIFY(mStacked);
     mPlot->replot();
-    const auto before = firstEdges(mStacked->mCore.recordedList());
+    const auto before = firstEdges(Internals::recordedList(mStacked->mCore));
     const int recorded = mStacked->mCore.recordingCount();
     mPlot->xAxis->setRange(1600, 2100);
     mPlot->replot();
     QVERIFY(mStacked->mCore.recordingCount() > recorded);
-    const auto after = firstEdges(mStacked->mCore.recordedList());
+    const auto after = firstEdges(Internals::recordedList(mStacked->mCore));
     int shared = 0;
     for (const auto& [key, edges] : after)
     {
@@ -489,7 +492,7 @@ void TestStackedAreas::pixelColumnsAreOnePixelOnEveryLogBase()
     QVERIFY(stacked);
     mPlot->replot();
     qsizetype points = 0;
-    for (const qcp::QCPDrawCommand& command : stacked->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(stacked->mCore).commands)
         if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
             points += qsizetype(fill->upper->size());
     QVERIFY2(std::abs(double(points) - mPlot->axisRect()->width()) < 5.0,

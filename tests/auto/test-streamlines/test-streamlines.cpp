@@ -1,4 +1,5 @@
 #include "test-streamlines.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "qcustomplot.h"
@@ -8,6 +9,8 @@
 #include <cmath>
 #include <variant>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -81,7 +84,7 @@ void TestStreamlines::recordedLinesHaveArrowHeads()
     mLines = lines.get();
     drawLines(*mPlot);
     int polylines = 0, heads = 0;
-    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mLines->mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
@@ -115,7 +118,7 @@ void TestStreamlines::arrowHeadsUsePixelOffsets()
     drawLines(*mPlot);
     double firstLength = 0.0;
     int arrows = 0;
-    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mLines->mCore).commands)
         if (const auto* arrow = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::DataOffset>(&arrow->a);
@@ -157,12 +160,12 @@ void TestStreamlines::costDoesNotFollowTheGrid()
     const auto coarse = mPlot->axisRect()->streamlines(x1, y1, u1, v1, { .density = 1.0 });
     QVERIFY(coarse);
     drawLines(*mPlot);
-    const int coarseCommands = coarse->mCore.recordedCommandCount();
+    const int coarseCommands = Internals::recordedCommandCount(coarse->mCore);
     const auto fine = mPlot->axisRect()->streamlines(x2, y2, u2, v2, { .density = 1.0 });
     QVERIFY(fine);
     drawLines(*mPlot);
     QCOMPARE(fine->lines().size(), coarse->lines().size());
-    QCOMPARE(fine->mCore.recordedCommandCount(), coarseCommands);
+    QCOMPARE(Internals::recordedCommandCount(fine->mCore), coarseCommands);
 }
 
 void TestStreamlines::aPanReusesTheRecordingAndAZoomTurnsTheHeads()
@@ -412,11 +415,11 @@ void TestStreamlines::setDataReplacesTheField()
     QVERIFY(lines);
     mLines = lines.get();
     drawLines(*mPlot);
-    const int commands = mLines->mCore.recordedCommandCount();
+    const int commands = Internals::recordedCommandCount(mLines->mCore);
     makeUniform(x, y, u, v, 8);
     mLines->setData(x, y, u, v);
     drawLines(*mPlot);
-    QVERIFY(mLines->mCore.recordedCommandCount() != commands);
+    QVERIFY(Internals::recordedCommandCount(mLines->mCore) != commands);
     QVERIFY(!mLines->lines().empty());
 }
 
@@ -489,7 +492,7 @@ void TestStreamlines::headsPointAlongTheLineOnScreen()
     const auto pointsAlong = [&]
     {
         drawLines(*mPlot);
-        const QPointF head = headDirection(mLines->mCore.recordedList()), line = onScreen();
+        const QPointF head = headDirection(Internals::recordedList(mLines->mCore)), line = onScreen();
         return std::hypot(head.x() - line.x(), head.y() - line.y()) < 1e-6;
     };
     mPlot->xAxis->setRange(0.0, 1.0);
@@ -515,7 +518,7 @@ void TestStreamlines::theHeadSitsHalfwayOnScreenOnALogAxis()
     drawLines(*mPlot);
     QVERIFY(!mLines->lines().empty());
     const std::vector<QPointF>& line = mLines->lines().front();
-    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mLines->mCore).commands)
         if (const auto* stroke = std::get_if<qcp::LineCmd>(&command))
         {
             const double at = std::get<QCP::DataOffset>(stroke->a).at.x;
@@ -536,7 +539,7 @@ void TestStreamlines::recordingsShareTheLines()
     mLines = mPlot->axisRect()->streamlines(x, y, u, v, { .density = 0.5 }).get();
     QVERIFY(mLines);
     drawLines(*mPlot);
-    for (const qcp::QCPDrawCommand& command : mLines->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mLines->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
             QCOMPARE(line->points.get(), &mLines->lines().front());
@@ -599,18 +602,18 @@ void TestStreamlines::aWorkerTracesTheLines()
     QVERIFY(mLines);
     QVERIFY(mLines->busy());
     mPlot->replot(); // does not wait
-    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+    QCOMPARE(Internals::recordedCommandCount(mLines->mCore), 0);
     drawLines(*mPlot);
-    const int dense = mLines->mCore.recordedCommandCount();
+    const int dense = Internals::recordedCommandCount(mLines->mCore);
     QVERIFY(dense > 0);
     mLines->setDensity(1.0);
     mPlot->replot(); // the old lines stay until the new ones land
-    QCOMPARE(mLines->mCore.recordedCommandCount(), dense);
+    QCOMPARE(Internals::recordedCommandCount(mLines->mCore), dense);
     drawLines(*mPlot);
-    QVERIFY(mLines->mCore.recordedCommandCount() < dense);
+    QVERIFY(Internals::recordedCommandCount(mLines->mCore) < dense);
     mLines->setDataSource(nullptr, nullptr);
     mPlot->replot();
-    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+    QCOMPARE(Internals::recordedCommandCount(mLines->mCore), 0);
 }
 
 void TestStreamlines::anExportHasTheLinesAtOnce()
@@ -624,7 +627,7 @@ void TestStreamlines::anExportHasTheLinesAtOnce()
     const QImage first = mPlot->toPixmap().toImage();
     QVERIFY(first != empty);
     drawLines(*mPlot);
-    QVERIFY(mLines->mCore.recordedCommandCount() > 0); // the screen has them too
+    QVERIFY(Internals::recordedCommandCount(mLines->mCore) > 0); // the screen has them too
     QCOMPARE(mPlot->toPixmap().toImage(), first);
 }
 
@@ -651,12 +654,12 @@ void TestStreamlines::aFieldTakenAwayWhileItIsTracedLeavesNoLines()
     mLines->setDataSource(nullptr, nullptr);
     drawLines(*mPlot);
     QVERIFY(!mLines->busy());
-    QCOMPARE(mLines->mCore.recordedCommandCount(), 0);
+    QCOMPARE(Internals::recordedCommandCount(mLines->mCore), 0);
 
     mLines->setDataSource(fieldU, fieldV);
     mLines->setDataSource(nullptr, nullptr);
     mLines->setDataSource(fieldU, fieldV); // the first job has not landed
     drawLines(*mPlot);
     QVERIFY(!mLines->busy());
-    QVERIFY(mLines->mCore.recordedCommandCount() > 0);
+    QVERIFY(Internals::recordedCommandCount(mLines->mCore) > 0);
 }

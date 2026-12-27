@@ -1,4 +1,5 @@
 #include <optional>
+#include "internals.h"
 #include <QPainterPath>
 #include "test-colormap.h"
 #include <datasource/grid-source-2d.h>
@@ -12,6 +13,8 @@
 #include <limits>
 #include <QDir>
 #include <painting/draw-commands.h>
+
+using qcp::detail::Internals;
 
 void TestColorMap::init()
 {
@@ -313,7 +316,7 @@ void TestColorMap::QCPColorMap_hidesStaleQuadWhenPannedPastData()
   mPlot->replot();
   QCoreApplication::processEvents();
 
-  QVERIFY2(cm->mCore.recordedCommandCount() > 0,
+  QVERIFY2(Internals::recordedCommandCount(cm->mCore) > 0,
            "sanity: a real resample should have recorded the image");
 
   // Pan to a same-size range (pure pan, not a zoom) sharing no overlap with
@@ -325,7 +328,7 @@ void TestColorMap::QCPColorMap_hidesStaleQuadWhenPannedPastData()
 
   // The image carries the grid's data corners, not a pixel rect: the old grid now lies
   // outside the axes, so the stale picture cannot be frozen over them.
-  const auto* image = std::get_if<qcp::ImageCmd>(&cm->mCore.recordedList().commands.front());
+  const auto* image = std::get_if<qcp::ImageCmd>(&Internals::recordedList(cm->mCore).commands.front());
   QVERIFY2(image, "the grid is recorded as an image");
   const auto* a = std::get_if<QCP::Data>(&image->a);
   const auto* b = std::get_if<QCP::Data>(&image->b);
@@ -472,7 +475,7 @@ void TestColorMap::QCPColorMap_contourMirrorsReversedAxis()
   const auto lines = [](const QCPDrawnCore& core)
   {
     std::vector<std::vector<QPointF>> out;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
       if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         out.push_back(*line->points);
     return out;
@@ -655,7 +658,7 @@ void TestColorMap::QCPColorMap_contourDegenerateDataClearsLines()
   const auto lineCount = [](const QCPDrawnCore& core)
   {
     int count = 0;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
       count += std::get_if<qcp::PolylineDataCmd>(&command) != nullptr;
     return count;
   };
@@ -737,7 +740,7 @@ void TestColorMap::QCPColorMap_contourExportAfterRhiDraw()
   settleColorMap(mPlot, cm);
   QCoreApplication::processEvents();
   int recordedLines = 0;
-  for (const auto& command : cm->mCore.recordedList().commands)
+  for (const auto& command : Internals::recordedList(cm->mCore).commands)
     recordedLines += std::get_if<qcp::PolylineDataCmd>(&command) != nullptr;
   QVERIFY2(recordedLines > 0, "sanity: the on-screen draw must have recorded the lines");
 
@@ -1167,7 +1170,7 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
   // The label sits at the line's midpoint and cuts it in two: average the ends of both pieces.
   double key = 0, value = 0;
   int points = 0;
-  for (const auto& command : hist->mCore.recordedList().commands)
+  for (const auto& command : Internals::recordedList(hist->mCore).commands)
     if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
       for (const QPointF& candidate : *line->points)
         if (!std::isnan(candidate.x()))
@@ -1422,7 +1425,7 @@ void TestColorMap::QCPColorMap_contourLabelsShowOnTheGpuFrame()
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 1));
   settleColorMap(mPlot, cm);
-  QVERIFY2(cm->mCore.recordedCommandCount() > 0, "sanity: the image is recorded");
+  QVERIFY2(Internals::recordedCommandCount(cm->mCore) > 0, "sanity: the image is recorded");
 
   mPlot->replot();
   const QImage without = mPlot->grabFramebuffer();
@@ -1682,8 +1685,8 @@ void TestColorMap::cellsAreOneImageWithWholeOuterCells()
   auto* map = mapOfCells(mPlot, 10);
   showMap(mPlot, map);
 
-  QCOMPARE(map->mCore.recordedCommandCount(), 1);
-  const auto& commands = map->mCore.recordedList().commands;
+  QCOMPARE(Internals::recordedCommandCount(map->mCore), 1);
+  const auto& commands = Internals::recordedList(map->mCore).commands;
   QCOMPARE(int(commands.size()), 1);
   const auto* image = std::get_if<qcp::ImageCmd>(&commands.front());
   QVERIFY2(image, "a colour map records one image and nothing else");
@@ -1710,7 +1713,7 @@ void TestColorMap::aSymlogKeyAxisGrowsTheCornersInScaleSpace()
   auto* map = mapOfCells(mPlot, 10);
   showMap(mPlot, map);
 
-  const auto& commands = map->mCore.recordedList().commands;
+  const auto& commands = Internals::recordedList(map->mCore).commands;
   QCOMPARE(int(commands.size()), 1);
   const auto* image = std::get_if<qcp::ImageCmd>(&commands.front());
   QVERIFY(image);
@@ -1794,7 +1797,7 @@ void TestColorMap::aTightBoundaryEndsAtTheCentresOfTheCells()
   const auto corners = [&]
   {
     showMap(mPlot, map);
-    const auto* image = std::get_if<qcp::ImageCmd>(&map->mCore.recordedList().commands.front());
+    const auto* image = std::get_if<qcp::ImageCmd>(&Internals::recordedList(map->mCore).commands.front());
     const auto* a = std::get_if<QCP::Data>(&image->a);
     const auto* b = std::get_if<QCP::Data>(&image->b);
     return QRectF(QPointF(a->x, a->y), QPointF(b->x, b->y));
@@ -1916,8 +1919,8 @@ void TestColorMap::colourMapIsOneImageCommand()
 
   const QCPColorMapData* result = cm->pipeline().result();
   QVERIFY(result);
-  QCOMPARE(cm->mCore.recordedCommandCount(), 1);
-  const auto& commands = cm->mCore.recordedList().commands;
+  QCOMPARE(Internals::recordedCommandCount(cm->mCore), 1);
+  const auto& commands = Internals::recordedList(cm->mCore).commands;
   QCOMPARE(int(commands.size()), 1);
   const auto* image = std::get_if<qcp::ImageCmd>(&commands.front());
   QVERIFY2(image, "the resampled grid is one image command");
@@ -2012,7 +2015,7 @@ void TestColorMap::contoursAreDataPolylines()
 
   int images = 0, lines = 0;
   bool nanSeparates = false;
-  for (const auto& command : cm->mCore.recordedList().commands)
+  for (const auto& command : Internals::recordedList(cm->mCore).commands)
   {
     if (std::get_if<qcp::ImageCmd>(&command))
       ++images;
@@ -2092,8 +2095,8 @@ void TestColorMap::histogram2DExportBeforeTheFirstBinHasTheImage()
 
   // No replot, no wait: the export itself must run the binning.
   const QImage image = mPlot->toPixmap().toImage();
-  QVERIFY(hist->mCore.recordedCommandCount() >= 1);
-  const auto& commands = hist->mCore.recordedList().commands;
+  QVERIFY(Internals::recordedCommandCount(hist->mCore) >= 1);
+  const auto& commands = Internals::recordedList(hist->mCore).commands;
   const auto* cmd = std::get_if<qcp::ImageCmd>(&commands.front());
   QVERIFY2(cmd, "the export records the binned grid as an image");
   QVERIFY(!cmd->pixels->image.isNull());
@@ -2116,7 +2119,7 @@ void TestColorMap::noColourMapLayerIsCreated()
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
 
-  const auto& commands = cm->mCore.recordedList().commands;
+  const auto& commands = Internals::recordedList(cm->mCore).commands;
   QVERIFY(!commands.empty());
   const qcp::CommandKind kind = qcp::commandKind(commands.front());
   QVERIFY2(kind.gpu && kind.dataOnly,
@@ -2601,7 +2604,7 @@ void TestColorMap::aNewMapIsEmpty()
     mColorMap->rescaleDataRange();
     QCOMPARE(mColorMap->dataRange(), chosen);
     mPlot->replot();
-    QCOMPARE(mColorMap->mCore.recordedCommandCount(), 0);
+    QCOMPARE(Internals::recordedCommandCount(mColorMap->mCore), 0);
     QVERIFY(!mColorMap->busy());
 }
 

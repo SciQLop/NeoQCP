@@ -1,4 +1,5 @@
 #include "test-errorbar-geometry.h"
+#include "internals.h"
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
 #include "plottables/graph-errorbars.h"
@@ -11,6 +12,8 @@
 #include <limits>
 #include <memory>
 #include <vector>
+
+using qcp::detail::Internals;
 using qcp::errorbars::Bar;
 namespace { constexpr double kNan = std::numeric_limits<double>::quiet_NaN(); }
 
@@ -60,8 +63,8 @@ public:
     using QCPErrorBars::QCPErrorBars;
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
-    [[nodiscard]] int recordedCommands() const { return mCore.recordedCommandCount(); }
-    [[nodiscard]] const QCPDrawList& iconList() const { return mCore.iconRecordedList(); }
+    [[nodiscard]] int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
+    [[nodiscard]] const QCPDrawList& iconList() const { return Internals::iconRecordedList(mCore); }
 };
 
 struct Scene

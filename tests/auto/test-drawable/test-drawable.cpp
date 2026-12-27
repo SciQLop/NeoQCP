@@ -1,4 +1,5 @@
 #include "test-drawable.h"
+#include "internals.h"
 #include <chrono>
 
 #include <algorithm>
@@ -16,6 +17,8 @@
 #include <cmath>
 #include <memory>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -281,10 +284,10 @@ public:
     void touch() { update(); }
 
     //! Test hook: how many times the resolve cache mapped a recording again.
-    [[nodiscard]] quint64 remaps() const { return mCore.resolveRemapCount(); }
+    [[nodiscard]] quint64 remaps() const { return Internals::resolveRemapCount(mCore); }
 
     //! Test hook: how many rasterised images the replay keeps for this object.
-    [[nodiscard]] int rasterCount() const { return mCore.rasterCount(); }
+    [[nodiscard]] int rasterCount() const { return Internals::rasterCount(mCore); }
 
     //! Test hook: how many recordings the object has built.
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
@@ -547,7 +550,7 @@ public:
 
     int recordings() const { return mCore.recordingCount(); }
 
-    int recordedCommands() const { return mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 
     mutable int drawCalls = 0;
     std::shared_ptr<const std::vector<QPointF>> mLine
@@ -573,7 +576,7 @@ public:
 
     int recordings() const { return mCore.recordingCount(); }
 
-    int recordedCommands() const { return mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 
     mutable int drawCalls = 0;
     QCPItemPositionOps mAnchor;
@@ -772,9 +775,9 @@ void TestDrawable::viewEpochReRecordsEscapeHatch()
     QCOMPARE(plain->drawCalls, 1);
     QCOMPARE(hatch->drawCalls, 1);
 
-    const quint64 epoch = f.plot->viewEpoch();
+    const quint64 epoch = Internals::viewEpoch(*f.plot);
     f.plot->resize(400, 300);
-    QVERIFY2(f.plot->viewEpoch() != epoch, "a resize must bump the view epoch");
+    QVERIFY2(Internals::viewEpoch(*f.plot) != epoch, "a resize must bump the view epoch");
     f.plot->replot();
     QCOMPARE(plain->drawCalls, 1);
     QCOMPARE(hatch->drawCalls, 2);
@@ -791,9 +794,9 @@ void TestDrawable::themeReaderReRecordsOnThemeChange()
     QCOMPARE(reader->drawCalls, 1);
 
     // Theme facts come from the view: a recording that read them cannot outlive a new theme.
-    const quint64 epoch = f.plot->viewEpoch();
+    const quint64 epoch = Internals::viewEpoch(*f.plot);
     f.plot->applyTheme();
-    QVERIFY2(f.plot->viewEpoch() != epoch, "a theme change must bump the view epoch");
+    QVERIFY2(Internals::viewEpoch(*f.plot) != epoch, "a theme change must bump the view epoch");
     f.plot->replot();
     QCOMPARE(plain->drawCalls, 1); // a polygon that never read the theme stays cached
     QCOMPARE(reader->drawCalls, 2);
@@ -1004,7 +1007,7 @@ void TestDrawable::panMovesAllDataEntriesByOneDelta()
     f.plot->xAxis->setRange(1, 11); // a pan: same span, one pixel offset
     f.plot->replot();
 
-    auto* layer = f.plot->plottableRhiLayer(shape->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, shape->layer());
     QVERIFY(layer);
     const auto& entries = layer->drawEntries();
     QVERIFY(!entries.isEmpty());
@@ -1036,7 +1039,7 @@ void TestDrawable::dataOnlyDrawingLetsItsLayerTranslate()
     line->mLine = std::make_shared<const std::vector<QPointF>>(
         std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });
     f.plot->replot();
-    auto* layer = f.plot->plottableRhiLayer(line->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, line->layer());
     QVERIFY(layer);
     QTRY_VERIFY_WITH_TIMEOUT(layer->solidVertexUploads() > 0, 5000);
     const int uploads = layer->solidVertexUploads();
@@ -1130,7 +1133,7 @@ void TestDrawable::translatedBarsRevealTheNextBar()
     f.plot->xAxis->setRange(0, 100); // the first hundred bars
     f.plot->yAxis->setRange(0, 1);
     f.plot->replot();
-    auto* layer = f.plot->plottableRhiLayer(bars->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, bars->layer());
     QVERIFY(layer);
     QTRY_VERIFY_WITH_TIMEOUT(layer->solidVertexUploads() > 0, 5000); // the first frame is painted
 
@@ -1200,7 +1203,7 @@ void TestDrawable::brokenDashedPipelineStillDraws()
     shape->mode = TestShape::Dashed;
     shape->mLine
         = std::make_shared<const std::vector<QPointF>>(std::vector<QPointF> { { 1, 5 }, { 9, 5 } });
-    auto* layer = f.plot->plottableRhiLayer(shape->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, shape->layer());
     QVERIFY(layer);
     layer->breakDashedPipelineForTest();
     f.plot->replot();
@@ -1238,7 +1241,7 @@ void TestDrawable::brokenDashedPipelineKeepsTheOutline()
     bars->setWidth(1.0);
     bars->setData(QVector<double> { 2.0 }, QVector<double> { 1.0 });
     f.plot->replot();
-    auto* layer = f.plot->plottableRhiLayer(bars->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, bars->layer());
     QVERIFY(layer);
     layer->breakDashedPipelineForTest();
     QVERIFY(!layer->dashedAvailable());
@@ -1275,7 +1278,7 @@ void TestDrawable::rasterisedDashesStopTheLayerFromTranslating()
              "a recording of solid strokes and fills can be shifted as a whole");
 
     // No dashed pipeline: the stroke of the re-record is an image, and an image cannot be shifted.
-    auto* layer = f.plot->plottableRhiLayer(bars->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, bars->layer());
     QVERIFY(layer);
     layer->breakDashedPipelineForTest();
     bars->setPen(QPen(Qt::black, 2, Qt::DashLine));
@@ -1326,7 +1329,7 @@ void TestDrawable::tenThousandBarsAreOneDraw()
     shape->filledBars = true;
     f.plot->replot();
 
-    auto* layer = f.plot->plottableRhiLayer(shape->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, shape->layer());
     QVERIFY(layer);
     // Every bar shares the clip, the offset and the alpha of the one before it and its vertices
     // start where theirs end: the whole recording is one draw, not one per rect side.
@@ -1379,7 +1382,7 @@ void TestDrawable::fadeSplitsTheRun()
     second->setPen(QPen(Qt::black, 2));
     f.plot->replot();
 
-    auto* layer = f.plot->plottableRhiLayer(first->layer());
+    auto* layer = Internals::plottableRhiLayer(*f.plot, first->layer());
     QVERIFY(layer);
     QCOMPARE(second->layer(), first->layer());
     // Two objects on one layer, nothing to tell their strokes apart: one run.
@@ -1779,9 +1782,9 @@ void TestDrawable::frameEpochsAreNeverShared()
         auto shape = plot->add<TestShape>();
         shape->mode = TestShape::Ratio;
         plot->replot();
-        if (i > 0 && plot->frameEpoch() == previousEpoch)
+        if (i > 0 && Internals::frameEpoch(*plot) == previousEpoch)
             ++sharedEpochs;
-        previousEpoch = plot->frameEpoch();
+        previousEpoch = Internals::frameEpoch(*plot);
         const double middle = plot->xAxis->coordToPixel(4);
         const double ratioY = plot->axisRect()->top() + 0.2 * plot->axisRect()->height();
         if (!shape->hitTest(QCP::Pixels { middle, ratioY }, nullptr).has_value())

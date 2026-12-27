@@ -1,4 +1,5 @@
 #include "test-span.h"
+#include "internals.h"
 #include <utility>
 
 #include <functional>
@@ -6,6 +7,8 @@
 #include "../../../src/qcp.h"
 #include "../misuse-recorder.h"
 #include "reference-image.h"
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -96,7 +99,7 @@ public:
 
     int recordings() const { return mCore.recordingCount(); }
 
-    int recordedCommands() const { return mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 };
 
 } // namespace

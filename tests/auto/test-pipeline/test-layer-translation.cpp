@@ -1,8 +1,11 @@
 #include "test-pipeline.h"
+#include "internals.h"
 #include <qcustomplot.h>
 #include <painting/draw-commands.h>
 #include <painting/plottable-rhi-layer.h>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
+
+using qcp::detail::Internals;
 
 namespace {
 // GPU layers keep offsets as float shader uniforms; the layer computes them in double.
@@ -285,7 +288,7 @@ void TestPipeline::colormapQuadFollowsPanWhileTranslating()
     const quint64 recordings = cm->mCore.recordingCount();
     const auto corners = [&]
     {
-        const auto* image = std::get_if<qcp::ImageCmd>(&cm->mCore.recordedList().commands.front());
+        const auto* image = std::get_if<qcp::ImageCmd>(&Internals::recordedList(cm->mCore).commands.front());
         if (!image) return QRectF();
         const auto* a = std::get_if<QCP::Data>(&image->a);
         const auto* b = std::get_if<QCP::Data>(&image->b);
@@ -342,7 +345,7 @@ void TestPipeline::plottableOffsetsRefreshedAtRenderTime()
     if (!mainLayer->canSkipRepaintForTranslation())
         QSKIP("layer repainted instead of translating — nothing to verify");
 
-    auto* prl = mPlot->plottableRhiLayer(mainLayer);
+    auto* prl = Internals::plottableRhiLayer(*mPlot, mainLayer);
     QVERIFY(prl);
     const QPointF offsetA = mainLayer->pixelOffset();
     QVERIFY(!offsetA.isNull());

@@ -1,4 +1,5 @@
 #include "test-user-system.h"
+#include "internals.h"
 #include "../retire-helper.h"
 #include "../misuse-recorder.h"
 #include "drawable.h"
@@ -20,6 +21,8 @@
 #include <cmath>
 #include <memory>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -122,7 +125,7 @@ public:
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
-    [[nodiscard]] const QCPDrawList& recording() const { return mCore.recordedList(); }
+    [[nodiscard]] const QCPDrawList& recording() const { return Internals::recordedList(mCore); }
 };
 
 bool recordingHolds(const QCPDrawList& list, QPointF dataPoint)
@@ -192,7 +195,7 @@ public:
     using QCPGraph::QCPGraph;
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
-    [[nodiscard]] const QCPDrawList& recording() const { return mCore.recordedList(); }
+    [[nodiscard]] const QCPDrawList& recording() const { return Internals::recordedList(mCore); }
     [[nodiscard]] bool hasBins() const { return mL1Cache != nullptr || mL2Result != nullptr; }
     [[nodiscard]] bool hasL1() const { return mL1Cache != nullptr; }
     [[nodiscard]] bool needsResampling() const { return mNeedsResampling; }

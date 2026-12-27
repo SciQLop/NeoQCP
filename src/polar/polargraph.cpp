@@ -29,6 +29,7 @@
 #include "../coordinate-system.h"
 #include "../coords.h"
 #include "../core.h"
+#include "../internals.h"
 #include "../misuse.h"
 #include "../painting/draw-commands.h"
 #include "../painting/draw-context.h"
@@ -542,7 +543,7 @@ double QCPPolarGraph::visibleDistance(const QPointF& pos, const QCPTransform& fr
     };
 
     double nearest = std::numeric_limits<double>::max();
-    for (const auto& command : mCore.recordedList().commands)
+    for (const auto& command : qcp::detail::Internals::recordedList(mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {

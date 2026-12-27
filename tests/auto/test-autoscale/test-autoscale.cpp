@@ -1,4 +1,5 @@
 #include "test-autoscale.h"
+#include "internals.h"
 
 #include "plottables/plottable-colormap.h"
 #include "plottables/plottable-curve.h"
@@ -12,6 +13,8 @@
 #include <functional>
 #include <limits>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -150,15 +153,15 @@ void TestAutoscale::aBurstOfAddDataFitsOnce()
     // A curve only queues a repaint per mutation, so the whole burst reaches one replot.
     QCPCurve* curve = plot.axisRect()->add<QCPCurve>();
     plot.replot();
-    const int fits = plot.xAxis->fitCount();
+    const int fits = Internals::fitCount(*plot.xAxis);
 
     for (int i = 0; i < 100; ++i)
         curve->addData(i, i);
-    QCOMPARE(plot.xAxis->fitCount(), fits); // nothing fitted yet: the paint is queued
+    QCOMPARE(Internals::fitCount(*plot.xAxis), fits); // nothing fitted yet: the paint is queued
 
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), fits + 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), fits + 1);
     verifyRange(plot.xAxis->range(), -4.95, 103.95);
 }
 
@@ -200,12 +203,12 @@ void TestAutoscale::aReplotWithoutADataChangeFitsNothing()
     prepare(plot);
     graphOn(plot, 10.0);
     plot.replot();
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 
     plot.replot();
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 }
 
 void TestAutoscale::aDataChangeAsksForOneFit()
@@ -214,14 +217,14 @@ void TestAutoscale::aDataChangeAsksForOneFit()
     prepare(plot);
     QCPGraph* graph = graphOn(plot, 10.0);
     plot.replot();
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 
     graph->addData(20.0, 20.0); // a graph asks for its replot
-    QTRY_COMPARE(plot.xAxis->fitCount(), 2);
+    QTRY_COMPARE(Internals::fitCount(*plot.xAxis), 2);
 
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), 2);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 2);
     verifyRange(plot.xAxis->range(), -1.0, 21.0);
 }
 

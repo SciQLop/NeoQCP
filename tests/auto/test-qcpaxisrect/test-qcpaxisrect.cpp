@@ -1,4 +1,5 @@
 #include "test-qcpaxisrect.h"
+#include "internals.h"
 #include <memory>
 
 #include "misuse.h"
@@ -32,6 +33,8 @@
 #include <random>
 #include <ranges>
 #include <vector>
+
+using qcp::detail::Internals;
 
 // "Any range of numbers goes in": one concept for the keys, the values and the data columns.
 static_assert(QCPNumberRange<std::vector<double>>);
@@ -992,7 +995,7 @@ void TestQCPAxisRect::aLegendKeepsItsPixelsOverAnInset()
     const QRect legendBox = scaledRect(plot.legend->rect().adjusted(1, 1, -1, -1), scale);
     const QRect data = scaledRect(inset->rect(), scale);
     QVERIFY2(!legendBox.intersected(data).isEmpty(), "the legend sits over the inset's data");
-    auto* gpu = plot.plottableRhiLayer(line->layer());
+    auto* gpu = Internals::plottableRhiLayer(plot, line->layer());
     QVERIFY2(gpu && gpu->hasGeometry(), "the inset's line must take the GPU path");
 
     const int yellow = countColour(frame, legendBox,

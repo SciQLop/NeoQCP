@@ -1,4 +1,5 @@
 #include "test-busy-indicator.h"
+#include "internals.h"
 #include <chrono>
 #include <qcustomplot.h>
 #include <painting/plottable-rhi-layer.h>
@@ -6,6 +7,8 @@
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 
 #include <cmath>
+
+using qcp::detail::Internals;
 
 namespace {
 bool showAndHasRhiBusy(QCustomPlot* plot)
@@ -373,12 +376,12 @@ void TestBusyIndicator::gpuEntriesCarryFadeAlpha()
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
     mPlot->replot();
 
-    auto* prl = mPlot->plottableRhiLayer(mPlot->layer("main"));
+    auto* prl = Internals::plottableRhiLayer(*mPlot, mPlot->layer("main"));
     QVERIFY(prl);
     QVERIFY(!prl->drawEntries().isEmpty());
     for (const auto& e : prl->drawEntries())
         QCOMPARE(e.alpha, 1.0f);
-    auto* srl = mPlot->scatterRhiLayer(mPlot->layer("main"));
+    auto* srl = Internals::scatterRhiLayer(*mPlot, mPlot->layer("main"));
     QVERIFY(srl);
     QVERIFY(!srl->drawEntries().isEmpty());
     for (const auto& e : srl->drawEntries())

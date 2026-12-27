@@ -1,10 +1,13 @@
 #include "test-ownership.h"
+#include "internals.h"
 
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 
 #include <memory>
 #include "misuse.h"
 #include "retire-helper.h"
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -610,7 +613,7 @@ void TestOwnership::deletedGridStaysDeletedOnGpu()
     mPlot->yAxis->grid()->setVisible(true);
     mPlot->replot();
     QCoreApplication::processEvents();
-    QVERIFY(mPlot->gridRhiLayerIfExists() != nullptr);
+    QVERIFY(Internals::gridRhiLayerIfExists(*mPlot) != nullptr);
 
     delete mPlot->xAxis->grid().get();
     mPlot->xAxis->setRange(1, 7);
@@ -1415,7 +1418,7 @@ void TestOwnership::shownPlotTeardownFreesGpuResources()
     mPlot->xAxis->grid()->setVisible(true);
     mPlot->replot();
     QCoreApplication::processEvents();
-    QVERIFY(mPlot->gridRhiLayerIfExists() != nullptr);
+    QVERIFY(Internals::gridRhiLayerIfExists(*mPlot) != nullptr);
     delete mPlot;
     mPlot = nullptr;
 }

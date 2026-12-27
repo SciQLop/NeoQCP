@@ -34,6 +34,7 @@
 
 #include "../Profiling.hpp"
 #include "../core.h"
+#include "../internals.h"
 #include "../items/item.h"
 #include "../items/item-axis-tag.h"
 #include "../layoutelements/layoutelement-axisrect.h"
@@ -142,7 +143,7 @@ void QCPGrid::setSubGridVisible(bool visible)
         return;
     mSubGridVisible = visible;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::subGridVisibleChanged, subGridVisible());
@@ -182,7 +183,7 @@ void QCPGrid::setPen(const QPen& pen)
         return;
     mPen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::penChanged, mPen);
@@ -198,7 +199,7 @@ void QCPGrid::setSubGridPen(const QPen& pen)
         return;
     mSubGridPen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::subGridPenChanged, subGridPen());
@@ -217,7 +218,7 @@ void QCPGrid::setZeroLinePen(const QPen& pen)
         return;
     mZeroLinePen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::zeroLinePenChanged, zeroLinePen());
@@ -258,7 +259,8 @@ void QCPGrid::draw(QCPPainter* painter)
     // a linked axis' grid is painted here.
     if (QCustomPlot* plot = mParentAxis->parentPlot())
     {
-        if (!painter->isExporting() && plot->gridLayerDraws(mParentAxis))
+        if (!painter->isExporting()
+            && qcp::detail::Internals::gridLayerDraws(*plot, mParentAxis))
             return;
     }
 

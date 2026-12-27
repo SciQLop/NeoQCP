@@ -1,4 +1,5 @@
 #include "test-qcpcurve.h"
+#include "internals.h"
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
 #include "vector2d.h"
@@ -11,6 +12,8 @@
 #include <set>
 #include <vector>
 
+using qcp::detail::Internals;
+
 namespace
 {
 //! A curve that says what it recorded: mCore is the adapter's, protected.
@@ -19,9 +22,9 @@ class InspectableCurve : public QCPCurve
 public:
   using QCPCurve::QCPCurve;
 
-  const QCPDrawList& recording() const { return mCore.recordedList(); }
+  const QCPDrawList& recording() const { return Internals::recordedList(mCore); }
 
-  int polylineNaNs() const { return mCore.recordedPolylineNaNs(); }
+  int polylineNaNs() const { return Internals::recordedPolylineNaNs(mCore); }
   using QCPPlottable1D<QCPCurveData, QCPLine>::drawLegendIcon;
 };
 

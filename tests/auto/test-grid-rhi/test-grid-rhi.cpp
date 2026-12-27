@@ -1,10 +1,13 @@
 #include "test-grid-rhi.h"
+#include "internals.h"
 #include "../../../src/painting/plottable-rhi-layer.h"
 #include "../../../src/qcp.h"
 #include "../../../src/painting/grid-rhi-layer.h"
 #include "../../../src/plottables/plottable-draw-utils.h"
 #include "keep-images.h"
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
+
+using qcp::detail::Internals;
 
 namespace {
 bool showAndHasRhiGrid(QCustomPlot* plot)
@@ -34,11 +37,11 @@ void TestGridRhi::cleanup()
 
 void TestGridRhi::theGridLayerIsMadeWithTheRhi()
 {
-    QVERIFY(!mPlot->gridRhiLayer());
+    QVERIFY(!Internals::gridRhiLayer(*mPlot));
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the GPU grid needs a real backend");
     mPlot->replot();
-    QVERIFY(mPlot->gridRhiLayer());
+    QVERIFY(Internals::gridRhiLayer(*mPlot));
 }
 
 // The GPU tick marks were only made for the plot's own axis rects, but every axis left its ticks
@@ -287,7 +290,7 @@ void TestGridRhi::layerReplotDoesNotStackGpuGeometry()
     graph->setPen(QPen(Qt::red, 2));
     mPlot->replot();
     QCoreApplication::processEvents();
-    auto* prl = mPlot->plottableRhiLayer(layer);
+    auto* prl = Internals::plottableRhiLayer(*mPlot, layer);
     QVERIFY(prl);
     const auto entries = prl->drawEntries().size();
     QVERIFY(entries > 0);
@@ -496,7 +499,7 @@ void TestGridRhi::tickMarksFollowPanWithoutRebuild()
     mPlot->replot();
     QCoreApplication::processEvents();
 
-    auto* grl = mPlot->gridRhiLayer();
+    auto* grl = Internals::gridRhiLayer(*mPlot);
     QVERIFY(grl);
     auto upload = [&]() {
         QRhiResourceUpdateBatch* batch = mPlot->rhi()->nextResourceUpdateBatch();
@@ -567,7 +570,7 @@ void TestGridRhi::gridLinesStayAlignedWithTicksAtEpochScale()
     mPlot->replot();
     QCoreApplication::processEvents();
 
-    auto* grl = mPlot->gridRhiLayer();
+    auto* grl = Internals::gridRhiLayer(*mPlot);
     QVERIFY(grl);
     QRhiResourceUpdateBatch* batch = mPlot->rhi()->nextResourceUpdateBatch();
     grl->uploadResources(batch, mPlot->rhiOutputSize(), float(mPlot->bufferDevicePixelRatio()),
@@ -620,7 +623,7 @@ void TestGridRhi::aZoomedSymlogGridKeepsTheTicksAligned()
     mPlot->replot();
     QCoreApplication::processEvents();
 
-    auto* grl = mPlot->gridRhiLayer();
+    auto* grl = Internals::gridRhiLayer(*mPlot);
     QVERIFY(grl);
     QRhiResourceUpdateBatch* batch = mPlot->rhi()->nextResourceUpdateBatch();
     grl->uploadResources(batch, mPlot->rhiOutputSize(), float(mPlot->bufferDevicePixelRatio()),
@@ -700,7 +703,7 @@ void TestGridRhi::deletedGridKeepsTickCache()
     mPlot->replot();
     QCoreApplication::processEvents();
 
-    auto* grl = mPlot->gridRhiLayer();
+    auto* grl = Internals::gridRhiLayer(*mPlot);
     QVERIFY(grl);
     auto upload = [&]() {
         QRhiResourceUpdateBatch* batch = mPlot->rhi()->nextResourceUpdateBatch();

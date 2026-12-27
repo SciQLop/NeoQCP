@@ -3,6 +3,7 @@
 #include "coordinate-system.h"
 #include "core.h"
 #include "datasource/graph-resampler.h"
+#include "internals.h"
 #include "items/item.h"
 #include "layer.h"
 #include "layoutelements/layoutelement-axisrect.h"
@@ -27,6 +28,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -501,7 +504,7 @@ QCPDrawFrame makeFrame(const QCPDrawnView& view, const QRect& clip)
 const QCPDrawFrame& memoFrame(const QCPDrawnView& view, const QRect& clip)
 {
     FrameMemo& memo = frameMemo();
-    const quint64 epoch = view.plot ? view.plot->frameEpoch() : 0;
+    const quint64 epoch = view.plot ? Internals::frameEpoch(*view.plot) : 0;
     // The ranges are part of the key although a frame's axes do not move while it paints: a click
     // may follow a setRange() without a replot, and the epoch alone would then measure it against
     // the frame of the range before.
@@ -705,8 +708,8 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
 {
     if (!mState)
         return true; // it has never recorded, so nothing it holds can be replayed
-    const quint64 epoch = view.plot ? view.plot->viewEpoch() : 0;
-    const quint64 itemsEpoch = view.plot ? view.plot->itemsEpoch() : 0;
+    const quint64 epoch = view.plot ? Internals::viewEpoch(*view.plot) : 0;
+    const quint64 itemsEpoch = view.plot ? Internals::itemsEpoch(*view.plot) : 0;
     const RecordedFacts recorded { mState->recordedGeneration, mState->recordedEpoch,
                                    mState->recordedItemsEpoch, mState->recordedDependency,
                                    mState->recordedSource, mState->viewDependent,
@@ -714,7 +717,7 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
     // An everyFrame() recording reads something the object cannot declare, so it is rebuilt by each
     // frame - once: the frame's paint and the queries it makes see the recording it built.
     const bool everyFrame = mState->recording.everyFrame
-        && (!view.plot || mState->recordedFrame != (view.plot ? view.plot->frameEpoch() : 0));
+        && (!view.plot || mState->recordedFrame != Internals::frameEpoch(*view.plot));
     // Most recordings only ask for a key window: a value zoom resolves their commands again, no more.
     const bool windowStale = leftTheWindow(view.keyAxis, mState->recording.keyWindow)
         || leftTheWindow(view.valueAxis, mState->recording.valueWindow);
@@ -903,9 +906,9 @@ bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView
         refuseWithoutAxes();
         return false;
     }
-    const quint64 epoch = view.plot ? view.plot->viewEpoch() : 0;
-    const quint64 itemsEpoch = view.plot ? view.plot->itemsEpoch() : 0;
-    const quint64 frameEpoch = view.plot ? view.plot->frameEpoch() : 0;
+    const quint64 epoch = view.plot ? Internals::viewEpoch(*view.plot) : 0;
+    const quint64 itemsEpoch = view.plot ? Internals::itemsEpoch(*view.plot) : 0;
+    const quint64 frameEpoch = view.plot ? Internals::frameEpoch(*view.plot) : 0;
     const void* source = object.dataSourceIdentity();
     const quint64 dependency = object.dependencyRevision();
     // simplify: a translation still remakes a transform-dependent recording, so a pan of stacked,
@@ -1375,7 +1378,8 @@ void QCPDrawnCore::paint(const QCPDrawable& object, QCPPainter& painter, const Q
     }
     QCPPlottableRhiLayer* plottables
         = painter.isExporting() ? nullptr : qcp::gpuLayer(view.plot, view.layer, false);
-    QCPScatterRhiLayer* scatter = plottables ? view.plot->scatterRhiLayer(view.layer) : nullptr;
+    QCPScatterRhiLayer* scatter
+        = plottables ? Internals::scatterRhiLayer(*view.plot, view.layer) : nullptr;
     if (!plottables || !scatter)
     {
         if (!painter.isExporting())
@@ -1439,8 +1443,8 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
                              const QCPDrawnView& view)
 {
     ensureState();
-    const quint64 epoch = view.plot ? view.plot->viewEpoch() : 0;
-    const quint64 itemsEpoch = view.plot ? view.plot->itemsEpoch() : 0;
+    const quint64 epoch = view.plot ? Internals::viewEpoch(*view.plot) : 0;
+    const quint64 itemsEpoch = view.plot ? Internals::itemsEpoch(*view.plot) : 0;
     const void* source = object.dataSourceIdentity();
     const quint64 dependency = object.dependencyRevision();
     // The icon is a recording of its own, so it outlives a frame only when none of the facts it

@@ -1,4 +1,5 @@
 #include "test-polar-colormap.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -12,6 +13,8 @@
 #include <cmath>
 #include <limits>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -237,14 +240,14 @@ void TestPolarColorMap::exportDrawsAtItsOwnResolution()
     mMap = map.get();
     settle(*mPlot, mMap);
     QSize screenImage;
-    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mMap->mCore).commands)
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             screenImage = image->pixels->image.size();
     QVERIFY(screenImage.width() > 0);
     const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(800, 600) }).toImage();
     QVERIFY(!exported.isNull());
     QSize exportImage;
-    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mMap->mCore).commands)
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             exportImage = image->pixels->image.size();
     QVERIFY2(exportImage.width() > screenImage.width(),
@@ -331,14 +334,14 @@ void TestPolarColorMap::exportAtScaleTwoUsesDevicePixels()
     mArea->radialAxis()->setAngle(QCP::Degrees { 90 }); // the cells meet at 45 degrees, where it lies
     settle(*mPlot, mMap);
     QSize screenImage;
-    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mMap->mCore).commands)
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             screenImage = image->pixels->image.size();
     QVERIFY(screenImage.width() > 0);
     const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = 2.0 }).toImage();
     QVERIFY(!exported.isNull());
     QSize exportImage;
-    for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mMap->mCore).commands)
         if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
             exportImage = image->pixels->image.size();
     QVERIFY2(std::abs(exportImage.width() - 2 * screenImage.width()) <= 2,
@@ -377,7 +380,7 @@ void TestPolarColorMap::oldImageFollowsTheMovedDisc()
     settle(*mPlot, mMap);
     const auto recordedBox = [&]() -> std::pair<QPointF, QPointF>
     {
-        for (const qcp::QCPDrawCommand& command : mMap->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mMap->mCore).commands)
             if (const auto* image = std::get_if<qcp::ImageCmd>(&command))
                 if (const auto* a = std::get_if<QCP::Pixels>(&image->a))
                     if (const auto* b = std::get_if<QCP::Pixels>(&image->b))
