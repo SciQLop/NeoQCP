@@ -267,7 +267,7 @@ void TestSignalDelivery::deleteLayerWhoseChildSlotDeletesPlot()
     QCPGraph* graph = plot->graph(0);
     graph->setLayer(QStringLiteral("custom"));
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
-    delete plot->layer(QStringLiteral("custom"));
+    delete plot->layer(QStringLiteral("custom")).get();
     QVERIFY(!alive);
 }
 

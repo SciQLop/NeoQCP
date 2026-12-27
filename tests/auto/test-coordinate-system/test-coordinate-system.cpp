@@ -709,7 +709,7 @@ void TestCoordinateSystem::aDropSystemHookMayDeleteASibling()
     QPointer<RecordingPlottable> victim(sibling);
     first->onSystemChanged = [&victim] { delete victim.data(); };
 
-    delete rect->axis(QCPAxis::atBottom); // the systems detach their plottables, then die
+    delete rect->axis(QCPAxis::atBottom).get(); // the systems detach their plottables, then die
     QVERIFY(!victim);
     QVERIFY(!first->system());
     QVERIFY(!first->keyAxis());

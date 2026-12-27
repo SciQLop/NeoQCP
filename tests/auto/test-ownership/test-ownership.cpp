@@ -335,7 +335,7 @@ void TestOwnership::legendItemMovedToSecondLegend()
     QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(row)));
 
     QCOMPARE(row->parentLegend(), second);
-    delete mPlot->legend;
+    delete mPlot->legend.get();
     QVERIFY(mPlot->legend == nullptr);
     draw();
 }
@@ -360,7 +360,7 @@ void TestOwnership::deleteItemLeavesList()
     mPlot->add<QCPItemText>();
     QCOMPARE(mPlot->itemCount(), 2);
 
-    delete line;
+    delete line.get();
 
     QCOMPARE(mPlot->itemCount(), 1);
     QVERIFY(!mPlot->hasItem(QCPHandle<QCPItem>(line)));
@@ -444,7 +444,7 @@ void TestOwnership::clearItemsSlotDeletesAnother()
     QCPLayer* upper = mPlot->layer(QStringLiteral("upper"));
     auto other = mPlot->add<QCPItemLine>();
     other->setLayer(QCPHandle<QCPLayer>(upper));
-    connect(victim, &QObject::destroyed, mPlot, [other] { delete other; });
+    connect(victim, &QObject::destroyed, mPlot, [other] { delete other.get(); });
 
     QCOMPARE(mPlot->clearItems(), 2);
 
@@ -504,7 +504,7 @@ void TestOwnership::deleteParentAnchorItem()
     mPlot->replot();
     const QPointF before = text->position->pixelPosition();
 
-    delete tracer;
+    delete tracer.get();
 
     QVERIFY(text->position->parentAnchor() == nullptr);
     QCOMPARE(text->position->pixelPosition(), before);
@@ -589,7 +589,7 @@ void TestOwnership::deleteGridTwiceSafe()
 
 void TestOwnership::deletedGridStaysDeleted()
 {
-    delete mPlot->xAxis->grid();
+    delete mPlot->xAxis->grid().get();
 
     mPlot->xAxis->setRange(1, 7); // dirty-marks the axis rect's layers
     draw();
@@ -612,7 +612,7 @@ void TestOwnership::deletedGridStaysDeletedOnGpu()
     QCoreApplication::processEvents();
     QVERIFY(mPlot->gridRhiLayerIfExists() != nullptr);
 
-    delete mPlot->xAxis->grid();
+    delete mPlot->xAxis->grid().get();
     mPlot->xAxis->setRange(1, 7);
     mPlot->replot();
     mPlot->repaint();
@@ -661,7 +661,7 @@ void TestOwnership::deleteCurrentLayer()
 void TestOwnership::deleteLastLayer()
 {
     while (mPlot->layerCount() > 0)
-        delete mPlot->layer(0);
+        delete mPlot->layer(0).get();
 
     QVERIFY(mPlot->currentLayer() == nullptr);
     QCPGraph* graph = mPlot->addGraph();
@@ -679,7 +679,7 @@ void TestOwnership::deleteLastLayer()
 
 void TestOwnership::deleteRootLayoutAndOverlay()
 {
-    delete mPlot->plotLayout();
+    delete mPlot->plotLayout().get();
 
     QVERIFY(mPlot->plotLayout() != nullptr);
     QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
@@ -698,7 +698,7 @@ void TestOwnership::deleteRootLayoutAndOverlay()
 
 void TestOwnership::deleteOwnedTheme()
 {
-    delete mPlot->theme();
+    delete mPlot->theme().get();
     QVERIFY(mPlot->theme() == nullptr);
 
     mPlot->setTheme(nullptr);

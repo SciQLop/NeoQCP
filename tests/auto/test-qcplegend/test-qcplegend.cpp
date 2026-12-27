@@ -193,7 +193,7 @@ void TestQCPLegend::deselectSlotDeletingTheLegendIsSafe()
 {
   addSelectedItems(mPlot, 3);
   connect(mPlot->legend->item(0), &QCPLegendItem::selectionChanged, mPlot,
-          [this] { delete mPlot->legend; }, Qt::SingleShotConnection);
+          [this] { delete mPlot->legend.get(); }, Qt::SingleShotConnection);
   mPlot->legend->setSelectedParts(QCPLegend::spNone);
   QCOMPARE(mPlot->legend, nullptr);
 }
@@ -224,7 +224,7 @@ void TestQCPLegend::clickAwayDeletingTheLegendFromItsDeselectionIsSafe()
   bool ran = false;
   connect(mPlot->legend, &QCPLegend::selectionChanged, mPlot, [this, &ran] {
     ran = true;
-    delete mPlot->legend;
+    delete mPlot->legend.get();
   }, Qt::SingleShotConnection);
   clickAway(mPlot);
   QVERIFY(ran);
@@ -237,7 +237,7 @@ void TestQCPLegend::clickAwayDeletingTheLegendFromAnItemDeselectionIsSafe()
   bool ran = false;
   connect(mPlot->legend->item(0), &QCPLegendItem::selectionChanged, mPlot, [this, &ran] {
     ran = true;
-    delete mPlot->legend;
+    delete mPlot->legend.get();
   }, Qt::SingleShotConnection);
   clickAway(mPlot);
   QVERIFY(ran);
@@ -279,7 +279,7 @@ void TestQCPLegend::aRowAddedAsAnElementBelongsToItsNewLegend()
   QVERIFY(other->addElement(std::unique_ptr<QCPLegendItem>(row)));
   QCOMPARE(row->parentLegend().get(), other);
 
-  delete mPlot->legend;
+  delete mPlot->legend.get();
   mPlot->replot();
   QCOMPARE(row->parentLegend().get(), other);
 }
@@ -489,7 +489,7 @@ void TestQCPLegend::aStretchSlotDeletingTheLegendOnRemovalIsSafe()
   bool ran = false;
   connect(mPlot->legend, &QCPLayoutGrid::rowStretchFactorsChanged, mPlot, [this, &ran] {
     ran = true;
-    delete mPlot->legend;
+    delete mPlot->legend.get();
   }, Qt::SingleShotConnection);
   mPlot->legend->removeItem(0);
   QVERIFY(ran);

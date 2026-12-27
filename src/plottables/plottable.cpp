@@ -1140,7 +1140,7 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
     {
         // The system and the axes signal: a slot of the first may delete this plottable.
         const QCPEmissionScope scope;
-        const bool hadSystem = mSystem;
+        const bool hadSystem = mSystem != nullptr;
         if (hadSystem)
             systemWillChange(nullptr);
         mSystem = nullptr;

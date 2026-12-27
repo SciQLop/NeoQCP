@@ -1962,7 +1962,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
 */
 void QCustomPlot::forgetSystemOf(QCPPlottable* plottable)
 {
-    const bool hadSystem = plottable->mSystem;
+    const bool hadSystem = plottable->mSystem != nullptr;
     const bool hadKeyAxis = plottable->keyAxisRaw();
     const bool hadValueAxis = plottable->valueAxisRaw();
     plottable->forgetSystem();

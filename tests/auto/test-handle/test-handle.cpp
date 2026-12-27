@@ -81,7 +81,6 @@ enum class OverloadPicked
 {
     none,
     pointer,
-    boolean,
     object
 };
 OverloadPicked gPicked = OverloadPicked::none;
@@ -89,11 +88,6 @@ OverloadPicked gPicked = OverloadPicked::none;
 void pickOverload(QCPAxis*)
 {
     gPicked = OverloadPicked::pointer;
-}
-
-void pickOverload(bool)
-{
-    gPicked = OverloadPicked::boolean;
 }
 
 void pickOverload(QObject*)
@@ -440,11 +434,76 @@ void TestHandle::aHandleConvertsToItsPointer()
     QVERIFY(static_cast<QCPGraph*>(handle) == nullptr);
     QVERIFY(!handle);
 
-    // `delete h` compiles through the conversion (and bypasses remove()).
-    QCPHandle<QCPTextElement> loose(new QCPTextElement(&plot, "loose"));
-    QVERIFY(loose);
-    delete loose;
-    QVERIFY(!loose);
+    QCOMPARE(gMisuses, 0);
+}
+
+namespace
+{
+template <typename H>
+concept PointerArithmetic = requires(H h) { h + 1; } || requires(H h) { h - 1; }
+    || requires(H a, H b) { a - b; } || requires(H h) { h++; };
+
+template <typename H>
+concept OrdersLikeAPointer = requires(H a, H b) { a < b; } || requires(H a, H b) { a >= b; };
+
+template <typename H>
+concept IndexesLikeAPointer = requires(H h) { h[0]; };
+
+template <typename H>
+constexpr bool isNoBarePointer
+    = !PointerArithmetic<H> && !OrdersLikeAPointer<H> && !IndexesLikeAPointer<H>;
+
+static_assert(isNoBarePointer<QCPHandle<QCPGraph>> && isNoBarePointer<qcp::HandleFor<QCPGraph>>);
+static_assert(isNoBarePointer<QCPHandle<QCustomPlot>>);
+static_assert(isNoBarePointer<QCPItemPositionOps> && isNoBarePointer<QCPItemAnchorOps>);
+
+// GCC refuses `delete h` as well, but with an error that a requires-expression does not catch.
+#ifdef __clang__
+template <typename H>
+concept Deletes = requires(H h) { delete h; } || requires(H h) { delete[] h; };
+
+static_assert(!Deletes<QCPHandle<QCPGraph>> && !Deletes<qcp::HandleFor<QCPGraph>>);
+static_assert(!Deletes<QCPItemPositionOps> && !Deletes<QCPItemAnchorOps>);
+#endif
+
+template <typename H>
+void usesAHandleLikeItsPointer(const H& handle, const H& same, QCPGraph* raw)
+{
+    const QCPGraph* const constRaw = raw;
+    QPointer<QCPGraph> guarded(handle);
+    QCPPlottable* base = handle;
+    QCOMPARE(guarded.data(), raw);
+    QCOMPARE(base, raw);
+    QCOMPARE(qobject_cast<QCPGraph*>(handle), raw);
+    QCOMPARE(static_cast<QObject*>(handle), raw);
+    QCOMPARE(&*handle, raw);
+
+    QVERIFY(handle == raw && raw == handle && handle == constRaw && handle == same);
+    QVERIFY(handle != nullptr && nullptr != handle && !(handle != raw));
+    QVERIFY(handle ? true : false);
+    QVERIFY(!!handle);
+    QVERIFY(handle && same);
+
+    QString printed;
+    QDebug(&printed) << handle;
+    QVERIFY(printed.startsWith(QStringLiteral("QCPHandle(")));
+
+    int renamed = 0;
+    const QMetaObject::Connection link
+        = QObject::connect(handle, &QCPPlottable::nameChanged, handle, [&] { ++renamed; });
+    handle->setName(handle->name() + QStringLiteral("x"));
+    QCOMPARE(renamed, 1);
+    QVERIFY(QObject::disconnect(link));
+}
+}
+
+void TestHandle::aHandleIsUsedLikeItsPointerButNotDeletedLikeOne()
+{
+    QCustomPlot plot;
+    const auto graph = plot.addGraph();
+    usesAHandleLikeItsPointer(graph, graph, graph.get());
+    const QCPHandle<QCPGraph> plain = graph;
+    usesAHandleLikeItsPointer(plain, plain, graph.get());
     QCOMPARE(gMisuses, 0);
 }
 

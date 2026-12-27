@@ -1075,7 +1075,7 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     QVERIFY(plot->isReplotQueued());
 
     waitUntilSettled(*plot);
-    delete outer; // the rect takes the axis out of its lists on the way out
+    delete outer.get(); // the rect takes the axis out of its lists on the way out
     waitUntilSettled(*plot);
     plot->replot();
     QVERIFY(!plot->isReplotQueued());

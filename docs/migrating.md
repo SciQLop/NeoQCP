@@ -233,7 +233,8 @@ Take a handle while its object is alive: a handle made from a pointer the plot a
 Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `follow()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle still works.
-`delete handle` compiles and skips `remove()`; delete through the plot instead.
+`delete handle` does not compile: call `handle.remove()`, or remove the object through the plot.
+`bool alive = handle;` does not compile either: write `bool(handle)`. `if (handle)` and `!handle` work.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
 A getter of a list returns the element type's fluent handle whenever that type has an ops class, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, `plottables()` and `items()`, a system's `plottables()`, a plottable group's `members()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`, and the plot's and a layer's `selectedPlottables()`, `selectedItems()` and `children()`.
 A list whose element type has no ops class keeps plain handles: `allAxes()`, `identityFollowers()`, `linkedFollowers()`, `elements()`, `areas()`, `systems()`, a legend's `selectedItems()`, a colour scale's `users()` and `dependentLayers()`.

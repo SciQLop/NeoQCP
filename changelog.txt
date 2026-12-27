@@ -63,6 +63,9 @@ Shorter calls, and what a review of the whole library found.
   - Breaking: replot() draws now and requestReplot() once on the next turn of the event loop, without arguments, so
         any signal connects to them. QCustomPlot::RefreshPriority and requestRepaint() are gone, and isRepaintQueued()
         is isReplotQueued().
+  - Breaking: a handle is no pointer to delete or to count with: `delete h`, `h + 1`, `h1 < h2` and `h[0]` do not compile.
+        h.remove() takes the object out of its plot. `*h` stops the program on an empty handle, as `h->` does.
+        `bool b = h;` is now `bool b = bool(h);`, and a call with one overload for a pointer and one for bool needs h.get().
   - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.
@@ -282,7 +285,7 @@ Parts the plot re-creates, and getters that never create:
   - QCPAxis::grid() (a new hidden grid), plotLayout() and overlay() make a new part when the old one
         was deleted; setTheme(nullptr) makes a new owned theme. While the plot is being destroyed they
         make nothing and may return null.
-  - gridIfExists(), spanRhiLayerIfExists(), gridRhiLayerIfExists() return what exists, or null.
+  - gridIfExists() returns what exists, or null.
   - isBeingDestroyed() and isReplotting() tell a slot what state the plot is in.
   - Deleting every layer is allowed: new plottables and items then have no layer and are not drawn
         until given one; addLayer() starts a new list (removeLayer() still keeps the last layer).
@@ -402,7 +405,7 @@ Writing a plot type: derive from QCPDrawn<Base> (QCPPlottable, a QCPPlottable1D<
         label, 73 lines of code) is a complete one.
   - A recording is transform independent; a replay is not. The plot records once and replays the
         commands until the object changed or the view epoch did (viewport size, device pixel ratio,
-        theme: QCustomPlot::viewEpoch()). A pan and a zoom change neither key, so both replay.
+        theme). A pan and a zoom change neither key, so both replay.
   - Positions keep the space they were written in: QCP::Data, QCP::Pixels, QCP::AxisRatio,
         QCP::AnchorOffset (an anchor plus a QCP::PixelOffset) and the per-axis mixes QCP::DataXRatioY
         and QCP::RatioXDataY. QCP::PixelOffset keeps a data value from being passed where pixels are

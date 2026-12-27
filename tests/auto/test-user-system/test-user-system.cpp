@@ -787,7 +787,7 @@ void TestUserSystem::aRefusedIntervalsLeavesNoLayerOrLegendRow()
     QVERIFY(plot.findChildren<QCPIntervals*>().isEmpty());
     // The label layer of a refused object never existed: it is made on arrival, which is refused.
     QCOMPARE(plot.layer(QStringLiteral("intervals labels")), QCPHandle<QCPLayer> { });
-    delete layout;
+    delete layout.get();
     test_misuse::calls.clear();
 }
 

@@ -102,7 +102,7 @@ void TestPaintBuffer::axisDelete_dirtiesPlottableLayer()
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
 
-    delete mPlot->yAxis;
+    delete mPlot->yAxis.get();
 
     QVERIFY(buf->contentDirty());
 }
@@ -117,7 +117,7 @@ void TestPaintBuffer::axisDelete_dirtiesItemLayer()
     QVERIFY(buf);
     QVERIFY(!buf->contentDirty());
 
-    delete mPlot->xAxis;
+    delete mPlot->xAxis.get();
 
     QVERIFY(buf->contentDirty());
 }

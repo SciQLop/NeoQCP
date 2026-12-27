@@ -13,6 +13,7 @@ private slots:
     void aHandleConnectsLikeTheObject();
     void connectingADeadHandleWarns();
     void aHandleConvertsToItsPointer();
+    void aHandleIsUsedLikeItsPointerButNotDeletedLikeOne();
     void aDerivedHandleConvertsToABaseHandle();
     void handlesHashAndCompare();
     void aHandlePrintsToQDebug();

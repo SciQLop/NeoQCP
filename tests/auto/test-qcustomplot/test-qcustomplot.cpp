@@ -830,7 +830,7 @@ void replaceRectOn(QCustomPlot* plot, Signal signal)
 template <typename Signal>
 void deleteRectOn(QCustomPlot* plot, Signal signal)
 {
-  QObject::connect(plot->selectionRect(), signal, plot, [plot] { delete plot->selectionRect(); },
+  QObject::connect(plot->selectionRect(), signal, plot, [plot] { delete plot->selectionRect().get(); },
                    Qt::SingleShotConnection);
 }
 } // namespace

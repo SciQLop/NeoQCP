@@ -1285,7 +1285,7 @@ void TestPolar::deletingTheRadialAxisLeavesTheGraphInert()
     QVERIFY(graph);
     settle(plot);
 
-    delete area->radialAxis(0);
+    delete area->radialAxis(0).get();
     QCOMPARE(area->radialAxisCount(), 0);
     QVERIFY2(graph->system() == nullptr, "the system of a deleted radial axis outlived it");
     settle(plot);
@@ -1565,7 +1565,7 @@ void TestPolar::deletingAPolarChildIsSafe()
         auto* area = polarArea(plot);
         auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 180 }, QVector<double> { 1, 1 });
         QVERIFY(graph);
-        delete area->angularAxis();
+        delete area->angularAxis().get();
         QCOMPARE(area->angularAxis(), nullptr);
         settle(plot); // the graph lost its system: it reports that once, then stays inert
         test_misuse::calls.clear();
@@ -1576,7 +1576,7 @@ void TestPolar::deletingAPolarChildIsSafe()
     {
         QCustomPlot plot;
         auto* area = polarArea(plot);
-        delete area->radialAxis(0);
+        delete area->radialAxis(0).get();
         QCOMPARE(area->radialAxisCount(), 0);
         settle(plot);
         plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
@@ -1586,7 +1586,7 @@ void TestPolar::deletingAPolarChildIsSafe()
     {
         QCustomPlot plot;
         auto* area = polarArea(plot);
-        delete area->grid();
+        delete area->grid().get();
         QCOMPARE(area->grid(), nullptr);
         settle(plot);
         plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));

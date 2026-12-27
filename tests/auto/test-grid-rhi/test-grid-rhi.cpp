@@ -696,7 +696,7 @@ void TestGridRhi::deletedGridKeepsTickCache()
 {
     if (!showAndHasRhiGrid(mPlot))
         QSKIP("No QRhi available — the grid RHI layer needs a real backend");
-    delete mPlot->xAxis->grid();
+    delete mPlot->xAxis->grid().get();
     mPlot->replot();
     QCoreApplication::processEvents();
 

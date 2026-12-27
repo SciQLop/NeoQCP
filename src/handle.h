@@ -195,9 +195,13 @@ public:
 
     // A handle converts implicitly to T*, like QPointer: 2.x code keeps compiling, and
     // QObject::connect(h, ...) reaches the object. It is null when the object is gone, so a handle
-    // never hands out a dangling pointer; a raw pointer kept beside it can still dangle. `delete h`
-    // therefore compiles through this conversion and bypasses remove().
+    // never hands out a dangling pointer; a raw pointer kept beside it can still dangle.
     operator T*() const noexcept { return get(); }
+
+    // Never called: a second pointer to choose from makes `delete h`, `h + 1`, `h1 < h2` and `h[0]`
+    // ambiguous, so they do not compile. An object leaves its plot through remove().
+    struct UseRemoveInstead;
+    operator UseRemoveInstead*() const = delete;
 
     //! Whether this handle names a live \a T: it agrees with get(), so `if (h) h->...` never
     //! reaches null. A dying object answers false here and true to objectIsGoingAway(); the quiet
@@ -346,6 +350,8 @@ public:
         QCP_CHECK(false, "call through a handle whose object was deleted");
         qFatal("NeoQCP: call through a handle whose object was deleted");
     }
+
+    T& operator*() const { return *operator->(); }
 
     //! A cast carries the object untyped, like the converting constructor: a dying object keeps its
     //! identity and its quiet answer, a cast that does not fit names no \a U (it answers null, and
