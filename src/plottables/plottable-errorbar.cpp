@@ -172,7 +172,8 @@ QCPErrorBarsFeed QCPErrorBars::feed()
 */
 void QCPErrorBars::setData(std::vector<double> error)
 {
-    setData(error, error);
+    auto plus = error;
+    setData(std::move(error), std::move(plus));
 }
 
 /*! \overload
@@ -316,7 +317,8 @@ void QCPErrorBars::setSymbolGap(QCP::PixelLength pixels)
 */
 void QCPErrorBars::addData(std::vector<double> error)
 {
-    addData(error, error);
+    auto plus = error;
+    addData(std::move(error), std::move(plus));
 }
 
 /*! \overload

@@ -195,9 +195,8 @@ struct QCPArrowOptions
   replaces.
 
   \a shrink applies to both ends, the text's box and the target; a negative shrink counts as zero.
-  No
-  \a pen keeps the item's own. \a textStyle is the same QCPTextStyle the drawing context takes; its
-  padding is inside the box the connector leaves.
+  No \a pen keeps the item's own. \a textStyle is the same QCPTextStyle the drawing context takes;
+  its padding is inside the box the connector leaves.
 */
 struct QCPAnnotationOptions
 {

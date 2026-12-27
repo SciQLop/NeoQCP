@@ -327,9 +327,8 @@ public:
     }
 
     //! The copy that makes a source of its own of \a rows, which no edit may change meanwhile, with
-    //! room for
-    //! \a waiting rows and more. The keys of \a areViewed rows are checked: their owner may have
-    //! changed them.
+    //! room for \a waiting rows and more. The keys of \a areViewed rows are checked: their owner may
+    //! have changed them.
     [[nodiscard]] static RoomCopy roomCopyOf(std::shared_ptr<const QCPDataSource> rows,
                                              qsizetype waiting, bool areViewed = true)
     {

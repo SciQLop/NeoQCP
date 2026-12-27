@@ -227,8 +227,6 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-
-
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
     template <QCPNumbersOnly T0 = qcp::Doubles, QCPNumberRange K = qcp::Doubles,
               QCPNumbersOnly V = qcp::Doubles>
