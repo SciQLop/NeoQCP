@@ -3137,7 +3137,6 @@ const QVector<InvokableRow>& invokables()
           "savePng(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
           "saveJpg(QString,QCPExportOptions)" },
-        { &QCustomPlot::staticMetaObject, "saveBmp(QString,QCPExportOptions)" },
         { &QCPLayout::staticMetaObject, "simplify()" },
         { &QCPLayout::staticMetaObject, "removeAt(int)" },
         { &QCPLayout::staticMetaObject, "clear()" },

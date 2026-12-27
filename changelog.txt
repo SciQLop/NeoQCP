@@ -1423,6 +1423,9 @@ Data from worker threads.
   - Python: graph.addData takes numpy blocks, as the feed does. Keys and values of different lengths
         raise ValueError (it was a MisuseWarning), and booleans raise TypeError.
 
+QCustomPlot::saveBmp() is removed. Use saveRastered(fileName, "BMP", options) for a BMP file;
+see "Removed APIs" in docs/migrating.md.
+
 #### NeoQCP, unreleased ####
 
 Behaviour changes (slots that delete their sender are now safe):

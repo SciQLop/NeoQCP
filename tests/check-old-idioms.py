@@ -82,7 +82,7 @@ PATTERNS = (
     r"\b\w*(?:BusyShowDelayMs|BusyHideDelayMs|DataSwapDebounceMs|DataSwapMaxWaitMs)\b",
     r"\bsetNumberFormat\(\s*(?:QStringLiteral\()?\"",
     r"\bsetComponentFill\(\s*[^;{,\n]+,\s*[^;{,\n]+",
-    r"(?:->|\.)(?:toPixmap|save(?:Png|Jpg|Bmp|Pdf))\(\s*(?!QCPExportOptions\b)(?!\")\s*-?\d",
+    r"(?:->|\.)(?:toPixmap|save(?:Png|Jpg|Pdf))\(\s*(?!QCPExportOptions\b)(?!\")\s*-?\d",
     r"\baddData\(\s*\d[\d.]*\s*,\s*\d[\d.]*\s*,\s*\d[\d.]*\s*,\s*\d[\d.]*\s*,",
     # Angles are QCP::Degrees and widths are QCP::Length: the removed enum setters and the rotationDegrees field are 2.x.
     r"\bsetWidthType\(", 

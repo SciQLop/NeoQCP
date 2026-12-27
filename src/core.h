@@ -700,8 +700,6 @@ public:
                                            const QCPExportOptions& options = { });
     Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName,
                                            const QCPExportOptions& options = { });
-    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName,
-                                           const QCPExportOptions& options = { });
     [[nodiscard]] bool saveRastered(const QString& fileName, const char* format,
                                     const QCPExportOptions& options = { });
     [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });

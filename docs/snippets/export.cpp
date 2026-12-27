@@ -68,7 +68,7 @@ DOC_CODE(export_formats)
 
     QTemporaryDir dir;
     const bool ok = customPlot->saveJpg(dir.filePath("steps.jpg"), { .size = QSize(600, 360), .quality = 90 })
-        && customPlot->saveBmp(dir.filePath("steps.bmp"), { .size = QSize(600, 360) })
+        && customPlot->saveRastered(dir.filePath("steps.bmp"), "BMP", { .size = QSize(600, 360) })
         && customPlot->saveRastered(dir.filePath("steps.ppm"), "PPM", { .size = QSize(600, 360) })
         && customPlot->savePng(dir.filePath("steps-300dpi.png"),
                                { .size = QSize(600, 360), .resolution = 300 });

@@ -204,7 +204,7 @@ Export completely bypasses the RHI pipeline:
 ```
 savePdf()                  → QPrinter, painter mode pmVectorized
 savePng() / saveJpg() /
-saveBmp() / saveRastered() → toPixmap()
+saveRastered()             → toPixmap()
 toPixmap() / toPainter()   → painter mode pmNoCaching
   └── QCustomPlot::draw(painter)
         └── for each layer, each layerable:

@@ -33,7 +33,7 @@ What that means for your code:
 - `setBufferDevicePixelRatio()` still exists. The ratio also follows the screen on its own when the window moves.
 - The `NEOQCP_RHI_BACKEND` environment variable forces a backend: `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12`.
 
-Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `toPixmap()`) take `QCPExportOptions` (see "Structs, durations and number formats" below); `toPainter()` keeps its arguments. They still draw with `QPainter`.
+Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveRastered()`, `toPixmap()`) take `QCPExportOptions` (see "Structs, durations and number formats" below); `toPainter()` keeps its arguments. They still draw with `QPainter`.
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
@@ -481,6 +481,7 @@ Plot-wide settings:
 | `QCPAxisRect::setupFullAxesBox(bool)` | `setFrame()`: four visible axes, the top and right ones taking the bottom and left ones' range, scale, ticker and format, without tick labels, and linked to them. The ranges are linked whatever the call, where `setupFullAxesBox()` left them apart. `setFrame({ .ticks = false, .grid = false })` draws a bare frame: a frame around axes whose ticks you turned off is `setFrame({ .ticks = false })`. A `ticks` field left at `true` leaves the axes as they are; `false` calls `setTicks(false)` on all four, which stops the ticks and their labels being drawn (the `tickLabels()` property still reads true) |
 | Overriding `QCPItem::mousePressEvent(QMouseEvent*, ...)`, `mouseMoveEvent`, `mouseReleaseEvent`, `mouseDoubleClickEvent` | the same four taking a `QCPMouseEvent*`; the `QMouseEvent` ones are `final` |
 | The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
+| `QCustomPlot::saveBmp()` | `saveRastered(fileName, "BMP", options)` |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 
@@ -924,7 +925,7 @@ Exports take a `QCPExportOptions` struct; per-row additions take the row's data 
 |---|---|
 | `plot.toPixmap(width, height, scale)` | `plot.toPixmap(QCPExportOptions { .size = QSize(width, height), .scale = scale })` |
 | `plot.savePng(path, width, height, scale, quality, resolution, unit)` | `plot.savePng(path, QCPExportOptions { .size = QSize(width, height), .scale = scale, .quality = quality, .resolution = resolution, .resolutionUnit = unit })` |
-| `saveJpg`, `saveBmp`, `savePdf`, `saveRastered` extra arguments | the matching `QCPExportOptions` fields (`.exportPen`, `.pdfCreator`, `.pdfTitle` for PDF) |
+| `saveJpg`, `savePdf`, `saveRastered` extra arguments | the matching `QCPExportOptions` fields (`.exportPen`, `.pdfCreator`, `.pdfTitle` for PDF) |
 | `graph->setComponentFill(owner, value, brush)` | `graph->setComponentFill({ .owner = owner, .target = value, .brush = brush })` |
 | `financial->addData(key, open, high, low, close)` | `financial->addData(QCPFinancialData { .key = key, .open = open, .high = high, .low = low, .close = close })` |
 | `box->addData(key, min, q1, median, q3, max, outliers)` | `box->addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` |

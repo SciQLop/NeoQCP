@@ -108,8 +108,7 @@ Q_NAMESPACE_EXPORT(QCP_LIB_DECL) // this is how to add the staticMetaObject to n
       Defines the different units in which the image resolution can be specified in the export
       functions.
 
-      \see QCustomPlot::savePng, QCustomPlot::saveJpg, QCustomPlot::saveBmp,
-      QCustomPlot::saveRastered
+      \see QCustomPlot::savePng, QCustomPlot::saveJpg, QCustomPlot::saveRastered
     */
     enum ResolutionUnit {
         ruDotsPerMeter ///< Resolution is given in dots per meter (dpm)

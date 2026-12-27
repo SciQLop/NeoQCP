@@ -4059,7 +4059,7 @@ void QCustomPlot::fitAutoscalingAxes()
   \note On Android systems, this method does nothing and issues an according qDebug warning
   message. This is also the case if for other reasons the define flag \c QT_NO_PRINTER is set.
 
-  \see savePng, saveBmp, saveJpg, saveRastered
+  \see savePng, saveJpg, saveRastered
 */
 bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
                           [[maybe_unused]] const QCPExportOptions& options)
@@ -4165,7 +4165,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
 
-  \see savePdf, saveBmp, saveJpg, saveRastered
+  \see savePdf, saveJpg, saveRastered
 */
 bool QCustomPlot::savePng(const QString& fileName, const QCPExportOptions& options)
 {
@@ -4212,57 +4212,11 @@ bool QCustomPlot::savePng(const QString& fileName, const QCPExportOptions& optio
   aren't defined yet inside the constructor, so you would get an image that has strange
   widths/heights.
 
-  \see savePdf, savePng, saveBmp, saveRastered
+  \see savePdf, savePng, saveRastered
 */
 bool QCustomPlot::saveJpg(const QString& fileName, const QCPExportOptions& options)
 {
     return saveRastered(fileName, "JPG", options);
-}
-
-/*!
-  Saves a BMP image file to \a fileName on disc. The output plot will have the dimensions
-  \a options.size in pixels, multiplied by \a options.scale. If either side of \a options.size is
-  zero, the current width and height of the QCustomPlot widget is used instead. Line widths and
-  texts etc. are not scaled up when larger widths/heights are used. If you want that effect, use
-  \a options.scale.
-
-  For example, if you set both sides of \a options.size to 100 and \a options.scale to 2, you will
-  end up with an image file of size 200*200 in which all graphical elements are scaled up by factor
-  2 (line widths, texts, etc.). This scaling is not done by stretching a 100*100 image, the result
-  will have full 200*200 pixel resolution.
-
-  If you use a high scaling factor, it is recommended to enable antialiasing for all elements by
-  temporarily setting \ref QCustomPlot::setAntialiasedElements to \ref QCP::aeAll as this allows
-  QCustomPlot to place objects with sub-pixel accuracy.
-
-  \a options.resolution will be written to the image file header and has no direct consequence for
-  the quality or the pixel size. However, if opening the image with a tool which respects the
-  metadata, it will be able to scale the image to match either a given size in real units of length
-  (inch, centimeters, etc.), or the target display DPI. You can specify in which units
-  \a options.resolution is given, by setting \a options.resolutionUnit. The resolution is converted
-  to the format's expected resolution unit internally.
-
-  Returns true on success. If this function fails, most likely the BMP format isn't supported by
-  the system, see Qt docs about QImageWriter::supportedImageFormats().
-
-  The objects of the plot will appear in the current selection state. If you don't want any selected
-  objects to be painted in their selected look, deselect everything with \ref deselectAll before
-  calling this function.
-
-  \warning If calling this function inside the constructor of the parent of the QCustomPlot widget
-  (i.e. the MainWindow constructor, if QCustomPlot is inside the MainWindow), always provide an
-  explicit non-zero \a options.size. If you leave a side of \a options.size as 0 (default), this
-  function uses the current width and height of the QCustomPlot widget. However, in Qt, these
-  aren't defined yet inside the constructor, so you would get an image that has strange
-  widths/heights.
-
-  \see savePdf, savePng, saveJpg, saveRastered
-*/
-bool QCustomPlot::saveBmp(const QString& fileName, const QCPExportOptions& options)
-{
-    QCPExportOptions bmp = options;
-    bmp.quality = -1;
-    return saveRastered(fileName, "BMP", bmp);
 }
 
 /*! \internal
@@ -5966,7 +5920,7 @@ QList<QCPLayerable*> QCustomPlot::layerableListAt(const QPointF& pos, bool onlyS
   specify in which units \a options.resolution is given, by setting \a options.resolutionUnit. The
   resolution is converted to the format's expected resolution unit internally.
 
-  \see saveBmp, saveJpg, savePng, savePdf
+  \see saveJpg, savePng, savePdf
 */
 bool QCustomPlot::saveRastered(const QString& fileName, const char* format,
                                const QCPExportOptions& options)
@@ -6002,7 +5956,7 @@ bool QCustomPlot::saveRastered(const QString& fileName, const char* format,
   The plot is sized to \a options.size in pixels and scaled with \a options.scale. (size 100 and
   scale 2.0 lead to a full resolution pixmap with width 200.)
 
-  \see toPainter, saveRastered, saveBmp, savePng, saveJpg, savePdf
+  \see toPainter, saveRastered, savePng, saveJpg, savePdf
 */
 QPixmap QCustomPlot::toPixmap(const QCPExportOptions& options)
 {
