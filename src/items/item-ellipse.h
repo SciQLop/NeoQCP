@@ -101,6 +101,9 @@ protected:
     [[nodiscard]] QRectF anchorRect() const;
     [[nodiscard]] QPen mainPen() const;
     [[nodiscard]] QBrush mainBrush() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // The fluent handle of a QCPItemEllipse; see QCPItemOps for the subclass contract.

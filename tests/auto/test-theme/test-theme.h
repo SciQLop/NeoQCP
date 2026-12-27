@@ -36,6 +36,17 @@ private slots:
     void aColourGivenOffAPlotIsKeptWhenPlaced();
     void aColourEqualToTheThemeIsKeptAcrossASwitch();
     void aDeletedThemeLeavesBlackText();
+    void aColourNobodySetFollowsTheTheme_data();
+    void aColourNobodySetFollowsTheTheme();
+    void axisSetColorKeepsEveryColourItWrites();
+    void aColourSetInAConstructorIsTheUsers();
+    void theBackgroundFollowsUntilTheUserSetsIt();
+    void anInsetTakesTheBackgroundOfThePlotItJoins();
+    void aTitleFollowsUntilItsElementIsGivenAColour();
+    void legendRowsFollowTheirLegend();
+    void aThemeSignalsOnlyWhatItMoves();
+    void anAreaMadeWithoutAPlotKeepsFollowingTheTheme();
+    void aSlotOnATitleMayDeleteThePlot();
     void busyIndicatorDefaults();
     void busyIndicatorLightFactory();
 

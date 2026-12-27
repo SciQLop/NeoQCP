@@ -133,6 +133,20 @@ QCPSelectionRect::QCPSelectionRect(QCustomPlot* parentPlot)
         , mBrush(Qt::NoBrush)
         , mActive(false)
 {
+    takeTheme();
+}
+
+/*! \internal
+
+  The rectangle takes the theme's selection colour. The light theme's blue is the colour of what is
+  selected, and the rectangle is grey beside it.
+*/
+void QCPSelectionRect::followTheme(const QCPTheme& theme)
+{
+    const bool light = theme.selection() == QColor(Qt::blue);
+    const QColor color = light ? QColor(Qt::gray) : theme.selection();
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::Pen, color, &QCPSelectionRect::pen,
+                         &QCPSelectionRect::setPen);
 }
 
 // No canceled signal: a canceled slot would see this half-destroyed rect as the plot's current
@@ -186,6 +200,7 @@ QCPRange QCPSelectionRect::range(const QCPAxis* axis) const
 */
 void QCPSelectionRect::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     if (pen == mPen)
         return;
     mPen = pen;

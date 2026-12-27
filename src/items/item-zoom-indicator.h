@@ -116,6 +116,7 @@ protected:
     void didLeavePlot() override { setInset(nullptr); }
 
 private:
+    void followTheme(const QCPTheme& theme) override;
     // The property form of inset(): moc needs a pointer to read and write, the API is handles.
     [[nodiscard]] QCPAxisRect* insetRaw() const { return mInset.get(); }
     void setInsetRaw(QCPAxisRect* inset) { setInset(QCPHandle<QCPAxisRect>(inset)); }

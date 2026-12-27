@@ -76,6 +76,9 @@ protected:
     [[nodiscard]] QLineF getRectClippedStraightLine(const QCPVector2D& base, const QCPVector2D& vec,
                                       const QRect& rect) const;
     [[nodiscard]] QPen mainPen() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // The fluent handle of a QCPItemStraightLine; see QCPItemOps for the subclass contract.

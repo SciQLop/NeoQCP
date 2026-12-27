@@ -10,9 +10,9 @@ import gc
 import weakref
 
 import pytest
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QPen
 
-from NeoQCP import QCPBarsGroup, QCPSelectionRect, QCPTheme, QCustomPlot
+from NeoQCP import QCPBarsGroup, QCPItemLine, QCPSelectionRect, QCPTheme, QCustomPlot
 
 
 @pytest.fixture
@@ -35,6 +35,50 @@ def test_switching_to_the_dark_theme_changes_the_background(plot):
     plot.setTheme(QCPTheme.dark(plot))
     assert plot.themeBackground != light_background
     assert plot.themeBackground == QColor(0x1e, 0x1e, 0x1e)
+
+
+class RedLine(QCPItemLine):
+    def __init__(self):
+        super().__init__()
+        self.pen = QPen(QColor(255, 0, 0))
+
+
+# Each part, made before and after setTheme(), with the pen that says whether it follows.
+FOLLOWING_PENS = {
+    "axis": lambda plot: plot.xAxis.basePen,
+    "twin axis": lambda plot: plot.axisRect().twinY().basePen,
+    "polar axis": lambda plot: plot.polarArea(1, 0).angularAxis().basePen,
+    "line": lambda plot: plot.add(QCPItemLine()).pen,
+}
+
+
+@pytest.mark.parametrize("pen_of", FOLLOWING_PENS.values(), ids=FOLLOWING_PENS.keys())
+def test_a_part_added_after_the_theme_follows_it(plot, pen_of):
+    dark = QCPTheme.dark(plot)
+    plot.setTheme(dark)
+    assert pen_of(plot).color() == dark.foreground
+
+
+def test_a_part_there_before_the_theme_follows_it(plot):
+    line = plot.add(QCPItemLine())
+    dark = QCPTheme.dark(plot)
+    plot.setTheme(dark)
+    assert line.pen.color() == dark.foreground
+    assert plot.xAxis.labelColor == dark.foreground
+    assert plot.legend().textColor == dark.foreground
+
+
+def test_a_colour_set_stays_whatever_the_theme(plot):
+    red = QColor(255, 0, 0)  # made here: a Qt value made at import leaves true_property on for the next module
+    plot.xAxis.setColor(red)
+    plot.yAxis.labelColor = red
+    line = plot.add(RedLine())
+    for theme in (QCPTheme.dark(plot), None, QCPTheme.dark(plot)):
+        plot.setTheme(theme)
+        assert plot.xAxis.basePen.color() == red
+        assert plot.xAxis.tickLabelColor == red
+        assert plot.yAxis.labelColor == red
+        assert line.pen.color() == red
 
 
 def test_writing_none_resets_the_theme_to_the_plots_own(plot):

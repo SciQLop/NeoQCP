@@ -386,6 +386,6 @@ Items are created on the `annotations` layer, above the data, whatever the curre
 `setLayer()` moves one anywhere else.
 {doc}`concepts` explains layers.
 
-When a theme is applied ({doc}`styling`), a `QCPItemText` with no colour of its own draws in the
-theme's foreground. A colour given to `setColor()` is kept whatever the theme; one never given
-follows the theme, read when the item draws.
+An item with no colour of its own draws in the foreground of the plot's {doc}`theme <styling>`, and in its selection colour while selected.
+A pen or a colour you set is kept, whatever the theme.
+The fills stay as they are: a span is a translucent blue on every theme.

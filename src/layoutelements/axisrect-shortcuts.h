@@ -201,7 +201,8 @@ inline void styleText(QCPItemText* item, const QCPTextStyle& style)
 inline void styleAnnotation(QCPItemAnnotation* item, const QCPAnnotationOptions& options)
 {
     item->setConnector(options.connector);
-    item->setPen(options.pen);
+    if (options.pen != QPen())
+        item->setPen(options.pen);
     item->setHead(options.head);
     item->setShrink(options.shrink);
     item->setTextStyle(options.textStyle);

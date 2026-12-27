@@ -503,11 +503,6 @@ protected:
     bool mAntialiasedFill, mAntialiasedScatters;
     QPen mPen;
     QBrush mBrush;
-    //! Whether mPen's colour comes from the cycle: cleared by setPen, which names a colour.
-    bool mPenThemed = true;
-    //! Whether mBrush's colour comes from the cycle: cleared by setBrush, which names one. The
-    //! brush keeps its alpha, so a translucent fill stays translucent.
-    bool mBrushThemed = true;
     QCPHandle<QCPCoordinateSystem> mSystem;
     //! What a frame must offer for this plottable to join it: set by the constructor it was built
     //! with, never afterwards.

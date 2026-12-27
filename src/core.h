@@ -915,8 +915,6 @@ private:
     // stays where it is.
     [[nodiscard]] bool isDefaultOrInsetDataLayer(const QCPLayer* layer, bool item) const;
     void cutAnchorLinks(QCPItem* item);
-    // Also themes a rect's own colour scale, which QCPAxisRect makes after the theme was set.
-    void applyThemeToAxis(QCPAxis* axis);
     // The ancestor watch of an aligned plot; QCPAlignmentGroup and QCPLayout call in as friends.
     static bool isAligned(const QCPLayoutElement* element);
     [[nodiscard]] bool hasAlignedElements() const;
@@ -949,6 +947,7 @@ protected:
     double mSelectionTolerance;
     bool mNoAntialiasingOnDrag;
     QBrush mBackgroundBrush;
+    bool mBackgroundSetByUser = false; // a theme leaves the brush alone
     QPixmap mBackgroundPixmap;
     QPixmap mScaledBackgroundPixmap;
     bool mBackgroundScaled;

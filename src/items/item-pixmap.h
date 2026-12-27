@@ -112,6 +112,9 @@ protected:
                             bool flipVert = false);
     [[nodiscard]] QRectF getFinalRect(bool* flippedHorz = nullptr, bool* flippedVert = nullptr) const;
     [[nodiscard]] QPen mainPen() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // The fluent handle of a QCPItemPixmap; see QCPItemOps for the subclass contract.

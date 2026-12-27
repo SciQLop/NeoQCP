@@ -410,7 +410,7 @@ Items and overlays:
 
 Look and text:
 
-- <a href="api/classQCPTheme.html">QCPTheme</a>: named colours for background, foreground, grid, selection, legend and more, with `light(owner)` and `dark(owner)` presets that the owner keeps. `QCustomPlot::setTheme()` applies one and follows its changes, and the colours are Qt properties you can set from a style sheet. See {doc}`styling`.
+- <a href="api/classQCPTheme.html">QCPTheme</a>: named colours for background, foreground, grid, selection, legend and more, with `light(owner)` and `dark(owner)` presets that the owner keeps. `QCustomPlot::setTheme()` applies one and follows its changes. A colour nobody set follows the theme, at any time and in any order of calls; a colour you set stays. The colours are also Qt properties you can set from a style sheet. See {doc}`styling`.
 - LaTeX in labels: axis labels, legend entries, titles and text items typeset any `$...$` span. `QCPAxis::setLabelRenderer()` and `QCPLabelRenderer::setDefaultRenderer()` swap the typesetter. Build with `-Dwith_latex=false` to leave it out.
 - New colour gradients: `gpViridis`, `gpMagma`, `gpInferno`, `gpPlasma`, `gpCividis`, `gpTurbo` and `gpCoolwarm`.
 
@@ -603,9 +603,10 @@ An item is clipped to the area it lands in unless it was told otherwise: `setCli
 before or after the add, and across a `take()`/`add()` round trip, keeps an item that draws over the
 axis margins unclipped.
 
-The theme fills only what nobody set: a `QCPItemText` keeps the colour given to `setColor()` — before
-or after the add, in a subclass constructor too — whatever theme the plot later gets, and an unset one
-follows the current theme when it draws. The same holds for a colour map joining its rect's colour
+The theme fills only what nobody set. A colour given to a setter stays, whatever theme the plot later
+gets: before or after the add, in a subclass constructor too. An unset one follows the current theme.
+A subclass names its colours through the setters: writing a protected member like `mPen` does not
+count as setting it. The same holds for a colour map joining its rect's colour
 scale: a gradient or data range chosen with `setGradient()` or `setDataRange()` before the add is the
 one kept, and the scale fills what is still unset.
 

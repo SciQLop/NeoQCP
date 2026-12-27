@@ -816,6 +816,8 @@ private:
     // The height the title takes in the top margin, its own margins included; 0 without one.
     [[nodiscard]] int titleExtent() const;
     void styleTitle();
+    void followTheme(const QCPTheme& theme) override;
+    void followPlotBackground();
     void placeTitle();
     // Gives an inset its own layers above \a container's own (an inset of an inset) or above every
     // inset's, and moves its rect, grids and axes there. False, with nothing left behind, when a

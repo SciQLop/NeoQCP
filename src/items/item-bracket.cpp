@@ -94,8 +94,13 @@ QCPItemBracket::QCPItemBracket()
     raw(left)->set(QCP::Data { 0, 0 });
     raw(right)->set(QCP::Data { 1, 1 });
 
-    setPen(QPen(Qt::black));
-    setSelectedPen(QPen(Qt::blue, 2));
+    mPen = QPen(Qt::black);
+    mSelectedPen = QPen(Qt::blue, 2);
+}
+
+void QCPItemBracket::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followItemPens(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPItemBracket::~QCPItemBracket() { }
@@ -111,6 +116,7 @@ QCPItemBracket::~QCPItemBracket() { }
 */
 void QCPItemBracket::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;
@@ -126,6 +132,7 @@ void QCPItemBracket::setPen(const QPen& pen)
 */
 void QCPItemBracket::setSelectedPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;

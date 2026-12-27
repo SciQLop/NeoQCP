@@ -39,7 +39,7 @@ A title above one axis rect is one call:
 ```
 
 The title sits centred above the rect, in its top margin, outside the top axis and a colour scale placed on top.
-Its font is the top axis' label font at 1.2 times the size, in that axis' label colour, so a theme reaches it.
+Its font is the top axis' label font at 1.2 times the size, in that axis' label colour, which follows the theme until you set it.
 An empty title takes no room.
 In a grid of rects the rects of a row keep their data tops aligned, titled or not.
 

@@ -318,7 +318,9 @@
     <rejection class="QCPLayerable" field-name="mLayer"/>
     <rejection class="QCPLayerable" field-name="mMouseTransparent"/>
     <rejection class="QCPLayerable" field-name="mParentPlot"/>
+    <rejection class="QCPLayerable" field-name="mThemedColors"/>
     <rejection class="QCPLayerable" field-name="mVisible"/>
+    <rejection class="QCPLayerable" function-name="takeTheme"/>
     <rejection class="QCPLayoutElement" function-name="elementsRaw"/>
     <rejection class="QCPLayoutElement" function-name="layout"/>
     <rejection class="QCPLayoutElement" field-name="mParentLayout"/>
@@ -462,10 +464,8 @@
     <rejection class="QCPPlottable" field-name="mAntialiasedFill"/>
     <rejection class="QCPPlottable" field-name="mAntialiasedScatters"/>
     <rejection class="QCPPlottable" field-name="mBrush"/>
-    <rejection class="QCPPlottable" field-name="mBrushThemed"/>
     <rejection class="QCPPlottable" field-name="mName"/>
     <rejection class="QCPPlottable" field-name="mPen"/>
-    <rejection class="QCPPlottable" field-name="mPenThemed"/>
     <rejection class="QCPPlottable" field-name="mRequiredCapabilities"/>
     <rejection class="QCPPlottable" field-name="mSelectable"/>
     <rejection class="QCPPlottable" function-name="valueAxisRaw"/>
@@ -502,6 +502,7 @@
     <rejection class="QCustomPlot" field-name="mAntialiasedElements"/>
     <rejection class="QCustomPlot" field-name="mAutoAddPlottableToLegend"/>
     <rejection class="QCustomPlot" field-name="mBackgroundBrush"/>
+    <rejection class="QCustomPlot" field-name="mBackgroundSetByUser"/>
     <rejection class="QCustomPlot" field-name="mBackgroundPixmap"/>
     <rejection class="QCustomPlot" field-name="mBackgroundScaled"/>
     <rejection class="QCustomPlot" field-name="mBackgroundScaledMode"/>

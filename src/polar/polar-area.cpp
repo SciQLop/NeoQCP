@@ -490,6 +490,8 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
     {
         if (!part)
             continue;
+        if (!part->parent()) // an axis made without a plot: the plot finds its parts by their parents
+            part->setParent(this);
         if (!part->parentPlot())
             part->initializeParentPlot(parentPlot);
         if (!part->layer())

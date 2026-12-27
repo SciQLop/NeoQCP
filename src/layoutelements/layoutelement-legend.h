@@ -139,6 +139,10 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPLegendItem)
 
+    void followTheme(const QCPTheme& theme) override;
+    //! Takes the legend's text colours, those the user gave this row apart.
+    void followLegend(const QCPLegend& legend);
+
     friend class QCPLegend;
     friend class QCPPlottable;
 };
@@ -372,6 +376,10 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPLegend)
+
+    void followTheme(const QCPTheme& theme) override;
+    void writeTextColor(const QColor& color);
+    void writeSelectedTextColor(const QColor& color);
 
     //! Signals selectionChanged when an item's selection, or an item leaving, moved selectedParts.
     void noteItemSelection();

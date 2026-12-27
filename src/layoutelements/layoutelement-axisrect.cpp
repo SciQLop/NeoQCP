@@ -1372,6 +1372,7 @@ void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
 */
 void QCPAxisRect::setTitle(const QString& title)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     if (title == this->title() || !mParentPlot || isBeingDestroyed()
         || qcp::detail::goingAway(mParentPlot))
         return;
@@ -1382,6 +1383,7 @@ void QCPAxisRect::setTitle(const QString& title)
     if (!mTitle)
     {
         mTitle = new QCPTextElement(mParentPlot);
+        mTitle->mIsATitle = true;
         mTitle->setParentLayerable(this); // hidden with the rect, as its axes are
         if (QCPLayer* layer = decorationLayer())
             mTitle->setLayer(QCPHandle<QCPLayer>(layer));
@@ -1395,6 +1397,7 @@ void QCPAxisRect::setTitle(const QString& title)
                 });
     }
     mTitle->setText(title);
+    styleTitle();
     markLayoutAppearanceDirty();
 }
 
@@ -1413,9 +1416,13 @@ qcp::HandleFor<QCPTextElement> QCPAxisRect::titleElement() const
 */
 void QCPAxisRect::setTitle(const QString& title, const QCPTextStyle& style)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     mTitleStyle = style;
+    if (QCPTextElement* const element = usedTitle())
+        element->mThemedColors.release(qcp::detail::ThemedColor::Text);
     if (title == this->title())
     {
+        styleTitle();
         markLayoutAppearanceDirty();
         return;
     }
@@ -1476,7 +1483,7 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(QCP::AxisRatio topLeft,
         qcp::detail::retire(std::unique_ptr<QObject>(inset), mParentPlot);
         return { };
     }
-    inset->setThemedBackground(mParentPlot->backgroundBrush());
+    inset->followPlotBackground();
     QCPLayoutInset* layout = mInsetLayout;
     layout->addElement(std::unique_ptr<QCPAxisRect>(inset),
                        QRectF(topLeft.x, topLeft.y, bottomRight.x - topLeft.x,
@@ -1636,8 +1643,26 @@ void QCPAxisRect::styleTitle()
         : (top ? top->labelColor() : (themed.isValid() ? themed : QColor(Qt::black)));
     if (title->font() != font)
         title->setFont(font);
-    if (title->textColor() != color)
-        title->setTextColor(color);
+    title->followColor(color);
+}
+
+/*! \internal
+
+  The title draws in the top axis' label colour, so the axes take the theme first.
+*/
+void QCPAxisRect::followTheme(const QCPTheme&)
+{
+    for (QCPAxis* axis : axesRaw())
+        axis->takeTheme();
+    styleTitle();
+    followPlotBackground();
+}
+
+//! \internal An inset is opaque in the plot's background, until the user gives it one of its own.
+void QCPAxisRect::followPlotBackground()
+{
+    if (isInset() && !backgroundSetByUser())
+        setThemedBackground(mParentPlot->backgroundBrush());
 }
 
 /*! \internal

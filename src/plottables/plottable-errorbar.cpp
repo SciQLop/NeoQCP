@@ -147,8 +147,14 @@ QCPErrorBars::QCPErrorBars()
         , mWhiskerWidth(9)
         , mSymbolGap(10)
 {
-    setPen(QPen(Qt::black, 0));
+    mPen = QPen(Qt::black, 0);
     setBrush(Qt::NoBrush);
+}
+
+void QCPErrorBars::followTheme(const QCPTheme& theme)
+{
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::Pen, theme.foreground(),
+                         &QCPErrorBars::pen, &QCPErrorBars::setPen);
 }
 
 QCPErrorBars::~QCPErrorBars()

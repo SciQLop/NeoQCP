@@ -97,8 +97,14 @@ QRectF pixelsOf(const QCPTransform& transform, const QRectF& box)
 */
 QCPItemZoomIndicator::QCPItemZoomIndicator() : QCPItem()
 {
-    setPen(QPen(Qt::black));
+    mPen = QPen(Qt::black);
     setBrush(Qt::NoBrush);
+}
+
+void QCPItemZoomIndicator::followTheme(const QCPTheme& theme)
+{
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::Pen, theme.foreground(),
+                         &QCPItemZoomIndicator::pen, &QCPItemZoomIndicator::setPen);
 }
 
 QCPItemZoomIndicator::~QCPItemZoomIndicator() { }
@@ -108,6 +114,7 @@ QCPItemZoomIndicator::~QCPItemZoomIndicator() { }
 */
 void QCPItemZoomIndicator::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;

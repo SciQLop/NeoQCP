@@ -127,6 +127,30 @@ pixels do. Painter-only content is the other thing a shift cannot carry: a text 
 command recorded after GPU content is pixels of the viewport, so the frame that holds it is replayed
 on every pan instead of being shifted.
 
+## Follow the theme
+
+A colour nobody set follows the {doc}`theme <styling>`. Your type does the same when it keeps the
+user's colour as an optional one and reads the theme for the rest:
+
+```cpp
+void setOutline(const QPen& pen)
+{
+    mOutline = pen;
+    update();
+}
+
+void draw(QCPDrawContext& context) override
+{
+    context.polyline(mPoints, mOutline.value_or(QPen(context.theme().foreground())));
+}
+
+std::optional<QPen> mOutline;
+```
+
+A theme change records the object again, since `draw()` read the theme. In Python it is
+`context.theme()` too. A plottable that draws with `pen()` and `brush()` has nothing to do: they take
+the colour cycle until someone sets them.
+
 ## Ranges, hit tests and the legend icon
 
 The defaults follow the recording, so most plot types need none of these overrides:

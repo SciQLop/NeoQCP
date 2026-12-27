@@ -160,6 +160,8 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarGrid)
 
+    void followTheme(const QCPTheme& theme) override;
+
     // What the Q_PROPERTY READs and WRITEs name: Qt's property system hands a pointer, the public
     // setter takes a handle and refuses a dead one.
     [[nodiscard]] QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.get(); }

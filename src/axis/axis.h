@@ -141,6 +141,9 @@ protected:
     void drawGridLines(QCPPainter* painter) const;
     void drawSubGridLines(QCPPainter* painter) const;
 
+private:
+    void followTheme(const QCPTheme& theme) override;
+
     friend class QCPAxis;
 };
 
@@ -569,6 +572,8 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
+
+    void followTheme(const QCPTheme& theme) override;
     [[nodiscard]] double linkedCoordToPixel(double value) const;
     [[nodiscard]] double linkedPixelToCoord(double value) const;
     [[nodiscard]] double plainCoordToPixel(double value) const;

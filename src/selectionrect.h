@@ -92,6 +92,9 @@ protected:
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
 
+private:
+    void followTheme(const QCPTheme& theme) override;
+
     friend class QCustomPlot;
 };
 

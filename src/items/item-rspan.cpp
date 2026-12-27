@@ -41,8 +41,8 @@ QCPItemRSpan::QCPItemRSpan()
 
     setBrush(QBrush(QColor(0, 0, 255, 50)));
     setSelectedBrush(QBrush(QColor(0, 0, 255, 80)));
-    setBorderPen(QPen(Qt::black, 2));
-    setSelectedBorderPen(QPen(Qt::blue, 2));
+    mBorderPen = QPen(Qt::black, 2);
+    mSelectedBorderPen = QPen(Qt::blue, 2);
 }
 
 QCPRange QCPItemRSpan::keyRange() const

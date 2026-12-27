@@ -90,7 +90,7 @@ With `iMultiSelect`, holding the multi-select modifier keeps the old selection. 
 - A click is a press and release that moved less than 3 pixels. A longer move is a drag.
 - `setSelectionTolerance()` takes a `QCP::PixelLength`: how far a click may land from a line and still hit it. The default is `8_px`.
 - An axis has parts: `spAxis` (line and ticks), `spTickLabels` and `spAxisLabel`. `QCPAxis::setSelectableParts()` limits which ones a click can select. A legend has `spLegendBox` and `spItems` in the same way.
-- Selected objects use their `selected...` pens, fonts and colours, for example `QCPAxis::setSelectedBasePen()` or `QCPLegend::setSelectedTextColor()`. A {doc}`theme <styling>` sets them to its selection colour.
+- Selected objects use their `selected...` pens, fonts and colours, for example `QCPAxis::setSelectedBasePen()` or `QCPLegend::setSelectedTextColor()`. The ones you never set take the selection colour of the {doc}`theme <styling>`.
 
 Read the current selection back with `selectedPlottables()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()` and `selectedItems()`.
 `deselectAll()` clears everything.
@@ -200,7 +200,7 @@ A Qt event filter sees the press first:
 :dedent:
 ```
 
-`selectionRect()->setPen()` and `setBrush()` style the rectangle. A {doc}`theme <styling>` sets its pen to the selection colour.
+`selectionRect()->setPen()` and `setBrush()` style the rectangle. Until you set its pen, it takes the selection colour of the {doc}`theme <styling>`; in the light theme it is grey.
 
 ## React with signals
 

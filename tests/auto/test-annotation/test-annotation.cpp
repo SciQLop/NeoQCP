@@ -479,7 +479,7 @@ void TestAnnotation::aDefaultPenTakesTheThemeForeground()
                                       QStringLiteral("label"), { .pen = QPen(Qt::darkGreen) });
     QVERIFY(plain);
     QVERIFY(explicitPen);
-    QCOMPARE(plain->pen(), QPen()); // the shortcut's default pen, no colour asked for
+    QCOMPARE(plain->pen(), QPen(theme->foreground())); // what the shortcut makes, no colour asked for
     plot.replot();
 
     const Recorded plainLine = scan(*plain);

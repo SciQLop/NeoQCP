@@ -130,19 +130,24 @@ std::vector<QCP::Position> pixelPositions(const QPolygonF& line)
 */
 
 /*!
-  Creates an annotation with no text and both ends at the origin, a straight connector in the
-  theme's foreground, and a selected look of a blue line two pixels wide. The text takes the drawing
-  context's defaults: no box, the plot's own font and colour.
+  Creates an annotation with no text and both ends at the origin. Its connector is a straight line
+  in the theme's foreground, two pixels wide in the theme's selection colour while selected. The
+  text takes the drawing context's defaults: no box, the plot's own font and colour.
 */
 QCPItemAnnotation::QCPItemAnnotation()
         : QCPItem()
         , target(createPosition(QLatin1String("target")))
         , position(createPosition(QLatin1String("position")))
 {
-    setSelectedPen(QPen(Qt::blue, 2));
+    mSelectedPen = QPen(Qt::blue, 2);
     // An annotation is not clipped to its rect, as matplotlib's annotate is not: a label may hang
     // past the edge, so the recording is clipped to the viewport instead.
     setClipToAxisRect(false);
+}
+
+void QCPItemAnnotation::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followItemPens(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPItemAnnotation::~QCPItemAnnotation() { }
@@ -190,12 +195,12 @@ void QCPItemAnnotation::setConnector(const QCPConnector& connector)
 }
 
 /*!
-  Sets the pen of the connector and of its head. A pen equal to a default-constructed QPen() - a
-  plain black one-pixel line - counts as unset and takes the theme's foreground; any other pen is
-  used as given.
+  Sets the pen of the connector and of its head. Without one, it is a one-pixel line in the theme's
+  foreground.
 */
 void QCPItemAnnotation::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;
@@ -206,10 +211,11 @@ void QCPItemAnnotation::setPen(const QPen& pen)
 
 /*!
   Sets the pen the connector and its head are drawn with while the item is selected. The default is
-  a blue line two pixels wide; the text keeps its own style.
+  a line two pixels wide in the theme's selection colour; the text keeps its own style.
 */
 void QCPItemAnnotation::setSelectedPen(const QPen& selectedPen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (selectedPen == mSelectedPen)
         return;
@@ -260,15 +266,9 @@ QSize QCPItemAnnotation::glyphSize(const QCPTextStyle& style) const
 
   Returns the pen that should be used for drawing the connector.
 */
-QPen QCPItemAnnotation::mainPen(const QColor& foreground) const
+QPen QCPItemAnnotation::mainPen() const
 {
-    if (mSelected)
-        return mSelectedPen;
-    if (mPen != QPen())
-        return mPen;
-    QPen themed = mPen;
-    themed.setColor(foreground);
-    return themed;
+    return mSelected ? mSelectedPen : mPen;
 }
 
 /*! \internal
@@ -305,15 +305,14 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
     if (snapshot)
         context.recordEveryFrame();
 
-    const QColor foreground = context.theme().foreground();
-    const QCPTextStyle style = themedTextStyle(mTextStyle, foreground);
+    const QCPTextStyle style = themedTextStyle(mTextStyle, context.theme().foreground());
     const bool hasText = !mText.isEmpty();
     const QSize glyphs = hasText ? glyphSize(style) : QSize();
     const QRectF box = hasText ? QRectF(qcpTextLayout(style, glyphs).box) : QRectF();
     const QPointF anchor = raw(position)->pixelPosition();
     const QTransform frame = textFrame(anchor, style.rotation.degrees);
     const QPointF start = hasText ? frame.map(box.center()) : anchor;
-    const QPen pen = mainPen(foreground);
+    const QPen pen = mainPen();
 
     recordConnector(context, frame, mConnector.path(start, raw(target)->pixelPosition()), box,
                     style.rotation.degrees, pen);

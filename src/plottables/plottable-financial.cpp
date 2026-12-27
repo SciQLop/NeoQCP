@@ -245,6 +245,13 @@ QCPFinancial::QCPFinancial()
 
 QCPFinancial::~QCPFinancial() { }
 
+//! \internal The pen of the one-coloured chart: the two colours of the other one mean up and down.
+void QCPFinancial::followTheme(const QCPTheme& theme)
+{
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::Pen, theme.foreground(),
+                         &QCPFinancial::pen, &QCPFinancial::setPen);
+}
+
 QCPFinancialFeed QCPFinancial::feed()
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});

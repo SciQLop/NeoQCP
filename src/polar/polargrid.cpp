@@ -113,20 +113,33 @@ QCPPolarGrid::QCPPolarGrid(QCPPolarArea* area)
         , mSubGridType(gtNone)
         , mAntialiasedSubGrid(true)
         , mAntialiasedZeroLine(true)
+        , mAngularPen(QColor(200, 200, 200), 0, Qt::DotLine)
+        , mAngularSubGridPen(QColor(220, 220, 220), 0, Qt::DotLine)
+        , mRadialPen(QColor(200, 200, 200), 0, Qt::DotLine)
+        , mRadialSubGridPen(QColor(220, 220, 220), 0, Qt::DotLine)
+        , mRadialZeroLinePen(QColor(200, 200, 200), 0, Qt::SolidLine)
         , mArea(area)
 {
     setParent(area);
     setType(gtAll);
     setSubGridType(gtNone);
-
-    setAngularPen(QPen(QColor(200, 200, 200), 0, Qt::DotLine));
-    setAngularSubGridPen(QPen(QColor(220, 220, 220), 0, Qt::DotLine));
-
-    setRadialPen(QPen(QColor(200, 200, 200), 0, Qt::DotLine));
-    setRadialSubGridPen(QPen(QColor(220, 220, 220), 0, Qt::DotLine));
-    setRadialZeroLinePen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
-
     setAntialiased(true);
+    takeTheme();
+}
+
+void QCPPolarGrid::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    mThemedColors.follow(*this, AngularPen, theme.grid(), &QCPPolarGrid::angularPen,
+                         &QCPPolarGrid::setAngularPen);
+    mThemedColors.follow(*this, AngularSubGridPen, theme.subGrid(),
+                         &QCPPolarGrid::angularSubGridPen, &QCPPolarGrid::setAngularSubGridPen);
+    mThemedColors.follow(*this, RadialPen, theme.grid(), &QCPPolarGrid::radialPen,
+                         &QCPPolarGrid::setRadialPen);
+    mThemedColors.follow(*this, RadialSubGridPen, theme.subGrid(), &QCPPolarGrid::radialSubGridPen,
+                         &QCPPolarGrid::setRadialSubGridPen);
+    mThemedColors.follow(*this, ZeroLinePen, theme.grid(), &QCPPolarGrid::radialZeroLinePen,
+                         &QCPPolarGrid::setRadialZeroLinePen);
 }
 
 /*! \internal
@@ -203,6 +216,7 @@ void QCPPolarGrid::setAntialiasedZeroLine(bool enabled)
 */
 void QCPPolarGrid::setAngularPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::AngularPen);
     if (pen == mAngularPen)
         return;
     update();
@@ -215,6 +229,7 @@ void QCPPolarGrid::setAngularPen(const QPen& pen)
 */
 void QCPPolarGrid::setAngularSubGridPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::AngularSubGridPen);
     if (pen == mAngularSubGridPen)
         return;
     update();
@@ -224,6 +239,7 @@ void QCPPolarGrid::setAngularSubGridPen(const QPen& pen)
 
 void QCPPolarGrid::setRadialPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::RadialPen);
     if (pen == mRadialPen)
         return;
     update();
@@ -233,6 +249,7 @@ void QCPPolarGrid::setRadialPen(const QPen& pen)
 
 void QCPPolarGrid::setRadialSubGridPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::RadialSubGridPen);
     if (pen == mRadialSubGridPen)
         return;
     update();
@@ -242,6 +259,7 @@ void QCPPolarGrid::setRadialSubGridPen(const QPen& pen)
 
 void QCPPolarGrid::setRadialZeroLinePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::ZeroLinePen);
     if (pen == mRadialZeroLinePen)
         return;
     update();
