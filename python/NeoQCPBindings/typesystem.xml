@@ -2062,7 +2062,7 @@
     </object-type>
     <!-- Label renderers: typesetters an axis draws its label through. A Python subclass overrides
          measure, draw and elide; draw receives a QPainter wrapper that is invalidated after the call,
-         and a Python default renderer stays alive for the process. Overrides report through
+         and a renderer lives as long as an axis or the default uses it. Overrides report through
          OverrideErrorReporter on both the native and shell paths. -->
     <object-type name="QCPLabelRenderer" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -2092,8 +2092,8 @@
             <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawWith(const QCPLabelRenderer*,QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)" remove="all"/>
-        <modify-function signature="setDefaultRenderer(QCPLabelRenderer*)" remove="all"/>
         <modify-function signature="defaultRenderer()" remove="all"/>
+        <modify-function signature="plainRenderer()" remove="all"/>
         <add-function signature="setDefaultRenderer(PyObject@renderer@)" static="yes" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!setDefaultLabelRenderer(%1))
@@ -2101,7 +2101,10 @@
             </inject-code>
         </add-function>
         <add-function signature="defaultRenderer()" static="yes" return-type="QCPLabelRenderer*">
-            <inject-code class="target" position="beginning">%PYARG_0 = defaultLabelRendererToPython();</inject-code>
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(QCPLabelRenderer::defaultRenderer());</inject-code>
+        </add-function>
+        <add-function signature="plainRenderer()" static="yes" return-type="QCPLabelRenderer*">
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(QCPLabelRenderer::plainRenderer());</inject-code>
         </add-function>
     </object-type>
     <!-- The look of a selection. Python makes one, installs it with QCPPlottable.setSelectionDecorator (the plottable
@@ -5563,14 +5566,16 @@
         <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="AxisType" flags="AxisTypes"/>
         <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
-        <!-- The axis uses the renderer it is given without owning it: C++ holds the Python renderer for the
-             life of the process (glue-renderer.h), never the transient axis wrapper. -->
-        <modify-function signature="setLabelRenderer(QCPLabelRenderer*)" remove="all"/>
+        <!-- The axis shares the renderer it is given, and holds the Python object with it (glue-axes.h). -->
         <add-function signature="setLabelRenderer(PyObject@renderer@)" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!setAxisLabelRenderer(%CPPSELF, %1))
                     return nullptr;
             </inject-code>
+        </add-function>
+        <modify-function signature="labelRenderer()const" remove="all"/>
+        <add-function signature="labelRenderer()const" return-type="QCPLabelRenderer*">
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(%CPPSELF->labelRenderer());</inject-code>
         </add-function>
         <enum-type name="LabelSide"/>
         <!-- Non-pure users of the opaque types: removed so they never generate

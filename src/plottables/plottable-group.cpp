@@ -388,12 +388,12 @@ void QCPPlottableGroupLegendItem::draw(QCPPainter* painter)
     painter->setPen(QPen(effectiveTextColor()));
     const QSize iconSize = legendIconSize();
 
-    const QCPLabelRenderer* renderer = &QCPLabelRenderer::defaultRenderer();
-    const QSize textSize = QCPLabelRenderer::measureWith(renderer, painter->font(), text);
+    const std::shared_ptr<QCPLabelRenderer> renderer = QCPLabelRenderer::defaultRenderer();
+    const QSize textSize = QCPLabelRenderer::measureWith(renderer.get(), painter->font(), text);
     const QRect iconRect(mRect.topLeft(), iconSize);
     const int textHeight = qMax(textSize.height(), iconSize.height());
     QCPLabelRenderer::drawWith(
-        renderer, painter,
+        renderer.get(), painter,
         QRect(mRect.x() + iconSize.width() + legendIconTextPadding(), mRect.y(),
               textSize.width(), textHeight),
         painter->font(), painter->pen().color(), text,
@@ -427,7 +427,7 @@ QSize QCPPlottableGroupLegendItem::minimumOuterSizeHint() const
         return {};
     const QSize iconSize = legendIconSize();
     const QSize textSize = QCPLabelRenderer::measureWith(
-        &QCPLabelRenderer::defaultRenderer(), mSelected ? mSelectedFont : mFont, rowText());
+        QCPLabelRenderer::defaultRenderer().get(), mSelected ? mSelectedFont : mFont, rowText());
     return { iconSize.width() + legendIconTextPadding() + textSize.width()
                  + mMargins.left() + mMargins.right(),
              qMax(textSize.height(), iconSize.height()) + mMargins.top() + mMargins.bottom() };

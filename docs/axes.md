@@ -290,9 +290,9 @@ Write math between dollar signs. It is typeset like LaTeX.
 
 The typesetting goes through a <a href="api/classQCPLabelRenderer.html">QCPLabelRenderer</a>:
 
-- `axis->setLabelRenderer(nullptr)` draws one axis label as plain text.
-- `QCPLabelRenderer::setDefaultRenderer()` replaces the renderer for everything else. `nullptr` gives plain text everywhere.
-- Subclass `QCPLabelRenderer` to plug in another typesetter.
+- `axis->setLabelRenderer(QCPLabelRenderer::plainRenderer())` draws one axis label as plain text. `nullptr` gives the default renderer back.
+- `QCPLabelRenderer::setDefaultRenderer()` replaces the renderer of everything else, and of the axes that were given none. `nullptr` gives plain text everywhere.
+- Subclass `QCPLabelRenderer` to plug in another typesetter: `axis->setLabelRenderer(std::make_shared<MyRenderer>())`. The axis shares it, and one renderer can serve many axes.
 
 LaTeX support is built in by default. Build NeoQCP with `-Dwith_latex=false` to leave it out, along with JKQTMathText. Labels are then plain text, dollar signs included.
 

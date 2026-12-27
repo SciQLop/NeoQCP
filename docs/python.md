@@ -266,12 +266,12 @@ methods have the same names and signatures as their C++ counterparts; protected 
 - `QCPLabelRenderer` draws an axis title: override `measure(self, font, text)`, `draw(self, painter, rect, font,
   color, text, flags)` and `elide(self, font, text, width)`. The `QPainter` passed to `draw` is valid only during
   that call; using it later raises `RuntimeError`. Install a process default with
-  `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. A Python
-  default stays alive for the rest of the process; if Python set the default, the built-in default is restored
-  before the interpreter finalises. Attach a renderer to one axis with `axis.setLabelRenderer(renderer_or_None)`
-  (`None` returns it to the process default) and read the renderer in effect with `axis.labelRenderer()`,
-  separately from the process default. A Python renderer attached to an axis stays alive for as long as the axis
-  uses it.
+  `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. If Python
+  set the default, plain text is restored before the interpreter finalises. Attach a renderer to one axis with
+  `axis.setLabelRenderer(renderer_or_None)` (`None` returns it to the process default) and read the renderer in
+  effect with `axis.labelRenderer()`. A renderer stays alive for as long as an axis or the default uses it, so
+  `axis.setLabelRenderer(MyRenderer())` needs no other reference. `QCPLabelRenderer.plainRenderer()` draws plain
+  text, dollar signs included.
 - `QCPAxisTicker` generates axis ticks: override `getTickStep`, `getSubTickCount`, `getTickLabel`,
   `createTickVector`, `createSubTickVector` and `createLabelVector`. `generate` fills out-vectors and is not an
   override point. If a hook raises or returns the wrong type, the error is reported and the axis draws no ticks for

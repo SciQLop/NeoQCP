@@ -33,12 +33,13 @@ PATTERNS = (
     r"QCPLayoutElement\s*\*\s*\w+\s*=\s*[^;]*\btake(?:At)?\(",
     # The getters that hand out part handles or references now: holding their result in a raw
     # pointer variable is the 2.x spelling. A handle chains (`positions()[0].setCoords(...)`) and a
-    # renderer is used through a reference.
+    # renderer is shared.
     r"\bQCP(?:ItemPosition|ItemAnchor|SelectionDecorator|PlottableInterface1D|ColorMapData)\s*\*\s*\w+\s*=",
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=\s*[^;]*\bdataSource\(",
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=",
     r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
+    r"\bset(?:Label|Default)Renderer\(\s*(?:&|new\b)",
     # A list whose element type has an ops class holds fluent handles: declaring it as a list of
     # plain handles no longer compiles. A plain list of a type without one (allAxes(), elements())
     # stays the 3.0 spelling.
@@ -222,6 +223,8 @@ SELF_TEST = (
     ("plot.replot(QCustomPlot::rpQueuedReplot);", True),
     ("plot.replot();", False),
     ("plot.requestRepaint();", True),
+    ("axis->setLabelRenderer(&renderer);", True),
+    ("axis->setLabelRenderer(std::make_shared<Renderer>());", False),
     ("plot.requestReplot();", False),
     ("graph.rescaleValueAxis(false, true);", True),
     ("graph.rescaleValueAxis({ .inKeyRange = true });", False),

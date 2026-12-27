@@ -63,7 +63,7 @@ void configurePainter(RecordingAxisPainter& painter)
     painter.tickPen = Qt::black;
     painter.subTickPen = Qt::black;
     painter.basePen = Qt::black;
-    painter.labelRenderer = &QCPLabelRenderer::defaultRenderer();
+    painter.labelRenderer = QCPLabelRenderer::defaultRenderer();
     painter.labelPadding = 0;
     painter.substituteExponent = false;
     painter.numberMultiplyCross = false;

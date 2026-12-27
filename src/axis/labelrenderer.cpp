@@ -10,14 +10,6 @@
 
 namespace
 {
-QCPLabelRenderer* gDefaultRenderer =
-#if NEOQCP_WITH_LATEX
-    &QCPLatexLabelRenderer::instance();
-#else
-    nullptr;
-#endif
-
-// What defaultRenderer() answers when none is installed: the plain QPainter path.
 class QCPPlainLabelRenderer final : public QCPLabelRenderer
 {
 public:
@@ -39,17 +31,38 @@ public:
         return plainElide(font, text, width);
     }
 };
+
+std::shared_ptr<QCPLabelRenderer> builtInDefault()
+{
+#if NEOQCP_WITH_LATEX
+    return QCPLatexLabelRenderer::instance();
+#else
+    return QCPLabelRenderer::plainRenderer();
+#endif
 }
 
-QCPLabelRenderer& QCPLabelRenderer::defaultRenderer()
+// Never destroyed, like the built-in renderers: a plot that outlives main() still finds its default.
+std::shared_ptr<QCPLabelRenderer>& installedDefault()
 {
-    static QCPPlainLabelRenderer plain;
-    return gDefaultRenderer ? *gDefaultRenderer : plain;
+    static auto& installed = *new std::shared_ptr<QCPLabelRenderer>(builtInDefault());
+    return installed;
+}
 }
 
-void QCPLabelRenderer::setDefaultRenderer(QCPLabelRenderer* renderer)
+std::shared_ptr<QCPLabelRenderer> QCPLabelRenderer::plainRenderer()
 {
-    gDefaultRenderer = renderer;
+    static const auto& plain = *new std::shared_ptr<QCPLabelRenderer>(new QCPPlainLabelRenderer);
+    return plain;
+}
+
+std::shared_ptr<QCPLabelRenderer> QCPLabelRenderer::defaultRenderer()
+{
+    return installedDefault();
+}
+
+void QCPLabelRenderer::setDefaultRenderer(std::shared_ptr<QCPLabelRenderer> renderer)
+{
+    installedDefault() = renderer ? std::move(renderer) : plainRenderer();
 }
 
 QSize QCPLabelRenderer::measureWith(const QCPLabelRenderer* renderer, const QFont& font,

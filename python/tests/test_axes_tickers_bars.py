@@ -764,7 +764,7 @@ def test_fresh_decorators_stay_unstyled(qapp):
     assert all(plottable.selectionDecorator().isStyled() is False for plottable in plottables)
 
 
-# Label renderers: an axis names the typesetter of its label; None draws plain text.
+# Label renderers: an axis names the typesetter of its label; None gives the default one.
 
 
 def test_an_axis_label_renderer_is_never_none(qapp):

@@ -64,46 +64,65 @@ inline bool sharedTickerOf(PyObject* object, QSharedPointer<QCPAxisTicker>& tick
     return true;
 }
 
-// The label renderer a Python object names: None is plain text. False with the error set otherwise.
-inline bool labelRendererOf(PyObject* object, QCPLabelRenderer*& renderer)
+// The label renderer a Python object names, held like a ticker; None is null. False with the error set otherwise.
+inline bool labelRendererOf(PyObject* object, std::shared_ptr<QCPLabelRenderer>& renderer)
 {
-    renderer = nullptr;
+    renderer.reset();
     if (object == Py_None)
         return true;
     if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPLabelRenderer>(), object)) {
         PyErr_SetString(PyExc_TypeError, "the label renderer must be a label renderer or None");
         return false;
     }
-    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLabelRenderer>(), object, &renderer);
+    if (!Shiboken::Object::isValid(object, true))
+        return false;
+    QCPLabelRenderer* raw = nullptr;
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLabelRenderer>(), object, &raw);
+    renderer = std::shared_ptr<QCPLabelRenderer>(raw, [held = holdPython(object)](QCPLabelRenderer*) { });
     return true;
 }
 
-// The Python object for an axis's ticker. A ticker set from Python answers with its own object. One made by C++
-// (the default) gets a wrapper that does not own it; the wrapper holds a copy of the shared pointer in a capsule,
-// so the ticker outlives the axis, its plot and a later setTicker for as long as the wrapper lives.
-inline void deleteTickerHold(PyObject* capsule)
+// The Python object for something an axis shares: a ticker, a label renderer. One set from Python answers with
+// its own object. One made by C++ (the default) gets a wrapper that does not own it; the wrapper holds a copy of
+// the shared pointer in a capsule, so the object outlives the axis, its plot and a later setter for as long as
+// the wrapper lives.
+inline constexpr const char* kSharedHoldName = "neoqcp.shared_hold";
+
+template <typename Shared>
+void deleteSharedHold(PyObject* capsule)
 {
-    delete static_cast<QSharedPointer<QCPAxisTicker>*>(PyCapsule_GetPointer(capsule, "neoqcp.ticker_hold"));
+    delete static_cast<Shared*>(PyCapsule_GetPointer(capsule, kSharedHoldName));
 }
 
-inline PyObject* tickerToPython(const QSharedPointer<QCPAxisTicker>& ticker)
+template <typename T, typename Shared>
+PyObject* sharedToPython(const Shared& shared)
 {
-    if (!ticker)
+    if (!shared)
         Py_RETURN_NONE;
-    const bool known = Shiboken::BindingManager::instance().retrieveWrapper(ticker.data()) != nullptr;
-    PyObject* wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<QCPAxisTicker>(), ticker.data());
+    const bool known = Shiboken::BindingManager::instance().retrieveWrapper(shared.get()) != nullptr;
+    PyObject* wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<T>(), shared.get());
     if (!wrapper || known)
         return wrapper;
-    auto* copy = new QSharedPointer<QCPAxisTicker>(ticker);
-    PyObject* hold = PyCapsule_New(copy, "neoqcp.ticker_hold", deleteTickerHold);
+    auto* copy = new Shared(shared);
+    PyObject* hold = PyCapsule_New(copy, kSharedHoldName, deleteSharedHold<Shared>);
     if (!hold) {
         delete copy;
         Py_DECREF(wrapper);
         return nullptr;
     }
-    Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(wrapper), "tickerHold", hold);
+    Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(wrapper), "sharedHold", hold);
     Py_DECREF(hold);
     return wrapper;
+}
+
+inline PyObject* tickerToPython(const QSharedPointer<QCPAxisTicker>& ticker)
+{
+    return sharedToPython<QCPAxisTicker>(ticker);
+}
+
+inline PyObject* labelRendererToPython(const std::shared_ptr<QCPLabelRenderer>& renderer)
+{
+    return sharedToPython<QCPLabelRenderer>(renderer);
 }
 
 // The Python-side token of a link. Its capsule goes with the plot's wrapper; when it goes, the token expires,

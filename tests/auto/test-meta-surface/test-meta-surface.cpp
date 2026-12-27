@@ -749,7 +749,7 @@ QCustomPlot* plotOf(QObject* object)
     return qobject_cast<QCustomPlot*>(object);
 }
 
-// A typesetter other than the default one, which is null without LaTeX.
+// A typesetter other than the default one.
 class PlainRenderer : public QCPLabelRenderer
 {
 public:
@@ -763,7 +763,7 @@ public:
     {
         drawWith(nullptr, painter, rect, font, color, text, flags);
     }
-} plainRenderer;
+};
 
 QColor otherColor(const QColor& color)
 {
@@ -890,9 +890,9 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
                                     { return new QCPBarsGroup(plotOf(object)); }),
         differentFor<QCPColorScale*>([](QCPColorScale* const&, QObject* object) -> QCPColorScale*
                                      { return colorScaleOn(*plotOf(object)); }),
-        differentFor<QCPLabelRenderer*>(
-            [](QCPLabelRenderer* const& v, QObject*) -> QCPLabelRenderer*
-            { return v == &plainRenderer ? nullptr : &plainRenderer; }),
+        differentFor<std::shared_ptr<QCPLabelRenderer>>(
+            [](const std::shared_ptr<QCPLabelRenderer>&, QObject*)
+                -> std::shared_ptr<QCPLabelRenderer> { return std::make_shared<PlainRenderer>(); }),
         differentFor<QCPPolarAxisRadial*>(
             [](QCPPolarAxisRadial* const& v, QObject* object) -> QCPPolarAxisRadial*
             {

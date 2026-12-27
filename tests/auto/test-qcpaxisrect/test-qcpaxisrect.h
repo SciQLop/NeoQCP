@@ -129,8 +129,10 @@ private slots:
   void aDragOnALinkedAxisMovesItsSourceBySourcePixels();
   void aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue();
   void aLinkedScaledAxisDragMovesItsSourceLinearly();
-  void theRendererGettersHandOutReferences();
-  void anAxisLabelsThroughTheEffectiveRenderer();
+  void theDefaultRendererIsNeverNull();
+  void anAxisSharesItsLabelRenderer();
+  void anAxisWithoutARendererFollowsTheDefaultOne();
+  void nullTypesetsAndPlainDrawsTheDollars();
   void twinAxesHaveTheirOwnRange();
   void aTwinIsNotALinkedAxisOfTheFrame();
   void anAxisIsStyledInOneChain();

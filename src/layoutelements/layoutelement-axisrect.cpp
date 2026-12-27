@@ -1614,7 +1614,7 @@ int QCPAxisRect::titleExtent() const
     const QCPTextElement* const title = usedTitle();
     if (!title || title->text().isEmpty())
         return 0;
-    const QSize text = QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(),
+    const QSize text = QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer().get(),
                                                      title->font(), title->text());
     return text.height() + title->margins().top() + title->margins().bottom();
 }

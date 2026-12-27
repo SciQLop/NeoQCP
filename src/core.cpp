@@ -106,7 +106,7 @@ struct SignalPointerTypes
         qRegisterMetaType<QCPPlottable*>();
         qRegisterMetaType<QCPItem*>();
         qRegisterMetaType<QCPAxis*>();
-        qRegisterMetaType<QCPLabelRenderer*>();
+        qRegisterMetaType<std::shared_ptr<QCPLabelRenderer>>();
         qRegisterMetaType<QCPPolarAxisRadial*>();
         qRegisterMetaType<QCPLegend*>();
         qRegisterMetaType<QCPLegendItem*>();

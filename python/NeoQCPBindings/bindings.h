@@ -48,7 +48,7 @@
 // The ticker glue (glue-tickers.h): validated Python ticker hook results and frame fallbacks.
 #include "glue-tickers.h"
 
-// The label-renderer glue (glue-renderer.h): painter lifetime and the Python default renderer.
+// The label-renderer glue (glue-renderer.h): painter lifetime and the default renderer.
 #include "glue-renderer.h"
 
 // QCustomPlot overrides render/initialize/executeRenderPass with QRhiCommandBuffer

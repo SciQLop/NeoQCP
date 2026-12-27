@@ -66,6 +66,10 @@ Shorter calls, and what a review of the whole library found.
   - Breaking: a handle is no pointer to delete or to count with: `delete h`, `h + 1`, `h1 < h2` and `h[0]` do not compile.
         h.remove() takes the object out of its plot. `*h` stops the program on an empty handle, as `h->` does.
         `bool b = h;` is now `bool b = bool(h);`, and a call with one overload for a pointer and one for bool needs h.get().
+  - Breaking: label renderers are shared, so none can dangle: QCPAxis::setLabelRenderer() and
+        QCPLabelRenderer::setDefaultRenderer() take a std::shared_ptr, and the getters return one. An axis given none, or
+        null, follows the default renderer, also when that one changes later. The new QCPLabelRenderer::plainRenderer()
+        draws plain text.
   - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.

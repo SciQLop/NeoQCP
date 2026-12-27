@@ -282,7 +282,7 @@ int titleTextHeight(QCPAxisRect* rect)
 {
     QFont font = rect->axis(QCPAxis::atTop)->labelFont();
     font.setPointSizeF(font.pointSizeF() * 1.2);
-    return QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), font, rect->title())
+    return QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer().get(), font, rect->title())
                .height()
         + 4;
 }
@@ -1646,7 +1646,7 @@ void TestQCPAxisRect::textCopiesTheStyleMathText()
                .size());
   const int mathFlags = int(Qt::TextDontClip | math->textAlignment());
   QCOMPARE(textBoxSize(*math),
-           QCPLabelRenderer::measureRectWith(&QCPLabelRenderer::defaultRenderer(), math->font(),
+           QCPLabelRenderer::measureRectWith(QCPLabelRenderer::defaultRenderer().get(), math->font(),
                                              QStringLiteral("$x$"), mathFlags)
                .size());
 }
@@ -1703,7 +1703,7 @@ void TestQCPAxisRect::aMathTextItemMeasuresThroughTheRenderer()
 
   const int flags = int(Qt::TextDontClip | label->textAlignment());
   QCOMPARE(textBoxSize(*label),
-           QCPLabelRenderer::measureRectWith(&QCPLabelRenderer::defaultRenderer(), font, text, flags)
+           QCPLabelRenderer::measureRectWith(QCPLabelRenderer::defaultRenderer().get(), font, text, flags)
                .size());
 }
 
@@ -1720,7 +1720,7 @@ void TestQCPAxisRect::aMathTextItemTypesetsLatex()
 
   const int flags = int(Qt::TextDontClip | Qt::AlignLeft);
   QCOMPARE(textBoxSize(*label),
-           QCPLabelRenderer::measureRectWith(&QCPLatexLabelRenderer::instance(), font, math, flags)
+           QCPLabelRenderer::measureRectWith(QCPLatexLabelRenderer::instance().get(), font, math, flags)
                .size());
   // The typeset span is not the literal source a font would measure.
   QVERIFY(textBoxSize(*label).width()
@@ -2064,8 +2064,9 @@ void TestQCPAxisRect::axisLabelLaidOutOncePerChange()
 {
   // SciQLop#143: a full text layout of the axis label on every replot was ~40 % of
   // QCPAxis::draw. The label rarely changes, so a pan must reuse it.
-  CountingLabelRenderer renderer;
-  mPlot->yAxis->setLabelRenderer(&renderer);
+  const auto shared = std::make_shared<CountingLabelRenderer>();
+  const CountingLabelRenderer& renderer = *shared;
+  mPlot->yAxis->setLabelRenderer(shared);
   mPlot->yAxis->setLabel("B_gse\n[nT]");
   mPlot->replot();
   QVERIFY(renderer.draws > 0);
@@ -2087,20 +2088,19 @@ void TestQCPAxisRect::axisLabelLaidOutOncePerChange()
   mPlot->yAxis->setLabelColor(Qt::red);
   mPlot->replot();
   QVERIFY(renderer.draws > afterText);
-  mPlot->yAxis->setLabelRenderer(nullptr);
 }
 
 void TestQCPAxisRect::axisLabelRedrawnForExports()
 {
   // Exports stay vector: a PDF must get the text, not a cached pixmap of it.
-  CountingLabelRenderer renderer;
-  mPlot->xAxis->setLabelRenderer(&renderer);
+  const auto shared = std::make_shared<CountingLabelRenderer>();
+  const CountingLabelRenderer& renderer = *shared;
+  mPlot->xAxis->setLabelRenderer(shared);
   mPlot->xAxis->setLabel("time");
   mPlot->replot();
   const int draws = renderer.draws;
   QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
   QVERIFY(renderer.draws > draws);
-  mPlot->xAxis->setLabelRenderer(nullptr);
 }
 
 static QRect inkBounds(const QImage& image)
@@ -2246,7 +2246,8 @@ void TestQCPAxisRect::labelRenderersDecideWhatCanBeElided()
   QCOMPARE(QCPLabelRenderer::elideWith(&custom, font, plain, 80), plain);
 
 #if NEOQCP_WITH_LATEX
-  const QCPLabelRenderer* latex = &QCPLatexLabelRenderer::instance();
+  const auto latexRenderer = QCPLatexLabelRenderer::instance();
+  const QCPLabelRenderer* latex = latexRenderer.get();
   QCOMPARE(QCPLabelRenderer::elideWith(latex, font, plain, 80), elided);
   const QString math = QStringLiteral("$B_{gse}$ a label much longer than the room it is given");
   QCOMPARE(QCPLabelRenderer::elideWith(latex, font, math, 80), math);
@@ -3336,46 +3337,105 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
     QCOMPARE(lower->barBelow().get(), bottom.get());
 }
 
-void TestQCPAxisRect::theRendererGettersHandOutReferences()
+namespace
 {
-    static_assert(
-        std::is_same_v<decltype(QCPLabelRenderer::defaultRenderer()), QCPLabelRenderer&>);
-#if NEOQCP_WITH_LATEX
-    static_assert(std::is_same_v<decltype(QCPLatexLabelRenderer::instance()),
-                                 QCPLatexLabelRenderer&>);
-#endif
+template <typename Axis>
+concept TakesABareRenderer
+    = requires(Axis& axis, QCPLabelRenderer* renderer) { axis.setLabelRenderer(renderer); };
 
-    const QFont font = mPlot->font();
-    QCPLabelRenderer& installed = QCPLabelRenderer::defaultRenderer();
-    QVERIFY(installed.measure(font, QStringLiteral("1.5")).width() > 0);
-
-    QCPLabelRenderer::setDefaultRenderer(nullptr);
-    QCPLabelRenderer& plain = QCPLabelRenderer::defaultRenderer();
-    QVERIFY(plain.measure(font, QStringLiteral("1.5")).width() > 0);
-    QVERIFY(plain.elide(font, QStringLiteral("a label far too long for ten pixels"), 10)
-            != QStringLiteral("a label far too long for ten pixels"));
-    QCPLabelRenderer::setDefaultRenderer(&installed);
+//! Puts the default renderer back at the end of a test that replaced it.
+struct DefaultRendererScope
+{
+    std::shared_ptr<QCPLabelRenderer> before = QCPLabelRenderer::defaultRenderer();
+    ~DefaultRendererScope() { QCPLabelRenderer::setDefaultRenderer(before); }
+};
 }
 
-void TestQCPAxisRect::anAxisLabelsThroughTheEffectiveRenderer()
+void TestQCPAxisRect::theDefaultRendererIsNeverNull()
 {
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPAxis&>().labelRenderer()), QCPLabelRenderer&>);
+    const DefaultRendererScope scope;
+    const QFont font = mPlot->font();
+    const QString text = QStringLiteral("a label far too long for ten pixels");
+    QVERIFY(QCPLabelRenderer::defaultRenderer()->measure(font, text).width() > 0);
 
+    QCPLabelRenderer::setDefaultRenderer(nullptr);
+    QCOMPARE(QCPLabelRenderer::defaultRenderer(), QCPLabelRenderer::plainRenderer());
+    QVERIFY(QCPLabelRenderer::defaultRenderer()->measure(font, text).width() > 0);
+    QVERIFY(QCPLabelRenderer::defaultRenderer()->elide(font, text, 10) != text);
+}
+
+void TestQCPAxisRect::anAxisSharesItsLabelRenderer()
+{
+    static_assert(!TakesABareRenderer<QCPAxis> && !TakesABareRenderer<qcp::HandleFor<QCPAxis>>);
+
+    QCustomPlot plot;
+    std::weak_ptr<CountingLabelRenderer> watched;
+    {
+        const auto renderer = std::make_shared<CountingLabelRenderer>();
+        watched = renderer;
+        plot.axisRect()->xAxis().setLabelRenderer(renderer).setLabel(QStringLiteral("time"));
+        plot.yAxis->setLabelRenderer(renderer);
+        QCOMPARE(plot.xAxis->labelRenderer(), renderer);
+    }
+    plot.replot();
+    QVERIFY(!watched.expired() && watched.lock()->draws > 0);
+
+    plot.xAxis->setLabelRenderer(nullptr);
+    plot.replot();
+    QVERIFY2(!watched.expired(), "the other axis still draws with it");
+    plot.yAxis->setLabelRenderer(nullptr);
+    plot.replot();
+    QVERIFY(watched.expired());
+}
+
+void TestQCPAxisRect::anAxisWithoutARendererFollowsTheDefaultOne()
+{
+    const DefaultRendererScope scope;
     auto axis = mPlot->xAxis;
-    QCOMPARE(&axis->labelRenderer(), &QCPLabelRenderer::defaultRenderer());
-    QVERIFY(axis->labelRenderer().measure(mPlot->font(), QStringLiteral("1.5")).width() > 0);
+    axis->setLabel(QStringLiteral("time"));
+    QCOMPARE(axis->labelRenderer(), QCPLabelRenderer::defaultRenderer());
+    using Shared = std::shared_ptr<QCPLabelRenderer>;
+    QCOMPARE(axis->property("labelRenderer").value<Shared>(), nullptr);
+    mPlot->replot();
 
-#if NEOQCP_WITH_LATEX
-    axis->setLabelRenderer(&QCPLatexLabelRenderer::instance());
-    QCOMPARE(&axis->labelRenderer(), &QCPLatexLabelRenderer::instance());
-    QCOMPARE(axis->property("labelRenderer").value<QCPLabelRenderer*>(),
-             &QCPLatexLabelRenderer::instance());
+    struct TallRenderer final : QCPLabelRenderer
+    {
+        QSize measure(const QFont&, const QString&) const override { return { 40, 90 }; }
+        void draw(QCPPainter*, const QRect&, const QFont&, const QColor&, const QString&,
+                  int) const override { }
+    };
+    const int height = mPlot->axisRect()->height();
+    const auto tall = std::make_shared<TallRenderer>();
+    QCPLabelRenderer::setDefaultRenderer(tall);
+    mPlot->replot();
+    QCOMPARE(axis->labelRenderer(), Shared(tall));
+    QVERIFY2(mPlot->axisRect()->height() < height - 40, "the margin kept the old label's size");
+
+    const auto own = std::make_shared<CountingLabelRenderer>();
+    axis->setLabelRenderer(own);
+    QCOMPARE(axis->property("labelRenderer").value<Shared>(), Shared(own));
+    axis->setLabelRenderer(nullptr);
+    QCOMPARE(axis->labelRenderer(), Shared(tall));
+}
+
+void TestQCPAxisRect::nullTypesetsAndPlainDrawsTheDollars()
+{
+#if !NEOQCP_WITH_LATEX
+    QSKIP("built without LaTeX");
 #endif
+    auto axis = mPlot->xAxis;
+    axis->setLabel(QStringLiteral("$\\frac{a}{b}$"));
+    const auto labelHeight = [&]
+    { return axis->labelRenderer()->measure(axis->labelFont(), axis->label()).height(); };
+    axis->setLabelRenderer(QCPLabelRenderer::plainRenderer());
+    const int plain = labelHeight();
+    mPlot->replot();
+    const int plainRect = mPlot->axisRect()->height();
 
     axis->setLabelRenderer(nullptr);
-    QCOMPARE(&axis->labelRenderer(), &QCPLabelRenderer::defaultRenderer());
-    QCOMPARE(axis->property("labelRenderer").value<QCPLabelRenderer*>(), nullptr);
+    mPlot->replot();
+    QVERIFY(labelHeight() > plain);
+    QVERIFY(mPlot->axisRect()->height() < plainRect);
 }
 
 void TestQCPAxisRect::aFontSetBeforeTheJoinStaysThroughIt()
