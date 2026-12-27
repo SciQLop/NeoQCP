@@ -627,12 +627,7 @@ void QCPPolarAxisRadial::setNumberPrecision(int precision)
 void QCPPolarAxisRadial::setTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mTickLengthIn != pixels)
-    {
-        update();
-        mTickLengthIn = pixels;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthInChanged, tickLengthIn());
-    }
+    change(mTickLengthIn, pixels, &QCPPolarAxisRadial::tickLengthInChanged);
 }
 
 /*!
@@ -645,13 +640,8 @@ void QCPPolarAxisRadial::setTickLengthIn(QCP::PixelLength inside)
 void QCPPolarAxisRadial::setTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mTickLengthOut != pixels)
-    {
-        update();
-        mTickLengthOut = pixels;
-        // mCachedMarginValid = false; // only pixels tick length can change margin
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthOutChanged, tickLengthOut());
-    }
+    // mCachedMarginValid = false; // only pixels tick length can change margin
+    change(mTickLengthOut, pixels, &QCPPolarAxisRadial::tickLengthOutChanged);
 }
 
 /*!
@@ -675,12 +665,7 @@ void QCPPolarAxisRadial::setSubTicks(bool show)
 void QCPPolarAxisRadial::setSubTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mSubTickLengthIn != pixels)
-    {
-        update();
-        mSubTickLengthIn = pixels;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthInChanged, subTickLengthIn());
-    }
+    change(mSubTickLengthIn, pixels, &QCPPolarAxisRadial::subTickLengthInChanged);
 }
 
 /*!
@@ -693,11 +678,7 @@ void QCPPolarAxisRadial::setSubTickLengthIn(QCP::PixelLength inside)
 void QCPPolarAxisRadial::setSubTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mSubTickLengthOut == pixels)
-        return;
-    update();
-    mSubTickLengthOut = pixels;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthOutChanged, subTickLengthOut());
+    change(mSubTickLengthOut, pixels, &QCPPolarAxisRadial::subTickLengthOutChanged);
 }
 
 /*!
@@ -772,13 +753,8 @@ void QCPPolarAxisRadial::setLabel(const QString& str)
 void QCPPolarAxisRadial::setLabelPadding(QCP::PixelLength padding)
 {
     const int pixels = int(std::lround(padding.px));
-    if (mLabelPadding != pixels)
-    {
-        update();
-        mLabelPadding = pixels;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelPaddingChanged, labelPadding());
-    }
+    // mCachedMarginValid = false;
+    change(mLabelPadding, pixels, &QCPPolarAxisRadial::labelPaddingChanged);
 }
 
 /*!
