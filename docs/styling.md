@@ -1,7 +1,7 @@
 # Styling
 
 Everything you see is drawn with a Qt pen, brush or font that you can replace.
-The quickest way to restyle a whole plot is a theme: one object with a handful of colours, applied to axes, grids, legend and text at once.
+The quickest way to restyle a whole plot is a theme: one object with a handful of colours, applied to axes, grids, legends, texts and items at once.
 This page starts with themes, then goes through pens and brushes, scatter symbols, line endings, the legend, backgrounds, and the axes and grid.
 
 ## Apply a theme
@@ -28,25 +28,31 @@ There is no ownerless theme: `QCPTheme::light(nullptr)` is one misuse report and
 `setTheme()` does not take ownership: the owner you passed to the factory keeps the theme, as above.
 `setTheme(nullptr)` goes back to the plot's own default theme.
 
-A theme recolours what already exists when it is applied:
+A colour nobody set follows the theme, at any time and in any order of calls. A colour you set stays.
 
-- the plot background;
-- every axis of every axis rect: line, ticks, sub-ticks, tick labels and label, plus their selected versions;
+So it does not matter whether you call `setTheme()` first or last, or whether an axis, a legend or an item joins the plot before or after it.
+A pen or a brush you set is yours with its colour, even if you only meant its width.
+Naming the colour a part already has keeps that colour too.
+
+These colours follow the theme:
+
+- the plot background, and the background of an inset;
+- every axis, cartesian or polar, of a rect, an inset or a colour scale: line, ticks, sub-ticks, tick labels and label, plus their selected versions;
 - the grids, sub-grids and zero lines;
-- the legend: background, border and text;
-- text elements, the colour a `QCPItemText` was never given, and the axes of colour scales;
-- the selection rectangle.
+- every legend: background, border and text, plus their selected versions;
+- text elements and titles;
+- the items drawn in one colour: lines and arrows, curves, ellipses, rectangles, brackets, tracers, annotations, zoom indicators and texts, and the border of spans, plus their selected pens;
+- error bars, statistical boxes and one-coloured candles;
+- the pen of the selection rectangle, which stays grey in the light theme;
+- the colour of every other plottable that was given none: it comes from the theme's [colour cycle](#the-colour-cycle).
 
-It does not touch plottable pens and brushes, selection decorators, or items other than text.
+These keep their own look, whatever the theme: the brushes of items, the translucent blue of a span included, selection decorators, the outliers of a statistical box and the up and down colours of candles.
 Pen widths and dash styles stay as they were. Only the colours change.
 
-Two things follow from "what already exists":
+A part taken out of a plot and put into another one takes the other theme, and keeps the colours you set.
+There is no call that gives a colour you set back to the theme.
 
-- Elements you add after `setTheme()` keep their own default colours. Call `applyTheme()` once you have added them.
-- A colour you set yourself is overwritten the next time the theme is applied. Set your own colours after the theme.
-  A text item is the exception: the colour you set on it is kept, and the one you never set follows the theme when it draws.
-
-A plot starts with its own default theme, with the light colours. It is not applied at construction, but the classic QCustomPlot defaults are the same colours.
+A plot starts with its own default theme, with the light colours: the classic QCustomPlot look.
 
 ### Share a theme and change it live
 
@@ -259,7 +265,7 @@ Both take a `QBrush`, or a `QPixmap` with a scaling mode.
 
 ![A gradient behind the data area](images/styling-background.png)
 
-A theme sets the colour of the plot background. Apply the theme first, then your own background.
+The plot background follows the theme until you set one, and the brush you set stays.
 `setBackground(Qt::NoBrush)` makes the plot background transparent, which is useful for PNG {doc}`exports <export>`.
 
 ## Axes, grid and fonts

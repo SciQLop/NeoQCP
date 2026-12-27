@@ -9,6 +9,9 @@ Build: C++23, up from C++20. Requirements are GCC 14, Clang 18 or Apple Clang 16
 Shorter calls, and what a review of the whole library found.
   - axisRect()->twinY() and twinX() give a second value or key axis, visible, without a grid, with a range of its own.
   - plot->polarArea(row, column) gives a polar area in the place of the unused axis rect, in C++ too.
+  - A colour nobody set follows the theme, at any time and in any order of calls; a colour you set stays. Axes added
+        after setTheme(), polar areas, every legend, lines, arrows, shapes, tracers, error bars and boxes were black on
+        the dark theme, and a theme change wrote over the colours of your axes. applyTheme() needs no call any more.
   - The chained form knows the setters it missed: pens, fonts, colours, number formats, tick lengths, ... and rescale().
   - addData(), like every other edit of a graph, is shown once per burst: 500 appends made 500 redraws.
   - Streamlines are traced on a worker thread; the old lines stay on screen until the new ones land. An export has
