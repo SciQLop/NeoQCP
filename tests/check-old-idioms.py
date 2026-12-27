@@ -100,7 +100,7 @@ PATTERNS = (
     r"\bcoordToCell\([^;]*&",
     r"\bcellToCoord\([^;]*&",
     r"\bsetBins\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
-    r"\bsetRangeZoomFactor\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
+    r"\bsetRangeZoomFactor\(\s*(?!Qt::)[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
     r"\bsetRange(?:Drag|Zoom)Axes\(\s*[^,{}()]*(?:QCPHandle|QCPAxis|\baxis\b|->xAxis|->yAxis)[^,{}()]*,\s*[^,{}()]+\)",
     # Row indices are qsizetype: the old int spellings in click slots and signal names.
     r"\bplottableClick\s*\(\s*QCPPlottable\s*\*\s*,\s*int\b",
@@ -272,7 +272,7 @@ SELF_TEST = (
     ("rect->setRangeZoomFactor(Qt::Horizontal, 2.0);", False),
     ("rect->setRangeDragAxes(plot.xAxis, plot.yAxis);", True),
     ("rect->setRangeDragAxes(horizontal, vertical);", False),
-    ("rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });", False),
+    ("rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { horizontal, vertical });", False),
     ("layout.setPlacement(QCPLaneLayout::Placement::Lanes);", False),
     ("layout.setPlacement(QCPLaneLayout::plLanes);", True),
     ("ov->showMessage(\"x\", QCPOverlay::Level::Info);", False),
@@ -2028,6 +2028,7 @@ def main(argv):
         print(f"{len(found)} teardown finding(s) in src and the table")
         return 1 if found or failures else 0
     root = Path(argv[1] if len(argv) > 1 else ".")
+    wrong_self_tests = self_test(root)  # a rule that no longer matches finds nothing, and looks clean
     found = list(hits(root))
     print("\n".join(found))
     print(f"{len(found)} 2.x idiom(s) in {', '.join(ROOTS)}")
@@ -2054,7 +2055,15 @@ def main(argv):
     print(f"{len(deletes)} plain delete(s) of a plot part in src")
     return (
         1
-        if found or teardown or dying or parts or handles or emissions or leaves or deletes
+        if wrong_self_tests
+        or found
+        or teardown
+        or dying
+        or parts
+        or handles
+        or emissions
+        or leaves
+        or deletes
         else 0
     )
 

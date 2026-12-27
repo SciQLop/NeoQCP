@@ -121,23 +121,25 @@ void TestRSpan::exportFallbackRendersSpan()
     QVERIFY2(c.blue() > 50, qPrintable(QString("Expected blue > 50, got %1").arg(c.blue())));
 }
 
-void TestRSpan::dirtyTrackingReplots()
+void TestRSpan::everyEditAsksForARepaint()
 {
     auto span = mPlot->add<QCPItemRSpan>();
-    span->setKeyRange(QCPRange(2, 8));
-    span->setValueRange(QCPRange(2, 8));
-    mPlot->replot();
-
-    span->setBrush(QBrush(Qt::blue));
-    mPlot->replot();
-    mPlot->replot();
-    span->setBorderPen(QPen(Qt::red, 3));
-    mPlot->replot();
-    span->setKeyRange(QCPRange(1, 9));
-    mPlot->replot();
-    span->setValueRange(QCPRange(1, 9));
-    mPlot->replot();
-    QVERIFY(true);
+    const std::vector<std::function<void()>> edits {
+        [&] { span->setBrush(QBrush(Qt::blue)); },
+        [&] { span->setBorderPen(QPen(Qt::red, 3)); },
+        [&] { span->setKeyRange(QCPRange(1, 9)); },
+        [&] { span->setValueRange(QCPRange(1, 9)); },
+        [&] { span->setSelectedBrush(QBrush(Qt::yellow)); },
+        [&] { span->setSelectedBorderPen(QPen(Qt::magenta, 2)); },
+    };
+    for (std::size_t i = 0; i < edits.size(); ++i)
+    {
+        for (int turn = 0; turn < 10 && mPlot->isRepaintQueued(); ++turn)
+            QCoreApplication::processEvents();
+        QVERIFY(!mPlot->isRepaintQueued());
+        edits[i]();
+        QVERIFY2(mPlot->isRepaintQueued(), qPrintable(QStringLiteral("edit %1").arg(i)));
+    }
 }
 
 void TestRSpan::drawOnLogAxis()
@@ -149,8 +151,18 @@ void TestRSpan::drawOnLogAxis()
     auto span = mPlot->add<QCPItemRSpan>();
     span->setKeyRange(QCPRange(10, 100));
     span->setValueRange(QCPRange(10, 100));
+    span->setBrush(QBrush(Qt::red));
     mPlot->replot();
-    QVERIFY(true);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    const auto isRedAt = [&](double key, double value)
+    {
+        const QPointF at(mPlot->xAxis->coordToPixel(key), mPlot->yAxis->coordToPixel(value));
+        return image.pixelColor(at.toPoint()) == QColor(Qt::red);
+    };
+    QVERIFY(isRedAt(12, 85));
+    QVERIFY(isRedAt(85, 12));
+    QVERIFY(!isRedAt(7, 30));
+    QVERIFY(!isRedAt(30, 130));
 }
 
 void TestRSpan::edgesHonourTheirPositionType()

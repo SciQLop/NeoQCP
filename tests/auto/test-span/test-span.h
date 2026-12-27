@@ -27,7 +27,7 @@ private slots:
     void drawOnLogAxis();
     void exportFallbackRendersSpan_data();
     void exportFallbackRendersSpan();
-    void dirtyTrackingReplots();
+    void everyEditAsksForARepaint();
     void multiAxisRectSpans();
     void edgesHonourTheirPositionType_data();
     void edgesHonourTheirPositionType();

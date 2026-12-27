@@ -12,7 +12,7 @@ private slots:
     void createAndSetHtml();
     void clearHtmlSwitchesToPlainText();
     void drawDoesNotCrash();
-    void drawPlainFallback();
+    void textWithoutHtmlIsDrawnPlain();
 
 private:
     QCustomPlot* mPlot = nullptr;

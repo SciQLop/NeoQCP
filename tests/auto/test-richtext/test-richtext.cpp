@@ -43,11 +43,13 @@ void TestRichText::drawDoesNotCrash()
     QVERIFY(true);
 }
 
-void TestRichText::drawPlainFallback()
+void TestRichText::textWithoutHtmlIsDrawnPlain()
 {
+    const auto picture = [&] { return mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage(); };
+    const QImage empty = picture();
     auto item = mPlot->add<QCPItemRichText>();
     item->setText("Plain text only");
     item->position->set(QCP::Data { 5, 5 });
     mPlot->replot();
-    QVERIFY(true);
+    QVERIFY(picture() != empty);
 }

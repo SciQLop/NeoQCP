@@ -15,7 +15,6 @@ private slots:
     void renderToImageCustomPathWorks();
 
     // Task 3-5: RHI layer + integration
-    void scatterRhiLayerCreatedLazily();
     void replotWithScatterDoesNotCrash();
     void replotScatterDiscDoesNotCrash();
     void replotScatterSquareDoesNotCrash();
@@ -35,8 +34,7 @@ private slots:
     void allNaNDoesNotCrash();
     void mixedNaNDoesNotCrash();
     void infDataDoesNotCrash();
-    void styleChangeBetweenReplots();
-    void scatterSkipRespected();
+    void aSkippedMarkerIsNotDrawn();
     void scatterPlusLineDoesNotCrash();
     void multiGraphScatterDoesNotCrash();
 

@@ -157,9 +157,7 @@ void TestSpan::invertedRange()
     // setRange normalizes: lower <= upper
     QCOMPARE(span->range().lower, 2.0);
     QCOMPARE(span->range().upper, 8.0);
-    // draw should not crash
-    mPlot->replot();
-    QVERIFY(true);
+    mPlot->replot(); // draw should not crash
 }
 
 void TestSpan::selectTestEdges_data()
@@ -269,8 +267,18 @@ void TestSpan::drawOnLogAxis()
     axis->setRange(1, 1000);
     auto span = mPlot->add<QCPItemSpan>(orientationOf(vertical));
     span->setRange(QCPRange(10, 100));
+    span->setBrush(QBrush(Qt::red));
     mPlot->replot();
-    QVERIFY(true);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    const auto isRedAt = [&](double coord)
+    {
+        const QPointF at = pointOf(vertical, axis->coordToPixel(coord), acrossMiddle(mPlot, vertical));
+        return image.pixelColor(at.toPoint()) == QColor(Qt::red);
+    };
+    QVERIFY(isRedAt(12));
+    QVERIFY(isRedAt(85));
+    QVERIFY(!isRedAt(7));
+    QVERIFY(!isRedAt(130));
 }
 
 void TestSpan::exportFallbackRendersSpan_data()
@@ -297,24 +305,24 @@ void TestSpan::exportFallbackRendersSpan()
     QVERIFY2(c.red() > 50, qPrintable(QString("Expected red > 50, got %1").arg(c.red())));
 }
 
-void TestSpan::dirtyTrackingReplots()
+void TestSpan::everyEditAsksForARepaint()
 {
     auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
-    span->setRange(QCPRange(2, 8));
-    mPlot->replot();
-
-    span->setBrush(QBrush(Qt::blue));
-    mPlot->replot();
-    mPlot->replot();
-    span->setBorderPen(QPen(Qt::red, 3));
-    mPlot->replot();
-    span->setRange(QCPRange(1, 9));
-    mPlot->replot();
-    span->setSelectedBrush(QBrush(Qt::yellow));
-    mPlot->replot();
-    span->setSelectedBorderPen(QPen(Qt::magenta, 2));
-    mPlot->replot();
-    QVERIFY(true);
+    const std::vector<std::function<void()>> edits {
+        [&] { span->setBrush(QBrush(Qt::blue)); },
+        [&] { span->setBorderPen(QPen(Qt::red, 3)); },
+        [&] { span->setRange(QCPRange(1, 9)); },
+        [&] { span->setSelectedBrush(QBrush(Qt::yellow)); },
+        [&] { span->setSelectedBorderPen(QPen(Qt::magenta, 2)); },
+    };
+    for (std::size_t i = 0; i < edits.size(); ++i)
+    {
+        for (int turn = 0; turn < 10 && mPlot->isRepaintQueued(); ++turn)
+            QCoreApplication::processEvents();
+        QVERIFY(!mPlot->isRepaintQueued());
+        edits[i]();
+        QVERIFY2(mPlot->isRepaintQueued(), qPrintable(QStringLiteral("edit %1").arg(i)));
+    }
 }
 
 void TestSpan::multiAxisRectSpans()

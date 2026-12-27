@@ -49,7 +49,7 @@ private slots:
     void viewedBufferLivesWhileTheGraphReadsIt();
     void multiGraphSharedSource();
     void multiGraphAxisRanges();
-    void multiGraphRender();
+    void everyNumberTypeIsDrawn();
     void multiGraphLineStyles();
     void multiGraphScatterStyle();
     void multiGraphScatterSkip();

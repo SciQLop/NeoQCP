@@ -14,7 +14,7 @@ private slots:
     void selectTestFill();
     void drawDoesNotCrash();
     void exportFallbackRendersSpan();
-    void dirtyTrackingReplots();
+    void everyEditAsksForARepaint();
     void drawOnLogAxis();
     void edgesHonourTheirPositionType();
     void fillDragSlotDeletingTheSpanIsSafe();
