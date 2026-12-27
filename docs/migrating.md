@@ -1,6 +1,6 @@
 # Migrating from QCustomPlot
 
-NeoQCP started from QCustomPlot 2.1.1 and keeps its API. Most code that builds with QCustomPlot 2.1.1 on Qt 6 builds with NeoQCP unchanged. This page lists what does change: the build, the rendering backend, a few defaults, the APIs that are gone, and the new classes you may want to move to.
+NeoQCP started from QCustomPlot 2.1.1 and keeps its classes and most of its names, but version 3.0 breaks calls on purpose, so expect to change some of your code. This page lists what does change: the build, the rendering backend, a few defaults, the APIs that are gone, and the new classes you may want to move to.
 
 ## Qt 6.7 or newer only
 
@@ -14,10 +14,9 @@ There is no single `qcustomplot.h` / `qcustomplot.cpp` pair to drop into your pr
 - Keep including one header: `#include <qcustomplot.h>`. It pulls in everything.
 - The C++ standard is C++23 (GCC 14, Clang 18 or Apple Clang 16, MSVC 17.10). Your project needs the same
   to include the headers; Meson 1.3 or newer builds it.
-- `QCPGraph::setData(std::vector<double>, std::vector<double>)` takes its two vectors by value and moves
-  them into the graph: a call with lvalues copies once, as before, and one with rvalues hands its
-  storage over. Only code that names that overload's type (a member pointer, a subclass hiding it)
-  changes.
+- The data calls (`setData()`, `addData()`, the data constructors, `line()`, `bar()`, ...) copy the arrays
+  you pass, and take over a `std::vector<double>` you `std::move` in. Only code that names the type of
+  such a call (a member pointer, a subclass hiding it) changes.
 
 A CMake or qmake project can build NeoQCP with Meson first, then link `libNeoQCP.a`. Its include paths are `src/` and the build directory, which holds the generated `neoqcp_config.h`.
 
@@ -143,7 +142,7 @@ Most changes are confined to the new classes. A few touch existing code.
 - **Span dragging.** Dragging a `QCPItemSpan` or `QCPItemRSpan` moves its edges by the mouse movement in pixels, whatever the type of their positions. An edge placed in pixels used to move by the wrong amount. If the axis moves during the drag, the edge now stays under the pointer.
 - **Native pinch.** A macOS pinch that the plot does not zoom on is left to the parent widget. It used to be swallowed.
 - **Call order is screen order.** Painter-only content recorded after GPU content, a text or a painter callback in a recording, or a plain layerable added after a plottable, paints into a painter slice of its layer: a picture of the output submitted over that GPU content. A text recorded after a rect covers it on the screen as it already did in an export. A layer that holds a slice is not translated on a pan.
-- **A label's math text.** `QCPItemText` still measures and draws through the label renderer by default; the new `setMathText(false)` measures with the font's own metrics instead. `ax->text()` applies the style's `mathText`, whose default is off, so a label made with a default `QCPTextStyle` is plain: an item's own default is the renderer, a style's is not.
+- **A label's math text.** `QCPItemText` measures and draws through the label renderer, which typesets `$...$`, and so do a label of `ax->text()` and an annotation. `setMathText(false)`, or `{ .mathText = false }` in the call, measures with the font's own metrics instead.
 - **New axes are followed.** `QCPGraph`, `QCPColorMap`, `QCPHistogram2D` and `QCPHistogram` follow the scale and range of an axis given later with `setKeyAxis()` or `setValueAxis()`, not only the axes they were built with.
 - **The first axis rect is the top-level one.** `axisRects()` lists the main layout's rects row after row, then nested rects breadth-first; upstream walked depth-first. With a hand-nested layout (a rect in a sub-grid at (0, 0), another rect at (1, 0)), `axisRect(0)`, the order of `axisRects()` and the rect `plot.add<...>()` puts a new plottable in are now the top-level rect at (1, 0), not the nested one.
 - **Theme shortcuts copy a shared theme.** The seven `theme*` properties and their setters (`setThemeBackground()` and its six siblings) write into the plot's own theme. On a plot that shows a theme shared with other plots, they first copy that theme's values into the plot's own theme and make the plot use it, then set the value: the other plots and the shared theme keep theirs. `setTheme()` still shares the theme you pass; only the shortcuts copy.
@@ -166,12 +165,12 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange(true)` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
 - **A plottable of your own that waits for content.** When its `canProduceContent()` answers false, its last frame stays on screen only while it is busy. Call `setBusy(true)` while you prepare the new content, and `setBusy(false)` when it is ready. Without that, a layer whose plottables all have nothing to draw is cleared.
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
-- **Graph keys are sorted.** `QCPGraph::setData()` with `double` keys and `double` columns builds a growable source and sorts unsorted keys, unless `alreadySorted = true`. Other value types keep the source they came in.
+- **Graph keys are sorted.** `QCPGraph::setData()` sorts unsorted keys, whatever the type of the numbers, unless `alreadySorted = true`.
 - **Graph shape misuses.** A `QCPGraph::setData()` or `addData()` whose columns do not have one value per key, or whose keys are not finite, reports one misuse and changes nothing. 2.x truncated unequal data.
 - **Length mismatches.** The `setData()` of `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPErrorBars`, `QCPBars::addData()`, `QCPCurve::addData()`, `QCPFinancial::addData()`, `QCPStatisticalBox::addData()` and `QCPErrorBars::addData()`, and the `(keys, values)` constructor of a 1D plottable, report one misuse for unequal lengths and change nothing. So do `QCPAxisTickerText::setTicks()` and `addTicks()` with positions and labels, and `QCPFinancial::timeSeriesToOhlc()`, which then returns an empty container. 2.x printed a debug line (or nothing, for the OHLC binning) and truncated to the shortest.
 - **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
-- **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
+- **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the rows of `setData()`; a view, a shared source and a waterfall refuse it. `setData(keys, values)` takes two ranges for a one-column graph.
 - **A tracer can follow a graph component.** `QCPItemTracer::follow(target, component)` and `setComponent(component)` follow one column; the tracer is inert when the target or the component goes.
 
 {doc}`performance` explains the asynchronous points and what they mean for code that reads results right after `setData()`.
@@ -283,7 +282,7 @@ Behaviour that changed:
 
 - **Default pen.** Column *i* of a new graph takes colour *i* of the palette, with a cosmetic pen (width 0). A graph with one column is drawn in the palette's first colour, a blue close to 2.x's. Call `setPen()` for another look.
 - **Shape misuses.** Keys and values of different lengths, and a NaN key, are misuses: the call reports one and changes nothing. 2.x truncated unequal data and let NaN keys through. `removeData()`, `removeDataBefore()` and `removeDataAfter()` at a NaN key are misuses too; under the default handler a debug build aborts.
-- **Sorting.** `setData()` with `double` keys and `double` columns sorts unsorted keys, unless `alreadySorted = true`. Other types must come sorted.
+- **Sorting.** `setData()` sorts unsorted keys, unless `alreadySorted = true`. Arrays given to `viewData()` must come sorted.
 - **Selection.** A selected graph draws its selected segments with each column's selected pen (the column's pen, 1.5 pixels wider). When you style the selection decorator or set one of your own, its pen, brush and marker style draw them instead. Markers of a selected segment take the selected pen as their outline. The selection type works as in 2.x: with the default `stWhole`, a click selects the whole graph and a click with the multi-select modifier deselects it.
 - **Hit details.** `selectTest()` hands a graph's hit back as a `QVariantMap` with `componentIndex` and `dataIndex`, not as a `QCPDataSelection`. `details.value<QCPDataSelection>()` gives an empty selection. Read the row with `qcp::hitDataIndex(details)`, which takes either form.
 - **Legend.** The row of a graph with one column shows the graph's name, unless you named the column yourself. A graph without data shows its pen next to its name.
@@ -697,11 +696,10 @@ An axis rect makes the three common annotations without an add and a chain of se
 
 `QCPLineOptions` is `{ std::optional<QPen> pen; QString name; QCPScatterStyle scatterStyle; }`, field for field
 the setters it feeds, so a designated initialiser list reads as the calls it replaces; an empty `pen` means the
-graph keeps its own. `QCPShapeOptions` is `{ QPen pen; QBrush
-brush; }`. The positions are the `QCP::Position` spaces (`QCP::Data`, `QCP::Pixels`, `QCP::AxisRatio`, ...), so an
+graph keeps its own. `QCPShapeOptions` is `{ std::optional<QPen> pen; std::optional<QBrush> brush; }`. The positions are the `QCP::Position` spaces (`QCP::Data`, `QCP::Pixels`, `QCP::AxisRatio`, ...), so an
 ellipse corner in data coordinates and the other in pixels is two arguments, and a text anchor is wherever it
-should sit. A style field left at its default leaves the object's own: an unset text style keeps the item's
-alignment and the colour the plot themes, so `ax->text(at, "t")` is a plain annotation, and an unset line pen keeps
+should sit. A pen, a brush or a colour you leave out stays the object's own: `ax->text(at, "t")` has the colour
+of the plot's theme, and an unset line pen keeps
 the plottable colour a new graph takes, so `ax->line(x, y)` draws the colour the next graph in that rect would,
 while a pen you do set is used as it is, a plain black one included.
 

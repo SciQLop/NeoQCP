@@ -132,7 +132,8 @@ The `QVector<double>` form copies your points into the graph.
 `QCPGraph` can also read keys and values from arrays of any arithmetic type: `double`, `float`, `int16_t`, `int64_t`...
 Keys and values can have different types. Values are converted to `double` one at a time, when they are drawn.
 The data goes through a data source, <a href="api/classQCPDataSource.html">QCPDataSource</a>: one key column and any number of value columns.
-Keys must be sorted in increasing order. The graph sorts them for you only when you pass `double` keys and `double` columns to `setData()`.
+`setData()` sorts the rows by key, whatever the type of the numbers. Pass `alreadySorted = true` when they are sorted, to skip that.
+Arrays you only show, with `viewData()`, must be sorted already.
 
 ### Give it the data
 
@@ -141,7 +142,9 @@ The containers can be `std::vector`, `QVector`, or any other random-access conta
 
 - Pass them with `std::move` and nothing is copied.
 - Pass them as plain variables and they are copied once.
-- Every column must have as many values as there are keys. If not, that is a misuse: it is reported and the graph keeps its old data.
+- Every column must have as many values as there are keys, and the keys must be finite. If not, that is a misuse: it is reported and the graph keeps its old data.
+- Columns you move in keep their type: a million `float` values take 4 MB, not 8.
+- You can append to such a graph, and remove from it. The first of these edits copies the rows once, as `double`. The next ones do not.
 
 ```{literalinclude} snippets/graphs.cpp
 :start-after: // [graphs_owning]
@@ -156,7 +159,8 @@ The containers can be `std::vector`, `QVector`, or any other random-access conta
 
 `viewData()` does not copy.
 The graph reads your buffers at every replot.
-It takes a `std::span<const T>` of keys, a `std::vector` of spans, one per column, and a `qcp::Keeper`.
+It takes the keys, the values and a `qcp::Keeper`. An array is any contiguous one: a `std::vector`, a `QVector`, a `std::span`.
+For several components, give a list of arrays in the place of the values, one per component.
 
 - Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the source.
 - Your buffers must keep their size as long as the source uses them.
@@ -184,7 +188,7 @@ begin to end, straight into the graph's own storage: `std::vector`, `QVector`, `
 `std::span`, `std::views::iota`, a `std::ranges` view.
 Those calls are the plottables' data constructors (`add<QCPGraph>(keys, values)`,
 `add<QCPBars>(keys, values)`, ...), `QCPAxisRect::line(keys, values)` (or `line(keys, columns)`, one component per column) and
-`QCPGraph::setData(keys, values)`.
+`setData()` and `addData()` of a `QCPGraph`.
 So do the `setData()` and the `addData()` of bars, curve, financial, statistical box, polar graph and error bars.
 Every one of these calls refuses data of unequal lengths: it reports one misuse and changes nothing.
 
@@ -197,6 +201,7 @@ Every one of these calls refuses data of unequal lengths: it reports one misuse 
 
 A view is read where it is and a container passed as a plain variable is read as it is, and either way
 the numbers end up copied once, with no buffer of yours in between; only `viewData` keeps your storage.
+A `std::vector<double>` you `std::move` in is not copied at all: `ax->line(std::move(keys), std::move(values))`.
 An `Eigen::VectorXd` and a 1D `xt::xtensor` already pass this way.
 A C-order 2D buffer does not even need a type: `viewRowMajorData(keys, values, columns, stride, keeper)` views it in place.
 
@@ -329,8 +334,8 @@ A graph with one column has one row, which shows the graph's name.
 
 ![Three components of a magnetic field](images/graphs-columns.png)
 
-- `setData(keys, columns)` takes the keys and a `std::vector` of value columns, moved in. With `double` keys and `double` columns it sorts them unless `alreadySorted = true`; a length mismatch or a NaN key is a misuse.
-- `viewData(keys, columns, keeper)` views a `std::span` of keys and a `std::vector` of spans, one per column. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot.
+- `setData(keys, columns)` takes the keys and a list of value columns. It sorts the rows unless `alreadySorted = true`; a length mismatch or a NaN key is a misuse.
+- `viewData(keys, columns, keeper)` views your arrays, one per component. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot.
 - `viewRowMajorData(keys, values, columns, stride, keeper)` views a C-order 2D array, like a NumPy array, and takes the same keeper. `stride` counts elements, not bytes.
 - The components exist once the data is set. Name and style them after `setData()`.
 - `setComponentNames()`, `setComponentColors()` and `setComponentPens()` take one entry per component.
@@ -341,8 +346,7 @@ A graph can also colour its lines by a scalar shared by all components, with `se
 
 ### Append data with addData
 
-`setData()` with `double` keys and values builds a source the graph owns.
-`addData()` appends rows to it.
+`addData()` appends rows to the ones `setData()` gave the graph, or to an empty graph. It takes the same ranges, of any number type.
 The keys of a block may be out of order: they are merged in order.
 Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 
@@ -355,11 +359,12 @@ Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 
 - Appending does not get slower as the graph grows: a block of 1000 rows takes about 0.2 ms at 1 000 000 rows and at 10 000 000. The first one after a big `setData()` is the exception, see {doc}`limits`.
 - `addData(keys, values)` appends one column. `addData(keys, columns)` appends one value per component. `addData(key, value)` and `addData(key, values)` append a single row.
-- The graph appends only to the source its own `setData()` built from `double` values. `addData()` and the `removeData...()` calls are refused on a source given to `setDataSource()`, on a view from `viewData()` or `viewRowMajorData()`, on a non-double source (a `QCPSoADataSource` built from `float` columns, for example) and on a `QCPWaterfallGraph`. The call reports one misuse and changes nothing.
+- The graph edits only the rows its own `setData()` and `addData()` gave it. `addData()` and the `removeData...()` calls are refused on a source given to `setDataSource()`, on a view from `viewData()` or `viewRowMajorData()`, and on a `QCPWaterfallGraph`. The call reports one misuse and changes nothing.
+- Columns of another type than `double` that you moved in are copied by the first edit, once, as `double`: a graph of 10 000 000 rows stops the window for a moment. Through a feed, a worker makes the copy.
 - Removing the points of a NaN key removes nothing.
 - Keys must be finite, and every column must have one value per key. A NaN key or a length mismatch is a misuse, and the graph keeps its data.
 - With the deferred swap on, `addData()` grows the staged source.
-- For one column, `setData(keys, values)` takes two `QVector<double>`, two `std::vector<double>` or two braced lists, as in 2.x.
+- For one column, `setData(keys, values)` and `addData(keys, values)` take any two ranges, braced lists included.
 
 ### Fill under a component
 
@@ -509,8 +514,8 @@ Only the GUI thread may touch a plot. A worker thread sends its data through a *
 
 - A call does not change the graph. It is queued, and runs later on the GUI thread. Even a call made on the GUI thread waits for the event loop.
 - Calls run in the order they were made.
-- An `addData()` to a big graph that has no room for the rows waits until a worker has made room, and the calls behind it wait too. {doc}`limits` says when.
-- In C++, `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` into `setData()` is not copied.
+- An `addData()` to a big graph that has no room for the rows waits until a worker has made room, and the calls behind it wait too. So does the first edit of a big graph whose columns are not `double`. {doc}`limits` says when.
+- In C++, `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` in is not copied.
 - `viewData()` and `viewRowMajorData()` do not copy. The buffer must stay still from the call on, until its keeper is let go. To show new values, view another buffer.
 - A queued call follows the rules of the graph's own call. In C++, a graph that views a buffer, for example, takes no `addData()`. {doc}`python` gives the Python rules.
 - The worker gets no answer. Data the graph refuses is reported on the GUI thread, later.

@@ -20,6 +20,7 @@ See {doc}`graphs`.
 - **A feed can pause while a big graph makes room.**
   Right after `setData()`, a big graph has no room for more rows. The next `addData()` of a feed then waits for a worker to copy the rows, and the calls behind it wait too.
   It waits again after each big `setData()`, and when the rows come faster than the worker makes room.
+  So does the first append or removal of a graph whose columns were moved in as another type than `double`: the worker copies its rows once.
   The window stays responsive. With 10 000 000 rows of one column, the ones that wait showed 0.11 to 0.17 s late. With 16 columns, about 0.3 s, also in a rolling window. With 1 000 000 rows of one column, the wait is hardly seen.
   In Python, `setData()` with sorted numpy arrays views them. The first append or removal through a feed waits while a worker copies them into the graph. The window goes on, and the line stays. The longest pause we measured was 0.06 s. A graph of 2000 rows had up to 0.03 s.
   A direct `addData()` or removal in Python copies them before it returns: about 0.1 s for 10 000 000 rows of one column, 0.02 s or less for 1 000 000.

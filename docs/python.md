@@ -189,6 +189,9 @@ is accepted too.
 One more value in `x` or `y` than cells gives the edges of the cells. A `y` of the shape of `z` gives each
 column its own rows: `x` must then be sorted.
 
+`rect.contour(x, y, z, levels=[1, 2], labels=True)` draws contour lines alone. `levels` is a list, a count or `True`;
+without it there are five. `pen`, `styles`, `labelFormat`, `name`, `keyAxis` and `valueAxis` are its other keywords.
+
 A map can also be filled cell by cell, as in C++:
 
 ```python
