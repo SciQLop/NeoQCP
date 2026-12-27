@@ -315,7 +315,6 @@ The mouse works like upstream QCustomPlot, with these changes:
 - Pan and zoom are on by default: a drag pans and the wheel zooms, where 2.x began with no interaction. `setInteractions(QCP::iNone)` gives the 2.x behaviour back.
 - The plot takes keyboard focus on click, and on Tab (`Qt::StrongFocus`). Every key reaches your slots through `keyPress(QKeyEvent*)` and `keyRelease(QKeyEvent*)` first; a slot that calls `accept()` on the event keeps the plot's own handling from running on it. Unless a slot took it, `Delete` and `Backspace` emit `deleteRequested()` on every selected item. The item is not deleted for you.
 - An item handles its own mouse through `QCPMouseEvent`: a press it accepts gives it the whole drag. See {doc}`items`.
-- Items can be created with the mouse. That mode gets the press before anything else, and a right click cancels it. See {doc}`items`.
 - Plottables can show the busy indicator described above.
 - `QCP::iGestures` adds trackpad and touch gestures (swipe, pinch).
 

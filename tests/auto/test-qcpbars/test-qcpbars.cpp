@@ -17,6 +17,21 @@ public:
     int recordings() const { return mCore.recordingCount(); }
 };
 
+//! A selection decorator that draws a green mark around the first selected row.
+class MarkDecorator : public QCPSelectionDecorator
+{
+public:
+    void drawDecoration(QCPPainter* painter, QCPDataSelection selection) override
+    {
+        if (!mPlottable || selection.isEmpty())
+            return;
+        const QPointF at
+            = mPlottable->interface1D().dataPixelPosition(selection.dataRanges().first().begin());
+        painter->setPen(QPen(Qt::green, 3));
+        painter->drawLine(at + QPointF(0, -20), at + QPointF(0, 20));
+    }
+};
+
 //! A plot with a real QRhi under it, or none: only the GPU replay extrudes bar outlines.
 QCustomPlot* shownPlot(QWidget& host)
 {
@@ -732,6 +747,53 @@ void TestQCPBars::barsSelectionReRecordsAndUsesTheDecorator()
     QCOMPARE(bars->recordings(), recorded + 1); // once, for the new look
     QCOMPARE(pixelOfBar(2), selected);          // the selected bar wears the decorator's brush
     QCOMPARE(pixelOfBar(1), unselected);        // its neighbour did not change
+}
+
+void TestQCPBars::aDecoratorDrawsOverTheSelectedBar()
+{
+    // A decorator's own decoration marks the selected bar and stays visible over the bar the GPU
+    // draws on screen.
+    QWidget host;
+    QCustomPlot* plot = shownPlot(host);
+    std::unique_ptr<QCustomPlot> fallback;
+    if (!plot)
+    {
+        fallback = std::make_unique<QCustomPlot>();
+        fallback->resize(300, 200);
+        plot = fallback.get();
+    }
+    auto* bars = plot->add<QCPBars>().get();
+    bars->setData(QVector<double> { 1 }, QVector<double> { 2 });
+    bars->setWidth(0.6);
+    bars->setPen(Qt::NoPen);
+    bars->setBrush(Qt::blue);
+    plot->xAxis->setRange(0, 2);
+    plot->yAxis->setRange(0, 4);
+
+    auto decorator = std::make_unique<MarkDecorator>();
+    decorator->setBrush(Qt::blue); // the selected bar's fill, under the decoration
+    bars->setSelectionDecorator(std::move(decorator));
+    bars->setSelectable(QCP::stSingleData);
+    bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
+
+    plot->replot();
+    QImage frame;
+    double dpr = 1.0;
+    if (fallback)
+        frame = plot->toPixmap().toImage();
+    else
+    {
+        QTest::qWait(10);
+        frame = plot->grabFramebuffer();
+        dpr = frame.devicePixelRatio();
+    }
+    // The mark starts on the bar's top pixel and runs 20 pixels down: six pixels under its top
+    // edge it is inside the bar.
+    const QColor over
+        = frame.pixelColor(qRound(plot->xAxis->coordToPixel(1) * dpr),
+                           qRound((plot->yAxis->coordToPixel(2) + 6) * dpr));
+    QVERIFY2(over.green() > 150 && over.red() < 120 && over.blue() < 120,
+             qPrintable(QStringLiteral("the bar covers its decoration: %1").arg(over.name())));
 }
 
 void TestQCPBars::barsPanDoesNotReRecord()

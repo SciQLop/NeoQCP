@@ -30,6 +30,7 @@ private slots:
   void plotWidthBarsNeverReRecord();
   void pixelWidthBarsReRecordOnEveryPan();
   void barsSelectionReRecordsAndUsesTheDecorator();
+  void aDecoratorDrawsOverTheSelectedBar();
   void barsPanDoesNotReRecord();
 
   void aClickSelectsTheBarUnderTheCursor();

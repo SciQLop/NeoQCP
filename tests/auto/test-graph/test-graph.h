@@ -398,6 +398,7 @@ private slots:
     void theDecoratorPenIsUsed();
     void aDecoratorStyledBackToDefaultCountsAsUsers();
     void freshDecoratorsStayUnstyled();
+    void aDecoratorDrawsAtTheSelectedRows();
     void aClickedRowIsDrawnSelected_data();
     void aClickedRowIsDrawnSelected();
     void aFewRowsInsideOnePixelAreDrawnSelected();

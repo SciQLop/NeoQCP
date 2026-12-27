@@ -161,7 +161,7 @@ space is inherited.
   that is not, give the graph an explicit scale or the values are a misuse.
 - **Curves**, with fills and markers.
 - **Items**: positions in plot coordinates map through the system, including items built on the plot's
-  default axes and items created by mouse. Ratio positions use the rect's ratio space. A position
+  default axes. Ratio positions use the rect's ratio space. A position
   anchored to another item adds its coordinates to the anchor's data point. An item clipped to its area
   is clipped to the system's clip. A `QCPItemTracer` follows a graph, a curve or a polar graph on any system.
 - **Interactions**: clicks and rubber-band selection select through the mapping. Axis drag and zoom

@@ -2611,3 +2611,68 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
     QVERIFY2(sawColours, "the skew frame recorded no coloured vertices");
 }
 
+namespace
+{
+bool redNear(const QImage& image, QPointF at, int radius)
+{
+    for (int dy = -radius; dy <= radius; ++dy)
+        for (int dx = -radius; dx <= radius; ++dx)
+        {
+            const QPoint p = at.toPoint() + QPoint(dx, dy);
+            if (image.rect().contains(p) && isRed(image, p))
+                return true;
+        }
+    return false;
+}
+
+//! A decorator that draws a red mark at every selected row of any coordinate system.
+class RedRowDecorator : public QCPSelectionDecorator
+{
+public:
+    void drawDecoration(QCPPainter* painter, QCPDataSelection selection) override
+    {
+        if (!mPlottable)
+            return;
+        painter->setPen(QPen(Qt::red, 3));
+        const auto rows = mPlottable->interface1D();
+        for (const QCPDataRange& range : selection.dataRanges())
+            for (qsizetype i = range.begin(); i < range.end(); ++i)
+            {
+                const QPointF at = rows.dataPixelPosition(i);
+                painter->drawLine(at + QPointF(-8, 0), at + QPointF(8, 0));
+            }
+    }
+};
+} // namespace
+
+// A decorator draws at the mapped rows of a user's coordinate system, recorded or painted.
+void TestUserSystem::aSelectedSkewGraphDrawsItsDecorator()
+{
+    QCustomPlot plot;
+    SkewRect* rect = skewRect(plot);
+    SkewSystem* system = rect->skew();
+    InspectableMultiGraph* graph = multiGraphOn(rect);
+    graph->setData(QVector<double> { 1, 2, 3 },
+                   std::vector<QVector<double>> { QVector<double> { 1, 3, 1 } });
+    auto decorator = std::make_unique<RedRowDecorator>();
+    RedRowDecorator* drawn = decorator.get();
+    graph->setSelectionDecorator(std::move(decorator));
+    graph->setSelectable(QCP::stDataRange);
+    graph->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
+    settle(plot);
+
+    const QPointF first = pixelOf(system->pixelOf(1, 1));
+    const QPointF last = pixelOf(system->pixelOf(3, 1));
+    QVERIFY(rect->rect().contains(first.toPoint()) && rect->rect().contains(last.toPoint()));
+    const QImage image = render(plot);
+    QVERIFY2(redNear(image, first, 12), "no decoration at the first row on the skew rect");
+    QVERIFY2(redNear(image, last, 12), "no decoration at the last row on the skew rect");
+
+    QPicture picture;
+    QCPPainter painter(&picture);
+    drawn->drawDecoration(&painter, graph->selection());
+    painter.end();
+    QVERIFY2(!picture.boundingRect().isEmpty(),
+             "the painter path draws no decoration on the skew rect");
+}
+

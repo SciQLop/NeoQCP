@@ -8238,6 +8238,37 @@ bool greenNear(const QImage& img, QPoint p)
                         [](QColor c) { return c.green() - std::max(c.red(), c.blue()) > 80; });
 }
 
+bool magentaNear(const QImage& img, QPoint p, int radius)
+{
+    for (int dx = -radius; dx <= radius; ++dx)
+        for (int dy = -radius; dy <= radius; ++dy)
+        {
+            const QColor c = img.pixelColor(p + QPoint(dx, dy));
+            if (c.red() > 150 && c.blue() > 150 && c.green() < 100)
+                return true;
+        }
+    return false;
+}
+
+//! A decorator that draws a magenta tick below every selected row.
+class RowMarkDecorator : public QCPSelectionDecorator
+{
+public:
+    void drawDecoration(QCPPainter* painter, QCPDataSelection selection) override
+    {
+        if (!mPlottable)
+            return;
+        painter->setPen(QPen(QColor(220, 0, 220), 3));
+        const auto rows = mPlottable->interface1D();
+        for (const QCPDataRange& range : selection.dataRanges())
+            for (qsizetype i = range.begin(); i < range.end(); ++i)
+            {
+                const QPointF at = rows.dataPixelPosition(i);
+                painter->drawLine(at + QPointF(0, 14), at + QPointF(0, 24));
+            }
+    }
+};
+
 //! The red and blue lines, selectable by rows, with a green selected pen on both.
 QCPGraph* selectableLines(QCustomPlot* plot)
 {
@@ -8324,6 +8355,21 @@ void TestGraph::freshDecoratorsStayUnstyled()
     QCPSelectionDecorator fresh;
     graph->selectionDecorator()->copyFrom(&fresh);
     unstyled();
+}
+
+// A decorator draws its decoration at the selected rows.
+void TestGraph::aDecoratorDrawsAtTheSelectedRows()
+{
+    auto* mg = redAndBlueHorizontalLines(mPlot);
+    mg->setSelectable(QCP::stDataRange);
+    mg->setSelectionDecorator(std::make_unique<RowMarkDecorator>());
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
+
+    const QImage img = renderOf(mPlot);
+    const QPoint first = pixelOf(mPlot, 1, 1) + QPoint(0, 14);
+    const QPoint last = pixelOf(mPlot, 2, 1) + QPoint(0, 14);
+    QVERIFY2(magentaNear(img, first, 2), "no mark at the first selected row");
+    QVERIFY2(magentaNear(img, last, 2), "no mark at the last selected row");
 }
 
 namespace
