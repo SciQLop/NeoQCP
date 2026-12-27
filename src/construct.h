@@ -18,10 +18,10 @@
 #include <memory>
 
 /*
-  What QCustomPlot::add<T>(args...) does for each family of T: one specialisation of qcp::Construct
-  per family, chosen by a concept. Each make() refuses with one misuse and an empty handle, and
-  returns the handle of an object the plot owns. A new family is one more specialisation here and
-  an OpsFor in T (see QCPObjectOps).
+  What QCustomPlot::add<T>(args...) does for each kind of T: qcp::Construct, chosen by a concept
+  (plottables and items share one specialisation). Each make() refuses with one misuse and an
+  empty handle, and returns the handle of an object the plot owns. A new kind of part is one more
+  specialisation here and an OpsFor in T (see QCPObjectOps).
 
   Why a class template and not a function template: partial specialisation by concept, and
   QCustomPlot::add must name it before the specialisations are defined.
@@ -307,9 +307,7 @@ qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
     QCPCoordinateSystem* const system = systemToAddTo();
     if (!system)
         return qcp::HandleFor<T> { };
-    return qcp::detail::buildAndAdopt<T>(
-        [&](T* object) { return mParentPlot->adoptPlottable(object, system, this); },
-        std::forward<Args>(args)...);
+    return add(std::make_unique<T>(std::forward<Args>(args)...));
 }
 
 template <typename T>
