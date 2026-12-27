@@ -325,6 +325,80 @@ DOC_CODE(items_mouse)
     // [/items_mouse]
 }
 
+// [items_draw_filter]
+class ShiftDragDrawsSpan : public QObject
+{
+public:
+    using QObject::QObject;
+
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        auto* const plot = static_cast<QCustomPlot*>(watched);
+        if (event->type() == QEvent::MouseButtonPress)
+        {
+            const auto* const press = static_cast<QMouseEvent*>(event);
+            const auto ax = plot->axisRectAt(press->position());
+            if (press->button() != Qt::LeftButton || !(press->modifiers() & Qt::ShiftModifier)
+                || !ax || !ax->rect().contains(press->pos()))
+                return false; // not ours: the plot pans or selects as usual
+            mKeyAxis = ax->xAxis();
+            mFrom = mKeyAxis->pixelToCoord(press->position().x());
+            mSpan = ax->axvspan(mFrom, mFrom, { .brush = QColor(255, 127, 14, 50) });
+            return true;
+        }
+        if (event->type() == QEvent::MouseMove && mSpan)
+        {
+            const double pixel = static_cast<QMouseEvent*>(event)->position().x();
+            mSpan->setRange(QCPRange(mFrom, mKeyAxis->pixelToCoord(pixel)));
+            return true;
+        }
+        if (event->type() == QEvent::MouseButtonRelease && mSpan)
+        {
+            qDebug() << "new span:" << mSpan->range();
+            mSpan = {};
+            return true;
+        }
+        return false;
+    }
+
+private:
+    QCPHandle<QCPItemSpan> mSpan; // the one being drawn
+    QCPHandle<QCPAxis> mKeyAxis;
+    double mFrom = 0;
+};
+
+// [/items_draw_filter]
+
+DOC_CODE(items_draw)
+{
+    // [items_draw]
+    customPlot->installEventFilter(new ShiftDragDrawsSpan(customPlot));
+    // [/items_draw]
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 100);
+    customPlot->replot();
+    const auto send = [&](QEvent::Type type, double key, Qt::KeyboardModifiers modifiers)
+    {
+        const QPointF at(ax->xAxis()->coordToPixel(key), ax->rect().center().y());
+        const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+        QMouseEvent event(type, at, at, button, Qt::LeftButton, modifiers);
+        QApplication::sendEvent(customPlot, &event);
+    };
+    const auto drag = [&](double from, double to, Qt::KeyboardModifiers modifiers)
+    {
+        send(QEvent::MouseButtonPress, from, modifiers);
+        send(QEvent::MouseMove, to, modifiers);
+        send(QEvent::MouseButtonRelease, to, modifiers);
+    };
+    const int items = customPlot->itemCount();
+    drag(20, 40, Qt::ShiftModifier);
+    if (customPlot->itemCount() != items + 1 || ax->xAxis()->range() != QCPRange(0, 100))
+        throw std::runtime_error("a Shift-drag did not draw one span with the plot at rest");
+    drag(50, 60, Qt::NoModifier);
+    if (customPlot->itemCount() != items + 1 || ax->xAxis()->range() == QCPRange(0, 100))
+        throw std::runtime_error("a plain drag did not pan");
+}
+
 DOC_CODE(items_overlay)
 {
     // [items_overlay]

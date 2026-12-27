@@ -484,7 +484,7 @@ Plot-wide settings:
 | `QCPFinancial::timeSeriesToOhlc()` | bin the series into open/high/low/close rows yourself and give them to `setData()`, or pass the columns to `setData(keys, open, high, low, close)` |
 | `QCPAxisTickerTime` | for durations below a day, `QCPAxisTickerDateTime` with `setDateTimeSpec(Qt::UTC)` (or `setTimeZone(QTimeZone(QTimeZone::UTC))`) and a `"hh:mm:ss"` format; otherwise a `QCPAxisTicker` subclass |
 | `QCPSelectionDecoratorBracket` | subclass `QCPSelectionDecorator` and override `drawDecoration(QCPPainter*, QCPDataSelection)` for a decoration of your own |
-| Item creation mode: `QCustomPlot::setItemCreator()`, `setItemPositioner()`, `setCreationModeEnabled()`, `setCreationModifier()`, `itemCreated()`, `itemCanceled()` and `QCPItemCreationState` | add the item from a mouse handler of your own, for example a slot on `QCustomPlot::mousePress`, and move it from a `mouseMove` slot |
+| Item creation mode: `QCustomPlot::setItemCreator()`, `setItemPositioner()`, `setCreationModeEnabled()`, `setCreationModifier()`, `itemCreated()`, `itemCanceled()` and `QCPItemCreationState` | a Qt event filter on the plot that adds the item on the press, changes it on the moves and answers `true`, so that the plot does not pan: see "Draw an item with the mouse" in {doc}`items`. A slot on `mousePress` comes after the plot has taken the press |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 

@@ -315,6 +315,27 @@ The overlay is not an item: it is a layerable on its own `notification` layer, k
 A `FullWidget` message catches mouse clicks, so the plot cannot be dragged while it shows.
 Exports leave the overlay out.
 
+## Draw an item with the mouse
+
+To let the user draw items, take the press before the plot does.
+A slot on `mousePress` is too late: that signal arrives once the plot has handled the event, and the plot pans while your item grows.
+A Qt event filter sees the events first. The events it answers with `true` never reach the plot:
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_draw_filter]
+:end-before: // [/items_draw_filter]
+:language: cpp
+```
+
+```{literalinclude} snippets/items.cpp
+:start-after: // [items_draw]
+:end-before: // [/items_draw]
+:language: cpp
+:dedent:
+```
+
+Shift-drag draws a span, and a plain drag still pans. The release is the place to tell your program about the new item.
+
 ## Drag an item from the mouse
 
 An item that draws its own parts can move itself.

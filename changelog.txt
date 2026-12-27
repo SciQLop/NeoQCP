@@ -1436,8 +1436,8 @@ QCPSelectionDecoratorBracket is removed. Subclass QCPSelectionDecorator and over
 drawDecoration() for a decoration of your own; see "Removed APIs" in docs/migrating.md.
 
 Interactive item creation is removed: setItemCreator(), setItemPositioner(), setCreationModeEnabled(),
-setCreationModifier(), itemCreated, itemCanceled and QCPItemCreationState are gone. Add the item from
-a mouse handler of your own; see "Removed APIs" in docs/migrating.md.
+setCreationModifier(), itemCreated, itemCanceled and QCPItemCreationState are gone. Draw the item from
+a Qt event filter; see "Draw an item with the mouse" in docs/items.md.
 
 #### NeoQCP, unreleased ####
 
