@@ -138,9 +138,8 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
 
   The data is passed via \ref setData as a set of open/high/low/close values at certain keys
   (typically times). This means the data must be already binned appropriately. If data is only
-  available as a series of values (e.g. \a price against \a time), you can use the static
-  convenience function \ref timeSeriesToOhlc to generate binned OHLC-data which can then be passed
-  to \ref setData.
+  available as a series of values (e.g. \a price against \a time), bin it to one open/high/low/close
+  row per interval before passing it to \ref setData.
 
   The width of the OHLC bars/candlesticks can be controlled with \ref setWidth. It is a
   \ref QCP::Length: a number in plot coordinates (the default), a \ref QCP::PixelLength or a
@@ -173,8 +172,7 @@ QCPVector2D axisPixel(const QCPAxis& keyAxis, const QCPAxis& valueAxis, double k
   QCustomPlot::removePlottable() instead. The newly created plottable can be modified, e.g.:
 
   \snippet documentation/doc-code-snippets/mainwindow.cpp qcpfinancial-creation-2
-  Here we have used the static helper method \ref timeSeriesToOhlc, to turn a time-price data
-  series into a 24-hour binned open-high-low-close data series as QCPFinancial uses.
+  Each row is one candle: a key and its open, high, low and close values.
 */
 
 /*! \fn void QCPFinancial::chartStyleChanged(QCPFinancial::ChartStyle chartStyle)
@@ -266,7 +264,7 @@ QCPFinancialFeed QCPFinancial::feed()
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
 
-  \see addData, timeSeriesToOhlc
+  \see addData
 */
 void QCPFinancial::setData(std::vector<double> keys, std::vector<double> open,
                            std::vector<double> high, std::vector<double> low,
@@ -428,8 +426,6 @@ void QCPFinancial::setPenNegative(const QPen& pen)
 
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
-
-  \see timeSeriesToOhlc
 */
 void QCPFinancial::addData(std::vector<double> keys, std::vector<double> open,
                            std::vector<double> high, std::vector<double> low,
@@ -446,8 +442,6 @@ void QCPFinancial::addData(std::vector<double> keys, std::vector<double> open,
 
   Adds the provided data point as \a key, \a open, \a high, \a low and \a close to the current
   data.
-
-  \see timeSeriesToOhlc
 */
 void QCPFinancial::addData(const QCPFinancialData& data)
 {
@@ -537,68 +531,6 @@ QCPRange QCPFinancial::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
                                      const QCPRange& inKeyRange) const
 {
     return currentRows().valueRange(foundRange, inSignDomain, inKeyRange);
-}
-
-/*!
-  A convenience function that converts time series data (\a value against \a time) to OHLC binned
-  data points. The return value can then be passed on to \ref setData.
-
-  The size of the bins can be controlled with \a timeBinSize in the same units as \a time is given.
-  For example, if the unit of \a time is seconds and single OHLC/Candlesticks should span an hour
-  each, set \a timeBinSize to 3600.
-
-  \a timeBinOffset allows to control precisely at what \a time coordinate a bin should start. The
-  value passed as \a timeBinOffset doesn't need to be in the range encompassed by the \a time keys.
-  It merely defines the mathematical offset/phase of the bins that will be used to process the
-  data.
-
-  \a time and \a value of different sizes are misuse: one report, and no data points.
-*/
-QVector<QCPFinancialData> QCPFinancial::timeSeriesToOhlc(const QVector<double>& time,
-                                                         const QVector<double>& value,
-                                                         double timeBinSize, double timeBinOffset)
-{
-    QCP_CHECK_OR_RETURN(qcp::sameSize(time, value), "time and value have different sizes",
-                        QVector<QCPFinancialData>());
-    QVector<QCPFinancialData> data;
-    const qsizetype count = time.size();
-    if (count == 0)
-        return data;
-
-    QCPFinancialData currentBinData { .key = 0, .open = value.first(), .high = value.first(), .low = value.first(), .close = value.first() };
-    int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
-    for (qsizetype i = 0; i < count; ++i)
-    {
-        int index = qFloor((time.at(i) - timeBinOffset) / timeBinSize + 0.5);
-        if (currentBinIndex == index) // data point still in current bin, extend high/low:
-        {
-            if (value.at(i) < currentBinData.low)
-                currentBinData.low = value.at(i);
-            if (value.at(i) > currentBinData.high)
-                currentBinData.high = value.at(i);
-            if (i == count - 1) // last data point is in current bin, finalize bin:
-            {
-                currentBinData.close = value.at(i);
-                currentBinData.key = timeBinOffset + (index)*timeBinSize;
-                data.append(currentBinData);
-            }
-        }
-        else // data point not anymore in current bin, set close of old and open of new bin, and add
-             // old to map:
-        {
-            // finalize current bin:
-            currentBinData.close = value.at(i - 1);
-            currentBinData.key = timeBinOffset + (index - 1) * timeBinSize;
-            data.append(currentBinData);
-            // start next bin:
-            currentBinIndex = index;
-            currentBinData.open = value.at(i);
-            currentBinData.high = value.at(i);
-            currentBinData.low = value.at(i);
-        }
-    }
-
-    return data;
 }
 
 /* inherits documentation from base class */

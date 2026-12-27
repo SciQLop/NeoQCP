@@ -1426,6 +1426,9 @@ Data from worker threads.
 QCustomPlot::saveBmp() is removed. Use saveRastered(fileName, "BMP", options) for a BMP file;
 see "Removed APIs" in docs/migrating.md.
 
+QCPFinancial::timeSeriesToOhlc() is removed. Bin the series into open/high/low/close rows yourself
+and pass them to setData(); see "Removed APIs" in docs/migrating.md.
+
 #### NeoQCP, unreleased ####
 
 Behaviour changes (slots that delete their sender are now safe):

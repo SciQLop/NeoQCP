@@ -95,14 +95,6 @@ void TestMisuse::textTickerRefusesUnequalLengths()
     QCOMPARE(ticker.ticks().value(1), QString("kept"));
 }
 
-void TestMisuse::ohlcBinningRefusesUnequalLengths()
-{
-    const QVector<QCPFinancialData> binned
-        = QCPFinancial::timeSeriesToOhlc(QVector<double> { 0, 1, 2 }, QVector<double> { 5, 6 }, 1);
-    QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QVERIFY(binned.isEmpty());
-}
-
 void TestMisuse::setLayerRefusesAnUnknownName()
 {
     QCustomPlot plot;

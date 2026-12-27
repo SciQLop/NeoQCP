@@ -202,14 +202,15 @@ void MainWindow::snippetQCPStatisticalBox()
 
 void MainWindow::snippetQCPFinancial()
 {
-  QVector<double> time, price;
   //! [qcpfinancial-creation-1]
   auto newFinancial = customPlot->add<QCPFinancial>();
   //! [qcpfinancial-creation-1]
   
   //! [qcpfinancial-creation-2]
   newFinancial->setName("Stock prices");
-  newFinancial->setData(QCPFinancial::timeSeriesToOhlc(time, price, 3600*24));
+  newFinancial->setData(QVector<double> { 0, 1 }, QVector<double> { 60, 61 },
+                        QVector<double> { 62, 63 }, QVector<double> { 59, 60 },
+                        QVector<double> { 61, 62 });   // keys, open, high, low, close
   newFinancial->setChartStyle(QCPFinancial::csCandlestick);
   //! [qcpfinancial-creation-2]
 }

@@ -242,7 +242,7 @@ Try it online
 
 Four months of hourly prices as daily candles, with a 20-day moving average and the traded volume.
 
-- `QCPFinancial::timeSeriesToOhlc()` turns the hourly prices into daily candles ({doc}`plottables`).
+- A short loop in the snippet bins the hourly prices into daily candles, drawn with `QCPFinancial` ({doc}`plottables`).
 - The volume panel is a second axis rect with two `QCPBars`, one per colour, under a shared date axis ({doc}`layout`, {doc}`axes`).
 
 ![Candlesticks, a moving average and volume bars](images/gallery-stock-chart.png)

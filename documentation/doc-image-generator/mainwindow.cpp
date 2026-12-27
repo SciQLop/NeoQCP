@@ -1,5 +1,27 @@
 #include "mainwindow.h"
 
+// Bins a time series into one open/high/low/close row per interval, keyed by the interval centre.
+static QVector<QCPFinancialData> ohlcRows(const QVector<double>& time, const QVector<double>& value,
+                                          double binSize, double offset)
+{
+  QVector<QCPFinancialData> rows;
+  for (qsizetype i = 0; i < time.size(); ++i)
+  {
+    const double key = offset + std::floor((time[i] - offset) / binSize + 0.5) * binSize;
+    if (rows.isEmpty() || rows.last().key != key)
+      rows.append(QCPFinancialData { .key = key, .open = value[i], .high = value[i],
+                                     .low = value[i], .close = value[i] });
+    else
+    {
+      QCPFinancialData& last = rows.last();
+      last.high = std::max(last.high, value[i]);
+      last.low = std::min(last.low, value[i]);
+      last.close = value[i];
+    }
+  }
+  return rows;
+}
+
 MainWindow::MainWindow(const QString &outputDir, QWidget *parent) :
   QMainWindow(parent),
   customPlot(0),
@@ -818,7 +840,7 @@ void MainWindow::genQCPFinancial()
   // create candlestick chart:
   QCPFinancial *candlesticks = customPlot->add<QCPFinancial>().get();
   candlesticks->setChartStyle(QCPFinancial::csCandlestick);
-  candlesticks->setData(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
+  candlesticks->setData(ohlcRows(time, value1, binSize, startTime));
   candlesticks->setWidth(binSize*0.9);
   candlesticks->setTwoColored(true);
   candlesticks->setBrushPositive(QColor(245, 245, 245));
@@ -829,7 +851,7 @@ void MainWindow::genQCPFinancial()
   // create ohlc chart:
   QCPFinancial *ohlc = customPlot->add<QCPFinancial>().get();
   ohlc->setChartStyle(QCPFinancial::csOhlc);
-  ohlc->setData(QCPFinancial::timeSeriesToOhlc(time, value2, binSize, startTime));
+  ohlc->setData(ohlcRows(time, value2, binSize, startTime));
   ohlc->setWidth(binSize*0.75);
   ohlc->setTwoColored(true);
 

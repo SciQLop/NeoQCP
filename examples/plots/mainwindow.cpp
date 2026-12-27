@@ -52,6 +52,28 @@ using namespace QCP::Literals;
 #define NEOQCP_EXAMPLE_SOURCE_DIR "."
 #endif
 
+// Bins a time series into one open/high/low/close row per interval, keyed by the interval centre.
+static QVector<QCPFinancialData> ohlcRows(const QVector<double>& time, const QVector<double>& value,
+                                          double binSize, double offset)
+{
+  QVector<QCPFinancialData> rows;
+  for (qsizetype i = 0; i < time.size(); ++i)
+  {
+    const double key = offset + std::floor((time[i] - offset) / binSize + 0.5) * binSize;
+    if (rows.isEmpty() || rows.last().key != key)
+      rows.append(QCPFinancialData { .key = key, .open = value[i], .high = value[i],
+                                     .low = value[i], .close = value[i] });
+    else
+    {
+      QCPFinancialData& last = rows.last();
+      last.high = std::max(last.high, value[i]);
+      last.low = std::min(last.low, value[i]);
+      last.close = value[i];
+    }
+  }
+  return rows;
+}
+
 // A demo image, found next to the sources: the demos load sun.png and friends by name.
 static QString demoImage(const char *name)
 {
@@ -1190,7 +1212,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   auto candlesticks = ax->add<QCPFinancial>();
   candlesticks->setName("Candlestick");
   candlesticks->setChartStyle(QCPFinancial::csCandlestick);
-  candlesticks->setData(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
+  candlesticks->setData(ohlcRows(time, value1, binSize, startTime));
   candlesticks->setWidth(binSize*0.9);
   candlesticks->setTwoColored(true);
   candlesticks->setBrushPositive(QColor(245, 245, 245));
@@ -1202,7 +1224,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   auto ohlc = ax->add<QCPFinancial>();
   ohlc->setName("OHLC");
   ohlc->setChartStyle(QCPFinancial::csOhlc);
-  ohlc->setData(QCPFinancial::timeSeriesToOhlc(time, value2, binSize/3.0, startTime)); // divide binSize by 3 just to make the ohlc bars a bit denser
+  ohlc->setData(ohlcRows(time, value2, binSize/3.0, startTime)); // divide binSize by 3 just to make the ohlc bars a bit denser
   ohlc->setWidth(binSize*0.2);
   ohlc->setTwoColored(true);
   

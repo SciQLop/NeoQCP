@@ -85,8 +85,8 @@ Reference: <a href="api/classQCPBars.html">QCPBars</a>, <a href="api/classQCPBar
 - `csOhlc`: a vertical line from low to high, with a tick to the left for the open and to the right for the close.
 
 You can give the four values directly, with `setData(keys, open, high, low, close)`.
-Or you can bin a plain time series: `timeSeriesToOhlc(time, value, binSize)` returns the candles, for `setData()`.
-Bins are centred on multiples of `binSize` (shifted by an optional offset). Each bin's key is its centre.
+Or you can bin a plain time series into one row per interval yourself (the snippet below shows a short loop) and pass the rows to `setData()`.
+Each bin's key is its centre.
 
 ```{literalinclude} snippets/plottables.cpp
 :start-after: // [plottables_financial]

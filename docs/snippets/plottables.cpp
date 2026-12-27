@@ -89,8 +89,23 @@ DOC_SNIPPET(plottables_financial, 600, 360)
         p += step(rng);
         price[i] = p;
     }
+    QVector<QCPFinancialData> ohlc;
+    for (qsizetype i = 0; i < time.size(); ++i)
+    {
+        const double key = std::floor(time[i] + 0.5);   // one bin per day
+        if (ohlc.isEmpty() || ohlc.last().key != key)
+            ohlc.append(QCPFinancialData { .key = key, .open = price[i], .high = price[i],
+                                           .low = price[i], .close = price[i] });
+        else
+        {
+            QCPFinancialData& last = ohlc.last();
+            last.high = std::max(last.high, price[i]);
+            last.low = std::min(last.low, price[i]);
+            last.close = price[i];
+        }
+    }
     auto candles = customPlot->add<QCPFinancial>();
-    candles->setData(QCPFinancial::timeSeriesToOhlc(time, price, 1.0));   // one bin per day
+    candles->setData(ohlc);
     candles->setChartStyle(QCPFinancial::csCandlestick);
     candles->setWidth(0.6);
     auto ax = customPlot->axisRect();

@@ -180,11 +180,6 @@ public:
     [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
-    // static methods:
-    [[nodiscard]] static QVector<QCPFinancialData> timeSeriesToOhlc(const QVector<double>& time,
-                                                      const QVector<double>& value,
-                                                      double timeBinSize, double timeBinOffset = 0);
-
 signals:
     void chartStyleChanged(QCPFinancial::ChartStyle chartStyle);
     void widthChanged(QCP::Length width);

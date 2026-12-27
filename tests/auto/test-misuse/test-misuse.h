@@ -14,7 +14,6 @@ private slots:
     void checkedIntRefusesTooLarge();
     void setMisuseHandlerReturnsPrevious();
     void textTickerRefusesUnequalLengths();
-    void ohlcBinningRefusesUnequalLengths();
 
     void setLayerRefusesAnUnknownName();
     void setLayerRefusesALayerOfAnotherPlot();
