@@ -40,16 +40,16 @@ void QCPEvents::setLength(double length)
     qcpEmit(this, mParentPlot, &QCPEvents::lengthChanged, mLength);
 }
 
-void QCPEvents::setData(const QVector<double>& keys, const QVector<double>& lines, bool alreadySorted)
+void QCPEvents::setData(std::vector<double> keys, std::vector<double> lines, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, lines), "keys and lines have different sizes");
-    setColumns(keys, { lines }, alreadySorted);
+    setColumns(std::move(keys), qcp::detail::listOf(std::move(lines)), alreadySorted);
 }
 
-void QCPEvents::addData(const QVector<double>& keys, const QVector<double>& lines, bool alreadySorted)
+void QCPEvents::addData(std::vector<double> keys, std::vector<double> lines, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, lines), "keys and lines have different sizes");
-    addColumns(keys, { lines }, alreadySorted);
+    addColumns(keys, qcp::detail::listOf(std::move(lines)), alreadySorted);
 }
 
 void QCPEvents::addData(double key, double line)

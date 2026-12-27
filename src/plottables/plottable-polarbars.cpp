@@ -118,22 +118,26 @@ QCPHandle<QCPPolarAxisRadial> QCPPolarBars::radialAxis() const
         qobject_cast<QCPPolarAxisRadial*>(system() ? system()->valueAxis() : nullptr));
 }
 
-void QCPPolarBars::setData(const QVector<double>& angles, const QVector<double>& radii,
-                           const QVector<double>& widths, const QVector<double>& bases,
+void QCPPolarBars::setData(std::vector<double> angles, std::vector<double> radii,
+                           std::vector<double> widths, std::vector<double> bases,
                            bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(angles, radii, widths, bases),
                         "angles, radii, widths and bases have different sizes");
-    setColumns(angles, { radii, widths, bases }, alreadySorted);
+    setColumns(std::move(angles),
+               qcp::detail::listOf(std::move(radii), std::move(widths), std::move(bases)),
+               alreadySorted);
 }
 
-void QCPPolarBars::addData(const QVector<double>& angles, const QVector<double>& radii,
-                           const QVector<double>& widths, const QVector<double>& bases,
+void QCPPolarBars::addData(std::vector<double> angles, std::vector<double> radii,
+                           std::vector<double> widths, std::vector<double> bases,
                            bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(angles, radii, widths, bases),
                         "angles, radii, widths and bases have different sizes");
-    addColumns(angles, { radii, widths, bases }, alreadySorted);
+    addColumns(angles,
+               qcp::detail::listOf(std::move(radii), std::move(widths), std::move(bases)),
+               alreadySorted);
 }
 
 void QCPPolarBars::addData(double angle, double radius, double width, double base)

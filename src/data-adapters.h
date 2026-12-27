@@ -131,10 +131,11 @@ inline constexpr detail::Numbers numbers;
   double (QStringList, say) does not. A user type passes through its \ref qcp::numbers hook.
 
   The data-taking calls read a const range once, from begin to end: no random access, no second
-  pass, so a non-common view passes and a range with only non-const iteration does not.
+  pass, so a non-common view passes and a range with only non-const iteration does not. A
+  std::vector<double> that is moved into a call is taken as it is, not copied.
 */
 template <typename R>
-concept QCPNumberRange = requires(const R& r) { qcp::numbers(r); };
+concept QCPNumberRange = requires(const std::remove_reference_t<R>& r) { qcp::numbers(r); };
 
 namespace qcp::detail
 {
@@ -228,7 +229,7 @@ inline constexpr detail::Columns columns;
   call's constraint rather than a message.
 */
 template <typename M>
-concept QCPColumns = requires(const M& m) { qcp::columns(m); };
+concept QCPColumns = requires(const std::remove_reference_t<M>& m) { qcp::columns(m); };
 
 /*!
   The one-column value argument of a data form: a \ref QCPNumberRange that is not \ref QCPColumns.
@@ -260,29 +261,61 @@ template <typename Container, QCPNumberRange R>
 }
 } // namespace detail
 
+//! What a braced list is in a data call that takes any range: \c setData({ 1, 2 }, values).
+using Doubles = std::vector<double>;
+
 /*!
   The numbers of a QCPNumberRange as a std::vector<double>, read once: the output reserves its whole
-  size up front when the range is sized.
+  size up front when the range is sized. A std::vector<double> handed over as an rvalue is moved.
 */
 template <QCPNumberRange R>
-[[nodiscard]] auto toDoubles(const R& r) -> std::vector<double>
+[[nodiscard]] auto toDoubles(R&& r) -> std::vector<double>
 {
-    return detail::toContainer<std::vector<double>>(r);
+    if constexpr (std::same_as<R, std::vector<double>>)
+        return std::move(r);
+    else
+        return detail::toContainer<std::vector<double>>(std::as_const(r));
 }
 
 namespace detail
 {
-//! One std::vector<double> per value column, each column read once.
+//! One std::vector<double> per value column, each column read once. Those of an rvalue are moved.
 template <QCPColumns C>
-[[nodiscard]] auto toColumnsOfDoubles(const C& columns) -> std::vector<std::vector<double>>
+[[nodiscard]] auto toColumnsOfDoubles(C&& columns) -> std::vector<std::vector<double>>
 {
-    auto adapted = qcp::columns(columns);
-    std::vector<std::vector<double>> copied;
-    if constexpr (std::ranges::sized_range<decltype(adapted)>)
-        copied.reserve(static_cast<std::size_t>(std::ranges::size(adapted)));
-    for (auto&& column : adapted)
-        copied.push_back(toDoubles(column));
-    return copied;
+    if constexpr (std::same_as<C, std::vector<std::vector<double>>>)
+        return std::move(columns);
+    else
+    {
+        auto adapted = qcp::columns(std::as_const(columns));
+        std::vector<std::vector<double>> copied;
+        if constexpr (std::ranges::sized_range<decltype(adapted)>)
+            copied.reserve(static_cast<std::size_t>(std::ranges::size(adapted)));
+        for (auto&& column : adapted)
+            copied.push_back(toDoubles(std::as_const(column)));
+        return copied;
+    }
+}
+
+//! \a columns in one list. A braced list would copy each.
+template <std::same_as<std::vector<double>>... Column>
+[[nodiscard]] auto listOf(Column... columns) -> std::vector<std::vector<double>>
+{
+    std::vector<std::vector<double>> list;
+    list.reserve(sizeof...(columns));
+    (list.push_back(std::move(columns)), ...);
+    return list;
+}
+
+//! The numbers of a range as doubles in one block: a span of them where they lie when they are,
+//! else a copy.
+template <QCPNumberRange R>
+[[nodiscard]] auto doublesOf(const R& numbers)
+{
+    if constexpr (std::same_as<decltype(qcp::numbers(numbers)), std::span<const double>>)
+        return qcp::numbers(numbers);
+    else
+        return toDoubles(numbers);
 }
 } // namespace detail
 } // namespace qcp

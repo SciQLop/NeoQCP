@@ -199,16 +199,6 @@ void QCPViolin::setData(std::vector<double> keys, std::vector<std::vector<double
     mAdded.clear();
 }
 
-void QCPViolin::setData(const QVector<double>& keys,
-                        const std::vector<QVector<double>>& samplesPerKey)
-{
-    std::vector<std::vector<double>> samples;
-    samples.reserve(samplesPerKey.size());
-    for (const QVector<double>& row : samplesPerKey)
-        samples.emplace_back(row.begin(), row.end());
-    setData(std::vector<double>(keys.begin(), keys.end()), std::move(samples));
-}
-
 void QCPViolin::addData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey)
 {
     const QCPEmissionScope scope; // a slot may delete the violin
@@ -218,16 +208,6 @@ void QCPViolin::addData(std::vector<double> keys, std::vector<std::vector<double
     mAdded = std::move(*bodies);
     QCPPlottable1D<QCPViolinData>::addData(mAdded | std::views::transform(&Body::row));
     mAdded.clear(); // refused rows, of a source that is not owned, leave them here
-}
-
-void QCPViolin::addData(const QVector<double>& keys,
-                        const std::vector<QVector<double>>& samplesPerKey)
-{
-    std::vector<std::vector<double>> samples;
-    samples.reserve(samplesPerKey.size());
-    for (const QVector<double>& row : samplesPerKey)
-        samples.emplace_back(row.begin(), row.end());
-    addData(std::vector<double>(keys.begin(), keys.end()), std::move(samples));
 }
 
 std::vector<double> QCPViolin::densityAt(qsizetype index) const

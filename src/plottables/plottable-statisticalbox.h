@@ -87,12 +87,14 @@ public:
     //! Keys and the five statistics, as setData() takes them: one box per key.
     template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
               QCPNumbersOnly UQ, QCPNumbersOnly MX>
-    QCPStatisticalBox(const K& keys, const MN& minimum, const LQ& lowerQuartile,
-                      const MD& median, const UQ& upperQuartile, const MX& maximum,
+    QCPStatisticalBox(K&& keys, MN&& minimum, LQ&& lowerQuartile,
+                      MD&& median, UQ&& upperQuartile, MX&& maximum,
                       bool alreadySorted = false)
         : QCPStatisticalBox()
     {
-        setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<MN>(minimum), std::forward<LQ>(lowerQuartile),
+                std::forward<MD>(median), std::forward<UQ>(upperQuartile),
+                std::forward<MX>(maximum), alreadySorted);
     }
 
     virtual ~QCPStatisticalBox() override;
@@ -123,32 +125,33 @@ public:
 
     // setters:
     using QCPPlottable1D<QCPStatisticalBoxData>::setData;
-    void setData(const QVector<double>& keys, const QVector<double>& minimum,
-                 const QVector<double>& lowerQuartile, const QVector<double>& median,
-                 const QVector<double>& upperQuartile, const QVector<double>& maximum,
+    void setData(std::vector<double> keys, std::vector<double> minimum,
+                 std::vector<double> lowerQuartile, std::vector<double> median,
+                 std::vector<double> upperQuartile, std::vector<double> maximum,
                  bool alreadySorted = false);
     //! The range form of setData(): std::vectors, spans or views, read once.
-    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
-              QCPNumbersOnly UQ, QCPNumbersOnly MX>
-    void setData(const K& keys, const MN& minimum, const LQ& lowerQuartile, const MD& median,
-                 const UQ& upperQuartile, const MX& maximum, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly MN = qcp::Doubles,
+              QCPNumbersOnly LQ = qcp::Doubles, QCPNumbersOnly MD = qcp::Doubles,
+              QCPNumbersOnly UQ = qcp::Doubles, QCPNumbersOnly MX = qcp::Doubles>
+    void setData(K&& keys, MN&& minimum, LQ&& lowerQuartile, MD&& median, UQ&& upperQuartile,
+                 MX&& maximum, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(minimum),
-                qcp::detail::toContainer<QVector<double>>(lowerQuartile),
-                qcp::detail::toContainer<QVector<double>>(median),
-                qcp::detail::toContainer<QVector<double>>(upperQuartile),
-                qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<MN>(minimum)),
+                qcp::toDoubles(std::forward<LQ>(lowerQuartile)),
+                qcp::toDoubles(std::forward<MD>(median)),
+                qcp::toDoubles(std::forward<UQ>(upperQuartile)),
+                qcp::toDoubles(std::forward<MX>(maximum)), alreadySorted);
     }
     //! Replaces the outliers of all boxes: points drawn with \ref outlierStyle. Each belongs to the box
     //! at its key; without that box it is not drawn. Replacing the boxes removes them, and so does
     //! removing their box.
-    void setOutliers(const QVector<double>& keys, const QVector<double>& values);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setOutliers(const K& keys, const V& values)
+    void setOutliers(std::vector<double> keys, std::vector<double> values);
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setOutliers(K&& keys, V&& values)
     {
-        setOutliers(qcp::detail::toContainer<QVector<double>>(keys),
-                    qcp::detail::toContainer<QVector<double>>(values));
+        setOutliers(qcp::toDoubles(std::forward<K>(keys)),
+                    qcp::toDoubles(std::forward<V>(values)));
     }
     void setWidth(double width);
     void setWhiskerWidth(double width);
@@ -160,23 +163,30 @@ public:
 
     // non-property methods:
     using QCPPlottable1D<QCPStatisticalBoxData>::addData;
-    void addData(const QVector<double>& keys, const QVector<double>& minimum,
-                 const QVector<double>& lowerQuartile, const QVector<double>& median,
-                 const QVector<double>& upperQuartile, const QVector<double>& maximum,
+    void addData(std::vector<double> keys, std::vector<double> minimum,
+                 std::vector<double> lowerQuartile, std::vector<double> median,
+                 std::vector<double> upperQuartile, std::vector<double> maximum,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
-              QCPNumbersOnly UQ, QCPNumbersOnly MX>
-    void addData(const K& keys, const MN& minimum, const LQ& lowerQuartile, const MD& median,
-                 const UQ& upperQuartile, const MX& maximum, bool alreadySorted = false)
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly MN = qcp::Doubles,
+              QCPNumbersOnly LQ = qcp::Doubles, QCPNumbersOnly MD = qcp::Doubles,
+              QCPNumbersOnly UQ = qcp::Doubles, QCPNumbersOnly MX = qcp::Doubles>
+    void addData(K&& keys, MN&& minimum, LQ&& lowerQuartile, MD&& median, UQ&& upperQuartile,
+                 MX&& maximum, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(minimum),
-                qcp::detail::toContainer<QVector<double>>(lowerQuartile),
-                qcp::detail::toContainer<QVector<double>>(median),
-                qcp::detail::toContainer<QVector<double>>(upperQuartile),
-                qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<MN>(minimum)),
+                qcp::toDoubles(std::forward<LQ>(lowerQuartile)),
+                qcp::toDoubles(std::forward<MD>(median)),
+                qcp::toDoubles(std::forward<UQ>(upperQuartile)),
+                qcp::toDoubles(std::forward<MX>(maximum)), alreadySorted);
     }
-    void addData(const QCPStatisticalBoxData& data, const QVector<double>& outliers);
+    void addData(const QCPStatisticalBoxData& data, std::vector<double> outliers);
+    template <QCPNumbersOnly O>
+    void addData(const QCPStatisticalBoxData& data, O&& outliers)
+    {
+        addData(data, qcp::toDoubles(std::forward<O>(outliers)));
+    }
 
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
@@ -247,34 +257,28 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(const QVector<double>& keys, const QVector<double>& minimum,
-                const QVector<double>& lowerQuartile, const QVector<double>& median,
-                const QVector<double>& upperQuartile, const QVector<double>& maximum,
-                bool alreadySorted = false)
-    {
-        return this->apply(
-            [&](T& o)
-            { o.setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted); });
-    }
     //! The range form of setData(): std::vectors, spans or views, read once.
-    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
-              QCPNumbersOnly UQ, QCPNumbersOnly MX>
-    Ret setData(const K& keys, const MN& minimum, const LQ& lowerQuartile, const MD& median,
-                const UQ& upperQuartile, const MX& maximum, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly MN = qcp::Doubles,
+              QCPNumbersOnly LQ = qcp::Doubles, QCPNumbersOnly MD = qcp::Doubles,
+              QCPNumbersOnly UQ = qcp::Doubles, QCPNumbersOnly MX = qcp::Doubles>
+    Ret setData(K&& keys, MN&& minimum, LQ&& lowerQuartile, MD&& median, UQ&& upperQuartile,
+                MX&& maximum, bool alreadySorted = false)
     {
         return this->apply(
             [&](T& o)
-            { o.setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted); });
+            {
+                o.setData(std::forward<K>(keys), std::forward<MN>(minimum),
+                          std::forward<LQ>(lowerQuartile), std::forward<MD>(median),
+                          std::forward<UQ>(upperQuartile), std::forward<MX>(maximum),
+                          alreadySorted);
+            });
     }
 
-    Ret setOutliers(const QVector<double>& keys, const QVector<double>& values)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setOutliers(K&& keys, V&& values)
     {
-        return this->apply([&](T& o) { o.setOutliers(keys, values); });
-    }
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setOutliers(const K& keys, const V& values)
-    {
-        return this->apply([&](T& o) { o.setOutliers(keys, values); });
+        return this->apply([&](T& o)
+                           { o.setOutliers(std::forward<K>(keys), std::forward<V>(values)); });
     }
 
     Ret setWidth(double width)

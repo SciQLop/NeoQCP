@@ -3,8 +3,9 @@
 #include "algorithms.h"
 #include "inner-pool.h"
 #include "row-buffer.h"
+#include "row-order.h"
+#include "../data-adapters.h"
 #include "../misuse.h"
-#include <QVector>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -70,6 +71,10 @@ public:
         std::shared_ptr<qcp::RowBuffer> mBuffer;
     };
 
+    //! The misuse of rows that setData() refuses.
+    static constexpr const char* badRows
+        = "keys and value columns must have one value per key, and keys must be finite";
+
     QCPGrowableDataSource() = default;
 
     //! Takes any numeric ranges; the ones that are std::vector<double> are moved, others copied.
@@ -78,20 +83,19 @@ public:
     explicit QCPGrowableDataSource(KC&& keys, std::vector<VC>&& valueColumns,
                                        bool alreadySorted = false)
     {
-        std::vector<double> newKeys = toDoubles(std::forward<KC>(keys));
+        std::vector<double> newKeys = qcp::toDoubles(std::forward<KC>(keys));
         std::vector<std::vector<double>> newColumns;
         newColumns.reserve(valueColumns.size() + 1); // the keys join them below
         for (auto& column : valueColumns)
-            newColumns.push_back(toDoubles(std::move(column)));
-        if (!validShape(newKeys, newColumns))
+            newColumns.push_back(qcp::toDoubles(std::move(column)));
+        if (!qcp::detail::areRows(newKeys, newColumns))
         {
             // A constructor has nothing to keep: the refused data is dropped.
-            rejectShape(
-                "keys and value columns must have one value per key, and keys must be finite");
+            rejectShape(badRows);
             return;
         }
         if (!alreadySorted)
-            sortBlocks(newKeys, newColumns);
+            qcp::detail::sortRows(newKeys, newColumns);
         mCount = static_cast<qsizetype>(newKeys.size());
         newColumns.insert(newColumns.begin(), std::move(newKeys));
         mBuffer = std::make_shared<qcp::RowBuffer>(std::move(newColumns));
@@ -177,11 +181,13 @@ public:
 
     //! Appends rows. The column count must match an existing source (an empty one takes any).
     //! A block appended with alreadySorted = false is sorted first; keys below the last one merge
-    //! in order. Rows of one key stay in the order they came. False and no change when the shape does not match or a key is not finite.
-    [[nodiscard]] bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                bool alreadySorted = false)
+    //! in order. Rows of one key stay in the order they came. False and no change when the shape
+    //! does not match or a key is not finite.
+    [[nodiscard]] bool append(std::span<const double> keys,
+                              const std::vector<std::span<const double>>& columns,
+                              bool alreadySorted = false)
     {
-        if (keys.isEmpty())
+        if (keys.empty())
         {
             mLastEdit = {};
             return true;
@@ -198,27 +204,36 @@ public:
                 rejectShape("keys and a value column have different sizes");
                 return false;
             }
-        if (!std::all_of(keys.begin(), keys.end(), [](double key) { return std::isfinite(key); }))
+        if (!std::ranges::all_of(keys, [](double key) { return std::isfinite(key); }))
         {
             rejectShape("keys must be finite");
             return false;
         }
 
-        if (alreadySorted || std::is_sorted(keys.begin(), keys.end()))
+        if (alreadySorted || std::ranges::is_sorted(keys))
         {
-            addRows(keys, [&](int c) { return columns[static_cast<std::size_t>(c)].constData(); },
+            addRows(keys, [&](int c) { return columns[static_cast<std::size_t>(c)].data(); },
                     static_cast<int>(columns.size()));
             return true;
         }
         std::vector<double> sortedKeys(keys.begin(), keys.end());
-        std::vector<std::vector<double>> sortedColumns;
-        sortedColumns.reserve(columns.size());
-        for (const auto& column : columns)
-            sortedColumns.emplace_back(column.begin(), column.end());
-        sortBlocks(sortedKeys, sortedColumns);
+        std::vector<std::vector<double>> sortedColumns = qcp::detail::toColumnsOfDoubles(columns);
+        qcp::detail::sortRows(sortedKeys, sortedColumns);
         addRows(sortedKeys, [&](int c) { return sortedColumns[static_cast<std::size_t>(c)].data(); },
                 static_cast<int>(sortedColumns.size()));
         return true;
+    }
+
+    //! The same with any ranges of numbers.
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C = std::vector<qcp::Doubles>>
+    [[nodiscard]] bool append(const K& keys, const C& columns, bool alreadySorted = false)
+    {
+        const std::vector<double> newKeys = qcp::toDoubles(keys);
+        const std::vector<std::vector<double>> newColumns
+            = qcp::detail::toColumnsOfDoubles(columns);
+        return append(std::span<const double>(newKeys),
+                      std::vector<std::span<const double>>(newColumns.begin(), newColumns.end()),
+                      alreadySorted);
     }
 
     //! Appends one row of \a values (one per column).
@@ -311,13 +326,15 @@ public:
         return RoomCopy(snapshot(), rows + rows / 4 + room(), false);
     }
 
-    //! The copy that makes a source of its own of \a rows, which no edit may change meanwhile, with room for
-    //! \a waiting rows and more.
+    //! The copy that makes a source of its own of \a rows, which no edit may change meanwhile, with
+    //! room for
+    //! \a waiting rows and more. The keys of \a areViewed rows are checked: their owner may have
+    //! changed them.
     [[nodiscard]] static RoomCopy roomCopyOf(std::shared_ptr<const QCPDataSource> rows,
-                                             qsizetype waiting)
+                                             qsizetype waiting, bool areViewed = true)
     {
         const qsizetype capacity = capacityFor(rows->size() + waiting, rows->columnCount());
-        return RoomCopy(std::move(rows), capacity, true);
+        return RoomCopy(std::move(rows), capacity, areViewed);
     }
 
     //! Whether \a copy is of the buffer the rows are in now.
@@ -550,52 +567,6 @@ private:
             oldBegin = before;
         }
         append(oldRows, oldBegin, oldCount);
-    }
-
-    template <typename Range>
-    static std::vector<double> toDoubles(Range&& range)
-    {
-        if constexpr (std::is_same_v<std::remove_cvref_t<Range>, std::vector<double>>)
-            return std::forward<Range>(range);
-        else
-            return std::vector<double>(std::ranges::begin(range), std::ranges::end(range));
-    }
-
-    static void sortBlocks(std::vector<double>& keys, std::vector<std::vector<double>>& columns)
-    {
-        if (keys.size() < 2 || std::is_sorted(keys.begin(), keys.end()))
-            return;
-        // The keys lie beside their row numbers: looked up through the numbers, they sort slower.
-        struct KeyedRow
-        {
-            double key;
-            std::size_t row;
-        };
-        std::vector<KeyedRow> order;
-        order.reserve(keys.size());
-        for (const double key : keys)
-            order.push_back({ key, order.size() });
-        std::sort(order.begin(), order.end(),
-                  [](const KeyedRow& a, const KeyedRow& b)
-                  { return a.key < b.key || (a.key == b.key && a.row < b.row); });
-        std::ranges::transform(order, keys.begin(), &KeyedRow::key);
-        for (auto& column : columns)
-        {
-            std::vector<double> sorted;
-            sorted.reserve(column.size());
-            for (const KeyedRow& from : order)
-                sorted.push_back(column[from.row]);
-            column = std::move(sorted);
-        }
-    }
-
-    //! Whether the keys and columns form one row per key, with keys a sort can order.
-    [[nodiscard]] static bool validShape(const std::vector<double>& keys,
-                                         const std::vector<std::vector<double>>& columns)
-    {
-        return std::ranges::all_of(keys, [](double key) { return std::isfinite(key); })
-            && std::ranges::all_of(columns, [&](const auto& column)
-                                   { return column.size() == keys.size(); });
     }
 
     //! A NaN is on no side of another key: it is found wherever it is.

@@ -34,61 +34,16 @@ QCPGraphFeed::QCPGraphFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QC
 {
 }
 
-void QCPGraphFeed::setData(const QVector<double>& keys, const QVector<double>& values,
-                           bool alreadySorted) const
-{
-    setData(std::vector<double>(keys.begin(), keys.end()),
-            std::vector<double>(values.begin(), values.end()), alreadySorted);
-}
-
-void QCPGraphFeed::setData(std::vector<double> keys, std::vector<double> values,
-                           bool alreadySorted) const
-{
-    qcp::detail::post<QCPGraph>(
-        *this,
-        [keys = std::move(keys), values = std::move(values), alreadySorted](QCPGraph& graph) mutable
-        { graph.setData(std::move(keys), std::move(values), alreadySorted); },
-        std::source_location::current());
-}
-
-void QCPGraphFeed::setData(std::initializer_list<double> keys, std::initializer_list<double> values,
-                           bool alreadySorted) const
-{
-    setData(std::vector<double>(keys), std::vector<double>(values), alreadySorted);
-}
-
-void QCPGraphFeed::addData(const QVector<double>& keys, const QVector<double>& values,
-                           bool alreadySorted) const
-{
-    qcp::detail::postAppend(
-        *this, keys.size(),
-        [keys = qcp::detail::owned(keys), values = qcp::detail::owned(values),
-         alreadySorted](QCPGraph& graph) { graph.addData(keys, values, alreadySorted); },
-        std::source_location::current());
-}
-
 void QCPGraphFeed::addData(double key, double value) const
 {
-    qcp::detail::postAppend(
+    qcp::detail::postEdit(
         *this, 1, [key, value](QCPGraph& graph) { graph.addData(key, value); },
-        std::source_location::current());
-}
-
-void QCPGraphFeed::addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                           bool alreadySorted) const
-{
-    qcp::detail::postAppend(
-        *this, keys.size(),
-        [keys = qcp::detail::owned(keys),
-         columns = qcp::detail::ownedColumns(std::move(columns)),
-         alreadySorted](QCPGraph& graph) mutable
-        { graph.addData(keys, std::move(columns), alreadySorted); },
         std::source_location::current());
 }
 
 void QCPGraphFeed::addData(double key, std::span<const double> values) const
 {
-    qcp::detail::postAppend(
+    qcp::detail::postEdit(
         *this, 1,
         [key, row = std::vector<double>(values.begin(), values.end())](QCPGraph& graph)
         { graph.addData(key, std::span<const double>(row)); },
@@ -97,22 +52,22 @@ void QCPGraphFeed::addData(double key, std::span<const double> values) const
 
 void QCPGraphFeed::removeDataBefore(double key) const
 {
-    qcp::detail::post<QCPGraph>(
-        *this, [key](QCPGraph& graph) { graph.removeDataBefore(key); },
+    qcp::detail::postEdit(
+        *this, 0, [key](QCPGraph& graph) { graph.removeDataBefore(key); },
         std::source_location::current());
 }
 
 void QCPGraphFeed::removeDataAfter(double key) const
 {
-    qcp::detail::post<QCPGraph>(
-        *this, [key](QCPGraph& graph) { graph.removeDataAfter(key); },
+    qcp::detail::postEdit(
+        *this, 0, [key](QCPGraph& graph) { graph.removeDataAfter(key); },
         std::source_location::current());
 }
 
 void QCPGraphFeed::removeData(double fromKey, double toKey) const
 {
-    qcp::detail::post<QCPGraph>(
-        *this, [fromKey, toKey](QCPGraph& graph) { graph.removeData(fromKey, toKey); },
+    qcp::detail::postEdit(
+        *this, 0, [fromKey, toKey](QCPGraph& graph) { graph.removeData(fromKey, toKey); },
         std::source_location::current());
 }
 

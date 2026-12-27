@@ -238,6 +238,7 @@ set(NEOQCP_MOC_HEADERS
     src/datasource/growable-datasource.h
     src/datasource/inner-pool.h
     src/datasource/row-buffer.h
+    src/datasource/row-order.h
     src/datasource/row-summary.h
     src/datasource/slot-array.h
     src/plottables/plottable-colormapped.h

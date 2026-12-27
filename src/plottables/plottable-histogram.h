@@ -53,38 +53,33 @@ public:
     // dataCommitted(): it says that the bars show all the values given so far.
     //! One histogram per column; the columns have the same size.
     void setData(std::vector<std::vector<double>> columns);
-    void setData(const QVector<double>& values);
+    void setData(std::vector<double> values);
     template <QCPNumbersOnly V>
-    void setData(const V& values)
+    void setData(V&& values)
     {
-        std::vector<std::vector<double>> column;
-        column.push_back(qcp::toDoubles(values));
-        setData(std::move(column));
+        setData(qcp::toDoubles(std::forward<V>(values)));
     }
     template <QCPColumns C>
-    void setData(const C& columns)
+    void setData(C&& columns)
     {
-        setData(qcp::detail::toColumnsOfDoubles(columns));
+        setData(qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)));
     }
 
     //! More values, of a histogram that has its own: values given by setDataSource() or viewData() can be
     //! replaced, not edited.
     void addData(double value);
-    void addData(const QVector<double>& values);
-    //! More values for each column.
-    void addData(std::vector<QVector<double>> columns);
+    void addData(std::vector<double> values);
     template <QCPNumbersOnly V>
-    void addData(const V& values)
+    void addData(V&& values)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(values));
+        addData(qcp::toDoubles(std::forward<V>(values)));
     }
+    //! More values for each column.
+    void addData(std::vector<std::vector<double>> columns);
     template <QCPColumns C>
-    void addData(const C& columns)
+    void addData(C&& columns)
     {
-        std::vector<QVector<double>> copies;
-        for (const std::vector<double>& column : qcp::detail::toColumnsOfDoubles(columns))
-            copies.emplace_back(column.begin(), column.end());
-        addData(std::move(copies));
+        addData(qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)));
     }
     //! Forgets the oldest \a count values of each column.
     void removeFirst(qsizetype count);
@@ -240,9 +235,9 @@ public:
     //! The values, or columns of values, as QCPHistogram::setData() takes them.
     template <typename D>
         requires QCPNumberRange<D> || QCPColumns<D>
-    Ret setData(const D& data)
+    Ret setData(D&& data)
     {
-        return this->apply([&](T& o) { o.setData(data); });
+        return this->apply([&](T& o) { o.setData(std::forward<D>(data)); });
     }
     Ret setDataSource(std::shared_ptr<QCPDataSource> source)
     {

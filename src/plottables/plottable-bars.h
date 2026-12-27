@@ -171,9 +171,9 @@ public:
     QCPBars();
     //! Keys and values, as setData() takes them: one bar per pair.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPBars(const K& keys, const V& values, bool alreadySorted = false) : QCPBars()
+    QCPBars(K&& keys, V&& values, bool alreadySorted = false) : QCPBars()
     {
-        setData(keys, values, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted);
     }
     virtual ~QCPBars() override;
 
@@ -196,14 +196,14 @@ public:
 
     // setters:
     using QCPPlottable1D<QCPBarsData>::setData;
-    void setData(const QVector<double>& keys, const QVector<double>& values,
+    void setData(std::vector<double> keys, std::vector<double> values,
                  bool alreadySorted = false);
     //! The range form of setData(): a std::vector, a span or a view, read once.
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
     void setWidth(const QCP::Length& width);
     //! A dead group handle is one misuse report and no change; a null one leaves the group.
@@ -213,13 +213,13 @@ public:
 
     // non-property methods:
     using QCPPlottable1D<QCPBarsData>::addData;
-    void addData(const QVector<double>& keys, const QVector<double>& values,
+    void addData(std::vector<double> keys, std::vector<double> values,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void addData(const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
     void addData(double key, double value);
     void moveBelow(const QCPHandle<QCPBars>& bars);
@@ -319,15 +319,13 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(const QVector<double>& keys, const QVector<double>& values, bool alreadySorted = false)
-    {
-        return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });
-    }
     //! The range form of setData(): a std::vector, a span or a view, read once.
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });
+        return this->apply(
+            [&](T& p)
+            { p.setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted); });
     }
     Ret setWidth(const QCP::Length& width)
     {

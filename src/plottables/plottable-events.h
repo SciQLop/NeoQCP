@@ -51,9 +51,9 @@ public:
 
     QCPEvents();
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPEvents(const K& keys, const V& lines, bool alreadySorted = false) : QCPEvents()
+    QCPEvents(K&& keys, V&& lines, bool alreadySorted = false) : QCPEvents()
     {
-        setData(keys, lines, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<V>(lines), alreadySorted);
     }
     ~QCPEvents() override;
 
@@ -64,21 +64,21 @@ public:
 
     using QCPPlottable1D<QCPEventsData>::setData;
     using QCPPlottable1D<QCPEventsData>::addData;
-    void setData(const QVector<double>& keys, const QVector<double>& lines,
+    void setData(std::vector<double> keys, std::vector<double> lines,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& lines, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& lines, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(lines), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(lines)), alreadySorted);
     }
-    void addData(const QVector<double>& keys, const QVector<double>& lines,
+    void addData(std::vector<double> keys, std::vector<double> lines,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void addData(const K& keys, const V& lines, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(K&& keys, V&& lines, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(lines), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(lines)), alreadySorted);
     }
     void addData(double key, double line);
 
@@ -117,9 +117,10 @@ public:
     {
         return this->apply([&](T& e) { e.setLength(length); });
     }
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const K& keys, const V& lines, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& lines, bool alreadySorted = false)
     {
-        return this->apply([&](T& e) { e.setData(keys, lines, alreadySorted); });
+        return this->apply(
+            [&](T& e) { e.setData(std::forward<K>(keys), std::forward<V>(lines), alreadySorted); });
     }
 };

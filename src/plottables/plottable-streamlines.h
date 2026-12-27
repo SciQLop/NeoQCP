@@ -38,11 +38,11 @@ public:
     //! The field of \a x and \a y coordinates with \a u and \a v flat x-major over the grid,
     //! u[i * y.size() + j] at x[i], y[j].
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
-    void setData(const X& x, const Y& y, const U& u, const V& v);
+    void setData(X&& x, Y&& y, U&& u, V&& v);
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
-    QCPStreamlines(const X& x, const Y& y, const U& u, const V& v) : QCPStreamlines()
+    QCPStreamlines(X&& x, Y&& y, U&& u, V&& v) : QCPStreamlines()
     {
-        setData(x, y, u, v);
+        setData(std::forward<X>(x), std::forward<Y>(y), std::forward<U>(u), std::forward<V>(v));
     }
 
     [[nodiscard]] double density() const { return mDensity; }
@@ -122,12 +122,12 @@ public:
 #include "../datasource/soa-datasource-2d.h"
 
 template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
-void QCPStreamlines::setData(const X& x, const Y& y, const U& u, const V& v)
+void QCPStreamlines::setData(X&& x, Y&& y, U&& u, V&& v)
 {
-    std::vector<double> xs = qcp::toDoubles(x);
-    std::vector<double> ys = qcp::toDoubles(y);
-    std::vector<double> us = qcp::toDoubles(u);
-    std::vector<double> vs = qcp::toDoubles(v);
+    std::vector<double> xs = qcp::toDoubles(std::forward<X>(x));
+    std::vector<double> ys = qcp::toDoubles(std::forward<Y>(y));
+    std::vector<double> us = qcp::toDoubles(std::forward<U>(u));
+    std::vector<double> vs = qcp::toDoubles(std::forward<V>(v));
     if (xs.empty() && ys.empty() && us.empty() && vs.empty())
     {
         setDataSource(nullptr, nullptr);
@@ -141,9 +141,9 @@ void QCPStreamlines::setData(const X& x, const Y& y, const U& u, const V& v)
     }
     auto uSource = std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
                                                        std::vector<double>>>(
-        xs, ys, us);
+        xs, ys, std::move(us));
     auto vSource = std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>,
                                                        std::vector<double>>>(
-        xs, ys, vs);
+        std::move(xs), std::move(ys), std::move(vs));
     setDataSource(std::move(uSource), std::move(vSource));
 }

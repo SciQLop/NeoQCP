@@ -93,28 +93,30 @@ public:
 
     QCPHexbin();
     ~QCPHexbin() override;
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    QCPHexbin(KC&& keys, VC&& values) : QCPHexbin()
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    QCPHexbin(K&& keys, V&& values) : QCPHexbin()
     {
-        setData(std::forward<KC>(keys), std::forward<VC>(values));
+        setData(std::forward<K>(keys), std::forward<V>(values));
     }
 
     [[nodiscard]] QCPHexbinFeed feed();
-    void setData(const QVector<double>& keys, const QVector<double>& values);
-    void setData(const QVector<double>& keys, const QVector<double>& values,
-                 const QVector<double>& third);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values)
+    void setData(std::vector<double> keys, std::vector<double> values);
+    void setData(std::vector<double> keys, std::vector<double> values,
+                 std::vector<double> third);
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values));
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)));
     }
-    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly T>
-    void setData(const K& keys, const V& values, const T& third)
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles,
+              QCPNumbersOnly T = qcp::Doubles>
+    void setData(K&& keys, V&& values, T&& third)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values),
-                qcp::detail::toContainer<QVector<double>>(third));
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)),
+                qcp::toDoubles(std::forward<T>(third)));
     }
 
     void setDataSource(std::unique_ptr<QCPDataSource> source);
@@ -269,15 +271,20 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const K& keys, const V& values)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& values)
     {
-        return this->apply([&](T& p) { p.setData(keys, values); });
+        return this->apply([&](T& p)
+                           { p.setData(std::forward<K>(keys), std::forward<V>(values)); });
     }
-    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly C>
-    Ret setData(const K& keys, const V& values, const C& third)
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles,
+              QCPNumbersOnly C = qcp::Doubles>
+    Ret setData(K&& keys, V&& values, C&& third)
     {
-        return this->apply([&](T& p) { p.setData(keys, values, third); });
+        return this->apply(
+            [&](T& p)
+            { p.setData(std::forward<K>(keys), std::forward<V>(values), std::forward<C>(third)); });
     }
     Ret setColumns(int columns)
     {

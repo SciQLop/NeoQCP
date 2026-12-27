@@ -244,9 +244,9 @@ void QCPHistogram::setData(std::vector<std::vector<double>> columns)
         countRows();
 }
 
-void QCPHistogram::setData(const QVector<double>& values)
+void QCPHistogram::setData(std::vector<double> values)
 {
-    setData(qcp::detail::copiesOf({ values }));
+    setData(qcp::detail::listOf(std::move(values)));
 }
 
 void QCPHistogram::addData(double value)
@@ -255,14 +255,14 @@ void QCPHistogram::addData(double value)
         countRows();
 }
 
-void QCPHistogram::addData(const QVector<double>& values)
+void QCPHistogram::addData(std::vector<double> values)
 {
-    addData(std::vector { values });
+    addData(qcp::detail::listOf(std::move(values)));
 }
 
-void QCPHistogram::addData(std::vector<QVector<double>> columns)
+void QCPHistogram::addData(std::vector<std::vector<double>> columns)
 {
-    if (mRows.addColumns(std::move(columns)))
+    if (mRows.addColumns(columns))
         countRows();
 }
 

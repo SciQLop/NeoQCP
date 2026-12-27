@@ -268,18 +268,21 @@ QCPStatisticalBoxFeed QCPStatisticalBox::feed()
 
   \see addData
 */
-void QCPStatisticalBox::setData(const QVector<double>& keys, const QVector<double>& minimum,
-                                const QVector<double>& lowerQuartile, const QVector<double>& median,
-                                const QVector<double>& upperQuartile,
-                                const QVector<double>& maximum, bool alreadySorted)
+void QCPStatisticalBox::setData(std::vector<double> keys, std::vector<double> minimum,
+                                std::vector<double> lowerQuartile, std::vector<double> median,
+                                std::vector<double> upperQuartile,
+                                std::vector<double> maximum, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(
         qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
         "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
-    setColumns(keys, { minimum, lowerQuartile, median, upperQuartile, maximum }, alreadySorted);
+    setColumns(std::move(keys),
+               qcp::detail::listOf(std::move(minimum), std::move(lowerQuartile),
+                                   std::move(median), std::move(upperQuartile), std::move(maximum)),
+               alreadySorted);
 }
 
-void QCPStatisticalBox::setOutliers(const QVector<double>& keys, const QVector<double>& values)
+void QCPStatisticalBox::setOutliers(std::vector<double> keys, std::vector<double> values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
     auto outliers = std::make_shared<QCPGrowableDataSource>();
@@ -433,15 +436,18 @@ void QCPStatisticalBox::setOutlierStyle(const QCPScatterStyle& style)
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
 */
-void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<double>& minimum,
-                                const QVector<double>& lowerQuartile, const QVector<double>& median,
-                                const QVector<double>& upperQuartile,
-                                const QVector<double>& maximum, bool alreadySorted)
+void QCPStatisticalBox::addData(std::vector<double> keys, std::vector<double> minimum,
+                                std::vector<double> lowerQuartile, std::vector<double> median,
+                                std::vector<double> upperQuartile,
+                                std::vector<double> maximum, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(
         qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
         "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
-    addColumns(keys, { minimum, lowerQuartile, median, upperQuartile, maximum }, alreadySorted);
+    addColumns(keys,
+               qcp::detail::listOf(std::move(minimum), std::move(lowerQuartile),
+                                   std::move(median), std::move(upperQuartile), std::move(maximum)),
+               alreadySorted);
 }
 
 /*! \overload
@@ -450,7 +456,7 @@ void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<doubl
   and \a maximum to the current data, with its \a outliers.
 */
 void QCPStatisticalBox::addData(const QCPStatisticalBoxData& data,
-                                const QVector<double>& outliers)
+                                std::vector<double> outliers)
 {
     const QCPEmissionScope scope; // the box and its outliers are one change
     if (!addRow(data))

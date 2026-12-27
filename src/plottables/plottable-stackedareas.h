@@ -49,32 +49,30 @@ public:
 
     QCPStackedAreas();
     template <QCPNumberRange K, QCPColumns C>
-    QCPStackedAreas(const K& keys, const C& columns, bool alreadySorted = false) : QCPStackedAreas()
+    QCPStackedAreas(K&& keys, C&& columns, bool alreadySorted = false) : QCPStackedAreas()
     {
-        setData(keys, columns, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<C>(columns), alreadySorted);
     }
     ~QCPStackedAreas() override;
 
     [[nodiscard]] QCPRowsFeed<QCPStackedAreas> feed();
 
     // data:
-    void setData(const QVector<double>& keys, const std::vector<QVector<double>>& columns,
-                 bool alreadySorted = false);
     void setData(std::vector<double> keys, std::vector<std::vector<double>> columns,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPColumns C>
-    void setData(const K& keys, const C& columns, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void setData(K&& keys, C&& columns, bool alreadySorted = false)
     {
-        setData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)), alreadySorted);
     }
-    void addData(const QVector<double>& keys, const std::vector<QVector<double>>& columns,
-                 bool alreadySorted = false);
     void addData(std::vector<double> keys, std::vector<std::vector<double>> columns,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPColumns C>
-    void addData(const K& keys, const C& columns, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void addData(K&& keys, C&& columns, bool alreadySorted = false)
     {
-        addData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)), alreadySorted);
     }
     void removeDataBefore(double sortKey);
     void removeDataAfter(double sortKey);
@@ -167,10 +165,12 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    template <QCPNumberRange K, QCPColumns C>
-    Ret setData(const K& keys, const C& columns, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    Ret setData(K&& keys, C&& columns, bool alreadySorted = false)
     {
-        return this->apply([&](T& o) { o.setData(keys, columns, alreadySorted); });
+        return this->apply(
+            [&](T& o)
+            { o.setData(std::forward<K>(keys), std::forward<C>(columns), alreadySorted); });
     }
     Ret setNames(const QStringList& names)
     {

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -24,6 +25,11 @@ constexpr int kSwatchGap = 6;
 QString sizeText(double size)
 {
     return QString::number(size, 'g', 6);
+}
+
+std::vector<double> noColors(std::size_t rows)
+{
+    return std::vector<double>(rows, std::numeric_limits<double>::quiet_NaN());
 }
 } // namespace
 
@@ -55,39 +61,46 @@ QCPRowsFeed<QCPBubbles> QCPBubbles::feed()
     return { feedChannel(), this };
 }
 
-void QCPBubbles::setData(const QVector<double>& keys, const QVector<double>& values,
-                         const QVector<double>& sizes, const QVector<double>& colors,
+void QCPBubbles::setData(std::vector<double> keys, std::vector<double> values,
+                         std::vector<double> sizes, std::vector<double> colors,
                          bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, sizes, colors),
                         "keys, values, sizes and colours have different sizes");
-    setColumns(keys, { values, sizes, colors }, alreadySorted);
-}
-
-void QCPBubbles::setData(const QVector<double>& keys, const QVector<double>& values,
-                         const QVector<double>& sizes, bool alreadySorted)
-{
-    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, sizes),
-                        "keys, values and sizes have different sizes");
-    setColumns(keys, { values, sizes, QVector<double>(keys.size(), std::numeric_limits<double>::quiet_NaN()) },
+    setColumns(std::move(keys),
+               qcp::detail::listOf(std::move(values), std::move(sizes), std::move(colors)),
                alreadySorted);
 }
 
-void QCPBubbles::addData(const QVector<double>& keys, const QVector<double>& values,
-                         const QVector<double>& sizes, const QVector<double>& colors,
+void QCPBubbles::setData(std::vector<double> keys, std::vector<double> values,
+                         std::vector<double> sizes, bool alreadySorted)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, sizes),
+                        "keys, values and sizes have different sizes");
+    auto colors = noColors(keys.size());
+    setColumns(std::move(keys),
+               qcp::detail::listOf(std::move(values), std::move(sizes), std::move(colors)),
+               alreadySorted);
+}
+
+void QCPBubbles::addData(std::vector<double> keys, std::vector<double> values,
+                         std::vector<double> sizes, std::vector<double> colors,
                          bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, sizes, colors),
                         "keys, values, sizes and colours have different sizes");
-    addColumns(keys, { values, sizes, colors }, alreadySorted);
+    addColumns(keys,
+               qcp::detail::listOf(std::move(values), std::move(sizes), std::move(colors)),
+               alreadySorted);
 }
 
-void QCPBubbles::addData(const QVector<double>& keys, const QVector<double>& values,
-                         const QVector<double>& sizes, bool alreadySorted)
+void QCPBubbles::addData(std::vector<double> keys, std::vector<double> values,
+                         std::vector<double> sizes, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, sizes),
                         "keys, values and sizes have different sizes");
-    addColumns(keys, { values, sizes, QVector<double>(keys.size(), std::numeric_limits<double>::quiet_NaN()) },
+    auto colors = noColors(keys.size());
+    addColumns(keys, qcp::detail::listOf(std::move(values), std::move(sizes), std::move(colors)),
                alreadySorted);
 }
 

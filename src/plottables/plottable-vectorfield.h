@@ -71,11 +71,12 @@ public:
 
     QCPVectorField();
     template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
-    QCPVectorField(const K& keys, const V& values, const U& u, const W& v,
+    QCPVectorField(K&& keys, V&& values, U&& u, W&& v,
                    bool alreadySorted = false)
             : QCPVectorField()
     {
-        setData(keys, values, u, v, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<V>(values), std::forward<U>(u),
+                std::forward<W>(v), alreadySorted);
     }
     ~QCPVectorField() override;
 
@@ -83,25 +84,30 @@ public:
 
     using QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::setData;
     using QCPPlottable1D<QCPVectorFieldData, QCPColorMapped>::addData;
-    void setData(const QVector<double>& keys, const QVector<double>& values,
-                 const QVector<double>& u, const QVector<double>& v, bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
-    void setData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+    void setData(std::vector<double> keys, std::vector<double> values, std::vector<double> u,
+                 std::vector<double> v, bool alreadySorted = false);
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles,
+              QCPNumbersOnly U = qcp::Doubles, QCPNumbersOnly W = qcp::Doubles>
+    void setData(K&& keys, V&& values, U&& u, W&& v, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values),
-                qcp::detail::toContainer<QVector<double>>(u),
-                qcp::detail::toContainer<QVector<double>>(v), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)),
+                qcp::toDoubles(std::forward<U>(u)),
+                qcp::toDoubles(std::forward<W>(v)), alreadySorted);
     }
-    void addData(const QVector<double>& keys, const QVector<double>& values,
-                 const QVector<double>& u, const QVector<double>& v, bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
-    void addData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+
+    void addData(std::vector<double> keys, std::vector<double> values, std::vector<double> u,
+                 std::vector<double> v, bool alreadySorted = false);
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles,
+              QCPNumbersOnly U = qcp::Doubles, QCPNumbersOnly W = qcp::Doubles>
+    void addData(K&& keys, V&& values, U&& u, W&& v, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values),
-                qcp::detail::toContainer<QVector<double>>(u),
-                qcp::detail::toContainer<QVector<double>>(v), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)),
+                qcp::toDoubles(std::forward<U>(u)),
+                qcp::toDoubles(std::forward<W>(v)), alreadySorted);
     }
     void addData(double key, double value, double u, double v);
 
@@ -218,10 +224,17 @@ public:
     {
         return this->apply([&](T& f) { f.setKeyArrow(length, text); });
     }
-    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
-    Ret setData(const K& keys, const V& values, const U& u, const W& v, bool alreadySorted = false)
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles,
+              QCPNumbersOnly U = qcp::Doubles, QCPNumbersOnly W = qcp::Doubles>
+    Ret setData(K&& keys, V&& values, U&& u, W&& v, bool alreadySorted = false)
     {
-        return this->apply([&](T& f) { f.setData(keys, values, u, v, alreadySorted); });
+        return this->apply(
+            [&](T& f)
+            {
+                f.setData(std::forward<K>(keys), std::forward<V>(values), std::forward<U>(u),
+                          std::forward<W>(v), alreadySorted);
+            });
     }
     Ret setKeyArrowLength(double length)
     {

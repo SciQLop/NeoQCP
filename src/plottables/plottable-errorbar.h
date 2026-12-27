@@ -85,15 +85,15 @@ public:
     QCPErrorBars();
     //! The same error on both sides, as setData() takes it.
     template <QCPNumbersOnly E>
-    explicit QCPErrorBars(const E& error) : QCPErrorBars()
+    explicit QCPErrorBars(E&& error) : QCPErrorBars()
     {
-        setData(error);
+        setData(std::forward<E>(error));
     }
     //! One error per side, as setData() takes them.
     template <QCPNumbersOnly EM, QCPNumbersOnly EP>
-    QCPErrorBars(const EM& errorMinus, const EP& errorPlus) : QCPErrorBars()
+    QCPErrorBars(EM&& errorMinus, EP&& errorPlus) : QCPErrorBars()
     {
-        setData(errorMinus, errorPlus);
+        setData(std::forward<EM>(errorMinus), std::forward<EP>(errorPlus));
     }
     virtual ~QCPErrorBars() override;
 
@@ -118,19 +118,19 @@ public:
     [[nodiscard]] QCP::PixelLength symbolGap() const { return QCP::PixelLength { mSymbolGap }; }
 
     // setters:
-    void setData(const QVector<double>& error);
-    void setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus);
+    void setData(std::vector<double> error);
+    void setData(std::vector<double> errorMinus, std::vector<double> errorPlus);
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
-    template <QCPNumbersOnly E>
-    void setData(const E& error)
+    template <QCPNumbersOnly E = qcp::Doubles>
+    void setData(E&& error)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(error));
+        setData(qcp::toDoubles(std::forward<E>(error)));
     }
-    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
-    void setData(const EM& errorMinus, const EP& errorPlus)
+    template <QCPNumbersOnly EM = qcp::Doubles, QCPNumbersOnly EP = qcp::Doubles>
+    void setData(EM&& errorMinus, EP&& errorPlus)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(errorMinus),
-                qcp::detail::toContainer<QVector<double>>(errorPlus));
+        setData(qcp::toDoubles(std::forward<EM>(errorMinus)),
+                qcp::toDoubles(std::forward<EP>(errorPlus)));
     }
     //! Shows the caller's own errors, without a copy: one array for both sides, or one per side, then
     //! the qcp::Keeper that owns them. They must stay still until the keeper is let go.
@@ -154,18 +154,18 @@ public:
     void setSymbolGap(QCP::PixelLength pixels);
 
     // non-property methods:
-    void addData(const QVector<double>& error);
-    template <QCPNumbersOnly E>
-    void addData(const E& error)
+    void addData(std::vector<double> error);
+    template <QCPNumbersOnly E = qcp::Doubles>
+    void addData(E&& error)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(error));
+        addData(qcp::toDoubles(std::forward<E>(error)));
     }
-    void addData(const QVector<double>& errorMinus, const QVector<double>& errorPlus);
-    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
-    void addData(const EM& errorMinus, const EP& errorPlus)
+    void addData(std::vector<double> errorMinus, std::vector<double> errorPlus);
+    template <QCPNumbersOnly EM = qcp::Doubles, QCPNumbersOnly EP = qcp::Doubles>
+    void addData(EM&& errorMinus, EP&& errorPlus)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(errorMinus),
-                qcp::detail::toContainer<QVector<double>>(errorPlus));
+        addData(qcp::toDoubles(std::forward<EM>(errorMinus)),
+                qcp::toDoubles(std::forward<EP>(errorPlus)));
     }
     void addData(double error);
     void addData(double errorMinus, double errorPlus);
@@ -283,24 +283,17 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(const QVector<double>& error)
-    {
-        return this->apply([&](T& o) { o.setData(error); });
-    }
-    Ret setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
-    {
-        return this->apply([&](T& o) { o.setData(errorMinus, errorPlus); });
-    }
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
-    template <QCPNumbersOnly E>
-    Ret setData(const E& error)
+    template <QCPNumbersOnly E = qcp::Doubles>
+    Ret setData(E&& error)
     {
-        return this->apply([&](T& o) { o.setData(error); });
+        return this->apply([&](T& o) { o.setData(std::forward<E>(error)); });
     }
-    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
-    Ret setData(const EM& errorMinus, const EP& errorPlus)
+    template <QCPNumbersOnly EM = qcp::Doubles, QCPNumbersOnly EP = qcp::Doubles>
+    Ret setData(EM&& errorMinus, EP&& errorPlus)
     {
-        return this->apply([&](T& o) { o.setData(errorMinus, errorPlus); });
+        return this->apply(
+            [&](T& o) { o.setData(std::forward<EM>(errorMinus), std::forward<EP>(errorPlus)); });
     }
 
     // The plottable whose points the bars belong to; a dead handle is refused with one misuse.

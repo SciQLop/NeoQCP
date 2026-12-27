@@ -72,6 +72,8 @@ private slots:
     void leavingWhileACallWaits();
     void aCallRefusedAfterAWaitIsReportedOnce();
     void aDirectAppendInAFeedCallDoesNotWait();
+    void theFirstEditOfABigGraphOfMovedFloatsWaitsForAWorker_data();
+    void theFirstEditOfABigGraphOfMovedFloatsWaitsForAWorker();
 
     void aWorkerFeedsAHistogram();
     void everyHistogramFeedMethodReachesIt_data();

@@ -178,18 +178,14 @@ DOC_SNIPPET(graphs_view, 600, 360)
         levelA[i] = levelB[i] = std::tanh(std::sin(time[i]) * 3);
     }
     auto graph = customPlot->add<QCPGraph>();
-    graph->viewData(std::span<const double>(time),
-                    std::vector<std::span<const double>> { std::span<const double>(levelA) },
-                    qcp::unowned);
+    graph->viewData(time, levelA, qcp::unowned);
     graph->setPen(QPen(QColor(44, 160, 44), 2));
 
     // Later: fill the second buffer, then view it. The old buffer stays untouched while the graph
     // reads it.
     for (int i = 600; i < 700; ++i)
         levelB[i] = 0;
-    graph->viewData(std::span<const double>(time),
-                    std::vector<std::span<const double>> { std::span<const double>(levelB) },
-                    qcp::unowned);
+    graph->viewData(time, levelB, qcp::unowned);
 
     // [/graphs_view]
 }
@@ -368,9 +364,9 @@ DOC_CODE(graphs_add_data)
     customPlot->add<QCPGraph>()
         .setData(std::vector<double>{ 0.0, 1.0 },
                  std::vector<std::vector<double>>{ { 10.0, 11.0 }, { 4.0, 5.0 } })
-        // Appends rows to the source setData() built (double values only). Keys out of order are merged.
-        .addData(QVector<double>{ 3.0, 2.0 },
-                 std::vector<QVector<double>>{ { 13.0, 12.0 }, { 6.0, 7.0 } })
+        // Appends rows to the ones of setData(). Keys out of order are merged.
+        .addData(std::vector<double>{ 3.0, 2.0 },
+                 std::vector<std::vector<double>>{ { 13.0, 12.0 }, { 6.0, 7.0 } })
         // One row, one value per component.
         .addData(4.0, std::span<const double>(row, 2));
     // [/graphs_add_data]

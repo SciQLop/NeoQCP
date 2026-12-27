@@ -75,24 +75,14 @@ public:
     QCPWaterfallGraph();
     //! One row per (key, value) pair, sorted by key.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPWaterfallGraph(const K& keys, const V& values, bool alreadySorted = false)
-        : QCPWaterfallGraph()
+    QCPWaterfallGraph(K&& keys, V&& values, bool alreadySorted = false) : QCPWaterfallGraph()
     {
-        setData(qcp::toDoubles(keys), qcp::toDoubles(values), alreadySorted);
+        setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted);
     }
-    //! One component per value column: the 2D form of the data calls.
     template <QCPNumberRange K, QCPColumns C>
-    QCPWaterfallGraph(const K& keys, const C& columns, bool alreadySorted = false)
-        : QCPWaterfallGraph()
+    QCPWaterfallGraph(K&& keys, C&& columns, bool alreadySorted = false) : QCPWaterfallGraph()
     {
-        setData(keys, columns, alreadySorted);
-    }
-    //! Value columns of any numeric type: the constructor form of the multi-column setData().
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    QCPWaterfallGraph(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false)
-        : QCPWaterfallGraph()
-    {
-        setData(std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns), alreadySorted);
+        setData(std::forward<K>(keys), std::forward<C>(columns), alreadySorted);
     }
 
     void setDataSource(std::shared_ptr<QCPDataSource> source) override;

@@ -239,12 +239,14 @@ QCPCurveFeed QCPCurve::feed()
 
   \see addData
 */
-void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
-                       const QVector<double>& values, bool alreadySorted)
+void QCPCurve::setData(std::vector<double> t, std::vector<double> keys,
+                       std::vector<double> values, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
                         "ts, keys and values have different sizes");
-    setColumns(t, { keys, values }, alreadySorted);
+    setColumns(std::move(t),
+               qcp::detail::listOf(std::move(keys), std::move(values)),
+               alreadySorted);
 }
 
 /*! \overload
@@ -257,12 +259,12 @@ void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
 
   \see addData
 */
-void QCPCurve::setData(const QVector<double>& keys, const QVector<double>& values)
+void QCPCurve::setData(std::vector<double> keys, std::vector<double> values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    QVector<double> t(keys.size());
+    std::vector<double> t(keys.size());
     std::iota(t.begin(), t.end(), 0.0);
-    setColumns(t, { keys, values }, true);
+    setColumns(std::move(t), qcp::detail::listOf(std::move(keys), std::move(values)), true);
 }
 
 /*! \overload
@@ -286,12 +288,12 @@ void QCPCurve::setPen(const QPen& pen)
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
 */
-void QCPCurve::addData(const QVector<double>& t, const QVector<double>& keys,
-                       const QVector<double>& values, bool alreadySorted)
+void QCPCurve::addData(std::vector<double> t, std::vector<double> keys,
+                       std::vector<double> values, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
                         "ts, keys and values have different sizes");
-    addColumns(t, { keys, values }, alreadySorted);
+    addColumns(t, qcp::detail::listOf(std::move(keys), std::move(values)), alreadySorted);
 }
 
 /*! \overload
@@ -302,12 +304,12 @@ void QCPCurve::addData(const QVector<double>& t, const QVector<double>& keys,
   The t parameter of each data point will be set to the integer index of the respective key/value
   pair.
 */
-void QCPCurve::addData(const QVector<double>& keys, const QVector<double>& values)
+void QCPCurve::addData(std::vector<double> keys, std::vector<double> values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    QVector<double> t(keys.size());
+    std::vector<double> t(keys.size());
     std::iota(t.begin(), t.end(), nextT());
-    addColumns(t, { keys, values }, true);
+    addColumns(t, qcp::detail::listOf(std::move(keys), std::move(values)), true);
 }
 
 /*! \overload

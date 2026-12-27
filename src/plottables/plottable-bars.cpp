@@ -647,11 +647,11 @@ QCPBarsFeed QCPBars::feed()
 
   \see addData
 */
-void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values,
+void QCPBars::setData(std::vector<double> keys, std::vector<double> values,
                       bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    setColumns(keys, { values }, alreadySorted);
+    setColumns(std::move(keys), qcp::detail::listOf(std::move(values)), alreadySorted);
 }
 
 /*!
@@ -781,11 +781,11 @@ void QCPBars::setStackingGap(QCP::PixelLength pixels)
   If you can guarantee that the passed data points are sorted by \a keys in ascending order, you
   can set \a alreadySorted to true, to improve performance by saving a sorting run.
 */
-void QCPBars::addData(const QVector<double>& keys, const QVector<double>& values,
+void QCPBars::addData(std::vector<double> keys, std::vector<double> values,
                       bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    addColumns(keys, { values }, alreadySorted);
+    addColumns(keys, qcp::detail::listOf(std::move(values)), alreadySorted);
 }
 
 /*! \overload

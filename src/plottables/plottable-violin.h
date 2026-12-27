@@ -59,10 +59,10 @@ public:
     static constexpr int kDensityPoints = 128;
 
     QCPViolin();
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    QCPViolin(const K& keys, const S& samplesPerKey) : QCPViolin()
+    template <QCPNumberRange K, QCPColumns S>
+    QCPViolin(K&& keys, S&& samplesPerKey) : QCPViolin()
     {
-        setData(keys, samplesPerKey);
+        setData(std::forward<K>(keys), std::forward<S>(samplesPerKey));
     }
     ~QCPViolin() override;
 
@@ -71,29 +71,18 @@ public:
     using QCPPlottable1D<QCPViolinData>::setData;
     using QCPPlottable1D<QCPViolinData>::addData;
     void setData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey);
-    void setData(const QVector<double>& keys,
-                 const std::vector<QVector<double>>& samplesPerKey);
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    void setData(const K& keys, const S& samplesPerKey)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns S>
+    void setData(K&& keys, S&& samplesPerKey)
     {
-        std::vector<double> keyValues = qcp::toDoubles(keys);
-        std::vector<std::vector<double>> samples;
-        samples.reserve(static_cast<std::size_t>(std::ranges::distance(samplesPerKey)));
-        for (const auto& row : samplesPerKey)
-            samples.push_back(qcp::toDoubles(row));
-        setData(std::move(keyValues), std::move(samples));
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::detail::toColumnsOfDoubles(std::forward<S>(samplesPerKey)));
     }
     void addData(std::vector<double> keys, std::vector<std::vector<double>> samplesPerKey);
-    void addData(const QVector<double>& keys, const std::vector<QVector<double>>& samplesPerKey);
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    void addData(const K& keys, const S& samplesPerKey)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns S>
+    void addData(K&& keys, S&& samplesPerKey)
     {
-        std::vector<double> keyValues = qcp::toDoubles(keys);
-        std::vector<std::vector<double>> samples;
-        samples.reserve(static_cast<std::size_t>(std::ranges::distance(samplesPerKey)));
-        for (const auto& row : samplesPerKey)
-            samples.push_back(qcp::toDoubles(row));
-        addData(std::move(keyValues), std::move(samples));
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::detail::toColumnsOfDoubles(std::forward<S>(samplesPerKey)));
     }
 
     [[nodiscard]] double width() const { return mWidth; }
@@ -187,9 +176,10 @@ public:
     {
         return this->apply([&](T& v) { v.setBandwidth(bandwidth); });
     }
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    Ret setData(const K& keys, const S& samplesPerKey)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns S>
+    Ret setData(K&& keys, S&& samplesPerKey)
     {
-        return this->apply([&](T& v) { v.setData(keys, samplesPerKey); });
+        return this->apply([&](T& v)
+                           { v.setData(std::forward<K>(keys), std::forward<S>(samplesPerKey)); });
     }
 };

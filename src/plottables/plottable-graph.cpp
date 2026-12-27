@@ -557,6 +557,8 @@ void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableDataSource::RoomCopy> co
 
 bool QCPGraph::waitForRoom(qsizetype rows)
 {
+    if (keepsItsRows())
+        return waitForOwnRows(rows);
     const bool appendsToOwnRows = mOwnedSource && editedSource() == mOwnedSource;
     if (!appendsToOwnRows || !mOwnedSource->needsRoomFirst(rows) || mRoomCopyFailed)
         return false;
@@ -587,7 +589,8 @@ bool QCPGraph::waitForOwnRows(qsizetype rows)
     if (!mRoomCopyRuns)
     {
         makeOnAWorker(QCPGrowableDataSource::roomCopyOf(
-            qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(viewed)), rows));
+            qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(viewed)), rows,
+            !keepsItsRows()));
         mCopyIsOfTheViewedRows = true;
     }
     holdFeed();
@@ -602,7 +605,8 @@ bool QCPGraph::ownRowsNow(qsizetype rows)
         return false;
     const QCPEmissionScope scope; // the take-over signals, and a slot may delete this graph
     auto copy = std::make_shared<QCPGrowableDataSource::RoomCopy>(QCPGrowableDataSource::roomCopyOf(
-        qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(editedSource())), rows));
+        qcp::detail::sourceForJob(std::shared_ptr<const QCPDataSource>(editedSource())), rows,
+        !keepsItsRows()));
     const bool isOwned = qcp::detail::succeeds([&] { copy->make(); }) && takeOver(*copy);
     mRoomCopyFailed = !isOwned;
     if (isOwned)
@@ -702,131 +706,86 @@ void QCPGraph::endWaitForRoom()
         feedChannel()->release();
 }
 
-void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& values,
-                            bool alreadySorted)
+void QCPGraph::setData(std::vector<double> keys, std::vector<double> values, bool alreadySorted)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
-    QCP_CHECK_OR_RETURN(keys.size() == values.size(),
-                        "keys and values have different sizes");
-    auto source = std::make_shared<QCPGrowableDataSource>(
-        std::vector<double>(keys.begin(), keys.end()),
-        std::vector<std::vector<double>>{std::vector<double>(values.begin(), values.end())},
-        alreadySorted);
-    if (source->size() != keys.size() || source->columnCount() != 1)
-        return; // the source refused the shape or a non-finite key: no change
-    setOwnedSource(std::move(source));
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    setRows(std::move(keys), qcp::detail::listOf(std::move(values)), alreadySorted);
 }
 
-void QCPGraph::setData(std::vector<double> keys, std::vector<double> values,
+void QCPGraph::setRows(std::vector<double> keys, std::vector<std::vector<double>> columns,
                        bool alreadySorted)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
-    const auto keyCount = keys.size();
-    QCP_CHECK_OR_RETURN(keyCount == values.size(), "keys and values have different sizes");
-    std::vector<std::vector<double>> columns;
-    columns.push_back(std::move(values)); // not {std::move(values)}: a braced list copies
-    auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys),
-                                                               std::move(columns), alreadySorted);
-    if (source->size() != static_cast<qsizetype>(keyCount) || source->columnCount() != 1)
-        return; // the source refused the shape or a non-finite key: no change
-    setOwnedSource(std::move(source));
+    const std::size_t rows = keys.size();
+    const std::size_t columnCount = columns.size();
+    auto source = std::make_shared<QCPGrowableDataSource>(std::move(keys), std::move(columns),
+                                                          alreadySorted);
+    const bool wasRefused = source->size() != static_cast<qsizetype>(rows)
+        || source->columnCount() != static_cast<int>(columnCount);
+    if (!wasRefused)
+        setOwnedSource(std::move(source));
 }
 
-void QCPGraph::addData(const QVector<double>& keys, const QVector<double>& values,
-                            bool alreadySorted)
+void QCPGraph::setKeptSource(std::shared_ptr<QCPDataSource> source)
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
-    QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
-    auto owned = ownedSourceForAppend();
-    if (!owned && (mDataSource || mPendingSource))
-        return; // a non-owned source: ownedSourceForAppend() reported it
-    QCP_CHECK_OR_RETURN(keys.size() == values.size(),
-                        "keys and values have different sizes");
-    if (owned)
-    {
-        QCP_CHECK_OR_RETURN(owned->columnCount() == 0 || owned->columnCount() == 1,
-                            "a one-column addData needs a one-column graph");
-        QCP_CHECK_OR_RETURN(owned->columnCount() > 0 || owned->size() == 0,
-                            "a graph with rows and no value columns takes no addData");
-    }
-
-    if (!owned)
-    {
-        auto source = std::make_shared<QCPGrowableDataSource>();
-        if (!source->append(keys, std::vector<QVector<double>>{values}, alreadySorted))
-            return;
-        setOwnedSource(std::move(source));
-        return;
-    }
-    if (!editOwnedSource(
-            [&](QCPGrowableDataSource& source)
-            { return source.append(keys, std::vector<QVector<double>>{values}, alreadySorted); }))
-        return;
+    mKeptSource = source;
+    setDataSource(std::move(source));
 }
 
 void QCPGraph::addData(double key, double value)
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
-    QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
-    auto owned = ownedSourceForAppend();
-    if (!owned && (mDataSource || mPendingSource))
-        return;
-    QCP_CHECK_OR_RETURN(std::isfinite(key), "keys must be finite");
-    if (owned)
-    {
-        QCP_CHECK_OR_RETURN(owned->columnCount() == 0 || owned->columnCount() == 1,
-                            "a single point needs a one-column graph");
-        QCP_CHECK_OR_RETURN(owned->columnCount() > 0 || owned->size() == 0,
-                            "a graph with rows and no value columns takes no addData");
-    }
-    const double values[] = { value };
-    if (!owned)
-    {
-        auto source = std::make_shared<QCPGrowableDataSource>();
-        if (!source->append(key, std::span<const double>(values, 1)))
-            return;
-        setOwnedSource(std::move(source));
-        return;
-    }
-    if (!editOwnedSource(
-            [&](QCPGrowableDataSource& source)
-            { return source.append(key, std::span<const double>(values, 1)); }))
-        return;
+    addData(key, std::span<const double>(&value, 1));
 }
 
-void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                            bool alreadySorted)
+void QCPGraph::addData(double key, std::span<const double> values)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(key), "keys must be finite");
+    std::vector<std::span<const double>> columns;
+    columns.reserve(values.size());
+    for (const double& value : values)
+        columns.emplace_back(&value, 1);
+    addRows(std::span<const double>(&key, 1), columns, true);
+}
+
+void QCPGraph::addRows(std::span<const double> keys,
+                       const std::vector<std::span<const double>>& columns, bool alreadySorted)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
-    auto owned = ownedSourceForAppend();
-    if (!owned && (mDataSource || mPendingSource))
-        return;
     QCP_CHECK_OR_RETURN(!columns.empty(), "addData needs at least one value column");
     for (const auto& column : columns)
         QCP_CHECK_OR_RETURN(column.size() == keys.size(),
                             "keys and a value column have different sizes");
-    if (owned)
-    {
-        QCP_CHECK_OR_RETURN(owned->columnCount() == 0
-                                || owned->columnCount() == static_cast<int>(columns.size()),
-                            "the value column count does not match the graph's");
-        QCP_CHECK_OR_RETURN(owned->columnCount() > 0 || owned->size() == 0,
-                            "a graph with rows and no value columns takes no addData");
-    }
-
+    if (keepsItsRows())
+        return editACopy(std::ssize(keys), [&] { addRows(keys, columns, alreadySorted); });
+    const auto owned = ownedSourceForAppend();
+    if (!owned && editedSource())
+        return; // a source that is not the graph's: ownedSourceForAppend() reported it
+    const auto append = [&](QCPGrowableDataSource& source)
+    { return source.append(keys, columns, alreadySorted); };
     if (!owned)
     {
         auto source = std::make_shared<QCPGrowableDataSource>();
-        if (!source->append(keys, std::move(columns), alreadySorted))
-            return;
-        setOwnedSource(std::move(source));
+        if (append(*source))
+            setOwnedSource(std::move(source));
         return;
     }
-    if (!editOwnedSource(
-            [&](QCPGrowableDataSource& source)
-            { return source.append(keys, std::move(columns), alreadySorted); }))
-        return;
+    QCP_CHECK_OR_RETURN(owned->columnCount() == 0 || owned->columnCount() == std::ssize(columns),
+                        "the value column count does not match the graph's");
+    QCP_CHECK_OR_RETURN(owned->columnCount() > 0 || owned->size() == 0,
+                        "a graph with rows and no value columns takes no addData");
+    [[maybe_unused]] const bool changed = editOwnedSource(append);
+}
+
+// The scope holds the signals of the copy back until the edit is done: a slot may delete this
+// graph.
+void QCPGraph::editACopy(qsizetype rows, const std::function<void()>& edit)
+{
+    const QCPEmissionScope scope;
+    QCP_CHECK_OR_RETURN(ownRowsNow(rows),
+                        "there is no memory for a copy of the rows that can be edited");
+    edit();
 }
 
 void QCPGraph::removeDataBefore(double key)
@@ -852,42 +811,13 @@ void QCPGraph::removeData(double fromKey, double toKey)
 void QCPGraph::removeOwnedRows(const std::function<bool(QCPGrowableDataSource&)>& remove)
 {
     QCP_CHECK_OR_RETURN(acceptsAppend(), "removing data needs a source the graph owns");
+    if (keepsItsRows())
+        return editACopy(0, [&] { removeOwnedRows(remove); });
     // Null: no data yet (nothing to remove), or a source the graph does not own (reported).
     // A removal the source finds nothing for leaves the data as it is.
     if (ownedSourceForAppend())
         if (!editOwnedSource(remove))
             return;
-}
-
-void QCPGraph::addData(double key, std::span<const double> values)
-{
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
-    QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
-    auto owned = ownedSourceForAppend();
-    if (!owned && (mDataSource || mPendingSource))
-        return;
-    QCP_CHECK_OR_RETURN(!values.empty(), "addData needs at least one value");
-    QCP_CHECK_OR_RETURN(std::isfinite(key), "keys must be finite");
-    if (owned)
-    {
-        QCP_CHECK_OR_RETURN(owned->columnCount() == 0
-                                || owned->columnCount() == static_cast<int>(values.size()),
-                            "the value column count does not match the graph's");
-        QCP_CHECK_OR_RETURN(owned->columnCount() > 0 || owned->size() == 0,
-                            "a graph with rows and no value columns takes no addData");
-    }
-
-    if (!owned)
-    {
-        auto source = std::make_shared<QCPGrowableDataSource>();
-        if (!source->append(key, values))
-            return;
-        setOwnedSource(std::move(source));
-        return;
-    }
-    if (!editOwnedSource([&](QCPGrowableDataSource& source)
-                         { return source.append(key, values); }))
-        return;
 }
 
 QCPGraphFeed QCPGraph::feed()
