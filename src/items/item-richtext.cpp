@@ -30,12 +30,7 @@ QCPItemRichText::~QCPItemRichText() { }
 */
 void QCPItemRichText::setCornerRadius(QCP::PixelLength radius)
 {
-    const QCPEmissionScope scope;
-    if (radius.px == mCornerRadius)
-        return;
-    update();
-    mCornerRadius = radius.px;
-    qcpEmit(this, mParentPlot, &QCPItemRichText::cornerRadiusChanged, this->cornerRadius());
+    change(mCornerRadius, radius.px, &QCPItemRichText::cornerRadiusChanged);
 }
 
 void QCPItemRichText::setHtml(const QString& html)

@@ -205,12 +205,7 @@ void QCPItemTracer::setSelectedBrush(const QBrush& brush)
 */
 void QCPItemTracer::setSize(QCP::PixelLength size)
 {
-    const QCPEmissionScope scope;
-    if (size.px == mSize)
-        return;
-    update();
-    mSize = size.px;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::sizeChanged, this->size());
+    change(mSize, size.px, &QCPItemTracer::sizeChanged);
 }
 
 /*!

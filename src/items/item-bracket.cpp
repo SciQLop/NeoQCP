@@ -141,12 +141,7 @@ void QCPItemBracket::setSelectedPen(const QPen& pen)
 */
 void QCPItemBracket::setLength(QCP::PixelLength length)
 {
-    const QCPEmissionScope scope;
-    if (length.px == mLength)
-        return;
-    update();
-    mLength = length.px;
-    qcpEmit(this, mParentPlot, &QCPItemBracket::lengthChanged, this->length());
+    change(mLength, length.px, &QCPItemBracket::lengthChanged);
 }
 
 /*!
