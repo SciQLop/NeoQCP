@@ -1372,6 +1372,7 @@ void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
 */
 void QCPAxisRect::setTitle(const QString& title)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     if (title == this->title() || !mParentPlot || isBeingDestroyed()
         || qcp::detail::goingAway(mParentPlot))
         return;
@@ -1415,11 +1416,13 @@ qcp::HandleFor<QCPTextElement> QCPAxisRect::titleElement() const
 */
 void QCPAxisRect::setTitle(const QString& title, const QCPTextStyle& style)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     mTitleStyle = style;
     if (QCPTextElement* const element = usedTitle())
         element->mThemedColors.release(qcp::detail::ThemedColor::Text);
     if (title == this->title())
     {
+        styleTitle();
         markLayoutAppearanceDirty();
         return;
     }

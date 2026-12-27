@@ -1048,10 +1048,10 @@ void TestTheme::aTitleFollowsUntilItsElementIsGivenAColour()
     for (QCPTextElement* title : titles)
         QCOMPARE(title->textColor(), QColor(Qt::red));
 
-    // A style replaces what the element was given, and an empty one gives the title back.
+    // A style replaces what the element was given, and an empty one gives the title back. It
+    // shows at once, with the same text too.
     mPlot->axisRect()->setTitle(QStringLiteral("rect"), QCPTextStyle { .color = Qt::green });
     mPlot->legend->setTitle(QStringLiteral("legend"), QCPTextStyle { .color = Qt::green });
-    mPlot->replot();
     for (QCPTextElement* title : titles)
         QCOMPARE(title->textColor(), QColor(Qt::green));
     mPlot->axisRect()->setTitle(QStringLiteral("rect"), QCPTextStyle { });
@@ -1092,4 +1092,44 @@ void TestTheme::aThemeSignalsOnlyWhatItMoves()
     QCOMPARE(axisMoved.count(), 1);
     QCOMPARE(lineMoved.count(), 1);
     QCOMPARE(redMoved.count(), 0);
+}
+
+void TestTheme::anAreaMadeWithoutAPlotKeepsFollowingTheTheme()
+{
+    mPlot->plotLayout()->clear();
+    auto made = std::make_unique<QCPPolarArea>(nullptr);
+    QCPPolarArea* const area = made.get();
+    QVERIFY(mPlot->plotLayout()->addElement(0, 0, std::move(made)));
+
+    const auto dark = QCPTheme::dark(mPlot);
+    mPlot->setTheme(dark);
+    QCOMPARE(area->angularAxis()->basePen().color(), dark->foreground());
+    QCOMPARE(area->radialAxis(0)->basePen().color(), dark->foreground());
+    QCOMPARE(area->grid()->angularPen().color(), dark->grid());
+}
+
+// The new text and the new colour both signal: the slot runs once the setter is done with its part.
+void TestTheme::aSlotOnATitleMayDeleteThePlot()
+{
+    const auto survives = [](auto titled, bool newText)
+    {
+        QPointer<QCustomPlot> plot = new QCustomPlot;
+        const auto part = titled(plot.data());
+        part->setTitle(QStringLiteral("title"));
+        const auto drop = [plot] { delete plot.data(); };
+        if (newText)
+            connect(part->titleElement().get(), &QCPTextElement::textChanged, qApp, drop);
+        else
+            connect(part->titleElement().get(), &QCPTextElement::textColorChanged, qApp, drop);
+        part->setTitle(newText ? QStringLiteral("other") : QStringLiteral("title"),
+                       QCPTextStyle { .color = Qt::green });
+        return !plot;
+    };
+    const auto rect = [](QCustomPlot* plot) { return plot->axisRect().get(); };
+    const auto legend = [](QCustomPlot* plot) { return plot->legend.get(); };
+    for (const bool newText : { false, true })
+    {
+        QVERIFY(survives(rect, newText));
+        QVERIFY(survives(legend, newText));
+    }
 }

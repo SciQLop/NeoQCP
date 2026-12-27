@@ -45,6 +45,8 @@ private slots:
     void aTitleFollowsUntilItsElementIsGivenAColour();
     void legendRowsFollowTheirLegend();
     void aThemeSignalsOnlyWhatItMoves();
+    void anAreaMadeWithoutAPlotKeepsFollowingTheTheme();
+    void aSlotOnATitleMayDeleteThePlot();
     void busyIndicatorDefaults();
     void busyIndicatorLightFactory();
 

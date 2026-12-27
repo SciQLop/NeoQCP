@@ -1360,6 +1360,7 @@ QList<QCPHandle<QCPLegendItem>> QCPLegend::selectedItems() const
 */
 void QCPLegend::setTitle(const QString& title)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     if (title == this->title())
         return;
     if (!mParentPlot)
@@ -1419,11 +1420,14 @@ void QCPLegend::makeTitle(const QString& text)
 */
 void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
 {
+    const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     mTitleStyle = style;
     if (mTitle)
         mTitle->mThemedColors.release(qcp::detail::ThemedColor::Text);
     if (title == this->title())
     {
+        if (mTitle)
+            styleTitle();
         markLayoutAppearanceDirty();
         return;
     }
