@@ -72,6 +72,9 @@ Shorter calls, and what a review of the whole library found.
         draws plain text.
   - Breaking: what a plot type never needs left the public classes: the GPU layers of a plot, its frame counters
         (viewEpoch(), itemsEpoch(), frameEpoch()), QCPAxisBase::fitCount() and what QCPDrawnCore told the tests.
+  - Python: a slot of tickerChanged or labelRendererChanged that takes the ticker or the renderer is called with it. It
+        never was, and a ticker crashed the program. property("ticker") and property("labelRenderer") work too.
+  - QCPAxisTickerFixed::ssPowers takes the nearest power below one too. It took the next larger one: too few ticks.
   - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.
