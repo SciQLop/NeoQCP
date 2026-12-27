@@ -268,13 +268,15 @@ QCPFinancialFeed QCPFinancial::feed()
 
   \see addData, timeSeriesToOhlc
 */
-void QCPFinancial::setData(const QVector<double>& keys, const QVector<double>& open,
-                           const QVector<double>& high, const QVector<double>& low,
-                           const QVector<double>& close, bool alreadySorted)
+void QCPFinancial::setData(std::vector<double> keys, std::vector<double> open,
+                           std::vector<double> high, std::vector<double> low,
+                           std::vector<double> close, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
                         "keys, open, high, low, close have different sizes");
-    setColumns(keys, { open, high, low, close }, alreadySorted);
+    setColumns(std::move(keys),
+               qcp::detail::listOf(std::move(open), std::move(high), std::move(low),
+                                   std::move(close)), alreadySorted);
 }
 
 /*!
@@ -429,13 +431,15 @@ void QCPFinancial::setPenNegative(const QPen& pen)
 
   \see timeSeriesToOhlc
 */
-void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& open,
-                           const QVector<double>& high, const QVector<double>& low,
-                           const QVector<double>& close, bool alreadySorted)
+void QCPFinancial::addData(std::vector<double> keys, std::vector<double> open,
+                           std::vector<double> high, std::vector<double> low,
+                           std::vector<double> close, bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
                         "keys, open, high, low, close have different sizes");
-    addColumns(keys, { open, high, low, close }, alreadySorted);
+    addColumns(keys,
+               qcp::detail::listOf(std::move(open), std::move(high), std::move(low),
+                                   std::move(close)), alreadySorted);
 }
 
 /*! \overload

@@ -1627,9 +1627,8 @@ void TestQCPAxisRect::textItemMathTextIsOnByDefault()
 void TestQCPAxisRect::textCopiesTheStyleMathText()
 {
   QCPAxisRect *ar = mPlot->axisRect();
-  // A default QCPTextStyle is a drawing context's, whose mathText is off: the item follows it, so
-  // a caller opts in per label.
-  const QCPHandle<QCPItemText> plain = ar->text(QCP::Pixels { 20, 20 }, QStringLiteral("x"));
+  const QCPHandle<QCPItemText> plain = ar->text(
+      QCP::Pixels { 20, 20 }, QStringLiteral("x"), { .mathText = false });
   QVERIFY(plain);
   QCOMPARE(plain->mathText(), false);
 

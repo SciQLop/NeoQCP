@@ -752,6 +752,34 @@ public:
     {
         return this->apply([&](T& o) { o.setWantsLegend(wants); });
     }
+    // The data calls of a plottable that has them, with the arguments of its own.
+    template <typename... Arguments>
+    Ret addData(Arguments&&... arguments)
+        requires requires(T& p) { p.addData(std::forward<Arguments>(arguments)...); }
+    {
+        return this->apply([&](T& p) { p.addData(std::forward<Arguments>(arguments)...); });
+    }
+    template <typename... Arguments>
+    Ret viewData(Arguments&&... arguments)
+        requires requires(T& p) { p.viewData(std::forward<Arguments>(arguments)...); }
+    {
+        return this->apply([&](T& p) { p.viewData(std::forward<Arguments>(arguments)...); });
+    }
+    Ret removeDataBefore(double sortKey)
+        requires requires(T& p) { p.removeDataBefore(sortKey); }
+    {
+        return this->apply([&](T& p) { p.removeDataBefore(sortKey); });
+    }
+    Ret removeDataAfter(double sortKey)
+        requires requires(T& p) { p.removeDataAfter(sortKey); }
+    {
+        return this->apply([&](T& p) { p.removeDataAfter(sortKey); });
+    }
+    Ret removeData(double from, double to)
+        requires requires(T& p) { p.removeData(from, to); }
+    {
+        return this->apply([&](T& p) { p.removeData(from, to); });
+    }
     Ret setBusy(bool busy)
     {
         return this->apply([&](T& o) { o.setBusy(busy); });

@@ -88,11 +88,11 @@ public:
     explicit QCPPolarGraph(QCP::Capabilities required = QCP::Capabilities());
     //! Keys (angles) and values, as setData() takes them.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPPolarGraph(const K& keys, const V& values, bool alreadySorted = false)
+    QCPPolarGraph(K&& keys, V&& values, bool alreadySorted = false)
         : QCPPolarGraph()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
 
     //! What a worker thread sends data through (see QCPRowsFeed). Called on the plot's thread. It is not
@@ -115,24 +115,24 @@ public:
     void setLineStyle(LineStyle ls);
     void setScatterStyle(const QCPScatterStyle& style);
     using QCPPlottable1D<QCPGraphData>::setData;
-    void setData(const QVector<double>& keys, const QVector<double>& values,
+    void setData(std::vector<double> keys, std::vector<double> values,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
 
     // non-property methods:
     using QCPPlottable1D<QCPGraphData>::addData;
-    void addData(const QVector<double>& keys, const QVector<double>& values,
+    void addData(std::vector<double> keys, std::vector<double> values,
                  bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void addData(const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
     void addData(double key, double value);
     void coordsToPixels(double key, double value, double& x, double& y) const;
@@ -215,10 +215,12 @@ public:
         return this->apply([&](T& o) { o.setAntialiasedScatters(enabled); });
     }
 
-    Ret setData(const QVector<double>& keys, const QVector<double>& values,
-                bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
+        return this->apply(
+            [&](T& o)
+            { o.setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted); });
     }
 };
 

@@ -91,29 +91,29 @@ public:
 
     using QCPPlottable1D<QCPPolarBarsData>::setData;
     using QCPPlottable1D<QCPPolarBarsData>::addData;
-    void setData(const QVector<double>& angles, const QVector<double>& radii,
-                 const QVector<double>& widths, const QVector<double>& bases,
-                 bool alreadySorted = false);
-    template <QCPNumberRange A, QCPNumbersOnly R, QCPNumbersOnly W, QCPNumbersOnly B>
-    void setData(const A& angles, const R& radii, const W& widths, const B& bases,
-                 bool alreadySorted = false)
+    void setData(std::vector<double> angles, std::vector<double> radii, std::vector<double> widths,
+                 std::vector<double> bases, bool alreadySorted = false);
+
+    template <QCPNumberRange A = qcp::Doubles, QCPNumbersOnly R = qcp::Doubles,
+              QCPNumbersOnly W = qcp::Doubles, QCPNumbersOnly B = qcp::Doubles>
+    void setData(A&& angles, R&& radii, W&& widths, B&& bases, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(angles),
-                qcp::detail::toContainer<QVector<double>>(radii),
-                qcp::detail::toContainer<QVector<double>>(widths),
-                qcp::detail::toContainer<QVector<double>>(bases), alreadySorted);
+        setData(qcp::toDoubles(std::forward<A>(angles)),
+                qcp::toDoubles(std::forward<R>(radii)),
+                qcp::toDoubles(std::forward<W>(widths)),
+                qcp::toDoubles(std::forward<B>(bases)), alreadySorted);
     }
-    void addData(const QVector<double>& angles, const QVector<double>& radii,
-                 const QVector<double>& widths, const QVector<double>& bases,
-                 bool alreadySorted = false);
-    template <QCPNumberRange A, QCPNumbersOnly R, QCPNumbersOnly W, QCPNumbersOnly B>
-    void addData(const A& angles, const R& radii, const W& widths, const B& bases,
-                 bool alreadySorted = false)
+    void addData(std::vector<double> angles, std::vector<double> radii, std::vector<double> widths,
+                 std::vector<double> bases, bool alreadySorted = false);
+
+    template <QCPNumberRange A = qcp::Doubles, QCPNumbersOnly R = qcp::Doubles,
+              QCPNumbersOnly W = qcp::Doubles, QCPNumbersOnly B = qcp::Doubles>
+    void addData(A&& angles, R&& radii, W&& widths, B&& bases, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(angles),
-                qcp::detail::toContainer<QVector<double>>(radii),
-                qcp::detail::toContainer<QVector<double>>(widths),
-                qcp::detail::toContainer<QVector<double>>(bases), alreadySorted);
+        addData(qcp::toDoubles(std::forward<A>(angles)),
+                qcp::toDoubles(std::forward<R>(radii)),
+                qcp::toDoubles(std::forward<W>(widths)),
+                qcp::toDoubles(std::forward<B>(bases)), alreadySorted);
     }
     void addData(double angle, double radius, double width, double base);
 
@@ -145,19 +145,15 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    Ret setData(const QVector<double>& angles, const QVector<double>& radii,
-                const QVector<double>& widths, const QVector<double>& bases,
-                bool alreadySorted = false)
+    template <QCPNumberRange A = qcp::Doubles, QCPNumbersOnly R = qcp::Doubles,
+              QCPNumbersOnly W = qcp::Doubles, QCPNumbersOnly B = qcp::Doubles>
+    Ret setData(A&& angles, R&& radii, W&& widths, B&& bases, bool alreadySorted = false)
     {
-        return this->apply([&](T& p)
-                           { p.setData(angles, radii, widths, bases, alreadySorted); });
-    }
-
-    template <QCPNumberRange A, QCPNumbersOnly R, QCPNumbersOnly W, QCPNumbersOnly B>
-    Ret setData(const A& angles, const R& radii, const W& widths, const B& bases,
-                bool alreadySorted = false)
-    {
-        return this->apply([&](T& p)
-                           { p.setData(angles, radii, widths, bases, alreadySorted); });
+        return this->apply(
+            [&](T& p)
+            {
+                p.setData(std::forward<A>(angles), std::forward<R>(radii), std::forward<W>(widths),
+                          std::forward<B>(bases), alreadySorted);
+            });
     }
 };

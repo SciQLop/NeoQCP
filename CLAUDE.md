@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-NeoQCP is a fork of QCustomPlot (v2.1.1), a Qt-based C++20 plotting library. It is split into individual source files (the original QCustomPlot ships as a single amalgamated .h/.cpp pair). Licensed under GPL3.
+NeoQCP is a fork of QCustomPlot (v2.1.1), a Qt-based C++23 plotting library. It is split into individual source files (the original QCustomPlot ships as a single amalgamated .h/.cpp pair). Licensed under GPL3.
 
 ## Build System
 

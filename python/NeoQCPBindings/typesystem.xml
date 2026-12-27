@@ -895,6 +895,20 @@
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
+    <!-- A flag that may be left out: None, True or False. -->
+    <primitive-type name="std::optional&lt;bool&gt;" target-lang-api-name="PyObject" target-lang-name="Optional[bool]">
+        <conversion-rule>
+            <native-to-target>
+                PyObject* flag = !%in ? Py_None : *%in ? Py_True : Py_False;
+                Py_INCREF(flag);
+                return flag;
+            </native-to-target>
+            <target-to-native>
+                <add-conversion type="PyNone">%out = std::nullopt;</add-conversion>
+                <add-conversion type="PyBool">%out = %in == Py_True;</add-conversion>
+            </target-to-native>
+        </conversion-rule>
+    </primitive-type>
 
     <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
     <value-type name="QCPRange"/>
@@ -1088,18 +1102,19 @@
         </add-function>
         <!-- The font and the math flag come before the newer keywords, so the positional pen, brush and padding
              keep their order. color, alignment, textFlags and rotation are last. -->
-        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotation@ = 0.0)">
+        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), PyObject@mathText@ = nullptr, QColor@color@ = QColor(), Qt::Alignment@alignment@ = (Qt::AlignLeft | Qt::AlignTop), int@textFlags@ = Qt::AlignLeft, double@rotation@ = 0.0)">
             <modify-argument index="2"><replace-default-expression with="QBrush()"/></modify-argument>
             <inject-code class="target" position="beginning">
                 std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%1, pen))
+                std::optional&lt;bool&gt; mathText;
+                if (!penArgument(%1, pen) || !optionalFlag(%5, "mathText", mathText))
                     return -1;
                 cptr = new ::QCPTextStyle;
                 cptr->pen = pen.value_or(QPen(Qt::NoPen));
                 cptr->brush = %2;
                 cptr->padding = %3;
                 cptr->font = %4;
-                cptr->mathText = %5;
+                cptr->mathText = mathText;
                 cptr->color = %6;
                 cptr->alignment = %7;
                 cptr->textFlags = %8;
@@ -3063,10 +3078,11 @@
         <!-- fillBetween's options become keyword arguments. belowBrush is a Python object: None (the default)
              fills both sides with brush, any other value must convert to a QBrush (a QColor does). It is
              not a QBrush* because a QColor does not convert to a pointer. -->
-        <add-function signature="fillBetween(QCPGraph*@first@, QCPGraph*@second@, QBrush@brush@ = QBrush(), PyObject@belowBrush@ = nullptr, int@firstComponent@ = 0, int@secondComponent@ = 0, QString@name@ = QString())" return-type="QCPFillBetween*">
+        <add-function signature="fillBetween(QCPGraph*@first@, QCPGraph*@second@, PyObject@brush@ = nullptr, PyObject@belowBrush@ = nullptr, int@firstComponent@ = 0, int@secondComponent@ = 0, QString@name@ = QString())" return-type="QCPFillBetween*">
             <inject-code class="target" position="beginning">
                 QCPFillOptions options;
-                options.brush = %3;
+                if (!brushArgument(%3, options.brush))
+                    return nullptr;
                 options.firstComponent = %5;
                 options.secondComponent = %6;
                 options.name = %7;
@@ -3146,7 +3162,7 @@
         <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
              QCPColorMapOptions as keywords. The gradient is a QCPColorGradient object or a preset (gradientArgument).
              Empty input makes an empty map. The map is returned as a part. -->
-        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), PyObject@contours@ = nullptr)" return-type="QCPColorMap*">
+        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), PyObject@contours@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
                 QCPColorMapOptions options;
                 QCPColorGradient gradient(QCPColorGradient::gpViridis);
@@ -3158,18 +3174,29 @@
                 if (%7)
                     options.dataRange = *%7;
                 options.name = %8;
-                if (!contoursArgument(%9, options.contours))
+                if (!contourLevelsArgument(%9, "contours", options.contours.levels))
                     return nullptr;
+                options.keyAxis = axisHandle(%10);
+                options.valueAxis = axisHandle(%11);
                 QCPColorMap* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
             </inject-code>
         </add-function>
-        <!-- Contours of a grid without the colour map's picture or colour bar. -->
-        <add-function signature="contour(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@)" return-type="QCPColorMap*">
+        <!-- Contours of a grid without the colour map's picture or colour bar. levels is a list, a count or True; styles
+             and labelFormat are what setContourStyles() and setContourLabelFormat() take. -->
+        <add-function signature="contour(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@ = nullptr, PyObject@pen@ = nullptr, PyObject@styles@ = nullptr, PyObject@labelFormat@ = nullptr, bool@labels@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
-                QCPColorMap* result = contourInPlace(*%CPPSELF, %1, %2, %3, %4);
+                QCPContourPlotOptions options;
+                if (!contourLevelsArgument(%4, "levels", options.levels) || !penArgument(%5, options.pen)
+                    || !contourStylesFromPython(%6, options.styles) || !contourLabelFormatFromPython(%7, nullptr, options.labelFormat))
+                    return nullptr;
+                options.labels = %8;
+                options.name = %9;
+                options.keyAxis = axisHandle(%10);
+                options.valueAxis = axisHandle(%11);
+                QCPColorMap* result = contourInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = createdPartToPython(result, self);
@@ -3291,11 +3318,8 @@
                 const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -> QCPItemAnnotation* {
                     QCPAnnotationOptions options;
                     options.connector = %4;
-                    std::optional&lt;QPen&gt; pen;
-                    if (!penArgument(%5, pen))
+                    if (!penArgument(%5, options.pen))
                         return nullptr;
-                    if (pen)
-                        options.pen = *pen;
                     options.head = %6;
                     options.shrink = QCP::PixelLength{%7};
                     options.textStyle = %8;
@@ -3308,15 +3332,11 @@
         </add-function>
         <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. The item is owned by the plot, None
              when the rect is not an inset (a misuse warning). -->
-        <add-function signature="zoomIndicator(QCPAxisRect*@inset@, PyObject@pen@ = nullptr, QBrush@brush@ = QBrush())" return-type="QCPItemZoomIndicator*">
+        <add-function signature="zoomIndicator(QCPAxisRect*@inset@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemZoomIndicator*">
             <inject-code class="target" position="beginning">
                 QCPShapeOptions options;
-                std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%2, pen))
+                if (!shapeOptionsFrom(options, %2, %3))
                     return nullptr;
-                if (pen)
-                    options.pen = *pen;
-                options.brush = %3;
                 QCPItemZoomIndicator* item = %CPPSELF->zoomIndicator(QCPHandle&lt;QCPAxisRect&gt;(%1), options).get();
                 %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemZoomIndicator_IDX]), item, %CPPSELF->parentPlot());
             </inject-code>
@@ -3568,7 +3588,7 @@
                 options.name = %4;
                 options.keyAxis = axisHandle(%5);
                 options.valueAxis = axisHandle(%6);
-                QCPEvents* events = %CPPSELF->events(copiesOf(*rows), options).get();
+                QCPEvents* events = %CPPSELF->events(asDoubles(*rows), options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPEvents_IDX]), events, self);
             </inject-code>
         </add-function>
@@ -3593,7 +3613,7 @@
                 options.baseline = %4;
                 options.keyAxis = axisHandle(%5);
                 options.valueAxis = axisHandle(%6);
-                QCPStackedAreas* stacked = %CPPSELF->stack(*keys, copiesOf(*columns), options).get();
+                QCPStackedAreas* stacked = %CPPSELF->stack(*keys, asDoubles(*columns), options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStackedAreas_IDX]), stacked, self);
             </inject-code>
         </add-function>
@@ -3661,14 +3681,8 @@
                 QCPTracerOptions options;
                 options.style = %3;
                 options.size = QCP::PixelLength{%4};
-                std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%5, pen))
+                if (!penArgument(%5, options.pen) || !brushArgument(%6, options.brush))
                     return nullptr;
-                options.pen = pen.value_or(QPen());
-                std::optional&lt;QBrush&gt; brush;
-                if (!brushArgument(%6, brush))
-                    return nullptr;
-                options.brush = brush.value_or(QBrush());
                 QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
@@ -3703,10 +3717,8 @@
             <inject-code class="target" position="beginning">
                 const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -> QCPItemLine* {
                     QCPArrowOptions options;
-                    std::optional&lt;QPen&gt; pen;
-                    if (!penArgument(%3, pen))
+                    if (!penArgument(%3, options.pen))
                         return nullptr;
-                    options.pen = pen.value_or(QPen());
                     options.head = QCPLineEnding(%4);
                     return %CPPSELF->arrow(from, to, options).get();
                 }, %1, %2);
@@ -3717,19 +3729,19 @@
         </add-function>
         <add-function signature="axvline(double@key@, PyObject@pen@ = nullptr)" return-type="QCPItemStraightLine*">
             <inject-code class="target" position="beginning">
-                QCPShapeOptions shape;
-                if (!shapeOptionsFrom(shape, %2, nullptr))
+                QCPStraightLineOptions options;
+                if (!penArgument(%2, options.pen))
                     return nullptr;
-                QCPItemStraightLine* item = %CPPSELF->axvline(%1, shape).get();
+                QCPItemStraightLine* item = %CPPSELF->axvline(%1, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemStraightLine_IDX]), item, self);
             </inject-code>
         </add-function>
         <add-function signature="axhline(double@value@, PyObject@pen@ = nullptr)" return-type="QCPItemStraightLine*">
             <inject-code class="target" position="beginning">
-                QCPShapeOptions shape;
-                if (!shapeOptionsFrom(shape, %2, nullptr))
+                QCPStraightLineOptions options;
+                if (!penArgument(%2, options.pen))
                     return nullptr;
-                QCPItemStraightLine* item = %CPPSELF->axhline(%1, shape).get();
+                QCPItemStraightLine* item = %CPPSELF->axhline(%1, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemStraightLine_IDX]), item, self);
             </inject-code>
         </add-function>
@@ -3823,7 +3835,7 @@
                 const auto columns = addedColumnsOf({ { %1, "error" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0));
             </inject-code>
         </add-function>
         <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
@@ -3831,7 +3843,7 @@
                 const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
             </inject-code>
         </add-function>
         <add-function signature="feed()" return-type="QCPErrorBarsFeed">
@@ -3931,7 +3943,7 @@
                 const auto columns = appendedColumns(%1, "values");
                 if (!columns || !haveOneLength(*columns))
                     return nullptr;
-                %CPPSELF-&gt;setData(copiesOf(*columns));
+                %CPPSELF-&gt;setData(asDoubles(*columns));
             </inject-code>
         </add-function>
         <add-function signature="addData(PyObject@values@)" return-type="void">
@@ -4488,7 +4500,7 @@
                 const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
             </inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
@@ -4843,11 +4855,8 @@
                 const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -> QCPItemAnnotation* {
                     QCPAnnotationOptions options;
                     options.connector = %4;
-                    std::optional&lt;QPen&gt; pen;
-                    if (!penArgument(%5, pen))
+                    if (!penArgument(%5, options.pen))
                         return nullptr;
-                    if (pen)
-                        options.pen = *pen;
                     options.head = %6;
                     options.shrink = QCP::PixelLength{%7};
                     options.textStyle = %8;
@@ -4863,10 +4872,8 @@
             <inject-code class="target" position="beginning">
                 const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -> QCPItemLine* {
                     QCPArrowOptions options;
-                    std::optional&lt;QPen&gt; pen;
-                    if (!penArgument(%3, pen))
+                    if (!penArgument(%3, options.pen))
                         return nullptr;
-                    options.pen = pen.value_or(QPen());
                     options.head = QCPLineEnding(%4);
                     return %CPPSELF->arrow(from, to, options).get();
                 }, %1, %2);
@@ -4892,14 +4899,8 @@
                 QCPTracerOptions options;
                 options.style = %3;
                 options.size = QCP::PixelLength{%4};
-                std::optional&lt;QPen&gt; pen;
-                if (!penArgument(%5, pen))
+                if (!penArgument(%5, options.pen) || !brushArgument(%6, options.brush))
                     return nullptr;
-                options.pen = pen.value_or(QPen());
-                std::optional&lt;QBrush&gt; brush;
-                if (!brushArgument(%6, brush))
-                    return nullptr;
-                options.brush = brush.value_or(QBrush());
                 QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
@@ -5831,7 +5832,7 @@
                 const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
             </inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
@@ -5993,7 +5994,7 @@
                 const auto columns = addedColumnsOf({ { %1, "error" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0));
             </inject-code>
         </add-function>
         <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
@@ -6001,7 +6002,7 @@
                 const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
                 if (!columns)
                     return nullptr;
-                %CPPSELF-&gt;addData(asQVector(columns-&gt;at(0)), asQVector(columns-&gt;at(1)));
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
             </inject-code>
         </add-function>
         <add-function signature="removeFirst(int@count@)" return-type="void">
@@ -6016,7 +6017,7 @@
                 const auto columns = appendedColumns(%1, "values");
                 if (!columns || !haveOneLength(*columns))
                     return nullptr;
-                %CPPSELF-&gt;setData(copiesOf(*columns));
+                %CPPSELF-&gt;setData(asDoubles(*columns));
             </inject-code>
         </add-function>
         <add-function signature="addData(PyObject@values@)" return-type="void">
@@ -6117,10 +6118,8 @@
                 %PYARG_0 = %CONVERTTOPYTHON[QCPLine::LineStyle](style);</inject-code>
         </add-function>
         <modify-function signature="QCPGraph(QCP::Capabilities)" remove="all"/>
-        <!-- The vector and QVector overloads are replaced by setData(keys, values), which reads the
-             arrays in place. -->
-        <modify-function signature="setData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)" remove="all"/>
-        <modify-function signature="setData(std::vector&lt;double&gt;,std::vector&lt;double&gt;,bool)" remove="all"/>
+        <!-- Replaced by setData(keys, values), which reads the arrays in place. -->
+        <modify-function signature="^setData\(.*$" remove="all"/>
         <!-- Appends and removals on a graph that shows a caller's array copy the data into the graph first. -->
         <modify-function signature="^addData\(.*$" remove="all"/>
         <!-- The same arguments as QCPGraphFeed's addData, read by the same glue. -->

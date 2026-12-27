@@ -1025,6 +1025,46 @@ void TestTheme::anInsetTakesTheBackgroundOfThePlotItJoins()
     QCOMPARE(inset->backgroundBrush().color(), dark->background());
 }
 
+void TestTheme::aPartOfAShortcutFollowsTheTheme_data()
+{
+    using Shortcut = std::function<QCPLayerable*(QCPAxisRect&)>;
+    const QCP::Data a { 1, 1 };
+    const QCP::Data b { 3, 3 };
+    QTest::addColumn<Shortcut>("shortcut");
+    QTest::addColumn<QByteArray>("pen");
+    const auto row = [](const char* name, const char* pen, const Shortcut& shortcut)
+    { QTest::addRow("%s", name) << shortcut << QByteArray(pen); };
+    row("rect", "pen", [=](QCPAxisRect& rect) { return rect.rect(a, b).get(); });
+    row("ellipse", "pen", [=](QCPAxisRect& rect) { return rect.ellipse(a, b).get(); });
+    row("filled ellipse", "pen",
+        [=](QCPAxisRect& rect) { return rect.ellipse(a, b, { .brush = QBrush(Qt::red) }).get(); });
+    row("arrow", "pen", [=](QCPAxisRect& rect) { return rect.arrow(a, b).get(); });
+    row("axhline", "pen", [](QCPAxisRect& rect) { return rect.axhline(2).get(); });
+    row("axvline", "pen", [](QCPAxisRect& rect) { return rect.axvline(2).get(); });
+    row("axhspan", "borderPen", [](QCPAxisRect& rect) { return rect.axhspan(1, 2).get(); });
+    row("axvspan", "borderPen", [](QCPAxisRect& rect) { return rect.axvspan(1, 2).get(); });
+    row("annotation", "pen",
+        [=](QCPAxisRect& rect) { return rect.annotation(a, b, QStringLiteral("text")).get(); });
+    row("tracer", "pen",
+        [](QCPAxisRect& rect)
+        {
+            const auto graph = rect.line(std::vector { 1.0, 2.0 }, std::vector { 1.0, 2.0 });
+            return rect.tracer(graph, 1).get();
+        });
+}
+
+// A shortcut that is given no pen must not set one: a pen that is set no longer follows the theme.
+void TestTheme::aPartOfAShortcutFollowsTheTheme()
+{
+    QFETCH(std::function<QCPLayerable*(QCPAxisRect&)>, shortcut);
+    QFETCH(QByteArray, pen);
+    QCPLayerable* const part = shortcut(*mPlot->axisRect());
+    QVERIFY(part);
+    const auto dark = QCPTheme::dark(mPlot);
+    mPlot->setTheme(dark);
+    QCOMPARE(part->property(pen).value<QPen>().color(), dark->foreground());
+}
+
 void TestTheme::aTitleFollowsUntilItsElementIsGivenAColour()
 {
     const auto dark = QCPTheme::dark(mPlot);

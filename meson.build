@@ -200,6 +200,7 @@ neoqcp_moc_headers = [
             'src/datasource/growable-datasource.h',
             'src/datasource/inner-pool.h',
             'src/datasource/row-buffer.h',
+            'src/datasource/row-order.h',
             'src/datasource/marker-rows.h',
             'src/datasource/row-summary.h',
             'src/datasource/slot-array.h',

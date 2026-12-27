@@ -89,7 +89,7 @@ public:
     //! that add<T>(keys, values) needs no setData() call. A user type inherits it with
     //! using QCPPlottable1D<D>::QCPPlottable1D;
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPPlottable1D(const K& keys, const V& values)
+    QCPPlottable1D(K&& keys, V&& values)
         requires (qcp::valueColumnsOf<DataType> == 1);
     virtual ~QCPPlottable1D() override;
 
@@ -176,12 +176,10 @@ protected:
 
     // What the setData() and addData() with named columns call. The columns are the members of the row
     // after the sort key, in order. False when the rows are refused, which is reported.
-    bool setColumns(const QVector<double>& sortKeys, const std::vector<QVector<double>>& columns,
-                    bool alreadySorted);
     bool setColumns(std::vector<double> sortKeys, std::vector<std::vector<double>> columns,
                     bool alreadySorted);
-    bool addColumns(const QVector<double>& sortKeys, std::vector<QVector<double>> columns,
-                    bool alreadySorted);
+    bool addColumns(const std::vector<double>& sortKeys,
+                    const std::vector<std::vector<double>>& columns, bool alreadySorted);
     bool addRow(const DataType& row);
     //! Runs after every change of the rows, before anybody is told.
     virtual void rowsChanged() { }
@@ -202,6 +200,10 @@ private:
     void remove(double from, double to, Removal&& removal);
     void announceRows();
     [[nodiscard]] static qcp::RowNumbers<DataType> numbersOf(const DataType& row);
+    //! The sort keys of \a rows, and one column per other member.
+    template <typename R>
+    [[nodiscard]] static std::pair<std::vector<double>, std::vector<std::vector<double>>>
+    columnsOf(const R& rows);
 
     qcp::detail::HeldRows mRows;
 };
@@ -393,16 +395,14 @@ QCPPlottable1D<DataType, Base>::QCPPlottable1D(QCP::Capabilities required)
 */
 template <class DataType, class Base>
 template <QCPNumberRange K, QCPNumbersOnly V>
-QCPPlottable1D<DataType, Base>::QCPPlottable1D(const K& keys, const V& values)
+QCPPlottable1D<DataType, Base>::QCPPlottable1D(K&& keys, V&& values)
     requires (qcp::valueColumnsOf<DataType> == 1)
         : QCPPlottable1D()
 {
-    std::vector<double> sortKeys = qcp::toDoubles(keys);
-    std::vector<double> column = qcp::toDoubles(values);
+    std::vector<double> sortKeys = qcp::toDoubles(std::forward<K>(keys));
+    std::vector<double> column = qcp::toDoubles(std::forward<V>(values));
     QCP_CHECK_OR_RETURN(qcp::sameSize(sortKeys, column), "keys and values have different sizes");
-    std::vector<std::vector<double>> columns;
-    columns.push_back(std::move(column));
-    setColumns(std::move(sortKeys), std::move(columns), false);
+    setColumns(std::move(sortKeys), qcp::detail::listOf(std::move(column)), false);
 }
 
 template <class DataType, class Base>
@@ -483,21 +483,12 @@ bool QCPPlottable1D<DataType, Base>::setColumns(std::vector<double> sortKeys,
 }
 
 template <class DataType, class Base>
-bool QCPPlottable1D<DataType, Base>::setColumns(const QVector<double>& sortKeys,
-                                                const std::vector<QVector<double>>& columns,
-                                                bool alreadySorted)
-{
-    return setColumns(std::vector<double>(sortKeys.begin(), sortKeys.end()),
-                      qcp::detail::copiesOf(columns), alreadySorted);
-}
-
-template <class DataType, class Base>
-bool QCPPlottable1D<DataType, Base>::addColumns(const QVector<double>& sortKeys,
-                                                std::vector<QVector<double>> columns,
+bool QCPPlottable1D<DataType, Base>::addColumns(const std::vector<double>& sortKeys,
+                                                const std::vector<std::vector<double>>& columns,
                                                 bool alreadySorted)
 {
     return edit([&](Growable& rows)
-                { return rows.append(sortKeys, std::move(columns), alreadySorted); });
+                { return rows.append(sortKeys, qcp::detail::spansOf(columns), alreadySorted); });
 }
 
 template <class DataType, class Base>
@@ -508,9 +499,9 @@ bool QCPPlottable1D<DataType, Base>::addRow(const DataType& row)
 }
 
 template <class DataType, class Base>
-template <std::ranges::input_range R>
-    requires std::same_as<std::ranges::range_value_t<R>, DataType>
-void QCPPlottable1D<DataType, Base>::setData(const R& rows, bool alreadySorted)
+template <typename R>
+std::pair<std::vector<double>, std::vector<std::vector<double>>>
+QCPPlottable1D<DataType, Base>::columnsOf(const R& rows)
 {
     std::vector<double> sortKeys;
     std::vector<std::vector<double>> columns(qcp::valueColumnsOf<DataType>);
@@ -521,6 +512,15 @@ void QCPPlottable1D<DataType, Base>::setData(const R& rows, bool alreadySorted)
         for (std::size_t c = 0; c < columns.size(); ++c)
             columns[c].push_back(numbers[c + 1]);
     }
+    return { std::move(sortKeys), std::move(columns) };
+}
+
+template <class DataType, class Base>
+template <std::ranges::input_range R>
+    requires std::same_as<std::ranges::range_value_t<R>, DataType>
+void QCPPlottable1D<DataType, Base>::setData(const R& rows, bool alreadySorted)
+{
+    auto [sortKeys, columns] = columnsOf(rows);
     setColumns(std::move(sortKeys), std::move(columns), alreadySorted);
 }
 
@@ -529,16 +529,8 @@ template <std::ranges::input_range R>
     requires std::same_as<std::ranges::range_value_t<R>, DataType>
 void QCPPlottable1D<DataType, Base>::addData(const R& rows, bool alreadySorted)
 {
-    QVector<double> sortKeys;
-    std::vector<QVector<double>> columns(qcp::valueColumnsOf<DataType>);
-    for (const DataType& row : rows)
-    {
-        const auto numbers = numbersOf(row);
-        sortKeys.append(numbers[0]);
-        for (std::size_t c = 0; c < columns.size(); ++c)
-            columns[c].append(numbers[c + 1]);
-    }
-    addColumns(sortKeys, std::move(columns), alreadySorted);
+    const auto [sortKeys, columns] = columnsOf(rows);
+    addColumns(sortKeys, columns, alreadySorted);
 }
 
 template <class DataType, class Base>

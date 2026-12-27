@@ -31,6 +31,9 @@ Remove it with `customPlot->removeItem(item)`, or all of them with `clearItems()
 - `setRotation()` takes a `QCP::Degrees` (`45_deg`) and turns the text.
 - `$...$` spans are typeset as LaTeX, like axis labels.
 
+`axisRect->text(at, text, style)`, `arrow()`, `ellipse()`, `rect()`, `axvline()`, `axhspan()` and the others make an item in one call.
+Their options hold a field per setter: `ax->axvspan(2, 4, { .brush = QColor(255, 200, 0, 80) })`. A pen or a brush you leave out stays the item's own.
+
 <a href="api/classQCPItemLine.html">QCPItemLine</a> joins `start` to `end`.
 <a href="api/classQCPItemCurve.html">QCPItemCurve</a> does the same with a Bézier curve.
 Its `startDir` and `endDir` positions are the control points: the curve leaves `start` towards `startDir` and arrives at `end` from `endDir`.

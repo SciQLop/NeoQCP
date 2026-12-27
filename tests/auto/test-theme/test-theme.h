@@ -42,6 +42,8 @@ private slots:
     void aColourSetInAConstructorIsTheUsers();
     void theBackgroundFollowsUntilTheUserSetsIt();
     void anInsetTakesTheBackgroundOfThePlotItJoins();
+    void aPartOfAShortcutFollowsTheTheme_data();
+    void aPartOfAShortcutFollowsTheTheme();
     void aTitleFollowsUntilItsElementIsGivenAColour();
     void legendRowsFollowTheirLegend();
     void aThemeSignalsOnlyWhatItMoves();

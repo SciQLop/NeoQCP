@@ -49,6 +49,11 @@ private slots:
     void tracerWithoutOptionsTakesTheItemDefaults();
     void tracerFollowsACurveAtItsT();
     void tracerRefusesATargetItCannotFollow();
+    void movedVectorsAreMovedIntoTheShortcut_data();
+    void movedVectorsAreMovedIntoTheShortcut();
+    void copiedVectorsAreLeftAlone();
+    void itemsKeepWhatTheirOptionsLeaveOut();
+    void aTextTypesetsItsFormula();
 
 private:
     QCustomPlot* mPlot = nullptr;

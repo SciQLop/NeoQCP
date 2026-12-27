@@ -53,14 +53,14 @@ QTransform textFrame(const QPointF& anchor, double rotation)
     return frame;
 }
 
-//! \a style with the theme's foreground filled in when it names no colour of its own.
-QCPTextStyle themedTextStyle(const QCPTextStyle& style, const QColor& foreground)
+//! \a style with what it leaves out: the theme's foreground, and formulas typeset as any item does.
+QCPTextStyle drawnTextStyle(const QCPTextStyle& style, const QColor& foreground)
 {
-    if (style.color.isValid())
-        return style;
-    QCPTextStyle themed = style;
-    themed.color = foreground;
-    return themed;
+    QCPTextStyle drawn = style;
+    if (!style.color.isValid())
+        drawn.color = foreground;
+    drawn.mathText = style.mathText.value_or(true);
+    return drawn;
 }
 
 std::vector<QCP::Position> pixelPositions(const QPolygonF& line)
@@ -305,7 +305,7 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
     if (snapshot)
         context.recordEveryFrame();
 
-    const QCPTextStyle style = themedTextStyle(mTextStyle, context.theme().foreground());
+    const QCPTextStyle style = drawnTextStyle(mTextStyle, context.theme().foreground());
     const bool hasText = !mText.isEmpty();
     const QSize glyphs = hasText ? glyphSize(style) : QSize();
     const QRectF box = hasText ? QRectF(qcpTextLayout(style, glyphs).box) : QRectF();

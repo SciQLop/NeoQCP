@@ -116,20 +116,20 @@ void QCPHexbinFeed::setDataSource(std::shared_ptr<QCPDataSource> source) const
         std::source_location::current());
 }
 
-void QCPHexbin::setData(const QVector<double>& keys, const QVector<double>& values)
+void QCPHexbin::setData(std::vector<double> keys, std::vector<double> values)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    setDataSource(
-        std::make_shared<QCPSoADataSource<QVector<double>, QVector<double>>>(keys, values));
+    setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+        std::move(keys), std::move(values)));
 }
 
-void QCPHexbin::setData(const QVector<double>& keys, const QVector<double>& values,
-                        const QVector<double>& third)
+void QCPHexbin::setData(std::vector<double> keys, std::vector<double> values,
+                        std::vector<double> third)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, third),
                         "keys, values and the third column have different sizes");
-    setDataSource(std::make_shared<QCPSoADataSource<QVector<double>, QVector<double>>>(
-        keys, std::vector<QVector<double>> { values, third }));
+    setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
+        std::move(keys), qcp::detail::listOf(std::move(values), std::move(third))));
 }
 
 void QCPHexbin::setDataSource(std::unique_ptr<QCPDataSource> source)

@@ -7,8 +7,9 @@
 ![Qt 6.7+](https://img.shields.io/badge/Qt-6.7+-41cd52.svg)
 
 Fast, interactive 2D plotting for Qt 6 applications. NeoQCP is a modernized fork of
-[QCustomPlot](https://www.qcustomplot.com/): the same API, drawn on the GPU, with plottables
-that take millions of points without copying them.
+[QCustomPlot](https://www.qcustomplot.com/), drawn on the GPU, with plottables that take millions of
+points without copying them. The plot, its axes and its plottables keep their names, but not every call
+is the same: the [migration guide](https://neoqcp.readthedocs.io/en/latest/migrating.html) lists what changed.
 
 **[▶ Try it in your browser](https://sciqlop.github.io/NeoQCP/)**: the gallery plots, built to WebAssembly. Pan, zoom and select, no install needed.
 
@@ -48,7 +49,7 @@ With CMake, fetch and build it as part of your project:
 ```cmake
 cmake_minimum_required(VERSION 3.21)
 project(my-plot-app LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 

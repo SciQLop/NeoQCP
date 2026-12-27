@@ -293,18 +293,18 @@ void QCPPolarGraph::setScatterStyle(const QCPScatterStyle& style)
     qcpEmit(this, mParentPlot, &QCPPolarGraph::scatterStyleChanged, scatterStyle());
 }
 
-void QCPPolarGraph::setData(const QVector<double>& keys, const QVector<double>& values,
+void QCPPolarGraph::setData(std::vector<double> keys, std::vector<double> values,
                             bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    setColumns(keys, { values }, alreadySorted);
+    setColumns(std::move(keys), qcp::detail::listOf(std::move(values)), alreadySorted);
 }
 
-void QCPPolarGraph::addData(const QVector<double>& keys, const QVector<double>& values,
+void QCPPolarGraph::addData(std::vector<double> keys, std::vector<double> values,
                             bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
-    addColumns(keys, { values }, alreadySorted);
+    addColumns(keys, qcp::detail::listOf(std::move(values)), alreadySorted);
 }
 
 void QCPPolarGraph::addData(double key, double value)

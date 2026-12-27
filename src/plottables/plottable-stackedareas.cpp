@@ -270,16 +270,6 @@ void QCPStackedAreas::setData(std::vector<double> keys, std::vector<std::vector<
     announceDataChange();
 }
 
-void QCPStackedAreas::setData(const QVector<double>& keys,
-                              const std::vector<QVector<double>>& columns, bool alreadySorted)
-{
-    std::vector<std::vector<double>> copied;
-    copied.reserve(columns.size());
-    for (const QVector<double>& column : columns)
-        copied.emplace_back(column.begin(), column.end());
-    setData(std::vector<double>(keys.begin(), keys.end()), std::move(copied), alreadySorted);
-}
-
 void QCPStackedAreas::addData(std::vector<double> keys, std::vector<std::vector<double>> columns,
                               bool alreadySorted)
 {
@@ -295,23 +285,8 @@ void QCPStackedAreas::addData(std::vector<double> keys, std::vector<std::vector<
         qcp::reportMisuse(Q_FUNC_INFO, "the column count does not match the stacked areas");
         return;
     }
-    QVector<double> qKeys(keys.begin(), keys.end());
-    std::vector<QVector<double>> qColumns;
-    qColumns.reserve(columns.size());
-    for (std::vector<double>& column : columns)
-        qColumns.emplace_back(column.begin(), column.end());
-    if (source->append(qKeys, std::move(qColumns), alreadySorted))
+    if (source->append(keys, qcp::detail::spansOf(columns), alreadySorted))
         announceDataChange();
-}
-
-void QCPStackedAreas::addData(const QVector<double>& keys,
-                              const std::vector<QVector<double>>& columns, bool alreadySorted)
-{
-    std::vector<std::vector<double>> copied;
-    copied.reserve(columns.size());
-    for (const QVector<double>& column : columns)
-        copied.emplace_back(column.begin(), column.end());
-    addData(std::vector<double>(keys.begin(), keys.end()), std::move(copied), alreadySorted);
 }
 
 void QCPStackedAreas::removeDataBefore(double sortKey)

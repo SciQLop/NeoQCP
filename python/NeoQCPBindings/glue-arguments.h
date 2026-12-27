@@ -100,6 +100,19 @@ inline bool optionalNumber(PyObject* object, std::optional<double>& number)
     return true;
 }
 
+// A flag that None or nothing leaves out. False with the error set when \a object is no bool.
+inline bool optionalFlag(PyObject* object, const char* name, std::optional<bool>& flag)
+{
+    if (!isGiven(object))
+        return true;
+    if (!PyBool_Check(object)) {
+        PyErr_Format(PyExc_TypeError, "%s must be True, False or None, got %s", name, Py_TYPE(object)->tp_name);
+        return false;
+    }
+    flag = object == Py_True;
+    return true;
+}
+
 // The brush a call names. None or nothing is no brush (the item's own). Anything else a QBrush converts from is
 // a brush: a QBrush, a QColor, a Qt.GlobalColor or a gradient. False with the error set when it is none of those.
 // As for pens, a pointer conversion would take only a QBrush.
@@ -212,18 +225,10 @@ inline bool lineOptionsFrom(QCPLineOptions& options, PyObject* pen, PyObject* wi
 }
 
 // The options of a shape call: its outline pen and its fill brush, each kept at the item's own when null.
-// False with the error set when the pen is not a pen.
+// False with the error set when one is something else.
 inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, PyObject* brush)
 {
-    std::optional<QPen> outline;
-    std::optional<QBrush> fill;
-    if (!penArgument(pen, outline) || !brushArgument(brush, fill))
-        return false;
-    if (outline)
-        options.pen = *outline;
-    if (fill)
-        options.brush = *fill;
-    return true;
+    return penArgument(pen, options.pen) && brushArgument(brush, options.brush);
 }
 
 #endif

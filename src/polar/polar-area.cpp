@@ -770,21 +770,9 @@ QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPl
 {
     QCP_CHECK_OR_RETURN(parentPlot(), "the polar area is not in a plot", { });
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
-    QCPPlottable* const target
-        = targetHandle.read("a tracer needs a target", "the target handle is dead").live();
-    if (!target)
-        return { };
-    QCP_CHECK_OR_RETURN(target->followedColumns() > 0,
-                        "a tracer follows a QCPGraph, a QCPCurve or a QCPPolarGraph", { });
-    QCP_CHECK_OR_RETURN(target->area() && target->area().get() == this,
-                        "the tracer's target must be on this polar area", { });
-    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
-    if (!item)
-        return item;
-    item->follow(targetHandle);
-    item->setKey(key);
-    qcp::detail::styleTracer(item.get(), options);
-    return item;
+    const qcp::MisuseSite site(std::source_location::current());
+    return qcp::detail::tracerOn(*this, targetHandle, key, options,
+                                 "the tracer's target must be on this polar area");
 }
 
 QCPItemTextOps<QCPItemText, void> QCPPolarArea::text(QCP::Position at, const QString& text,

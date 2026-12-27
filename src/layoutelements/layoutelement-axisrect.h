@@ -147,12 +147,13 @@ struct QCPLineOptions
   line is above the second, the brush of the side where it is below, which components of each line
   bound the band, and its name in the legend.
 
-  \a belowBrush unset fills both sides with \a brush; a \c Qt::NoBrush leaves that side empty. The
-  same graph may be named twice, with two components: that is a fill between two columns.
+  \a brush unset keeps the fill's own, the translucent colour of the rect's cycle. \a belowBrush
+  unset fills both sides with \a brush. A \c Qt::NoBrush leaves its side empty. The same graph may
+  be named twice, with two components: that is a fill between two columns.
 */
 struct QCPFillOptions
 {
-    QBrush brush = { };
+    std::optional<QBrush> brush = std::nullopt;
     std::optional<QBrush> belowBrush = std::nullopt;
     int firstComponent = 0;
     int secondComponent = 0;
@@ -160,21 +161,30 @@ struct QCPFillOptions
 };
 
 /*!
-  How QCPAxisRect::ellipse() styles the item it makes: its outline pen and its fill brush.
+  How QCPAxisRect::ellipse(), rect(), axvspan(), axhspan() and zoomIndicator() style the item they
+  make: its outline pen and its fill brush. One left unset keeps the item's own.
 */
 struct QCPShapeOptions
 {
-    QPen pen = { };
-    QBrush brush = { };
+    std::optional<QPen> pen = std::nullopt;
+    std::optional<QBrush> brush = std::nullopt;
 };
 
 /*!
-  How QCPAxisRect::arrow() styles the arrow it makes: the pen of its shaft and the ending of its
-  head, which sits at the \a to end.
+  How QCPAxisRect::axvline() and axhline() style the line they make. No pen keeps the item's own.
+*/
+struct QCPStraightLineOptions
+{
+    std::optional<QPen> pen = std::nullopt;
+};
+
+/*!
+  How QCPAxisRect::arrow() styles the arrow it makes: the pen of its shaft, unset for the item's
+  own, and the ending of its head, which sits at the \a to end.
 */
 struct QCPArrowOptions
 {
-    QPen pen = { };
+    std::optional<QPen> pen = std::nullopt;
     QCPLineEnding head = QCPLineEnding::esSpikeArrow;
 };
 
@@ -184,14 +194,14 @@ struct QCPArrowOptions
   named after the setter it feeds, so a designated initialiser list reads as the setters it
   replaces.
 
-  \a shrink applies to both ends, the text's box and the target; a negative shrink counts as zero. A
-  default \a pen takes the theme's foreground. \a textStyle is the same
-  QCPTextStyle the drawing context takes; its padding is inside the box the connector leaves.
+  \a shrink applies to both ends, the text's box and the target; a negative shrink counts as zero.
+  No \a pen keeps the item's own. \a textStyle is the same QCPTextStyle the drawing context takes;
+  its padding is inside the box the connector leaves.
 */
 struct QCPAnnotationOptions
 {
     QCPConnector connector = { };
-    QPen pen = { };
+    std::optional<QPen> pen = std::nullopt;
     QCPLineEnding head = { };
     QCP::PixelLength shrink = { };
     QCPTextStyle textStyle = { };
@@ -215,6 +225,29 @@ struct QCPColorMapOptions
     std::optional<QCPRange> dataRange = std::nullopt;
     QString name = { };
     QCPContourOptions contours = { };
+    //! The key axis of the map; empty keeps the rect's bottom axis. Must be one of this rect's
+    //! axes.
+    QCPHandle<QCPAxis> keyAxis = { };
+    //! The value axis of the map; empty keeps the rect's left axis. Must be one of this rect's
+    //! axes.
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::contour() draws its lines: the levels, five automatic ones when none are given,
+  the pen of the lines, a style of its own for some levels, the format of the labels and whether
+  they show, and the name and axes. No \a pen keeps the lines' own.
+*/
+struct QCPContourPlotOptions
+{
+    QCPContourLevels levels = true;
+    std::optional<QPen> pen = std::nullopt;
+    QVector<QCPContourStyle> styles = { };
+    QCPContourLabelFormat labelFormat = { };
+    bool labels = false;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
 };
 
 /*!
@@ -410,15 +443,15 @@ public:
     // graph's data constructor, and \a options feeds its pen, name and scatter style. Defined in
     // axisrect-shortcuts.h, after the graph and the items exist.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPGraphOps<QCPGraph, void> line(const K& keys, const V& values,
+    QCPGraphOps<QCPGraph, void> line(K&& keys, V&& values,
                                      const QCPLineOptions& options = { });
     //! One component per value column, as add<QCPGraph>(keys, columns) draws them.
     template <QCPNumberRange K, QCPColumns C>
-    QCPGraphOps<QCPGraph, void> line(const K& keys, const C& columns,
+    QCPGraphOps<QCPGraph, void> line(K&& keys, C&& columns,
                                      const QCPLineOptions& options = { });
     //! The category form of line(): one point per name, at its index on the category axis.
     template <QCPNumbersOnly V>
-    QCPGraphOps<QCPGraph, void> line(const QStringList& names, const V& values,
+    QCPGraphOps<QCPGraph, void> line(const QStringList& names, V&& values,
                                      const QCPLineOptions& options = { });
     // The area between \a first and \a second, in one call: the fill draws under both lines and
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
@@ -441,10 +474,10 @@ public:
                                                     const QCPShapeOptions& options = { });
     // The vertical line through \a key and the horizontal line through \a value, each across the
     // whole rect. Defined in axisrect-shortcuts.h.
-    QCPItemStraightLineOps<QCPItemStraightLine, void> axvline(double key,
-                                                              const QCPShapeOptions& options = { });
-    QCPItemStraightLineOps<QCPItemStraightLine, void> axhline(double value,
-                                                              const QCPShapeOptions& options = { });
+    QCPItemStraightLineOps<QCPItemStraightLine, void>
+    axvline(double key, const QCPStraightLineOptions& options = { });
+    QCPItemStraightLineOps<QCPItemStraightLine, void>
+    axhline(double value, const QCPStraightLineOptions& options = { });
     // The band between two keys, or between two values, across the whole rect.
     QCPItemSpanOps<QCPItemSpan, void> axvspan(double lower, double upper,
                                               const QCPShapeOptions& options = { });
@@ -476,41 +509,41 @@ public:
     // x and y need a value each and z exactly that many, or the call is misuse: one report and an
     // empty handle. Defined in axisrect-shortcuts.h, after the map exists.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-    QCPColorMapOps<QCPColorMap, void> colorMap(const X& x, const Y& y, const Z& z,
+    QCPColorMapOps<QCPColorMap, void> colorMap(X&& x, Y&& y, Z&& z,
                                                  const QCPColorMapOptions& options = { });
     // The columns form of colorMap(): one column of \a z per \a x value, each of y.size() values,
     // flattened x-major. Ragged columns, a column length other than y.size(), or a count other than
     // x.size(), are misuse: one report and an empty handle.
     template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-    QCPColorMapOps<QCPColorMap, void> colorMap(const X& x, const Y& y, const Z& z,
+    QCPColorMapOps<QCPColorMap, void> colorMap(X&& x, Y&& y, Z&& z,
                                                  const QCPColorMapOptions& options = { });
 
     // Bars of \a values at \a keys, one bar per pair, on the axes \a options names. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPBarsOps<QCPBars, void> bar(const K& keys, const V& values, const QCPBarOptions& options = { });
+    QCPBarsOps<QCPBars, void> bar(K&& keys, V&& values, const QCPBarOptions& options = { });
     //! The category form of bar(): one bar per name, at its index on the category axis.
     template <QCPNumbersOnly V>
-    QCPBarsOps<QCPBars, void> bar(const QStringList& names, const V& values,
+    QCPBarsOps<QCPBars, void> bar(const QStringList& names, V&& values,
                                   const QCPBarOptions& options = { });
     // Markers of \a values at \a keys, with no line between them. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPGraphOps<QCPGraph, void> scatter(const K& keys, const V& values,
+    QCPGraphOps<QCPGraph, void> scatter(K&& keys, V&& values,
                                         const QCPScatterOptions& options = { });
     //! The category form of scatter(): one marker per name, at its index on the category axis.
     template <QCPNumbersOnly V>
-    QCPGraphOps<QCPGraph, void> scatter(const QStringList& names, const V& values,
+    QCPGraphOps<QCPGraph, void> scatter(const QStringList& names, V&& values,
                                         const QCPScatterOptions& options = { });
     // Error bars of \a errors either side of \a values, at \a keys: the bars run from value - error
     // to value + error. The bounds form takes the two ends of each bar, \a lower and \a upper, as
     // they are. Both are one graph with the bars drawn through setComponentErrorBars(), and a line
     // through the values unless options.line is false. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly E>
-    QCPGraphOps<QCPGraph, void> errorbar(const K& keys, const V& values, const E& errors,
+    QCPGraphOps<QCPGraph, void> errorbar(K&& keys, V&& values, E&& errors,
                                          const QCPErrorbarOptions& options = { });
     template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly L, QCPNumbersOnly U>
-    QCPGraphOps<QCPGraph, void> errorbar(const K& keys, const V& values, const L& lower,
-                                         const U& upper, const QCPErrorbarOptions& options = { });
+    QCPGraphOps<QCPGraph, void> errorbar(K&& keys, V&& values, L&& lower,
+                                         U&& upper, const QCPErrorbarOptions& options = { });
     // The histogram of \a samples, NaN and infinities left out, binned by options.bins. Empty
     // samples give an empty histogram. Defined in axisrect-shortcuts.h.
     template <QCPNumbersOnly S>
@@ -519,7 +552,7 @@ public:
     // with the outliers beyond the whiskers. A key without a finite sample gets no box. The other
     // form takes the five statistics as they are. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, std::ranges::forward_range S>
-    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const K& keys, const S& samplesPerKey,
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(K&& keys, const S& samplesPerKey,
                                                           const QCPBoxOptions& options = { });
     //! The category form of boxplot(): one box per name, at its index on the category axis.
     template <std::ranges::forward_range S>
@@ -528,64 +561,58 @@ public:
                                                           const QCPBoxOptions& options = { });
     template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
               QCPNumbersOnly UQ, QCPNumbersOnly MX>
-    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const K& keys, const MN& minimum,
-                                                          const LQ& lowerQuartile, const MD& median,
-                                                          const UQ& upperQuartile, const MX& maximum,
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(K&& keys, MN&& minimum,
+                                                          LQ&& lowerQuartile, MD&& median,
+                                                          UQ&& upperQuartile, MX&& maximum,
                                                           const QCPBoxOptions& options = { });
     // Stacked areas of one column per value column in \a columns, over \a keys, with the names and
     // baseline \a options names. Defined in axisrect-shortcuts.h. The options struct is defined
     // there, after this class.
     template <QCPNumberRange K, QCPColumns C>
-    QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns);
+    QCPStackedAreasOps<QCPStackedAreas, void> stack(K&& keys, C&& columns);
     template <QCPNumberRange K, QCPColumns C>
-    QCPStackedAreasOps<QCPStackedAreas, void> stack(const K& keys, const C& columns,
+    QCPStackedAreasOps<QCPStackedAreas, void> stack(K&& keys, C&& columns,
                                                     const QCPStackOptions& options);
     // Bubbles of \a sizes at (\a x, \a y), with optional colour values and diameters. Defined in
     // axisrect-shortcuts.h; the options struct is defined in plottable-bubbles.h.
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
-    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes);
+    QCPBubblesOps<QCPBubbles, void> bubbles(X&& x, Y&& y, S&& sizes);
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly S>
-    QCPBubblesOps<QCPBubbles, void> bubbles(const X& x, const Y& y, const S& sizes,
+    QCPBubblesOps<QCPBubbles, void> bubbles(X&& x, Y&& y, S&& sizes,
                                             const QCPBubbleOptions& options);
-    // Contours of a grid (x, y, z) at \a levels without the colour map's colours or colour bar.
-    // Defined in axisrect-shortcuts.h.
-    template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z, QCPNumberRange L>
-    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z, const L& levels);
-    template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z, QCPNumberRange L>
-    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z, const L& levels);
-    template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z,
-                                              std::initializer_list<double> levels);
-    template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-    QCPColorMapOps<QCPColorMap, void> contour(const X& x, const Y& y, const Z& z,
-                                              std::initializer_list<double> levels);
+    // Contour lines of the grid (x, y, z), without the colour map's colours or colour bar. \a z is
+    // flat or in columns, as for colorMap(). Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange X, QCPNumberRange Y, typename Z>
+        requires QCPNumbersOnly<Z> || QCPColumns<Z>
+    QCPColorMapOps<QCPColorMap, void> contour(X&& x, Y&& y, Z&& z,
+                                              const QCPContourPlotOptions& options = { });
     // Hexagonal bins of scattered (x, y) samples, coloured by count or by the mean of
     // options.values. Defined in axisrect-shortcuts.h; the options struct is in
     // plottable-hexbin.h.
     template <QCPNumberRange X, QCPNumbersOnly Y>
-    QCPHexbinOps<QCPHexbin, void> hexbin(const X& x, const Y& y);
+    QCPHexbinOps<QCPHexbin, void> hexbin(X&& x, Y&& y);
     template <QCPNumberRange X, QCPNumbersOnly Y>
-    QCPHexbinOps<QCPHexbin, void> hexbin(const X& x, const Y& y,
+    QCPHexbinOps<QCPHexbin, void> hexbin(X&& x, Y&& y,
                                          const QCPHexbinOptions& options);
     // Event ticks of one row of times per line: offsets and tick length are options. Defined in
     // axisrect-shortcuts.h.
     template <QCPColumns C>
-    QCPEventsOps<QCPEvents, void> events(const C& timesPerRow,
+    QCPEventsOps<QCPEvents, void> events(C&& timesPerRow,
                                          const QCPEventsOptions& options = { });
     template <QCPNumbersOnly T>
-    QCPEventsOps<QCPEvents, void> events(const T& times, const QCPEventsOptions& options = { });
+    QCPEventsOps<QCPEvents, void> events(T&& times, const QCPEventsOptions& options = { });
     // Vector fields: one arrow per (x, y, u, v), with scale, pivot and colour options. Defined in
     // axisrect-shortcuts.h; the options struct is defined in plottable-vectorfield.h.
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
-    QCPVectorFieldOps<QCPVectorField, void> quiver(const X& x, const Y& y, const U& u, const W& v);
+    QCPVectorFieldOps<QCPVectorField, void> quiver(X&& x, Y&& y, U&& u, W&& v);
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
-    QCPVectorFieldOps<QCPVectorField, void> quiver(const X& x, const Y& y, const U& u, const W& v,
+    QCPVectorFieldOps<QCPVectorField, void> quiver(X&& x, Y&& y, U&& u, W&& v,
                                                    const QCPVectorFieldOptions& options);
     // Streamlines of a field (x, y, u, v) on the grid x x y, with the density and name of
     // \a options. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
-    QCPStreamlinesOps<QCPStreamlines, void> streamlines(const X& x, const Y& y, const U& u,
-                                                        const V& v,
+    QCPStreamlinesOps<QCPStreamlines, void> streamlines(X&& x, Y&& y, U&& u,
+                                                        V&& v,
                                                         const QCPStreamlinesOptions& options = { });
     //! The source form of streamlines(): two field sources of a colour map, u and v.
     QCPStreamlinesOps<QCPStreamlines, void> streamlines(std::shared_ptr<const QCPDataSource2D> u,
@@ -593,17 +620,17 @@ public:
                                                         const QCPStreamlinesOptions& options = { });
     // Violins: one Gaussian density per key from its samples, styled by \a options. Defined in
     // axisrect-shortcuts.h.
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    QCPViolinOps<QCPViolin, void> violin(const K& keys, const S& samplesPerKey,
+    template <QCPNumberRange K, QCPColumns S>
+    QCPViolinOps<QCPViolin, void> violin(K&& keys, S&& samplesPerKey,
                                          const QCPViolinOptions& options = { });
     //! The category form of violin(): one violin per name, at its index on the category axis.
-    template <std::ranges::forward_range S>
-    QCPViolinOps<QCPViolin, void> violin(const QStringList& names, const S& samplesPerKey,
+    template <QCPColumns S>
+    QCPViolinOps<QCPViolin, void> violin(const QStringList& names, S&& samplesPerKey,
                                          const QCPViolinOptions& options = { });
     // The curve through \a t, \a keys and \a values, styled by \a options. Defined in
     // axisrect-shortcuts.h.
     template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>
-    QCPCurveOps<QCPCurve, void> curve(const T& t, const K& keys, const V& values,
+    QCPCurveOps<QCPCurve, void> curve(T&& t, K&& keys, V&& values,
                                       const QCPLineOptions& options = { });
     // The candles of open, high, low and close at \a keys, styled by \a options. Defined in
     // axisrect-shortcuts.h.
@@ -611,12 +638,12 @@ public:
     // options is declared here and the one without takes its defaults there.
     template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
               QCPNumbersOnly C>
-    QCPFinancialOps<QCPFinancial, void> candlestick(const K& keys, const O& open, const H& high,
-                                                    const L& low, const C& close);
+    QCPFinancialOps<QCPFinancial, void> candlestick(K&& keys, O&& open, H&& high,
+                                                    L&& low, C&& close);
     template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
               QCPNumbersOnly C>
-    QCPFinancialOps<QCPFinancial, void> candlestick(const K& keys, const O& open, const H& high,
-                                                    const L& low, const C& close,
+    QCPFinancialOps<QCPFinancial, void> candlestick(K&& keys, O&& open, H&& high,
+                                                    L&& low, C&& close,
                                                     const QCPCandlestickOptions& options);
 
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);

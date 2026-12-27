@@ -94,15 +94,15 @@ public:
     QCPCurve();
     //! T, keys and values, as setData() takes them.
     template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
-    QCPCurve(const T& t, const K& keys, const V& values, bool alreadySorted = false) : QCPCurve()
+    QCPCurve(T&& t, K&& keys, V&& values, bool alreadySorted = false) : QCPCurve()
     {
-        setData(t, keys, values, alreadySorted);
+        setData(std::forward<T>(t), std::forward<K>(keys), std::forward<V>(values), alreadySorted);
     }
     //! Keys and values, as setData() takes them: a curve whose points follow the keys.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPCurve(const K& keys, const V& values) : QCPCurve()
+    QCPCurve(K&& keys, V&& values) : QCPCurve()
     {
-        setData(keys, values);
+        setData(std::forward<K>(keys), std::forward<V>(values));
     }
     ~QCPCurve() override;
 
@@ -115,43 +115,46 @@ public:
 
     // setters:
     using QCPPlottable1D<QCPCurveData, QCPLine>::setData;
-    void setData(const QVector<double>& t, const QVector<double>& keys,
-                 const QVector<double>& values, bool alreadySorted = false);
-    void setData(const QVector<double>& keys, const QVector<double>& values);
+    void setData(std::vector<double> t, std::vector<double> keys,
+                 std::vector<double> values, bool alreadySorted = false);
+    void setData(std::vector<double> keys, std::vector<double> values);
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
-    template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const T& t, const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumbersOnly T = qcp::Doubles, QCPNumberRange K = qcp::Doubles,
+              QCPNumbersOnly V = qcp::Doubles>
+    void setData(T&& t, K&& keys, V&& values, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(t),
-                qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(qcp::toDoubles(std::forward<T>(t)),
+                qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values));
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)));
     }
     //! An equal pen leaves the recording alone: the curve has one component.
     void setPen(const QPen& pen) override;
 
     // non-property methods:
     using QCPPlottable1D<QCPCurveData, QCPLine>::addData;
-    void addData(const QVector<double>& t, const QVector<double>& keys,
-                 const QVector<double>& values, bool alreadySorted = false);
-    template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
-    void addData(const T& t, const K& keys, const V& values, bool alreadySorted = false)
+    void addData(std::vector<double> t, std::vector<double> keys, std::vector<double> values,
+                 bool alreadySorted = false);
+
+    template <QCPNumbersOnly T = qcp::Doubles, QCPNumberRange K = qcp::Doubles,
+              QCPNumbersOnly V = qcp::Doubles>
+    void addData(T&& t, K&& keys, V&& values, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(t),
-                qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        addData(qcp::toDoubles(std::forward<T>(t)),
+                qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)), alreadySorted);
     }
-    void addData(const QVector<double>& keys, const QVector<double>& values);
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void addData(const K& keys, const V& values)
+    void addData(std::vector<double> keys, std::vector<double> values);
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(K&& keys, V&& values)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values));
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<V>(values)));
     }
     void addData(double t, double key, double value);
     void addData(double key, double value);
@@ -224,27 +227,23 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    Ret setData(const QVector<double>& t, const QVector<double>& keys,
-                const QVector<double>& values, bool alreadySorted = false)
-    {
-        return this->apply([&](T& p) { p.setData(t, keys, values, alreadySorted); });
-    }
-
-    Ret setData(const QVector<double>& keys, const QVector<double>& values)
-    {
-        return this->apply([&](T& p) { p.setData(keys, values); });
-    }
-
     //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
-    template <QCPNumbersOnly T0, QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const T0& t, const K& keys, const V& values, bool alreadySorted = false)
+    template <QCPNumbersOnly T0 = qcp::Doubles, QCPNumberRange K = qcp::Doubles,
+              QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(T0&& t, K&& keys, V&& values, bool alreadySorted = false)
     {
-        return this->apply([&](T& p) { p.setData(t, keys, values, alreadySorted); });
+        return this->apply(
+            [&](T& p)
+            {
+                p.setData(std::forward<T0>(t), std::forward<K>(keys), std::forward<V>(values),
+                          alreadySorted);
+            });
     }
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const K& keys, const V& values)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& values)
     {
-        return this->apply([&](T& p) { p.setData(keys, values); });
+        return this->apply([&](T& p)
+                           { p.setData(std::forward<K>(keys), std::forward<V>(values)); });
     }
 
     Ret setScatterStyle(const QCPScatterStyle& style)

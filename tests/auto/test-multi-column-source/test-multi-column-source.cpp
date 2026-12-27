@@ -1100,7 +1100,7 @@ void TestMultiColumnSource::editsReportWhatTheyDid()
         const auto& edit = source.lastEdit();
         return Edit { edit.removedFront, edit.added, edit.other };
     };
-    const QVector<double> five { 1000, 1001, 1002, 1003, 1004 };
+    const std::vector<double> five { 1000, 1001, 1002, 1003, 1004 };
     Growable source = sourceWith(plainRows(100));
     QCOMPARE(lastEdit(source), Edit(0, 0, false));
     QVERIFY(source.append(five, { five, five }));
@@ -1151,7 +1151,7 @@ void TestMultiColumnSource::gapsFollowEveryEdit()
     Growable source = sourceWith(plainRows(100));
     QVERIFY(!source.gapsBefore(0, 100).hasAnyGap);
     QVERIFY(source.removeBefore(100));
-    QVector<double> keys;
+    std::vector<double> keys;
     for (int i = 0; i < 10; ++i)
         keys.push_back(1000 + 10 * i + (i >= 5 ? 500 : 0)); // a hole before the sixth
     QVERIFY(source.append(keys, { keys, keys }));
@@ -1205,7 +1205,7 @@ void TestMultiColumnSource::blocksMergeLikeAPlainMerge()
         std::vector<Row> expected;
         std::ranges::merge(old, fresh, std::back_inserter(expected), keysFirst); // old first when equal
 
-        QVector<double> keys, values;
+        std::vector<double> keys, values;
         for (const auto& [key, value] : old)
         {
             keys.push_back(key);
@@ -1238,10 +1238,10 @@ void TestMultiColumnSource::aBlockWronglySaidToBeSortedLosesNoRow()
     for (const bool shared : { false, true })
     {
         Growable source;
-        QVERIFY(source.append({ 0, 10, 20, 30 }, { QVector<double> { 0, 1, 2, 3 } }));
-        QVERIFY(source.append({ 40, 50 }, { QVector<double> { 4, 5 } }));
+        QVERIFY(source.append({ 0, 10, 20, 30 }, { std::vector<double> { 0, 1, 2, 3 } }));
+        QVERIFY(source.append({ 40, 50 }, { std::vector<double> { 4, 5 } }));
         const auto snapshot = shared ? source.snapshot() : nullptr;
-        QVERIFY(source.append({ 25, 5, 35 }, { QVector<double> { 6, 7, 8 } }, true));
+        QVERIFY(source.append({ 25, 5, 35 }, { std::vector<double> { 6, 7, 8 } }, true));
         const auto* values = static_cast<const double*>(source.rawColumn(0).data);
         std::vector<double> held(values, values + source.size());
         std::ranges::sort(held);
@@ -1562,7 +1562,7 @@ void TestMultiColumnSource::growableBlockAppendsDoNotMoveTheRowsEachTime()
         const auto* keysBefore = source.rawKeyData();
         const auto* valuesBefore = source.rawColumn(0).data;
         const double next = rows + 2.0 * i;
-        QVERIFY(source.append(QVector<double>{next, next + 1}, {QVector<double>{1.0, 2.0}}));
+        QVERIFY(source.append(std::vector<double>{next, next + 1}, {std::vector<double>{1.0, 2.0}}));
         keyMoves += source.rawKeyData() != keysBefore;
         valueMoves += source.rawColumn(0).data != valuesBefore;
     }

@@ -19,6 +19,7 @@
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <ranges>
 #include <source_location>
 #include <span>
 #include <stdexcept>
@@ -137,6 +138,12 @@ const std::vector<NamedFeedCall>& graphFeedCalls()
         { "addData(QVector)",
           [](const QCPGraphFeed& f)
           { f.addData(QVector<double> { 3, 4 }, QVector<double> { 2, 3 }); }, 5 },
+        { "addData(ranges)",
+          [](const QCPGraphFeed& f) { f.addData(FloatPoints { 3, 4 }, std::views::iota(2, 4)); }, 5 },
+        { "addData(braced lists)", [](const QCPGraphFeed& f) { f.addData({ 3, 4 }, { 2, 3 }); }, 5 },
+        { "addData(float columns)",
+          [](const QCPGraphFeed& f)
+          { f.addData(Points { 3, 4 }, std::vector<FloatPoints> { { 2, 3 } }); }, 5 },
         { "addData(double)", [](const QCPGraphFeed& f) { f.addData(3, 4); }, 4 },
         { "addData(columns)",
           [](const QCPGraphFeed& f)
@@ -156,6 +163,15 @@ const std::vector<NamedFeedCall>& graphFeedCalls()
           {
               f.viewData(std::span<const double>(keys),
                          std::vector<std::span<const double>> { values }, qcp::unowned);
+          },
+          2 },
+        { "viewData(containers)",
+          [](const QCPGraphFeed& f) { f.viewData(keys, values, qcp::unowned); }, 2 },
+        { "viewData(list of containers)",
+          [](const QCPGraphFeed& f)
+          {
+              static const std::vector<Points> columns { { 2, 3 }, { 4, 5 } };
+              f.viewData(keys, columns, qcp::unowned);
           },
           2 },
         { "viewRowMajorData",
@@ -1667,7 +1683,7 @@ void TestDataFeed::leavingWhileACallWaits()
     int applied = 0;
     const auto payload = [&freed] { return std::shared_ptr<void>(nullptr, [&freed](void*) { ++freed; }); };
     ClosedPool pool;
-    qcp::detail::postAppend(feed, 1, [&applied, held = payload()](QCPGraph&) { ++applied; },
+    qcp::detail::postEdit(feed, 1, [&applied, held = payload()](QCPGraph&) { ++applied; },
                             std::source_location::current());
     qcp::detail::post<QCPGraph>(feed, [&applied, held = payload()](QCPGraph&) { ++applied; },
                                 std::source_location::current());
@@ -1700,6 +1716,39 @@ void TestDataFeed::aCallRefusedAfterAWaitIsReportedOnce()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY2(test_misuse::calls[0].where.find("QCPGraphFeed::addData") != std::string::npos,
              test_misuse::calls[0].where.c_str());
+}
+
+void TestDataFeed::theFirstEditOfABigGraphOfMovedFloatsWaitsForAWorker_data()
+{
+    QTest::addColumn<bool>("removes");
+    QTest::newRow("append") << false;
+    QTest::newRow("removal") << true;
+}
+
+void TestDataFeed::theFirstEditOfABigGraphOfMovedFloatsWaitsForAWorker()
+{
+    QFETCH(bool, removes);
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    const QCPGraphFeed feed = graph->feed();
+    const Points ramp = rampRows(kFullRows);
+    const FloatPoints floats(ramp.begin(), ramp.end());
+    feed.setData(FloatPoints(floats), std::vector<FloatPoints> { floats });
+    QTRY_VERIFY_WITH_TIMEOUT(graph->dataCount() == kFullRows && !graph->busy(), kWaitLimitMs);
+    QCOMPARE(graph->dataSource()->rawColumn(0).type, QCPRawColumn::Type::Float);
+
+    ClosedPool pool;
+    if (removes)
+        feed.removeDataBefore(1);
+    else
+        feed.addData(kFullRows, kFullRows);
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(kFullRows));
+    pool.open();
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(kFullRows + (removes ? -1 : 1)), kWaitLimitMs);
+    QCOMPARE(graph->dataSource()->rawColumn(0).type, QCPRawColumn::Type::Double);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
 // A slot of a feed call calls addData() itself: its rows are there when it returns, as always.

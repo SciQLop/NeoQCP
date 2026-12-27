@@ -355,6 +355,18 @@ void TestContourLabels::colorMapOptionsCarryContours()
     QCOMPARE(automatic->lastContourLevels().size(), 4);
 }
 
+void TestContourLabels::theColumnsFormCarriesContoursToo()
+{
+    const std::vector<double> x { 0, 1, 2 };
+    const std::vector<double> y { 0, 1 };
+    const std::vector<std::vector<double>> columns { { 0, 0 }, { 1, 1 }, { 2, 2 } };
+    const auto map = mPlot->axisRect()->colorMap(
+        x, y, columns, { .colorBar = false, .contours = { .levels = { 0.5, 1.5 }, .labels = true } });
+    QVERIFY(map);
+    QCOMPARE(map->contourLevels(), (QVector<double> { 0.5, 1.5 }));
+    QVERIFY(map->contourLabelEnabled());
+}
+
 void TestContourLabels::rectContourDrawsLinesWithoutColours()
 {
     const QVector<double> x { 0, 1, 2, 3, 4 };
@@ -363,7 +375,7 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
     for (int ki = 0; ki < x.size(); ++ki)
         for (int vi = 0; vi < y.size(); ++vi)
             z[ki * y.size() + vi] = x[ki];
-    const auto map = mPlot->axisRect()->contour(x, y, z, { 1.0, 2.0, 3.0 });
+    const auto map = mPlot->axisRect()->contour(x, y, z, { .levels = { 1.0, 2.0, 3.0 } });
     QVERIFY(map);
     QVERIFY(!map->imageVisible());
     QVERIFY(!map->colorScale());
@@ -391,9 +403,68 @@ void TestContourLabels::rectContourDrawsLinesWithoutColours()
     QCOMPARE(styled, 1);
 
     const test_misuse::Scoped misuse;
-    const auto bad = mPlot->axisRect()->contour(x, y, z, std::vector<double> {});
+    const auto bad = mPlot->axisRect()->contour(x, y, z, { .levels = std::vector<double> {} });
     QVERIFY(!bad);
     QVERIFY(!test_misuse::calls.empty());
+}
+
+void TestContourLabels::rectContourTakesItsOptions_data()
+{
+    QTest::addColumn<bool>("inColumns");
+    QTest::newRow("a flat z") << false;
+    QTest::newRow("a z in columns") << true;
+}
+
+void TestContourLabels::rectContourTakesItsOptions()
+{
+    QFETCH(bool, inColumns);
+    const std::vector<double> x { 0, 1, 2 };
+    const std::vector<double> y { 0, 1 };
+    const std::vector<double> flat { 0, 0, 1, 1, 2, 2 };
+    const std::vector<std::vector<double>> columns { { 0, 0 }, { 1, 1 }, { 2, 2 } };
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPContourPlotOptions options {
+        .levels = { 0.5, 1.5 },
+        .pen = QPen(Qt::red, 2),
+        .styles = { { .level = 0.5, .pen = QPen(Qt::blue, 3), .label = "low" } },
+        .labelFormat = { .format = 'f', .precision = 3 },
+        .labels = true,
+        .name = "lines",
+        .keyAxis = rect->axis(QCPAxis::atTop),
+        .valueAxis = rect->axis(QCPAxis::atRight),
+    };
+    const auto map
+        = inColumns ? rect->contour(x, y, columns, options) : rect->contour(x, y, flat, options);
+    QVERIFY(map);
+    QCOMPARE(map->contourLevels(), (QVector<double> { 0.5, 1.5 }));
+    QCOMPARE(map->contourPen(), QPen(Qt::red, 2));
+    QCOMPARE(map->contourStyles().size(), 1);
+    QCOMPARE(map->contourLabelFormat().precision, 3);
+    QVERIFY(map->contourLabelEnabled());
+    QCOMPARE(map->name(), QStringLiteral("lines"));
+    QVERIFY(map->keyAxis() == rect->axis(QCPAxis::atTop));
+    QVERIFY(map->valueAxis() == rect->axis(QCPAxis::atRight));
+
+    const auto plain = inColumns ? rect->contour(x, y, columns) : rect->contour(x, y, flat);
+    QVERIFY(plain);
+    QCOMPARE(plain->autoContourLevelCount(), 5);
+    QVERIFY(plain->keyAxis() == rect->axis(QCPAxis::atBottom));
+}
+
+void TestContourLabels::colorMapsTakeTheirAxes()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const std::vector<double> x { 0, 1 }, y { 0, 1 };
+    const QCPColorMapOptions options { .keyAxis = rect->axis(QCPAxis::atTop),
+                                       .valueAxis = rect->axis(QCPAxis::atRight) };
+    for (const auto& map : { rect->colorMap(x, y, std::vector<double> { 1, 2, 3, 4 }, options),
+                             rect->colorMap(x, y, std::vector<std::vector<double>> { { 1, 2 }, { 3, 4 } },
+                                            options) })
+    {
+        QVERIFY(map);
+        QVERIFY(map->keyAxis() == rect->axis(QCPAxis::atTop));
+        QVERIFY(map->valueAxis() == rect->axis(QCPAxis::atRight));
+    }
 }
 
 void TestContourLabels::contoursOnNegativeLogRanges()

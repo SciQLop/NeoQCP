@@ -176,9 +176,10 @@ QCPErrorBarsFeed QCPErrorBars::feed()
 
   \see addData
 */
-void QCPErrorBars::setData(const QVector<double>& error)
+void QCPErrorBars::setData(std::vector<double> error)
 {
-    setData(error, error);
+    auto plus = error;
+    setData(std::move(error), std::move(plus));
 }
 
 /*! \overload
@@ -189,11 +190,11 @@ void QCPErrorBars::setData(const QVector<double>& error)
 
   \see addData
 */
-void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
+void QCPErrorBars::setData(std::vector<double> errorMinus, std::vector<double> errorPlus)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(errorMinus, errorPlus),
                         "minus and plus error vectors have different sizes");
-    if (mRows.setColumns(qcp::detail::copiesOf({ errorMinus, errorPlus })))
+    if (mRows.setColumns(qcp::detail::listOf(std::move(errorMinus), std::move(errorPlus))))
         announceData();
 }
 
@@ -320,9 +321,10 @@ void QCPErrorBars::setSymbolGap(QCP::PixelLength pixels)
 
   \see setData
 */
-void QCPErrorBars::addData(const QVector<double>& error)
+void QCPErrorBars::addData(std::vector<double> error)
 {
-    addData(error, error);
+    auto plus = error;
+    addData(std::move(error), std::move(plus));
 }
 
 /*! \overload
@@ -333,11 +335,11 @@ void QCPErrorBars::addData(const QVector<double>& error)
 
   \see setData
 */
-void QCPErrorBars::addData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
+void QCPErrorBars::addData(std::vector<double> errorMinus, std::vector<double> errorPlus)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(errorMinus, errorPlus),
                         "minus and plus error vectors have different sizes");
-    if (mRows.addColumns({ errorMinus, errorPlus }))
+    if (mRows.addColumns(qcp::detail::listOf(std::move(errorMinus), std::move(errorPlus))))
         announceData();
 }
 

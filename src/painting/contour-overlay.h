@@ -12,6 +12,7 @@
 #include <optional>
 #include <vector>
 #include <painting/contour-extractor.h>
+#include "../data-adapters.h"
 
 class QCPColorMapData;
 class QCPDrawContext;
@@ -51,9 +52,10 @@ struct QCPContourLevels
             : explicitLevels(list.begin(), list.end())
     {
     }
-    QCPContourLevels(const QVector<double>& list) : explicitLevels(list) { }
-    QCPContourLevels(const std::vector<double>& list)
-            : explicitLevels(list.begin(), list.end())
+
+    template <QCPNumberRange L>
+    QCPContourLevels(const L& list)
+            : explicitLevels(qcp::detail::toContainer<QVector<double>>(list))
     {
     }
     [[nodiscard]] bool active() const { return autoCount > 0 || !explicitLevels.isEmpty(); }

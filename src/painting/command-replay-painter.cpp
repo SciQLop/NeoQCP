@@ -49,7 +49,7 @@ QPoint boxTopLeft(const QSize& size, Qt::Alignment alignment)
 
 const QCPLabelRenderer* textRenderer(const QCPTextStyle& style)
 {
-    return style.mathText ? &QCPLabelRenderer::defaultRenderer() : nullptr;
+    return style.mathText.value_or(false) ? &QCPLabelRenderer::defaultRenderer() : nullptr;
 }
 
 //! Counts the measurements, so a test can tell a cached box from a re-measure.
@@ -70,12 +70,12 @@ quint64 qcpTextMeasureCount()
 
 QSize qcp::TextGlyphCache::size(const QCPTextStyle& style, const QString& text) const
 {
-    if (!mValid || mText != text || mFont != style.font || mMathText != style.mathText
-        || mTextFlags != style.textFlags)
+    if (!mValid || mText != text || mFont != style.font
+        || mMathText != style.mathText.value_or(false) || mTextFlags != style.textFlags)
     {
         mText = text;
         mFont = style.font;
-        mMathText = style.mathText;
+        mMathText = style.mathText.value_or(false);
         mTextFlags = style.textFlags;
         mSize = qcpMeasureText(style, text);
         mValid = true;
@@ -105,7 +105,7 @@ QString qcpWrappedText(const QCPTextStyle& style, const QString& text, int width
 {
     // One measurement per box width, not per word: the words are advanced against the same metrics.
     gTextMeasures.fetch_add(1, std::memory_order_relaxed);
-    if (style.mathText || width <= 0)
+    if (style.mathText.value_or(false) || width <= 0)
         return text;
     // The painter's metrics, not the font's: a font taken from a widget carries that screen's dpi,
     // and the plot paints at Qt's own.

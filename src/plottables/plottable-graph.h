@@ -7,6 +7,7 @@
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/growable-datasource.h"
+#include "datasource/held-rows.h"
 #include "datasource/keeper.h"
 #include "datasource/row-major-datasource.h"
 #include "datasource/soa-datasource.h"
@@ -25,7 +26,6 @@
 #include <atomic>
 #include <cmath>
 #include <functional>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -52,8 +52,32 @@ struct MarkerCells;
 
 namespace qcp::detail
 {
-//! For an append of \a rows that a feed's channel runs: whether it must wait for a worker's copy, because
-//! \a graph would have to move too many rows. Then the channel is held, and the call runs again later.
+template <typename Columns>
+inline constexpr bool isVectorOfContainers = false;
+template <IndexableNumericRange Column>
+inline constexpr bool isVectorOfContainers<std::vector<Column>> = OwnStorage<Column>;
+
+//! Rows that QCPGraph::setData() takes as they are: containers of numbers, with the columns moved
+//! in. Not those of doubles only, which the graph can edit where they are.
+template <typename Keys, typename Columns>
+[[nodiscard]] consteval bool areKept()
+{
+    using KeyContainer = std::remove_cvref_t<Keys>;
+    if constexpr (IndexableNumericRange<KeyContainer> && OwnStorage<KeyContainer>
+                  && isVectorOfContainers<Columns>)
+        return !(std::same_as<std::ranges::range_value_t<KeyContainer>, double>
+                 && std::same_as<std::ranges::range_value_t<std::ranges::range_value_t<Columns>>,
+                                 double>);
+    else
+        return false;
+}
+
+template <typename Keys, typename Columns>
+concept keepTheirType = areKept<Keys, Columns>();
+
+//! For an edit that a feed's channel runs, an append of \a rows or a removal (0): whether it must
+//! wait for a worker's copy, because \a graph would have to move or copy too many rows. Then the
+//! channel is held, and the call runs again later.
 [[nodiscard]] QCP_LIB_DECL bool waitForRoom(QCPGraph& graph, qsizetype rows);
 
 //! For the bindings, whose graphs often view arrays of the caller: an edit needs rows that the graph owns.
@@ -84,25 +108,16 @@ public:
     using OpsFor = QCPGraphOps<T>;
 
     explicit QCPGraph(QCP::Capabilities required = QCP::capStraightSegments);
-    //! One data point per (key, value) pair, sorted by key: add<QCPGraph>(keys, values) needs no
-    //! setData() call.
+    //! The rows of setData(): add<QCPGraph>(keys, values) needs no setData() call.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPGraph(const K& keys, const V& values, bool alreadySorted = false) : QCPGraph()
+    QCPGraph(K&& keys, V&& values, bool alreadySorted = false) : QCPGraph()
     {
-        setData(qcp::toDoubles(keys), qcp::toDoubles(values), alreadySorted);
+        setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted);
     }
-    //! One component per value column, the 2D form: add<QCPGraph>(keys, columns) needs no setData()
-    //! call.
     template <QCPNumberRange K, QCPColumns C>
-    QCPGraph(const K& keys, const C& columns, bool alreadySorted = false) : QCPGraph()
+    QCPGraph(K&& keys, C&& columns, bool alreadySorted = false) : QCPGraph()
     {
-        setData(keys, columns, alreadySorted);
-    }
-    //! Value columns of any numeric type: the constructor form of the multi-column setData().
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    QCPGraph(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false) : QCPGraph()
-    {
-        setData(std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns), alreadySorted);
+        setData(std::forward<K>(keys), std::forward<C>(columns), alreadySorted);
     }
     ~QCPGraph() override;
 
@@ -133,79 +148,60 @@ public:
     [[nodiscard]] bool deferredDataSwap() const { return mDeferredDataSwap; }
     void setDeferredDataSwap(bool enabled);
 
-    // Convenience: owning. Double inputs build the growable source addData() appends to; other
-    // value types keep the SoA source, whose data the graph does not own.
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    void setData(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false)
+    // The data calls take any ranges of numbers: a std::vector, a QVector, a span, a view, a braced
+    // list. The keys must be finite, and every column needs one value per key: other rows are
+    // refused with a misuse, and the graph keeps the rows it has. setData() copies what it is
+    // given; a std::vector that is moved in is taken as it is. It sorts the rows by key unless \a
+    // alreadySorted.
+
+    //! Replaces the rows: one component, with a value per key.
+    void setData(std::vector<double> keys, std::vector<double> values, bool alreadySorted = false);
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values, bool alreadySorted = false)
     {
-        using KD = std::decay_t<KC>;
-        using VD = std::decay_t<VC>;
-        if constexpr (std::is_same_v<std::ranges::range_value_t<KD>, double>
-                      && std::is_same_v<std::ranges::range_value_t<VD>, double>)
-        {
-            // The growable source refuses a shape or a non-finite key before it sorts or
-            // indexes anything. A refused source is empty: installing it would clear the graph.
-            const auto keyCount = std::ranges::size(keys);
-            const auto columnCount = valueColumns.size();
-            auto source = std::make_shared<QCPGrowableDataSource>(
-                std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns),
+        setData(qcp::toDoubles(std::forward<K>(keys)), qcp::toDoubles(std::forward<V>(values)),
                 alreadySorted);
-            if (source->size() != static_cast<qsizetype>(keyCount)
-                || source->columnCount() != static_cast<qsizetype>(columnCount))
-                return;
-            setOwnedSource(std::move(source));
-        }
+    }
+
+    //! Replaces the rows: one component per column. Columns of another number type than double that
+    //! are moved in, as a std::vector of containers, keep their type. The first edit of such rows
+    //! copies them once, to doubles; the edits after it do not.
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void setData(K&& keys, C&& columns, bool alreadySorted = false)
+    {
+        if constexpr (qcp::detail::keepTheirType<K, C>)
+            keepRows(std::remove_cvref_t<K>(std::forward<K>(keys)), std::move(columns),
+                     alreadySorted);
         else
-        {
-            setDataSource(std::make_shared<QCPSoADataSource<KD, VD>>(
-                std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns)));
-        }
+            setRows(qcp::toDoubles(std::forward<K>(keys)),
+                    qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)), alreadySorted);
     }
 
-    //! One component per value column of any QCPColumns, each column read once into the graph's
-    //! own storage: the 2D form of the data calls.
-    template <QCPNumberRange K, QCPColumns C>
-    void setData(const K& keys, const C& columns, bool alreadySorted = false)
+    //! Adds rows, each where its key belongs, to a graph that has rows of its own or none: those of
+    //! viewData() or setDataSource(), and a waterfall's, are a misuse to edit and nothing changes.
+    //! The rows are there when it returns: a big graph without room for them copies its rows at
+    //! once. A feed waits instead.
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(const K& keys, const V& values, bool alreadySorted = false)
     {
-        setData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
+        const auto newValues = qcp::detail::doublesOf(values);
+        addRows(qcp::detail::doublesOf(keys), { newValues }, alreadySorted);
     }
-
-    //! One-column data from any QCPNumberRange, a span or a view say: read once into the graph's
-    //! own storage, the container overloads below without the container.
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values, bool alreadySorted = false)
+    //! The same with one column per component.
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void addData(const K& keys, const C& columns, bool alreadySorted = false)
     {
-        setData(qcp::toDoubles(keys), qcp::toDoubles(values), alreadySorted);
+        const auto newColumns = qcp::detail::toColumnsOfDoubles(columns);
+        addRows(qcp::detail::doublesOf(keys), qcp::detail::spansOf(newColumns), alreadySorted);
     }
-    //! One-column data: keys and values as QVectors (2.x's spelling).
-    void setData(const QVector<double>& keys, const QVector<double>& values,
-                 bool alreadySorted = false);
-    //! One-column data: keys and values as std::vectors. They are moved into the source.
-    void setData(std::vector<double> keys, std::vector<double> values,
-                 bool alreadySorted = false);
-    //! One-column data from braced lists, `setData({1, 2}, {3, 4})`: 2.x's QVector call, which
-    //! the two container overloads above would make ambiguous.
-    void setData(std::initializer_list<double> keys, std::initializer_list<double> values,
-                 bool alreadySorted = false)
-    {
-        setData(std::vector<double>(keys), std::vector<double>(values), alreadySorted);
-    }
-
-    //! Appends rows to the source this graph owns. A view, a shared source, a waterfall adapter
-    //! or a source the graph does not own is a misuse and nothing changes. The rows are there when it
-    //! returns: a big graph without room for them copies its rows at once. A feed waits instead.
-    void addData(const QVector<double>& keys, const QVector<double>& values,
-                 bool alreadySorted = false);
-    //! Appends one point to a one-column graph; a multi-column graph refuses it.
+    //! Adds one point to a graph with one component.
     void addData(double key, double value);
-    //! Appends one row per component. A column-count mismatch is a misuse.
-    void addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                 bool alreadySorted = false);
-    //! Appends one row of \a values, one per component.
+    //! Adds one row: a value per component.
     void addData(double key, std::span<const double> values);
     //! Removes the rows whose key is below \a key (2.x's removeDataBefore: a rolling window).
-    //! Same rules as addData(): only the source the graph owns; a view, a shared source or a
-    //! waterfall is a misuse and nothing changes. A graph without data has nothing to remove.
+    //! Same rules as addData(): only rows of the graph's own; others are a misuse and nothing
+    //! changes. A graph without data has nothing to remove.
     void removeDataBefore(double key);
     //! Removes the rows whose key is above \a key.
     void removeDataAfter(double key);
@@ -213,14 +209,22 @@ public:
     //! removes the rows at that key.
     void removeData(double fromKey, double toKey);
 
-    // Convenience: non-owning spans (column-major / Fortran-order)
-    template <typename K, typename V>
-    void viewData(std::span<const K> keys, std::vector<std::span<const V>> valueColumns,
-                  qcp::Keeper keeper)
+    //! Shows the caller's own arrays, without a copy: the keys, in order, then the values, or one
+    //! array per component. They must stay still until \a keeper is let go.
+    template <qcp::detail::ViewableArray K, qcp::detail::ViewableArray V>
+    void viewData(K&& keys, V&& values, qcp::Keeper keeper)
     {
-        setDataSource(std::make_shared<
-            QCPSoADataSource<std::span<const K>, std::span<const V>>>(
-            keys, std::move(valueColumns), std::move(keeper)));
+        viewData(keys, std::vector { qcp::detail::viewOf(values) }, std::move(keeper));
+    }
+
+    template <qcp::detail::ViewableArray K, qcp::detail::ViewableColumns C>
+    void viewData(K&& keys, C&& columns, qcp::Keeper keeper)
+    {
+        auto views = qcp::detail::viewsOf(columns);
+        using Source
+            = QCPSoADataSource<qcp::detail::ViewOf<K>, typename decltype(views)::value_type>;
+        setDataSource(std::make_shared<Source>(qcp::detail::viewOf(keys), std::move(views),
+                                               std::move(keeper)));
     }
 
     // Convenience: non-owning row-major (C-order) 2D array.
@@ -488,6 +492,8 @@ protected:
     //! over of rows it viewed. Null after every other source setter (a view, a shared/unique source, a
     //! waterfall adapter), until such a take-over.
     std::shared_ptr<QCPGrowableDataSource> mOwnedSource;
+    //! The source of keepRows(): the graph's own rows too, but none it can edit where they are.
+    std::weak_ptr<const QCPDataSource> mKeptSource;
     //! Set once the job of the staged source has landed, null when it gave no summary.
     std::optional<std::shared_ptr<qcp::algo::RowSummary>> mPendingL1;
     bool mPendingReady = false;
@@ -663,6 +669,34 @@ private:
     {
         return mPendingSource ? mPendingSource : mDataSource;
     }
+
+    [[nodiscard]] bool keepsItsRows() const
+    {
+        return editedSource() && editedSource() == mKeptSource.lock();
+    }
+
+    //! setData() with the doubles it has read.
+    void setRows(std::vector<double> keys, std::vector<std::vector<double>> columns,
+                 bool alreadySorted);
+
+    //! setData() with containers of other numbers.
+    template <typename Keys, typename Column>
+    void keepRows(Keys keys, std::vector<Column> columns, bool alreadySorted)
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
+        QCP_CHECK_OR_RETURN(qcp::detail::areRows(keys, columns), QCPGrowableDataSource::badRows);
+        if (!alreadySorted)
+            qcp::detail::sortRows(keys, columns);
+        setKeptSource(
+            std::make_shared<QCPSoADataSource<Keys, Column>>(std::move(keys), std::move(columns)));
+    }
+
+    void setKeptSource(std::shared_ptr<QCPDataSource> source);
+    //! What every addData() does with its rows.
+    void addRows(std::span<const double> keys, const std::vector<std::span<const double>>& columns,
+                 bool alreadySorted);
+    //! Runs \a edit, of \a rows more rows, after the copy of the kept rows it needs.
+    void editACopy(qsizetype rows, const std::function<void()>& edit);
     //! Whether an edit would find rows, but none that the graph owns. Not for a graph that refuses edits.
     [[nodiscard]] bool viewsItsRows() const;
     [[nodiscard]] bool waitForOwnRows(qsizetype rows); // see qcp::detail::waitForOwnRows()
@@ -720,52 +754,32 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    // Same arguments as QCPGraph::setData: the keys and one value column per component.
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    Ret setData(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setData(K&& keys, V&& values, bool alreadySorted = false)
     {
         return this->apply(
-            [&](T& o) {
-                o.setData(std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns),
-                          alreadySorted);
-            });
+            [&](T& o)
+            { o.setData(std::forward<K>(keys), std::forward<V>(values), alreadySorted); });
     }
 
-    template <QCPNumberRange K, QCPColumns C>
-    Ret setData(const K& keys, const C& columns, bool alreadySorted = false)
-    {
-        return this->apply([&](T& o) { o.setData(keys, columns, alreadySorted); });
-    }
-
-    Ret setData(const QVector<double>& keys, const QVector<double>& values,
-                bool alreadySorted = false)
-    {
-        return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
-    }
-
-    //! The range form of QCPGraph::setData(): a span or a view, read once.
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    Ret setData(const K& keys, const V& values, bool alreadySorted = false)
-    {
-        return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
-    }
-
-    Ret setData(std::vector<double> keys, std::vector<double> values, bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    Ret setData(K&& keys, C&& columns, bool alreadySorted = false)
     {
         return this->apply(
-            [&](T& o) { o.setData(std::move(keys), std::move(values), alreadySorted); });
+            [&](T& o)
+            { o.setData(std::forward<K>(keys), std::forward<C>(columns), alreadySorted); });
     }
 
-    Ret setData(std::initializer_list<double> keys, std::initializer_list<double> values,
-                bool alreadySorted = false)
-    {
-        return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
-    }
-
-    Ret addData(const QVector<double>& keys, const QVector<double>& values,
-                bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret addData(const K& keys, const V& values, bool alreadySorted = false)
     {
         return this->apply([&](T& o) { o.addData(keys, values, alreadySorted); });
+    }
+
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    Ret addData(const K& keys, const C& columns, bool alreadySorted = false)
+    {
+        return this->apply([&](T& o) { o.addData(keys, columns, alreadySorted); });
     }
 
     Ret addData(double key, double value)
@@ -773,31 +787,9 @@ public:
         return this->apply([&](T& o) { o.addData(key, value); });
     }
 
-    Ret addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                bool alreadySorted = false)
-    {
-        return this->apply([&](T& o)
-                           { o.addData(keys, std::move(columns), alreadySorted); });
-    }
-
     Ret addData(double key, std::span<const double> values)
     {
         return this->apply([&](T& o) { o.addData(key, values); });
-    }
-
-    Ret removeDataBefore(double key)
-    {
-        return this->apply([&](T& o) { o.removeDataBefore(key); });
-    }
-
-    Ret removeDataAfter(double key)
-    {
-        return this->apply([&](T& o) { o.removeDataAfter(key); });
-    }
-
-    Ret removeData(double fromKey, double toKey)
-    {
-        return this->apply([&](T& o) { o.removeData(fromKey, toKey); });
     }
 
     Ret setDataSource(std::shared_ptr<QCPDataSource> source)

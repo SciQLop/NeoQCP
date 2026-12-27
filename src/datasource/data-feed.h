@@ -4,10 +4,8 @@
 #include "../plottables/plottable-histogram2d.h"
 #include "rows-feed.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <functional>
-#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <ranges>
@@ -19,17 +17,18 @@
 
 namespace qcp::detail
 {
-//! Queues an append of \a rows, which waits while a big graph has no room for them (see waitForRoom()).
-//! \a append runs once, when the wait is over: it may move its rows away.
-template <class Append>
-void postAppend(const QCPGraphFeed& feed, qsizetype rows, Append append, std::source_location where)
+//! Queues an edit that adds \a rows, or removes some (0). It waits while a big graph has no room
+//! for them, or no copy of its rows that can be edited (see waitForRoom()). \a edit runs once, when
+//! the wait is over: it may move its rows away.
+template <class Edit>
+void postEdit(const QCPGraphFeed& feed, qsizetype rows, Edit edit, std::source_location where)
 {
     post<QCPGraph>(
         feed,
-        [rows, append = std::move(append)](QCPGraph& graph) mutable
+        [rows, edit = std::move(edit)](QCPGraph& graph) mutable
         {
             if (!waitForRoom(graph, rows))
-                append(graph);
+                edit(graph);
         },
         where);
 }
@@ -37,68 +36,66 @@ void postAppend(const QCPGraphFeed& feed, qsizetype rows, Append append, std::so
 
 /*!
   The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each does what the
-  graph's own method does, later, on the plot's thread. Data the graph refuses is reported there too.
-  When a big graph has no room for appended rows, addData() waits while a worker copies the rows to a
-  larger block of memory, and the calls behind it wait too.
-  setData() copies borrowed ranges (spans, views) before it returns, so it also takes borrowed
-  columns of other types than double, which QCPGraph::setData() does not compile.
+  graph's own method does, later, on the plot's thread. Data the graph refuses is reported there
+  too. Arrays are copied before the call returns, except those of viewData() and viewRowMajorData().
+  When a big graph has no room for appended rows, or no copy of its rows that can be edited, the
+  call waits while a worker makes one, and the calls behind it wait too.
 */
 class QCP_LIB_DECL QCPGraphFeed : public QCPDataFeed
 {
 public:
     QCPGraphFeed() = default;
 
-    // The ranges are read before the call returns; a container handed over as an rvalue is moved.
-    template <IndexableNumericRange KC, IndexableNumericRange VC>
-    void setData(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false) const
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setData(K&& keys, V&& values, bool alreadySorted = false) const
     {
-        qcp::detail::post<QCPGraph>(
-            *this,
-            [keys = qcp::detail::owned(std::forward<KC>(keys)),
-             columns = qcp::detail::ownedColumns(std::move(valueColumns)),
-             alreadySorted](QCPGraph& graph) mutable
-            { graph.setData(std::move(keys), std::move(columns), alreadySorted); },
-            std::source_location::current());
+        postRows(qcp::toDoubles(std::forward<K>(keys)), qcp::toDoubles(std::forward<V>(values)),
+                 alreadySorted, std::source_location::current());
     }
-    template <QCPNumberRange K, QCPColumns C>
-    void setData(const K& keys, const C& columns, bool alreadySorted = false) const
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void setData(K&& keys, C&& columns, bool alreadySorted = false) const
     {
-        setData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
+        if constexpr (qcp::detail::keepTheirType<K, C>)
+            postRows(qcp::detail::owned(std::forward<K>(keys)),
+                     qcp::detail::ownedColumns(std::move(columns)), alreadySorted,
+                     std::source_location::current());
+        else
+            postRows(qcp::toDoubles(std::forward<K>(keys)),
+                     qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)), alreadySorted,
+                     std::source_location::current());
     }
-    template <QCPNumberRange K, QCPNumbersOnly V>
-    void setData(const K& keys, const V& values, bool alreadySorted = false) const
-    {
-        setData(qcp::toDoubles(keys), qcp::toDoubles(values), alreadySorted);
-    }
-    void setData(const QVector<double>& keys, const QVector<double>& values,
-                 bool alreadySorted = false) const;
-    void setData(std::vector<double> keys, std::vector<double> values,
-                 bool alreadySorted = false) const;
-    void setData(std::initializer_list<double> keys, std::initializer_list<double> values,
-                 bool alreadySorted = false) const;
 
-    void addData(const QVector<double>& keys, const QVector<double>& values,
-                 bool alreadySorted = false) const;
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void addData(K&& keys, V&& values, bool alreadySorted = false) const
+    {
+        postMoreRows(qcp::toDoubles(std::forward<K>(keys)), qcp::toDoubles(std::forward<V>(values)),
+                     alreadySorted, std::source_location::current());
+    }
+    template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
+    void addData(K&& keys, C&& columns, bool alreadySorted = false) const
+    {
+        postMoreRows(qcp::toDoubles(std::forward<K>(keys)),
+                     qcp::detail::toColumnsOfDoubles(std::forward<C>(columns)), alreadySorted,
+                     std::source_location::current());
+    }
     void addData(double key, double value) const;
-    void addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
-                 bool alreadySorted = false) const;
-    //! \a values is copied before the call returns.
     void addData(double key, std::span<const double> values) const;
     void removeDataBefore(double key) const;
     void removeDataAfter(double key) const;
     void removeData(double fromKey, double toKey) const;
 
-    //! The viewed buffer must stay still from this call on, until \a keeper is let go.
-    template <typename K, typename V>
-    void viewData(std::span<const K> keys, std::vector<std::span<const V>> valueColumns,
-                  qcp::Keeper keeper) const
+    //! The viewed arrays must stay still from this call on, until \a keeper is let go.
+    template <qcp::detail::ViewableArray K, qcp::detail::ViewableArray V>
+    void viewData(K&& keys, V&& values, qcp::Keeper keeper) const
     {
-        qcp::detail::post<QCPGraph>(
-            *this,
-            [keys, columns = std::move(valueColumns), keeper = std::move(keeper)](
-                QCPGraph& graph) mutable
-            { graph.viewData(keys, std::move(columns), std::move(keeper)); },
-            std::source_location::current());
+        postView(qcp::detail::viewOf(keys), qcp::detail::viewOf(values), std::move(keeper),
+                 std::source_location::current());
+    }
+    template <qcp::detail::ViewableArray K, qcp::detail::ViewableColumns C>
+    void viewData(K&& keys, C&& columns, qcp::Keeper keeper) const
+    {
+        postView(qcp::detail::viewOf(keys), qcp::detail::viewsOf(columns), std::move(keeper),
+                 std::source_location::current());
     }
     template <typename K, typename V>
     void viewRowMajorData(std::span<const K> keys, const V* values, qsizetype columns,
@@ -116,6 +113,38 @@ public:
 
 private:
     friend class QCPGraph;
+
+    template <typename Keys, typename Values>
+    void postRows(Keys keys, Values values, bool alreadySorted, std::source_location where) const
+    {
+        qcp::detail::post<QCPGraph>(
+            *this,
+            [keys = std::move(keys), values = std::move(values),
+             alreadySorted](QCPGraph& graph) mutable
+            { graph.setData(std::move(keys), std::move(values), alreadySorted); },
+            where);
+    }
+
+    template <typename Values>
+    void postMoreRows(std::vector<double> keys, Values values, bool alreadySorted,
+                      std::source_location where) const
+    {
+        const qsizetype rows = std::ssize(keys);
+        qcp::detail::postEdit(
+            *this, rows,
+            [keys = std::move(keys), values = std::move(values), alreadySorted](QCPGraph& graph)
+            { graph.addData(keys, values, alreadySorted); }, where);
+    }
+
+    template <typename Keys, typename Values>
+    void postView(Keys keys, Values values, qcp::Keeper keeper, std::source_location where) const
+    {
+        qcp::detail::post<QCPGraph>(
+            *this,
+            [keys, values = std::move(values), keeper = std::move(keeper)](QCPGraph& graph) mutable
+            { graph.viewData(keys, std::move(values), std::move(keeper)); }, where);
+    }
+
     QCPGraphFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPGraph* graph);
 };
 

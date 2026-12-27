@@ -22,6 +22,7 @@
 #include <QThread>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -158,6 +159,281 @@ void TestGraph::setDataConvenience()
                 std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
     QCOMPARE(mg->componentCount(), 2);
     QCOMPARE(mg->dataCount(), 3);
+}
+
+namespace
+{
+QVector<double> keysOf(const QCPGraph& graph)
+{
+    QVector<double> keys;
+    const auto rows = graph.editedDataSource();
+    for (qsizetype i = 0; rows && i < rows.size(); ++i)
+        keys.append(rows.keyAt(i));
+    return keys;
+}
+
+QVector<double> valuesOf(const QCPGraph& graph, int column = 0)
+{
+    QVector<double> values;
+    const auto rows = graph.editedDataSource();
+    for (qsizetype i = 0; rows && i < rows.size(); ++i)
+        values.append(rows.valueAt(column, i));
+    return values;
+}
+
+using GraphCall = std::function<void(QCPGraph&)>;
+} // namespace
+
+void TestGraph::movedColumnsOfAnyTypeAreSorted_data()
+{
+    QTest::addColumn<GraphCall>("setData");
+    QTest::newRow("float values") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<double> { 3, 1, 2 }, std::vector<std::vector<float>> { { 30, 10, 20 }, { 3, 1, 2 } });
+    });
+    QTest::newRow("float keys") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<float> { 3, 1, 2 }, std::vector<std::vector<double>> { { 30, 10, 20 }, { 3, 1, 2 } });
+    });
+    QTest::newRow("integers") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<qint64> { 3, 1, 2 }, std::vector<QVector<int>> { { 30, 10, 20 }, { 3, 1, 2 } });
+    });
+    QTest::newRow("std::array") << GraphCall([](QCPGraph& g) {
+        g.setData(std::array<float, 3> { 3, 1, 2 },
+                  std::vector<std::array<float, 3>> { { 30, 10, 20 }, { 3, 1, 2 } });
+    });
+    QTest::newRow("doubles") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<double> { 3, 1, 2 }, std::vector<std::vector<double>> { { 30, 10, 20 }, { 3, 1, 2 } });
+    });
+}
+
+void TestGraph::movedColumnsOfAnyTypeAreSorted()
+{
+    QFETCH(GraphCall, setData);
+    QCPGraph& graph = *mPlot->add<QCPGraph>();
+    setData(graph);
+    QCOMPARE(keysOf(graph), (QVector<double> { 1, 2, 3 }));
+    QCOMPARE(valuesOf(graph, 0), (QVector<double> { 10, 20, 30 }));
+    QCOMPARE(valuesOf(graph, 1), (QVector<double> { 1, 2, 3 }));
+}
+
+void TestGraph::movedColumnsKeepTheirType()
+{
+    QCPGraph& graph = *mPlot->add<QCPGraph>();
+    std::vector<std::vector<float>> columns { { 10, 20 } };
+    const float* const numbers = columns[0].data();
+    graph.setData(std::vector<double> { 1, 2 }, std::move(columns));
+    const QCPRawColumn column = graph.dataSource()->rawColumn(0);
+    QCOMPARE(column.type, QCPRawColumn::Type::Float);
+    QCOMPARE(column.data, static_cast<const void*>(numbers));
+}
+
+void TestGraph::movedColumnsAreRefusedAsAnyOther_data()
+{
+    QTest::addColumn<GraphCall>("setData");
+    QTest::newRow("a short column") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<double> { 1, 2, 3 }, std::vector<std::vector<float>> { { 1, 2, 3 }, { 1, 2 } });
+    });
+    QTest::newRow("a NaN key") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<float> { 1, std::numeric_limits<float>::quiet_NaN() },
+                  std::vector<std::vector<float>> { { 1, 2 } });
+    });
+    QTest::newRow("an infinite key, said to be sorted") << GraphCall([](QCPGraph& g) {
+        g.setData(std::vector<float> { 1, std::numeric_limits<float>::infinity() },
+                  std::vector<std::vector<float>> { { 1, 2 } }, true);
+    });
+}
+
+void TestGraph::movedColumnsAreRefusedAsAnyOther()
+{
+    QFETCH(GraphCall, setData);
+    const MisuseScope misuse;
+    QCPGraph& graph = *mPlot->add<QCPGraph>();
+    graph.setData(QVector<double> { 7, 8 }, QVector<double> { 70, 80 });
+    setData(graph);
+    QCOMPARE(MisuseScope::count(), std::size_t(1));
+    QCOMPARE(QString::fromStdString(test_misuse::calls[0].what),
+             QStringLiteral("keys and value columns must have one value per key, and keys must be finite"));
+    QCOMPARE(keysOf(graph), (QVector<double> { 7, 8 }));
+    QCOMPARE(valuesOf(graph), (QVector<double> { 70, 80 }));
+}
+
+void TestGraph::movedColumnsCanBeEdited_data()
+{
+    QTest::addColumn<GraphCall>("edit");
+    QTest::addColumn<QVector<double>>("keys");
+    const auto row = [](const char* name, GraphCall edit, const QVector<double>& keys)
+    { QTest::newRow(name) << std::move(edit) << keys; };
+    row("a point", [](QCPGraph& g) { g.addData(2.5, 25); }, { 1, 2, 2.5, 3 });
+    row("rows", [](QCPGraph& g) { g.addData(QVector<double> { 4, 5 }, QVector<double> { 40, 50 }); },
+        { 1, 2, 3, 4, 5 });
+    row("columns",
+        [](QCPGraph& g) { g.addData(QVector<double> { 0 }, std::vector<QVector<double>> { { 0 } }); }, { 0, 1, 2, 3 });
+    row("removeDataBefore", [](QCPGraph& g) { g.removeDataBefore(2); }, { 2, 3 });
+    row("removeDataAfter", [](QCPGraph& g) { g.removeDataAfter(2); }, { 1, 2 });
+    row("removeData", [](QCPGraph& g) { g.removeData(2, 2); }, { 1, 3 });
+}
+
+void TestGraph::movedColumnsCanBeEdited()
+{
+    QFETCH(GraphCall, edit);
+    QFETCH(QVector<double>, keys);
+    const MisuseScope misuse;
+    QCPGraph& graph = *mPlot->add<QCPGraph>();
+    graph.setData(std::vector<float> { 1, 2, 3 }, std::vector<std::vector<float>> { { 10, 20, 30 } });
+    edit(graph);
+    QCOMPARE(keysOf(graph), keys);
+    for (qsizetype i = 0; i < keys.size(); ++i)
+        QCOMPARE(valuesOf(graph)[i], 10 * keys[i]);
+
+    const QCPDataSource* const own = graph.dataSource().get();
+    QCOMPARE(own->rawColumn(0).type, QCPRawColumn::Type::Double);
+    graph.addData(9, 90);
+    QCOMPARE(graph.dataSource().get(), own); // copied once: later edits go to the same rows
+    QCOMPARE(MisuseScope::count(), std::size_t(0));
+}
+
+void TestGraph::aStagedSwapOfMovedColumnsCanBeEdited()
+{
+    const MisuseScope misuse;
+    QCPGraph& graph = *mPlot->add<QCPGraph>();
+    graph.setData(QVector<double> { 0, 1 }, QVector<double> { 0, 0 });
+    mPlot->replot();
+    graph.setDeferredDataSwap(true);
+    graph.setData(std::vector<float> { 1, 2 }, std::vector<std::vector<float>> { { 10, 20 } });
+    QVERIFY(graph.hasPendingData());
+    graph.addData(3, 30);
+    QCOMPARE(keysOf(graph), (QVector<double> { 1, 2, 3 }));
+    QCOMPARE(graph.dataCount(), qsizetype(2)); // the rows on screen are still the old ones
+    QCOMPARE(MisuseScope::count(), std::size_t(0));
+}
+
+void TestGraph::aSlotDeletesTheGraphDuringTheFirstEditOfMovedColumns()
+{
+    QPointer<QCPGraph> graph = mPlot->add<QCPGraph>().get();
+    graph->setData(std::vector<float> { 1, 2 }, std::vector<std::vector<float>> { { 10, 20 } });
+    connect(graph, &QCPGraph::dataCommitted, this, [graph] { delete graph.get(); });
+    graph->addData(3, 30);
+    QVERIFY(!graph);
+}
+
+void TestGraph::movedVectorsAreMovedIntoTheGraph()
+{
+    std::vector<double> keys { 1, 2, 3 };
+    std::vector<double> values { 10, 20, 30 };
+    const double* const keyNumbers = keys.data();
+    const double* const valueNumbers = values.data();
+    const auto graph = mPlot->add<QCPGraph>(std::move(keys), std::move(values));
+    QVERIFY(graph);
+    QVERIFY(keys.empty());
+    QVERIFY(values.empty());
+    QCOMPARE(graph->dataSource()->rawKeyData(), keyNumbers);
+    QCOMPARE(graph->dataSource()->rawColumn(0).data, static_cast<const void*>(valueNumbers));
+}
+
+void TestGraph::copiedVectorsStayAsTheyAre()
+{
+    std::vector<double> keys { 3, 1, 2 };
+    std::vector<double> values { 30, 10, 20 };
+    std::vector<std::vector<float>> columns { { 30, 10, 20 } };
+    QVERIFY(mPlot->add<QCPGraph>(keys, values));
+    QVERIFY(mPlot->add<QCPGraph>(keys, columns));
+    mPlot->graph(0)->setData(keys, values);
+    mPlot->graph(0)->setData(keys, columns);
+    QCOMPARE(keys, (std::vector<double> { 3, 1, 2 }));
+    QCOMPARE(values, (std::vector<double> { 30, 10, 20 }));
+    QCOMPARE(columns, (std::vector<std::vector<float>> { { 30, 10, 20 } }));
+}
+
+namespace
+{
+struct AddCall
+{
+    const char* name;
+    std::function<void(QCPGraph&)> onGraph;
+    std::function<void(qcp::HandleFor<QCPGraph>&)> onHandle;
+};
+
+// Each call adds the points (5, 50) and (4, 40), or the same with a second component.
+template <typename Add>
+AddCall addCall(const char* name, Add add)
+{
+    return { name, [add](QCPGraph& graph) { add(graph); },
+             [add](qcp::HandleFor<QCPGraph>& graph) { add(graph); } };
+}
+
+const std::vector<AddCall>& addCalls()
+{
+    static const std::vector<AddCall> calls {
+        addCall("braced lists", [](auto& graph) { graph.addData({ 5, 4 }, { 50, 40 }); }),
+        addCall("std::vector", [](auto& graph)
+                { graph.addData(std::vector<double> { 5, 4 }, std::vector<double> { 50, 40 }); }),
+        addCall("QVector", [](auto& graph)
+                { graph.addData(QVector<double> { 5, 4 }, QVector<double> { 50, 40 }); }),
+        addCall("mixed numbers", [](auto& graph)
+                { graph.addData(std::array<int, 2> { 5, 4 }, std::vector<float> { 50, 40 }); }),
+        addCall("a view", [](auto& graph)
+                {
+                    const std::array tens { 5, 4 };
+                    graph.addData(std::vector<double> { 5, 4 },
+                                  tens | std::views::transform([](int v) { return v * 10; }));
+                }),
+        addCall("a list of columns", [](auto& graph)
+                { graph.addData(std::vector<double> { 5, 4 }, std::vector<std::vector<double>> { { 50, 40 } }); }),
+        addCall("a list of int columns", [](auto& graph)
+                { graph.addData(QVector<float> { 5, 4 }, QVector<QVector<int>> { { 50, 40 } }); }),
+        addCall("one row at a time", [](auto& graph)
+                {
+                    graph.addData(5, 50);
+                    const double value[] = { 40 };
+                    graph.addData(4, std::span<const double>(value));
+                }),
+    };
+    return calls;
+}
+} // namespace
+
+void TestGraph::addDataTakesWhatSetDataTakes_data()
+{
+    QTest::addColumn<int>("call");
+    for (int i = 0; i < int(addCalls().size()); ++i)
+        QTest::newRow(addCalls()[std::size_t(i)].name) << i;
+}
+
+void TestGraph::addDataTakesWhatSetDataTakes()
+{
+    QFETCH(int, call);
+    const AddCall& add = addCalls()[std::size_t(call)];
+    auto direct = mPlot->add<QCPGraph>();
+    direct.setData({ 1, 2 }, { 10, 20 });
+    add.onGraph(*direct);
+    auto chained = mPlot->add<QCPGraph>(); // no rows yet: the first ones are its own too
+    add.onHandle(chained);
+    for (const auto& [graph, before] : { std::pair { direct, 2 }, std::pair { chained, 0 } })
+    {
+        QCOMPARE(graph->dataCount(), qsizetype(before + 2));
+        QCOMPARE(graph->dataMainKey(before), 4.0);
+        QCOMPARE(graph->dataMainValue(before), 40.0);
+        QCOMPARE(graph->dataMainValue(before + 1), 50.0);
+    }
+}
+
+void TestGraph::viewDataTakesAnyContiguousArray()
+{
+    auto graph = mPlot->add<QCPGraph>();
+    const std::vector<double> keys { 1, 2, 3 };
+    const QVector<float> values { 10, 20, 30 };
+    graph.viewData(keys, values, qcp::unowned);
+    QCOMPARE(graph->dataMainValue(2), 30.0);
+    QCOMPARE(graph->dataSource()->rawKeyData(), keys.data());
+    QCOMPARE(graph->dataSource()->rawColumn(0).data, static_cast<const void*>(values.constData()));
+
+    const std::vector<std::vector<float>> columns { { 1, 2, 3 }, { 4, 5, 6 } };
+    graph.viewData(keys, columns, qcp::unowned);
+    QCOMPARE(graph->componentCount(), 2);
+    QCOMPARE(graph->dataSource()->rawColumn(1).data, static_cast<const void*>(columns[1].data()));
+
+    graph.viewData(std::span(keys), std::vector { std::span(columns[1]) }, qcp::unowned);
+    QCOMPARE(graph->componentCount(), 1);
+    QCOMPARE(graph->dataMainValue(0), 4.0);
 }
 
 void TestGraph::viewDataConvenience()

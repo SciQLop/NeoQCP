@@ -395,7 +395,7 @@ public:
 
     void setPoints(const QVector<double>& keys, const QVector<double>& values)
     {
-        setColumns(keys, { values }, false);
+        setColumns(qcp::toDoubles(keys), { qcp::toDoubles(values) }, false);
     }
 
     void draw(QCPDrawContext& context) const override

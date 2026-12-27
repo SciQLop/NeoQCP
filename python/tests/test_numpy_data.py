@@ -43,6 +43,20 @@ def test_contiguous_native_number_types_are_not_copied(qapp, dtype):
     assert sys.getrefcount(values) == rc + 1               # the guard holds it: a view, not a copy
 
 
+@pytest.mark.parametrize("dtype", ["float64", "float32", "int64"])
+def test_every_dtype_is_sorted_checked_and_appended_to(qapp, dtype):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.array([3, 1, 2], dtype=dtype), np.array([30, 10, 20], dtype=dtype))
+    assert [graph.dataMainKey(i) for i in range(3)] == [1.0, 2.0, 3.0]
+    assert [graph.dataMainValue(i) for i in range(3)] == [10.0, 20.0, 30.0]
+    with pytest.raises(ValueError):
+        graph.setData(np.array([1, 2], dtype=dtype), np.array([1], dtype=dtype))
+    graph.setData(np.array([1, 2, 3], dtype=dtype), np.array([10, 20, 30], dtype=dtype))
+    graph.addData(np.array([5, 4], dtype=dtype), np.array([50, 40], dtype=dtype))
+    graph.removeDataBefore(2)
+    assert [graph.dataMainKey(i) for i in range(graph.dataCount())] == [2.0, 3.0, 4.0, 5.0]
+
+
 @pytest.mark.parametrize("dtype", ["float32", "int64", "int32", "uint8"])
 def test_other_numeric_dtypes_plot_their_values(qapp, dtype):
     values = np.arange(50).astype(dtype)

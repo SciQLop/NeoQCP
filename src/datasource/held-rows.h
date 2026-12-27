@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <concepts>
 #include <memory>
+#include <numeric>
 #include <ranges>
 #include <span>
 #include <tuple>
@@ -31,6 +32,22 @@ template <typename Range>
     return { std::ranges::data(numbers), std::ranges::size(numbers) };
 }
 
+//! Columns of numbers, each an array that outlives the call: one of a container of the caller's, or
+//! a span.
+template <typename Columns>
+concept ViewableColumns
+    = std::ranges::forward_range<Columns> && ViewableArray<std::ranges::range_reference_t<Columns>>
+    && (std::ranges::borrowed_range<Columns> || ViewableArray<std::ranges::range_value_t<Columns>>);
+
+template <ViewableColumns Columns>
+[[nodiscard]] auto viewsOf(Columns&& columns)
+{
+    std::vector<ViewOf<std::ranges::range_value_t<Columns>>> views;
+    for (const auto& column : columns)
+        views.push_back(viewOf(column));
+    return views;
+}
+
 //! Whether \a Arguments are \a columns arrays of one type of number, and then a keeper.
 template <int columns, typename... Arguments>
 [[nodiscard]] consteval bool areColumnsThenKeeper()
@@ -51,13 +68,10 @@ template <int columns, typename... Arguments>
         }(std::make_index_sequence<columns> {});
 }
 
-[[nodiscard]] inline std::vector<std::vector<double>> copiesOf(const std::vector<QVector<double>>& columns)
+[[nodiscard]] inline std::vector<std::span<const double>>
+spansOf(const std::vector<std::vector<double>>& columns)
 {
-    std::vector<std::vector<double>> copies;
-    copies.reserve(columns.size());
-    for (const QVector<double>& column : columns)
-        copies.emplace_back(column.begin(), column.end());
-    return copies;
+    return std::vector<std::span<const double>>(columns.begin(), columns.end());
 }
 
 /*!
@@ -137,19 +151,18 @@ public:
         return own(std::move(numbers), std::move(columns), true);
     }
 
-    bool addColumns(std::vector<QVector<double>> columns)
+    bool addColumns(const std::vector<std::vector<double>>& columns)
     {
-        const qsizetype added = columns.empty() ? 0 : columns.front().size();
+        const std::size_t added = columns.empty() ? 0 : columns.front().size();
         QCP_CHECK_OR_RETURN(
             std::ranges::all_of(columns, [&](const auto& column) { return column.size() == added; }),
             "the data columns have different sizes", false);
         if (added == 0)
             return false;
-        QVector<double> numbers(added);
-        for (qsizetype i = 0; i < numbers.size(); ++i)
-            numbers[i] = nextNumber() + static_cast<double>(i);
+        std::vector<double> numbers(added);
+        std::iota(numbers.begin(), numbers.end(), nextNumber());
         return edit([&](QCPGrowableDataSource& rows)
-                    { return rows.append(numbers, std::move(columns), true); });
+                    { return rows.append(numbers, spansOf(columns), true); });
     }
 
     bool addRow(std::span<const double> values)

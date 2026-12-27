@@ -11,6 +11,7 @@
 #include <theme.h>
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainterPath>
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <vector>
 
 using namespace QCP::Literals;
@@ -462,6 +464,24 @@ void TestAnnotation::changingTextFlagsRemeasuresTheAnnotation()
         QCPTextStyle { .textFlags = int(Qt::AlignLeft | Qt::TextExpandTabs), .mathText = false });
     plot.replot();
     QVERIFY2(qcpTextMeasureCount() > measured, "another textFlags re-measures the label");
+}
+
+void TestAnnotation::anAnnotationTypesetsItsFormula()
+{
+    const auto drawn = [](std::optional<bool> mathText)
+    {
+        QCustomPlot plot;
+        preparePlot(plot);
+        const auto item = plot.axisRect()->annotation(
+            QCP::Data { 0.3, 0.2 }, QCP::Data { 0.8, 0.6 }, QStringLiteral("$x^2$"),
+            { .textStyle = { .pen = QPen(Qt::black), .mathText = mathText } });
+        plot.replot();
+        return item ? plot.toPixmap().toImage() : QImage();
+    };
+    const QImage plain = drawn(false);
+    QVERIFY(!plain.isNull());
+    QCOMPARE(drawn(std::nullopt), drawn(true));
+    QVERIFY(drawn(std::nullopt) != plain);
 }
 
 void TestAnnotation::aDefaultPenTakesTheThemeForeground()

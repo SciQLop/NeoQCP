@@ -99,11 +99,12 @@ public:
     //! Keys, open, high, low and close, as setData() takes them: one candle per key.
     template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
               QCPNumbersOnly C>
-    QCPFinancial(const K& keys, const O& open, const H& high, const L& low, const C& close,
+    QCPFinancial(K&& keys, O&& open, H&& high, L&& low, C&& close,
                  bool alreadySorted = false)
         : QCPFinancial()
     {
-        setData(keys, open, high, low, close, alreadySorted);
+        setData(std::forward<K>(keys), std::forward<O>(open), std::forward<H>(high),
+                std::forward<L>(low), std::forward<C>(close), alreadySorted);
     }
     virtual ~QCPFinancial() override;
 
@@ -128,20 +129,20 @@ public:
 
     // setters:
     using QCPPlottable1D<QCPFinancialData>::setData;
-    void setData(const QVector<double>& keys, const QVector<double>& open,
-                 const QVector<double>& high, const QVector<double>& low,
-                 const QVector<double>& close, bool alreadySorted = false);
+    void setData(std::vector<double> keys, std::vector<double> open,
+                 std::vector<double> high, std::vector<double> low,
+                 std::vector<double> close, bool alreadySorted = false);
     //! The range form of setData(): std::vectors, spans or views, read once.
-    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
-              QCPNumbersOnly C>
-    void setData(const K& keys, const O& open, const H& high, const L& low, const C& close,
-                 bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly O = qcp::Doubles,
+              QCPNumbersOnly H = qcp::Doubles, QCPNumbersOnly L = qcp::Doubles,
+              QCPNumbersOnly C = qcp::Doubles>
+    void setData(K&& keys, O&& open, H&& high, L&& low, C&& close, bool alreadySorted = false)
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(open),
-                qcp::detail::toContainer<QVector<double>>(high),
-                qcp::detail::toContainer<QVector<double>>(low),
-                qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
+        setData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<O>(open)),
+                qcp::toDoubles(std::forward<H>(high)),
+                qcp::toDoubles(std::forward<L>(low)),
+                qcp::toDoubles(std::forward<C>(close)), alreadySorted);
     }
     void setChartStyle(ChartStyle style);
     void setWidth(const QCP::Length& width);
@@ -153,19 +154,19 @@ public:
 
     // non-property methods:
     using QCPPlottable1D<QCPFinancialData>::addData;
-    void addData(const QVector<double>& keys, const QVector<double>& open,
-                 const QVector<double>& high, const QVector<double>& low,
-                 const QVector<double>& close, bool alreadySorted = false);
-    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
-              QCPNumbersOnly C>
-    void addData(const K& keys, const O& open, const H& high, const L& low, const C& close,
-                 bool alreadySorted = false)
+    void addData(std::vector<double> keys, std::vector<double> open, std::vector<double> high,
+                 std::vector<double> low, std::vector<double> close, bool alreadySorted = false);
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly O = qcp::Doubles,
+              QCPNumbersOnly H = qcp::Doubles, QCPNumbersOnly L = qcp::Doubles,
+              QCPNumbersOnly C = qcp::Doubles>
+    void addData(K&& keys, O&& open, H&& high, L&& low, C&& close, bool alreadySorted = false)
     {
-        addData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(open),
-                qcp::detail::toContainer<QVector<double>>(high),
-                qcp::detail::toContainer<QVector<double>>(low),
-                qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
+        addData(qcp::toDoubles(std::forward<K>(keys)),
+                qcp::toDoubles(std::forward<O>(open)),
+                qcp::toDoubles(std::forward<H>(high)),
+                qcp::toDoubles(std::forward<L>(low)),
+                qcp::toDoubles(std::forward<C>(close)), alreadySorted);
     }
     void addData(const QCPFinancialData& data);
 
@@ -249,18 +250,18 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
-    Ret setData(const QVector<double>& keys, const QVector<double>& open, const QVector<double>& high,
-            const QVector<double>& low, const QVector<double>& close, bool alreadySorted = false)
-    {
-        return this->apply([&](T& p) { p.setData(keys, open, high, low, close, alreadySorted); });
-    }
     //! The range form of setData(): std::vectors, spans or views, read once.
-    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
-              QCPNumbersOnly C>
-    Ret setData(const K& keys, const O& open, const H& high, const L& low, const C& close,
-                bool alreadySorted = false)
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly O = qcp::Doubles,
+              QCPNumbersOnly H = qcp::Doubles, QCPNumbersOnly L = qcp::Doubles,
+              QCPNumbersOnly C = qcp::Doubles>
+    Ret setData(K&& keys, O&& open, H&& high, L&& low, C&& close, bool alreadySorted = false)
     {
-        return this->apply([&](T& p) { p.setData(keys, open, high, low, close, alreadySorted); });
+        return this->apply(
+            [&](T& p)
+            {
+                p.setData(std::forward<K>(keys), std::forward<O>(open), std::forward<H>(high),
+                          std::forward<L>(low), std::forward<C>(close), alreadySorted);
+            });
     }
     Ret setChartStyle(QCPFinancial::ChartStyle style)
     {

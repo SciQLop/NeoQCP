@@ -42,22 +42,26 @@ QCPRowsFeed<QCPVectorField> QCPVectorField::feed()
     return { feedChannel(), this };
 }
 
-void QCPVectorField::setData(const QVector<double>& keys, const QVector<double>& values,
-                             const QVector<double>& u, const QVector<double>& v,
+void QCPVectorField::setData(std::vector<double> keys, std::vector<double> values,
+                             std::vector<double> u, std::vector<double> v,
                              bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, u, v),
                         "keys, values, u and v have different sizes");
-    setColumns(keys, { values, u, v }, alreadySorted);
+    setColumns(std::move(keys),
+               qcp::detail::listOf(std::move(values), std::move(u), std::move(v)),
+               alreadySorted);
 }
 
-void QCPVectorField::addData(const QVector<double>& keys, const QVector<double>& values,
-                             const QVector<double>& u, const QVector<double>& v,
+void QCPVectorField::addData(std::vector<double> keys, std::vector<double> values,
+                             std::vector<double> u, std::vector<double> v,
                              bool alreadySorted)
 {
     QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values, u, v),
                         "keys, values, u and v have different sizes");
-    addColumns(keys, { values, u, v }, alreadySorted);
+    addColumns(keys,
+               qcp::detail::listOf(std::move(values), std::move(u), std::move(v)),
+               alreadySorted);
 }
 
 void QCPVectorField::addData(double key, double value, double u, double v)
