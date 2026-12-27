@@ -60,26 +60,40 @@ concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
                         false);
     return cellIsNearTheGrid(layout, cell.row, cell.column);
 }
+
+// Adopts a built object into the plot through \a adopt and publishes its handle: a refused
+// object is freed and the handle is empty.
+template <typename T, typename Adopt>
+[[nodiscard]] qcp::HandleFor<T> adoptAndPublish(std::unique_ptr<T> object, Adopt&& adopt)
+{
+    const QCPEmissionScope scope;
+    if (!adopt(object.get()))
+        return qcp::HandleFor<T> { };
+    qcp::HandleFor<T> handle = makeHandle<qcp::HandleFor<T>>(object.release());
+    handle.get()->update();
+    return handle;
+}
+
+// Builds a T for add<T>() with signals held until its handle exists, then lets \a adopt put it
+// into the plot.
+template <typename T, typename Adopt, typename... Args>
+[[nodiscard]] qcp::HandleFor<T> buildAndAdopt(Adopt&& adopt, Args&&... args)
+{
+    static_assert(std::constructible_from<T, Args...>,
+                  "add<T>(args...): T has no constructor taking these arguments");
+    const QCPEmissionScope scope;
+    return adoptAndPublish<T>(std::make_unique<T>(std::forward<Args>(args)...),
+                              std::forward<Adopt>(adopt));
+}
 } // namespace detail
 
-// add<T>(ctorArgs...): T is built from its own arguments, then joins the default axes' system and
-// the current layer. A frame that refuses it (no axis rect, capabilities it lacks) reports once
-// and the object is deleted: the caller gets an empty handle, never an inert plottable.
-template <detail::Plottable T>
-struct Construct<T>
-{
-    template <typename... Args>
-    static HandleFor<T> make(QCustomPlot& plot, Args&&... args)
-    {
-        static_assert(std::constructible_from<T, Args...>,
-                      "add<T>(args...): T has no constructor taking these arguments");
-        return plot.add(std::make_unique<T>(std::forward<Args>(args)...));
-    }
-};
-
-// add<T>(ctorArgs...): an item is built from its own arguments, then placed on the plot's axis rect
-// (adopt() binds it, clips it to the rect and puts it on the annotations layer).
-template <detail::Item T>
+// add<T>(ctorArgs...): T is built from its own arguments, then joined to the plot: a plottable to
+// the default axes' system and the current layer, an item placed on the plot's axis rect (adopt()
+// binds it, clips it to the rect and puts it on the annotations layer). A frame that refuses it
+// (no axis rect, capabilities it lacks) reports once and the object is deleted: the caller gets an
+// empty handle, never an inert plottable.
+template <typename T>
+    requires detail::Plottable<T> || detail::Item<T>
 struct Construct<T>
 {
     template <typename... Args>
@@ -211,8 +225,6 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     // dying plot answers quietly instead of being told the pair is not this rect's.
     if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return Handle { };
-    static_assert(std::constructible_from<T, Args...>,
-                  "add<T>(args...): T has no constructor taking these arguments");
     // An axis whose destructor started has already left this rect's list, and the rect is freeing
     // what hangs on it: the pair is refused quietly, before the ownership check reads it.
     QCPAxis* const keyTarget
@@ -233,13 +245,9 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     if (!system)
         return Handle { };
     // The caller's slots run once the handle exists, not before it: the plottable is whole here.
-    const QCPEmissionScope scope;
-    auto created = std::make_unique<T>(std::forward<Args>(args)...);
-    if (!mParentPlot->adoptPlottable(created.get(), system, this))
-        return Handle { };
-    Handle handle = qcp::makeHandle<Handle>(created.release());
-    handle.get()->update();
-    return handle;
+    return qcp::detail::buildAndAdopt<T>(
+        [&](T* object) { return mParentPlot->adoptPlottable(object, system, this); },
+        std::forward<Args>(args)...);
 }
 
 // The item form of QCPAxisRect::add: built from the item's own arguments, then adopted into this
@@ -249,8 +257,6 @@ template <typename T, typename... Args>
 qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
 {
     using Handle = qcp::HandleFor<T>;
-    static_assert(std::constructible_from<T, Args...>,
-                  "add<T>(args...): T has no constructor taking these arguments");
     if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return Handle { };
     QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
@@ -265,14 +271,10 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
     }
     QCP_CHECK_OR_RETURN(frame, "the area the item is placed in has no coordinate system",
                         Handle { });
-    const QCPEmissionScope scope;
-    auto created = std::make_unique<T>(std::forward<Args>(args)...);
     // adopt() reports the refusal itself: one report per refused item, not two.
-    if (!mParentPlot->adopt(created.get(), this, frame))
-        return Handle { };
-    Handle handle = qcp::makeHandle<Handle>(created.release());
-    handle.get()->update();
-    return handle;
+    return qcp::detail::buildAndAdopt<T>(
+        [&](T* item) { return mParentPlot->adopt(item, this, frame); },
+        std::forward<Args>(args)...);
 }
 
 // The item form of QCPPolarArea::add: built from the item's own arguments, then adopted into this
@@ -282,21 +284,15 @@ template <typename T, typename... Args>
 qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
 {
     using Handle = qcp::HandleFor<T>;
-    static_assert(std::constructible_from<T, Args...>,
-                  "add<T>(args...): T has no constructor taking these arguments");
     if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return Handle { };
     QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
     QCPCoordinateSystem* const frame = systemToAddTo();
     if (!frame)
         return Handle { };
-    const QCPEmissionScope scope;
-    auto created = std::make_unique<T>(std::forward<Args>(args)...);
-    if (!mParentPlot->adopt(created.get(), this, frame))
-        return Handle { };
-    Handle handle = qcp::makeHandle<Handle>(created.release());
-    handle.get()->update();
-    return handle;
+    return qcp::detail::buildAndAdopt<T>(
+        [&](T* item) { return mParentPlot->adopt(item, this, frame); },
+        std::forward<Args>(args)...);
 }
 
 // The plottable forms of QCPPolarArea::add: on the area's system (its angular axis and its first
@@ -306,13 +302,14 @@ template <typename T, typename... Args>
     requires std::derived_from<T, QCPPlottable>
 qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
 {
-    static_assert(std::constructible_from<T, Args...>,
-                  "add<T>(args...): T has no constructor taking these arguments");
     if (isBeingDestroyed())
         return qcp::HandleFor<T> { };
-    if (!systemToAddTo())
+    QCPCoordinateSystem* const system = systemToAddTo();
+    if (!system)
         return qcp::HandleFor<T> { };
-    return add(std::make_unique<T>(std::forward<Args>(args)...));
+    return qcp::detail::buildAndAdopt<T>(
+        [&](T* object) { return mParentPlot->adoptPlottable(object, system, this); },
+        std::forward<Args>(args)...);
 }
 
 template <typename T>
@@ -330,14 +327,9 @@ qcp::HandleFor<T> QCPPolarArea::add(std::unique_ptr<T> plottable)
     if (!system)
         return Handle { };
     // The frame is the gate: a system that refuses this plottable's capabilities reports once.
-    const QCPEmissionScope scope;
-    T* object = plottable.get();
-    if (!mParentPlot->adoptPlottable(object, system, this))
-        return Handle { };
-    plottable.release();
-    Handle handle = qcp::makeHandle<Handle>(object);
-    object->update();
-    return handle;
+    return qcp::detail::adoptAndPublish<T>(
+        std::move(plottable),
+        [&](T* object) { return mParentPlot->adoptPlottable(object, system, this); });
 }
 
 #endif // QCP_CONSTRUCT_H
