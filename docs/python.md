@@ -24,7 +24,8 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
   `QCPItemRSpan.HitPart.None_`.
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
-  `QCPLineOptions` the same way.
+  `QCPLineOptions` the same way. So do the fits: `axis.rescale(margin=0.1)`, `plot.rescaleAxes(onlyVisible=False)`,
+  `line.rescaleValueAxis(inKeyRange=True)`.
 - A plain number goes where C++ takes a value with a unit: `axis.setPadding(5)` is `axis.setPadding(QCP.PixelLength(5))`, and
   `item.setRotation(45)` is in degrees. Reading gives the value type, and `float(axis.padding())` the number.
   A `QCP.NumberFormat` is read only: make a new one, `axis.setNumberFormat(QCP.NumberFormat("f", beautiful=False))`.

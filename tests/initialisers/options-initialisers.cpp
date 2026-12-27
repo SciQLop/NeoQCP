@@ -24,6 +24,9 @@ int main(int argc, char** argv)
     const QCPAxisRectGridOptions grid { .shareX = true };
     const QCPTextStyle text { .font = QFont("sans") };
     const QCPExportOptions saved { .size = QSize(4, 3) };
+    const QCPRescaleOptions everyPlottable { .onlyVisible = false };
+    const QCPRescaleOptions tight { .margin = 0.0 };
+    const QCPValueFitOptions inView { .inKeyRange = true };
     const QCP::NumberFormat number { .format = 'e' };
     const QCPGraph::ErrorBars bars { .value = 0 };
     const QCPGraph::Fill toZero { .owner = 0 };
@@ -43,7 +46,8 @@ int main(int argc, char** argv)
         && text.alignment == (Qt::AlignLeft | Qt::AlignTop) && text.rotation.degrees == 0.0
         && text.padding.isNull() && !text.mathText.has_value() && saved.scale == 1.0 && saved.pdfTitle.isEmpty()
         && number.beautiful && !number.multiplyCross && !bars.pen.has_value() && bars.capWidth.px == 6.0
-        && toZero.target == 0.0 && candle.open == 0.0 && candle.close == 0.0 && box.median == 0.0;
+        && toZero.target == 0.0 && candle.open == 0.0 && candle.close == 0.0 && box.median == 0.0
+        && !everyPlottable.margin.has_value() && tight.onlyVisible && !inView.onlyEnlarge;
 
     return defaults ? 0 : 1;
 }
