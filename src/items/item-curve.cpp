@@ -186,7 +186,7 @@ void QCPItemCurve::draw(QCPDrawContext& context) const
         return;
 
     // The curve is recorded in pixels, so the view decides where it is: reading the transform
-    // remakes the recording whenever the view changes (P-6).
+    // remakes the recording whenever the view changes.
     const QCPTransform& transform = context.transform();
     Q_UNUSED(transform)
 

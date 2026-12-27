@@ -245,6 +245,48 @@ void TestTickLabelCache::bufferDprChangeKeepsLabelSize()
     }
 }
 
+namespace
+{
+QCPPolarArea* polarArea(LivePlot* plot)
+{
+    return static_cast<QCPPolarArea*>(plot->plotLayout()->element(0, 0).get());
+}
+
+const Step showPolar = [](LivePlot* plot)
+{
+    plot->plotLayout()->clear();
+    QCP_CHECK(plot->plotLayout()->addElement(0, 0, std::make_unique<QCPPolarArea>(plot)),
+              "the plot cannot take the polar area");
+    polarArea(plot)->radialAxis()->setRange(0, 5000);
+};
+} // namespace
+
+void TestTickLabelCache::aPolarFontChangeRefreshesLabels()
+{
+    checkNoStaleLabel(showPolar, [](LivePlot* plot)
+    {
+        const QFont big("sans", 14, QFont::Bold);
+        polarArea(plot)->angularAxis()->setTickLabelFont(big);
+        polarArea(plot)->radialAxis()->setTickLabelFont(big);
+    }, "polar font");
+}
+
+void TestTickLabelCache::aPolarNumberFormatChangeRefreshesLabels()
+{
+    checkNoStaleLabel([](LivePlot* plot)
+    {
+        showPolar(plot);
+        polarArea(plot)->radialAxis()->setNumberPrecision(0);
+        polarArea(plot)->radialAxis()->setNumberFormat(QCP::NumberFormat { 'e' });
+    }, [](LivePlot* plot)
+    { polarArea(plot)->radialAxis()->setNumberFormat(QCP::NumberFormat { 'e', true, true }); }, "polar format");
+}
+
+void TestTickLabelCache::aPolarDprChangeRefreshesLabels()
+{
+    checkNoStaleLabel(showPolar, [](LivePlot* plot) { plot->setBufferDevicePixelRatio(2); }, "polar dpr");
+}
+
 void TestTickLabelCache::selectedTickLabelsUseSelectedFontAndColour()
 {
     const Step styleSelection = [](LivePlot* p)

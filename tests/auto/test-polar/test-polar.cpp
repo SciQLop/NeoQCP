@@ -231,6 +231,26 @@ void TestPolar::areaLaysOutCentreAndRadius()
     QCOMPARE(area->radius(), 120.0);
 }
 
+void TestPolar::theZeroRingIsDrawnBetweenTicks()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    auto halves = QSharedPointer<QCPAxisTickerFixed>::create();
+    halves->setTickOrigin(0.5);
+    area->radialAxis()->setTicker(halves);
+    area->radialAxis()->setRange(-2.2, 2.2);
+    area->grid()->setType(QCPPolarGrid::gtRadial);
+    area->grid()->setSubGridType(QCPPolarGrid::gtNone);
+    area->grid()->setRadialPen(Qt::NoPen);
+    area->grid()->setRadialZeroLinePen(QPen(Qt::red, 3));
+    settle(plot);
+
+    const double radius = area->radialAxis()->coordToRadius(0);
+    const QPointF at = area->center() + QPointF(radius * std::cos(1.0), -radius * std::sin(1.0));
+    const QColor ring = pixelAt(plot, at.toPoint());
+    QVERIFY2(ring.red() > 200 && ring.green() < 120, qPrintable(ring.name()));
+}
+
 void TestPolar::deletingTheAreaMidDragIsSafe()
 {
     QCustomPlot plot;

@@ -127,6 +127,7 @@ public:
     // virtual int size() const;
 
     // non-property methods:
+    void dropStaleLabels();
     //! Draws one label at \a tickPos and returns the rect it covers, in pixels.
     [[nodiscard]] QPolygonF drawTickLabel(QCPPainter* painter, const QPointF& tickPos,
                                           const QString& text);

@@ -115,7 +115,7 @@ double QCPGraph::dataSpaceBaseline() const
 std::optional<double> QCPGraph::impulseBaseline() const
 {
     // Drawing decides per component: a component set to impulse draws stems even when the graph's
-    // own style is a line, and a graph whose visible components all draw lines has none (I-3).
+    // own style is a line, and a graph whose visible components all draw lines has none.
     const bool impulses = std::any_of(mComponents.cbegin(), mComponents.cend(),
                                       [](const QCPLineComponent& c) {
                                           return c.visible && c.lineStyle == lsImpulse;
@@ -123,7 +123,7 @@ std::optional<double> QCPGraph::impulseBaseline() const
     if (!impulses)
         return std::nullopt;
     // On a log value axis the baseline is the current bound nearer zero, not a data value: holding
-    // it in the fit would make the fit depend on the range it replaces, so it takes no part (I-2).
+    // it in the fit would make the fit depend on the range it replaces, so it takes no part.
     const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
     if (valueAxis && valueAxis->scale().isLog())
         return std::nullopt;
@@ -138,7 +138,7 @@ double QCPGraph::dataSpaceFillValue(double value) const
 
 quint64 QCPGraph::dependencyRevision() const
 {
-    // B4: on the data-space branch the recording reads the system's key window and its baseline,
+    // On the data-space branch the recording reads the system's key window and its baseline,
     // so a mapping change has to make it stale even though no data or style moved.
     return drawsInDataSpace() ? qHashMulti(0, mRevision, mSystem->revision()) : mRevision;
 }
@@ -239,7 +239,7 @@ void QCPGraph::restartL1Cache()
 
 void QCPGraph::systemDidChange()
 {
-    // B2: the pipeline belongs to the cartesian branch. Entering a user system drops its L1/L2 and
+    // The pipeline belongs to the cartesian branch. Entering a user system drops its L1/L2 and
     // starts nothing; leaving one re-arms it for the displayed source. An axis change within the
     // cartesian branch is not a branch change: its L1 survives and followAxes() only dirties L2.
     followAxes();
@@ -256,7 +256,7 @@ void QCPGraph::systemDidChange()
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
         mAcceptedGeneration = firstGenerationToAccept();
-        // I1: the job a pending source started on the cartesian branch has nothing to deliver to
+        // The job a pending source started on the cartesian branch has nothing to deliver to
         // this branch, and the staged source needs no L1 here. It is shown by the next swap.
         if (mPendingSource)
         {
@@ -272,7 +272,7 @@ void QCPGraph::systemDidChange()
     mL2Result.reset();
     mRawRowsOnScreen = false; // no frame of this branch has drawn them yet
     mNeedsResampling = mDataSource && isAboveResampleThreshold(*mDataSource);
-    // I2: returning to cartesian with a staged source re-stages that source, so its job carries
+    // Returning to cartesian with a staged source re-stages that source, so its job carries
     // its own generation and its L1 can never be the displayed source's. Colour values stashed for
     // the staged source survive the re-stage.
     if (mPendingSource)
@@ -935,7 +935,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPDataSource> source)
     mNeedsResampling = mDataSource && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
     if (drawsInDataSpace() || !mDataSource)
     {
-        // B2: the displayed source is drawn directly; no job is started or consulted.
+        // The displayed source is drawn directly; no job is started or consulted.
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
         mPipelineBypassed = drawsInDataSpace();
@@ -1619,7 +1619,7 @@ void QCPGraph::updateBaseSelection()
 
 void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 {
-    // A9: an area that is not an axis rect hands out no colour scale to join, so colour values
+    // An area that is not an axis rect hands out no colour scale to join, so colour values
     // need an explicit one before the frame is taken.
     if (system && system->kind() != QCPTransform::Kind::Cartesian && mColor.hasValues()
         && !hasUserColorScale() && !qobject_cast<QCPAxisRect*>(system->area()))
@@ -1630,7 +1630,7 @@ void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
     // The base's signals wait for the colour scale join below: a slot may delete this graph.
     const QCPEmissionScope scope;
     QCPColorMapped::doSetSystemRaw(system);
-    // I6: colour values join the colour scale of the area they are on. A move inside one plot is
+    // Colour values join the colour scale of the area they are on. A move inside one plot is
     // not an adoption, so the join has to be redone here; an explicit scale is the user's and stays.
     if (mColor.hasValues() && !hasUserColorScale() && areaIsAxisRect())
         followKeyAxisRectScale();
@@ -1799,9 +1799,8 @@ void QCPGraph::applyColorSizeRule(qsizetype newSize)
 
 double QCPGraph::componentValueAt(int column, qsizetype index) const
 {
-    // column comes from componentCount(), which may already reflect a wider
-    // pending source than the one currently displayed.
-    return (mDataSource && column < mDataSource->columnCount())
+    // componentCount() may already count the columns of a wider source that is not shown yet.
+    return isDataRow(index) && column >= 0 && column < mDataSource->columnCount()
         ? mDataSource->valueAt(column, index) : 0.0;
 }
 
@@ -1814,7 +1813,7 @@ void QCPGraph::setComponentSelection(int index, QCPDataSelection sel)
 {
     if (!hasComponent(index))
         return;
-    sel.simplify(); // the draw searches the ranges: sorted and disjoint
+    sel.enforceType(mSelectable); // sorted and disjoint too: the draw searches the ranges
     if (mComponents[index].selection == sel)
         return;
     update();
@@ -2040,7 +2039,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
 
     if (drawsInDataSpace())
     {
-        // B3: every candidate row is mapped once, in one batch, and kept when its pixel is in the
+        // Every candidate row is mapped once, in one batch, and kept when its pixel is in the
         // band. The key window reads a cartesian key axis, so there is none here.
         const int columns = qMin(mComponents.size(), mDataSource->columnCount());
         std::vector<int> shown;
@@ -2220,7 +2219,7 @@ bool QCPGraph::canProduceContent() const
 {
     if (!mDataSource || mDataSource->empty())
         return false;
-    // B2: the data-space branch draws the displayed source, whatever the pipeline holds.
+    // The data-space branch draws the displayed source, whatever the pipeline holds.
     if (drawsInDataSpace())
         return true;
     // A lost system is not "waiting for data": the layer must draw the object so drawableAxes()
@@ -2274,71 +2273,88 @@ void setHitDetails(QVariant* details, const NearestHit& hit, const QCPDataSource
     map["value"] = source.valueAt(hit.component, hit.index);
     details->setValue(map);
 }
+
+//! The key halfway between two others on screen.
+double middleKey(const qcp::fill::StepSpace& space, double from, double to)
+{
+    return space.isLinear() ? (from + to) / 2
+                            : space.keyAt((space.position(from) + space.position(to)) / 2);
+}
+
+std::size_t verticesPerRow(QCPLine::LineStyle style)
+{
+    return style == QCPLine::lsImpulse ? 2 : 1 + qcp::cornersBetween(style, {}, {}, 0).count;
+}
+
+//! The line of one column in data space, verticesPerRow() vertices for each row: the row itself, then
+//! the foot of its impulse or the corners up to the next row.
+std::vector<QPointF> styledVertices(const QCPDataSource& source, int column, QCPLine::LineStyle style,
+                                    double impulseBaseline, const qcp::fill::StepSpace& space)
+{
+    const qsizetype count = source.size();
+    const auto pointAt = [&](qsizetype row)
+    { return QPointF(source.keyAt(row), source.valueAt(column, row)); };
+    std::vector<QPointF> vertices;
+    vertices.reserve(static_cast<std::size_t>(count) * verticesPerRow(style));
+    for (qsizetype row = 0; row < count; ++row)
+    {
+        const QPointF point = pointAt(row), next = pointAt(std::min(row + 1, count - 1));
+        vertices.push_back(point);
+        if (style == QCPLine::lsImpulse)
+            vertices.emplace_back(point.x(), impulseBaseline);
+        for (const QPointF& corner :
+             qcp::cornersBetween(style, point, next, middleKey(space, point.x(), next.x())))
+            vertices.push_back(corner);
+    }
+    return vertices;
+}
 } // namespace
 
-// B3: on the data-space branch a click is a 2D nearest search over the mapped rows, with no key
-// window: the click's x is not the key under a shear.
+// On the data-space branch a click is a search over all the mapped rows, with no key window: under a
+// shear the click's x is not its key.
 std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant* details) const
 {
-    const qsizetype count = mDataSource ? mDataSource->size() : 0;
-    const int columns = mDataSource ? qMin(mComponents.size(), mDataSource->columnCount()) : 0;
-    if (count <= 0 || columns <= 0 || !mSystem)
+    if (!mDataSource || mDataSource->size() <= 0 || !mSystem)
         return std::nullopt;
-
-    std::vector<int> shown;
-    for (int c = 0; c < columns; ++c)
-        if (mComponents[c].visible)
-            shown.push_back(c);
-    if (shown.empty())
-        return std::nullopt;
-
-    // Every candidate row, once, in one transform batch.
-    const std::size_t total = std::size_t(count) * shown.size();
-    std::vector<double> keys;
-    std::vector<double> values;
-    keys.reserve(total);
-    values.reserve(total);
-    for (int c : shown)
-        for (qsizetype i = 0; i < count; ++i)
-        {
-            keys.push_back(mDataSource->keyAt(i));
-            values.push_back(mDataSource->valueAt(c, i));
-        }
-    std::vector<QPointF> pixels(total);
-    mSystem->transform().map(std::span<const double>(keys), std::span<const double>(values),
-                             std::span<QPointF>(pixels));
 
     NearestHit best;
-    for (std::size_t k = 0; k < shown.size(); ++k)
+    const int columns = qMin(mComponents.size(), mDataSource->columnCount());
+    for (int c = 0; c < columns; ++c)
     {
-        const int c = shown[k];
-        const std::size_t offset = k * std::size_t(count);
-        const bool segments = mComponents[c].lineStyle != lsNone;
-        for (qsizetype i = 0; i < count; ++i)
-        {
-            const QPointF& pixel = pixels[offset + std::size_t(i)];
-            if (!std::isfinite(pixel.x()) || !std::isfinite(pixel.y()))
-                continue;
-            updateNearest(best, QCPVector2D(pixel - pos).lengthSquared(), i, c);
-            if (!segments || i + 1 >= count)
-                continue;
-            const QPointF& next = pixels[offset + std::size_t(i + 1)];
-            if (!std::isfinite(next.x()) || !std::isfinite(next.y()))
-                continue;
-            const double lineDistance = QCPVector2D(pos).distanceSquaredToLine(pixel, next);
-            if (lineDistance < best.distSqr)
-            {
-                const bool nearerFirst = QCPVector2D(pixel - pos).lengthSquared()
-                                         <= QCPVector2D(next - pos).lengthSquared();
-                updateNearest(best, lineDistance, nearerFirst ? i : i + 1, c);
-            }
-        }
+        if (!mComponents[c].visible)
+            continue;
+        const qcp::NearestRow found = nearestOnMappedLine(c, pos);
+        if (found.row >= 0)
+            updateNearest(best, found.distanceSqr(), found.row, c);
     }
 
     if (best.index < 0)
         return std::nullopt;
     setHitDetails(details, best, *mDataSource);
     return qSqrt(best.distSqr);
+}
+
+// The shape is built in data space and mapped as a whole, as drawInDataSpace() records it: the corner
+// of a step has no place of its own among the pixels of a custom system.
+qcp::NearestRow QCPGraph::nearestOnMappedLine(int column, const QPointF& pos) const
+{
+    const LineStyle style = mComponents[column].lineStyle;
+    const std::vector<QPointF> vertices = styledVertices(*mDataSource, column, style, dataSpaceBaseline(),
+                                                         qcp::fill::StepSpace(keyAxisBase()));
+    std::vector<QPointF> pixels(vertices.size());
+    mSystem->transform().map(std::span<const QPointF>(vertices), std::span<QPointF>(pixels));
+
+    qcp::NearestRow found;
+    const std::size_t perRow = verticesPerRow(style);
+    for (std::size_t first = 0; first < pixels.size(); first += perRow)
+    {
+        found.addRow(QCPVector2D(pixels[first] - pos).lengthSquared(), qsizetype(first / perRow));
+        const std::size_t strokes = style == lsNone ? 0 : style == lsImpulse ? 1 : perRow;
+        const std::size_t last = std::min(first + strokes, pixels.size() - 1);
+        for (std::size_t k = first; k < last; ++k)
+            found.addLine(QCPVector2D(pos).distanceSquaredToLine(pixels[k], pixels[k + 1]));
+    }
+    return found;
 }
 
 // The nearest row of any visible component, in pixels, or the line that runs past it. Sets \a details to
@@ -2652,7 +2668,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     recordSelectionDecoration(context);
 }
 
-// B2/P-4: the data-space branch on a system that is not cartesian. It records positions and the
+// The data-space branch on a system that is not cartesian. It records positions and the
 // fill, error-bar and colour commands the replay maps through the frame's transform; it reads the
 // displayed source directly, with no thinning (pixelsPerKey = 0) and no L1/L2.
 void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
@@ -2697,7 +2713,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
             continue;
 
         // simplify: no decimation on this branch; every row is recorded and mapped per frame.
-        // Upgrade: the J-6 box query and data-space decimation by keyWindow().
+        // Upgrade: a box query and data-space decimation by keyWindow().
         const bool wantsRows = coloured || !comp.selection.isEmpty();
         std::vector<qsizetype> sourceIndices;
         std::vector<QPointF> line

@@ -251,7 +251,7 @@ public:
 
     [[nodiscard]] QCPDataSelection selection() const { return mSelection; }
 
-    //! The decorator that draws a selection, as a part of this plottable (R51): its setters chain,
+    //! The decorator that draws a selection, as a part of this plottable: its setters chain,
     //! and each of them reports one misuse and changes nothing once the plottable is gone.
     [[nodiscard]] QCPSelectionDecoratorOps selectionDecorator() const;
 
@@ -307,7 +307,7 @@ public:
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
 
-    //! The 1D data interface, as a part of this plottable (R52): its reads answer a default once
+    //! The 1D data interface, as a part of this plottable: its reads answer a default once
     //! the plottable is gone, and an empty handle means the plottable has no 1D data.
     [[nodiscard]] QCPPlottableInterface1DOps interface1D();
 
@@ -446,23 +446,23 @@ protected:
     virtual void doAddToLegend(QCPLegend* legend);
     virtual void doRemoveFromLegend(QCPLegend* legend) const;
 
-    // The axis rect raw, for the per-draw, per-lane and per-bar paths (K8): the public
+    // The axis rect raw, for the per-draw, per-lane and per-bar paths: the public
     // QCPAxis::axisRect() hands out a handle. Defined in plottable.cpp, where QCPAxisRect is
     // complete.
     [[nodiscard]] static QCPAxisRect* axisRectOf(const QCPAxis* axis);
 
-    //! The 2.x axis pair raw, for the per-point and per-bar paths (K8): the cartesian system's
+    //! The 2.x axis pair raw, for the per-point and per-bar paths: the cartesian system's
     //! projection, the unresolved pair while there is no system, null in any other system.
     [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
-    //! The frame raw, for the per-object view builder (K8).
+    //! The frame raw, for the per-object view builder.
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const { return mSystem.get(); }
 
-    //! The 1D data interface raw (R52): the per-data paths read it once instead of building a
+    //! The 1D data interface raw: the per-data paths read it once instead of building a
     //! handle per point. The public interface1D() wraps it.
     [[nodiscard]] virtual QCPPlottableInterface1D* doInterface1D() { return nullptr; }
 
-    //! The layers whose content follows this plottable, raw (K8): the axis rect marks them with the
+    //! The layers whose content follows this plottable, raw: the axis rect marks them with the
     //! plottable's own layer. The default converts dependentLayers(), so a subclass that answers it
     //! is still honoured.
     [[nodiscard]] virtual QList<QCPLayer*> dependentLayersRaw() const;
@@ -577,7 +577,7 @@ private:
         setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator>(decorator));
     }
 
-    // K8: the bars group reads the projection raw, once per bar; a layer does so per plottable.
+    // The bars group reads the projection raw, once per bar; a layer does so per plottable.
     friend class QCPBarsGroup;
     friend class QCPLayer;
     // The areas select and mark their systems' plottables without a handle per plottable per pass.
@@ -633,7 +633,7 @@ private:
     friend class QCPLayer; // draw() skips a plottable without drawableAxes()
     friend class QCPAxis;
     friend class QCPAxisBase; // its raw plottable list is the plot's, in the plot's order
-    friend class QCPErrorBars; // its per-point paths read the interface raw (R52)
+    friend class QCPErrorBars; // its per-point paths read the interface raw
     friend class QCPSelectionDecoratorBracket; // its per-bracket recording reads it raw too
     friend class QCPPlottableLegendItem;
     friend class QCPPlottableGroup;
@@ -658,7 +658,8 @@ QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, const QCPHandle<QCPAxisRe
   chain never holds a reference to a temporary.
 
   Contract for a plottable subclass T:
-  - keep the T(QCPAxis* keyAxis, QCPAxis* valueAxis) constructor: add<T>() calls it;
+  - give T a constructor that takes what add<T>() is called with, its data or nothing: add<T>()
+    builds T without axes and then joins it to the axes of the plot or rect;
   - declare a nested \c Handle only to add setters:
     \code
     class Handle : public QCPGraphOps<MyGraph, Handle>

@@ -214,6 +214,50 @@ void TestMisuse::removeGraphByIndexRefusesOutOfRange()
     QCOMPARE(plot.graphCount(), 1);
 }
 
+void TestMisuse::anIndexOutOfRangeIsRefused()
+{
+    QCustomPlot plot;
+    QVERIFY(!plot.plottable(3));
+    QVERIFY(!plot.graph(-1));
+    QVERIFY(!plot.item(0));
+    QVERIFY(!plot.layer(99));
+    QVERIFY(!plot.axisRect(5));
+    QCOMPARE(test_misuse::calls.size(), size_t(5));
+}
+
+void TestMisuse::aPlotWithoutARectHasNoneAndSaysNothing()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    QVERIFY(!plot.axisRect());
+    QVERIFY(test_misuse::calls.empty());
+}
+
+void TestMisuse::addGraphRefusesTheAxesOfAnotherPlot()
+{
+    QCustomPlot plot, other;
+    QVERIFY(!plot.addGraph(other.xAxis, other.yAxis));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.graphCount(), 0);
+    QCOMPARE(other.graphCount(), 0);
+}
+
+void TestMisuse::addGraphRefusesAPlotWithoutAxes()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    QVERIFY(!plot.addGraph());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+}
+
+void TestMisuse::anInactivePainterIsRefused()
+{
+    QCustomPlot plot;
+    QCPPainter painter;
+    plot.toPainter(&painter, 200, 100);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+}
+
 void TestMisuse::removeItemByIndexRefusesOutOfRange()
 {
     QCustomPlot plot;

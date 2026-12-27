@@ -16,6 +16,9 @@ private slots:
     void colourChangeRefreshesLabels();
     void themeSwitchRefreshesLabels();
     void bufferDprChangeKeepsLabelSize();
+    void aPolarFontChangeRefreshesLabels();
+    void aPolarNumberFormatChangeRefreshesLabels();
+    void aPolarDprChangeRefreshesLabels();
     void selectedTickLabelsUseSelectedFontAndColour();
     void rotatedLabelsMatch();
     void multiLineLabelsMatch();

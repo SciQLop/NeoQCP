@@ -125,7 +125,7 @@ struct BatchBoxes
   The corners are data on both sides by construction, which is why the batch moves by one delta on
   a pan. The arrays live behind \a boxes, so a command that is not a batch does not pay for them:
   the variant stays as wide as the one-shape commands. \a bounds is the data box the recorder
-  widened as it appended, and \a sortedByKey says whether the keys arrived in ascending order (R5's
+  widened as it appended, and \a sortedByKey says whether the keys arrived in ascending order (the
   fast paths read it).
 */
 struct RectsCmd
@@ -808,7 +808,7 @@ inline void qcpErrorBarPixels(const QCPDrawFrame& frame, const qcp::ErrorBarsCmd
             continue;
         const QPointF lowerEnd = ends[2 * i];
         const QPointF upperEnd = ends[2 * i + 1];
-        // I2: this bar's own pixel direction, from its own ends: a non-linear mapping or a log
+        // This bar's own pixel direction, from its own ends: a non-linear mapping or a log
         // value axis changes it from bar to bar.
         QPointF direction;
         if (std::isfinite(lowerEnd.x()) && std::isfinite(lowerEnd.y())

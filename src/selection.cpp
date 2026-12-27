@@ -62,13 +62,6 @@
 
   Returns the number of data points described by this data range. This is equal to the end index
   minus the begin index.
-
-  \see length
-*/
-
-/*! \fn qsizetype QCPDataRange::length() const
-
-  Returns the number of data points described by this data range. Equivalent to \ref size.
 */
 
 /*! \fn void QCPDataRange::setBegin(qsizetype begin)
@@ -369,7 +362,7 @@ qsizetype QCPDataSelection::dataPointCount() const
 {
     qsizetype result = 0;
     for (QCPDataRange dataRange : mDataRanges)
-        result += dataRange.length();
+        result += dataRange.size();
     return result;
 }
 
@@ -491,7 +484,7 @@ void QCPDataSelection::enforceType(QCP::SelectionType type)
             {
                 if (mDataRanges.size() > 1)
                     mDataRanges = QList<QCPDataRange>() << mDataRanges.first();
-                if (mDataRanges.first().length() > 1)
+                if (mDataRanges.first().size() > 1)
                     mDataRanges.first().setEnd(mDataRanges.first().begin() + 1);
             }
             break;

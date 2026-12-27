@@ -9,4 +9,6 @@ private slots:
     void majorTicks();
     void shortRangeSubTicksFillTheMissingDigits();
     void tinyRangeFallsBackToEvenSteps();
+    void aBaseWithoutPowersIsRefused_data();
+    void aBaseWithoutPowersIsRefused();
 };

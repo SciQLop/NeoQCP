@@ -48,8 +48,6 @@ public:
 
     [[nodiscard]] qsizetype size() const { return mEnd - mBegin; }
 
-    [[nodiscard]] qsizetype length() const { return size(); }
-
     // setters:
     void setBegin(qsizetype begin) { mBegin = begin; }
 
@@ -58,7 +56,7 @@ public:
     // non-property methods:
     [[nodiscard]] bool isValid() const { return (mEnd >= mBegin) && (mBegin >= 0); }
 
-    [[nodiscard]] bool isEmpty() const { return length() == 0; }
+    [[nodiscard]] bool isEmpty() const { return size() == 0; }
 
     [[nodiscard]] QCPDataRange bounded(const QCPDataRange& other) const;
     [[nodiscard]] QCPDataRange expanded(const QCPDataRange& other) const;
@@ -93,20 +91,20 @@ public:
     QCPDataSelection& operator+=(const QCPDataRange& other);
     QCPDataSelection& operator-=(const QCPDataSelection& other);
     QCPDataSelection& operator-=(const QCPDataRange& other);
-    friend inline const QCPDataSelection operator+(const QCPDataSelection& a,
-                                                   const QCPDataSelection& b);
-    friend inline const QCPDataSelection operator+(const QCPDataRange& a,
-                                                   const QCPDataSelection& b);
-    friend inline const QCPDataSelection operator+(const QCPDataSelection& a,
-                                                   const QCPDataRange& b);
-    friend inline const QCPDataSelection operator+(const QCPDataRange& a, const QCPDataRange& b);
-    friend inline const QCPDataSelection operator-(const QCPDataSelection& a,
-                                                   const QCPDataSelection& b);
-    friend inline const QCPDataSelection operator-(const QCPDataRange& a,
-                                                   const QCPDataSelection& b);
-    friend inline const QCPDataSelection operator-(const QCPDataSelection& a,
-                                                   const QCPDataRange& b);
-    friend inline const QCPDataSelection operator-(const QCPDataRange& a, const QCPDataRange& b);
+    friend inline QCPDataSelection operator+(const QCPDataSelection& a,
+                                             const QCPDataSelection& b);
+    friend inline QCPDataSelection operator+(const QCPDataRange& a,
+                                             const QCPDataSelection& b);
+    friend inline QCPDataSelection operator+(const QCPDataSelection& a,
+                                             const QCPDataRange& b);
+    friend inline QCPDataSelection operator+(const QCPDataRange& a, const QCPDataRange& b);
+    friend inline QCPDataSelection operator-(const QCPDataSelection& a,
+                                             const QCPDataSelection& b);
+    friend inline QCPDataSelection operator-(const QCPDataRange& a,
+                                             const QCPDataSelection& b);
+    friend inline QCPDataSelection operator-(const QCPDataSelection& a,
+                                             const QCPDataRange& b);
+    friend inline QCPDataSelection operator-(const QCPDataRange& a, const QCPDataRange& b);
 
     // getters:
     [[nodiscard]] qsizetype dataRangeCount() const { return mDataRanges.size(); }
@@ -148,7 +146,7 @@ Q_DECLARE_METATYPE(QCPDataSelection)
   Return a \ref QCPDataSelection with the data points in \a a joined with the data points in \a b.
   The resulting data selection is already simplified (see \ref QCPDataSelection::simplify).
 */
-inline const QCPDataSelection operator+(const QCPDataSelection& a, const QCPDataSelection& b)
+inline QCPDataSelection operator+(const QCPDataSelection& a, const QCPDataSelection& b)
 {
     QCPDataSelection result(a);
     result += b;
@@ -159,7 +157,7 @@ inline const QCPDataSelection operator+(const QCPDataSelection& a, const QCPData
   Return a \ref QCPDataSelection with the data points in \a a joined with the data points in \a b.
   The resulting data selection is already simplified (see \ref QCPDataSelection::simplify).
 */
-inline const QCPDataSelection operator+(const QCPDataRange& a, const QCPDataSelection& b)
+inline QCPDataSelection operator+(const QCPDataRange& a, const QCPDataSelection& b)
 {
     QCPDataSelection result(a);
     result += b;
@@ -170,7 +168,7 @@ inline const QCPDataSelection operator+(const QCPDataRange& a, const QCPDataSele
   Return a \ref QCPDataSelection with the data points in \a a joined with the data points in \a b.
   The resulting data selection is already simplified (see \ref QCPDataSelection::simplify).
 */
-inline const QCPDataSelection operator+(const QCPDataSelection& a, const QCPDataRange& b)
+inline QCPDataSelection operator+(const QCPDataSelection& a, const QCPDataRange& b)
 {
     QCPDataSelection result(a);
     result += b;
@@ -181,7 +179,7 @@ inline const QCPDataSelection operator+(const QCPDataSelection& a, const QCPData
   Return a \ref QCPDataSelection with the data points in \a a joined with the data points in \a b.
   The resulting data selection is already simplified (see \ref QCPDataSelection::simplify).
 */
-inline const QCPDataSelection operator+(const QCPDataRange& a, const QCPDataRange& b)
+inline QCPDataSelection operator+(const QCPDataRange& a, const QCPDataRange& b)
 {
     QCPDataSelection result(a);
     result += b;
@@ -191,7 +189,7 @@ inline const QCPDataSelection operator+(const QCPDataRange& a, const QCPDataRang
 /*!
   Return a \ref QCPDataSelection with the data points which are in \a a but not in \a b.
 */
-inline const QCPDataSelection operator-(const QCPDataSelection& a, const QCPDataSelection& b)
+inline QCPDataSelection operator-(const QCPDataSelection& a, const QCPDataSelection& b)
 {
     QCPDataSelection result(a);
     result -= b;
@@ -201,7 +199,7 @@ inline const QCPDataSelection operator-(const QCPDataSelection& a, const QCPData
 /*!
   Return a \ref QCPDataSelection with the data points which are in \a a but not in \a b.
 */
-inline const QCPDataSelection operator-(const QCPDataRange& a, const QCPDataSelection& b)
+inline QCPDataSelection operator-(const QCPDataRange& a, const QCPDataSelection& b)
 {
     QCPDataSelection result(a);
     result -= b;
@@ -211,7 +209,7 @@ inline const QCPDataSelection operator-(const QCPDataRange& a, const QCPDataSele
 /*!
   Return a \ref QCPDataSelection with the data points which are in \a a but not in \a b.
 */
-inline const QCPDataSelection operator-(const QCPDataSelection& a, const QCPDataRange& b)
+inline QCPDataSelection operator-(const QCPDataSelection& a, const QCPDataRange& b)
 {
     QCPDataSelection result(a);
     result -= b;
@@ -221,7 +219,7 @@ inline const QCPDataSelection operator-(const QCPDataSelection& a, const QCPData
 /*!
   Return a \ref QCPDataSelection with the data points which are in \a a but not in \a b.
 */
-inline const QCPDataSelection operator-(const QCPDataRange& a, const QCPDataRange& b)
+inline QCPDataSelection operator-(const QCPDataRange& a, const QCPDataRange& b)
 {
     QCPDataSelection result(a);
     result -= b;

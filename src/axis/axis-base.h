@@ -209,7 +209,7 @@ public:
     // Changes the range so what the plottables of the systems using this axis draw is visible:
     // their data ranges, in this axis' own dimension, widened by rescaleMargin() on each side.
     // Axes sharing a range through identity links fit the union of all their data, set on the
-    // source once (decision 13), so the margin is the source's.
+    // source once, so the margin is the source's.
     Q_INVOKABLE void rescale(bool onlyVisiblePlottables = true);
     //! rescale(), leaving \a margin on each side instead of this axis' rescaleMargin().
     Q_INVOKABLE void rescale(bool onlyVisiblePlottables, double margin);
@@ -359,7 +359,7 @@ protected:
     // while it still exists, the destructor as a fallback.
     void detachLinks();
 
-    // The plottables raw: rescale() walks them per axis, so it reads this one (K8).
+    // The plottables raw: rescale() walks them per axis, so it reads this one.
     [[nodiscard]] QList<QCPPlottable*> plottablesRaw() const;
 
     // The fit rescale() runs, leaving the flag alone: the replot asks for it too, and that is no

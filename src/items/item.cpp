@@ -1083,7 +1083,7 @@ QPointF QCPItemPosition::resolvePixel() const
     }
 
     // A position with one plot-coordinate slot is a key and a value: the X slot holds the key, the
-    // Y slot the value (milestone 3, round C). On a vertical key axis the key runs along screen y
+    // Y slot the value. On a vertical key axis the key runs along screen y
     // and the value along screen x, so each slot's number takes the screen axis of its role: a plot
     // slot through its own axis, the other slot through its own type's formula. On a horizontal key
     // axis every slot stays on the screen axis it names.
@@ -2359,7 +2359,7 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     if (system)
     {
         // Only a cartesian system's box can be culled by an axis-pair query: an item on another
-        // frame is always a candidate until the index learns system-side boxes (4j).
+        // frame is always a candidate until the index learns system-side boxes.
         if (system->kind() != QCPTransform::Kind::Cartesian)
             return std::nullopt;
         keyAxis = qobject_cast<QCPAxis*>(system->keyAxisRaw());
@@ -2367,7 +2367,7 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     }
     else
     {
-        // A6's one-axis position has no system: keep indexing it through the axes it does have.
+        // A one-axis position has no system: keep indexing it through the axes it does have.
         keyAxis = positions.first()->keyAxisRaw();
         valueAxis = positions.first()->valueAxisRaw();
     }

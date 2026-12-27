@@ -140,7 +140,7 @@ QVector<double> QCPAxisTickerSymlog::createTickVector(double tickStep, const QCP
   The decades of each side are thinned by the log ticker's step formula, so a wide range does not
   fill the axis with labels.
 */
-QVector<double> QCPAxisTickerSymlog::symlogDecades(const QCPRange& range) const
+QVector<double> QCPAxisTickerSymlog::symlogDecades(const QCPRange& range)
 {
     const double base = mScale.base();
     const double threshold = mScale.threshold();
@@ -180,6 +180,8 @@ QVector<double> QCPAxisTickerSymlog::symlogDecades(const QCPRange& range) const
     const double stride = std::max(
         1.0,
         std::floor(std::min(cleanMantissa(counted / double(mTickCount)), kExponentLimit)));
+    if (!fitsAxis(counted / stride))
+        return {};
 
     QVector<double> ticks;
     const auto appendSide = [&ticks, base, stride](double first, double last, bool mirrored)

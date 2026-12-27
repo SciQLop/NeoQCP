@@ -1,4 +1,4 @@
-"""Task 11 fix round 1: the 23 NeoQCP enums are bound, and the methods that take or return them reach Python.
+"""The 23 NeoQCP enums are bound, and the methods that take or return them reach Python.
 
 For every enum: reachable under its C++ scope; every public method of a bound class that takes or
 returns it exists; setter/getter pairs round-trip a non-default value.

@@ -562,7 +562,7 @@ void QCPIntervals::updateSubRows()
     }
     mSubRow.assign(mColumns.start.size(), 0);
     std::vector<qsizetype> rowsPerLane;
-    const auto ranks = qcp::intervals::categoryRanks(mColumns, mCategoryOrder);
+    const auto used = qcp::intervals::usedCategories(mColumns, mCategoryOrder);
     for (const auto& lane : mLanes)
     {
         if (mStack == StackMode::Time)
@@ -570,7 +570,7 @@ void QCPIntervals::updateSubRows()
             rowsPerLane.push_back(qcp::intervals::packSubRows(lane, mColumns, mSubRow));
             continue;
         }
-        rowsPerLane.push_back(qcp::intervals::packByCategory(lane, mColumns, ranks, mSubRow));
+        rowsPerLane.push_back(qcp::intervals::packByCategory(lane, mColumns, used, mSubRow));
         std::vector<int> categories(rowsPerLane.back(), -1);
         for (const qsizetype row : lane.rows)
             categories[mSubRow[row]] = mColumns.category[row];
@@ -649,14 +649,8 @@ void QCPIntervals::setCategoryNames(const QStringList& names)
 
 std::vector<std::pair<QString, QColor>> QCPIntervals::legendEntries() const
 {
-    const auto ranks = qcp::intervals::categoryRanks(mColumns, mCategoryOrder);
-    std::vector<int> used;
-    for (int category = 0; category < static_cast<int>(ranks.size()); ++category)
-        if (ranks[category] >= 0)
-            used.push_back(category);
-    std::ranges::sort(used, {}, [&](int category) { return ranks[category]; });
     std::vector<std::pair<QString, QColor>> entries;
-    for (int category : used)
+    for (int category : qcp::intervals::usedCategories(mColumns, mCategoryOrder))
         entries.emplace_back(mCategoryNames.value(category, QString::number(category)),
                              categoryColor(category));
     return entries;
@@ -699,7 +693,7 @@ QColor QCPIntervals::categoryColor(int category) const
     if (category >= 0 && category < mCategoryColors.size())
         return mCategoryColors[category];
     // golden-angle hue steps keep neighbouring categories far apart
-    return QColor::fromHsv((std::max(0, category) * 137) % 360, 160, 220);
+    return QColor::fromHsv((std::max(0, category) % 360 * 137) % 360, 160, 220);
 }
 
 QCPHandle<QCPLayer> QCPIntervals::labelLayer() const
@@ -1485,7 +1479,7 @@ void QCPIntervals::draw(QCPDrawContext& context) const
         return;
     // The bars are merged per pixel and laid out in pixel bands, and the wave style slants their
     // ends: the geometry is pixels, so the recording is made from the view and remade whenever the
-    // view changes, a pan included (P-6). The recording is the only cache the bars need.
+    // view changes, a pan included. The recording is the only cache the bars need.
     mRecordedBarsTransform = context.transform();
     mRecordedBars = mergedBars();
     mRecordedBarsValid = true;

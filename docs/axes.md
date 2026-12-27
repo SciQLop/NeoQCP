@@ -218,7 +218,7 @@ It draws lines across the axis rect at the axis ticks.
 
 - `grid()->setVisible(false)` hides it.
 - `grid()->setSubGridVisible(true)` adds lines at the sub ticks, as in the log example.
-- `setPen()`, `setSubGridPen()` and `setZeroLinePen()` style the lines. The zero line is the grid line at coordinate 0. `Qt::NoPen` hides it.
+- `setPen()`, `setSubGridPen()` and `setZeroLinePen()` style the lines. The zero line is drawn at coordinate 0 when the range has values on both sides of it, tick or not. `Qt::NoPen` hides it.
 
 `grid()` returns a fluent handle, so the setters chain: `ax->xAxis().grid().setPen(pen).setSubGridVisible(true)`.
 

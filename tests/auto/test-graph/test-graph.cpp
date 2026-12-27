@@ -4093,6 +4093,57 @@ void TestGraph::componentValueAt()
     QCOMPARE(mg->componentValueAt(1, 2), -3.0);
 }
 
+void TestGraph::componentValueAtOutsideTheDataIsZero()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    QCOMPARE(mg->componentValueAt(0, 0), 0.0);
+    mg->setData(std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { { 10, 20 }, { 30, 40 } });
+    QCOMPARE(mg->componentValueAt(-1, 0), 0.0);
+    QCOMPARE(mg->componentValueAt(2, 0), 0.0);
+    QCOMPARE(mg->componentValueAt(0, -1), 0.0);
+    QCOMPARE(mg->componentValueAt(0, 2), 0.0);
+    QCOMPARE(mg->componentValueAt(1, 1), 40.0);
+}
+
+void TestGraph::componentSelectionObeysSelectable()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double> { 1, 2, 3, 4 }, std::vector<std::vector<double>> { { 1, 2, 3, 4 } });
+    QCPDataSelection wanted(QCPDataRange(0, 1));
+    wanted.addDataRange(QCPDataRange(2, 4));
+
+    mg->setSelectable(QCP::stNone);
+    mg->setComponentSelection(0, wanted);
+    QVERIFY(mg->componentSelection(0).isEmpty());
+    QVERIFY(!mg->selected());
+
+    mg->setSelectable(QCP::stSingleData);
+    mg->setComponentSelection(0, wanted);
+    QCOMPARE(mg->componentSelection(0), QCPDataSelection(QCPDataRange(0, 1)));
+
+    mg->setSelectable(QCP::stDataRange);
+    mg->setComponentSelection(0, wanted);
+    QCOMPARE(mg->componentSelection(0), QCPDataSelection(QCPDataRange(0, 4)));
+
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelection(0, wanted);
+    QCOMPARE(mg->componentSelection(0), wanted);
+}
+
+void TestGraph::aColourAlreadyShownBecomesTheComponentsOwn()
+{
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { { 1, 2 }, { 3, 4 } });
+    const QColor shown = mg->component(0).pen.color();
+    mg->setComponentColors({ shown });
+
+    mPlot->setTheme(QCPHandle<QCPTheme>(&other));
+    QCOMPARE(mg->component(0).pen.color(), shown);
+    QCOMPARE(mg->component(1).pen.color(), QColor(Qt::cyan));
+}
+
 void TestGraph::dataCountDelegate()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -4604,6 +4655,7 @@ void TestGraph::aComponentNamedLikeTheDefaultStillShowsItsName()
     QCOMPARE(row->headerName(), QStringLiteral("density"));
 }
 
+static QCPGraph* threeColumnGraph(QCustomPlot* plot);
 static QCPGroupLegendItem* groupItemOf(QCustomPlot* plot, QCPGraph* mg);
 
 // 2.x drew an empty graph's row with its pen line and its name, before any data arrived.
@@ -4764,17 +4816,21 @@ void TestGraph::legendExpandCollapse()
     QVERIFY(expanded.height() > collapsed.height());
 }
 
-void TestGraph::legendGroupSelectsAll()
+void TestGraph::legendHeaderClickOpensTheGroupAndSelectsNothing()
 {
-    auto* mg = mPlot->add<QCPGraph>().get();
-    mg->setSelectable(QCP::stDataRange);
-    mg->setData(std::vector<double>{1.0, 2.0, 3.0},
-                std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-    mPlot->replot();
-    mg->addToLegend();
-    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
-    auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
-    QVERIFY(item);
+    auto* mg = threeColumnGraph(mPlot);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    auto* item = groupItemOf(mPlot, mg);
+    QSignalSpy clicked(item, &QCPGroupLegendItem::componentClicked);
+    const QVariantMap header { { QStringLiteral("componentIndex"), -1 } };
+
+    item->selectEvent(nullptr, false, header, nullptr);
+    QVERIFY(item->expanded());
+    item->selectEvent(nullptr, false, header, nullptr);
+    QVERIFY(!item->expanded());
+    QCOMPARE(item->selectedComponent(), -1);
+    QVERIFY(!item->selected());
+    QCOMPARE(clicked.count(), 0);
 }
 
 void TestGraph::cacheExtendsBeyondVisibleRange()
@@ -4808,15 +4864,21 @@ void TestGraph::cacheExtendsBeyondVisibleRange()
              "the panned view has no line at its right edge");
 }
 
-void TestGraph::renderVerticalKeyAxisUsesHeight()
+void TestGraph::aVerticalKeyAxisRunsTheLineUpTheRect()
 {
-    auto* mg = mPlot->add<QCPGraph>().get();
-    mg->setData(std::vector<double>{1, 2, 3, 4, 5},
-                std::vector<std::vector<double>>{{10, 20, 30, 40, 50}, {15, 25, 35, 45, 55}});
+    auto* mg = mPlot->axisRect()->add<QCPGraph>(mPlot->yAxis, mPlot->xAxis).get();
+    QVERIFY(mg);
+    mg->setData(std::vector<double> { 1, 5 }, std::vector<std::vector<double>> { { 10, 50 } });
+    mg->setPen(QPen(Qt::red, 3));
     mPlot->yAxis->setRange(0, 6);
     mPlot->xAxis->setRange(0, 60);
     mPlot->replot();
-    QVERIFY(true);
+    const QImage image = renderOf(mPlot);
+    const auto redAt = [&](double key, double value)
+    { return isRed(colourAt(image, pixelOf(mPlot, value, key))); }; // pixelOf() reads x, then y
+    QVERIFY(redAt(2, 20));
+    QVERIFY(redAt(4, 40));
+    QVERIFY(!redAt(2, 40));
 }
 
 void TestGraph::renderBasicDoesNotCrash()
@@ -4840,15 +4902,21 @@ void TestGraph::renderWithSelection()
     mPlot->replot(); // Should not crash
 }
 
-void TestGraph::renderHiddenComponent()
+void TestGraph::aHiddenComponentIsNotDrawn()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
-    mg->setData(std::vector<double>{1.0, 2.0, 3.0},
-                std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-    mg->setComponentVisible(1, false);
+    mg->setData(std::vector<double> { 1, 3 }, std::vector<std::vector<double>> { { 10, 10 }, { 20, 20 } });
+    mg->setComponentPens({ QPen(Qt::red, 3), QPen(Qt::blue, 3) });
     mPlot->xAxis->setRange(0, 4);
-    mPlot->yAxis->setRange(-5, 35);
-    mPlot->replot(); // Should not crash, should only draw component 0
+    mPlot->yAxis->setRange(0, 30);
+    mPlot->replot();
+    QVERIFY(isBlue(colourAt(renderOf(mPlot), pixelOf(mPlot, 2, 20))));
+
+    mg->setComponentVisible(1, false);
+    mPlot->replot();
+    const QImage image = renderOf(mPlot);
+    QVERIFY(isRed(colourAt(image, pixelOf(mPlot, 2, 10))));
+    QVERIFY(!isBlue(colourAt(image, pixelOf(mPlot, 2, 20))));
 }
 
 void TestGraph::renderEmptySource()

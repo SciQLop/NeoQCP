@@ -123,7 +123,7 @@ QCPHandle<QCPCoordinateSystem> QCPArea::system(const QCPHandle<QCPAxisBase>& key
 
 /*! \internal
 
-  The lookup without a handle: an item position asks per position (K8).
+  The lookup without a handle: an item position asks per position.
 */
 QCPCoordinateSystem* QCPArea::systemRaw(QCPAxisBase* key, QCPAxisBase* value)
 {
@@ -180,7 +180,7 @@ QList<QCPHandle<QCPCoordinateSystem>> QCPArea::systems() const
 
 /*! \internal
 
-  The systems raw: QCPAxisBase::plottables walks them per axis (K8).
+  The systems raw: QCPAxisBase::plottables walks them per axis.
 */
 QList<QCPCoordinateSystem*> QCPArea::systemsRaw() const
 {
@@ -294,7 +294,7 @@ QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
         return nullptr;
     if (keyAxis->orientation() == valueAxis->orientation())
         return nullptr;
-    // The rect raw: this runs per position per item (K8) and per plottable's axes.
+    // The rect raw: this runs per position per item and per plottable's axes.
     QCPAxisRect* area = keyAxis->axisRectRaw();
     if (!area || area != valueAxis->axisRectRaw())
         return nullptr;

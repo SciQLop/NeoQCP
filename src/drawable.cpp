@@ -1109,7 +1109,7 @@ std::optional<double> QCPDrawnCore::hitTest(const QCPDrawable& object, QCP::Pixe
     }
     double best = kInfinity;
     int nearestIndex = -1;
-    // The topmost tagged command within the tolerance names what was hit (decision P-2): a peak's
+    // The topmost tagged command within the tolerance names what was hit: a peak's
     // edge recorded over its body is grabbed anywhere within the tolerance of it, also from inside
     // the body, while the distance stays the nearest command's. The topmost rule decides among the
     // tagged commands only: an untagged line over an untagged batch names nothing, so the hit keeps
@@ -1469,7 +1469,7 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
     if (!fitted && (mState->icon.data.keyBounded || mState->icon.data.valueBounded))
         return; // data on one side only: no box to fit, and no frame to draw the other side in
     // An icon that names no data position records in the icon's own frame: its ratio positions are
-    // fractions of the rect and its pixels are plot pixels inside it (P-6). The unit box gives it,
+    // fractions of the rect and its pixels are plot pixels inside it. The unit box gives it,
     // and the icons that paint through a callback, the transform they are laid out with.
     const QCPDataBox fitBox = fitted ? mState->icon.data.bounds : QCPDataBox { 0.0, 1.0, 0.0, 1.0 };
     // The frame the icon replays in is the system's: a cartesian system fits the recording into the

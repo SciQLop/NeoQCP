@@ -32,11 +32,13 @@ void TestGridRhi::cleanup()
     mPlot = nullptr;
 }
 
-void TestGridRhi::gridRhiLayerCreatedLazily()
+void TestGridRhi::theGridLayerIsMadeWithTheRhi()
 {
-    auto* grl = mPlot->gridRhiLayer();
-    Q_UNUSED(grl);
-    QVERIFY(true);
+    QVERIFY(!mPlot->gridRhiLayer());
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mPlot->gridRhiLayer());
 }
 
 // The GPU tick marks were only made for the plot's own axis rects, but every axis left its ticks
@@ -235,31 +237,6 @@ void TestGridRhi::replotMultipleAxisRectsDoesNotCrash()
     QVERIFY(true);
 }
 
-void TestGridRhi::dirtyDetectionSkipsRebuildOnPan()
-{
-    mPlot->replot();
-    QCPRange oldRange = mPlot->xAxis->range();
-    mPlot->xAxis->setRange(oldRange.lower + 0.01, oldRange.upper + 0.01);
-    mPlot->replot();
-    QVERIFY(true);
-}
-
-void TestGridRhi::dirtyDetectionRebuildsOnTickChange()
-{
-    mPlot->replot();
-    mPlot->xAxis->setRange(100, 200);
-    mPlot->replot();
-    QVERIFY(true);
-}
-
-void TestGridRhi::dirtyDetectionRebuildsOnPenChange()
-{
-    mPlot->replot();
-    mPlot->xAxis->grid()->setPen(QPen(Qt::red, 2));
-    mPlot->replot();
-    QVERIFY(true);
-}
-
 void TestGridRhi::exportStillUsesQPainter()
 {
     QPixmap pm = mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) });
@@ -411,6 +388,97 @@ void TestGridRhi::zeroLineIsNotOverdrawnOnScreen()
     const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300), .scale = dpr }).toImage();
     QCOMPARE(gridLineInk(exported, mPlot, 0, dpr), 0.0);
     QCOMPARE(gridLineInk(frame, mPlot, 0, dpr), 0.0);
+}
+
+namespace {
+//! Ticks at the halves only, and nothing but the zero line drawn.
+void showOnlyTheZeroLine(QCustomPlot* plot)
+{
+    auto halves = QSharedPointer<QCPAxisTickerFixed>::create();
+    halves->setTickOrigin(0.5);
+    plot->xAxis->setTicker(halves);
+    plot->xAxis->setSubTicks(false);
+    plot->yAxis->grid()->setVisible(false);
+    plot->xAxis->grid()->setPen(Qt::NoPen);
+    plot->xAxis->grid()->setZeroLinePen(QPen(Qt::black, 2));
+}
+} // namespace
+
+void TestGridRhi::theZeroLineIsDrawnBetweenTicks()
+{
+    showOnlyTheZeroLine(mPlot);
+    mPlot->xAxis->setRange(-0.3, 8.1);
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    QVERIFY(gridLineInk(exported, mPlot, 0, 1) > 0.95);
+
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    mPlot->xAxis->setRange(0.1, 8.4); // the same ticks, no zero
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCoreApplication::processEvents();
+    mPlot->xAxis->setRange(-0.3, 8.1);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCoreApplication::processEvents();
+    const QImage frame = mPlot->grabFramebuffer();
+    QVERIFY(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()) > 0.95);
+}
+
+// Near zero in data is not near zero on screen: a wide symlog axis has ticks a pixel test keeps apart.
+void TestGridRhi::theZeroLineReplacesNoOtherTickOfASymlogAxis()
+{
+    mPlot->yAxis->grid()->setVisible(false);
+    mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2));
+    mPlot->xAxis->grid()->setZeroLinePen(QPen(QColor(230, 230, 230), 2));
+    mPlot->xAxis->setScale(QCPScale::symlog(1.0));
+    mPlot->xAxis->setRange(-1e7, 1e7);
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    QVERIFY(mPlot->xAxis->tickVector().contains(1.0));
+    QVERIFY(gridLineInk(exported, mPlot, 1, 1) > 0.95);
+    QCOMPARE(gridLineInk(exported, mPlot, 0, 1), 0.0);
+
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCoreApplication::processEvents();
+    const QImage frame = mPlot->grabFramebuffer();
+    QVERIFY(gridLineInk(frame, mPlot, 1, frame.devicePixelRatio()) > 0.95);
+    QCOMPARE(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()), 0.0);
+}
+
+void TestGridRhi::aSubTickAtZeroDoesNotHideTheZeroLineOnScreen()
+{
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    showOnlyTheZeroLine(mPlot);
+    mPlot->xAxis->setRange(-2, 2);
+    mPlot->xAxis->setSubTicks(true); // one sub tick at least halves each step, so zero is one
+    mPlot->xAxis->ticker()->setTickCount(5);
+    mPlot->xAxis->grid()->setSubGridVisible(true);
+    mPlot->xAxis->grid()->setSubGridPen(QPen(QColor(220, 220, 220), 2));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCoreApplication::processEvents();
+    const QImage frame = mPlot->grabFramebuffer();
+    QVERIFY(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()) > 0.95);
+}
+
+void TestGridRhi::theGridOnScreenFollowsItsTicksAndPen()
+{
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    mPlot->yAxis->grid()->setVisible(false);
+    mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2));
+    const auto inkAt = [&](double tick)
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QCoreApplication::processEvents();
+        const QImage frame = mPlot->grabFramebuffer();
+        return gridLineInk(frame, mPlot, tick, frame.devicePixelRatio());
+    };
+    QVERIFY(inkAt(2) > 0.95);
+    mPlot->xAxis->setRange(100, 200);
+    QVERIFY(inkAt(140) > 0.95);
+    mPlot->xAxis->grid()->setPen(QPen(QColor(230, 230, 230), 2));
+    QCOMPARE(inkAt(140), 0.0);
 }
 
 void TestGridRhi::tickMarksFollowPanWithoutRebuild()

@@ -1,4 +1,4 @@
-"""Task 1: the package skeleton imports, and a plot exists."""
+"""The package skeleton imports, and a plot exists."""
 
 from NeoQCP import QCPExportOptions
 from PySide6.QtCore import QSize

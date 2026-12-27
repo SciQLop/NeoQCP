@@ -1227,6 +1227,45 @@ void TestUserSystem::aGraphIsHitAndRectSelectedThroughTheMapping()
     QCOMPARE(selection.dataRange(0), QCPDataRange(1, 2));
 }
 
+void TestUserSystem::aClickFollowsTheDrawnShape_data()
+{
+    QTest::addColumn<QCPGraph::LineStyle>("style");
+    QTest::addColumn<bool>("logKey");
+    QTest::addColumn<QPointF>("on");
+    QTest::addColumn<QPointF>("off");
+    // Rows at (2, 2) and (5, 5): the shear moves higher points out of the rect.
+    QTest::newRow("line") << QCPGraph::lsLine << false << QPointF(3.5, 3.5) << QPointF(5, 2);
+    QTest::newRow("step left") << QCPGraph::lsStepLeft << false << QPointF(3.5, 2) << QPointF(3.5, 3.5);
+    QTest::newRow("step right") << QCPGraph::lsStepRight << false << QPointF(3.5, 5) << QPointF(3.5, 3.5);
+    QTest::newRow("step centre") << QCPGraph::lsStepCenter << false << QPointF(2.5, 2) << QPointF(2.5, 3.5);
+    QTest::newRow("step centre on a log axis")
+        << QCPGraph::lsStepCenter << true << QPointF(std::sqrt(10.0), 4) << QPointF(3.8, 3.8);
+    QTest::newRow("impulse") << QCPGraph::lsImpulse << false << QPointF(5, 3) << QPointF(3.5, 3.5);
+    QTest::newRow("no line") << QCPGraph::lsNone << false << QPointF(2, 2) << QPointF(3.5, 3.5);
+}
+
+void TestUserSystem::aClickFollowsTheDrawnShape()
+{
+    QFETCH(QCPGraph::LineStyle, style);
+    QFETCH(bool, logKey);
+    QFETCH(QPointF, on);
+    QFETCH(QPointF, off);
+    QCustomPlot plot;
+    SkewRect* rect = skewRect(plot);
+    if (logKey)
+        rect->axis(QCPAxis::atBottom)->setScale(QCPScale::log());
+    rect->axis(QCPAxis::atBottom)->setRange(1, 10);
+    InspectableMultiGraph* graph = multiGraphOn(rect);
+    graph->setLineStyle(style);
+    graph->setData(QVector<double> { 2, 5 }, QVector<double> { 2, 5 });
+    settle(plot);
+
+    const auto distance = [&](QPointF data)
+    { return graph->selectTest(pixelOf(rect->skew()->pixelOf(data.x(), data.y())), false); };
+    QVERIFY2(distance(on) >= 0.0 && distance(on) < 1.0, qPrintable(QString::number(distance(on))));
+    QVERIFY2(distance(off) > plot.selectionTolerance().px, qPrintable(QString::number(distance(off))));
+}
+
 void TestUserSystem::aShearedPointOutsideTheKeyWindowIsHit()
 {
     QCustomPlot plot;

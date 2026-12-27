@@ -2,6 +2,7 @@
 #include "test-axis-base/test-axis-base.h"
 #include "test-autoscale/test-autoscale.h"
 #include "test-color-cycle/test-color-cycle.h"
+#include "test-axis-ticker/test-axis-ticker.h"
 #include "test-axis-ticker-log/test-axis-ticker-log.h"
 #include "test-axis-ticker-symlog/test-axis-ticker-symlog.h"
 #include "test-axisrect-grid/test-axisrect-grid.h"
@@ -244,6 +245,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestHiddenReplot);
     QCPTEST(TestColorByScalar);
     QCPTEST(TestGradientPresets);
+    QCPTEST(TestAxisTicker);
     QCPTEST(TestAxisTickerLog);
     QCPTEST(TestAxisTickerSymlog);
     QCPTEST(TestIntervals);

@@ -27,6 +27,7 @@
 #include "angularaxis.h"
 #include "polar-area.h"
 
+#include "../axis/axisticker-utils.h"
 #include "../core.h"
 #include "../painting/painter.h"
 
@@ -308,7 +309,7 @@ void QCPPolarGrid::draw(QCPPainter* painter)
         drawAngularGrid(painter, center, radius, angularAxis->mTickVectorCosSin, mAngularPen);
     // draw main radial grid:
     if (mType.testFlag(gtRadial) && mRadialAxis)
-        drawRadialGrid(painter, center, mRadialAxis->tickVector(), mRadialPen, mRadialZeroLinePen);
+        drawRadialGrid(painter, center, mRadialAxis->tickVector(), mRadialPen);
 
     applyAntialiasingHint(painter, mAntialiasedSubGrid, QCP::aeGrid);
     // draw sub angular grid:
@@ -318,35 +319,37 @@ void QCPPolarGrid::draw(QCPPainter* painter)
     // draw sub radial grid:
     if (mSubGridType.testFlag(gtRadial) && mRadialAxis)
         drawRadialGrid(painter, center, mRadialAxis->subTickVector(), mRadialSubGridPen);
+    if (showsZeroRing())
+        drawZeroRing(painter, center);
 }
 
-void QCPPolarGrid::drawRadialGrid(QCPPainter* painter, const QPointF& center,
-                                  const QVector<double>& coords, const QPen& pen,
-                                  const QPen& zeroPen)
+// Zero on a range that starts there is the centre, and on one that ends there the rim: a ring too.
+bool QCPPolarGrid::showsZeroRing() const
 {
-    if (!mRadialAxis)
-        return;
-    if (coords.isEmpty())
-        return;
-    const bool drawZeroLine = zeroPen != Qt::NoPen;
-    const double zeroLineEpsilon = qAbs(coords.last() - coords.first()) * 1e-6;
+    return mType.testFlag(gtRadial) && mRadialAxis && mRadialZeroLinePen.style() != Qt::NoPen
+        && mRadialAxis->range().contains(0);
+}
 
+void QCPPolarGrid::drawZeroRing(QCPPainter* painter, const QPointF& center)
+{
+    applyAntialiasingHint(painter, mAntialiasedZeroLine, QCP::aeZeroLine);
+    painter->setPen(mRadialZeroLinePen);
+    const double radius = mRadialAxis->coordToRadius(0);
+    painter->drawEllipse(center, radius, radius);
+}
+
+//! The zero ring replaces the one of a tick there.
+void QCPPolarGrid::drawRadialGrid(QCPPainter* painter, const QPointF& center,
+                                  const QVector<double>& coords, const QPen& pen)
+{
+    const bool zeroRing = showsZeroRing();
+    const double zeroRadius = mRadialAxis->coordToRadius(0);
     painter->setPen(pen);
-    for (int i = 0; i < coords.size(); ++i)
+    for (const double coord : coords)
     {
-        const double r = mRadialAxis->coordToRadius(coords.at(i));
-        if (drawZeroLine && qAbs(coords.at(i)) < zeroLineEpsilon)
-        {
-            applyAntialiasingHint(painter, mAntialiasedZeroLine, QCP::aeZeroLine);
-            painter->setPen(zeroPen);
-            painter->drawEllipse(center, r, r);
-            painter->setPen(pen);
-            applyDefaultAntialiasingHint(painter);
-        }
-        else
-        {
-            painter->drawEllipse(center, r, r);
-        }
+        const double radius = mRadialAxis->coordToRadius(coord);
+        if (!zeroRing || qAbs(radius - zeroRadius) >= qcp::kSamePixel)
+            painter->drawEllipse(center, radius, radius);
     }
 }
 

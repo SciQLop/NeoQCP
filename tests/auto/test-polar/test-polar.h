@@ -19,6 +19,7 @@ private slots:
     void aFontSetBeforeTheJoinStaysThroughIt();
     void theJoinAnnouncesTheFontsItTakes();
     void areaLaysOutCentreAndRadius();
+    void theZeroRingIsDrawnBetweenTicks();
     void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();
     void aSlotDeletingThePlotWhileTheAngularAxisDiesIsSafe();

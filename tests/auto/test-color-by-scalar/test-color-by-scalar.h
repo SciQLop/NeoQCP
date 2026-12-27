@@ -65,6 +65,7 @@ private slots:
     void aLineFollowsItsScale();
     void aColouredLineTakesSymlog();
     void rescaleSeesALine();
+    void theBoundsAreOnTheSideOfZeroTheLogScaleShows();
     void aCurveFollowsItsScale();
 
     void coloredGraphDrawnFromL2KeepsIndicesConsistent();

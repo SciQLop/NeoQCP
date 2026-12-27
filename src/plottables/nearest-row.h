@@ -3,7 +3,9 @@
 #include "../datasource/row-summary.h"
 #include "../vector2d.h"
 #include "plottable-line.h"
+#include <QPointF>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -36,6 +38,43 @@ struct NearestRow
 
     [[nodiscard]] double distanceSqr() const { return std::min(rowSqr, lineSqr); }
 };
+
+//! The corners between two points of a line, at most two.
+struct Corners
+{
+    std::array<QPointF, 2> points;
+    std::size_t count = 0;
+
+    [[nodiscard]] const QPointF* begin() const { return points.data(); }
+    [[nodiscard]] const QPointF* end() const { return points.data() + count; }
+};
+
+//! The corners a line of \a style makes on its way from one row to the next. The keys of the points
+//! are along x; a centre step turns at \a middleKey.
+[[nodiscard]] inline Corners cornersBetween(QCPLine::LineStyle style, const QPointF& from,
+                                            const QPointF& to, double middleKey)
+{
+    switch (style)
+    {
+        case QCPLine::lsStepLeft: // the value of the row on the left, up to the next key
+            return { { QPointF(to.x(), from.y()) }, 1 };
+        case QCPLine::lsStepRight:
+            return { { QPointF(from.x(), to.y()) }, 1 };
+        case QCPLine::lsStepCenter:
+            return { { QPointF(middleKey, from.y()), QPointF(middleKey, to.y()) }, 2 };
+        case QCPLine::lsNone:
+        case QCPLine::lsLine:
+        case QCPLine::lsImpulse:
+            break;
+    }
+    return {};
+}
+
+//! Whether a line of \a style runs from one row to the next.
+[[nodiscard]] inline bool joinsRows(QCPLine::LineStyle style)
+{
+    return style != QCPLine::lsNone && style != QCPLine::lsImpulse;
+}
 
 //! Finds the row nearest to a click among the rows around its key. \a ToPixel maps (key, value) to
 //! pixels, each axis on its own.
@@ -139,39 +178,22 @@ private:
     void addStep(QCPLine::LineStyle style, const QPointF& from, const QPointF& to,
                  NearestRow& found) const
     {
-        switch (style)
+        if (!joinsRows(style))
+            return;
+        const QPointF first = keyAlongX(from), last = keyAlongX(to);
+        QPointF previous = from;
+        for (const QPointF& corner : cornersBetween(style, first, last, (first.x() + last.x()) / 2))
         {
-            case QCPLine::lsLine:
-                addStroke(from, to, found);
-                break;
-            case QCPLine::lsStepLeft: // the value of the row on the left, up to the next key
-                addStrokes({ from, corner(to, from), to }, found);
-                break;
-            case QCPLine::lsStepRight:
-                addStrokes({ from, corner(from, to), to }, found);
-                break;
-            case QCPLine::lsStepCenter:
-            {
-                const QPointF centre = (from + to) / 2;
-                addStrokes({ from, corner(centre, from), corner(centre, to), to }, found);
-                break;
-            }
-            case QCPLine::lsNone:
-            case QCPLine::lsImpulse:
-                break;
+            addStroke(previous, keyAlongX(corner), found);
+            previous = keyAlongX(corner);
         }
+        addStroke(previous, to, found);
     }
 
-    //! The point at the key of one point and the value of another.
-    [[nodiscard]] QPointF corner(const QPointF& key, const QPointF& value) const
+    //! Swaps the two coordinates of a pixel when the keys run along y; and back.
+    [[nodiscard]] QPointF keyAlongX(const QPointF& pixel) const
     {
-        return mKeyIsVertical ? QPointF(value.x(), key.y()) : QPointF(key.x(), value.y());
-    }
-
-    void addStrokes(std::initializer_list<QPointF> points, NearestRow& found) const
-    {
-        for (auto to = points.begin() + 1; to != points.end(); ++to)
-            addStroke(*(to - 1), *to, found);
+        return mKeyIsVertical ? pixel.transposed() : pixel;
     }
 
     void addStroke(const QPointF& from, const QPointF& to, NearestRow& found) const

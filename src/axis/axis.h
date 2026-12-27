@@ -138,6 +138,8 @@ protected:
     virtual void draw(QCPPainter* painter) override;
 
     // non-virtual methods:
+    [[nodiscard]] bool showsZeroLine() const;
+    [[nodiscard]] bool isUnderZeroLine(double tick) const;
     void drawGridLines(QCPPainter* painter) const;
     void drawSubGridLines(QCPPainter* painter) const;
 
@@ -145,6 +147,7 @@ private:
     void followTheme(const QCPTheme& theme) override;
 
     friend class QCPAxis;
+    friend class QCPGridRhiLayer; // draws the same lines on the GPU
 };
 
 // The handle of a grid: what QCPAxis::grid() hands out, so \c ax->xAxis().grid().setPen(...) chains.
@@ -590,9 +593,9 @@ private:
     [[nodiscard]] bool isOffLogScale(double value) const;
     [[nodiscard]] double offLogScalePixel() const;
 
-    //! The rect this axis draws in raw, for the per-object and per-frame paths (K8). Defined in axis.cpp.
+    //! The rect this axis draws in raw, for the per-object and per-frame paths. Defined in axis.cpp.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
-    //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass (K8).
+    //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass.
     [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.get(); }
     //! The installed typesetter raw, null when none: the Q_PROPERTY, which cannot hold a reference.
     [[nodiscard]] QCPLabelRenderer* labelRendererRaw() const { return mLabelRenderer; }

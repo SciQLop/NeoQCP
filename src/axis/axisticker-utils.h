@@ -9,6 +9,12 @@ namespace qcp {
 /// divisible by the tick count).
 inline constexpr double kTickCountEpsilon = 1e-10;
 
+/// More ticks than any axis can show: a ticker that would make more makes none.
+inline constexpr double kMaxTicks = 10'000;
+
+/// Two grid lines closer than this many pixels are one line.
+inline constexpr double kSamePixel = 0.01;
+
 /// Returns the hand-chosen sub-tick count for minute/hour tick intervals
 /// (5 min through 24 h). Returns -1 if tickStep doesn't match any known interval.
 [[nodiscard]] inline int minuteHourSubTickCount(double tickStep)

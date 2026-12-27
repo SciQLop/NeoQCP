@@ -289,7 +289,7 @@ protected:
     void rowsChanged() override { notifyGroupRevision(); }
 
 private:
-    // K8: the per-bar paths inside a group and the error bars read the stack raw.
+    // The per-bar paths inside a group and the error bars read the stack raw.
     [[nodiscard]] QCPBarsGroup* barsGroupRaw() const { return mBarsGroup; }
     //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
     //! takes a handle and refuses a dead one.

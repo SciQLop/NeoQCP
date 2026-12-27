@@ -669,7 +669,7 @@ const qcp::RowBoxes& QCPCurve::rowBoxes() const
 }
 
 // A user system may bend the axes, so a box of rows says nothing in pixels: every row is mapped, in one batch
-// (C-6), since the system may build its mapping on every ask.
+// since the system may build its mapping on every ask.
 qcp::NearestRow QCPCurve::nearestMappedRow(const QPointF& click) const
 {
     qcp::NearestRow found;

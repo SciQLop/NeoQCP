@@ -285,7 +285,7 @@ The layout is a `QObject`: give it a parent, here the plot, so it lives as long 
 
 - `laneIndex(name)` returns the index of a lane, and creates it if it is new. `laneIndices()` does the same for a list.
 - The index is what the `lane` column holds. It never changes, even when lanes are reordered.
-- `setDisplayOrder(names)` sets the order from top to bottom. A lane left out of the list is hidden.
+- `setDisplayOrder(names)` sets the order from top to bottom. A lane left out of the list is hidden. Each name appears once.
 - `renameLane(from, to)` renames a lane and keeps its index.
 
 `setPlacement()` says how lanes use the axis rect:
@@ -303,7 +303,7 @@ With a vertical key axis the timeline turns with it: bars run up along the key a
 
 - `start` and `stop`, in key units. `stop` must not be before `start`, and neither can be NaN.
 - `lane`, a lane index from the layout.
-- `category`, an integer that picks the colour.
+- `category`, an integer from 0 up that picks the colour.
 - `ids`, your own unique identifiers, optional: empty numbers the rows, 0 to n - 1 in `setData()` and on from
   the greatest id in the timeline in `addData()` (from 0 when there is no row or every id is negative). The
   plottable keeps its ids. Selection and edits report them; a repeated id is invalid.

@@ -155,7 +155,7 @@ public:
     [[nodiscard]] quint64 dependencyRevision() const override { return mRows.revision(); }
 
 protected:
-    //! The 1D interface raw (R52): the part is this plottable, which outlives every use of it.
+    //! The 1D interface raw: the part is this plottable, which outlives every use of it.
     virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
 
     // helpers for subclasses:
@@ -709,7 +709,7 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
     {
         // A system of the user's own hands no key window, and its mapping may fold the key axis:
         // map the whole container once and keep the points whose pixel falls in the rect.
-        // simplify: every call maps every point; J-6's box query is the upgrade that narrows the
+        // simplify: every call maps every point; a box query is the upgrade that narrows the
         // candidates in data space.
         const Rows rows = currentRows();
         const auto begin = rows.begin();

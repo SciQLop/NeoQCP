@@ -433,7 +433,7 @@ QDebug operator<<(QDebug debug, const QCPDataPoint& point)
   forwarders such as \ref setThemeBackground). It carries no value: a slot reads the property it
   cares about. Delivered after the plot's deferred signals.
 
-  It is one signal for the whole theme (E-5b): it also fires for a theme value no \c theme*
+  It is one signal for the whole theme: it also fires for a theme value no \c theme*
   property reads (the tooltip, crosshair and busy fields), and on \ref setTheme to a theme with the
   same colours.
 */
@@ -628,7 +628,7 @@ QDebug operator<<(QDebug debug, const QCPDataPoint& point)
 
   A complete axis rect, built the way the constructor builds the default one: the constructor and
   setAxisRectGrid both come through here, so a grid's rects differ from the default one only by the
-  legend it adds (C9).
+  legend it adds.
 */
 QCPAxisRect* QCustomPlot::createAxisRect()
 {
@@ -866,7 +866,7 @@ QCPHandle<QCPLayoutGrid> QCustomPlot::plotLayout() const
 /*! \internal
 
   The raw root layout, made again when it is gone. The public getter hands out a handle; the
-  library reads this one (K8).
+  library reads this one.
 */
 QCPLayoutGrid* QCustomPlot::plotLayoutRaw() const
 {
@@ -936,7 +936,7 @@ void QCustomPlot::connectThemeSignal()
                 applyTheme();
             });
         }
-        // The theme* properties read the theme: they moved now (E-5b).
+        // The theme* properties read the theme: they moved now.
         qcpEmit(this, this, &QCustomPlot::themeChanged);
     });
 }
@@ -1808,15 +1808,8 @@ void QCustomPlot::setBackgroundScaledMode(Qt::AspectRatioMode mode)
 */
 qcp::HandleFor<QCPPlottable> QCustomPlot::plottable(int index)
 {
-    if (index >= 0 && index < mPlottables.size())
-    {
-        return qcp::HandleFor<QCPPlottable>(mPlottables.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mPlottables.size(), "the plot has no plottable of that index", {});
+    return qcp::HandleFor<QCPPlottable>(mPlottables.at(index));
 }
 
 /*! \overload
@@ -2527,15 +2520,8 @@ bool QCustomPlot::hasPlottable(const QCPHandle<QCPPlottable>& plottable) const
 */
 QCPGraphOps<QCPGraph> QCustomPlot::graph(int index) const
 {
-    if (index >= 0 && index < mGraphs.size())
-    {
-        return QCPGraphOps<QCPGraph>(mGraphs.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mGraphs.size(), "the plot has no graph of that index", {});
+    return QCPGraphOps<QCPGraph>(mGraphs.at(index));
 }
 
 /*! \overload
@@ -2591,19 +2577,9 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
         return {};
     QCPAxis* key = keyRead.live() ? keyRead.live() : xAxis.get();
     QCPAxis* value = valueRead.live() ? valueRead.live() : yAxis.get();
-    if (!key || !value)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "can't use default QCustomPlot xAxis or yAxis, because at least one is invalid "
-                    "(has been deleted)";
-        return {};
-    }
-    if (key->parentPlot() != this || value->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "passed keyAxis or valueAxis doesn't have this QCustomPlot as parent";
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(key && value, "the plot has no default axes for the graph", {});
+    QCP_CHECK_OR_RETURN(key->parentPlot() == this && value->parentPlot() == this,
+                        "the axes of the graph belong to another plot", {});
 
     auto newGraph = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key),
                                                    QCPHandle<QCPAxis>(value));
@@ -2709,15 +2685,8 @@ QList<QCPGraphOps<QCPGraph>> QCustomPlot::selectedGraphs() const
 */
 qcp::HandleFor<QCPItem> QCustomPlot::item(int index) const
 {
-    if (index >= 0 && index < mItems.size())
-    {
-        return qcp::HandleFor<QCPItem>(mItems.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mItems.size(), "the plot has no item of that index", {});
+    return qcp::HandleFor<QCPItem>(mItems.at(index));
 }
 
 /*! \overload
@@ -2928,15 +2897,8 @@ QCPHandle<QCPLayer> QCustomPlot::layer(const QString& name) const
 */
 QCPHandle<QCPLayer> QCustomPlot::layer(int index) const
 {
-    if (index >= 0 && index < mLayers.size())
-    {
-        return QCPHandle<QCPLayer>(mLayers.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mLayers.size(), "the plot has no layer of that index", {});
+    return QCPHandle<QCPLayer>(mLayers.at(index));
 }
 
 /*!
@@ -3221,9 +3183,9 @@ void QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
   rect nested in a dropped rect is deleted with it, and \ref legend becomes null.
 
   Every column shares a left and a right edge and every row a top and a bottom edge, whether the
-  axes are shared or not, so the data areas line up like matplotlib subplots (P-1). A second call
+  axes are shared or not, so the data areas line up like matplotlib subplots. A second call
   undoes the previous grid's alignment groups and stretch factors before applying the new ones; a
-  row or column whose stretch factor is missing from \a options is reset to 1 (M9).
+  row or column whose stretch factor is missing from \a options is reset to 1.
 
   Refused with one misuse report and no change: a non-positive row or column count, more stretch
   factors than rows or columns, a stretch factor that is not finite and greater than zero, and a
@@ -3306,22 +3268,10 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int index) const
 {
     // The default index is asked per created item position: walk to the first rect only.
     if (index == 0)
-    {
-        QCPAxisRect* first = firstAxisRect();
-        if (!first)
-            qDebug() << Q_FUNC_INFO << "invalid axis rect index" << index;
-        return qcp::HandleFor<QCPAxisRect>(first);
-    }
+        return qcp::HandleFor<QCPAxisRect>(firstAxisRect());
     const QList<QCPAxisRect*> rectList = axisRectsRaw();
-    if (index >= 0 && index < rectList.size())
-    {
-        return qcp::HandleFor<QCPAxisRect>(rectList.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "invalid axis rect index" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < rectList.size(), "the plot has no axis rect of that index", {});
+    return qcp::HandleFor<QCPAxisRect>(rectList.at(index));
 }
 
 /*!
@@ -3382,7 +3332,7 @@ QList<qcp::HandleFor<QCPAxisRect>> QCustomPlot::axisRects() const
 
 /*! \internal
 
-  The same list as axisRects(), raw: the library's loops read this one (K8).
+  The same list as axisRects(), raw: the library's loops read this one.
 */
 QList<QCPAxisRect*> QCustomPlot::axisRectsRaw() const
 {
@@ -3405,7 +3355,7 @@ QList<QCPHandle<QCPArea>> QCustomPlot::areas() const
 
 /*! \internal
 
-  The same list as areas(), raw: axisRectsRaw() and the library's loops read this one (K8).
+  The same list as areas(), raw: axisRectsRaw() and the library's loops read this one.
 */
 QList<QCPArea*> QCustomPlot::areasRaw() const
 {
@@ -3415,7 +3365,7 @@ QList<QCPArea*> QCustomPlot::areasRaw() const
         elementQueue.enqueue(mPlotLayout);
 
     // Breadth-first: the layout's own cells first, in the fill order, then the rects nested in them
-    // (insets, nested layouts), in layout order (M1, P-7).
+    // (insets, nested layouts), in layout order.
     while (!elementQueue.isEmpty())
     {
         for (QCPLayoutElement* element : elementQueue.dequeue()->elementsRaw(false))
@@ -3445,7 +3395,7 @@ QCPHandle<QCPArea> QCustomPlot::areaAt(const QPointF& pos) const
 
 /*! \internal
 
-  areaAt() raw: the mouse handlers and the selection code read this one (K8).
+  areaAt() raw: the mouse handlers and the selection code read this one.
 */
 QCPArea* QCustomPlot::areaAtRaw(const QPointF& pos) const
 {
@@ -3471,7 +3421,7 @@ QCPHandle<QCPLayoutElement> QCustomPlot::layoutElementAt(const QPointF& pos) con
 
 /*! \internal
 
-  layoutElementAt() raw: the hit tests, mouse handlers and the library's loops read this one (K8).
+  layoutElementAt() raw: the hit tests, mouse handlers and the library's loops read this one.
 */
 QCPLayoutElement* QCustomPlot::layoutElementAtRaw(const QPointF& pos) const
 {
@@ -3511,7 +3461,7 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRectAt(const QPointF& pos) const
 
 /*! \internal
 
-  axisRectAt() raw: the mouse handlers read this one (K8).
+  axisRectAt() raw: the mouse handlers read this one.
 */
 QCPAxisRect* QCustomPlot::axisRectAtRaw(const QPointF& pos) const
 {
@@ -4061,7 +4011,7 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     const QCPEmissionScope scope;
     const QList<QPointer<QCPAxisBase>> axes = allAxes();
 
-    // An identity follower is fitted with its source, once per link (decision 13), unless the source
+    // An identity follower is fitted with its source, once per link, unless the source
     // is outside the layout (a rect taken out and still held): then the follower fits the link.
     const auto walked = [&](const QCPAxisBase* source)
     {
@@ -5756,18 +5706,8 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 {
     if (isBeingDestroyed())
         return false;
-    if (mPlottables.contains(plottable))
-    {
-        qDebug() << Q_FUNC_INFO << "plottable already added to this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(plottable);
-        return false;
-    }
-    if (plottable->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO << "plottable not created with this QCustomPlot as parent:"
-                 << reinterpret_cast<quintptr>(plottable);
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(!mPlottables.contains(plottable), "the plottable is already in this plot", false);
+    QCP_CHECK_OR_RETURN(plottable->parentPlot() == this, "the plottable belongs to another plot", false);
 
     mPlottables.append(plottable);
     // possibly add plottable to legend:
@@ -5822,16 +5762,8 @@ bool QCustomPlot::registerGraph(QCPGraph* graph)
 {
     if (isBeingDestroyed()) // the plot is going: quiet, as registerPlottable is
         return false;
-    if (!graph)
-    {
-        qDebug() << Q_FUNC_INFO << "passed graph is zero";
-        return false;
-    }
-    if (mGraphs.contains(graph))
-    {
-        qDebug() << Q_FUNC_INFO << "graph already registered with this QCustomPlot";
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(graph, "there is no graph to register", false);
+    QCP_CHECK_OR_RETURN(!mGraphs.contains(graph), "the graph is already in this plot", false);
 
     mGraphs.append(graph);
     return true;
@@ -5866,18 +5798,8 @@ bool QCustomPlot::registerItem(QCPItem* item)
         return false;
     // A live item knows the plot that lists it (registerItem sets it below, detach clears it), so
     // the duplicate test needs no scan.
-    if (item->mRegisteredPlot == this)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "item already added to this QCustomPlot:" << reinterpret_cast<quintptr>(item);
-        return false;
-    }
-    if (item->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO << "item not created with this QCustomPlot as parent:"
-                 << reinterpret_cast<quintptr>(item);
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(item->mRegisteredPlot != this, "the item is already in this plot", false);
+    QCP_CHECK_OR_RETURN(item->parentPlot() == this, "the item belongs to another plot", false);
 
     mItems.append(item);
     // Items annotate the data, so they go to the "annotations" layer whatever the current layer
@@ -6195,18 +6117,14 @@ void QCustomPlot::toPainter(QCPPainter* painter, int width, int height)
         newHeight = height;
     }
 
-    if (painter->isActive())
-    {
-        const ExportViewport exportViewport(this, newWidth, newHeight);
-        painter->setMode(QCPPainter::pmNoCaching);
-        if (mBackgroundBrush.style()
-            != Qt::NoBrush) // unlike in toPixmap, we can't do QPixmap::fill for Qt::SolidPattern
-                            // brush style, so we also draw solid fills with fillRect here
-            painter->fillRect(mViewport, mBackgroundBrush);
-        draw(painter);
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "Passed painter is not active";
+    QCP_CHECK_OR_RETURN(painter->isActive(), "the painter to export to is not active");
+    const ExportViewport exportViewport(this, newWidth, newHeight);
+    painter->setMode(QCPPainter::pmNoCaching);
+    if (mBackgroundBrush.style()
+        != Qt::NoBrush) // unlike in toPixmap, we can't do QPixmap::fill for Qt::SolidPattern
+                        // brush style, so we also draw solid fills with fillRect here
+        painter->fillRect(mViewport, mBackgroundBrush);
+    draw(painter);
 }
 
 // The owner of each family removes its member (see qcp::detail::removeObject in handle.h).

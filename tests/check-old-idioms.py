@@ -1,4 +1,4 @@
-"""Keep the 2.x idioms out of the examples and the snippets.
+"""Keep the 2.x idioms out of the examples and the snippets, and review labels out of the comments.
 
 The patterns are the calls the 3.0 API replaced. The exceptions are layout-owned elements the migration
 keeps on purpose: each one is (file, the exact line, reason), one entry per allowed line, so the list reads
@@ -100,7 +100,7 @@ PATTERNS = (
     r"\bcoordToCell\([^;]*&",
     r"\bcellToCoord\([^;]*&",
     r"\bsetBins\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
-    r"\bsetRangeZoomFactor\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
+    r"\bsetRangeZoomFactor\(\s*(?!Qt::)[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
     r"\bsetRange(?:Drag|Zoom)Axes\(\s*[^,{}()]*(?:QCPHandle|QCPAxis|\baxis\b|->xAxis|->yAxis)[^,{}()]*,\s*[^,{}()]+\)",
     # Row indices are qsizetype: the old int spellings in click slots and signal names.
     r"\bplottableClick\s*\(\s*QCPPlottable\s*\*\s*,\s*int\b",
@@ -272,7 +272,7 @@ SELF_TEST = (
     ("rect->setRangeZoomFactor(Qt::Horizontal, 2.0);", False),
     ("rect->setRangeDragAxes(plot.xAxis, plot.yAxis);", True),
     ("rect->setRangeDragAxes(horizontal, vertical);", False),
-    ("rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis, plot.yAxis });", False),
+    ("rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { horizontal, vertical });", False),
     ("layout.setPlacement(QCPLaneLayout::Placement::Lanes);", False),
     ("layout.setPlacement(QCPLaneLayout::plLanes);", True),
     ("ov->showMessage(\"x\", QCPOverlay::Level::Info);", False),
@@ -1947,6 +1947,60 @@ def hits(root):
                     yield f"{relative}:{number}: {text}"
 
 
+# A comment gives a reason, not the number of the review finding behind it: nobody can look that up.
+# L1 and L2 are the levels of the resampling pipeline, no labels.
+LABEL = re.compile(
+    r"\b(?:Opus|Sonnet|opencode|[Mm]istral)\b"
+    r"|\b(?:decision|ruling|milestone|[Tt]ask|pre-flight) (?:[A-Z]-?)?\d"
+    r"|(?<![\w.-])(?!X11)(?:[A-KM-Z]\d{1,2}|[A-Z]-\d{1,2})[a-z]?\b"
+    r"|(?<![\w.-])\d[ij]\b"
+)
+LABEL_COMMENTS = {
+    ".h": r"//[^\n]*|/\*.*?\*/",
+    ".cpp": r"//[^\n]*|/\*.*?\*/",
+    ".py": r"#[^\n]*|\"\"\".*?\"\"\"",
+    ".xml": r"<!--.*?-->",
+}
+LABEL_EXCEPTIONS = (
+    ("src/painting/line-extruder.cpp", "K-1", "arithmetic: a segment of K points"),
+    ("src/painting/line-extruder.cpp", "K-2", "arithmetic: a segment of K points"),
+)
+LABEL_SELF_TEST = (
+    (".h", "int a; // the raw axes, for the hot paths (K8)", 1),
+    (".h", "/* I4/C1: the source refuses\n   a shape (opencode I-2) */", 4),
+    (".cpp", "// fitted once per link (decision 13), as 4i R-2 asks", 3),
+    (".cpp", "// the L1/L2 cache of the 2.x widget, in C++23 and 2D, on X11", 0),
+    (".cpp", 'QKeySequence("F5"); int K8 = 0;', 0),
+    (".py", '\"\"\"Task 2: the example runs.\"\"\"\nR1 = 2', 1),
+    (".xml", '<a name="K8"/> <!-- keywords (ruling 6) -->', 1),
+)
+
+
+def labels_in(text, suffix):
+    """Yield (line, label) for each review label in a comment."""
+    for comment in re.finditer(LABEL_COMMENTS[suffix], text, re.S):
+        for label in LABEL.finditer(comment[0]):
+            yield text.count("\n", 0, comment.start() + label.start()) + 1, label[0]
+
+
+def label_findings(root):
+    allowed = {(file, label) for file, label, _ in LABEL_EXCEPTIONS}
+    files = (path for top in ("src", "python") for path in sorted((root / top).rglob("*")))
+    return [
+        f"{relative}:{line}: review label in a comment: {label}"
+        for path in files
+        if path.suffix in LABEL_COMMENTS
+        for relative in [path.relative_to(root).as_posix()]
+        for line, label in labels_in(path.read_text(encoding="utf-8"), path.suffix)
+        if (relative, label) not in allowed
+    ]
+
+
+def label_self_test():
+    found = ((text, expected, len(list(labels_in(text, suffix)))) for suffix, text, expected in LABEL_SELF_TEST)
+    return [f"{text!r}: expected {expected} label(s), got {got}" for text, expected, got in found if got != expected]
+
+
 def matched(text):
     return any(
         re.search(pattern, statement)
@@ -1972,6 +2026,7 @@ def self_test(root):
     failed += emission_self_test()
     failed += leave_self_test()
     failed += plain_delete_self_test(root)
+    failed += label_self_test()
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1984,6 +2039,7 @@ def self_test(root):
         + len(EMISSION_SELF_TEST)
         + len(LEAVE_SELF_TEST)
         + len(PLAIN_DELETE_SELF_TEST)
+        + len(LABEL_SELF_TEST)
         + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
@@ -2028,6 +2084,7 @@ def main(argv):
         print(f"{len(found)} teardown finding(s) in src and the table")
         return 1 if found or failures else 0
     root = Path(argv[1] if len(argv) > 1 else ".")
+    wrong_self_tests = self_test(root)  # a rule that no longer matches finds nothing, and looks clean
     found = list(hits(root))
     print("\n".join(found))
     print(f"{len(found)} 2.x idiom(s) in {', '.join(ROOTS)}")
@@ -2052,9 +2109,21 @@ def main(argv):
     deletes = plain_delete_findings(root)
     print("\n".join(deletes))
     print(f"{len(deletes)} plain delete(s) of a plot part in src")
+    labels = label_findings(root)
+    print("\n".join(labels))
+    print(f"{len(labels)} review label(s) in the comments of src and python")
     return (
         1
-        if found or teardown or dying or parts or handles or emissions or leaves or deletes
+        if wrong_self_tests
+        or found
+        or teardown
+        or dying
+        or parts
+        or handles
+        or emissions
+        or leaves
+        or deletes
+        or labels
         else 0
     )
 

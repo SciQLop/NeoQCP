@@ -64,7 +64,7 @@ private slots:
     void partHandlesOfDeletedPlottablesReportOnce();
 
     void aPartHandleIsNotAPointer();
-    void partHandlesHashAsTheirPart();
+    void partHandlesHaveNoHash();
     void aCrossItemAnchorHandleKeepsTheAnchorsOwnItem();
     void aSelectionDecoratorHandleFollowsItsReplacement();
     void aColourMapDataHandleFollowsItsReplacement();

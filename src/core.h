@@ -662,8 +662,7 @@ public:
     // An axis is not built here: axisRect()->addAxis(type) adds it to the rect that owns it.
     // A refusal (no default axes, a taken cell, ...) reports misuse (qcp::reportMisuse) and
     // returns an empty handle; a plot whose destructor started answers quietly with an empty
-    // handle instead, as every attach does (see teardown.h). addGraph() logs with qDebug and
-    // returns nullptr.
+    // handle instead, as every attach does (see teardown.h). addGraph() refuses the same way.
     template <typename T, typename... Args>
     qcp::HandleFor<T> add(Args&&... args);
 
@@ -785,7 +784,7 @@ public:
     [[nodiscard]] double replotTime(bool average = false) const;
 
     // ~QCPAxis calls axisRemoved and ~QCPLegend calls legendRemoved, and both drop the matching
-    // member here (M3): a slot on a removed axis's system finds the plot's own axis gone, as 2.x
+    // member here: a slot on a removed axis's system finds the plot's own axis gone, as 2.x
     // had it. The handle also observes the deletion by itself (QPointer).
     QCPHandle<QCPAxis> xAxis, yAxis, xAxis2, yAxis2;
     QCPHandle<QCPLegend> legend;
@@ -1180,7 +1179,7 @@ protected:
     // The first of axisRects() in layout order, without building the list (it is called per item).
     [[nodiscard]] QCPAxisRect* firstAxisRect() const;
     // Raw views for the library's hot paths: the public getters hand out handles, and a QPointer
-    // per element would sit in loops that run per frame or per point (K8).
+    // per element would sit in loops that run per frame or per point.
     [[nodiscard]] QCPLayoutGrid* plotLayoutRaw() const;
     [[nodiscard]] QList<QCPArea*> areasRaw() const;
     [[nodiscard]] QList<QCPAxisRect*> axisRectsRaw() const;
@@ -1200,7 +1199,7 @@ protected:
     void createPlotLayout();
     //! A full axis rect the way the constructor makes the default one: four axes on the axes layer,
     //! their grids on the grid layer, the rect on the background layer, themed and with the default
-    //! inset-layout margins. The grid and the constructor both build through here (C9).
+    //! inset-layout margins. The grid and the constructor both build through here.
     [[nodiscard]] QCPAxisRect* createAxisRect();
     void deleteLooseElements();
     //! Remembers \a object as retired, so ~QCustomPlot frees it if the deferred delete never ran.
@@ -1229,7 +1228,7 @@ protected:
     [[nodiscard]] QList<QCPLayerable*> layerableListAt(const QPointF& pos, bool onlySelectable,
                                          QList<QVariant>* selectionDetails = nullptr) const;
     // The layerables a deselect pass must visit: raw, because a click at 10 000 items pays per
-    // child (K8).
+    // child.
     [[nodiscard]] QList<QPointer<QCPLayerable>> guardedSelectedLayerables(const QList<QCPLayer*>& layers,
                                                             const QCPLayerable* kept
                                                             = nullptr) const;
@@ -1516,8 +1515,8 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
   If \a onlySelectable is true, only plottables that are selectable
   (QCPPlottable::setSelectable) are considered.
 
-  if \a dataIndex is non-null, it is set to the index of the plottable's data point that is closest
-  to \a pos.
+  If \a point is given, it receives the row and the component of the data point the click lands on,
+  or {-1, -1} when there is no plottable at \a pos.
 
   If there is no plottable of the specified type at \a pos, returns \c nullptr.
 
@@ -1535,7 +1534,7 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
 
     for (QCPPlottable* plottable : mPlottables)
     {
-        PlottableType* currentPlottable = qobject_cast<PlottableType*>(plottable);
+        PlottableType* currentPlottable = qcp::detail::typedObject<PlottableType>(plottable);
         if (!currentPlottable
             || (onlySelectable
                 && currentPlottable->selectable()
@@ -1588,7 +1587,7 @@ qcp::HandleFor<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelect
 
     for (QCPItem* item : mItems)
     {
-        ItemType* currentItem = qobject_cast<ItemType*>(item);
+        ItemType* currentItem = qcp::detail::typedObject<ItemType>(item);
         if (!currentItem
             || (onlySelectable
                 && currentItem->selectable()

@@ -24,7 +24,9 @@
 ****************************************************************************/
 
 #include "axisticker.h"
+#include "../misuse.h"
 #include "axisticker-utils.h"
+#include <cmath>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTicker
@@ -349,19 +351,13 @@ QVector<double> QCPAxisTicker::createSubTickVector(int subTickCount, const QVect
 */
 QVector<double> QCPAxisTicker::createTickVector(double tickStep, const QCPRange& range)
 {
-    QVector<double> result;
-    // Generate tick positions according to tickStep:
-    qint64 firstStep
-        = qint64(floor((range.lower - mTickOrigin)
-                       / tickStep)); // do not use qFloor here, or we'll lose 64 bit precision
-    qint64 lastStep
-        = qint64(ceil((range.upper - mTickOrigin)
-                      / tickStep)); // do not use qCeil here, or we'll lose 64 bit precision
-    int tickcount = int(lastStep - firstStep + 1);
-    if (tickcount < 0)
-        tickcount = 0;
-    result.resize(tickcount);
-    for (int i = 0; i < tickcount; ++i)
+    const double firstStep = std::floor((range.lower - mTickOrigin) / tickStep);
+    const double lastStep = std::ceil((range.upper - mTickOrigin) / tickStep);
+    const double count = lastStep - firstStep + 1;
+    if (!fitsAxis(count))
+        return {};
+    QVector<double> result(int(qMax(0.0, count)));
+    for (int i = 0; i < result.size(); ++i)
         result[i] = mTickOrigin + (firstStep + i) * tickStep;
     return result;
 }
@@ -431,16 +427,26 @@ void QCPAxisTicker::trimTicks(const QCPRange& range, QVector<double>& ticks,
         ticks.clear();
 }
 
+bool QCPAxisTicker::fitsAxis(double count)
+{
+    const bool fits = count <= qcp::kMaxTicks; // false for a NaN
+    if (!fits && !mToldOfTooManyTicks)
+        qcp::reportWarning(Q_FUNC_INFO, "the tick step is too small for the range: no ticks are made");
+    mToldOfTooManyTicks = !fits;
+    return fits;
+}
+
 /*! \internal
 
   Returns the coordinate contained in \a candidates which is closest to the provided \a target.
 
-  This method assumes \a candidates is not empty and sorted in ascending order.
+  This method assumes \a candidates is sorted in ascending order. Without candidates it returns
+  \a target itself.
 */
 double QCPAxisTicker::pickClosest(double target, const QVector<double>& candidates) const
 {
-    if (candidates.size() == 1)
-        return candidates.first();
+    if (candidates.isEmpty())
+        return target;
     QVector<double>::const_iterator it
         = std::lower_bound(candidates.constBegin(), candidates.constEnd(), target);
     if (it == candidates.constEnd())

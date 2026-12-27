@@ -106,8 +106,11 @@ private slots:
     void legendListsTheUsedCategories();
     void legendItemHasARowPerCategory();
     void autoAddedLegendItemIsTheCategoryList();
-    void categoryRanksFollowTheOrderThenFirstSeen();
+    void usedCategoriesFollowTheOrderThenFirstSeen();
     void packByCategoryGivesEachCategoryItsRow();
+    void aLargeCategoryCostsOneRow();
+    void aNegativeCategoryIsRefused();
+    void aLaneNamedTwiceInTheOrderIsRefused();
     void categoryStackKeepsRowsAcrossData();
     void categoryStackForbidsOnlyWithinACategory();
     void categoryStackNamesItsRows();

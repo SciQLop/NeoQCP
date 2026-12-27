@@ -172,7 +172,7 @@ protected:
     [[nodiscard]] QFont getFont() const;
 
 private:
-    // Raw, for the walks over every row (K8: no handle per row).
+    // Raw, for the walks over every row (no handle per row).
     [[nodiscard]] QCPPlottable* plottableRaw() const { return mPlottable.data(); }
 
     friend class QCPLegend;
@@ -385,7 +385,7 @@ private:
     void noteItemSelection();
     bool mApplyingSelection = false; // setSelectedParts deselects the items and signals once
 
-    // The rows raw: the legend's own setters and selection passes loop over them (K8).
+    // The rows raw: the legend's own setters and selection passes loop over them.
     [[nodiscard]] QCPLegendItem* itemRaw(int index) const;
 
     [[nodiscard]] QSize titleSize() const;

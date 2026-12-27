@@ -9,12 +9,16 @@ private slots:
     void init();
     void cleanup();
 
-    void gridRhiLayerCreatedLazily();
+    void theGridLayerIsMadeWithTheRhi();
     void rasterExportOfAShownPlotKeepsGpuLinesAndFills();
     void layerReplotDoesNotStackGpuGeometry();
     void gradientGraphFillLooksTheSameOnScreenAndInExports();
     void dashedGridPenIsDashedOnScreen();
     void zeroLineIsNotOverdrawnOnScreen();
+    void theZeroLineIsDrawnBetweenTicks();
+    void theZeroLineReplacesNoOtherTickOfASymlogAxis();
+    void aSubTickAtZeroDoesNotHideTheZeroLineOnScreen();
+    void theGridOnScreenFollowsItsTicksAndPen();
     void colorScaleTicksAreDrawnOnScreen();
     void aGpuGridOnSymlogMatchesThePainterGrid();
     void aZoomedSymlogGridKeepsTheTicksAligned();
@@ -25,9 +29,6 @@ private slots:
     void replotWithLogAxisDoesNotCrash();
     void replotWithReversedAxisDoesNotCrash();
     void replotMultipleAxisRectsDoesNotCrash();
-    void dirtyDetectionSkipsRebuildOnPan();
-    void dirtyDetectionRebuildsOnTickChange();
-    void dirtyDetectionRebuildsOnPenChange();
     void exportStillUsesQPainter();
     void noGpuLayerIsOfferedWhileExporting();
     void tickMarksFollowPanWithoutRebuild();

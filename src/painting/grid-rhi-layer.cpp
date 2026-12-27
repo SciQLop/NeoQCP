@@ -282,28 +282,17 @@ void QCPGridRhiLayer::rebuildGeometry(float dpr, int outputHeight)
                                        halfW, 1, 0, pen);
             };
 
-            const QCPRange& range = axis->range();
-            // As QCPGrid::drawGridLines: the zero line replaces the grid line of the zero tick.
-            const bool zeroLine = grid->zeroLinePen().style() != Qt::NoPen && range.lower < 0
-                && range.upper > 0;
-            const double epsilon = range.size() * 1E-6;
-            bool zeroDrawn = false;
-            for (double tickVal : axis->tickVector())
-            {
-                if (zeroLine && !zeroDrawn && qAbs(tickVal) < epsilon)
-                {
-                    emitGridLine(0.0, grid->zeroLinePen());
-                    zeroDrawn = true;
-                }
-                else
-                    emitGridLine(tickVal, grid->pen());
-            }
-
+            // In the order QCPGrid::draw paints them; the zero line replaces the one of a tick there.
             if (grid->subGridVisible())
             {
                 for (double subTickVal : axis->subTickVector())
                     emitGridLine(subTickVal, grid->subGridPen());
             }
+            if (grid->showsZeroLine())
+                emitGridLine(0.0, grid->zeroLinePen());
+            for (double tickVal : axis->tickVector())
+                if (!grid->isUnderZeroLine(tickVal))
+                    emitGridLine(tickVal, grid->pen());
         }
 
         int groupVertexCount = mStagingVertices.size() / kFloatsPerVertex - groupVertexStart;
@@ -362,6 +351,7 @@ void QCPGridRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
                     && (cached.subGridVisible != grid->subGridVisible()
                         || cached.gridColor != grid->pen().color().rgba()
                         || cached.subGridColor != grid->subGridPen().color().rgba()
+                        || cached.zeroLineShown != grid->showsZeroLine()
                         || cached.zeroLineColor != grid->zeroLinePen().color().rgba()
                         || cached.gridPenWidth != float(grid->pen().widthF())
                         || cached.subGridPenWidth != float(grid->subGridPen().widthF())
@@ -474,6 +464,7 @@ void QCPGridRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
                 cached.subGridVisible = grid->subGridVisible();
                 cached.gridColor = grid->pen().color().rgba();
                 cached.subGridColor = grid->subGridPen().color().rgba();
+                cached.zeroLineShown = grid->showsZeroLine();
                 cached.zeroLineColor = grid->zeroLinePen().color().rgba();
                 cached.gridPenWidth = float(grid->pen().widthF());
                 cached.subGridPenWidth = float(grid->subGridPen().widthF());

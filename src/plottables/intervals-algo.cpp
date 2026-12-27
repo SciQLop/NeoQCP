@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace qcp::intervals {
@@ -24,6 +25,8 @@ std::optional<std::string> invalidColumns(const Columns& c)
             return "start and stop must not contain NaN";
         if (c.stop[i] < c.start[i])
             return "stop must not be before start";
+        if (c.category[i] < 0)
+            return "category must not be negative";
         if (!c.ids.empty() && !seenIds.insert(c.ids[i]).second)
             return "ids must be unique";
     }
@@ -64,35 +67,33 @@ int packSubRows(const LaneRows& lane, const Columns& c, std::vector<int>& subRow
     return static_cast<int>(rowEnds.size());
 }
 
-std::vector<int> categoryRanks(const Columns& c, const std::vector<int>& order)
+std::vector<int> usedCategories(const Columns& c, const std::vector<int>& order)
 {
-    const int count = c.category.empty() ? 0 : *std::ranges::max_element(c.category) + 1;
-    std::vector<bool> used(std::max(0, count), false);
-    for (int category : c.category)
-        if (category >= 0)
-            used[category] = true;
-    std::vector<int> rank(used.size(), -1);
-    int next = 0;
-    auto place = [&](int category) {
-        if (category >= 0 && category < count && used[category] && rank[category] < 0)
-            rank[category] = next++;
+    std::unordered_set<int> unplaced(c.category.begin(), c.category.end());
+    std::vector<int> categories;
+    const auto place = [&](int category)
+    {
+        if (unplaced.erase(category) > 0)
+            categories.push_back(category);
     };
     std::ranges::for_each(order, place);
     std::ranges::for_each(c.category, place);
-    return rank;
+    return categories;
 }
 
-int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int>& rank,
+int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int>& categories,
                    std::vector<int>& subRow)
 {
-    std::vector<int> categories;
+    std::unordered_map<int, int> rowOf; // of the categories the lane uses
     for (const qsizetype row : lane.rows)
-        if (std::ranges::find(categories, c.category[row]) == categories.end())
-            categories.push_back(c.category[row]);
-    std::ranges::sort(categories, {}, [&](int category) { return rank[category]; });
+        rowOf.emplace(c.category[row], 0);
+    int rows = 0;
+    for (const int category : categories)
+        if (const auto used = rowOf.find(category); used != rowOf.end())
+            used->second = rows++;
     for (const qsizetype row : lane.rows)
-        subRow[row] = static_cast<int>(std::ranges::find(categories, c.category[row]) - categories.begin());
-    return static_cast<int>(categories.size());
+        subRow[row] = rowOf.at(c.category[row]);
+    return rows;
 }
 
 std::pair<qsizetype, qsizetype> candidateRange(const LaneRows& lane, double lower, double upper)

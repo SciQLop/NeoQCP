@@ -2396,36 +2396,20 @@ void TestHandle::aPartHandleIsNotAPointer()
     QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), nullptr);
 }
 
-void TestHandle::partHandlesHashAsTheirPart()
+namespace
 {
-    QCustomPlot plot;
-    auto item = plot.add<QCPItemText>();
-    auto other = plot.add<QCPItemText>();
-    QCPItemPositionOps position = item->positions().first();
-    QCPItemPositionOps same = item->positions().first();
-    QCPItemPositionOps elsewhere = other->positions().first();
+template <typename T>
+concept QtHashable = requires(const T& value) { qHash(value); };
+template <typename T>
+concept StdHashable = requires(const T& value) { std::hash<T> { }(value); };
+}
 
+void TestHandle::partHandlesHaveNoHash()
+{
     using PositionPart = QCPPartHandle<QCPItem, QCPItemPosition>;
-    const PositionPart part = position;
-
-    QCOMPARE(qHash(position), qHash(position.get()));
-    QCOMPARE(qHash(part), qHash(position.get()));
-    QCOMPARE(std::hash<PositionPart>()(part), std::hash<QCPItemPosition*>()(position.get()));
-
-    QSet<QCPItemPositionOps> set;
-    set.insert(position);
-    set.insert(same);
-    QCOMPARE(set.size(), 1);
-    QVERIFY(set.contains(position));
-    set.insert(elsewhere);
-    QCOMPARE(set.size(), 2);
-
-    std::unordered_set<PositionPart> unordered;
-    unordered.insert(part);
-    unordered.insert(PositionPart(item->positions().first()));
-    QCOMPARE(unordered.size(), size_t(1));
-
-    QCOMPARE(qHash(QCPItemPositionOps()), qHash(static_cast<QCPItemPosition*>(nullptr)));
+    static_assert(QtHashable<QCPHandle<QCPItem>> && StdHashable<QCPHandle<QCPItem>>);
+    static_assert(!QtHashable<PositionPart> && !StdHashable<PositionPart>);
+    static_assert(!QtHashable<QCPItemPositionOps> && !StdHashable<QCPItemPositionOps>);
 }
 
 void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()

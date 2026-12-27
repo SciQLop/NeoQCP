@@ -54,6 +54,18 @@ bool tryAllocating(Allocate allocate)
 #endif
     return true;
 }
+
+//! The cell of \a size on \a range whose centre is nearest to \a coord, in double: past the ends too.
+double nearestCell(double coord, const QCPRange& range, int size)
+{
+    return std::floor((coord - range.lower) / (range.upper - range.lower) * (size - 1) + 0.5);
+}
+
+//! False for a NaN too.
+bool fitsInt(double value)
+{
+    return qAbs(value) <= (std::numeric_limits<int>::max)();
+}
 } // namespace
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -497,6 +509,10 @@ void QCPColorMapData::fillAlpha(unsigned char alpha)
   Transforms plot coordinates given by \a at to cell indices of this QCPColorMapData instance.
   The retrieved key/value cell indices can then be used for example with \ref setCell.
 
+  A coordinate outside the range gives the index of a cell that is not there: a negative one, or one
+  past the last. A coordinate without a place (not a number, infinite, or on an empty range) gives
+  {-1, -1}.
+
   \note The QCPColorMap always displays the data at equal key/value intervals, even if the key or
   value axis is set to a logarithmic or symlog scaling. If you want to use QCPColorMap with log
   or symlog axes,
@@ -507,13 +523,11 @@ void QCPColorMapData::fillAlpha(unsigned char alpha)
 */
 QCP::CellIndex QCPColorMapData::coordToCell(QCP::Data at) const
 {
-    const int keyIndex
-        = int((at.x - mKeyRange.lower) / (mKeyRange.upper - mKeyRange.lower) * (mKeySize - 1) + 0.5);
-    const int valueIndex
-        = int((at.y - mValueRange.lower) / (mValueRange.upper - mValueRange.lower)
-                  * (mValueSize - 1)
-              + 0.5);
-    return QCP::CellIndex { keyIndex, valueIndex };
+    const double key = nearestCell(at.x, mKeyRange, mKeySize);
+    const double value = nearestCell(at.y, mValueRange, mValueSize);
+    if (!fitsInt(key) || !fitsInt(value))
+        return QCP::CellIndex { -1, -1 };
+    return QCP::CellIndex { int(key), int(value) };
 }
 
 /*!

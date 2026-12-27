@@ -246,10 +246,22 @@ QByteArray QCPLabelPainterPrivate::generateLabelParameterHash() const
     // result.append(QByteArray::number(int(tickLabelSide))); TODO: check whether this is really a
     // cache-invalidating property
     result.append(QByteArray::number(int(mSubstituteExponent)));
+    result.append(QByteArray::number(int(mAbbreviateDecimalPowers)));
     result.append(QString(mMultiplicationSymbol).toUtf8());
     result.append(mColor.name().toLatin1() + QByteArray::number(mColor.alpha(), 16));
     result.append(mFont.toString().toLatin1());
     return result;
+}
+
+//! Forgets the cached labels when a parameter they were drawn with has changed: an axis asks before
+//! it draws its labels, once for all of them.
+void QCPLabelPainterPrivate::dropStaleLabels()
+{
+    const QByteArray hash = generateLabelParameterHash();
+    if (hash == mLabelParameterHash)
+        return;
+    clearCache();
+    mLabelParameterHash = hash;
 }
 
 /*! \internal

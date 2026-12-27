@@ -170,6 +170,9 @@ private slots:
     void aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCartesian();
     void componentCountMatchesDataSource();
     void componentValueAt();
+    void componentValueAtOutsideTheDataIsZero();
+    void componentSelectionObeysSelectable();
+    void aColourAlreadyShownBecomesTheComponentsOwn();
     void dataCountDelegate();
     void dataMainKeyDelegate();
     void dataMainValueColumn0();
@@ -204,7 +207,7 @@ private slots:
     void legendHeaderClickSelectsTheOnlyInLegendComponent();
     void legendSelectTestSurvivesNullMultiGraph();
     void legendExpandCollapse();
-    void legendGroupSelectsAll();
+    void legendHeaderClickOpensTheGroupAndSelectsNothing();
     void legendHeaderDoesNotLeakClassNameWhenEmpty();
     void legendHeaderShowsNameWhileEmpty();
     void aOneComponentGraphRowShowsTheGraphName();
@@ -342,10 +345,10 @@ private slots:
     void waterfallDrawsItsOffsets();
 
     // Rendering
-    void renderVerticalKeyAxisUsesHeight();
+    void aVerticalKeyAxisRunsTheLineUpTheRect();
     void renderBasicDoesNotCrash();
     void renderWithSelection();
-    void renderHiddenComponent();
+    void aHiddenComponentIsNotDrawn();
     void renderEmptySource();
     void renderAllLineStyles();
     void renderZoomRepaintsWhenAnotherBufferIsDirty();

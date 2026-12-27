@@ -2048,13 +2048,13 @@ void TestIntervals::autoAddedLegendItemIsTheCategoryList()
     QVERIFY(qobject_cast<QCPIntervalsLegendItem*>(mPlot->legend->item(0)));
 }
 
-void TestIntervals::categoryRanksFollowTheOrderThenFirstSeen()
+void TestIntervals::usedCategoriesFollowTheOrderThenFirstSeen()
 {
     auto c = columns({ 0, 1, 2, 3 }, { 1, 2, 3, 4 }, { 0, 0, 0, 0 });
     c.category = { 3, 1, 3, 0 };
-    using qcp::intervals::categoryRanks;
-    QCOMPARE(categoryRanks(c, {}), (std::vector<int> { 2, 1, -1, 0 }));     // 3, 1, 0 as first seen
-    QCOMPARE(categoryRanks(c, { 0 }), (std::vector<int> { 0, 2, -1, 1 }));  // 0 first, then 3, 1
+    using qcp::intervals::usedCategories;
+    QCOMPARE(usedCategories(c, {}), (std::vector<int> { 3, 1, 0 }));
+    QCOMPARE(usedCategories(c, { 0, 7, 0 }), (std::vector<int> { 0, 3, 1 }));
 }
 
 void TestIntervals::packByCategoryGivesEachCategoryItsRow()
@@ -2065,6 +2065,43 @@ void TestIntervals::packByCategoryGivesEachCategoryItsRow()
     std::vector<int> subRow(4, -1);
     QCOMPARE(qcp::intervals::packByCategory(lanes[0], c, { 0, 1, 2 }, subRow), 3);
     QCOMPARE(subRow, (std::vector<int> { 2, 0, 2, 1 })); // never overlapping, still one row each
+}
+
+void TestIntervals::aLargeCategoryCostsOneRow()
+{
+    constexpr int large = (std::numeric_limits<int>::max)();
+    auto c = columns({ 0, 1, 2 }, { 1, 2, 3 }, { 0, 0, 0 });
+    c.category = { large, 5, large };
+
+    QCPLaneLayout layout;
+    layout.laneIndex("A");
+    auto* iv = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
+    iv->setData(std::move(c));
+    const auto entries = iv->legendEntries();
+    QCOMPARE(entries.size(), std::size_t { 2 });
+    QCOMPARE(entries[0].first, QString::number(large));
+    QVERIFY(entries[0].second.isValid());
+    QCOMPARE(entries[1].first, QStringLiteral("5"));
+}
+
+void TestIntervals::aNegativeCategoryIsRefused()
+{
+    auto c = columns({ 0, 1 }, { 1, 2 }, { 0, 0 });
+    c.category = { 0, -1 };
+    QVERIFY(qcp::intervals::invalidColumns(c));
+}
+
+void TestIntervals::aLaneNamedTwiceInTheOrderIsRefused()
+{
+    const test_misuse::Scoped reports;
+    QCPLaneLayout layout;
+    layout.laneIndex("A");
+    layout.laneIndex("B");
+    const QStringList before = layout.displayOrder();
+    layout.setDisplayOrder({ "B", "C", "B" });
+    QCOMPARE(layout.displayOrder(), before);
+    QCOMPARE(layout.laneNames(), QStringList({ "A", "B" })); // the refused call made no lane C
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
 namespace {

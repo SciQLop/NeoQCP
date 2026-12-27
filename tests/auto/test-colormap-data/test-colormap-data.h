@@ -18,6 +18,9 @@ private slots:
     void theCellsAreNotTheBufferOfTheCaller();
     void aWrongNumberOfCellsIsAMisuse();
     void aNegativeSizeIsEmpty();
+    void coordToCellAnswersTheNearestCell();
+    void coordToCellAnswersNoCellForNoPlace_data();
+    void coordToCellAnswersNoCellForNoPlace();
     void theHandleHasEveryCallOfTheCells();
     void typedCellsAndBins();
 };

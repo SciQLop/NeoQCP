@@ -1144,6 +1144,22 @@ void TestColorByScalar::rescaleSeesALine()
     QCOMPARE(mg->dataRange().upper, 7.0);
 }
 
+void TestColorByScalar::theBoundsAreOnTheSideOfZeroTheLogScaleShows()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDataSource(makeSource({ 0, 1, 2, 3 }, { { 0, 0, 0, 0 } }));
+    mg->setColorValues(std::vector<double> { -100, -2, 3, 50 });
+    mg->setDataScale(QCPScale::log());
+
+    bool found = false;
+    mg->setDataRange(QCPRange(1, 10));
+    QCOMPARE(mg->colorDataBounds(found), QCPRange(3, 50));
+    QVERIFY(found);
+    mg->setDataRange(QCPRange(-10, -1));
+    QCOMPARE(mg->colorDataBounds(found), QCPRange(-100, -2));
+    QVERIFY(found);
+}
+
 void TestColorByScalar::aCurveFollowsItsScale()
 {
     auto* curve = mPlot->add<QCPCurve>().get();

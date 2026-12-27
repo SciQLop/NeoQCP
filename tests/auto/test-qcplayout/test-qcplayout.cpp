@@ -166,7 +166,6 @@ void TestQCPLayout::layoutGridElementManagement()
   QVERIFY(!mainLayout->hasElement(0, 0));
   QCOMPARE(mainLayout->columnCount(), 0);
   QCOMPARE(mainLayout->rowCount(), 0);
-  expectDebugFrom("QCustomPlot::axisRect", "invalid axis rect index 0");
   QVERIFY(!(bool)mPlot->axisRect());
   // repopulate:
   QCPAxisRect *r4 = new QCPAxisRect(mPlot);
@@ -750,6 +749,18 @@ void TestQCPLayout::aGridSpanOfAnotherLayoutIsMisuse()
   QCOMPARE(span.column, 0);
   QCOMPARE(span.rowSpan, 1);
   QCOMPARE(span.columnSpan, 1);
+}
+
+void TestQCPLayout::anInsetEndsOnTheLastPixelOfItsBorder()
+{
+    mPlot->legend->setVisible(true);
+    QCPLayoutInset* inset = mPlot->axisRect()->insetLayout().get();
+    inset->setInsetAlignment(0, Qt::AlignRight | Qt::AlignBottom);
+    mPlot->replot();
+    QCOMPARE(mPlot->legend->outerRect().bottomRight(), inset->rect().bottomRight());
+    inset->setInsetAlignment(0, Qt::AlignLeft | Qt::AlignTop);
+    mPlot->replot();
+    QCOMPARE(mPlot->legend->outerRect().topLeft(), inset->rect().topLeft());
 }
 
 void TestQCPLayout::alignmentGroupOnTheLeft()

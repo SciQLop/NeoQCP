@@ -249,7 +249,7 @@ private:
     friend class QCPSpanItem; // moves an edge to a pixel, keeping its type
     // The 2.x projections, cached so per-frame paths read them without a qobject_cast. With a
     // cartesian system, the pair is its projection; with no system, the unresolved pair (a one-axis
-    // position keeps its axis, 4i R-2); null on any other system. The rect is the area as an axis
+    // position keeps its axis); null on any other system. The rect is the area as an axis
     // rect, null on any other area. Only setSystem, setAxes and setArea write them.
     QCPHandle<QCPAxis> mKeyAxis, mValueAxis;
     QCPHandle<QCPAxisRect> mAxisRect;
@@ -258,7 +258,7 @@ private:
     //! data point and nothing else. The tracer's silent coordinate write keeps it, for the same
     //! reason: it writes the data point the offset rides on.
     QCP::PixelOffset mPixelOffset;
-    // K8: the per-item-per-frame paths read the frame raw instead of building a handle per
+    // The per-item-per-frame paths read the frame raw instead of building a handle per
     // position. keyAxisRaw and valueAxisRaw are inline; the other three are out of line.
     [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
@@ -559,11 +559,11 @@ protected:
     friend class QCPAxisRect;     // the frames an item follows, at a range change
     friend class QCPItemCreationState; // moves the positions of the item being created
 
-    // K8: the per-frame paths read the lists raw, the public getters build a handle per element.
+    // The per-frame paths read the lists raw, the public getters build a handle per element.
     [[nodiscard]] const QList<QCPItemPosition*>& positionsRaw() const { return mPositions; }
     [[nodiscard]] const QList<QCPItemAnchor*>& anchorsRaw() const { return mAnchors; }
     [[nodiscard]] const QCPItemPosition* firstPositionRaw() const { return mPositions.value(0); }
-    //! The part a member handle names, for the item's own per-frame code (R-6). The item is alive
+    //! The part a member handle names, for the item's own per-frame code. The item is alive
     //! while its own code runs, so the handle's owner check is skipped.
     template <typename Handle>
     [[nodiscard]] static auto raw(const Handle& handle)
@@ -574,7 +574,7 @@ protected:
     // a rebuild has anything to re-sort.
     friend class QCPLayer;
 
-    // K8: the drawn view reads the clip raw, once per item per frame.
+    // The drawn view reads the clip raw, once per item per frame.
     [[nodiscard]] QCPArea* clipAreaRaw() const;
     [[nodiscard]] QCPAxisRect* clipAxisRectRaw() const;
     friend QCP_LIB_DECL QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);

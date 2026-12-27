@@ -107,6 +107,12 @@ public:
     using QCPGraph::QCPGraph;
 };
 
+class PlainLine : public QCPItemLine
+{
+public:
+    using QCPItemLine::QCPItemLine;
+};
+
 class LeafSub : public LeafGraph
 {
 public:
@@ -298,6 +304,33 @@ void TestBuilder::addUserSubclass()
 
     QCOMPARE(plot.plottableCount(), 5);
     QCOMPARE(gMisuses, 0);
+}
+
+void TestBuilder::aSubclassWithoutQObjectIsFoundByItsType()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(0, 4);
+    plot.yAxis->setRange(0, 4);
+    const auto lineAt = [&](auto line, double value)
+    {
+        line->start->set(QCP::Data { 0, value });
+        line->end->set(QCP::Data { 4, value });
+    };
+    plot.add<QCPGraph>().setData(QVector<double> { 0, 4 }, QVector<double> { 1, 1 });
+    const auto plain = plot.add<PlainSub>();
+    plain->setData(QVector<double> { 0, 4 }, QVector<double> { 2, 2 });
+    lineAt(plot.add<QCPItemLine>(), 3);
+    const auto plainLine = plot.add<PlainLine>();
+    lineAt(plainLine, 3.5);
+    settle(plot);
+
+    const auto pixelAt = [&](double value)
+    { return QPointF(plot.xAxis->coordToPixel(2), plot.yAxis->coordToPixel(value)); };
+    QVERIFY(plot.plottableAt<PlainSub>(pixelAt(2)) == plain);
+    QVERIFY(!plot.plottableAt<PlainSub>(pixelAt(1)));
+    QVERIFY(plot.itemAt<PlainLine>(pixelAt(3.5)) == plainLine);
+    QVERIFY(!plot.itemAt<PlainLine>(pixelAt(3)));
 }
 
 void TestBuilder::addRefusedDuringTeardown()

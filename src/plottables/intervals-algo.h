@@ -42,12 +42,12 @@ std::pair<qsizetype, qsizetype> candidateRange(const LaneRows& lane, double lowe
 //! Puts each interval of \a lane in the first sub-row free at its start (greedy interval
 //! packing), writing \a subRow[row]; returns the number of sub-rows used.
 int packSubRows(const LaneRows& lane, const Columns& c, std::vector<int>& subRow);
-//! Rank of each category index (-1 if the data never uses it): those in \a order first, in that
-//! order, then the others in first-seen order.
-std::vector<int> categoryRanks(const Columns& c, const std::vector<int>& order);
-//! One sub-row per category the lane uses, ordered by \a rank; writes \a subRow[row] and
-//! returns the number of sub-rows.
-int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int>& rank,
+//! The categories the data uses: those in \a order first, in that order, then the others in
+//! first-seen order.
+std::vector<int> usedCategories(const Columns& c, const std::vector<int>& order);
+//! One sub-row per category the lane uses, in the order of \a categories (usedCategories());
+//! writes \a subRow[row] and returns the number of sub-rows.
+int packByCategory(const LaneRows& lane, const Columns& c, const std::vector<int>& categories,
                    std::vector<int>& subRow);
 PixelBar toPixelBar(double xa, double xb, double y0, double y1, int category, qsizetype row);
 //! Merges \a bar into the previous one when they overlap with the same category. The merged bar

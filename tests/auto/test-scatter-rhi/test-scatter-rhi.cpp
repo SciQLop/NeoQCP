@@ -96,17 +96,6 @@ static QCPGraph* addMultiGraphWithScatter(QCustomPlot* plot,
     return graph;
 }
 
-void TestScatterRhi::scatterRhiLayerCreatedLazily()
-{
-    // Before any scatter is drawn, the map should be empty
-    // After replot with scatter style, the layer should exist
-    addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssCircle);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    // No crash is the test — the RHI layer is only created when the RHI is initialized
-    // which requires a visible widget. In headless mode, scatterRhiLayer returns nullptr.
-    QVERIFY(true);
-}
-
 void TestScatterRhi::replotWithScatterDoesNotCrash()
 {
     addMultiGraphWithScatter(mPlot, QCPScatterStyle::ssCircle);
@@ -329,41 +318,26 @@ void TestScatterRhi::infDataDoesNotCrash()
     QVERIFY(true);
 }
 
-void TestScatterRhi::styleChangeBetweenReplots()
+void TestScatterRhi::aSkippedMarkerIsNotDrawn()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    graph->setData(std::vector<double>{0.1, 0.5, 0.9},
-                   std::vector<double>{0.2, 0.8, 0.4});
-    mPlot->rescaleAxes();
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::red, Qt::red, QCP::PixelLength { 16 }));
+    graph->setScatterSkip(1);
+    graph->setData(std::vector<double> { 1, 2, 3 }, std::vector<double> { 1, 1, 1 });
+    mPlot->xAxis->setRange(0, 4);
+    mPlot->yAxis->setRange(0, 3);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue,QCP::PixelLength { 10 }));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-
-    QPainterPath path;
-    path.addEllipse(-3, -3, 6, 6);
-    graph->setScatterStyle(QCPScatterStyle(path, QPen(Qt::black), QBrush(Qt::red),QCP::PixelLength { 8 }));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(true);
-}
-
-void TestScatterRhi::scatterSkipRespected()
-{
-    auto* graph = mPlot->add<QCPGraph>().get();
-    graph->setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }));
-    graph->setScatterSkip(5);
-    std::vector<double> keys(100), values(100);
-    for (int i = 0; i < 100; ++i) {
-        keys[i] = i / 100.0;
-        values[i] = std::sin(keys[i] * M_PI);
-    }
-    graph->setData(std::move(keys), std::move(values));
-    mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(true);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    const auto isRedAt = [&](double key)
+    {
+        const QPointF at(mPlot->xAxis->coordToPixel(key), mPlot->yAxis->coordToPixel(1));
+        return image.pixelColor(at.toPoint()) == QColor(Qt::red);
+    };
+    QVERIFY(isRedAt(1));
+    QVERIFY(!isRedAt(2));
+    QVERIFY(isRedAt(3));
 }
 
 void TestScatterRhi::scatterPlusLineDoesNotCrash()

@@ -655,32 +655,34 @@ void TestDataSource::multiGraphAxisRanges()
     QCOMPARE(vr.upper, 8.0);
 }
 
-void TestDataSource::multiGraphRender()
+void TestDataSource::everyNumberTypeIsDrawn()
 {
     mPlot = new QCustomPlot();
     mPlot->resize(400, 300);
     auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setPen(QPen(Qt::red, 3));
+    // Every line below runs through its middle row at (1, 50).
+    const auto middleIsDrawn = [&]
+    {
+        graph->rescaleAxes();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+        const QPointF at(mPlot->xAxis->coordToPixel(1), mPlot->yAxis->coordToPixel(50));
+        const QColor colour = image.pixelColor(at.toPoint());
+        return colour.red() > 200 && colour.green() < 60;
+    };
 
-    graph->setData(std::vector<double> {1.0, 2.0, 3.0, 4.0, 5.0},
-                   oneColumn({1.0, 4.0, 2.0, 5.0, 3.0}));
-    graph->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(true);
+    graph->setData(std::vector<double> { 0, 1, 2 }, oneColumn({ 0, 50, 100 }));
+    QVERIFY(middleIsDrawn());
 
-    std::vector<std::vector<float>> floats = {{0.0f, 1.0f, 0.5f}};
-    graph->setData(std::vector<double> {0.0, 1.0, 2.0}, std::move(floats));
-    graph->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(true);
+    graph->setData(std::vector<double> { 0, 1, 2 }, std::vector<std::vector<float>> { { 100, 50, 0 } });
+    QVERIFY(middleIsDrawn());
 
-    double keys3[] = {0.0, 1.0, 2.0};
-    int vals3[] = {0, 100, 50};
-    graph->viewData(std::span<const double>(keys3),
-                    std::vector<std::span<const int>> { std::span<const int>(vals3) },
-                    qcp::unowned);
-    graph->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(true);
+    const double keys[] = { 0, 1, 2 };
+    const int values[] = { 0, 50, 100 };
+    graph->viewData(std::span<const double>(keys),
+                    std::vector<std::span<const int>> { std::span<const int>(values) }, qcp::unowned);
+    QVERIFY(middleIsDrawn());
 }
 
 void TestDataSource::multiGraphLineStyles()

@@ -24,9 +24,11 @@
 ****************************************************************************/
 
 #include "axistickerlog.h"
+#include "../misuse.h"
 #include "axisticker-utils.h"
 
 #include <array>
+#include <cmath>
 #include <vector>
 
 namespace
@@ -109,17 +111,13 @@ QCPAxisTickerLog::QCPAxisTickerLog()
 
 /*!
   Sets the logarithm base used for tick coordinate generation. The ticks will be placed at integer
-  powers of \a base.
+  powers of \a base, which must be finite and greater than 1.
 */
 void QCPAxisTickerLog::setLogBase(double base)
 {
-    if (base > 0)
-    {
-        mLogBase = base;
-        mLogBaseLnInv = 1.0 / qLn(mLogBase);
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "log base has to be greater than zero:" << base;
+    QCP_CHECK_OR_RETURN(std::isfinite(base) && base > 1.0, "a log ticker needs a finite base greater than 1");
+    mLogBase = base;
+    mLogBaseLnInv = 1.0 / qLn(mLogBase);
 }
 
 /*!
@@ -197,6 +195,8 @@ QVector<double> QCPAxisTickerLog::createTickVector(double tickStep, const QCPRan
     // walk below is bounded by the range it crosses, not by the step.
     const double powerStep
         = qMax(1.0, std::floor(qMin(cleanMantissa(exactPowerStep), 1e15)));
+    if (!fitsAxis(baseTickCount / powerStep))
+        return {};
     const double newLogBase = qPow(mLogBase, powerStep);
     const double lnNewLogBase = qLn(newLogBase);
 

@@ -518,7 +518,7 @@ std::optional<QCP::Data> QCPPolarGraph::followedPoint(double key, int column,
 /*! \internal
 
   The distance from pos to what the replay shows: the recorded segments whose two ends are in the
-  disc (H-2 records a crossing at fraction exactly 1, so a segment is either wholly visible or wholly
+  disc (the clip records a crossing at fraction exactly 1, so a segment is either wholly visible or wholly
   hidden), and the markers, which only in-range points get.
 */
 double QCPPolarGraph::visibleDistance(const QPointF& pos, const QCPTransform& frame) const

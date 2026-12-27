@@ -49,7 +49,7 @@
 namespace qcp
 {
 // The first argument of QCPAxisRect::add<T>() is an axis pair when it converts to QCPAxis*: the
-// two-axis overload must take that call, not the data pack (a handle converts, H-8).
+// two-axis overload must take that call, not the data pack (a handle converts).
 template <typename... Args>
 concept FirstArgumentIsNotAnAxis = sizeof...(Args) == 0
     || !std::convertible_to<std::tuple_element_t<0, std::tuple<Args...>>, QCPAxis*>;
@@ -837,7 +837,7 @@ private:
     // Where a plottable or an item added to this rect goes: its own data layer, if it has one.
     QCPLayer* ownDataLayer() const { return mOwnLayers.data.data(); }
 
-    // The axes raw, for the rect's own layout and range passes (K8): the public lists hand out
+    // The axes raw, for the rect's own layout and range passes: the public lists hand out
     // handles.
     [[nodiscard]] QList<QCPAxis*> axesRaw(QCPAxis::AxisTypes types) const;
     [[nodiscard]] QList<QCPAxis*> axesRaw() const;

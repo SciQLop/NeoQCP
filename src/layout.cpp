@@ -505,7 +505,7 @@ QList<QCPHandle<QCPLayoutElement>> QCPLayoutElement::elements([[maybe_unused]] b
 
 /*! \internal
 
-  The child elements raw: the legend-row mark recurses through this one (K8). The default converts
+  The child elements raw: the legend-row mark recurses through this one. The default converts
   elements(), so a subclass that answers elements() is still walked.
 */
 QList<QCPLayoutElement*> QCPLayoutElement::elementsRaw(bool recursive) const
@@ -742,7 +742,7 @@ QList<QCPHandle<QCPLayoutElement>> QCPLayout::elements(bool recursive) const
 
 /*! \internal
 
-  The child elements raw: the layout's own passes walk this one (K8).
+  The child elements raw: the layout's own passes walk this one.
 */
 QList<QCPLayoutElement*> QCPLayout::elementsRaw(bool recursive) const
 {
@@ -764,7 +764,7 @@ QList<QCPLayoutElement*> QCPLayout::elementsRaw(bool recursive) const
 
 /*! \internal
 
-  elementAt() raw: a layout's own passes list the cells without a handle per cell (K8).
+  elementAt() raw: a layout's own passes list the cells without a handle per cell.
 */
 QCPLayoutElement* QCPLayout::elementAtRaw(int index) const
 {
@@ -1936,7 +1936,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutE
 
   \see element
 */
-bool QCPLayoutGrid::hasElement(int row, int column)
+bool QCPLayoutGrid::hasElement(int row, int column) const
 {
     if (row >= 0 && row < rowCount() && column >= 0 && column < columnCount())
         return mElements.at(row).at(column);
@@ -3066,7 +3066,7 @@ void QCPLayoutInset::layoutChildren()
             if (al.testFlag(Qt::AlignLeft))
                 insetRect.moveLeft(rect().x());
             else if (al.testFlag(Qt::AlignRight))
-                insetRect.moveRight(rect().x() + rect().width());
+                insetRect.moveRight(rect().right());
             else
                 insetRect.moveLeft(
                     int(rect().x() + rect().width() * 0.5
@@ -3074,7 +3074,7 @@ void QCPLayoutInset::layoutChildren()
             if (al.testFlag(Qt::AlignTop))
                 insetRect.moveTop(rect().y());
             else if (al.testFlag(Qt::AlignBottom))
-                insetRect.moveBottom(rect().y() + rect().height());
+                insetRect.moveBottom(rect().bottom());
             else
                 insetRect.moveTop(
                     int(rect().y() + rect().height() * 0.5

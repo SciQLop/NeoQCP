@@ -98,7 +98,7 @@ public:
     virtual ~QCPLayoutElement() override;
 
     // getters:
-    // Out of line: the handle of the parent layout needs the complete QCPLayout (K1).
+    // Out of line: the handle of the parent layout needs the complete QCPLayout.
     [[nodiscard]] QCPHandle<QCPLayout> layout() const;
 
     [[nodiscard]] QRect rect() const { return mRect; }
@@ -173,7 +173,7 @@ protected:
     // introduced virtual methods:
     [[nodiscard]] virtual int calculateAutoMargin(QCP::MarginSide side);
     virtual void layoutChanged();
-    //! The child elements raw, for the layout's own passes (K8). The default converts elements().
+    //! The child elements raw, for the layout's own passes. The default converts elements().
     [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const;
     //! Gives the plot to the parts this element owns himself, before its own layer change reaches
     //! them: a part with no plot yet has no layer to take and reports misuse. A legend's title and
@@ -254,9 +254,9 @@ signals:
 
 protected:
     virtual void layoutChildren();
-    //! The child elements raw, for the layout's own passes (K8).
+    //! The child elements raw, for the layout's own passes.
     [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const override;
-    //! elementAt() raw, for the layout's own passes (K8). The default converts elementAt().
+    //! elementAt() raw, for the layout's own passes. The default converts elementAt().
     [[nodiscard]] virtual QCPLayoutElement* elementAtRaw(int index) const;
 
     //! Empties the cell \a index and returns the element raw; the caller drops its links.
@@ -331,7 +331,7 @@ private:
     Q_DISABLE_COPY_MOVE(QCPLayout)
     friend class QCPLayoutElement;
     friend class QCPLayoutGrid;
-    friend class QCustomPlot; // its own walks read the children raw (K8)
+    friend class QCustomPlot; // its own walks read the children raw
     friend void qcp::detail::removeObject(QCPLayoutElement& element); // releases, then deletes
 };
 
@@ -445,7 +445,7 @@ public:
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
-    [[nodiscard]] bool hasElement(int row, int column);
+    [[nodiscard]] bool hasElement(int row, int column) const;
     Q_INVOKABLE void expandTo(int newRowCount, int newColumnCount);
     Q_INVOKABLE void insertRow(int newIndex);
     Q_INVOKABLE void insertColumn(int newIndex);

@@ -26,6 +26,7 @@
 #include "axistickertime.h"
 #include "axisticker-utils.h"
 #include <array>
+#include <cmath>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerTime
@@ -189,8 +190,8 @@ double QCPAxisTickerTime::getTickStep(const QCPRange& range)
             availableSteps << 5 * 60 << 10 * 60 << 15 * 60 << 30 * 60;
         // hours range:
         if (mSmallestUnit <= tuHours)
-            availableSteps << 1 * 3600 << 2 * 3600 << 3 * 3600 << 6 * 3600 << 12 * 3600
-                           << 24 * 3600;
+            availableSteps << 1 * 3600 << 2 * 3600 << 3 * 3600 << 6 * 3600 << 12 * 3600;
+        availableSteps << 24 * 3600;
         // pick available step that is most appropriate to approximate ideal step:
         result = pickClosest(result, availableSteps);
     }
@@ -247,7 +248,7 @@ QString QCPAxisTickerTime::getTickLabel(double tick, [[maybe_unused]] const QLoc
     {
         TimeUnit iUnit = static_cast<TimeUnit>(i);
         replaceUnit(result, iUnit,
-                    qRound(iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit]));
+                    std::round(iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit]));
     }
     if (negative)
         result.prepend(QLatin1Char('-'));
@@ -260,9 +261,9 @@ QString QCPAxisTickerTime::getTickLabel(double tick, [[maybe_unused]] const QLoc
   \a value, using the field width as specified with \ref setFieldWidth for the \a unit.
 */
 void QCPAxisTickerTime::replaceUnit(QString& text, QCPAxisTickerTime::TimeUnit unit,
-                                    int value) const
+                                    double value) const
 {
-    QString valueStr = QString::number(value);
+    QString valueStr = QString::number(value, 'f', 0);
     while (valueStr.size() < mFieldWidth.value(unit))
         valueStr.prepend(QLatin1Char('0'));
 

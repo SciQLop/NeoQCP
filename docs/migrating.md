@@ -159,6 +159,9 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **One redraw per burst of edits.** `addData()`, `setData()` and the removals of a `QCPGraph` ask for a redraw on the next event-loop pass. 500 calls in a row redraw once. Call `replot()` when you need the picture right after a call.
 - **Busy state.** These plottables report `busy()` and emit `busyChanged()`. A plottable busy for long is drawn faded, with a ⟳ in its legend entry.
 
+- **A wrong index is a misuse.** `plottable(i)`, `graph(i)`, `item(i)`, `layer(i)` and `axisRect(i)` past the last object, and `addGraph()` with axes of another plot, report a misuse, as `add<T>()` does, and still return an empty handle. 2.x printed a debug line.
+- **The zero line.** The grid draws its zero line at 0 whenever the range has values on both sides of it. 2.x drew it only when a tick fell on 0.
+- **Too many ticks.** A fixed or a very small tick step over a long range makes no ticks, with one warning, when there would be more than 10 000 of them. 2.x tried to make them all.
 - **Legend of a graph with several columns.** The legend row of a `QCPGraph` shows only the components in `legendComponents()`. The bound columns of error bars leave it on their own; `setComponentInLegend()` changes that.
 - **Empty data on a graph.** A data source with no rows keeps the components, with their names and styles. It used to reset their number.
 - **Lane layouts.** `QCPLaneLayout` setters and `QCPIntervals::setCategoryOrder()` emit nothing, and restack nothing, when the value does not change.
@@ -507,6 +510,7 @@ Row indices, counts of points and hit details are `qsizetype`, so selections and
 | Before | Now |
 |---|---|
 | `QCPDataRange` constructors, getters, setters and `adjusted()` take and return `int` | `qsizetype` |
+| `QCPDataRange::length()` | `size()`, which said the same |
 | `QCPDataSelection::dataPointCount()`, `dataRangeCount()`, `dataRange()`, `contains()` use `int` | `qsizetype` |
 | `QCustomPlot::plottableClick/plottableDoubleClick(plottable, int dataIndex, event)` | `(const QCPHandle<QCPPlottable>&, QCPDataPoint point, QMouseEvent*)` |
 | `QCustomPlot::plottableAt(pos, onlySelectable, int* dataIndex)` | `QCPDataPoint* point` |

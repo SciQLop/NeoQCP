@@ -1,4 +1,4 @@
-"""Task 2: the shared-x example runs from Python (make, axisRect, line, range)."""
+"""The shared-x example runs from Python (make, axisRect, line, range)."""
 
 import array
 

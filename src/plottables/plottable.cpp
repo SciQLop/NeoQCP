@@ -554,7 +554,7 @@ QCPPlottable::QCPPlottable(QCP::Capabilities required)
 
 /*! \internal
 
-  dependentLayers() raw: the default converts the public list (K8).
+  dependentLayers() raw: the default converts the public list.
 */
 QList<QCPLayer*> QCPPlottable::dependentLayersRaw() const
 {
@@ -865,7 +865,7 @@ void QCPPlottable::drawLegendIcon(QCPPainter* painter, const QRectF& rect) const
 
   Marks the legend rows that show \a plottable, in every legend the layout contains: the default
   legend sits in an axis rect's inset layout, so the walk descends the whole element tree. Raw, so a
-  name change pays no handle per legend row (K8).
+  name change pays no handle per legend row.
 */
 QList<QCPLegend*> QCPPlottable::legendsRaw() const
 {

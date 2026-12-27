@@ -1,5 +1,6 @@
 #include "lane-layout.h"
 #include "../misuse.h"
+#include <QSet>
 #include <algorithm>
 #include <utility>
 
@@ -24,6 +25,8 @@ QVector<int> QCPLaneLayout::laneIndices(const QStringList& names)
 
 void QCPLaneLayout::setDisplayOrder(const QStringList& names)
 {
+    QCP_CHECK_OR_RETURN(QSet<QString>(names.begin(), names.end()).size() == names.size(),
+                        "a lane is named twice in the display order");
     const Batch batch(this);
     std::vector<int> order;
     for (const auto& name : names)

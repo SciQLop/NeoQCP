@@ -113,6 +113,8 @@ void QCPLine::setComponentNames(const QStringList& names)
 void QCPLine::setComponentColors(const QList<QColor>& colors)
 {
     int n = qMin(colors.size(), mComponents.size());
+    for (int i = 0; i < n; ++i)
+        mComponents[i].themed = false; // a colour named here is the component's own, equal or not
     if (std::equal(colors.cbegin(), colors.cbegin() + n, mComponents.cbegin(),
                    [](const QColor& color, const auto& c) { return c.pen.color() == color; }))
         return;
@@ -120,7 +122,6 @@ void QCPLine::setComponentColors(const QList<QColor>& colors)
     for (int i = 0; i < n; ++i) {
         mComponents[i].pen.setColor(colors[i]);
         mComponents[i].selectedPen = defaultSelectedPen(mComponents[i].pen);
-        mComponents[i].themed = false; // a colour named here is the component's own
     }
 }
 
@@ -421,11 +422,13 @@ QCPRange QCPLine::colorDataBounds(bool& found) const
     found = false;
     if (!mColor.values())
         return { };
-    const bool log = dataScale().isLog();
+    const double shownSign = dataRange().upper < 0 ? -1 : 1; // a log scale shows one side of zero
+    const auto isShown = [log = dataScale().isLog(), shownSign](double value)
+    { return std::isfinite(value) && (!log || value * shownSign > 0); };
     QCPRange bounds;
     for (const double value : *mColor.values())
     {
-        if (!std::isfinite(value) || (log && value <= 0))
+        if (!isShown(value))
             continue;
         if (!found)
             bounds = QCPRange(value, value);
