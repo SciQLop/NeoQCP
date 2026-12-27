@@ -840,11 +840,7 @@ void QCPLegend::setIconSize(const QSize& size)
 void QCPLegend::setIconTextPadding(QCP::PixelLength padding)
 {
     const int rounded = int(std::lround(padding.px));
-    if (rounded == mIconTextPadding)
-        return;
-    update();
-    mIconTextPadding = rounded;
-    qcpEmit(this, mParentPlot, &QCPLegend::iconTextPaddingChanged, iconTextPadding());
+    change(mIconTextPadding, rounded, &QCPLegend::iconTextPaddingChanged);
 }
 
 /*!
