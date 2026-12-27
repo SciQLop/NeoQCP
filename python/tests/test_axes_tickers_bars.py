@@ -706,7 +706,8 @@ def test_a_default_ticker_read_back_outlives_its_plot(qapp):
 
 
 def test_the_ticker_signal_and_property_give_the_ticker(qapp):
-    axis = NeoQCP.QCustomPlot().xAxis
+    plot = NeoQCP.QCustomPlot()
+    axis = plot.xAxis
     heard = []
     axis.tickerChanged.connect(lambda ticker: heard.append(ticker))
     ticker = NeoQCP.QCPAxisTickerLog()

@@ -388,7 +388,8 @@ def test_the_renderer_signal_and_property_give_the_renderer(qapp):
         def draw(self, painter, rect, font, color, text, flags):
             pass
 
-    axis = NeoQCP.QCustomPlot().xAxis
+    plot = NeoQCP.QCustomPlot()
+    axis = plot.xAxis
     heard = []
     axis.labelRendererChanged.connect(lambda renderer: heard.append(renderer))
     renderer = Renderer()

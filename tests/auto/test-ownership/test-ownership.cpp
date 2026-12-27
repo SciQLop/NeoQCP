@@ -842,7 +842,7 @@ class OpenIntervals : public QCPIntervals
 {
 public:
     using QCPIntervals::QCPIntervals;
-    using QCPIntervals::requestRepaint;
+    using QCPIntervals::markLayersDirty;
 };
 
 qcp::intervals::Columns twoIntervals()
@@ -947,7 +947,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
     gMisuses = 0;
     auto inert = std::make_unique<OpenIntervals>();
     QVERIFY(!inert->laneLayout());
-    inert->requestRepaint();
+    inert->markLayersDirty();
     const auto placed = mPlot->add(std::move(inert));
     QVERIFY(placed);
     QVERIFY(placed->laneLayout());
