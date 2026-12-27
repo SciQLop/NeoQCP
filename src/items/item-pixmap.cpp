@@ -190,12 +190,7 @@ void QCPItemPixmap::setScaled(bool scaled, Qt::AspectRatioMode aspectRatioMode,
 */
 void QCPItemPixmap::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemPixmap::penChanged, this->pen());
+    change(mPen, pen, &QCPItemPixmap::penChanged);
 }
 
 /*!
@@ -206,12 +201,7 @@ void QCPItemPixmap::setPen(const QPen& pen)
 void QCPItemPixmap::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemPixmap::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemPixmap::selectedPenChanged);
 }
 
 namespace

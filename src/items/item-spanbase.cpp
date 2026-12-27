@@ -49,22 +49,12 @@ bool QCPSpanItem::refusesAPixelOffset(const QCPItemPosition* edge) const
 
 void QCPSpanItem::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPSpanItem::brushChanged, mBrush);
+    change(mBrush, brush, &QCPSpanItem::brushChanged);
 }
 
 void QCPSpanItem::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPSpanItem::selectedBrushChanged, mSelectedBrush);
+    change(mSelectedBrush, brush, &QCPSpanItem::selectedBrushChanged);
 }
 
 //! \internal The band keeps its translucent fill, which shows on a light and on a dark background.
@@ -80,23 +70,13 @@ void QCPSpanItem::followTheme(const QCPTheme& theme)
 void QCPSpanItem::setBorderPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::BorderPen);
-    const QCPEmissionScope scope;
-    if (pen == mBorderPen)
-        return;
-    update();
-    mBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPSpanItem::borderPenChanged, mBorderPen);
+    change(mBorderPen, pen, &QCPSpanItem::borderPenChanged);
 }
 
 void QCPSpanItem::setSelectedBorderPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedBorderPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedBorderPen)
-        return;
-    update();
-    mSelectedBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPSpanItem::selectedBorderPenChanged, mSelectedBorderPen);
+    change(mSelectedBorderPen, pen, &QCPSpanItem::selectedBorderPenChanged);
 }
 
 void QCPSpanItem::setMovable(bool movable)

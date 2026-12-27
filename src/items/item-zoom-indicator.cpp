@@ -115,12 +115,7 @@ QCPItemZoomIndicator::~QCPItemZoomIndicator() { }
 void QCPItemZoomIndicator::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemZoomIndicator::penChanged, this->pen());
+    change(mPen, pen, &QCPItemZoomIndicator::penChanged);
 }
 
 /*!
@@ -128,12 +123,7 @@ void QCPItemZoomIndicator::setPen(const QPen& pen)
 */
 void QCPItemZoomIndicator::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemZoomIndicator::brushChanged, this->brush());
+    change(mBrush, brush, &QCPItemZoomIndicator::brushChanged);
 }
 
 /*!

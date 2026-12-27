@@ -117,12 +117,7 @@ QCPItemBracket::~QCPItemBracket() { }
 void QCPItemBracket::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemBracket::penChanged, this->pen());
+    change(mPen, pen, &QCPItemBracket::penChanged);
 }
 
 /*!
@@ -133,12 +128,7 @@ void QCPItemBracket::setPen(const QPen& pen)
 void QCPItemBracket::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemBracket::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemBracket::selectedPenChanged);
 }
 
 /*!
@@ -166,12 +156,7 @@ void QCPItemBracket::setLength(QCP::PixelLength length)
 */
 void QCPItemBracket::setStyle(QCPItemBracket::BracketStyle style)
 {
-    const QCPEmissionScope scope;
-    if (style == mStyle)
-        return;
-    update();
-    mStyle = style;
-    qcpEmit(this, mParentPlot, &QCPItemBracket::styleChanged, this->style());
+    change(mStyle, style, &QCPItemBracket::styleChanged);
 }
 
 /* inherits documentation from base class */

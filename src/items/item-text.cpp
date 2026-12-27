@@ -255,12 +255,7 @@ QColor QCPItemText::selectedColor() const
 */
 void QCPItemText::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemText::penChanged, this->pen());
+    change(mPen, pen, &QCPItemText::penChanged);
 }
 
 /*!
@@ -271,12 +266,7 @@ void QCPItemText::setPen(const QPen& pen)
 */
 void QCPItemText::setSelectedPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemText::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemText::selectedPenChanged);
 }
 
 /*!
@@ -287,12 +277,7 @@ void QCPItemText::setSelectedPen(const QPen& pen)
 */
 void QCPItemText::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemText::brushChanged, this->brush());
+    change(mBrush, brush, &QCPItemText::brushChanged);
 }
 
 /*!
@@ -303,12 +288,7 @@ void QCPItemText::setBrush(const QBrush& brush)
 */
 void QCPItemText::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemText::selectedBrushChanged, selectedBrush());
+    change(mSelectedBrush, brush, &QCPItemText::selectedBrushChanged);
 }
 
 /*!
@@ -318,12 +298,7 @@ void QCPItemText::setSelectedBrush(const QBrush& brush)
 */
 void QCPItemText::setFont(const QFont& font)
 {
-    const QCPEmissionScope scope;
-    if (font == mFont)
-        return;
-    update();
-    mFont = font;
-    qcpEmit(this, mParentPlot, &QCPItemText::fontChanged, this->font());
+    change(mFont, font, &QCPItemText::fontChanged);
 }
 
 /*!
@@ -333,12 +308,7 @@ void QCPItemText::setFont(const QFont& font)
 */
 void QCPItemText::setSelectedFont(const QFont& font)
 {
-    const QCPEmissionScope scope;
-    if (font == mSelectedFont)
-        return;
-    update();
-    mSelectedFont = font;
-    qcpEmit(this, mParentPlot, &QCPItemText::selectedFontChanged, selectedFont());
+    change(mSelectedFont, font, &QCPItemText::selectedFontChanged);
 }
 
 /*!
@@ -349,12 +319,7 @@ void QCPItemText::setSelectedFont(const QFont& font)
 */
 void QCPItemText::setText(const QString& text)
 {
-    const QCPEmissionScope scope;
-    if (text == mText)
-        return;
-    update();
-    mText = text;
-    qcpEmit(this, mParentPlot, &QCPItemText::textChanged, this->text());
+    change(mText, text, &QCPItemText::textChanged);
 }
 
 /*!
@@ -371,12 +336,7 @@ void QCPItemText::setText(const QString& text)
 */
 void QCPItemText::setPositionAlignment(Qt::Alignment alignment)
 {
-    const QCPEmissionScope scope;
-    if (alignment == mPositionAlignment)
-        return;
-    update();
-    mPositionAlignment = alignment;
-    qcpEmit(this, mParentPlot, &QCPItemText::positionAlignmentChanged, positionAlignment());
+    change(mPositionAlignment, alignment, &QCPItemText::positionAlignmentChanged);
 }
 
 /*!
@@ -385,12 +345,7 @@ void QCPItemText::setPositionAlignment(Qt::Alignment alignment)
 */
 void QCPItemText::setTextAlignment(Qt::Alignment alignment)
 {
-    const QCPEmissionScope scope;
-    if (alignment == mTextAlignment)
-        return;
-    update();
-    mTextAlignment = alignment;
-    qcpEmit(this, mParentPlot, &QCPItemText::textAlignmentChanged, textAlignment());
+    change(mTextAlignment, alignment, &QCPItemText::textAlignmentChanged);
 }
 
 /*!
@@ -413,12 +368,7 @@ void QCPItemText::setRotation(QCP::Degrees degrees)
 */
 void QCPItemText::setPadding(const QMargins& padding)
 {
-    const QCPEmissionScope scope;
-    if (padding == mPadding)
-        return;
-    update();
-    mPadding = padding;
-    qcpEmit(this, mParentPlot, &QCPItemText::paddingChanged, this->padding());
+    change(mPadding, padding, &QCPItemText::paddingChanged);
 }
 
 /*!
@@ -429,12 +379,7 @@ void QCPItemText::setPadding(const QMargins& padding)
 */
 void QCPItemText::setMathText(bool mathText)
 {
-    const QCPEmissionScope scope;
-    if (mathText == mMathText)
-        return;
-    update();
-    mMathText = mathText;
-    qcpEmit(this, mParentPlot, &QCPItemText::mathTextChanged, mathText);
+    change(mMathText, mathText, &QCPItemText::mathTextChanged);
 }
 
 /* inherits documentation from base class */

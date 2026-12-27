@@ -130,12 +130,7 @@ QCPItemRect::~QCPItemRect() { }
 void QCPItemRect::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemRect::penChanged, this->pen());
+    change(mPen, pen, &QCPItemRect::penChanged);
 }
 
 /*!
@@ -146,12 +141,7 @@ void QCPItemRect::setPen(const QPen& pen)
 void QCPItemRect::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemRect::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemRect::selectedPenChanged);
 }
 
 /*!
@@ -162,12 +152,7 @@ void QCPItemRect::setSelectedPen(const QPen& pen)
 */
 void QCPItemRect::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemRect::brushChanged, this->brush());
+    change(mBrush, brush, &QCPItemRect::brushChanged);
 }
 
 /*!
@@ -178,12 +163,7 @@ void QCPItemRect::setBrush(const QBrush& brush)
 */
 void QCPItemRect::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemRect::selectedBrushChanged, selectedBrush());
+    change(mSelectedBrush, brush, &QCPItemRect::selectedBrushChanged);
 }
 
 
