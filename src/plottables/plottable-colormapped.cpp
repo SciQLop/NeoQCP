@@ -4,6 +4,7 @@
 #include <layoutelements/area.h>
 #include <layoutelements/layoutelement-colorscale.h>
 #include <misuse.h>
+#include <painting/colormap-renderer.h>
 
 QCPColorMapped::QCPColorMapped(bool transparentNan, QCP::Capabilities required)
         : QCPPlottable(required)
@@ -23,6 +24,14 @@ QCPColorMapped::~QCPColorMapped()
         attached->mUsers.removeOne(this);
     if (scale)
         scale->usersChanged();
+}
+
+void QCPColorMapped::applyColorMapping(QCPColormapRenderer& renderer)
+{
+    renderer.setDataScale(dataScale());
+    renderer.setDataRange(dataRange());
+    renderer.setGradient(gradient());
+    update();
 }
 
 void QCPColorMapped::setDataRange(const QCPRange& dataRange)

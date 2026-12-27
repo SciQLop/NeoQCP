@@ -520,16 +520,7 @@ double QCPStatisticalBox::selectTest(const QPointF& pos, bool onlySelectable,
 /* inherits documentation from base class */
 QCPRange QCPStatisticalBox::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
-    QCPRange range = currentRows().keyRange(foundRange, inSignDomain);
-    // determine exact range by including width of bars/flags:
-    if (foundRange)
-    {
-        if (inSignDomain != QCP::sdPositive || range.lower - mWidth * 0.5 > 0)
-            range.lower -= mWidth * 0.5;
-        if (inSignDomain != QCP::sdNegative || range.upper + mWidth * 0.5 < 0)
-            range.upper += mWidth * 0.5;
-    }
-    return range;
+    return keyRangeWithWidth(currentRows(), mWidth, foundRange, inSignDomain);
 }
 
 QCPRange QCPStatisticalBox::dataValueRange(qsizetype index) const

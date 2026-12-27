@@ -38,6 +38,35 @@ double distanceToSegment(const QPointF& point, const QPointF& a, const QPointF& 
         t = qBound(0.0, ((point.x() - a.x()) * dx + (point.y() - a.y()) * dy) / length2, 1.0);
     return std::hypot(a.x() + t * dx - point.x(), a.y() + t * dy - point.y());
 }
+
+template <typename Plottable>
+void checkContourRefusal(Plottable& plottable, const QString& setter, const QString& expected)
+{
+    const test_misuse::Scoped misuse;
+    QSignalSpy stylesSpy(&plottable, &Plottable::contourStylesChanged);
+    QSignalSpy labelFormatSpy(&plottable, &Plottable::contourLabelFormatChanged);
+    QSignalSpy levelsSpy(&plottable, &Plottable::contourLevelsChanged);
+    QSignalSpy penSpy(&plottable, &Plottable::contourPenChanged);
+    QSignalSpy labelEnabledSpy(&plottable, &Plottable::contourLabelEnabledChanged);
+    const QVector<QCPContourStyle> stylesBefore = plottable.contourStyles();
+    const QCPContourLabelFormat formatBefore = plottable.contourLabelFormat();
+    if (setter == "styles")
+        plottable.setContourStyles({ { .level = std::numeric_limits<double>::quiet_NaN() } });
+    else if (setter == "precision")
+        plottable.setContourLabelFormat({ .format = 'f', .precision = 100 });
+    else
+        plottable.setContourLabelFormat({ .format = 'x', .precision = 1 });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find(expected.toStdString()) != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QCOMPARE(plottable.contourStyles(), stylesBefore);
+    QCOMPARE(plottable.contourLabelFormat(), formatBefore);
+    QCOMPARE(stylesSpy.count(), 0);
+    QCOMPARE(labelFormatSpy.count(), 0);
+    QCOMPARE(levelsSpy.count(), 0);
+    QCOMPARE(penSpy.count(), 0);
+    QCOMPARE(labelEnabledSpy.count(), 0);
+}
 } // namespace
 
 void TestContourLabels::init()
@@ -273,6 +302,42 @@ void TestContourLabels::invalidStylesAndFormatAreRefused()
     map->setContourLabelFormat({ .format = 'f', .precision = -1 });
     QVERIFY(test_misuse::calls.size() >= 2);
     QVERIFY(map->contourLabelFormat() == before);
+}
+
+void TestContourLabels::refusedContourValuesNameTheSetter_data()
+{
+    QTest::addColumn<QString>("plottable");
+    QTest::addColumn<QString>("setter");
+    QTest::addColumn<QString>("expected");
+    for (const QString& name : { QStringLiteral("QCPColorMap"),
+                                 QStringLiteral("QCPHistogram2D") })
+    {
+        QTest::newRow(qPrintable(name + " styles"))
+            << name << QStringLiteral("styles") << name + QStringLiteral("::setContourStyles");
+        QTest::newRow(qPrintable(name + " precision"))
+            << name << QStringLiteral("precision")
+            << name + QStringLiteral("::setContourLabelFormat");
+        QTest::newRow(qPrintable(name + " format"))
+            << name << QStringLiteral("format")
+            << name + QStringLiteral("::setContourLabelFormat");
+    }
+}
+
+void TestContourLabels::refusedContourValuesNameTheSetter()
+{
+    QFETCH(QString, plottable);
+    QFETCH(QString, setter);
+    QFETCH(QString, expected);
+    if (plottable == QStringLiteral("QCPColorMap"))
+    {
+        QCPColorMap* const map = mPlot->add<QCPColorMap>().get();
+        checkContourRefusal(*map, setter, expected);
+    }
+    else
+    {
+        QCPHistogram2D* const histogram = mPlot->add<QCPHistogram2D>().get();
+        checkContourRefusal(*histogram, setter, expected);
+    }
 }
 
 void TestContourLabels::zoomedViewKeepsALabelOnTheVisiblePart()

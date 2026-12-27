@@ -301,10 +301,7 @@ std::optional<double> QCPPolarColorMap::hitTest(QCP::Pixels at, QVariant* detail
 
 void QCPPolarColorMap::colorMappingChanged()
 {
-    mRenderer.setDataScale(dataScale());
-    mRenderer.setDataRange(dataRange());
-    mRenderer.setGradient(gradient());
-    update();
+    applyColorMapping(mRenderer);
 }
 
 void QCPPolarColorMap::installTransform(const RenderKey& key)

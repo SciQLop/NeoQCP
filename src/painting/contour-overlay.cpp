@@ -13,41 +13,70 @@
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
 #include <datasource/colormap-data.h>
+#include <misuse.h>
 #include <utility>
 #include <vector>
 
-void QCPContourOverlay::setLevels(const QVector<double>& levels)
+bool QCPContourOverlay::setLevels(const QVector<double>& levels)
 {
+    // Always applied: it also turns automatic levels off, which the levels alone do not show.
+    const bool changed = mLevels != levels;
     mLevels = levels;
     mAutoCount = 0;
     invalidate();
+    return changed;
 }
 
-void QCPContourOverlay::setAutoLevels(int count)
+bool QCPContourOverlay::setAutoLevels(int count)
 {
+    // Automatic levels drop the explicit ones.
+    const bool changed = !mLevels.isEmpty();
     mAutoCount = qMax(0, count);
     mLevels.clear();
     invalidate();
+    return changed;
 }
 
-void QCPContourOverlay::setPen(const QPen& pen)
+bool QCPContourOverlay::setPen(const QPen& pen)
 {
+    if (pen == mPen)
+        return false;
     mPen = pen;
     invalidate();
+    return true;
 }
 
-void QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
+bool QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
 {
+    for (const QCPContourStyle& style : styles)
+        QCP_CHECK_OR_RETURN(std::isfinite(style.level), "contour styles need finite levels", false);
+    if (styles == mStyles)
+        return false;
     mStyles = styles;
     invalidate();
+    return true;
 }
 
-void QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
+bool QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
 {
-    if (mLabelFormat.format == format.format && mLabelFormat.precision == format.precision)
-        return;
+    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
+                        "contour label precision must be between 0 and 99", false);
+    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
+                            || format.format == 'g' || format.format == 'G',
+                        "contour label format must be one of e, E, f, g, G", false);
+    if (mLabelFormat == format)
+        return false;
     mLabelFormat = format;
     invalidate();
+    return true;
+}
+
+bool QCPContourOverlay::setLabelsEnabled(bool enabled)
+{
+    if (enabled == mLabelsEnabled)
+        return false;
+    mLabelsEnabled = enabled;
+    return true;
 }
 
 namespace

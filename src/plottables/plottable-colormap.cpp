@@ -640,84 +640,38 @@ std::optional<qcp::algo2d::CellIndex> QCPColorMap::cellAt(const QPointF& pos) co
                                QCPRange(valueBefore, valueAfter));
 }
 
-void QCPColorMap::contoursChanged()
-{
-    update();
-}
-
 void QCPColorMap::setContourLevels(const QVector<double>& levels)
 {
-    const QCPEmissionScope scope;
-    // Always applied: it also turns automatic levels off, which the levels alone do not show.
-    const QVector<double> before = contourLevels();
-    update();
-    mContours.setLevels(levels);
-    contoursChanged();
-    if (contourLevels() == before)
-        return;
-    qcpEmit(this, mParentPlot, &QCPColorMap::contourLevelsChanged, contourLevels());
+    editContours<true>([&] { return mContours.setLevels(levels); },
+                       &QCPColorMap::contourLevelsChanged, levels);
 }
 
 void QCPColorMap::setContourPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == contourPen())
-        return;
-    update();
-    mContours.setPen(pen);
-    contoursChanged();
-    qcpEmit(this, mParentPlot, &QCPColorMap::contourPenChanged, contourPen());
+    editContours([&] { return mContours.setPen(pen); }, &QCPColorMap::contourPenChanged, pen);
 }
 
 void QCPColorMap::setContourStyles(const QVector<QCPContourStyle>& styles)
 {
-    for (const QCPContourStyle& style : styles)
-        QCP_CHECK_OR_RETURN(std::isfinite(style.level),
-                            "contour styles need finite levels");
-    if (styles == contourStyles())
-        return;
-    const QCPEmissionScope scope;
-    update();
-    mContours.setStyles(styles);
-    contoursChanged();
-    qcpEmit(this, mParentPlot, &QCPColorMap::contourStylesChanged);
+    const qcp::MisuseSite site(std::source_location::current());
+    editContours([&] { return mContours.setStyles(styles); }, &QCPColorMap::contourStylesChanged);
 }
 
 void QCPColorMap::setContourLabelFormat(const QCPContourLabelFormat& format)
 {
-    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
-                        "contour label precision must be between 0 and 99");
-    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
-                            || format.format == 'g' || format.format == 'G',
-                        "contour label format must be one of e, E, f, g, G");
-    if (format == contourLabelFormat())
-        return;
-    const QCPEmissionScope scope;
-    update();
-    mContours.setLabelFormat(format);
-    contoursChanged();
-    qcpEmit(this, mParentPlot, &QCPColorMap::contourLabelFormatChanged);
+    const qcp::MisuseSite site(std::source_location::current());
+    editContours([&] { return mContours.setLabelFormat(format); },
+                 &QCPColorMap::contourLabelFormatChanged);
 }
 
 void QCPColorMap::setContourLabelEnabled(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (enabled == mContours.labelsEnabled())
-        return;
-    update();
-    mContours.setLabelsEnabled(enabled);
-    contoursChanged();
-    qcpEmit(this, mParentPlot, &QCPColorMap::contourLabelEnabledChanged, contourLabelEnabled());
+    editContours([&] { return mContours.setLabelsEnabled(enabled); },
+                 &QCPColorMap::contourLabelEnabledChanged, enabled);
 }
 
 void QCPColorMap::setAutoContourLevels(int count)
 {
-    const QCPEmissionScope scope;
-    // Automatic levels drop the explicit ones.
-    const QVector<double> before = contourLevels();
-    update();
-    mContours.setAutoLevels(count);
-    contoursChanged();
-    if (contourLevels() != before)
-        qcpEmit(this, mParentPlot, &QCPColorMap::contourLevelsChanged, contourLevels());
+    editContours<true>([&] { return mContours.setAutoLevels(count); },
+                       &QCPColorMap::contourLevelsChanged, QVector<double>());
 }
