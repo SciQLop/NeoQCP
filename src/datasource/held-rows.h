@@ -29,7 +29,7 @@ using ViewOf = std::span<const std::ranges::range_value_t<Range>>;
 template <typename Range>
 [[nodiscard]] ViewOf<Range> viewOf(const Range& numbers)
 {
-    return { std::ranges::data(numbers), std::ranges::size(numbers) };
+    return { std::ranges::data(numbers), static_cast<std::size_t>(std::ranges::size(numbers)) };
 }
 
 //! Columns of numbers, each an array that outlives the call: one of a container of the caller's, or
