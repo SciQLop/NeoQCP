@@ -3391,6 +3391,16 @@ void TestQCPAxisRect::anAxisSharesItsLabelRenderer()
     QVERIFY(watched.expired());
 }
 
+namespace
+{
+struct TallRenderer final : QCPLabelRenderer
+{
+    QSize measure(const QFont&, const QString&) const override { return { 40, 90 }; }
+    void draw(QCPPainter*, const QRect&, const QFont&, const QColor&, const QString&,
+              int) const override { }
+};
+}
+
 void TestQCPAxisRect::anAxisWithoutARendererFollowsTheDefaultOne()
 {
     const DefaultRendererScope scope;
@@ -3401,12 +3411,6 @@ void TestQCPAxisRect::anAxisWithoutARendererFollowsTheDefaultOne()
     QCOMPARE(axis->property("labelRenderer").value<Shared>(), nullptr);
     mPlot->replot();
 
-    struct TallRenderer final : QCPLabelRenderer
-    {
-        QSize measure(const QFont&, const QString&) const override { return { 40, 90 }; }
-        void draw(QCPPainter*, const QRect&, const QFont&, const QColor&, const QString&,
-                  int) const override { }
-    };
     const int height = mPlot->axisRect()->height();
     const auto tall = std::make_shared<TallRenderer>();
     QCPLabelRenderer::setDefaultRenderer(tall);
@@ -3419,6 +3423,18 @@ void TestQCPAxisRect::anAxisWithoutARendererFollowsTheDefaultOne()
     QCOMPARE(axis->property("labelRenderer").value<Shared>(), Shared(own));
     axis->setLabelRenderer(nullptr);
     QCOMPARE(axis->labelRenderer(), Shared(tall));
+}
+
+void TestQCPAxisRect::aLayerDrawnAloneKeepsNoMarginOfTheRendererBefore()
+{
+    const DefaultRendererScope scope;
+    mPlot->xAxis->setLabel(QStringLiteral("time"));
+    mPlot->replot();
+    const int height = mPlot->axisRect()->height();
+    QCPLabelRenderer::setDefaultRenderer(std::make_shared<TallRenderer>());
+    mPlot->xAxis->layer()->replot();
+    mPlot->replot();
+    QVERIFY2(mPlot->axisRect()->height() < height - 40, "the margin kept the old label's size");
 }
 
 void TestQCPAxisRect::nullTypesetsAndPlainDrawsTheDollars()

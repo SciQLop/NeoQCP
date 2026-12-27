@@ -132,6 +132,7 @@ private slots:
   void theDefaultRendererIsNeverNull();
   void anAxisSharesItsLabelRenderer();
   void anAxisWithoutARendererFollowsTheDefaultOne();
+  void aLayerDrawnAloneKeepsNoMarginOfTheRendererBefore();
   void nullTypesetsAndPlainDrawsTheDollars();
   void twinAxesHaveTheirOwnRange();
   void aTwinIsNotALinkedAxisOfTheFrame();

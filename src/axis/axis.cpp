@@ -2183,7 +2183,12 @@ void QCPAxis::draw(QCPPainter* painter)
     mAxisPainter->labelFont = getLabelFont();
     mAxisPainter->labelColor = getLabelColor();
     mAxisPainter->label = mLabel;
-    mAxisPainter->labelRenderer = labelRenderer();
+    // A layer drawn on its own has no layout before it: the margin is of the renderer before.
+    if (const auto renderer = labelRenderer(); mAxisPainter->labelRenderer != renderer)
+    {
+        mCachedMarginValid = false;
+        mAxisPainter->labelRenderer = renderer;
+    }
     applyTickLabelFormat();
     mAxisPainter->tickPen = getTickPen();
     mAxisPainter->subTickPen = getSubTickPen();
