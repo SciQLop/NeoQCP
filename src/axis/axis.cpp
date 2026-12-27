@@ -1018,8 +1018,7 @@ double QCPAxis::linkedPixelToCoord(double value) const
 */
 void QCPAxis::setTicks(bool show)
 {
-    changeWith(mTicks, show, &QCPAxis::ticksChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    changeWith(mTicks, show, &QCPAxis::ticksChanged, &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1028,7 +1027,11 @@ void QCPAxis::setTicks(bool show)
 void QCPAxis::setTickLabels(bool show)
 {
     changeWith(mTickLabels, show, &QCPAxis::tickLabelsChanged,
-               [this, show] { if (!show) mTickVectorLabels.clear(); mCachedMarginValid = false; markAppearanceDirty(); });
+               [this] {
+                   if (!mTickLabels)
+                       mTickVectorLabels.clear();
+                   markMarginDirty();
+               });
 }
 
 /*!
@@ -1038,13 +1041,8 @@ void QCPAxis::setTickLabels(bool show)
 void QCPAxis::setTickLabelPadding(QCP::PixelLength padding)
 {
     const int pixels = int(std::lround(padding.px));
-    if (mAxisPainter->tickLabelPadding != pixels)
-    {
-        mAxisPainter->tickLabelPadding = pixels;
-        mCachedMarginValid = false;
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::tickLabelPaddingChanged, tickLabelPadding());
-    }
+    changeWith(mAxisPainter->tickLabelPadding, pixels, &QCPAxis::tickLabelPaddingChanged,
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1055,8 +1053,7 @@ void QCPAxis::setTickLabelPadding(QCP::PixelLength padding)
 void QCPAxis::setTickLabelFont(const QFont& font)
 {
     mTickLabelFontFromPlot = false; // an explicit font stays through a join
-    changeWith(mTickLabelFont, font, &QCPAxis::tickLabelFontChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    changeWith(mTickLabelFont, font, &QCPAxis::tickLabelFontChanged, &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1101,7 +1098,7 @@ void QCPAxis::setTickLabelRotation(QCP::Degrees degrees)
 void QCPAxis::setTickLabelSide(LabelSide side)
 {
     changeWith(mAxisPainter->tickLabelSide, side, &QCPAxis::tickLabelSideChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1141,7 +1138,7 @@ void QCPAxis::setNumberFormat(QCP::NumberFormat format)
 void QCPAxis::setNumberPrecision(int precision)
 {
     changeWith(mNumberPrecision, precision, &QCPAxis::numberPrecisionChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1153,12 +1150,7 @@ void QCPAxis::setNumberPrecision(int precision)
 void QCPAxis::setTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mAxisPainter->tickLengthIn != pixels)
-    {
-        mAxisPainter->tickLengthIn = pixels;
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::tickLengthInChanged, tickLengthIn());
-    }
+    change(mAxisPainter->tickLengthIn, pixels, &QCPAxis::tickLengthInChanged);
 }
 
 /*!
@@ -1171,13 +1163,9 @@ void QCPAxis::setTickLengthIn(QCP::PixelLength inside)
 void QCPAxis::setTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mAxisPainter->tickLengthOut != pixels)
-    {
-        mAxisPainter->tickLengthOut = pixels;
-        mCachedMarginValid = false; // only outside tick length can change margin
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::tickLengthOutChanged, tickLengthOut());
-    }
+    // only outside tick length can change margin
+    changeWith(mAxisPainter->tickLengthOut, pixels, &QCPAxis::tickLengthOutChanged,
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1189,8 +1177,7 @@ void QCPAxis::setTickLengthOut(QCP::PixelLength outside)
 */
 void QCPAxis::setSubTicks(bool show)
 {
-    changeWith(mSubTicks, show, &QCPAxis::subTicksChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    changeWith(mSubTicks, show, &QCPAxis::subTicksChanged, &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1202,12 +1189,7 @@ void QCPAxis::setSubTicks(bool show)
 void QCPAxis::setSubTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mAxisPainter->subTickLengthIn != pixels)
-    {
-        mAxisPainter->subTickLengthIn = pixels;
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthInChanged, subTickLengthIn());
-    }
+    change(mAxisPainter->subTickLengthIn, pixels, &QCPAxis::subTickLengthInChanged);
 }
 
 /*!
@@ -1220,13 +1202,9 @@ void QCPAxis::setSubTickLengthIn(QCP::PixelLength inside)
 void QCPAxis::setSubTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mAxisPainter->subTickLengthOut != pixels)
-    {
-        mAxisPainter->subTickLengthOut = pixels;
-        mCachedMarginValid = false; // only outside tick length can change margin
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::subTickLengthOutChanged, subTickLengthOut());
-    }
+    // only outside tick length can change margin
+    changeWith(mAxisPainter->subTickLengthOut, pixels, &QCPAxis::subTickLengthOutChanged,
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1270,8 +1248,7 @@ void QCPAxis::setSubTickPen(const QPen& pen)
 void QCPAxis::setLabelFont(const QFont& font)
 {
     mLabelFontFromPlot = false; // an explicit font stays through a join
-    changeWith(mLabelFont, font, &QCPAxis::labelFontChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    changeWith(mLabelFont, font, &QCPAxis::labelFontChanged, &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1329,8 +1306,7 @@ void QCPAxis::setColor(const QColor& color)
 */
 void QCPAxis::setLabel(const QString& str)
 {
-    changeWith(mLabel, str, &QCPAxis::labelChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    changeWith(mLabel, str, &QCPAxis::labelChanged, &QCPAxis::markMarginDirty);
 }
 
 std::shared_ptr<QCPLabelRenderer> QCPAxis::labelRenderer() const
@@ -1340,13 +1316,9 @@ std::shared_ptr<QCPLabelRenderer> QCPAxis::labelRenderer() const
 
 void QCPAxis::setLabelRenderer(std::shared_ptr<QCPLabelRenderer> renderer)
 {
-    if (mLabelRenderer != renderer)
-    {
-        mLabelRenderer = std::move(renderer);
-        mCachedMarginValid = false; // a different typesetter means a different size
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::labelRendererChanged, mLabelRenderer);
-    }
+    // a different typesetter means a different size
+    changeWith(mLabelRenderer, std::move(renderer), &QCPAxis::labelRendererChanged,
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1357,13 +1329,8 @@ void QCPAxis::setLabelRenderer(std::shared_ptr<QCPLabelRenderer> renderer)
 void QCPAxis::setLabelPadding(QCP::PixelLength padding)
 {
     const int pixels = int(std::lround(padding.px));
-    if (mAxisPainter->labelPadding != pixels)
-    {
-        mAxisPainter->labelPadding = pixels;
-        mCachedMarginValid = false;
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::labelPaddingChanged, labelPadding());
-    }
+    changeWith(mAxisPainter->labelPadding, pixels, &QCPAxis::labelPaddingChanged,
+               &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1379,13 +1346,7 @@ void QCPAxis::setLabelPadding(QCP::PixelLength padding)
 void QCPAxis::setPadding(QCP::PixelLength padding)
 {
     const int pixels = int(std::lround(padding.px));
-    if (mPadding != pixels)
-    {
-        mPadding = pixels;
-        mCachedMarginValid = false;
-        markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::paddingChanged, QCP::PixelLength { double(mPadding) });
-    }
+    changeWith(mPadding, pixels, &QCPAxis::paddingChanged, &QCPAxis::markMarginDirty);
 }
 
 /*!
@@ -1399,12 +1360,7 @@ void QCPAxis::setPadding(QCP::PixelLength padding)
 void QCPAxis::setOffset(QCP::PixelLength offset)
 {
     const int pixels = int(std::lround(offset.px));
-    if (pixels == mAxisPainter->offset)
-        return;
-    const QCPEmissionScope scope;
-    mAxisPainter->offset = pixels;
-    markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, QCP::PixelLength { double(mAxisPainter->offset) });
+    change(mAxisPainter->offset, pixels, &QCPAxis::offsetChanged);
 }
 
 /*!
@@ -1415,8 +1371,9 @@ void QCPAxis::setOffset(QCP::PixelLength offset)
 void QCPAxis::setSelectedTickLabelFont(const QFont& font)
 {
     mSelectedTickLabelFontFromPlot = false; // an explicit font stays through a join
-    changeWith(mSelectedTickLabelFont, font, &QCPAxis::selectedTickLabelFontChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    // don't set mCachedMarginValid to false here because margin calculation is always done with
+    // non-selected fonts
+    change(mSelectedTickLabelFont, font, &QCPAxis::selectedTickLabelFontChanged);
 }
 
 /*!
@@ -1427,8 +1384,9 @@ void QCPAxis::setSelectedTickLabelFont(const QFont& font)
 void QCPAxis::setSelectedLabelFont(const QFont& font)
 {
     mSelectedLabelFontFromPlot = false; // an explicit font stays through a join
-    changeWith(mSelectedLabelFont, font, &QCPAxis::selectedLabelFontChanged,
-               [this] { mCachedMarginValid = false; markAppearanceDirty(); });
+    // don't set mCachedMarginValid to false here because margin calculation is always done with
+    // non-selected fonts
+    change(mSelectedLabelFont, font, &QCPAxis::selectedLabelFontChanged);
 }
 
 /*!
@@ -1498,13 +1456,7 @@ void QCPAxis::setSelectedSubTickPen(const QPen& pen)
 */
 void QCPAxis::setLowerEnding(const QCPLineEnding& ending)
 {
-    const QCPLineEnding& current = mAxisPainter->lowerEnding;
-    if (current.style() == ending.style() && current.width() == ending.width()
-        && current.length() == ending.length() && current.inverted() == ending.inverted())
-        return;
-    mAxisPainter->lowerEnding = ending;
-    markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxis::lowerEndingChanged, lowerEnding());
+    change(mAxisPainter->lowerEnding, ending, &QCPAxis::lowerEndingChanged);
 }
 
 /*!
@@ -1519,13 +1471,7 @@ void QCPAxis::setLowerEnding(const QCPLineEnding& ending)
 */
 void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
 {
-    const QCPLineEnding& current = mAxisPainter->upperEnding;
-    if (current.style() == ending.style() && current.width() == ending.width()
-        && current.length() == ending.length() && current.inverted() == ending.inverted())
-        return;
-    mAxisPainter->upperEnding = ending;
-    markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxis::upperEndingChanged, upperEnding());
+    change(mAxisPainter->upperEnding, ending, &QCPAxis::upperEndingChanged);
 }
 
 QStringList QCPAxis::categories() const

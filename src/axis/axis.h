@@ -585,6 +585,11 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
 
+    void markMarginDirty()
+    {
+        mCachedMarginValid = false;
+        markAppearanceDirty();
+    }
     void followTheme(const QCPTheme& theme) override;
     [[nodiscard]] double linkedCoordToPixel(double value) const;
     [[nodiscard]] double linkedPixelToCoord(double value) const;
