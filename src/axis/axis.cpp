@@ -2238,7 +2238,7 @@ int QCPAxis::calculateMargin()
     // size. Note that some axis painter properties are already set by direct feed-through with
     // QCPAxis setters
     mAxisPainter->type = mAxisType;
-    mAxisPainter->labelFont = getLabelFont();
+    mAxisPainter->labelFont = mLabelFont; // selecting the label must not move the frame
     mAxisPainter->label = mLabel;
     mAxisPainter->labelRenderer = labelRenderer();
     mAxisPainter->tickLabelFont = mTickLabelFont;

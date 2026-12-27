@@ -137,6 +137,7 @@ private slots:
   void twinAxesHaveTheirOwnRange();
   void aTwinIsNotALinkedAxisOfTheFrame();
   void anAxisIsStyledInOneChain();
+  void aSelectedLabelDoesNotMoveTheFrame();
   
 private:
   QCustomPlot *mPlot;

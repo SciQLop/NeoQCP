@@ -111,6 +111,7 @@ Known limits lifted. Breaking: the click signals and the tracer calls, see "One 
   - Intervals have addData(), removeData() and clearData(), work on a vertical key axis, and number rows without ids.
   - Click signals carry handles and a QCPDataPoint { row, component }.
   - A polar area makes its items: area->add<QCPItem...>(), text(), annotation(), arrow().
+  - Selecting an axis label never moves the plot area: the margin is measured with the font of the unselected label.
   - Only the selected error bars of a graph take the selected pen. A decorator styled back to the default stays yours.
   - Python: curves, bars, candles, boxes and polar graphs are plottables, with a name, a layer, axes and signals.
         plot.axisRect().addInset(...) gives an inset that stays alive.

@@ -3599,3 +3599,21 @@ void TestQCPAxisRect::anAxisIsStyledInOneChain()
   QCOMPARE(axis->tickLabelSide(), QCPAxis::lsInside);
   QVERIFY(axis->mouseTransparent());
 }
+
+void TestQCPAxisRect::aSelectedLabelDoesNotMoveTheFrame()
+{
+  // The margin is measured with the fonts of an axis that is not selected, whenever it is measured.
+  mPlot->setGeometry(0, 0, 400, 300);
+  QFont large = mPlot->font();
+  large.setPointSize(40);
+  mPlot->xAxis->setSelectableParts(QCPAxis::spAxis | QCPAxis::spTickLabels | QCPAxis::spAxisLabel);
+  mPlot->xAxis->setSelectedLabelFont(large);
+  mPlot->xAxis->setLabel(QStringLiteral("time"));
+  mPlot->replot();
+  const QRect frame = mPlot->axisRect()->rect();
+
+  mPlot->xAxis->setSelectedParts(QCPAxis::spAxisLabel);
+  mPlot->xAxis->setLabel(QStringLiteral("mite")); // measures the margin again
+  mPlot->replot();
+  QCOMPARE(mPlot->axisRect()->rect(), frame);
+}
