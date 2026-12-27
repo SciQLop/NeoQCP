@@ -192,7 +192,7 @@ public:
     template <QCPNumberRange K = qcp::Doubles, QCPColumns C>
     void addData(const K& keys, const C& columns, bool alreadySorted = false)
     {
-        const auto newColumns = qcp::detail::toColumnsOfDoubles(columns);
+        const auto newColumns = qcp::detail::columnsOfDoubles(columns);
         addRows(qcp::detail::doublesOf(keys), qcp::detail::spansOf(newColumns), alreadySorted);
     }
     //! Adds one point to a graph with one component.

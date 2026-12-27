@@ -228,11 +228,9 @@ public:
     template <QCPNumberRange K = qcp::Doubles, QCPColumns C = std::vector<qcp::Doubles>>
     [[nodiscard]] bool append(const K& keys, const C& columns, bool alreadySorted = false)
     {
-        const std::vector<double> newKeys = qcp::toDoubles(keys);
-        const std::vector<std::vector<double>> newColumns
-            = qcp::detail::toColumnsOfDoubles(columns);
-        return append(std::span<const double>(newKeys),
-                      std::vector<std::span<const double>>(newColumns.begin(), newColumns.end()),
+        const auto newKeys = qcp::detail::doublesOf(keys);
+        const auto newColumns = qcp::detail::columnsOfDoubles(columns);
+        return append(std::span<const double>(newKeys), qcp::detail::spansOf(newColumns),
                       alreadySorted);
     }
 

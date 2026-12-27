@@ -566,6 +566,43 @@ void TestDataAdapters::columnsAreCopiedOnce()
     QVERIFY(copyingSource->rawColumn(0).data != copyingSource->rawColumn(1).data);
 }
 
+// The doubles of the caller are viewed. What is made while the columns are read is copied.
+void TestDataAdapters::columnsOfDoublesAreViewed()
+{
+    const std::vector<std::vector<double>> columns { { 1, 2 }, { 3, 4 } };
+    const auto views = qcp::detail::columnsOfDoubles(columns);
+    QCOMPARE(views[1].data(), columns[1].data());
+    const std::vector<std::span<const double>> spans(columns.begin(), columns.end());
+    QCOMPARE(qcp::detail::columnsOfDoubles(spans)[1].data(), columns[1].data());
+
+    using Copies = std::vector<std::vector<double>>;
+    const auto made = std::views::iota(0, 2)
+        | std::views::transform([](int i) { return std::vector<double> { double(i) }; });
+    const auto copies = qcp::detail::columnsOfDoubles(made);
+    static_assert(std::same_as<decltype(copies), const Copies>);
+    QCOMPARE(copies, (Copies { { 0 }, { 1 } }));
+    const std::vector<std::vector<float>> floats { { 1, 2 } };
+    QCOMPARE(qcp::detail::columnsOfDoubles(floats), (Copies { { 1, 2 } }));
+    QCOMPARE(qcp::detail::columnsOfDoubles(ExpiringData { }), (Copies { { 1 }, { 2 } }));
+}
+
+void TestDataAdapters::anAppendedBlockIsCopiedOnce()
+{
+    std::vector<CountedRange> counted;
+    counted.emplace_back(3);
+    counted.emplace_back(3);
+    const std::vector<double> keys { 0, 1, 2 };
+    QCPGraph graph;
+    graph.addData(keys, counted);
+    QCOMPARE(counted[0].reads(), 3);
+    QCOMPARE(counted[1].reads(), 3);
+
+    const std::vector<std::vector<double>> columns { { 1, 2, 3 }, { 4, 5, 6 } };
+    graph.addData(std::vector<double> { 3, 4, 5 }, columns);
+    QCOMPARE(graph.dataCount(), 6);
+    QCOMPARE(graph.componentValueAt(1, 5), 6.0);
+}
+
 void TestDataAdapters::columnsAreTakenOverWhenMoved()
 {
     QCPGraph graph;
@@ -753,6 +790,15 @@ void TestDataAdapters::lineTakesColumns()
     QCOMPARE(graph->componentCount(), 2);
     QCOMPARE(graph->dataCount(), 3);
     QCOMPARE(graph->name(), QString("two"));
+}
+
+void TestDataAdapters::boxplotTakesColumns()
+{
+    QCustomPlot plot;
+    const auto boxes = plot.axisRect()->boxplot(std::vector { 1.0, 2.0 }, SharedColumns { });
+    QVERIFY(boxes);
+    QCOMPARE(boxes->dataCount(), 2);
+    QCOMPARE(boxes->at(1).median, 5.0);
 }
 
 void TestDataAdapters::everyPlottableSetDataTakesRanges()

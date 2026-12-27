@@ -27,6 +27,8 @@ private slots:
     void aNumbersHookDoesNotMakeColumns();
     void aColumnsTypeIsNotFlattened();
     void columnsAreCopiedOnce();
+    void columnsOfDoublesAreViewed();
+    void anAppendedBlockIsCopiedOnce();
     void columnsAreTakenOverWhenMoved();
     void columnsConceptMatchesTheRead();
     void setDataTakesAnyRange();
@@ -36,6 +38,7 @@ private slots:
     void aPairConstructorReportsMismatchedLengths();
     void opsSetDataMovesRvalueVectors();
     void lineTakesColumns();
+    void boxplotTakesColumns();
     void everyPlottableSetDataTakesRanges();
     void mismatchedLengthsAreReportedAndChangeNothing();
     void fluentSetDataTakesRanges();

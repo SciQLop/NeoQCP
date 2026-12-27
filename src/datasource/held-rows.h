@@ -68,12 +68,6 @@ template <int columns, typename... Arguments>
         }(std::make_index_sequence<columns> {});
 }
 
-[[nodiscard]] inline std::vector<std::span<const double>>
-spansOf(const std::vector<std::vector<double>>& columns)
-{
-    return std::vector<std::span<const double>>(columns.begin(), columns.end());
-}
-
 /*!
   The rows a plottable shows: its own, which it may edit, or a source that somebody else keeps. The
   calls that change them say whether they did; a refusal is reported.

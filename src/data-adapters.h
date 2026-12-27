@@ -317,6 +317,38 @@ template <QCPNumberRange R>
     else
         return toDoubles(numbers);
 }
+
+//! Whether each column of \a C is one block of doubles that outlives a call given the columns: not
+//! a column made while the columns are read, nor one of an object that a hook made.
+template <typename C>
+concept viewableAsDoubles = !columnsHook<const C&> && std::ranges::forward_range<const C&>
+    && (std::is_lvalue_reference_v<std::ranges::range_reference_t<const C&>>
+        || std::ranges::borrowed_range<std::ranges::range_reference_t<const C&>>)
+    && requires(const std::ranges::range_value_t<const C&>& column) {
+           { qcp::numbers(column) } -> std::same_as<std::span<const double>>;
+       };
+
+//! doublesOf() for each column.
+template <QCPColumns C>
+[[nodiscard]] auto columnsOfDoubles(const C& columns)
+{
+    if constexpr (viewableAsDoubles<C>)
+    {
+        std::vector<std::span<const double>> views;
+        for (const auto& column : columns)
+            views.push_back(qcp::numbers(column));
+        return views;
+    }
+    else
+        return toColumnsOfDoubles(columns);
+}
+
+//! The columns that columnsOfDoubles() gave, as the sources take them.
+template <typename Column>
+[[nodiscard]] std::vector<std::span<const double>> spansOf(const std::vector<Column>& columns)
+{
+    return { columns.begin(), columns.end() };
+}
 } // namespace detail
 } // namespace qcp
 

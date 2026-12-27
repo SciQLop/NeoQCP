@@ -421,16 +421,15 @@ struct BoxesOfSamples
 };
 
 // One box per key that has a finite sample; a key without one gets no box.
-template <std::ranges::forward_range S>
-BoxesOfSamples boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
+inline BoxesOfSamples boxesOf(const std::vector<double>& keys,
+                              std::vector<std::vector<double>> samplesPerKey)
 {
     BoxesOfSamples made;
-    std::size_t index = 0;
-    for (const auto& samples : samplesPerKey)
+    for (std::size_t i = 0; i < keys.size(); ++i)
     {
-        const double key = keys[index++];
+        const double key = keys[i];
         const std::optional<qcp::stats::BoxStats> stats
-            = qcp::stats::boxStats(qcp::toDoubles(samples));
+            = qcp::stats::boxStats(std::move(samplesPerKey[i]));
         if (!stats)
             continue;
         made.boxes.append(QCPStatisticalBoxData { .key = key,
@@ -1062,13 +1061,14 @@ qcp::HandleFor<QCPHistogram> QCPAxisRect::hist(const S& samples, const QCPHistOp
   finite sample gets no box. \a samplesPerKey needs one list of samples per key, or the call is
   misuse: one report and an empty handle.
 */
-template <QCPNumberRange K, std::ranges::forward_range S>
-qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, const S& samplesPerKey,
+template <QCPNumberRange K, QCPColumns S>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, S&& samplesPerKey,
                                                       const QCPBoxOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const std::vector<double> keyValues = qcp::toDoubles(std::forward<K>(keys));
-    QCP_CHECK_OR_RETURN(std::ranges::distance(samplesPerKey) == std::ssize(keyValues),
+    auto samples = qcp::detail::toColumnsOfDoubles(std::forward<S>(samplesPerKey));
+    QCP_CHECK_OR_RETURN(samples.size() == keyValues.size(),
                         "boxplot needs one list of samples per key",
                         qcp::HandleFor<QCPStatisticalBox> { });
     const qcp::HandleFor<QCPStatisticalBox> box
@@ -1076,7 +1076,7 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, const S& sample
                                  qcp::detail::valueAxisOf(*this, options));
     if (!box)
         return box;
-    qcp::detail::BoxesOfSamples made = qcp::detail::boxesOf(keyValues, samplesPerKey);
+    qcp::detail::BoxesOfSamples made = qcp::detail::boxesOf(keyValues, std::move(samples));
     box->setData(made.boxes);
     box->setOutliers(std::move(made.outlierKeys), std::move(made.outlierValues));
     qcp::detail::styleBoxes(box.get(), options);
@@ -1087,13 +1087,14 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, const S& sample
   One box per category \a name from its samples, at the name's index on the category axis.
   Unknown names are added to the axis at the end.
 */
-template <std::ranges::forward_range S>
-qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const QStringList& names, const S& samplesPerKey,
+template <QCPColumns S>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const QStringList& names, S&& samplesPerKey,
                                                       const QCPBoxOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
     const QCPHandle<QCPAxis> keyAxis = qcp::detail::keyAxisOf(*this, options);
-    return boxplot(qcp::detail::categoryKeys(keyAxis.get(), names), samplesPerKey, options);
+    return boxplot(qcp::detail::categoryKeys(keyAxis.get(), names), std::forward<S>(samplesPerKey),
+                   options);
 }
 
 /*!

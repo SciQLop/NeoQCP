@@ -551,13 +551,13 @@ public:
     // One box per key from its samples: quartiles and 1.5 IQR whiskers, as matplotlib draws them,
     // with the outliers beyond the whiskers. A key without a finite sample gets no box. The other
     // form takes the five statistics as they are. Defined in axisrect-shortcuts.h.
-    template <QCPNumberRange K, std::ranges::forward_range S>
-    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(K&& keys, const S& samplesPerKey,
+    template <QCPNumberRange K, QCPColumns S>
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(K&& keys, S&& samplesPerKey,
                                                           const QCPBoxOptions& options = { });
     //! The category form of boxplot(): one box per name, at its index on the category axis.
-    template <std::ranges::forward_range S>
+    template <QCPColumns S>
     QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const QStringList& names,
-                                                          const S& samplesPerKey,
+                                                          S&& samplesPerKey,
                                                           const QCPBoxOptions& options = { });
     template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
               QCPNumbersOnly UQ, QCPNumbersOnly MX>
