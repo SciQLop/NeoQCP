@@ -269,29 +269,17 @@ qcp::HandleFor<QCPPolarAxisRadial> QCPPolarGraph::radialAxis() const
 
 void QCPPolarGraph::setPeriodic(bool enabled)
 {
-    if (mPeriodic == enabled)
-        return;
-    mPeriodic = enabled;
-    update();
-    qcpEmit(this, mParentPlot, &QCPPolarGraph::periodicChanged, periodic());
+    change(mPeriodic, enabled, &QCPPolarGraph::periodicChanged);
 }
 
 void QCPPolarGraph::setLineStyle(LineStyle ls)
 {
-    if (mLineStyle == ls)
-        return;
-    mLineStyle = ls;
-    update();
-    qcpEmit(this, mParentPlot, &QCPPolarGraph::lineStyleChanged, lineStyle());
+    change(mLineStyle, ls, &QCPPolarGraph::lineStyleChanged);
 }
 
 void QCPPolarGraph::setScatterStyle(const QCPScatterStyle& style)
 {
-    if (style == mScatterStyle)
-        return;
-    mScatterStyle = style;
-    update();
-    qcpEmit(this, mParentPlot, &QCPPolarGraph::scatterStyleChanged, scatterStyle());
+    change(mScatterStyle, style, &QCPPolarGraph::scatterStyleChanged);
 }
 
 void QCPPolarGraph::setData(std::vector<double> keys, std::vector<double> values,

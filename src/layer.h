@@ -35,6 +35,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <type_traits>
 #include <vector>
 
 #include "global.h"
@@ -431,6 +432,20 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent* event, const QPointF& startPos);
     virtual void mouseDoubleClickEvent(QMouseEvent* event, const QVariant& details);
     virtual void wheelEvent(QWheelEvent* event);
+
+    //! The body of a plain setter: the same value does nothing; another one asks for a redraw, is
+    //! stored and is announced.
+    template <typename Value, typename Owner, typename Arg>
+    void change(Value& member, const std::type_identity_t<Value>& value,
+                void (Owner::*changed)(Arg));
+
+    //! The same, with \a redraw called instead of update() after the new value is stored, so it
+    //! sees it. \a redraw is a callable or a member function of the class that announces the
+    //! value; a class whose look change dirties more than its own layer calls this from its own
+    //! change().
+    template <typename Value, typename Owner, typename Arg, typename Redraw>
+    void changeWith(Value& member, const std::type_identity_t<Value>& value,
+                    void (Owner::*changed)(Arg), Redraw&& redraw);
 
     // non-property methods:
     //! The layer called \a name in \a plot, or the plot's current layer when the user removed it:

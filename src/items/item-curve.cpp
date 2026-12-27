@@ -114,12 +114,7 @@ QCPItemCurve::~QCPItemCurve() { }
 void QCPItemCurve::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemCurve::penChanged, this->pen());
+    change(mPen, pen, &QCPItemCurve::penChanged);
 }
 
 /*!
@@ -130,12 +125,7 @@ void QCPItemCurve::setPen(const QPen& pen)
 void QCPItemCurve::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemCurve::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemCurve::selectedPenChanged);
 }
 
 /*!
@@ -148,12 +138,7 @@ void QCPItemCurve::setSelectedPen(const QPen& pen)
 */
 void QCPItemCurve::setHead(const QCPLineEnding& head)
 {
-    const QCPEmissionScope scope;
-    if (mHead == head)
-        return;
-    update();
-    mHead = head;
-    qcpEmit(this, mParentPlot, &QCPItemCurve::headChanged, this->head());
+    change(mHead, head, &QCPItemCurve::headChanged);
 }
 
 /*!
@@ -166,12 +151,7 @@ void QCPItemCurve::setHead(const QCPLineEnding& head)
 */
 void QCPItemCurve::setTail(const QCPLineEnding& tail)
 {
-    const QCPEmissionScope scope;
-    if (mTail == tail)
-        return;
-    update();
-    mTail = tail;
-    qcpEmit(this, mParentPlot, &QCPItemCurve::tailChanged, this->tail());
+    change(mTail, tail, &QCPItemCurve::tailChanged);
 }
 
 /* inherits documentation from base class */

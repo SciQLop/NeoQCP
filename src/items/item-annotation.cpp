@@ -158,12 +158,7 @@ QCPItemAnnotation::~QCPItemAnnotation() { }
 */
 void QCPItemAnnotation::setText(const QString& text)
 {
-    const QCPEmissionScope scope;
-    if (text == mText)
-        return;
-    update();
-    mText = text;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::textChanged, this->text());
+    change(mText, text, &QCPItemAnnotation::textChanged);
 }
 
 /*!
@@ -172,12 +167,7 @@ void QCPItemAnnotation::setText(const QString& text)
 */
 void QCPItemAnnotation::setTextStyle(const QCPTextStyle& textStyle)
 {
-    const QCPEmissionScope scope;
-    if (textStyle == mTextStyle)
-        return;
-    update();
-    mTextStyle = textStyle;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::textStyleChanged, this->textStyle());
+    change(mTextStyle, textStyle, &QCPItemAnnotation::textStyleChanged);
 }
 
 /*!
@@ -186,12 +176,7 @@ void QCPItemAnnotation::setTextStyle(const QCPTextStyle& textStyle)
 */
 void QCPItemAnnotation::setConnector(const QCPConnector& connector)
 {
-    const QCPEmissionScope scope;
-    if (connector == mConnector)
-        return;
-    update();
-    mConnector = connector;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::connectorChanged, this->connector());
+    change(mConnector, connector, &QCPItemAnnotation::connectorChanged);
 }
 
 /*!
@@ -201,12 +186,7 @@ void QCPItemAnnotation::setConnector(const QCPConnector& connector)
 void QCPItemAnnotation::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::penChanged, this->pen());
+    change(mPen, pen, &QCPItemAnnotation::penChanged);
 }
 
 /*!
@@ -216,12 +196,7 @@ void QCPItemAnnotation::setPen(const QPen& pen)
 void QCPItemAnnotation::setSelectedPen(const QPen& selectedPen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (selectedPen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = selectedPen;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::selectedPenChanged, this->selectedPen());
+    change(mSelectedPen, selectedPen, &QCPItemAnnotation::selectedPenChanged);
 }
 
 /*!
@@ -230,12 +205,7 @@ void QCPItemAnnotation::setSelectedPen(const QPen& selectedPen)
 */
 void QCPItemAnnotation::setHead(const QCPLineEnding& head)
 {
-    const QCPEmissionScope scope;
-    if (head == mHead)
-        return;
-    update();
-    mHead = head;
-    qcpEmit(this, mParentPlot, &QCPItemAnnotation::headChanged, this->head());
+    change(mHead, head, &QCPItemAnnotation::headChanged);
 }
 
 /*!

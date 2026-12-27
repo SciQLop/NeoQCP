@@ -119,12 +119,7 @@ QCPItemLine::~QCPItemLine() { }
 void QCPItemLine::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemLine::penChanged, this->pen());
+    change(mPen, pen, &QCPItemLine::penChanged);
 }
 
 /*!
@@ -135,12 +130,7 @@ void QCPItemLine::setPen(const QPen& pen)
 void QCPItemLine::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemLine::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemLine::selectedPenChanged);
 }
 
 /*!
@@ -153,12 +143,7 @@ void QCPItemLine::setSelectedPen(const QPen& pen)
 */
 void QCPItemLine::setHead(const QCPLineEnding& head)
 {
-    const QCPEmissionScope scope;
-    if (mHead == head)
-        return;
-    update();
-    mHead = head;
-    qcpEmit(this, mParentPlot, &QCPItemLine::headChanged, this->head());
+    change(mHead, head, &QCPItemLine::headChanged);
 }
 
 /*!
@@ -171,12 +156,7 @@ void QCPItemLine::setHead(const QCPLineEnding& head)
 */
 void QCPItemLine::setTail(const QCPLineEnding& tail)
 {
-    const QCPEmissionScope scope;
-    if (mTail == tail)
-        return;
-    update();
-    mTail = tail;
-    qcpEmit(this, mParentPlot, &QCPItemLine::tailChanged, this->tail());
+    change(mTail, tail, &QCPItemLine::tailChanged);
 }
 
 /* inherits documentation from base class */

@@ -749,12 +749,7 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 */
 void QCPBars::setBaseValue(double baseValue)
 {
-    const QCPEmissionScope scope;
-    if (mBaseValue == baseValue)
-        return;
-    update();
-    mBaseValue = baseValue;
-    qcpEmit(this, mParentPlot, &QCPBars::baseValueChanged, this->baseValue());
+    change(mBaseValue, baseValue, &QCPBars::baseValueChanged);
 }
 
 /*!
@@ -764,12 +759,7 @@ void QCPBars::setBaseValue(double baseValue)
 */
 void QCPBars::setStackingGap(QCP::PixelLength pixels)
 {
-    const QCPEmissionScope scope;
-    if (mStackingGap == pixels.px)
-        return;
-    update();
-    mStackingGap = pixels.px;
-    qcpEmit(this, mParentPlot, &QCPBars::stackingGapChanged, stackingGap());
+    change(mStackingGap, pixels.px, &QCPBars::stackingGapChanged);
 }
 
 /*! \overload

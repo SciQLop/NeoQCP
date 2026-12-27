@@ -32,12 +32,7 @@ QCPRowsFeed<QCPEvents> QCPEvents::feed()
 
 void QCPEvents::setLength(double length)
 {
-    const QCPEmissionScope scope;
-    if (mLength == length)
-        return;
-    mLength = length;
-    update();
-    qcpEmit(this, mParentPlot, &QCPEvents::lengthChanged, mLength);
+    change(mLength, length, &QCPEvents::lengthChanged);
 }
 
 void QCPEvents::setData(std::vector<double> keys, std::vector<double> lines, bool alreadySorted)

@@ -172,20 +172,12 @@ void QCPPolarGrid::setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle
 
 void QCPPolarGrid::setType(GridTypes type)
 {
-    if (type == mType)
-        return;
-    update();
-    mType = type;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::typeChanged, mType);
+    change(mType, type, &QCPPolarGrid::typeChanged);
 }
 
 void QCPPolarGrid::setSubGridType(GridTypes type)
 {
-    if (type == mSubGridType)
-        return;
-    update();
-    mSubGridType = type;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::subGridTypeChanged, mSubGridType);
+    change(mSubGridType, type, &QCPPolarGrid::subGridTypeChanged);
 }
 
 /*!
@@ -193,11 +185,7 @@ void QCPPolarGrid::setSubGridType(GridTypes type)
 */
 void QCPPolarGrid::setAntialiasedSubGrid(bool enabled)
 {
-    if (enabled == mAntialiasedSubGrid)
-        return;
-    update();
-    mAntialiasedSubGrid = enabled;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::antialiasedSubGridChanged, antialiasedSubGrid());
+    change(mAntialiasedSubGrid, enabled, &QCPPolarGrid::antialiasedSubGridChanged);
 }
 
 /*!
@@ -205,11 +193,7 @@ void QCPPolarGrid::setAntialiasedSubGrid(bool enabled)
 */
 void QCPPolarGrid::setAntialiasedZeroLine(bool enabled)
 {
-    if (enabled == mAntialiasedZeroLine)
-        return;
-    update();
-    mAntialiasedZeroLine = enabled;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::antialiasedZeroLineChanged, antialiasedZeroLine());
+    change(mAntialiasedZeroLine, enabled, &QCPPolarGrid::antialiasedZeroLineChanged);
 }
 
 /*!
@@ -218,11 +202,7 @@ void QCPPolarGrid::setAntialiasedZeroLine(bool enabled)
 void QCPPolarGrid::setAngularPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::AngularPen);
-    if (pen == mAngularPen)
-        return;
-    update();
-    mAngularPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::angularPenChanged, angularPen());
+    change(mAngularPen, pen, &QCPPolarGrid::angularPenChanged);
 }
 
 /*!
@@ -231,41 +211,25 @@ void QCPPolarGrid::setAngularPen(const QPen& pen)
 void QCPPolarGrid::setAngularSubGridPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::AngularSubGridPen);
-    if (pen == mAngularSubGridPen)
-        return;
-    update();
-    mAngularSubGridPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::angularSubGridPenChanged, angularSubGridPen());
+    change(mAngularSubGridPen, pen, &QCPPolarGrid::angularSubGridPenChanged);
 }
 
 void QCPPolarGrid::setRadialPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::RadialPen);
-    if (pen == mRadialPen)
-        return;
-    update();
-    mRadialPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::radialPenChanged, radialPen());
+    change(mRadialPen, pen, &QCPPolarGrid::radialPenChanged);
 }
 
 void QCPPolarGrid::setRadialSubGridPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::RadialSubGridPen);
-    if (pen == mRadialSubGridPen)
-        return;
-    update();
-    mRadialSubGridPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::radialSubGridPenChanged, radialSubGridPen());
+    change(mRadialSubGridPen, pen, &QCPPolarGrid::radialSubGridPenChanged);
 }
 
 void QCPPolarGrid::setRadialZeroLinePen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::ZeroLinePen);
-    if (pen == mRadialZeroLinePen)
-        return;
-    update();
-    mRadialZeroLinePen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::radialZeroLinePenChanged, radialZeroLinePen());
+    change(mRadialZeroLinePen, pen, &QCPPolarGrid::radialZeroLinePenChanged);
 }
 
 /*! \internal

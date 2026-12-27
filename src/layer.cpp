@@ -1091,11 +1091,7 @@ void QCPLayerable::setLayer(const QString& layerName)
 */
 void QCPLayerable::setAntialiased(bool enabled)
 {
-    if (enabled == mAntialiased)
-        return;
-    update();
-    mAntialiased = enabled;
-    qcpEmit(this, mParentPlot, &QCPLayerable::antialiasedChanged, antialiased());
+    change(mAntialiased, enabled, &QCPLayerable::antialiasedChanged);
 }
 
 /*!

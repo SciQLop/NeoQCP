@@ -1184,6 +1184,33 @@ void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArg
     qcpEmitHeard(sender, plot, signal, std::forward<Args>(args)...);
 }
 
+template <typename Value, typename Owner, typename Arg>
+void QCPLayerable::change(Value& member, const std::type_identity_t<Value>& value,
+                          void (Owner::*changed)(Arg))
+{
+    this->changeWith(member, value, changed, [this] { update(); });
+}
+
+template <typename Value, typename Owner, typename Arg, typename Redraw>
+void QCPLayerable::changeWith(Value& member, const std::type_identity_t<Value>& value,
+                              void (Owner::*changed)(Arg), Redraw&& redraw)
+{
+    const QCPEmissionScope scope;
+    if (member == value)
+        return;
+    member = value;
+    if constexpr (std::is_member_function_pointer_v<std::decay_t<Redraw>>)
+        std::invoke(redraw, static_cast<Owner*>(this));
+    else
+        std::invoke(redraw);
+    if constexpr (std::is_same_v<std::decay_t<Arg>, QCP::PixelLength>
+                  && std::is_arithmetic_v<std::decay_t<Value>>)
+        qcpEmit(static_cast<Owner*>(this), mParentPlot, changed,
+                QCP::PixelLength { double(member) });
+    else
+        qcpEmit(static_cast<Owner*>(this), mParentPlot, changed, member);
+}
+
 /*!
   Like qcpEmit, for a signal that reports a state: \a current is read when the signal is
   delivered, not when it is queued. A setter that queues it after a nested call (setScale after

@@ -342,12 +342,7 @@ void QCPStackedAreas::setNames(const QStringList& names)
 
 void QCPStackedAreas::setBaseline(Baseline baseline)
 {
-    const QCPEmissionScope scope;
-    if (mBaseline == baseline)
-        return;
-    mBaseline = baseline;
-    update();
-    qcpEmit(this, mParentPlot, &QCPStackedAreas::baselineChanged, mBaseline);
+    change(mBaseline, baseline, &QCPStackedAreas::baselineChanged);
 }
 
 double QCPStackedAreas::dataMainKey(qsizetype index) const

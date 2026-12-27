@@ -156,12 +156,7 @@ QCPItemEllipse::~QCPItemEllipse() { }
 void QCPItemEllipse::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemEllipse::penChanged, this->pen());
+    change(mPen, pen, &QCPItemEllipse::penChanged);
 }
 
 /*!
@@ -172,12 +167,7 @@ void QCPItemEllipse::setPen(const QPen& pen)
 void QCPItemEllipse::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemEllipse::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemEllipse::selectedPenChanged);
 }
 
 /*!
@@ -188,12 +178,7 @@ void QCPItemEllipse::setSelectedPen(const QPen& pen)
 */
 void QCPItemEllipse::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemEllipse::brushChanged, this->brush());
+    change(mBrush, brush, &QCPItemEllipse::brushChanged);
 }
 
 /*!
@@ -204,12 +189,7 @@ void QCPItemEllipse::setBrush(const QBrush& brush)
 */
 void QCPItemEllipse::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemEllipse::selectedBrushChanged, selectedBrush());
+    change(mSelectedBrush, brush, &QCPItemEllipse::selectedBrushChanged);
 }
 
 /* inherits documentation from base class */

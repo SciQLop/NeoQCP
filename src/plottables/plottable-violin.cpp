@@ -219,34 +219,19 @@ std::vector<double> QCPViolin::densityAt(qsizetype index) const
 
 void QCPViolin::setWidth(double width)
 {
-    const QCPEmissionScope scope;
     QCP_CHECK_OR_RETURN(std::isfinite(width) && width >= 0.0,
                         "a violin width must be finite and not negative");
-    if (mWidth == width)
-        return;
-    mWidth = width;
-    update();
-    qcpEmit(this, mParentPlot, &QCPViolin::widthChanged, mWidth);
+    change(mWidth, width, &QCPViolin::widthChanged);
 }
 
 void QCPViolin::setMedian(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (mMedian == enabled)
-        return;
-    mMedian = enabled;
-    update();
-    qcpEmit(this, mParentPlot, &QCPViolin::medianChanged, mMedian);
+    change(mMedian, enabled, &QCPViolin::medianChanged);
 }
 
 void QCPViolin::setQuartiles(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (mQuartiles == enabled)
-        return;
-    mQuartiles = enabled;
-    update();
-    qcpEmit(this, mParentPlot, &QCPViolin::quartilesChanged, mQuartiles);
+    change(mQuartiles, enabled, &QCPViolin::quartilesChanged);
 }
 
 void QCPViolin::setBandwidth(std::optional<double> bandwidth)

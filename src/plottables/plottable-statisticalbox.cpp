@@ -329,12 +329,7 @@ void QCPStatisticalBox::rowsRemoved(double from, double to)
 */
 void QCPStatisticalBox::setWidth(double width)
 {
-    const QCPEmissionScope scope;
-    if (mWidth == width)
-        return;
-    update();
-    mWidth = width;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::widthChanged, this->width());
+    change(mWidth, width, &QCPStatisticalBox::widthChanged);
 }
 
 /*!
@@ -347,12 +342,7 @@ void QCPStatisticalBox::setWidth(double width)
 */
 void QCPStatisticalBox::setWhiskerWidth(double width)
 {
-    const QCPEmissionScope scope;
-    if (mWhiskerWidth == width)
-        return;
-    update();
-    mWhiskerWidth = width;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::whiskerWidthChanged, whiskerWidth());
+    change(mWhiskerWidth, width, &QCPStatisticalBox::whiskerWidthChanged);
 }
 
 /*!
@@ -369,12 +359,7 @@ void QCPStatisticalBox::setWhiskerWidth(double width)
 void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::WhiskerPen);
-    const QCPEmissionScope scope;
-    if (mWhiskerPen == pen)
-        return;
-    update();
-    mWhiskerPen = pen;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::whiskerPenChanged, whiskerPen());
+    change(mWhiskerPen, pen, &QCPStatisticalBox::whiskerPenChanged);
 }
 
 /*!
@@ -389,12 +374,7 @@ void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 void QCPStatisticalBox::setWhiskerBarPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::WhiskerBarPen);
-    const QCPEmissionScope scope;
-    if (mWhiskerBarPen == pen)
-        return;
-    update();
-    mWhiskerBarPen = pen;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::whiskerBarPenChanged, whiskerBarPen());
+    change(mWhiskerBarPen, pen, &QCPStatisticalBox::whiskerBarPenChanged);
 }
 
 /*!
@@ -405,12 +385,7 @@ void QCPStatisticalBox::setWhiskerBarPen(const QPen& pen)
 */
 void QCPStatisticalBox::setWhiskerAntialiased(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (mWhiskerAntialiased == enabled)
-        return;
-    update();
-    mWhiskerAntialiased = enabled;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::whiskerAntialiasedChanged, whiskerAntialiased());
+    change(mWhiskerAntialiased, enabled, &QCPStatisticalBox::whiskerAntialiasedChanged);
 }
 
 /*!
@@ -419,12 +394,7 @@ void QCPStatisticalBox::setWhiskerAntialiased(bool enabled)
 void QCPStatisticalBox::setMedianPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::MedianPen);
-    const QCPEmissionScope scope;
-    if (mMedianPen == pen)
-        return;
-    update();
-    mMedianPen = pen;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::medianPenChanged, medianPen());
+    change(mMedianPen, pen, &QCPStatisticalBox::medianPenChanged);
 }
 
 /*!
@@ -436,12 +406,7 @@ void QCPStatisticalBox::setMedianPen(const QPen& pen)
 */
 void QCPStatisticalBox::setOutlierStyle(const QCPScatterStyle& style)
 {
-    const QCPEmissionScope scope;
-    if (style == mOutlierStyle)
-        return;
-    update();
-    mOutlierStyle = style;
-    qcpEmit(this, mParentPlot, &QCPStatisticalBox::outlierStyleChanged, outlierStyle());
+    change(mOutlierStyle, style, &QCPStatisticalBox::outlierStyleChanged);
 }
 
 /*! \overload

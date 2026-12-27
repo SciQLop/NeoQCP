@@ -165,12 +165,7 @@ QCPItemTracer::~QCPItemTracer() { }
 void QCPItemTracer::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::penChanged, this->pen());
+    change(mPen, pen, &QCPItemTracer::penChanged);
 }
 
 /*!
@@ -181,12 +176,7 @@ void QCPItemTracer::setPen(const QPen& pen)
 void QCPItemTracer::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemTracer::selectedPenChanged);
 }
 
 /*!
@@ -196,12 +186,7 @@ void QCPItemTracer::setSelectedPen(const QPen& pen)
 */
 void QCPItemTracer::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::brushChanged, this->brush());
+    change(mBrush, brush, &QCPItemTracer::brushChanged);
 }
 
 /*!
@@ -211,12 +196,7 @@ void QCPItemTracer::setBrush(const QBrush& brush)
 */
 void QCPItemTracer::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::selectedBrushChanged, selectedBrush());
+    change(mSelectedBrush, brush, &QCPItemTracer::selectedBrushChanged);
 }
 
 /*!
@@ -225,12 +205,7 @@ void QCPItemTracer::setSelectedBrush(const QBrush& brush)
 */
 void QCPItemTracer::setSize(QCP::PixelLength size)
 {
-    const QCPEmissionScope scope;
-    if (size.px == mSize)
-        return;
-    update();
-    mSize = size.px;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::sizeChanged, this->size());
+    change(mSize, size.px, &QCPItemTracer::sizeChanged);
 }
 
 /*!
@@ -241,12 +216,7 @@ void QCPItemTracer::setSize(QCP::PixelLength size)
 */
 void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
 {
-    const QCPEmissionScope scope;
-    if (mStyle == style)
-        return;
-    update();
-    mStyle = style;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::styleChanged, this->style());
+    change(mStyle, style, &QCPItemTracer::styleChanged);
 }
 
 /*!
@@ -350,12 +320,7 @@ void QCPItemTracer::setComponent(int component)
 */
 void QCPItemTracer::setKey(double key)
 {
-    const QCPEmissionScope scope;
-    if (key == mKey)
-        return;
-    update();
-    mKey = key;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::keyChanged, mKey);
+    change(mKey, key, &QCPItemTracer::keyChanged);
 }
 
 /*!
@@ -371,12 +336,7 @@ void QCPItemTracer::setKey(double key)
 */
 void QCPItemTracer::setInterpolating(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (enabled == mInterpolating)
-        return;
-    update();
-    mInterpolating = enabled;
-    qcpEmit(this, mParentPlot, &QCPItemTracer::interpolatingChanged, interpolating());
+    change(mInterpolating, enabled, &QCPItemTracer::interpolatingChanged);
 }
 
 namespace

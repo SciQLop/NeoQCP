@@ -88,12 +88,7 @@ QCPItemStraightLine::~QCPItemStraightLine() { }
 void QCPItemStraightLine::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemStraightLine::penChanged, this->pen());
+    change(mPen, pen, &QCPItemStraightLine::penChanged);
 }
 
 /*!
@@ -104,12 +99,7 @@ void QCPItemStraightLine::setPen(const QPen& pen)
 void QCPItemStraightLine::setSelectedPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemStraightLine::selectedPenChanged, selectedPen());
+    change(mSelectedPen, pen, &QCPItemStraightLine::selectedPenChanged);
 }
 
 /* inherits documentation from base class */

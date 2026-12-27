@@ -87,6 +87,35 @@ protected:
     }
 };
 
+// A layerable whose visibility is set through QCPLayerable::change() and which counts the redraw
+// the helper asks for.
+class ChangeProbe : public QCPLayerable
+{
+public:
+    using QCPLayerable::QCPLayerable;
+    void setVisibleThroughHelper(bool on)
+    {
+        change(mVisible, on, &QCPLayerable::visibleChanged);
+    }
+    void setVisibleThroughRedraw(bool on)
+    {
+        changeWith(mVisible, on, &QCPLayerable::visibleChanged, &QCPLayerable::update);
+    }
+    int updates = 0;
+    bool redrawSawVisible = false;
+
+    void update() override
+    {
+        redrawSawVisible = mVisible;
+        ++updates;
+        QCPLayerable::update();
+    }
+
+protected:
+    void applyDefaultAntialiasingHint(QCPPainter*) const override { }
+    void draw(QCPPainter*) override { }
+};
+
 // Pending data that counts commits, like a pipeline result waiting for its swap window.
 class PendingStub : public QCPPlottable
 {
@@ -459,6 +488,81 @@ void TestRepaint::markDirtyWithoutPlotIsNoOp()
     QVERIFY(!plot->isReplotQueued());
     QCOMPARE(gMisuses, 0);
     qcp::setMisuseHandler(previous);
+}
+
+void TestRepaint::aSetterHelperIgnoresAnEqualValue()
+{
+    auto plot = settledPlot();
+    auto* probe = new ChangeProbe(plot.get(), QStringLiteral("overlay"));
+    waitUntilSettled(*plot);
+    waitUntilSettled(*plot);
+    probe->updates = 0;
+    QSignalSpy spy(probe, &QCPLayerable::visibleChanged);
+
+    probe->setVisibleThroughHelper(probe->visible());
+
+    QCOMPARE(spy.count(), 0);
+    QCOMPARE(probe->updates, 0);
+    QVERIFY(!plot->isReplotQueued());
+}
+
+void TestRepaint::aSetterHelperRedrawsAndSignalsOnceForANewValue()
+{
+    auto plot = settledPlot();
+    auto* probe = new ChangeProbe(plot.get(), QStringLiteral("overlay"));
+    waitUntilSettled(*plot);
+    waitUntilSettled(*plot);
+    probe->updates = 0;
+    QSignalSpy spy(probe, &QCPLayerable::visibleChanged);
+    bool seenInSlot = true;
+    bool seenArgument = true;
+    QObject::connect(probe, &QCPLayerable::visibleChanged, probe,
+                     [&](bool on)
+                     {
+                         seenInSlot = probe->visible();
+                         seenArgument = on;
+                     });
+    const bool next = !probe->visible();
+
+    probe->setVisibleThroughHelper(next);
+
+    QCOMPARE(probe->updates, 1);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(seenArgument, next);
+    QCOMPARE(seenInSlot, next);
+    QCOMPARE(probe->visible(), next);
+    QVERIFY(plot->isReplotQueued());
+}
+
+void TestRepaint::aSetterHelperSurvivesASlotDeletingTheObject()
+{
+    auto plot = settledPlot();
+    auto* probe = new ChangeProbe(plot.get(), QStringLiteral("overlay"));
+    waitUntilSettled(*plot);
+    QPointer<ChangeProbe> alive(probe);
+    QObject::connect(probe, &QCPLayerable::visibleChanged, probe, [&] { delete probe; });
+
+    probe->setVisibleThroughHelper(!probe->visible());
+
+    QVERIFY(alive.isNull());
+    waitUntilSettled(*plot);
+}
+
+void TestRepaint::aSetterHelperRedrawSeesTheNewValue()
+{
+    auto plot = settledPlot();
+    auto* probe = new ChangeProbe(plot.get(), QStringLiteral("overlay"));
+    waitUntilSettled(*plot);
+    waitUntilSettled(*plot);
+    probe->updates = 0;
+    const bool next = !probe->visible();
+    probe->redrawSawVisible = !next;
+
+    probe->setVisibleThroughRedraw(next);
+
+    QCOMPARE(probe->redrawSawVisible, next);
+    QCOMPARE(probe->updates, 1);
+    QVERIFY(plot->isReplotQueued());
 }
 
 void TestRepaint::layerKeptWhileBusyIsNotRequeued()

@@ -230,22 +230,12 @@ void QCPItemAxisTag::setSelectedColor(const QColor& color)
 
 void QCPItemAxisTag::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == mPen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemAxisTag::penChanged, mPen);
+    change(mPen, pen, &QCPItemAxisTag::penChanged);
 }
 
 void QCPItemAxisTag::setSelectedPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == mSelectedPen)
-        return;
-    update();
-    mSelectedPen = pen;
-    qcpEmit(this, mParentPlot, &QCPItemAxisTag::selectedPenChanged, mSelectedPen);
+    change(mSelectedPen, pen, &QCPItemAxisTag::selectedPenChanged);
 }
 
 void QCPItemAxisTag::setBrush(const QBrush& brush)
@@ -270,32 +260,17 @@ void QCPItemAxisTag::setSelectedBrush(const QBrush& brush)
 
 void QCPItemAxisTag::setFont(const QFont& font)
 {
-    const QCPEmissionScope scope;
-    if (font == mFont)
-        return;
-    update();
-    mFont = font;
-    qcpEmit(this, mParentPlot, &QCPItemAxisTag::fontChanged, mFont);
+    change(mFont, font, &QCPItemAxisTag::fontChanged);
 }
 
 void QCPItemAxisTag::setSelectedFont(const QFont& font)
 {
-    const QCPEmissionScope scope;
-    if (font == mSelectedFont)
-        return;
-    update();
-    mSelectedFont = font;
-    qcpEmit(this, mParentPlot, &QCPItemAxisTag::selectedFontChanged, mSelectedFont);
+    change(mSelectedFont, font, &QCPItemAxisTag::selectedFontChanged);
 }
 
 void QCPItemAxisTag::setText(const QString& text)
 {
-    const QCPEmissionScope scope;
-    if (text == mText)
-        return;
-    update();
-    mText = text;
-    qcpEmit(this, mParentPlot, &QCPItemAxisTag::textChanged, mText);
+    change(mText, text, &QCPItemAxisTag::textChanged);
 }
 
 void QCPItemAxisTag::setValue(double value)

@@ -53,11 +53,7 @@ QCPGraph* QCPGroupLegendItem::graphRaw() const
 
 void QCPGroupLegendItem::setExpanded(bool expanded)
 {
-    if (mExpanded == expanded)
-        return;
-    update();
-    mExpanded = expanded;
-    qcpEmit(this, mParentPlot, &QCPGroupLegendItem::expandedChanged, mExpanded);
+    change(mExpanded, expanded, &QCPGroupLegendItem::expandedChanged);
 }
 
 /*!
@@ -65,11 +61,7 @@ void QCPGroupLegendItem::setExpanded(bool expanded)
 */
 void QCPGroupLegendItem::setSelectedComponent(int index)
 {
-    if (index == mSelectedComponent)
-        return;
-    update();
-    mSelectedComponent = index;
-    qcpEmit(this, mParentPlot, &QCPGroupLegendItem::selectedComponentChanged, mSelectedComponent);
+    change(mSelectedComponent, index, &QCPGroupLegendItem::selectedComponentChanged);
 }
 
 // One component has nothing to expand to: its row would repeat the header. It is drawn like a plain

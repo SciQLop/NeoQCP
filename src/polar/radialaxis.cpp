@@ -493,13 +493,7 @@ void QCPPolarAxisRadial::setAngleReference(AngleReference reference)
 */
 void QCPPolarAxisRadial::setTicks(bool show)
 {
-    if (mTicks != show)
-    {
-        update();
-        mTicks = show;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::ticksChanged, ticks());
-    }
+    change(mTicks, show, &QCPPolarAxisRadial::ticksChanged);
 }
 
 /*!
@@ -540,13 +534,7 @@ void QCPPolarAxisRadial::setTickLabelPadding(QCP::PixelLength padding)
 void QCPPolarAxisRadial::setTickLabelFont(const QFont& font)
 {
     mTickLabelFontFromPlot = false; // an explicit font stays through a join
-    if (font != mTickLabelFont)
-    {
-        update();
-        mTickLabelFont = font;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLabelFontChanged, tickLabelFont());
-    }
+    change(mTickLabelFont, font, &QCPPolarAxisRadial::tickLabelFontChanged);
 }
 
 /*!
@@ -557,11 +545,7 @@ void QCPPolarAxisRadial::setTickLabelFont(const QFont& font)
 void QCPPolarAxisRadial::setTickLabelColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::TickLabel);
-    if (color == mTickLabelColor)
-        return;
-    update();
-    mTickLabelColor = color;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLabelColorChanged, tickLabelColor());
+    change(mTickLabelColor, color, &QCPPolarAxisRadial::tickLabelColorChanged);
 }
 
 /*!
@@ -631,13 +615,7 @@ void QCPPolarAxisRadial::setNumberFormat(QCP::NumberFormat format)
 */
 void QCPPolarAxisRadial::setNumberPrecision(int precision)
 {
-    if (mNumberPrecision != precision)
-    {
-        update();
-        mNumberPrecision = precision;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::numberPrecisionChanged, numberPrecision());
-    }
+    change(mNumberPrecision, precision, &QCPPolarAxisRadial::numberPrecisionChanged);
 }
 
 /*!
@@ -649,12 +627,7 @@ void QCPPolarAxisRadial::setNumberPrecision(int precision)
 void QCPPolarAxisRadial::setTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mTickLengthIn != pixels)
-    {
-        update();
-        mTickLengthIn = pixels;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthInChanged, tickLengthIn());
-    }
+    change(mTickLengthIn, pixels, &QCPPolarAxisRadial::tickLengthInChanged);
 }
 
 /*!
@@ -667,13 +640,8 @@ void QCPPolarAxisRadial::setTickLengthIn(QCP::PixelLength inside)
 void QCPPolarAxisRadial::setTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mTickLengthOut != pixels)
-    {
-        update();
-        mTickLengthOut = pixels;
-        // mCachedMarginValid = false; // only pixels tick length can change margin
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLengthOutChanged, tickLengthOut());
-    }
+    // mCachedMarginValid = false; // only pixels tick length can change margin
+    change(mTickLengthOut, pixels, &QCPPolarAxisRadial::tickLengthOutChanged);
 }
 
 /*!
@@ -685,13 +653,7 @@ void QCPPolarAxisRadial::setTickLengthOut(QCP::PixelLength outside)
 */
 void QCPPolarAxisRadial::setSubTicks(bool show)
 {
-    if (mSubTicks != show)
-    {
-        update();
-        mSubTicks = show;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTicksChanged, subTicks());
-    }
+    change(mSubTicks, show, &QCPPolarAxisRadial::subTicksChanged);
 }
 
 /*!
@@ -703,12 +665,7 @@ void QCPPolarAxisRadial::setSubTicks(bool show)
 void QCPPolarAxisRadial::setSubTickLengthIn(QCP::PixelLength inside)
 {
     const int pixels = int(std::lround(inside.px));
-    if (mSubTickLengthIn != pixels)
-    {
-        update();
-        mSubTickLengthIn = pixels;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthInChanged, subTickLengthIn());
-    }
+    change(mSubTickLengthIn, pixels, &QCPPolarAxisRadial::subTickLengthInChanged);
 }
 
 /*!
@@ -721,11 +678,7 @@ void QCPPolarAxisRadial::setSubTickLengthIn(QCP::PixelLength inside)
 void QCPPolarAxisRadial::setSubTickLengthOut(QCP::PixelLength outside)
 {
     const int pixels = int(std::lround(outside.px));
-    if (mSubTickLengthOut == pixels)
-        return;
-    update();
-    mSubTickLengthOut = pixels;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickLengthOutChanged, subTickLengthOut());
+    change(mSubTickLengthOut, pixels, &QCPPolarAxisRadial::subTickLengthOutChanged);
 }
 
 /*!
@@ -736,11 +689,7 @@ void QCPPolarAxisRadial::setSubTickLengthOut(QCP::PixelLength outside)
 void QCPPolarAxisRadial::setBasePen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::BasePen);
-    if (pen == mBasePen)
-        return;
-    update();
-    mBasePen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::basePenChanged, basePen());
+    change(mBasePen, pen, &QCPPolarAxisRadial::basePenChanged);
 }
 
 /*!
@@ -751,11 +700,7 @@ void QCPPolarAxisRadial::setBasePen(const QPen& pen)
 void QCPPolarAxisRadial::setTickPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::TickPen);
-    if (pen == mTickPen)
-        return;
-    update();
-    mTickPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickPenChanged, tickPen());
+    change(mTickPen, pen, &QCPPolarAxisRadial::tickPenChanged);
 }
 
 /*!
@@ -766,11 +711,7 @@ void QCPPolarAxisRadial::setTickPen(const QPen& pen)
 void QCPPolarAxisRadial::setSubTickPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SubTickPen);
-    if (pen == mSubTickPen)
-        return;
-    update();
-    mSubTickPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::subTickPenChanged, subTickPen());
+    change(mSubTickPen, pen, &QCPPolarAxisRadial::subTickPenChanged);
 }
 
 /*!
@@ -781,11 +722,7 @@ void QCPPolarAxisRadial::setSubTickPen(const QPen& pen)
 void QCPPolarAxisRadial::setLabelFont(const QFont& font)
 {
     mLabelFontFromPlot = false; // an explicit font stays through a join
-    if (mLabelFont == font)
-        return;
-    update();
-    mLabelFont = font;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelFontChanged, labelFont());
+    change(mLabelFont, font, &QCPPolarAxisRadial::labelFontChanged);
 }
 
 /*!
@@ -796,11 +733,7 @@ void QCPPolarAxisRadial::setLabelFont(const QFont& font)
 void QCPPolarAxisRadial::setLabelColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Text);
-    if (color == mLabelColor)
-        return;
-    update();
-    mLabelColor = color;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelColorChanged, labelColor());
+    change(mLabelColor, color, &QCPPolarAxisRadial::labelColorChanged);
 }
 
 /*!
@@ -809,13 +742,7 @@ void QCPPolarAxisRadial::setLabelColor(const QColor& color)
 */
 void QCPPolarAxisRadial::setLabel(const QString& str)
 {
-    if (mLabel != str)
-    {
-        update();
-        mLabel = str;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelChanged, label());
-    }
+    change(mLabel, str, &QCPPolarAxisRadial::labelChanged);
 }
 
 /*!
@@ -826,13 +753,8 @@ void QCPPolarAxisRadial::setLabel(const QString& str)
 void QCPPolarAxisRadial::setLabelPadding(QCP::PixelLength padding)
 {
     const int pixels = int(std::lround(padding.px));
-    if (mLabelPadding != pixels)
-    {
-        update();
-        mLabelPadding = pixels;
-        // mCachedMarginValid = false;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelPaddingChanged, labelPadding());
-    }
+    // mCachedMarginValid = false;
+    change(mLabelPadding, pixels, &QCPPolarAxisRadial::labelPaddingChanged);
 }
 
 /*!
@@ -843,15 +765,7 @@ void QCPPolarAxisRadial::setLabelPadding(QCP::PixelLength padding)
 void QCPPolarAxisRadial::setSelectedTickLabelFont(const QFont& font)
 {
     mSelectedTickLabelFontFromPlot = false; // an explicit font stays through a join
-    if (font != mSelectedTickLabelFont)
-    {
-        update();
-        mSelectedTickLabelFont = font;
-        // don't set mCachedMarginValid to false here because margin calculation is always done with
-        // non-selected fonts
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedTickLabelFontChanged,
-                selectedTickLabelFont());
-    }
+    change(mSelectedTickLabelFont, font, &QCPPolarAxisRadial::selectedTickLabelFontChanged);
 }
 
 /*!
@@ -862,11 +776,7 @@ void QCPPolarAxisRadial::setSelectedTickLabelFont(const QFont& font)
 void QCPPolarAxisRadial::setSelectedLabelFont(const QFont& font)
 {
     mSelectedLabelFontFromPlot = false; // an explicit font stays through a join
-    if (font == mSelectedLabelFont)
-        return;
-    update();
-    mSelectedLabelFont = font;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedLabelFontChanged, selectedLabelFont());
+    change(mSelectedLabelFont, font, &QCPPolarAxisRadial::selectedLabelFontChanged);
 }
 
 /*!
@@ -877,13 +787,7 @@ void QCPPolarAxisRadial::setSelectedLabelFont(const QFont& font)
 void QCPPolarAxisRadial::setSelectedTickLabelColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickLabel);
-    if (color != mSelectedTickLabelColor)
-    {
-        update();
-        mSelectedTickLabelColor = color;
-        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedTickLabelColorChanged,
-                selectedTickLabelColor());
-    }
+    change(mSelectedTickLabelColor, color, &QCPPolarAxisRadial::selectedTickLabelColorChanged);
 }
 
 /*!
@@ -894,12 +798,7 @@ void QCPPolarAxisRadial::setSelectedTickLabelColor(const QColor& color)
 void QCPPolarAxisRadial::setSelectedLabelColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
-    if (color == mSelectedLabelColor)
-        return;
-    update();
-    mSelectedLabelColor = color;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedLabelColorChanged,
-            selectedLabelColor());
+    change(mSelectedLabelColor, color, &QCPPolarAxisRadial::selectedLabelColorChanged);
 }
 
 /*!
@@ -910,11 +809,7 @@ void QCPPolarAxisRadial::setSelectedLabelColor(const QColor& color)
 void QCPPolarAxisRadial::setSelectedBasePen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedBasePen);
-    if (pen == mSelectedBasePen)
-        return;
-    update();
-    mSelectedBasePen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedBasePenChanged, selectedBasePen());
+    change(mSelectedBasePen, pen, &QCPPolarAxisRadial::selectedBasePenChanged);
 }
 
 /*!
@@ -925,11 +820,7 @@ void QCPPolarAxisRadial::setSelectedBasePen(const QPen& pen)
 void QCPPolarAxisRadial::setSelectedTickPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickPen);
-    if (pen == mSelectedTickPen)
-        return;
-    update();
-    mSelectedTickPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedTickPenChanged, selectedTickPen());
+    change(mSelectedTickPen, pen, &QCPPolarAxisRadial::selectedTickPenChanged);
 }
 
 /*!
@@ -940,12 +831,7 @@ void QCPPolarAxisRadial::setSelectedTickPen(const QPen& pen)
 void QCPPolarAxisRadial::setSelectedSubTickPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedSubTickPen);
-    if (pen == mSelectedSubTickPen)
-        return;
-    update();
-    mSelectedSubTickPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedSubTickPenChanged,
-            selectedSubTickPen());
+    change(mSelectedSubTickPen, pen, &QCPPolarAxisRadial::selectedSubTickPenChanged);
 }
 
 /*!

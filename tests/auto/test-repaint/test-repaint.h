@@ -15,6 +15,10 @@ private slots:
     void afterReplotSlotDirtyingEveryTimeDoesNotStarve();
     void hiddenPlotQueuesNoVisibleWork();
     void markDirtyWithoutPlotIsNoOp();
+    void aSetterHelperIgnoresAnEqualValue();
+    void aSetterHelperRedrawsAndSignalsOnceForANewValue();
+    void aSetterHelperSurvivesASlotDeletingTheObject();
+    void aSetterHelperRedrawSeesTheNewValue();
     void layerKeptWhileBusyIsNotRequeued();
     void syncReplotStillWorks();
     void syncReplotCancelsTheQueuedOne();

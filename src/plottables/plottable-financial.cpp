@@ -282,12 +282,7 @@ void QCPFinancial::setData(std::vector<double> keys, std::vector<double> open,
 */
 void QCPFinancial::setChartStyle(QCPFinancial::ChartStyle style)
 {
-    const QCPEmissionScope scope;
-    if (mChartStyle == style)
-        return;
-    update();
-    mChartStyle = style;
-    qcpEmit(this, mParentPlot, &QCPFinancial::chartStyleChanged, chartStyle());
+    change(mChartStyle, style, &QCPFinancial::chartStyleChanged);
 }
 
 /*!
@@ -335,12 +330,7 @@ void QCPFinancial::setWidth(const QCP::Length& width)
 
 void QCPFinancial::setTwoColored(bool twoColored)
 {
-    const QCPEmissionScope scope;
-    if (mTwoColored == twoColored)
-        return;
-    update();
-    mTwoColored = twoColored;
-    qcpEmit(this, mParentPlot, &QCPFinancial::twoColoredChanged, this->twoColored());
+    change(mTwoColored, twoColored, &QCPFinancial::twoColoredChanged);
 }
 
 /*!
@@ -354,12 +344,7 @@ void QCPFinancial::setTwoColored(bool twoColored)
 */
 void QCPFinancial::setBrushPositive(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (mBrushPositive == brush)
-        return;
-    update();
-    mBrushPositive = brush;
-    qcpEmit(this, mParentPlot, &QCPFinancial::brushPositiveChanged, brushPositive());
+    change(mBrushPositive, brush, &QCPFinancial::brushPositiveChanged);
 }
 
 /*!
@@ -373,12 +358,7 @@ void QCPFinancial::setBrushPositive(const QBrush& brush)
 */
 void QCPFinancial::setBrushNegative(const QBrush& brush)
 {
-    const QCPEmissionScope scope;
-    if (mBrushNegative == brush)
-        return;
-    update();
-    mBrushNegative = brush;
-    qcpEmit(this, mParentPlot, &QCPFinancial::brushNegativeChanged, brushNegative());
+    change(mBrushNegative, brush, &QCPFinancial::brushNegativeChanged);
 }
 
 /*!
@@ -392,12 +372,7 @@ void QCPFinancial::setBrushNegative(const QBrush& brush)
 */
 void QCPFinancial::setPenPositive(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (mPenPositive == pen)
-        return;
-    update();
-    mPenPositive = pen;
-    qcpEmit(this, mParentPlot, &QCPFinancial::penPositiveChanged, penPositive());
+    change(mPenPositive, pen, &QCPFinancial::penPositiveChanged);
 }
 
 /*!
@@ -411,12 +386,7 @@ void QCPFinancial::setPenPositive(const QPen& pen)
 */
 void QCPFinancial::setPenNegative(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (mPenNegative == pen)
-        return;
-    update();
-    mPenNegative = pen;
-    qcpEmit(this, mParentPlot, &QCPFinancial::penNegativeChanged, penNegative());
+    change(mPenNegative, pen, &QCPFinancial::penNegativeChanged);
 }
 
 /*! \overload

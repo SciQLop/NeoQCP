@@ -909,12 +909,7 @@ void QCPPlottable::setName(const QString& name)
 */
 void QCPPlottable::setAntialiasedFill(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (mAntialiasedFill == enabled)
-        return;
-    update();
-    mAntialiasedFill = enabled;
-    qcpEmit(this, mParentPlot, &QCPPlottable::antialiasedFillChanged, antialiasedFill());
+    change(mAntialiasedFill, enabled, &QCPPlottable::antialiasedFillChanged);
 }
 
 /*!
@@ -925,13 +920,7 @@ void QCPPlottable::setAntialiasedFill(bool enabled)
 */
 void QCPPlottable::setAntialiasedScatters(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (mAntialiasedScatters == enabled)
-        return;
-    update();
-    mAntialiasedScatters = enabled;
-    qcpEmit(this, mParentPlot, &QCPPlottable::antialiasedScattersChanged,
-            antialiasedScatters());
+    change(mAntialiasedScatters, enabled, &QCPPlottable::antialiasedScattersChanged);
 }
 
 /*!
@@ -945,12 +934,7 @@ void QCPPlottable::setAntialiasedScatters(bool enabled)
 void QCPPlottable::setPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Pen);
-    const QCPEmissionScope scope;
-    if (mPen == pen)
-        return;
-    update();
-    mPen = pen;
-    qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
+    change(mPen, pen, &QCPPlottable::penChanged);
 }
 
 /*!
@@ -965,12 +949,7 @@ void QCPPlottable::setPen(const QPen& pen)
 void QCPPlottable::setBrush(const QBrush& brush)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Brush);
-    const QCPEmissionScope scope;
-    if (mBrush == brush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPPlottable::brushChanged, this->brush());
+    change(mBrush, brush, &QCPPlottable::brushChanged);
 }
 
 /*!

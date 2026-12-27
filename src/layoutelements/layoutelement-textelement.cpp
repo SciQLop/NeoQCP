@@ -228,11 +228,7 @@ void QCPTextElement::followColor(const QColor& color)
 */
 void QCPTextElement::setText(const QString& text)
 {
-    if (text == mText)
-        return;
-    update();
-    mText = text;
-    qcpEmit(this, mParentPlot, &QCPTextElement::textChanged, this->text());
+    change(mText, text, &QCPTextElement::textChanged);
 }
 
 /*!
@@ -257,11 +253,7 @@ void QCPTextElement::setText(const QString& text)
 */
 void QCPTextElement::setTextFlags(int flags)
 {
-    if (flags == mTextFlags)
-        return;
-    update();
-    mTextFlags = flags;
-    qcpEmit(this, mParentPlot, &QCPTextElement::textFlagsChanged, textFlags());
+    change(mTextFlags, flags, &QCPTextElement::textFlagsChanged);
 }
 
 /*!
@@ -271,11 +263,7 @@ void QCPTextElement::setTextFlags(int flags)
 */
 void QCPTextElement::setFont(const QFont& font)
 {
-    if (font == mFont)
-        return;
-    update();
-    mFont = font;
-    qcpEmit(this, mParentPlot, &QCPTextElement::fontChanged, this->font());
+    change(mFont, font, &QCPTextElement::fontChanged);
 }
 
 /*!
@@ -286,11 +274,7 @@ void QCPTextElement::setFont(const QFont& font)
 void QCPTextElement::setTextColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Text);
-    if (color == mTextColor)
-        return;
-    update();
-    mTextColor = color;
-    qcpEmit(this, mParentPlot, &QCPTextElement::textColorChanged, textColor());
+    change(mTextColor, color, &QCPTextElement::textColorChanged);
 }
 
 /*!
@@ -300,11 +284,7 @@ void QCPTextElement::setTextColor(const QColor& color)
 */
 void QCPTextElement::setSelectedFont(const QFont& font)
 {
-    if (font == mSelectedFont)
-        return;
-    update();
-    mSelectedFont = font;
-    qcpEmit(this, mParentPlot, &QCPTextElement::selectedFontChanged, selectedFont());
+    change(mSelectedFont, font, &QCPTextElement::selectedFontChanged);
 }
 
 /*!
@@ -316,11 +296,7 @@ void QCPTextElement::setSelectedFont(const QFont& font)
 void QCPTextElement::setSelectedTextColor(const QColor& color)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
-    if (color == mSelectedTextColor)
-        return;
-    update();
-    mSelectedTextColor = color;
-    qcpEmit(this, mParentPlot, &QCPTextElement::selectedTextColorChanged, selectedTextColor());
+    change(mSelectedTextColor, color, &QCPTextElement::selectedTextColorChanged);
 }
 
 /*!

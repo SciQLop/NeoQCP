@@ -277,12 +277,7 @@ void QCPErrorBars::detachDataPlottable()
 */
 void QCPErrorBars::setErrorType(ErrorType type)
 {
-    const QCPEmissionScope scope;
-    if (mErrorType == type)
-        return;
-    update();
-    mErrorType = type;
-    qcpEmit(this, mParentPlot, &QCPErrorBars::errorTypeChanged, errorType());
+    change(mErrorType, type, &QCPErrorBars::errorTypeChanged);
 }
 
 /*!
@@ -291,12 +286,7 @@ void QCPErrorBars::setErrorType(ErrorType type)
 */
 void QCPErrorBars::setWhiskerWidth(QCP::PixelLength pixels)
 {
-    const QCPEmissionScope scope;
-    if (mWhiskerWidth == pixels.px)
-        return;
-    update();
-    mWhiskerWidth = pixels.px;
-    qcpEmit(this, mParentPlot, &QCPErrorBars::whiskerWidthChanged, whiskerWidth());
+    change(mWhiskerWidth, pixels.px, &QCPErrorBars::whiskerWidthChanged);
 }
 
 /*!
@@ -306,12 +296,7 @@ void QCPErrorBars::setWhiskerWidth(QCP::PixelLength pixels)
 */
 void QCPErrorBars::setSymbolGap(QCP::PixelLength pixels)
 {
-    const QCPEmissionScope scope;
-    if (mSymbolGap == pixels.px)
-        return;
-    update();
-    mSymbolGap = pixels.px;
-    qcpEmit(this, mParentPlot, &QCPErrorBars::symbolGapChanged, symbolGap());
+    change(mSymbolGap, pixels.px, &QCPErrorBars::symbolGapChanged);
 }
 
 /*! \overload

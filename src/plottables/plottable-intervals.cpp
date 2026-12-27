@@ -1320,12 +1320,7 @@ void QCPIntervals::setEditable(bool editable)
 }
 
 void QCPIntervals::setEditModes(EditModes modes) {
-    const QCPEmissionScope scope;
-    if (mEditModes == modes)
-        return;
-    update();
-    mEditModes = modes;
-    qcpEmit(this, mParentPlot, &QCPIntervals::editModesChanged, mEditModes);
+    change(mEditModes, modes, &QCPIntervals::editModesChanged);
 }
 
 void QCPIntervals::setSnap(SnapMode mode, double step)
@@ -1731,12 +1726,7 @@ void QCPIntervals::setForbidOverlap(bool forbid)
 
 void QCPIntervals::setStyle(Style style)
 {
-    const QCPEmissionScope scope;
-    if (mStyle == style)
-        return;
-    update(); // it marks the label layer too
-    mStyle = style;
-    qcpEmit(this, mParentPlot, &QCPIntervals::styleChanged, mStyle);
+    change(mStyle, style, &QCPIntervals::styleChanged);
 }
 
 void QCPIntervals::drawLabels(QCPPainter* painter)
