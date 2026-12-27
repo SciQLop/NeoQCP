@@ -663,7 +663,8 @@ QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, const QCPHandle<QCPAxisRe
   chain never holds a reference to a temporary.
 
   Contract for a plottable subclass T:
-  - keep the T(QCPAxis* keyAxis, QCPAxis* valueAxis) constructor: add<T>() calls it;
+  - give T a constructor that takes what add<T>() is called with, its data or nothing: add<T>()
+    builds T without axes and then joins it to the axes of the plot or rect;
   - declare a nested \c Handle only to add setters:
     \code
     class Handle : public QCPGraphOps<MyGraph, Handle>

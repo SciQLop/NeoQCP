@@ -104,6 +104,9 @@ private slots:
     void smoothingStopsAtGapsAndHoles();
     void smoothingHoldsTheOuterValues();
     void smoothingAveragesDenseCells();
+    void aMeanCellHidesNoGapTheSharpPictureShows_data();
+    void aMeanCellHidesNoGapTheSharpPictureShows();
+    void aCellWithoutAPlaceIsInNoMean();
     void smoothingFollowsDriftingRows();
     void smoothingIsTheSameOnManyThreads();
     void alphaIsAveragedAndWeighsTheCells();

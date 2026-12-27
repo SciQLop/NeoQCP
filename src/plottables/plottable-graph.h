@@ -40,6 +40,11 @@ class QCPPlottableRhiLayer;
 class QCPResampledDataSource;
 
 
+namespace qcp
+{
+struct NearestRow;
+}
+
 namespace qcp::algo
 {
 struct MarkerCells;
@@ -367,6 +372,7 @@ protected:
     void drawInDataSpace(QCPDrawContext& context) const;
     [[nodiscard]] std::optional<double> nearestMappedPoint(const QPointF& pos,
                                                            QVariant* details) const;
+    [[nodiscard]] qcp::NearestRow nearestOnMappedLine(int column, const QPointF& pos) const;
     //! Value 0, or on a log value axis the range bound nearer zero (the 4j baseline).
     [[nodiscard]] double dataSpaceBaseline() const;
     //! The value the stems of an impulse graph stand on, when that is a fixed value: nullopt when no

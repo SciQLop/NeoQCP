@@ -206,7 +206,10 @@ private:
             if (position.isMissing())
                 continue;
             rows.positions.push_back(position.value);
-            rows.blends.push_back(blendOf(columns, [&](qsizetype column) { return cellBlend(column, j); }));
+            // A cell whose own column gives it no place is in no mean, as the sharp picture leaves it out.
+            const auto placedBlend = [&](qsizetype column)
+            { return mSource.yIs2D() && positionAt(column).isMissing() ? kMissing : cellBlend(column, j); };
+            rows.blends.push_back(blendOf(columns, placedBlend));
         }
         if (rows.positions.size() > 1 && rows.positions.front() > rows.positions.back())
         {

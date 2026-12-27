@@ -91,7 +91,7 @@ public:
     void setCategoryColors(const QVector<QColor>& colors);
     //! Names of the category indices, for the legend.
     void setCategoryNames(const QStringList& names);
-    //! (name, colour) of each category the data uses, first seen first.
+    //! (name, colour) of each category the data uses: setCategoryOrder() first, then first seen.
     [[nodiscard]] std::vector<std::pair<QString, QColor>> legendEntries() const;
     [[nodiscard]] QColor categoryColor(int category) const;
     //! How many times the bars were recorded: the recording is their only cache.

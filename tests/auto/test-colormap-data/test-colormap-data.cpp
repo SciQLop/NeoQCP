@@ -178,6 +178,38 @@ void TestColorMapData::aNegativeSizeIsEmpty()
     QCOMPARE(cells.keySize(), 0);
 }
 
+void TestColorMapData::coordToCellAnswersTheNearestCell()
+{
+    QCPColorMapData cells(QCP::GridSize { 5, 3 }, QCP::Extent { QCPRange(0, 4), QCPRange(0, 2) });
+    QCOMPARE(cells.coordToCell(QCP::Data { 1.4, 0.6 }), (QCP::CellIndex { 1, 1 }));
+    QCOMPARE(cells.coordToCell(QCP::Data { -0.4, -0.4 }), (QCP::CellIndex { 0, 0 }));
+    QCOMPARE(cells.coordToCell(QCP::Data { -0.6, -0.6 }), (QCP::CellIndex { -1, -1 }));
+    QCOMPARE(cells.coordToCell(QCP::Data { 4.4, 2.6 }), (QCP::CellIndex { 4, 3 }));
+    cells.fill(7);
+    QCOMPARE(cells.data(QCP::Data { -0.6, 0 }), 0.0); // outside: no cell to read
+    cells.setData(QCP::Data { -0.6, 0 }, 9);
+    QCOMPARE(cells.cell(QCP::CellIndex { 0, 0 }), 7.0);
+}
+
+void TestColorMapData::coordToCellAnswersNoCellForNoPlace_data()
+{
+    QTest::addColumn<QCPRange>("keyRange");
+    QTest::addColumn<double>("key");
+    QTest::newRow("not a number") << QCPRange(0, 4) << qQNaN();
+    QTest::newRow("infinite") << QCPRange(0, 4) << qInf();
+    QTest::newRow("minus infinity") << QCPRange(0, 4) << -qInf();
+    QTest::newRow("more cells than an integer counts") << QCPRange(0, 4) << 1e300;
+    QTest::newRow("empty range") << QCPRange(2, 2) << 2.0;
+}
+
+void TestColorMapData::coordToCellAnswersNoCellForNoPlace()
+{
+    QFETCH(QCPRange, keyRange);
+    QFETCH(double, key);
+    const QCPColorMapData cells(QCP::GridSize { 5, 3 }, QCP::Extent { keyRange, QCPRange(0, 2) });
+    QCOMPARE(cells.coordToCell(QCP::Data { key, 1 }), (QCP::CellIndex { -1, -1 }));
+}
+
 void TestColorMapData::theHandleHasEveryCallOfTheCells()
 {
     QCustomPlot plot;

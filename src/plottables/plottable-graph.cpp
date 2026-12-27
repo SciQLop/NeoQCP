@@ -1799,9 +1799,8 @@ void QCPGraph::applyColorSizeRule(qsizetype newSize)
 
 double QCPGraph::componentValueAt(int column, qsizetype index) const
 {
-    // column comes from componentCount(), which may already reflect a wider
-    // pending source than the one currently displayed.
-    return (mDataSource && column < mDataSource->columnCount())
+    // componentCount() may already count the columns of a wider source that is not shown yet.
+    return isDataRow(index) && column >= 0 && column < mDataSource->columnCount()
         ? mDataSource->valueAt(column, index) : 0.0;
 }
 
@@ -1814,7 +1813,7 @@ void QCPGraph::setComponentSelection(int index, QCPDataSelection sel)
 {
     if (!hasComponent(index))
         return;
-    sel.simplify(); // the draw searches the ranges: sorted and disjoint
+    sel.enforceType(mSelectable); // sorted and disjoint too: the draw searches the ranges
     if (mComponents[index].selection == sel)
         return;
     update();
@@ -2274,71 +2273,88 @@ void setHitDetails(QVariant* details, const NearestHit& hit, const QCPDataSource
     map["value"] = source.valueAt(hit.component, hit.index);
     details->setValue(map);
 }
+
+//! The key halfway between two others on screen.
+double middleKey(const qcp::fill::StepSpace& space, double from, double to)
+{
+    return space.isLinear() ? (from + to) / 2
+                            : space.keyAt((space.position(from) + space.position(to)) / 2);
+}
+
+std::size_t verticesPerRow(QCPLine::LineStyle style)
+{
+    return style == QCPLine::lsImpulse ? 2 : 1 + qcp::cornersBetween(style, {}, {}, 0).count;
+}
+
+//! The line of one column in data space, verticesPerRow() vertices for each row: the row itself, then
+//! the foot of its impulse or the corners up to the next row.
+std::vector<QPointF> styledVertices(const QCPDataSource& source, int column, QCPLine::LineStyle style,
+                                    double impulseBaseline, const qcp::fill::StepSpace& space)
+{
+    const qsizetype count = source.size();
+    const auto pointAt = [&](qsizetype row)
+    { return QPointF(source.keyAt(row), source.valueAt(column, row)); };
+    std::vector<QPointF> vertices;
+    vertices.reserve(static_cast<std::size_t>(count) * verticesPerRow(style));
+    for (qsizetype row = 0; row < count; ++row)
+    {
+        const QPointF point = pointAt(row), next = pointAt(std::min(row + 1, count - 1));
+        vertices.push_back(point);
+        if (style == QCPLine::lsImpulse)
+            vertices.emplace_back(point.x(), impulseBaseline);
+        for (const QPointF& corner :
+             qcp::cornersBetween(style, point, next, middleKey(space, point.x(), next.x())))
+            vertices.push_back(corner);
+    }
+    return vertices;
+}
 } // namespace
 
-// B3: on the data-space branch a click is a 2D nearest search over the mapped rows, with no key
-// window: the click's x is not the key under a shear.
+// On the data-space branch a click is a search over all the mapped rows, with no key window: under a
+// shear the click's x is not its key.
 std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant* details) const
 {
-    const qsizetype count = mDataSource ? mDataSource->size() : 0;
-    const int columns = mDataSource ? qMin(mComponents.size(), mDataSource->columnCount()) : 0;
-    if (count <= 0 || columns <= 0 || !mSystem)
+    if (!mDataSource || mDataSource->size() <= 0 || !mSystem)
         return std::nullopt;
-
-    std::vector<int> shown;
-    for (int c = 0; c < columns; ++c)
-        if (mComponents[c].visible)
-            shown.push_back(c);
-    if (shown.empty())
-        return std::nullopt;
-
-    // Every candidate row, once, in one transform batch.
-    const std::size_t total = std::size_t(count) * shown.size();
-    std::vector<double> keys;
-    std::vector<double> values;
-    keys.reserve(total);
-    values.reserve(total);
-    for (int c : shown)
-        for (qsizetype i = 0; i < count; ++i)
-        {
-            keys.push_back(mDataSource->keyAt(i));
-            values.push_back(mDataSource->valueAt(c, i));
-        }
-    std::vector<QPointF> pixels(total);
-    mSystem->transform().map(std::span<const double>(keys), std::span<const double>(values),
-                             std::span<QPointF>(pixels));
 
     NearestHit best;
-    for (std::size_t k = 0; k < shown.size(); ++k)
+    const int columns = qMin(mComponents.size(), mDataSource->columnCount());
+    for (int c = 0; c < columns; ++c)
     {
-        const int c = shown[k];
-        const std::size_t offset = k * std::size_t(count);
-        const bool segments = mComponents[c].lineStyle != lsNone;
-        for (qsizetype i = 0; i < count; ++i)
-        {
-            const QPointF& pixel = pixels[offset + std::size_t(i)];
-            if (!std::isfinite(pixel.x()) || !std::isfinite(pixel.y()))
-                continue;
-            updateNearest(best, QCPVector2D(pixel - pos).lengthSquared(), i, c);
-            if (!segments || i + 1 >= count)
-                continue;
-            const QPointF& next = pixels[offset + std::size_t(i + 1)];
-            if (!std::isfinite(next.x()) || !std::isfinite(next.y()))
-                continue;
-            const double lineDistance = QCPVector2D(pos).distanceSquaredToLine(pixel, next);
-            if (lineDistance < best.distSqr)
-            {
-                const bool nearerFirst = QCPVector2D(pixel - pos).lengthSquared()
-                                         <= QCPVector2D(next - pos).lengthSquared();
-                updateNearest(best, lineDistance, nearerFirst ? i : i + 1, c);
-            }
-        }
+        if (!mComponents[c].visible)
+            continue;
+        const qcp::NearestRow found = nearestOnMappedLine(c, pos);
+        if (found.row >= 0)
+            updateNearest(best, found.distanceSqr(), found.row, c);
     }
 
     if (best.index < 0)
         return std::nullopt;
     setHitDetails(details, best, *mDataSource);
     return qSqrt(best.distSqr);
+}
+
+// The shape is built in data space and mapped as a whole, as drawInDataSpace() records it: the corner
+// of a step has no place of its own among the pixels of a custom system.
+qcp::NearestRow QCPGraph::nearestOnMappedLine(int column, const QPointF& pos) const
+{
+    const LineStyle style = mComponents[column].lineStyle;
+    const std::vector<QPointF> vertices = styledVertices(*mDataSource, column, style, dataSpaceBaseline(),
+                                                         qcp::fill::StepSpace(keyAxisBase()));
+    std::vector<QPointF> pixels(vertices.size());
+    mSystem->transform().map(std::span<const QPointF>(vertices), std::span<QPointF>(pixels));
+
+    qcp::NearestRow found;
+    const std::size_t perRow = verticesPerRow(style);
+    for (std::size_t first = 0; first < pixels.size(); first += perRow)
+    {
+        found.addRow(QCPVector2D(pixels[first] - pos).lengthSquared(), qsizetype(first / perRow));
+        const std::size_t strokes = style == lsNone ? 0 : style == lsImpulse ? 1 : perRow;
+        const std::size_t last = std::min(first + strokes, pixels.size() - 1);
+        for (std::size_t k = first; k < last; ++k)
+            found.addLine(QCPVector2D(pos).distanceSquaredToLine(pixels[k], pixels[k + 1]));
+    }
+    return found;
 }
 
 // The nearest row of any visible component, in pixels, or the line that runs past it. Sets \a details to

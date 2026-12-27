@@ -45,6 +45,8 @@ private slots:
     void aFillWithAnUnrepresentableInverseStaysFinite();
     void aCartesianChannelFillPartnerThatLostItsSystemDrawsNoBand();
     void aGraphIsHitAndRectSelectedThroughTheMapping();
+    void aClickFollowsTheDrawnShape_data();
+    void aClickFollowsTheDrawnShape();
     void aCurveHitMapsInOneBatch();
     void aShearedPointOutsideTheKeyWindowIsHit();
     void hoveringASkewGraphDoesNotCrash();

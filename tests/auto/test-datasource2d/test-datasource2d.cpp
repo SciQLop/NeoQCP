@@ -2173,6 +2173,49 @@ void TestDataSource2D::smoothingAveragesDenseCells()
     }
 }
 
+void TestDataSource2D::aMeanCellHidesNoGapTheSharpPictureShows_data()
+{
+    QTest::addColumn<double>("gap");
+    for (const double gap : { 3.0, 8.0, 12.0, 17.0, 25.0, 60.0 })
+        QTest::addRow("%g between the columns, 10 in a cell", gap) << gap;
+}
+
+void TestDataSource2D::aMeanCellHidesNoGapTheSharpPictureShows()
+{
+    QFETCH(double, gap);
+    for (int before = 40; before < 50; ++before) // the gap at every place in a cell
+    {
+        std::vector<double> x;
+        for (int i = 0; i < 100; ++i)
+            x.push_back(i < before ? i : i - 1 + gap);
+        const std::vector<double> y { 0, 1 };
+        const ArraySource source(x, y, sampled(x, y, [](double key, double) { return key; }));
+        const QCPRange shown(-0.5, x.back() + 0.5); // a map asks for no cell beyond its own
+        const int cells = int(shown.size() / 10) + 1;
+        const auto resampled = [&](bool interpolate)
+        {
+            return std::unique_ptr<QCPColorMapData>(
+                qcp::algo2d::resample(source, 0, 100, shown, QCPRange(0, 1), cells, 2,
+                                      { .interpolate = interpolate }));
+        };
+        const auto sharp = resampled(false), smooth = resampled(true);
+        QVERIFY(sharp && smooth);
+        for (int i = 0; i < cells; ++i)
+            QVERIFY2(!std::isnan(sharp->cell(QCP::CellIndex { i, 0 })) || std::isnan(smooth->cell(QCP::CellIndex { i, 0 })),
+                     qPrintable(QStringLiteral("cell %1, gap after %2 columns").arg(i).arg(before)));
+    }
+}
+
+void TestDataSource2D::aCellWithoutAPlaceIsInNoMean()
+{
+    // Two columns in each output cell; the bright cell has no place on the value axis.
+    const ArraySource source({ 0, 1, 10, 11 }, { 0, 1, qQNaN(), 1, 0, 1, 0, 1 }, { 1, 1, 1000, 1, 1, 1, 1, 1 });
+    const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
+        source, 0, 4, QCPRange(0.5, 10.5), QCPRange(0, 1), 2, 2, { .gapThreshold = 0, .interpolate = true }));
+    QVERIFY(out);
+    QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
+}
+
 void TestDataSource2D::smoothingFollowsDriftingRows()
 {
     // The bright channel climbs from 1 to 3: halfway between the columns it is at 2.
