@@ -477,7 +477,7 @@ void QCPAxisBase::setSelectedParts(const QCPAxisBase::SelectableParts& selectedP
 /*!
   Moves the range by \a diff: an offset in data coordinates on a linear scale, an offset in the
   scale's own space (\ref QCPScale::toScale units) on a symlog scale, and a factor on a logarithmic
-  scale.
+  scale. A factor that is not finite or not greater than 0 is refused.
 */
 void QCPAxisBase::moveRange(double diff)
 {
@@ -489,6 +489,8 @@ void QCPAxisBase::moveRange(double diff)
     }
     else if (mScaleKind == QCPScale::Kind::Log)
     {
+        QCP_CHECK_OR_RETURN(std::isfinite(diff) && diff > 0,
+                            "a log axis moves by a finite factor greater than 0");
         moved.lower *= diff;
         moved.upper *= diff;
     }

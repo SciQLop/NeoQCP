@@ -246,10 +246,21 @@ QByteArray QCPLabelPainterPrivate::generateLabelParameterHash() const
     // result.append(QByteArray::number(int(tickLabelSide))); TODO: check whether this is really a
     // cache-invalidating property
     result.append(QByteArray::number(int(mSubstituteExponent)));
+    result.append(QByteArray::number(int(mAbbreviateDecimalPowers)));
     result.append(QString(mMultiplicationSymbol).toUtf8());
     result.append(mColor.name().toLatin1() + QByteArray::number(mColor.alpha(), 16));
     result.append(mFont.toString().toLatin1());
     return result;
+}
+
+//! Forgets the cached labels when a parameter they were drawn with has changed.
+void QCPLabelPainterPrivate::dropStaleLabels()
+{
+    const QByteArray hash = generateLabelParameterHash();
+    if (hash == mLabelParameterHash)
+        return;
+    clearCache();
+    mLabelParameterHash = hash;
 }
 
 /*! \internal
@@ -296,6 +307,7 @@ QPolygonF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, cons
     if (mParentPlot->plottingHints().testFlag(QCP::phCacheLabels)
         && !painter->modes().testFlag(QCPPainter::pmNoCaching)) // label caching enabled
     {
+        dropStaleLabels();
         QByteArray key = cacheKey(text, color, rotation, side);
         CachedLabel* cachedLabel = mLabelCache.take(QString::fromUtf8(
             key)); // attempt to take label from cache (don't use object() because we want

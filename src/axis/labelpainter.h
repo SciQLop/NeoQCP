@@ -188,6 +188,7 @@ protected:
     [[nodiscard]] virtual QPolygonF drawLabelMaybeCached(QCPPainter* painter, const QFont& font,
                                       const QColor& color, const QPointF& pos, AnchorSide side,
                                       double rotation, const QString& text);
+    void dropStaleLabels();
     [[nodiscard]] virtual QByteArray generateLabelParameterHash()
         const; // TODO: get rid of this in favor of invalidation flag upon setters?
 

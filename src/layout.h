@@ -445,7 +445,7 @@ public:
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
-    [[nodiscard]] bool hasElement(int row, int column);
+    [[nodiscard]] bool hasElement(int row, int column) const;
     Q_INVOKABLE void expandTo(int newRowCount, int newColumnCount);
     Q_INVOKABLE void insertRow(int newIndex);
     Q_INVOKABLE void insertColumn(int newIndex);

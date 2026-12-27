@@ -375,3 +375,27 @@ void TestAxisBase::swappedBoundsAreToldAbout()
     QCOMPARE(plot.xAxis->range(), QCPRange(0, 10));
     QVERIFY(!plot.xAxis->rangeReversed());
 }
+
+void TestAxisBase::aFactorWithoutALogRangeIsRefused_data()
+{
+    QTest::addColumn<double>("factor");
+    QTest::newRow("zero") << 0.0;
+    QTest::newRow("negative") << -2.0;
+    QTest::newRow("infinite") << qInf();
+    QTest::newRow("not a number") << qQNaN();
+}
+
+void TestAxisBase::aFactorWithoutALogRangeIsRefused()
+{
+    QFETCH(double, factor);
+    QCustomPlot plot;
+    plot.xAxis->setScale(QCPScale::log());
+    plot.xAxis->setRange(1, 100);
+    plot.xAxis->moveRange(factor);
+    QCOMPARE(plot.xAxis->range(), QCPRange(1, 100));
+    const std::size_t reports = test_misuse::calls.size();
+    test_misuse::calls.clear();
+    QCOMPARE(reports, std::size_t(1));
+    plot.xAxis->moveRange(10);
+    QCOMPARE(plot.xAxis->range(), QCPRange(10, 1000));
+}

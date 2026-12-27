@@ -254,6 +254,16 @@ void QCPGrid::draw(QCPPainter* painter)
 
 /*! \internal
 
+  Whether the zero line is drawn: the axis shows both sides of zero and the line has a pen.
+*/
+bool QCPGrid::showsZeroLine() const
+{
+    return mParentAxis && mZeroLinePen.style() != Qt::NoPen && mParentAxis->mRange.lower < 0
+        && mParentAxis->mRange.upper > 0;
+}
+
+/*! \internal
+
   Draws the main grid lines and possibly a zero line with the specified painter.
 
   This is a helper function called by \ref draw.
@@ -274,35 +284,20 @@ void QCPGrid::drawGridLines(QCPPainter* painter) const
             : QLineF(ar->left(), t, ar->right(), t);
     };
 
-    const int tickCount = mParentAxis->mTickVector.size();
-    int zeroLineIndex = -1;
-    if (mZeroLinePen.style() != Qt::NoPen && mParentAxis->mRange.lower < 0
-        && mParentAxis->mRange.upper > 0)
+    const bool zeroLine = showsZeroLine();
+    if (zeroLine)
     {
         applyAntialiasingHint(painter, mAntialiasedZeroLine, QCP::aeZeroLine);
         painter->setPen(mZeroLinePen);
-        double epsilon = mParentAxis->range().size() * 1E-6;
-        for (int i = 0; i < tickCount; ++i)
-        {
-            if (qAbs(mParentAxis->mTickVector.at(i)) < epsilon)
-            {
-                zeroLineIndex = i;
-                painter->drawLine(gridLine(
-                    mParentAxis->coordToPixel(mParentAxis->mTickVector.at(i))));
-                break;
-            }
-        }
+        painter->drawLine(gridLine(mParentAxis->coordToPixel(0)));
     }
 
     applyDefaultAntialiasingHint(painter);
     painter->setPen(mPen);
-    for (int i = 0; i < tickCount; ++i)
-    {
-        if (i == zeroLineIndex)
-            continue;
-        painter->drawLine(gridLine(
-            mParentAxis->coordToPixel(mParentAxis->mTickVector.at(i))));
-    }
+    const double epsilon = mParentAxis->range().size() * 1E-6;
+    for (const double tick : std::as_const(mParentAxis->mTickVector))
+        if (!zeroLine || qAbs(tick) >= epsilon) // the zero line replaces the one of a tick there
+            painter->drawLine(gridLine(mParentAxis->coordToPixel(tick)));
 }
 
 /*! \internal

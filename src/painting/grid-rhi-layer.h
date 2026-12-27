@@ -101,6 +101,7 @@ private:
         bool subGridVisible = false;
         QRgb gridColor = 0;
         QRgb subGridColor = 0;
+        bool zeroLineShown = false;
         QRgb zeroLineColor = 0;
         float gridPenWidth = 0;
         float subGridPenWidth = 0;

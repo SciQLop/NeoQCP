@@ -138,10 +138,12 @@ protected:
     virtual void draw(QCPPainter* painter) override;
 
     // non-virtual methods:
+    [[nodiscard]] bool showsZeroLine() const;
     void drawGridLines(QCPPainter* painter) const;
     void drawSubGridLines(QCPPainter* painter) const;
 
     friend class QCPAxis;
+    friend class QCPGridRhiLayer; // draws the same lines on the GPU
 };
 
 // The handle of a grid: what QCPAxis::grid() hands out, so \c ax->xAxis().grid().setPen(...) chains.

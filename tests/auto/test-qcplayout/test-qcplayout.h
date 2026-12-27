@@ -21,6 +21,7 @@ private slots:
   void aGridFixedSizesWinOverElements();
   void aGridTakeAndRemoveFreeTheirSpan();
   void aGridSpanOfAnotherLayoutIsMisuse();
+  void anInsetEndsOnTheLastPixelOfItsBorder();
   void alignmentGroupOnTheLeft();
   void alignmentGroupShrinksWithAColorScale();
   void aTakenElementLeavesTheLayoutAndThePlot();

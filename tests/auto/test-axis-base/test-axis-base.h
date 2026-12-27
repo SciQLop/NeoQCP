@@ -17,6 +17,8 @@ private slots:
     void axisPropertiesStillNotify();
     void selectedFontsAreTheAxisFontInBold();
     void swappedBoundsAreToldAbout();
+    void aFactorWithoutALogRangeIsRefused_data();
+    void aFactorWithoutALogRangeIsRefused();
 
     void coordToPixelRoundTrips_data();
     void coordToPixelRoundTrips();

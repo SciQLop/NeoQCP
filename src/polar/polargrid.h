@@ -152,8 +152,10 @@ protected:
     virtual void draw(QCPPainter* painter) override;
 
     // non-virtual methods:
+    [[nodiscard]] bool showsZeroRing() const;
+    void drawZeroRing(QCPPainter* painter, const QPointF& center);
     void drawRadialGrid(QCPPainter* painter, const QPointF& center, const QVector<double>& coords,
-                        const QPen& pen, const QPen& zeroPen = Qt::NoPen);
+                        const QPen& pen);
     void drawAngularGrid(QCPPainter* painter, const QPointF& center, double radius,
                          const QVector<QPointF>& ticksCosSin, const QPen& pen);
 
