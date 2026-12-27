@@ -284,20 +284,6 @@ inline bool feedGrid(const QCPColorMapFeed& feed, PyObject* x, PyObject* y, PyOb
     return true;
 }
 
-// The styling a colour map takes from QCPColorMapOptions.
-inline void styleColorMap(QCPColorMap& map, const QCPColorMapOptions& options)
-{
-    if (!options.colorBar)
-        map.setColorScale(nullptr);
-    map.setGradient(options.gradient);
-    map.setDataScale(options.dataScale);
-    map.setName(options.name);
-    if (options.dataRange)
-        map.setDataRange(*options.dataRange);
-    else
-        map.rescaleDataRange(true);
-}
-
 // A new colour map on \a rect over x, y and z, styled as QCPAxisRect::colorMap() styles it. Errors set and
 // nullptr returned.
 inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
@@ -307,12 +293,12 @@ inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y,
     auto source = neoqcpSource2D(x, y, z);
     if (!source && PyErr_Occurred())
         return nullptr;
-    const auto map = rect.add<QCPColorMap>();
+    const auto map = rect.add<QCPColorMap>(qcp::detail::keyAxisOf(rect, options),
+                                           qcp::detail::valueAxisOf(rect, options));
     if (!map)
         return nullptr;
     map->setDataSource(std::move(source));
-    styleColorMap(*map, options);
-    qcp::detail::applyContours(*map, options.contours);
+    qcp::detail::styleColorMap(*map, options);
     return map.get();
 }
 
@@ -337,20 +323,6 @@ inline bool feedPolarGrid(const QCPPolarColorMapFeed& feed, PyObject* angles, Py
     return true;
 }
 
-// The styling a polar colour map takes from QCPPolarColorMapOptions.
-inline void stylePolarColorMap(QCPPolarColorMap& map, const QCPPolarColorMapOptions& options)
-{
-    if (!options.colorBar)
-        map.setColorScale(nullptr);
-    map.setGradient(options.gradient);
-    map.setDataScale(options.dataScale);
-    map.setName(options.name);
-    if (options.dataRange)
-        map.setDataRange(*options.dataRange);
-    else
-        map.rescaleDataRange(true);
-}
-
 inline QCPPolarColorMap* polarColorMapInPlace(QCPPolarArea& area, PyObject* angles, PyObject* radii,
                                               PyObject* z, const QCPPolarColorMapOptions& options)
 {
@@ -362,7 +334,7 @@ inline QCPPolarColorMap* polarColorMapInPlace(QCPPolarArea& area, PyObject* angl
     if (!map)
         return nullptr;
     map->setDataSource(std::move(source));
-    stylePolarColorMap(*map, options);
+    qcp::detail::styleColors(*map, options);
     return map.get();
 }
 
@@ -452,51 +424,42 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
     return plot.get();
 }
 
-inline bool contoursArgument(PyObject* object, QCPContourOptions& out)
+// The contour levels a call names: a list, a count, True for five automatic ones, False for none. None leaves
+// \a out as it is.
+inline bool contourLevelsArgument(PyObject* object, const char* name, QCPContourLevels& out)
 {
     if (!isGiven(object))
         return true;
     if (PyBool_Check(object)) {
-        out.levels = QCPContourLevels(object == Py_True);
+        out = QCPContourLevels(object == Py_True);
         return true;
     }
     if (PyLong_Check(object)) {
         const long count = PyLong_AsLong(object);
         if (count == -1 && PyErr_Occurred())
             return false;
-        out.levels = QCPContourLevels(static_cast<int>(count));
+        out = QCPContourLevels(static_cast<int>(count));
         return true;
     }
-    const auto levels = neoqcpColumn(object, "contours");
+    const auto levels = neoqcpColumn(object, name);
     if (!levels)
         return false;
-    out.levels = QCPContourLevels(asDoubles(levels->numbers));
+    out = QCPContourLevels(asDoubles(levels->numbers));
     return true;
 }
 
+// Contour lines over x, y and z, drawn as QCPAxisRect::contour() draws them. Errors set and nullptr returned.
 inline QCPColorMap* contourInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
-                                   PyObject* levels)
+                                   const QCPContourPlotOptions& options)
 {
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
-    const auto levelColumn = neoqcpColumn(levels, "levels");
-    if (!levelColumn)
-        return nullptr;
-    const std::vector<double> levelValues = asDoubles(levelColumn->numbers);
-    if (levelValues.empty()) {
+    if (!options.levels.active()) {
         PyErr_SetString(PyExc_ValueError, "contour needs at least one level");
         return nullptr;
     }
-    auto source = neoqcpSource2D(x, y, z);
-    if (!source && PyErr_Occurred())
-        return nullptr;
-    const auto map = rect.add<QCPColorMap>();
-    if (!map)
-        return nullptr;
-    map->setDataSource(std::move(source));
-    map->setContourLevels(QVector<double>(levelValues.begin(), levelValues.end()));
-    map->setImageVisible(false);
-    map->setColorScale(nullptr);
-    return map.get();
+    QCPColorMap* map = colorMapInPlace(rect, x, y, z, qcp::detail::mapOptionsOf(options));
+    if (map)
+        map->setImageVisible(false);
+    return map;
 }
 
 // A contour style list, one dict per level: {"level": number, "pen": pen or None, "label": str}.

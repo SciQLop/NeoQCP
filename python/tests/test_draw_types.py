@@ -129,7 +129,7 @@ def test_text_style_keywords_and_defaults():
     assert plain.textFlags == int(Qt.AlignLeft)
     assert plain.rotation == QCP.Degrees(0)
     assert plain.padding == QMarginsF()
-    assert plain.mathText is False
+    assert plain.mathText is None
     assert plain == QCPTextStyle()
 
 
@@ -148,6 +148,10 @@ def test_text_style_fields_write_as_attributes():
     style.rotation = QCP.Degrees(12.5)
     style.padding = QMarginsF(5.0, 6.0, 7.0, 8.0)
     style.mathText = True
+    assert style.mathText is True
+    style.mathText = None
+    assert style.mathText is None
+    style.mathText = False
     assert style.font == font
     assert style.color == color
     assert style.pen == pen
@@ -156,7 +160,7 @@ def test_text_style_fields_write_as_attributes():
     assert style.textFlags == int(Qt.AlignRight)
     assert style.rotation == QCP.Degrees(12.5)
     assert style.padding == QMarginsF(5.0, 6.0, 7.0, 8.0)
-    assert style.mathText is True
+    assert style.mathText is False
 
 
 def test_graph_data_holds_key_and_value():

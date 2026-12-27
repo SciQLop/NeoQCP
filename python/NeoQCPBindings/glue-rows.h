@@ -21,11 +21,6 @@ struct NamedArgument {
     const char* name;
 };
 
-inline QVector<double> asQVector(const std::vector<double>& numbers)
-{
-    return QVector<double>(numbers.begin(), numbers.end());
-}
-
 using NumberColumns = std::vector<std::vector<double>>;
 
 // One column per argument, all of one length. Nullopt with the error set otherwise.
@@ -82,7 +77,7 @@ inline std::optional<NumberColumns> columnCopiesOf(PyObject* values, const char*
     const auto columns = appendedColumns(values, name);
     if (!columns)
         return std::nullopt;
-    return copiesOf(*columns);
+    return asDoubles(*columns);
 }
 
 // A sequence of category names: a list, a tuple, an array. False, with no error set, for anything else.
@@ -153,7 +148,7 @@ bool addBoxes(Plottable& boxes, std::initializer_list<NamedArgument> arguments, 
         return false;
     }
     const QCPStatisticalBoxData& box = rows.front();
-    boxes.addData(box, asQVector(*beyond));
+    boxes.addData(box, asDoubles(beyond->numbers));
     return true;
 }
 
@@ -178,9 +173,7 @@ bool addValues(Histogram& histogram, PyObject* values)
     const auto columns = appendedColumns(values, "values");
     if (!columns || !haveOneLength(*columns))
         return false;
-    std::vector<QVector<double>> copies;
-    std::ranges::transform(*columns, std::back_inserter(copies), [](const NeoqcpColumn& column) { return asQVector(column); });
-    histogram.addData(std::move(copies));
+    histogram.addData(asDoubles(*columns));
     return true;
 }
 

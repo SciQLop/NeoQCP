@@ -4,7 +4,7 @@ import array
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
 
 import NeoQCP
@@ -12,7 +12,7 @@ import NeoQCP
 from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
                     QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemText,
                     QCPItemTracer,
-                    QCPPolarArea, QCPStatisticalBox, QCustomPlot)
+                    QCPPolarArea, QCPStatisticalBox, QCPTextStyle, QCustomPlot)
 
 
 @pytest.fixture
@@ -142,6 +142,23 @@ def test_arrow_is_a_line_item(rect):
     arrow = rect.arrow(QCP.AxisRatio(0.1, 0.1), QCP.AxisRatio(0.9, 0.9), pen=QPen(QColor("green")))
     assert isinstance(arrow, QCPItemLine)
     assert arrow.pen().color() == QColor("green")
+
+
+def test_an_item_keeps_the_look_its_keywords_leave_out(rect):
+    default_span = QCPItemSpan(Qt.Vertical)
+    span = rect.axvspan(1.0, 2.0)
+    assert span.borderPen() == default_span.borderPen()
+    assert span.brush() == default_span.brush()
+    assert rect.ellipse(QCP.Data(1, 0), QCP.Data(2, 1), brush=QColor(200, 0, 0)).pen() == QCPItemEllipse().pen()
+    assert rect.arrow(QCP.Data(1, 0), QCP.Data(2, 1)).pen() == QCPItemLine().pen()
+    assert rect.axhline(1.0).pen() == QCPItemStraightLine().pen()
+
+
+def test_a_text_typesets_its_formula_unless_told_not_to(rect):
+    assert rect.text(QCP.Data(1, 1), "$x^2$").mathText() is True
+    assert rect.text(QCP.Data(1, 1), "$x^2$", QCPTextStyle(mathText=False)).mathText() is False
+    with pytest.raises(TypeError, match="mathText"):
+        QCPTextStyle(mathText="yes")
 
 
 def test_axvline_spans_the_rect_through_its_key(rect):

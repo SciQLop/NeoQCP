@@ -166,7 +166,7 @@ inline std::vector<double> asDoubles(const NeoqcpNumbers& numbers)
     return std::visit([](const auto& span) { return std::vector<double>(span.begin(), span.end()); }, numbers);
 }
 
-inline std::vector<std::vector<double>> copiesOf(const std::vector<NeoqcpColumn>& columns)
+inline std::vector<std::vector<double>> asDoubles(const std::vector<NeoqcpColumn>& columns)
 {
     std::vector<std::vector<double>> copies;
     copies.reserve(columns.size());
@@ -200,7 +200,7 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
         graph.setDataSource(std::move(view));
         return;
     }
-    graph.setData(asDoubles(keys.numbers), copiesOf(columns));
+    graph.setData(asDoubles(keys.numbers), asDoubles(columns));
 }
 
 // Copies the rows an edit applies to, a staged swap's or the displayed ones, into data the graph owns. setData()
@@ -275,11 +275,6 @@ inline std::optional<std::vector<NeoqcpColumn>> rowsOfArray(PyObject* values, co
     return transposed.isNull() ? std::nullopt : neoqcpColumns(transposed.object(), name);
 }
 
-inline QVector<double> asQVector(const NeoqcpColumn& column)
-{
-    return std::visit([](const auto& span) { return QVector<double>(span.begin(), span.end()); }, column.numbers);
-}
-
 // The feed calls below read and check their arguments on the calling thread, which holds the GIL. What they
 // queue runs on the plot's thread, or is freed on either one, without it: so it holds C++ numbers, or a view
 // whose guard (NeoqcpBuffer) takes the GIL itself.
@@ -292,7 +287,7 @@ inline bool feedData(const QCPGraphFeed& feed, PyObject* keys, PyObject* values)
     if (auto view = viewSourceOf(rows->keys, rows->columns))
         feed.setDataSource(std::move(view));
     else
-        feed.setData(asDoubles(rows->keys.numbers), copiesOf(rows->columns));
+        feed.setData(asDoubles(rows->keys.numbers), asDoubles(rows->columns));
     return true;
 }
 
@@ -376,11 +371,8 @@ bool appendRows(PyObject* keys, PyObject* values, bool alreadySorted, const Appl
     const auto rows = neoqcpRows(keys, values, appendedColumns);
     if (!rows)
         return false;
-    std::vector<QVector<double>> columns;
-    std::ranges::transform(rows->columns, std::back_inserter(columns), asQVector);
-    auto newKeys = asQVector(rows->keys);
-    const qsizetype count = newKeys.size();
-    apply(count, [newKeys = std::move(newKeys), columns = std::move(columns), alreadySorted](QCPGraph& graph) {
+    apply(sizeOf(rows->keys), [newKeys = asDoubles(rows->keys.numbers), columns = asDoubles(rows->columns),
+                               alreadySorted](QCPGraph& graph) {
         graph.addData(newKeys, columns, alreadySorted);
     });
     return true;

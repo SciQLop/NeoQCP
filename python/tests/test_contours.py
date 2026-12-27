@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import QCPColorMap, QCPHistogram2D
+from NeoQCP import QCPAxis, QCPColorMap, QCPHistogram2D
 
 
 @pytest.fixture
@@ -41,6 +41,34 @@ def test_rect_contour_draws_without_colours(rect):
 def test_rect_contour_needs_levels(rect):
     with pytest.raises(ValueError):
         rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [])
+
+
+def test_rect_contour_without_levels_draws_five(rect):
+    assert rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]).autoContourLevelCount() == 5
+    assert rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], levels=3).autoContourLevelCount() == 3
+
+
+def test_rect_contour_takes_its_options_as_keywords(rect):
+    top, right = rect.axis(QCPAxis.atTop), rect.axis(QCPAxis.atRight)
+    cmap = rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], levels=[1, 2],
+                        pen=QPen(QColor(200, 0, 0), 2), styles=[{"level": 1, "label": "one"}],
+                        labelFormat={"format": "f", "precision": 1}, labels=True, name="lines",
+                        keyAxis=top, valueAxis=right)
+    assert list(cmap.contourLevels()) == [1.0, 2.0]
+    assert cmap.contourPen() == QPen(QColor(200, 0, 0), 2)
+    assert [style["label"] for style in cmap.contourStyles()] == ["one"]
+    assert cmap.contourLabelFormat() == {"format": "f", "precision": 1}
+    assert cmap.contourLabelEnabled() is True
+    assert cmap.name() == "lines"
+    assert cmap.keyAxis() is top
+    assert cmap.valueAxis() is right
+
+
+def test_color_map_takes_its_axes(rect):
+    top, right = rect.axis(QCPAxis.atTop), rect.axis(QCPAxis.atRight)
+    cmap = rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], keyAxis=top, valueAxis=right)
+    assert cmap.keyAxis() is top
+    assert cmap.valueAxis() is right
 
 
 def contour_plots(rect):
