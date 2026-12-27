@@ -18,6 +18,8 @@ private slots:
     void labelFormatChangesTheText();
     void labelsAreNeverUpsideDown();
     void invalidStylesAndFormatAreRefused();
+    void refusedContourValuesNameTheSetter_data();
+    void refusedContourValuesNameTheSetter();
     void zoomedViewKeepsALabelOnTheVisiblePart();
     void untouchedSegmentsKeepExactDataPoints();
     void colorMapOptionsCarryContours();

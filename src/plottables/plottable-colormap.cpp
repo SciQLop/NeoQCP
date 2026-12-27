@@ -658,11 +658,13 @@ void QCPColorMap::setContourPen(const QPen& pen)
 
 void QCPColorMap::setContourStyles(const QVector<QCPContourStyle>& styles)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     editContours([&] { return mContours.setStyles(styles); }, &QCPColorMap::contourStylesChanged);
 }
 
 void QCPColorMap::setContourLabelFormat(const QCPContourLabelFormat& format)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     editContours([&] { return mContours.setLabelFormat(format); },
                  &QCPColorMap::contourLabelFormatChanged);
 }

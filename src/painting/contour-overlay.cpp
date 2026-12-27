@@ -19,6 +19,7 @@
 
 bool QCPContourOverlay::setLevels(const QVector<double>& levels)
 {
+    // Always applied: it also turns automatic levels off, which the levels alone do not show.
     const bool changed = mLevels != levels;
     mLevels = levels;
     mAutoCount = 0;
@@ -28,6 +29,7 @@ bool QCPContourOverlay::setLevels(const QVector<double>& levels)
 
 bool QCPContourOverlay::setAutoLevels(int count)
 {
+    // Automatic levels drop the explicit ones.
     const bool changed = !mLevels.isEmpty();
     mAutoCount = qMax(0, count);
     mLevels.clear();

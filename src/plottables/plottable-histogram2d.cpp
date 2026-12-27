@@ -425,11 +425,13 @@ void QCPHistogram2D::setContourPen(const QPen& pen)
 
 void QCPHistogram2D::setContourStyles(const QVector<QCPContourStyle>& styles)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     editContours([&] { return mContours.setStyles(styles); }, &QCPHistogram2D::contourStylesChanged);
 }
 
 void QCPHistogram2D::setContourLabelFormat(const QCPContourLabelFormat& format)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     editContours([&] { return mContours.setLabelFormat(format); },
                  &QCPHistogram2D::contourLabelFormatChanged);
 }
