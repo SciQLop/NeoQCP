@@ -4,7 +4,6 @@
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/pipeline-scheduler.h"
-#include "item-creation-state.h"
 #include <QBindable>
 #include <QProperty>
 #include <chrono>
@@ -2070,23 +2069,6 @@ const QVector<Deleting>& deletingWriters()
               return std::pair<QObject*, const char*>(&plot, "antialiasedElements");
           },
           [](QCustomPlot& plot) { plot.setAntialiasedElements(QCP::aeAxes); } },
-        { "QCustomPlot::setCreationModeEnabled while drawing",
-          [](QCustomPlot& plot)
-          {
-              plot.setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>)
-                                  { return p.add<QCPItemSpan>(Qt::Vertical); });
-              plot.setCreationModeEnabled(true);
-              plot.replot();
-              const QPoint center = plot.axisRect()->rect().center();
-              QMouseEvent press(QEvent::MouseButtonPress, center, plot.mapToGlobal(center),
-                                Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-              QMouseEvent release(QEvent::MouseButtonRelease, center, plot.mapToGlobal(center),
-                                  Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-              QApplication::sendEvent(&plot, &press);
-              QApplication::sendEvent(&plot, &release);
-              return std::pair<QObject*, const char*>(&plot, "itemCanceled()");
-          },
-          [](QCustomPlot& plot) { plot.setCreationModeEnabled(false); } },
         { "QCPItemTracer::setGraph with a component", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(plot.add<QCPItemTracer>().get(), "target"); },
           [](QCustomPlot& plot)
@@ -2429,7 +2411,7 @@ const QVector<FormRow>& formRows()
                        { "periodic", "lineStyle", "scatterStyle" });
         r += { { &QCPPolarGraph::staticMetaObject, "data", Form::Off } };
         r += plainRows(&QCustomPlot::staticMetaObject,
-                       { "creationModeEnabled", "creationModifier", "bufferDevicePixelRatio",
+                       { "bufferDevicePixelRatio",
                          "antialiasedElements", "notAntialiasedElements", "interactions",
                          "plottingHints", "selectionRectMode", "selectionRect",
                          "skipReplotsWhenHidden", "itemIndexing", "dataSwapDebounce",
@@ -2505,9 +2487,7 @@ const QVector<FormRow>& formRows()
         r += plainRows(&QCPOverlay::staticMetaObject,
                        { "collapsible", "collapsed", "opacity", "font" });
         r += plainRows(&QCPSelectionRect::staticMetaObject, { "pen", "brush" });
-        r += { { &QCustomPlot::staticMetaObject, "theme", Form::Plain, "themeChanged" },
-               { &QCustomPlot::staticMetaObject, "itemCreator", Form::Off },
-               { &QCustomPlot::staticMetaObject, "itemPositioner", Form::Off } };
+        r += { { &QCustomPlot::staticMetaObject, "theme", Form::Plain, "themeChanged" } };
         r += plainRows(&QCPPolarGrid::staticMetaObject,
                        { "radialAxis", "type", "subGridType", "antialiasedSubGrid",
                          "antialiasedZeroLine", "angularPen", "angularSubGridPen", "radialPen",
@@ -2953,7 +2933,6 @@ const QVector<EnumRow>& publicEnums()
         { &QCPItemSpan::staticMetaObject, "HitPart", false },
         { &QCPItemRSpan::staticMetaObject, "HitPart", false },
         { &QCPPipelineScheduler::staticMetaObject, "Priority", false },
-        { &QCPItemCreationState::staticMetaObject, "State", false },
         { &QCPAxis::staticMetaObject, "AxisType", false },
         { &QCPAxis::staticMetaObject, "AxisTypes", true },
         { &QCPLayer::staticMetaObject, "LayerMode", false },

@@ -69,7 +69,6 @@ PATTERNS = (
     r"\b(?:sBars|sStep|plStrip|plLanes|omUniform|omCustom)\b",
     r"\bQCPOverlay::(?:Info|Warning|Error|Compact|FitContent|FullWidget|Top|Bottom|Left|Right)\b",
     r"\bQCPPipelineScheduler::(?:Fast|Heavy)\b",
-    r"\bQCPItemCreationState::(?:Idle|Drawing)\b",
     # Pixel distances are QCP::PixelLength: the bare-number setters and the deleted pair overloads are 2.x.
     r"\bset(?:Sub)?TickLength\(", 
     r"\bsetIconSize\(\s*[^,()]+?\s*,",
@@ -400,10 +399,6 @@ TEARDOWN_EXCLUDED = (
     ),
     ("QCPOverlay", "the plot makes and deletes it: no public removal of its own"),
     ("QCPSelectionRect", "the plot makes and deletes it (setSelectionRect)"),
-    (
-        "QCPItemCreationState",
-        "the plot's creation-mode helper: never built by the user",
-    ),
     (
         "QCPColorScaleAxisRectPrivate",
         "the colour scale's private bar: deleted with the scale",

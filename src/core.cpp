@@ -37,7 +37,6 @@
 #include "misuse.h"
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-group.h"
-#include "item-creation-state.h"
 #include "overlay.h"
 
 #include "Profiling.hpp"
@@ -538,18 +537,6 @@ QDebug operator<<(QDebug debug, const QCPDataPoint& point)
 */
 
 /* end of documentation of public members */
-
-/*! \fn void QCustomPlot::creationModeEnabledChanged(bool creationModeEnabled)
-
-  This signal is emitted when \ref creationModeEnabled changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCustomPlot::creationModifierChanged(Qt::KeyboardModifier creationModifier)
-
-  This signal is emitted when \ref creationModifier changes, after the plot delivers its deferred
-  signals.
-*/
 
 /*! \fn void QCustomPlot::bufferDevicePixelRatioChanged(double bufferDevicePixelRatio)
 
@@ -1531,50 +1518,6 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
     // A canceled slot that installed another rect signaled it itself.
     if (alive && mSelectionRect == selectionRect)
         qcpEmit(this, this, &QCustomPlot::selectionRectChanged, selectionRect);
-}
-
-void QCustomPlot::installItemCreator(qcp::detail::ItemCreator creator)
-{
-    if (!mCreationState) {
-        mCreationState = new QCPItemCreationState(this);
-        connect(mCreationState, &QCPItemCreationState::itemCreated,
-                this, &QCustomPlot::itemCreated);
-        connect(mCreationState, &QCPItemCreationState::itemCanceled,
-                this, &QCustomPlot::itemCanceled);
-    }
-    mItemCreator = std::move(creator);
-    if (!mItemCreator && mCreationState->state() == QCPItemCreationState::State::Drawing)
-        mCreationState->cancel();
-}
-
-void QCustomPlot::setCreationModeEnabled(bool enabled)
-{
-    if (mCreationModeEnabled == enabled) return;
-    // A slot of the cancel below may delete the plot before the replot and the signal.
-    const QCPEmissionScope scope;
-    mCreationModeEnabled = enabled;
-    if (enabled)
-        setCursor(Qt::CrossCursor);
-    else {
-        setCursor(Qt::ArrowCursor);
-        if (mCreationState)
-            mCreationState->cancel();
-    }
-    requestReplot();
-    qcpEmit(this, this, &QCustomPlot::creationModeEnabledChanged, mCreationModeEnabled);
-}
-
-void QCustomPlot::setCreationModifier(Qt::KeyboardModifier mod)
-{
-    if (mod == mCreationModifier)
-        return;
-    mCreationModifier = mod;
-    qcpEmit(this, this, &QCustomPlot::creationModifierChanged, mCreationModifier);
-}
-
-void QCustomPlot::installItemPositioner(qcp::detail::ItemPositioner positioner)
-{
-    mItemPositioner = std::move(positioner);
 }
 
 /*!
@@ -4637,32 +4580,6 @@ void QCustomPlot::mousePressEvent(QMouseEvent* event)
     mMouseEventLayerable = nullptr;
     mMouseEventLayerableDetails.clear();
 
-    // Right-click cancels in-progress creation
-    if (event->button() == Qt::RightButton && mCreationState
-        && mCreationState->state() == QCPItemCreationState::State::Drawing)
-    {
-        mCreationState->cancel();
-        event->accept();
-        return;
-    }
-
-    // Item creation intercept (highest priority). The creator is user code: it may delete the plot.
-    if (mCreationState)
-    {
-        const QPointer<QCustomPlot> alive(this);
-        bool creationActive = (mCreationState->state() == QCPItemCreationState::State::Drawing)
-            || (mCreationModeEnabled && mItemCreator)
-            || ((event->modifiers() & mCreationModifier) && mItemCreator);
-        const bool creationHandled = creationActive && mCreationState->handleMousePress(event);
-        if (!alive)
-            return;
-        if (creationHandled)
-        {
-            event->accept();
-            return;
-        }
-    }
-
     if (mSelectionRect && mSelectionRectMode != QCP::srmNone)
     {
         if (mSelectionRectMode != QCP::srmZoom
@@ -4724,20 +4641,6 @@ void QCustomPlot::mouseMoveEvent(QMouseEvent* event)
     if (!mMouseHasMoved && (mMousePressPos - event->pos()).manhattanLength() > 3)
         mMouseHasMoved = true; // moved too far from mouse press position, don't handle as click on
                                // mouse release
-
-    // The positioner is user code: it may delete the plot.
-    if (mCreationState)
-    {
-        const QPointer<QCustomPlot> alive(this);
-        const bool creationHandled = mCreationState->handleMouseMove(event);
-        if (!alive)
-            return;
-        if (creationHandled)
-        {
-            event->accept();
-            return;
-        }
-    }
 
     if (mSelectionRect && mSelectionRect->isActive())
         mSelectionRect->moveSelection(event);
@@ -5110,20 +5013,6 @@ void QCustomPlot::keyPressEvent(QKeyEvent* event)
         if (!alive)
             return;
         if (!mSelectionRect || !mSelectionRect->isActive())
-        {
-            event->accept();
-            return;
-        }
-    }
-
-    // A cancel emits itemCanceled, and a slot may delete the plot.
-    if (mCreationState)
-    {
-        const QPointer<QCustomPlot> alive(this);
-        const bool creationHandled = mCreationState->handleKeyPress(event);
-        if (!alive)
-            return;
-        if (creationHandled)
         {
             event->accept();
             return;

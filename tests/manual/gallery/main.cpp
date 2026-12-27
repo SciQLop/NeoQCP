@@ -108,93 +108,11 @@ static QWidget* createSpansTab()
     label->setPositionAlignment(Qt::AlignTop | Qt::AlignLeft);
     label->position->setType(QCPItemPosition::ptAxisRectRatio);
     label->position->set(QCP::AxisRatio { 0.02, 0.02 });
-    label->setText("Drag edges/fill. Select + Delete to remove.\nShift+click to draw a span.");
+    label->setText("Drag edges/fill. Select + Delete to remove.");
     label->setSelectable(QCP::stNone);
 
     plot->replot();
     splitter->addWidget(plot);
-
-    // Control panel for interactive creation
-    auto* panel = new QWidget;
-    auto* layout = new QVBoxLayout(panel);
-
-    auto* typeLabel = new QLabel("Create type:");
-    auto* typeCombo = new QComboBox;
-    typeCombo->addItem("VSpan", 0);
-    typeCombo->addItem("HSpan", 1);
-    typeCombo->addItem("RSpan", 2);
-    layout->addWidget(typeLabel);
-    layout->addWidget(typeCombo);
-
-    auto* toggleBtn = new QPushButton("Batch Create Mode");
-    toggleBtn->setCheckable(true);
-    layout->addWidget(toggleBtn);
-
-    auto* countLabel = new QLabel("Created: 0");
-    layout->addWidget(countLabel);
-
-    layout->addWidget(new QLabel("Shift+click also works\n(without batch mode)."));
-    layout->addStretch();
-
-    splitter->addWidget(panel);
-    splitter->setStretchFactor(0, 4);
-    splitter->setStretchFactor(1, 1);
-
-    // Wire up creator and positioner based on combo selection
-    auto updateCreator = [plot, typeCombo]() {
-        int type = typeCombo->currentData().toInt();
-        plot->setItemCreator([plot, type](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) -> QCPHandle<QCPItem> {
-            QCPItem* item = nullptr;
-            if (type == 0) {
-                auto s = p.add<QCPItemSpan>(Qt::Vertical);
-                s->setBrush(QBrush(QColor(0, 100, 255, 50)));
-                s->setBorderPen(QPen(QColor(0, 100, 255), 2));
-                item = s;
-            } else if (type == 1) {
-                auto s = p.add<QCPItemSpan>(Qt::Horizontal);
-                s->setBrush(QBrush(QColor(255, 100, 0, 50)));
-                s->setBorderPen(QPen(QColor(255, 100, 0), 2));
-                item = s;
-            } else {
-                auto s = p.add<QCPItemRSpan>();
-                s->setBrush(QBrush(QColor(0, 180, 0, 50)));
-                s->setBorderPen(QPen(QColor(0, 180, 0), 2));
-                item = s;
-            }
-            QObject::connect(item, &QCPItem::deleteRequested, plot, [plot, item]() {
-                plot->removeItem(QCPHandle<QCPItem>(item));
-                plot->replot();
-            });
-            return QCPHandle<QCPItem>(item);
-        });
-        if (type == 0) {
-            plot->setItemPositioner([](QCPItemSpan* item, double ak, double, double ck, double) {
-                item->setRange(QCPRange(ak, ck));
-            });
-        } else if (type == 1) {
-            plot->setItemPositioner([](QCPItemSpan* item, double, double av, double, double cv) {
-                item->setRange(QCPRange(av, cv));
-            });
-        } else {
-            plot->setItemPositioner([](QCPItemRSpan* rs, double ak, double av, double ck, double cv) {
-                rs->setKeyRange(QCPRange(ak, ck));
-                rs->setValueRange(QCPRange(av, cv));
-            });
-        }
-    };
-    updateCreator();
-    QObject::connect(typeCombo, qOverload<int>(&QComboBox::currentIndexChanged),
-                     [updateCreator](int) { updateCreator(); });
-
-    QObject::connect(toggleBtn, &QPushButton::toggled,
-                     plot, &QCustomPlot::setCreationModeEnabled);
-
-    auto created = std::make_shared<int>(0);
-    QObject::connect(plot, &QCustomPlot::itemCreated, countLabel,
-                     [countLabel, created](QCPItem*) {
-                         ++(*created);
-                         countLabel->setText(QString("Created: %1").arg(*created));
-                     });
 
     return splitter;
 }
@@ -663,14 +581,6 @@ static QWidget* createItemsTab()
     tracerLabel->setColor(Qt::darkRed);
     tracerLabel->setPen(QPen(Qt::lightGray));
     tracerLabel->setPadding(QMargins(4, 2, 4, 2));
-
-    // Shift+click to draw a line item
-    plot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
-        auto l = p.add<QCPItemLine>();
-        l->setPen(QPen(QColor(200, 50, 50), 2));
-        l->setHead(QCPLineEnding::esSpikeArrow);
-        return l;
-    });
 
     plot->replot();
     return wrapPlot(plot);

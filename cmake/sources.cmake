@@ -51,7 +51,6 @@ set(NEOQCP_SOURCES
     src/axis/range.cpp
     src/axis/scale.cpp
     src/axis/labelpainter.cpp
-    src/item-creation-state.cpp
     src/items/connector.cpp
     src/items/item.cpp
     src/items/item-annotation.cpp
@@ -162,7 +161,6 @@ set(NEOQCP_MOC_HEADERS
     src/datasource/rows-feed.h
     src/global.h
     src/overlay.h
-    src/item-creation-state.h
     src/items/connector.h
     src/items/item.h
     src/items/item-annotation.h

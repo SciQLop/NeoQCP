@@ -27,7 +27,6 @@ private slots:
     void barsBuiltOnASkewRectAreRefused();
     void anItemPositionOnASkewSystemHasNoProjection();
     void aDefaultItemOnASkewRectHasNoProjection();
-    void interactiveCreationOnASkewRectLandsOnTheMapping();
     void anAnchoredPositionOnASkewSystemResolvesThroughTheFrame();
     void barsAreRefusedOnASkewRect();
     void errorBarsOnASkewRectAreRefused();

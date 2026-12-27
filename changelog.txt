@@ -534,11 +534,10 @@ Behaviour changes for 2.x users:
   - The selectable property of an item, a legend row and a text element is a QCP::SelectionType.
         The selectableParts and selectedParts properties of a legend and a legend row notify their own
         signal; the two were swapped.
-  - The signals of the selection rect, item creation, text elements and QCPIntervals edits are
+  - The signals of the selection rect, text elements and QCPIntervals edits are
         delivered at the end of the event too, in the order they were emitted: after mousePress or
         mouseRelease. The plot selects or zooms on the rect's accepted, so a mouseRelease slot sees
         the old selection after a rect drag (and the new one after a click).
-  - itemCreated is not delivered for an item a slot deleted first.
   - Signals are delivered when the outermost NeoQCP call returns. Three signals stay direct, either
         because the emitting object has no plot to deliver through or because it already runs on
         another thread: QCPTheme::changed(), QCPLaneLayout::changed() and the asynchronous pipeline's
@@ -1176,7 +1175,7 @@ one has a change signal, so it can be bound from C++. Additive, except for the f
   - Read-only properties that moved without a signal are off the surface (tickVector, plotLayout,
         a layerable's parentPlot, a layout element's rect, QCPErrorBars::data, ...). Their
         accessors stay.
-  - New Q_ENUMs on the intervals, spans, pipeline scheduler and item creation state. 32
+  - New Q_ENUMs on the intervals, spans and pipeline scheduler. 32
         Q_DECLARE_METATYPE lines on enums moc registers are deleted; the registered names are
         unchanged. 35 actions are Q_INVOKABLE (layout, legend, plot removal and export, axis range).
         Every QObject class says Q_DISABLE_COPY_MOVE.
@@ -1434,6 +1433,10 @@ QCPAxisTickerTime is removed. For durations below a day, use QCPAxisTickerDateTi
 
 QCPSelectionDecoratorBracket is removed. Subclass QCPSelectionDecorator and override
 drawDecoration() for a decoration of your own; see "Removed APIs" in docs/migrating.md.
+
+Interactive item creation is removed: setItemCreator(), setItemPositioner(), setCreationModeEnabled(),
+setCreationModifier(), itemCreated, itemCanceled and QCPItemCreationState are gone. Add the item from
+a mouse handler of your own; see "Removed APIs" in docs/migrating.md.
 
 #### NeoQCP, unreleased ####
 

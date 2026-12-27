@@ -17,7 +17,6 @@ private slots:
     void takeClearsAndAdoptRebindsItemSystems();
     void theTracerFollowsItsGraphSystem();
     void itemClipAreaIsTheCartesianClip();
-    void aCreatedItemBindsTheNewRectsSystem();
 
     void aTextFollowsAPolarDataPoint();
     void aPolarRatioIsMeasuredInTheAreasRect();

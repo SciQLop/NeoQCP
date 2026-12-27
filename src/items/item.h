@@ -270,7 +270,7 @@ private:
     [[nodiscard]] QCPItemAnchor* parentAnchorYRaw() const { return mParentAnchorY; }
     //! The handle of \a anchor, owned by the item the anchor belongs to, not by this position's.
     [[nodiscard]] QCPItemAnchorOps anchorHandle(QCPItemAnchor* anchor) const;
-    // Out of line, so a PIC build does not inline it even in item.cpp (+6 % on item creation):
+    // Out of line, so a PIC build does not inline it even in item.cpp (+6 % on adding an item):
     // the position's own code reads mAxisRect directly.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const;
@@ -549,7 +549,7 @@ private:
 protected:
     //! Set by an item whose properties read its positions (the spans): its positions call
     //! positionMoved and hold an emission scope in their multi-step setters. Off, a position write
-    //! costs neither, which item creation (two positions per item) would feel.
+    //! costs neither, which a two-position item's writes would feel.
     bool mPositionsSignal = false;
 
     friend class QCustomPlot;
@@ -557,7 +557,6 @@ protected:
     friend class QCPItemPosition; // keeps mAnchoredPositions true
     friend class QCPAxis;         // asks which items hang from it, on a range change
     friend class QCPAxisRect;     // the frames an item follows, at a range change
-    friend class QCPItemCreationState; // moves the positions of the item being created
 
     // The per-frame paths read the lists raw, the public getters build a handle per element.
     [[nodiscard]] const QList<QCPItemPosition*>& positionsRaw() const { return mPositions; }

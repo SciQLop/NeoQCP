@@ -119,7 +119,7 @@ Most changes are confined to the new classes. A few touch existing code.
 - **Rescale on linked axes.** An axis linked with no functions (`linkTo(source)`, and the top and right axes of `setFrame()`) and its source show one range, so `rescale()` on any of them, and `QCustomPlot::rescaleAxes()`, now fit the union of all their data and set it once on the source, as matplotlib's shared axes do. Upstream each axis fitted its own data and the last one rescaled won. A link through functions shows other units: its data does not widen the source. `rescale()` is no longer virtual; a subclass overrides `ownDataRange()`, the data range of one axis. `rescale()` and `QCustomPlot::rescaleAxes()` gained an overload that takes the margin, so a pointer to one of them needs `qOverload<bool>(&QCustomPlot::rescaleAxes)`.
 - **An identity link shares the scale.** `linkTo(source)` with no functions (and `setFrame()`) now makes the follower take the source's scale and follow its changes; `setScale()` on the follower goes to the source. Upstream and in 6f each axis kept its own scale. A link through functions keeps its own scale, so a log axis showing a linear source's values goes through a link with explicit functions.
 - **Identity links flatten.** `linkTo(source)` to an axis that follows another without functions links to that one's source, and an axis that drives such followers hands them to its new source, instead of refusing ("the source axis is linked itself" / "already drives a link"). Links through functions keep refusing chains.
-- **Keyboard.** A key is a signal now. `QCustomPlot::keyPress(QKeyEvent*)` and `keyRelease(QKeyEvent*)` hand each key to your slots before the plot's own Delete handling (a rubber band or item creation in progress takes Escape first); a slot that calls `event->accept()` stops that handling and the key's propagation to the parent widget. The plot itself ignores the key it offers, so arrow keys still reach a scrolling parent until a slot takes them. If no slot takes a Delete or Backspace, every selected item then emits `QCPItem::deleteRequested()`; nothing is deleted for you. `QCPIntervals` takes its keys from its plot's signal and follows the plottable to another plot.
+- **Keyboard.** A key is a signal now. `QCustomPlot::keyPress(QKeyEvent*)` and `keyRelease(QKeyEvent*)` hand each key to your slots before the plot's own Delete handling (a rubber band in progress takes Escape first); a slot that calls `event->accept()` stops that handling and the key's propagation to the parent widget. The plot itself ignores the key it offers, so arrow keys still reach a scrolling parent until a slot takes them. If no slot takes a Delete or Backspace, every selected item then emits `QCPItem::deleteRequested()`; nothing is deleted for you. `QCPIntervals` takes its keys from its plot's signal and follows the plottable to another plot.
 - **An item's `changed()` outlives the item it hangs from.** Deleting an item, or removing it from its plot, still reports the change to the items anchored to it: each of them emits `changed()` once the deleted item has let go, before the deferred free runs. A slot may delete them in turn, and the plot.
 - **An anchor links items of one plot.** A position that takes its pixels from another item's anchor needs both items in the same plot; the write is refused, once, otherwise.
 - **A legend icon draws in the icon box.** Every position in the context handed to `drawLegendIcon(QCPDrawContext&)` is relative to the icon rectangle: an `AxisRatio` spans the icon, a `QCP::Pixels` value counts from its top-left. An icon that holds no data position is drawn rather than skipped.
@@ -419,7 +419,6 @@ Items and overlays:
 - <a href="api/classQCPItemSpan.html">QCPItemSpan</a> (vertical or horizontal) and `QCPItemRSpan`: shaded key, value or rectangular ranges, drawn on the GPU, draggable. See {doc}`items`.
 - <a href="api/classQCPItemRichText.html">QCPItemRichText</a>: an item showing HTML text in a rounded box.
 - <a href="api/classQCPOverlay.html">QCPOverlay</a>: a message banner over the plot, from `QCustomPlot::overlay()`.
-- Interactive item creation: `setItemCreator()`, `setItemPositioner()`, `setCreationModeEnabled()` on `QCustomPlot`, with the `itemCreated()` and `itemCanceled()` signals. See {doc}`interactions`.
 
 Look and text:
 
@@ -485,6 +484,7 @@ Plot-wide settings:
 | `QCPFinancial::timeSeriesToOhlc()` | bin the series into open/high/low/close rows yourself and give them to `setData()`, or pass the columns to `setData(keys, open, high, low, close)` |
 | `QCPAxisTickerTime` | for durations below a day, `QCPAxisTickerDateTime` with `setDateTimeSpec(Qt::UTC)` (or `setTimeZone(QTimeZone(QTimeZone::UTC))`) and a `"hh:mm:ss"` format; otherwise a `QCPAxisTicker` subclass |
 | `QCPSelectionDecoratorBracket` | subclass `QCPSelectionDecorator` and override `drawDecoration(QCPPainter*, QCPDataSelection)` for a decoration of your own |
+| Item creation mode: `QCustomPlot::setItemCreator()`, `setItemPositioner()`, `setCreationModeEnabled()`, `setCreationModifier()`, `itemCreated()`, `itemCanceled()` and `QCPItemCreationState` | add the item from a mouse handler of your own, for example a slot on `QCustomPlot::mousePress`, and move it from a `mouseMove` slot |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 
@@ -510,7 +510,6 @@ The enums NeoQCP added are `enum class`, so their values carry the enum name and
 | `QCPOverlay::Compact`, `FitContent`, `FullWidget` | `QCPOverlay::SizeMode::Compact`, `FitContent`, `FullWidget` |
 | `QCPOverlay::Top`, `Bottom`, `Left`, `Right` | `QCPOverlay::Position::Top`, `Bottom`, `Left`, `Right` |
 | `QCPPipelineScheduler::Fast`, `Heavy` | `QCPPipelineScheduler::Priority::Fast`, `Heavy` |
-| `QCPItemCreationState::Idle`, `Drawing` | `QCPItemCreationState::State::Idle`, `Drawing` |
 
 In Python the members named `None` are `None_`: `None` is a keyword, so shiboken renames them. That is
 `QCPIntervals.HitPart.None_`, `QCPIntervals.SnapMode.None_`, `QCPIntervals.StackMode.None_`,

@@ -10,10 +10,8 @@
 #include "qcustomplot.h"
 #include "skew-system.h"
 #include "vector2d.h"
-#include <QApplication>
 #include <QBrush>
 #include <QImage>
-#include <QMouseEvent>
 #include <QPen>
 #include <QPicture>
 #include <QtTest/QtTest>
@@ -451,16 +449,6 @@ protected:
     }
 };
 
-void sendMouseClick(QWidget* widget, const QPoint& pos)
-{
-    QMouseEvent press(QEvent::MouseButtonPress, pos, widget->mapToGlobal(pos), Qt::LeftButton,
-                      Qt::LeftButton, Qt::NoModifier);
-    QMouseEvent release(QEvent::MouseButtonRelease, pos, widget->mapToGlobal(pos), Qt::LeftButton,
-                        Qt::NoButton, Qt::NoModifier);
-    QApplication::sendEvent(widget, &press);
-    QApplication::sendEvent(widget, &release);
-}
-
 //! The colour a brush of \a brush over white leaves: what one fill pass paints.
 QColor overWhite(const QColor& brush)
 {
@@ -630,25 +618,6 @@ void TestUserSystem::aDefaultItemOnASkewRectHasNoProjection()
     line->setClipToAxisRect(true);
     QVERIFY2(near(line->start->pixelPosition(), mapped),
              "a line anchored to the item starts at the unsheared pixel");
-}
-
-void TestUserSystem::interactiveCreationOnASkewRectLandsOnTheMapping()
-{
-    QCustomPlot plot;
-    SkewRect* rect = skewRect(plot);
-    SkewSystem* system = rect->skew();
-    plot.setItemCreator(
-            [](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemLine>(); });
-    plot.setCreationModeEnabled(true);
-
-    const QPointF click = pixelOf(system->pixelOf(5, 5));
-    sendMouseClick(&plot, click.toPoint());
-    QCOMPARE(plot.itemCount(), 1);
-    auto* line = qobject_cast<QCPItemLine*>(plot.item(0));
-    QVERIFY(line);
-    QVERIFY2(near(line->start->coords(), QPointF(5, 5), 0.6),
-             "interactive creation landed at the unsheared data point");
-    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
 
 void TestUserSystem::addGraphOnABendRectIsRefused()

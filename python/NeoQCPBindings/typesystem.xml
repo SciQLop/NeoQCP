@@ -500,8 +500,6 @@
     <rejection class="QCustomPlot" field-name="mBufferDevicePixelRatio"/>
     <rejection class="QCustomPlot" field-name="mCompositePipeline"/>
     <rejection class="QCustomPlot" field-name="mCompositeUbo"/>
-    <rejection class="QCustomPlot" field-name="mCreationModeEnabled"/>
-    <rejection class="QCustomPlot" field-name="mCreationModifier"/>
     <rejection class="QCustomPlot" field-name="mCurrentLayer"/>
     <rejection class="QCustomPlot" field-name="mDataSwapDebounce"/>
     <rejection class="QCustomPlot" field-name="mDataSwapMaxWait"/>

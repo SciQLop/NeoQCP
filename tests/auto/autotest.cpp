@@ -16,7 +16,6 @@
 #include "test-connector/test-connector.h"
 #include "test-coordinate-system/test-coordinate-system.h"
 #include "test-coords/test-coords.h"
-#include "test-creation-mode/test-creation-mode.h"
 #include "test-data-adapters/test-data-adapters.h"
 #include "test-data-feed/test-data-feed.h"
 #include "test-data-locator/test-data-locator.h"
@@ -233,7 +232,6 @@ int main(int argc, char** argv)
     QCPTEST(TestGestures);
     QCPTEST(TestBusyIndicator);
     QCPTEST(TestDataSwap);
-    QCPTEST(TestCreationMode);
     QCPTEST(TestGridRhi);
     QCPTEST(TestScatterRhi);
     QCPTEST(TestSpanRhi);

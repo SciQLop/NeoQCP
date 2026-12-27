@@ -4,7 +4,7 @@ An item joins an axis rect or a polar area with `add<QCPItemText>()` on it: its 
 
 Items are annotations: text, arrows, shapes, markers, highlighted ranges.
 They are not data, so they never appear in the legend and `rescaleAxes()` ignores them.
-This page shows each item type, how to position items and tie them together, and the NeoQCP additions: spans, the message overlay, and interactive item creation.
+This page shows each item type, how to position items and tie them together, and the NeoQCP additions: spans and the message overlay.
 
 Every item derives from <a href="api/classQCPItem.html">QCPItem</a>.
 Create it with `customPlot->add<QCPItemText>()`, or on an axis rect with
@@ -291,42 +291,6 @@ Span edges are converted to pixels in double precision on the CPU.
 Spans stay exact on axes with large values, such as time in seconds since 1970.
 
 A span is drawn on its layer, after that layer's plottables. Items default to the `"annotations"` layer, above the data; put a span on `"background"` to shade behind the data.
-
-## Create items with the mouse
-
-The plot can let the user draw new items.
-You provide two functions:
-
-- An **item creator** builds the item when the user starts.
-- An **item positioner** updates its geometry as the mouse moves.
-
-```{literalinclude} snippets/items.cpp
-:start-after: // [items_creation]
-:end-before: // [/items_creation]
-:language: cpp
-:dedent:
-```
-
-![An empty plot in creation mode, with the Create badge in the corner](images/items-creation.png)
-
-The user then works in three steps:
-
-1. A first click inside the data area calls the creator and starts the item.
-2. Moving the mouse calls the positioner with the first point and the current point, in data coordinates of the axis rect's bottom and left axes.
-3. A second click finishes the item and emits `itemCreated()`.
-
-Escape or a right click cancels: the item is removed and `itemCanceled()` is emitted.
-
-When does a click start creation?
-
-- With `setCreationModeEnabled(true)`, every left click in a data area does. The cursor becomes a cross and each axis rect shows a small *Create* badge.
-- Without it, a click while holding the creation modifier does. The modifier is Shift by default; change it with `setCreationModifier()`.
-
-The creator receives the plot and the axes under the click.
-The positions of the new item are bound to those axes and that axis rect before the positioner runs.
-If you set no positioner, an item with exactly two positions, such as a `QCPItemLine`, gets them set to the first and current points.
-
-The positioner's first parameter names the item type: a handle to it, by value or by `const&`, or a pointer to it. A lambda or a free function both work. An item of another type is not passed on: the positioner is skipped, with one misuse report.
 
 ## Show a message over the plot
 

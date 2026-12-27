@@ -86,8 +86,8 @@ Then use the rect like any axis rect.
 
 - `map(keys, values, out)` maps a whole span of points at once. The library calls it once per array,
   never once per point, so keep the per-point work in a tight loop.
-- `inverse(pixel)` maps one pixel back to data. Items dragged or placed by pixel, anchored item
-  positions and interactive item creation use it. Return NaN for a pixel your frame cannot represent.
+- `inverse(pixel)` maps one pixel back to data. Items dragged or placed by pixel and anchored
+  item positions use it. Return NaN for a pixel your frame cannot represent.
 
 Clicks and rubber-band selection map the data forward and compare pixels, so they never depend on
 `inverse()`. They do map the whole data set on every call (see the limits below).

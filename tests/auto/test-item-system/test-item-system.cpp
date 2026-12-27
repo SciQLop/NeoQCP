@@ -6,9 +6,7 @@
 #include "../../../src/misuse.h"
 #include "../expect-debug.h"
 #include "../retire-helper.h"
-#include <QApplication>
 #include <QImage>
-#include <QMouseEvent>
 
 namespace
 {
@@ -17,23 +15,6 @@ int gMisuses = 0;
 void countMisuse(const char*, const char*)
 {
     ++gMisuses;
-}
-
-void sendMouseClick(QWidget* w, const QPoint& pos)
-{
-    QMouseEvent press(QEvent::MouseButtonPress, pos, w->mapToGlobal(pos), Qt::LeftButton,
-                      Qt::LeftButton, Qt::NoModifier);
-    QMouseEvent release(QEvent::MouseButtonRelease, pos, w->mapToGlobal(pos), Qt::LeftButton,
-                        Qt::NoButton, Qt::NoModifier);
-    QApplication::sendEvent(w, &press);
-    QApplication::sendEvent(w, &release);
-}
-
-void sendMouseMove(QWidget* w, const QPoint& pos)
-{
-    QMouseEvent move(QEvent::MouseMove, pos, w->mapToGlobal(pos), Qt::NoButton, Qt::NoButton,
-                     Qt::NoModifier);
-    QApplication::sendEvent(w, &move);
 }
 
 // A second area under the main one: it has its own axes, and so its own systems.
@@ -289,33 +270,6 @@ void TestItemSystem::itemClipAreaIsTheCartesianClip()
     item->setClipAxisRect(nullptr);
     QVERIFY(!item->clipArea());
     QVERIFY(!item->clipAxisRect());
-}
-
-void TestItemSystem::aCreatedItemBindsTheNewRectsSystem()
-{
-    QCPAxisRect* second = addSecondRect(mPlot);
-    QVERIFY(second->rect().isValid());
-
-    mPlot->setItemCreator([](QCustomPlot& plot, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>)
-                          { return plot.add<QCPItemLine>(); });
-    mPlot->setCreationModeEnabled(true);
-
-    QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
-    const QPoint p1 = second->rect().center() - QPoint(20, 20);
-    const QPoint p2 = second->rect().center() + QPoint(20, 20);
-    sendMouseClick(mPlot, p1);
-    sendMouseMove(mPlot, p2);
-    QApplication::processEvents();
-    sendMouseClick(mPlot, p2);
-
-    QCOMPARE(created.count(), 1);
-    auto* item = created.at(0).at(0).value<QCPItem*>();
-    QVERIFY(item);
-    QCPItemPosition* position = item->positions().first().get();
-    // The item constructor bound the main rect's default pair; creation rebinds the clicked one.
-    QVERIFY(position->system());
-    QCOMPARE(position->system()->area(), static_cast<QCPArea*>(second));
-    QCOMPARE(position->area(), static_cast<QCPArea*>(second));
 }
 
 void TestItemSystem::aTextFollowsAPolarDataPoint()
