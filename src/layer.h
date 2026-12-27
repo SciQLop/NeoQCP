@@ -435,14 +435,14 @@ protected:
 
     //! The body of a plain setter: the same value does nothing; another one asks for a redraw, is
     //! stored and is announced.
-    template <typename Self, typename Value, typename Owner, typename Arg>
-    void change(this Self& self, Value& member, const std::type_identity_t<Value>& value,
+    template <typename Value, typename Owner, typename Arg>
+    void change(Value& member, const std::type_identity_t<Value>& value,
                 void (Owner::*changed)(Arg));
 
     //! The same, with \a redraw called instead of update(): a class whose look change dirties more
-    //! than its own layer shadows change() with this.
-    template <typename Self, typename Value, typename Owner, typename Arg, typename Redraw>
-    void changeWith(this Self& self, Value& member, const std::type_identity_t<Value>& value,
+    //! than its own layer calls this from its own change().
+    template <typename Value, typename Owner, typename Arg, typename Redraw>
+    void changeWith(Value& member, const std::type_identity_t<Value>& value,
                     void (Owner::*changed)(Arg), Redraw&& redraw);
 
     // non-property methods:

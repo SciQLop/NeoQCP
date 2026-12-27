@@ -1349,16 +1349,15 @@ void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArg
     qcpEmitHeard(sender, plot, signal, std::forward<Args>(args)...);
 }
 
-template <typename Self, typename Value, typename Owner, typename Arg>
-void QCPLayerable::change(this Self& self, Value& member, const std::type_identity_t<Value>& value,
+template <typename Value, typename Owner, typename Arg>
+void QCPLayerable::change(Value& member, const std::type_identity_t<Value>& value,
                           void (Owner::*changed)(Arg))
 {
-    self.changeWith(member, value, changed, [&self] { self.update(); });
+    this->changeWith(member, value, changed, [this] { update(); });
 }
 
-template <typename Self, typename Value, typename Owner, typename Arg, typename Redraw>
-void QCPLayerable::changeWith(this Self& self, Value& member,
-                              const std::type_identity_t<Value>& value,
+template <typename Value, typename Owner, typename Arg, typename Redraw>
+void QCPLayerable::changeWith(Value& member, const std::type_identity_t<Value>& value,
                               void (Owner::*changed)(Arg), Redraw&& redraw)
 {
     const QCPEmissionScope scope;
@@ -1366,7 +1365,7 @@ void QCPLayerable::changeWith(this Self& self, Value& member,
         return;
     redraw();
     member = value;
-    qcpEmit(static_cast<Owner*>(&self), self.mParentPlot, changed, member);
+    qcpEmit(static_cast<Owner*>(this), mParentPlot, changed, member);
 }
 
 /*!

@@ -553,11 +553,11 @@ protected:
     // A look change moves every axis, grid and plottable of the rect.
     virtual void markAppearanceDirty() override;
     //! The body of a plain setter on a cartesian axis: markAppearanceDirty() replaces update().
-    template <typename Self, typename Value, typename Owner, typename Arg>
-    void change(this Self& self, Value& member, const std::type_identity_t<Value>& value,
+    template <typename Value, typename Owner, typename Arg>
+    void change(Value& member, const std::type_identity_t<Value>& value,
                 void (Owner::*changed)(Arg))
     {
-        self.changeWith(member, value, changed, [&self] { self.markAppearanceDirty(); });
+        this->changeWith(member, value, changed, [this] { markAppearanceDirty(); });
     }
     [[nodiscard]] virtual bool checkLinkSource(const QCPAxisBase* source) const override;
     virtual void rangeDidChange(const QCPRange& oldRange) override;
