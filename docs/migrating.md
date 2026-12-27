@@ -170,7 +170,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
   | `plot->rescaleAxes(false)`, `axis->rescale(false)` | `rescaleAxes({ .onlyVisible = false })`, `rescale({ .onlyVisible = false })` |
   | `graph->rescaleAxes(true)`, `rescaleKeyAxis(true)` | `rescaleAxes({ .onlyEnlarge = true })`, `rescaleKeyAxis({ .onlyEnlarge = true })` |
   | `graph->rescaleValueAxis(false, true)` | `rescaleValueAxis({ .inKeyRange = true })` |
-  | `colorMap->rescaleDataRange(true)` | `rescaleDataRange()`: always all the data |
+  | `colorMap->rescaleDataRange(true)`, `rescaleDataRange()` | `rescaleDataRange()`: always all the data as it is now, never bounds from earlier |
   | `colorScale->rescaleDataRange(false)` | `rescaleDataRange({ .onlyVisible = false })` |
 
 - **`QCPPolarArea::rescale()` fits the axes, not graph after graph.** Two graphs on one radial axis are both in view, and the axis leaves its `rescaleMargin()`.
@@ -238,7 +238,7 @@ Assigning a `T*` to an existing handle still works.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
 A getter of a list returns the element type's fluent handle whenever that type has an ops class, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, `plottables()` and `items()`, a system's `plottables()`, a plottable group's `members()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`, and the plot's and a layer's `selectedPlottables()`, `selectedItems()` and `children()`.
 A list whose element type has no ops class keeps plain handles: `allAxes()`, `identityFollowers()`, `linkedFollowers()`, `elements()`, `areas()`, `systems()`, a legend's `selectedItems()`, a colour scale's `users()` and `dependentLayers()`.
-Signals carry raw pointers, as before.
+Signals carry raw pointers, as before. The plot's click and double-click signals carry handles, and `tickerChanged()` and `labelRendererChanged()` carry the shared pointer.
 
 Some getters hand out a part handle or a reference instead of a `QCPHandle`:
 `QCPItem::positions()` and `anchors()` (lists of them), `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, and a colour map's `data()`.

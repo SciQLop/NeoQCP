@@ -305,7 +305,6 @@ protected:
     [[nodiscard]] int laneStepsTo(const QPointF& pos) const;
     [[nodiscard]] double keysPerPixels(double px) const;
     void markLayersDirty();
-    void requestRepaint();
     //! False, and one misuse the first time, while there is no lane layout (none given, or
     //! deleted): such a timeline draws and edits nothing.
     [[nodiscard]] bool hasLaneLayout() const;

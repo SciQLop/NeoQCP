@@ -725,11 +725,6 @@ void QCPIntervals::markLayersDirty()
         overlay->markDirty();
 }
 
-void QCPIntervals::requestRepaint()
-{
-    markLayersDirty(); // marking schedules the repaint
-}
-
 void QCPIntervals::update()
 {
     if (!mCore.newGeneration())
@@ -994,7 +989,7 @@ void QCPIntervals::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
     if (mRubberBand)
     {
         mRubberBand = QRectF(startPos, event->pos()).normalized();
-        requestRepaint();
+        markLayersDirty(); // marking schedules the repaint
     }
     else if (mGesture)
         updateGesture(event->pos());
@@ -1006,7 +1001,7 @@ void QCPIntervals::mouseReleaseEvent(QMouseEvent* event, const QPointF& startPos
     {
         // Selecting last: a selection slot may delete this timeline.
         mRubberBand.reset();
-        requestRepaint();
+        markLayersDirty();
         setSelectedRows(rowsInRect(QRectF(startPos, event->pos()).normalized()));
     }
     else if (mGesture)
@@ -1161,7 +1156,7 @@ void QCPIntervals::updateGesture(const QPointF& pos)
     if (!laidOut()) // the axis or lanes were deleted mid-gesture: drop the edit
     {
         mGesture.reset();
-        requestRepaint();
+        markLayersDirty();
         return;
     }
     auto& g = *mGesture;
@@ -1183,14 +1178,14 @@ void QCPIntervals::updateGesture(const QPointF& pos)
         g.preview = qcp::intervals::applyDrag(g.rows, dragKind(g.kind), shift.dt, shift.laneSteps,
                                               mLayout->displayLanes());
     }
-    requestRepaint();
+    markLayersDirty();
 }
 
 void QCPIntervals::finishGesture()
 {
     const Gesture g = std::move(*mGesture);
     mGesture.reset();
-    requestRepaint();
+    markLayersDirty();
     if (!g.moved || g.preview.empty() || !laidOut())
         return;
     if (g.kind != Gesture::Create)
@@ -1227,7 +1222,7 @@ void QCPIntervals::handleKeyPress(QKeyEvent* event)
     {
         mGesture.reset();
         mRubberBand.reset();
-        requestRepaint();
+        markLayersDirty();
         event->accept();
         return;
     }
