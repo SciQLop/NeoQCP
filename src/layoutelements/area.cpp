@@ -488,11 +488,7 @@ void QCPArea::setBackground(const QPixmap& pm, bool scaled, Qt::AspectRatioMode 
 */
 void QCPArea::setBackgroundScaled(bool scaled)
 {
-    if (scaled == mBackgroundScaled)
-        return;
-    mBackgroundScaled = scaled;
-    update();
-    qcpEmit(this, mParentPlot, &QCPArea::backgroundScaledChanged, backgroundScaled());
+    change(mBackgroundScaled, scaled, &QCPArea::backgroundScaledChanged);
 }
 
 /*!
@@ -504,11 +500,7 @@ void QCPArea::setBackgroundScaled(bool scaled)
 */
 void QCPArea::setBackgroundScaledMode(Qt::AspectRatioMode mode)
 {
-    if (mode == mBackgroundScaledMode)
-        return;
-    mBackgroundScaledMode = mode;
-    update();
-    qcpEmit(this, mParentPlot, &QCPArea::backgroundScaledModeChanged, backgroundScaledMode());
+    change(mBackgroundScaledMode, mode, &QCPArea::backgroundScaledModeChanged);
 }
 
 /*! \internal

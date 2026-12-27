@@ -750,11 +750,7 @@ QCPLegend::SelectableParts QCPLegend::selectedParts() const
 void QCPLegend::setBorderPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::BorderPen);
-    if (pen == mBorderPen)
-        return;
-    update();
-    mBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPLegend::borderPenChanged, borderPen());
+    change(mBorderPen, pen, &QCPLegend::borderPenChanged);
 }
 
 /*!
@@ -763,11 +759,7 @@ void QCPLegend::setBorderPen(const QPen& pen)
 void QCPLegend::setBrush(const QBrush& brush)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::Brush);
-    if (brush == mBrush)
-        return;
-    update();
-    mBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPLegend::brushChanged, this->brush());
+    change(mBrush, brush, &QCPLegend::brushChanged);
 }
 
 /*!
@@ -837,11 +829,7 @@ void QCPLegend::writeTextColor(const QColor& color)
 */
 void QCPLegend::setIconSize(const QSize& size)
 {
-    if (size == mIconSize)
-        return;
-    update();
-    mIconSize = size;
-    qcpEmit(this, mParentPlot, &QCPLegend::iconSizeChanged, iconSize());
+    change(mIconSize, size, &QCPLegend::iconSizeChanged);
 }
 
 /*!
@@ -867,11 +855,7 @@ void QCPLegend::setIconTextPadding(QCP::PixelLength padding)
 */
 void QCPLegend::setIconBorderPen(const QPen& pen)
 {
-    if (pen == mIconBorderPen)
-        return;
-    update();
-    mIconBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPLegend::iconBorderPenChanged, iconBorderPen());
+    change(mIconBorderPen, pen, &QCPLegend::iconBorderPenChanged);
 }
 
 /*!
@@ -967,11 +951,7 @@ void QCPLegend::setSelectedParts(const SelectableParts& selected)
 void QCPLegend::setSelectedBorderPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedBorderPen);
-    if (pen == mSelectedBorderPen)
-        return;
-    update();
-    mSelectedBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPLegend::selectedBorderPenChanged, selectedBorderPen());
+    change(mSelectedBorderPen, pen, &QCPLegend::selectedBorderPenChanged);
 }
 
 /*!
@@ -982,11 +962,7 @@ void QCPLegend::setSelectedBorderPen(const QPen& pen)
 void QCPLegend::setSelectedIconBorderPen(const QPen& pen)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedIconBorderPen);
-    if (pen == mSelectedIconBorderPen)
-        return;
-    update();
-    mSelectedIconBorderPen = pen;
-    qcpEmit(this, mParentPlot, &QCPLegend::selectedIconBorderPenChanged, selectedIconBorderPen());
+    change(mSelectedIconBorderPen, pen, &QCPLegend::selectedIconBorderPenChanged);
 }
 
 /*!
@@ -998,11 +974,7 @@ void QCPLegend::setSelectedIconBorderPen(const QPen& pen)
 void QCPLegend::setSelectedBrush(const QBrush& brush)
 {
     mThemedColors.claim(qcp::detail::ThemedColor::SelectedBrush);
-    if (brush == mSelectedBrush)
-        return;
-    update();
-    mSelectedBrush = brush;
-    qcpEmit(this, mParentPlot, &QCPLegend::selectedBrushChanged, selectedBrush());
+    change(mSelectedBrush, brush, &QCPLegend::selectedBrushChanged);
 }
 
 /*!
