@@ -408,62 +408,36 @@ void QCPHistogram2D::drawLegendIcon(QCPDrawContext& icon) const
 
 void QCPHistogram2D::setContourLevels(const QVector<double>& levels)
 {
-    const QCPEmissionScope scope;
-    // Always applied: it also turns automatic levels off, which the levels alone do not show.
-    if (qcp::detail::editContours(this, [&] { return mContours.setLevels(levels); }))
-        qcpEmit(this, mParentPlot, &QCPHistogram2D::contourLevelsChanged, contourLevels());
+    editContours<true>([&] { return mContours.setLevels(levels); },
+                       &QCPHistogram2D::contourLevelsChanged, levels);
 }
 
 void QCPHistogram2D::setAutoContourLevels(int count)
 {
-    const QCPEmissionScope scope;
-    // Automatic levels drop the explicit ones.
-    if (qcp::detail::editContours(this, [&] { return mContours.setAutoLevels(count); }))
-        qcpEmit(this, mParentPlot, &QCPHistogram2D::contourLevelsChanged, contourLevels());
+    editContours<true>([&] { return mContours.setAutoLevels(count); },
+                       &QCPHistogram2D::contourLevelsChanged, QVector<double>());
 }
 
 void QCPHistogram2D::setContourPen(const QPen& pen)
 {
-    const QCPEmissionScope scope;
-    if (pen == contourPen())
-        return;
-    qcp::detail::editContours(this, [&] { return mContours.setPen(pen); });
-    qcpEmit(this, mParentPlot, &QCPHistogram2D::contourPenChanged, contourPen());
+    editContours([&] { return mContours.setPen(pen); }, &QCPHistogram2D::contourPenChanged, pen);
 }
 
 void QCPHistogram2D::setContourStyles(const QVector<QCPContourStyle>& styles)
 {
-    for (const QCPContourStyle& style : styles)
-        QCP_CHECK_OR_RETURN(std::isfinite(style.level),
-                            "contour styles need finite levels");
-    if (styles == contourStyles())
-        return;
-    const QCPEmissionScope scope;
-    qcp::detail::editContours(this, [&] { return mContours.setStyles(styles); });
-    qcpEmit(this, mParentPlot, &QCPHistogram2D::contourStylesChanged);
+    editContours([&] { return mContours.setStyles(styles); }, &QCPHistogram2D::contourStylesChanged);
 }
 
 void QCPHistogram2D::setContourLabelFormat(const QCPContourLabelFormat& format)
 {
-    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
-                        "contour label precision must be between 0 and 99");
-    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
-                            || format.format == 'g' || format.format == 'G',
-                        "contour label format must be one of e, E, f, g, G");
-    if (format == contourLabelFormat())
-        return;
-    const QCPEmissionScope scope;
-    qcp::detail::editContours(this, [&] { return mContours.setLabelFormat(format); });
-    qcpEmit(this, mParentPlot, &QCPHistogram2D::contourLabelFormatChanged);
+    editContours([&] { return mContours.setLabelFormat(format); },
+                 &QCPHistogram2D::contourLabelFormatChanged);
 }
 
 void QCPHistogram2D::setContourLabelEnabled(bool enabled)
 {
-    const QCPEmissionScope scope;
-    if (enabled == mContours.labelsEnabled())
-        return;
-    qcp::detail::editContours(this, [&] { return mContours.setLabelsEnabled(enabled); });
-    qcpEmit(this, mParentPlot, &QCPHistogram2D::contourLabelEnabledChanged, contourLabelEnabled());
+    editContours([&] { return mContours.setLabelsEnabled(enabled); },
+                 &QCPHistogram2D::contourLabelEnabledChanged, enabled);
 }
 
 QCPRange QCPHistogram2D::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const

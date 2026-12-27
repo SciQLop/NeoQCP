@@ -13,6 +13,7 @@
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
 #include <datasource/colormap-data.h>
+#include <misuse.h>
 #include <utility>
 #include <vector>
 
@@ -45,6 +46,8 @@ bool QCPContourOverlay::setPen(const QPen& pen)
 
 bool QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
 {
+    for (const QCPContourStyle& style : styles)
+        QCP_CHECK_OR_RETURN(std::isfinite(style.level), "contour styles need finite levels", false);
     if (styles == mStyles)
         return false;
     mStyles = styles;
@@ -54,6 +57,11 @@ bool QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
 
 bool QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
 {
+    QCP_CHECK_OR_RETURN(format.precision >= 0 && format.precision <= 99,
+                        "contour label precision must be between 0 and 99", false);
+    QCP_CHECK_OR_RETURN(format.format == 'e' || format.format == 'E' || format.format == 'f'
+                            || format.format == 'g' || format.format == 'G',
+                        "contour label format must be one of e, E, f, g, G", false);
     if (mLabelFormat == format)
         return false;
     mLabelFormat = format;

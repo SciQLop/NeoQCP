@@ -2,12 +2,25 @@
 #include "plottable.h"
 #include <axis/axis.h>
 #include <colorgradient.h>
+#include <core.h>
 #include <layoutelements/layoutelement-colorscale.h>
+#include <misuse.h>
+#include <source_location>
+#include <type_traits>
+#include <utility>
 
 class QCPColormapRenderer;
 
 namespace qcp::detail
 {
+template <typename Signal>
+struct ContourSignalSender;
+template <typename Sender, typename... Args>
+struct ContourSignalSender<void (Sender::*)(Args...)>
+{
+    using type = Sender;
+};
+
 // The colour part of a map's options, on a map that has its data: a range that is not given is
 // fitted.
 template <typename Map, typename Options>
@@ -113,6 +126,35 @@ protected:
     //! Pushes the gradient, data range and data scale into \a renderer, then repaints.
     void applyColorMapping(QCPColormapRenderer& renderer);
 
+    //! Runs one contour edit under the emission scope: when \a edit reports a change, repaints once
+    //! and emits \a signal with \a arg. With \a AlwaysRedraw the plottable repaints even when the
+    //! overlay reports no change. A misuse inside \a edit names the setter \a where.
+    template <bool AlwaysRedraw = false, typename Edit, typename Signal, typename Arg>
+    void editContours(Edit&& edit, Signal signal, Arg&& arg,
+                      std::source_location where = std::source_location::current())
+    {
+        using Sender = typename qcp::detail::ContourSignalSender<std::remove_cvref_t<Signal>>::type;
+        editContoursThen<AlwaysRedraw>(
+            std::forward<Edit>(edit),
+            [&]
+            {
+                qcpEmit(static_cast<Sender*>(this), mParentPlot, signal,
+                        std::forward<Arg>(arg));
+            },
+            where);
+    }
+
+    //! The same for a signal with no argument.
+    template <bool AlwaysRedraw = false, typename Edit, typename Signal>
+    void editContours(Edit&& edit, Signal signal,
+                      std::source_location where = std::source_location::current())
+    {
+        using Sender = typename qcp::detail::ContourSignalSender<std::remove_cvref_t<Signal>>::type;
+        editContoursThen<AlwaysRedraw>(
+            std::forward<Edit>(edit),
+            [&] { qcpEmit(static_cast<Sender*>(this), mParentPlot, signal); }, where);
+    }
+
     //! Sets the data range to \a bounds; bounds of one value come to the middle of the range.
     void fitDataRange(const QCPRange& bounds);
 
@@ -147,6 +189,19 @@ protected:
     bool mDataScaleChosen = false;
 
 private:
+    template <bool AlwaysRedraw, typename Edit, typename EmitSignal>
+    void editContoursThen(Edit&& edit, EmitSignal&& emitSignal,
+                          const std::source_location& where)
+    {
+        const qcp::MisuseSite site(where);
+        const QCPEmissionScope scope;
+        const bool changed = edit();
+        if (changed || AlwaysRedraw)
+            update();
+        if (changed)
+            emitSignal();
+    }
+
     //! Which scale this plottable uses: its rect's (the default), the one setColorScale() picked,
     //! or none. Only setColorScale() changes it; dropping the scale on the way (no colour values
     //! left, the scale deleted, a take) keeps it.

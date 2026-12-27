@@ -208,17 +208,3 @@ private:
     QVector<double> mLastLevels;
     QVector<Label> mLastLabels;
 };
-
-namespace qcp::detail
-{
-// The shared body of a contour setter: mark the plottable before and after \a edit changes the
-// overlay, and pass on whether the overlay reports a change.
-template <typename Plottable, typename Edit>
-bool editContours(Plottable* plottable, Edit&& edit)
-{
-    plottable->update();
-    const bool changed = edit();
-    plottable->update();
-    return changed;
-}
-} // namespace qcp::detail
