@@ -772,7 +772,7 @@ void MainWindow::genQCPColorMap()
   QCPColorGradient gradient = colorMap->gradient();
   gradient.loadPreset(QCPColorGradient::gpJet);
   colorMap->setGradient(gradient);
-  colorMap->rescaleDataRange(true);
+  colorMap->rescaleDataRange();
   customPlot->rescaleAxes();
   customPlot->xAxis->scaleRange(1.25, customPlot->xAxis->range().center());
   customPlot->yAxis->scaleRange(1.25, customPlot->yAxis->range().center());
@@ -989,7 +989,7 @@ void MainWindow::genQCPColorGradient()
     gradient.loadPreset(static_cast<QCPColorGradient::GradientPreset>(presetEnum.value(i)));
     gradient.setPeriodic(false);
     colorMap->setGradient(gradient);
-    colorMap->rescaleDataRange(true);
+    colorMap->rescaleDataRange();
     customPlot->rescaleAxes();
     
     QCPItemText *text = customPlot->add<QCPItemText>();

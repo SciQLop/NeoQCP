@@ -81,9 +81,8 @@ The angular axis has most of those setters too, for its tick labels around the c
 
 ## Fitting and interaction
 
-A polar graph is not a `QCPPlottable`.
-So `QCustomPlot::rescaleAxes()` and `plottableCount()` do not see it.
-Use the graph's own `rescaleAxes()`, `rescaleKeyAxis()` and `rescaleValueAxis()`, or `rescale()` on the area or an axis.
+`area->rescale()` fits every radial axis to the plottables on it, with the options of `QCPAxis::rescale()`: `rescale({ .margin = 0 })` ends the disc on the largest radius.
+`QCustomPlot::rescaleAxes()` does the same for every area of the plot. The angular axis keeps its full turn.
 
 The mouse pans and zooms the radial axis, like a cartesian one: `QCP::iRangeDrag` and `QCP::iRangeZoom` are on by default.
 Rotating and zooming the angular axis with the mouse is off by default. Turn it on with `angularAxis->setRangeDraggable(true)` and `setRangeZoomable(true)`.

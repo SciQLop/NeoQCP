@@ -420,7 +420,7 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
     if (!name.isEmpty())
         plot->setName(name);
     plot->setDataSource(std::move(source));
-    plot->rescaleDataRange(true);
+    plot->rescaleDataRange();
     return plot.get();
 }
 

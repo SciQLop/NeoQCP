@@ -164,14 +164,14 @@ void TestQCustomPlot::rescaleAxes_GraphVisibility()
   mPlot->graph(1)->setVisible(false);
   
   // test rescaling with respect to all graphs, even invisible ones:
-  mPlot->rescaleAxes(false);
+  mPlot->rescaleAxes({ .onlyVisible = false });
   QCOMPARE(mPlot->xAxis->range().lower, 3.0);
   QCOMPARE(mPlot->xAxis->range().upper, 7.0);
   QCOMPARE(mPlot->yAxis->range().lower, -3.0);
   QCOMPARE(mPlot->yAxis->range().upper, 1.0);
   
   // test rescaling with respect to all visible graphs:
-  mPlot->rescaleAxes(true);
+  mPlot->rescaleAxes();
   QCOMPARE(mPlot->xAxis->range().lower, 4.0);
   QCOMPARE(mPlot->xAxis->range().upper, 6.0);
   QCOMPARE(mPlot->yAxis->range().lower, -2.0);

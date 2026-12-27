@@ -78,7 +78,7 @@ void MainWindow::snippetQCPColorMap()
     for (int y=0; y<50; ++y)
       colorMap->data()->setCell({x, y}, qCos(x/10.0)+qSin(y/10.0));
   colorMap->setGradient(QCPColorGradient::gpPolar);
-  colorMap->rescaleDataRange(true);
+  colorMap->rescaleDataRange();
   customPlot->rescaleAxes();
   customPlot->replot();
   //! [qcpcolormap-creation-2]

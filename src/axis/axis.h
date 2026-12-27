@@ -893,9 +893,9 @@ public:
         return this->apply([&](T& a) { a.setAutoscale(enabled); });
     }
     //! Chains \ref QCPAxisBase::rescale: fits the range to the data now, and stops the autoscale.
-    Ret rescale(bool onlyVisiblePlottables = true)
+    Ret rescale(const QCPRescaleOptions& options = { })
     {
-        return this->apply([&](T& a) { a.rescale(onlyVisiblePlottables); });
+        return this->apply([&](T& a) { a.rescale(options); });
     }
     Ret linkTo(const QCPHandle<QCPAxis>& source, const QCPAxisFunction& forward = {},
                const QCPAxisFunction& inverse = {})

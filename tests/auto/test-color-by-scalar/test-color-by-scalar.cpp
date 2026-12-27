@@ -1139,7 +1139,7 @@ void TestColorByScalar::rescaleSeesALine()
              "the line's colour bounds are not the range of its values");
     QVERIFY(found);
 
-    scale->rescaleDataRange(true);
+    scale->rescaleDataRange();
     QCOMPARE(scale->dataRange().upper, 7.0);
     QCOMPARE(mg->dataRange().upper, 7.0);
 }

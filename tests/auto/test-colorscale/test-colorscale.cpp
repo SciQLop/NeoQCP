@@ -70,7 +70,7 @@ void TestColorScale::mapsOnOneRectShareItsScale()
     QCOMPARE(map1->colorScale(), scale.get());
     QCOMPARE(map2->colorScale(), scale.get());
 
-    scale->rescaleDataRange(true);
+    scale->rescaleDataRange();
     QCOMPARE(scale->dataRange().lower, 1.0);
     QCOMPARE(scale->dataRange().upper, 9.0);
     QCOMPARE(map1->dataRange().upper, 9.0);
@@ -345,17 +345,17 @@ void TestColorScale::aConstantMapFitsItsOwnRange()
                                                      std::vector<double> { 50, 50, 50, 50 },
                                                      { .colorBar = !detached });
         QVERIFY(map);
-        map->rescaleDataRange(true);
+        map->rescaleDataRange();
         const QCPRange range = map->dataRange();
         QCOMPARE((range.lower + range.upper) / 2.0, 50.0);
         QVERIFY(range.lower < 50.0 && range.upper > 50.0);
-        map->rescaleDataRange(true);
+        map->rescaleDataRange();
         QCOMPARE(map->dataRange(), range);
     }
     // One that never had a range has no width to keep.
     QCPColorMap alone;
     alone.setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 50, 50, 50, 50 });
-    alone.rescaleDataRange(true);
+    alone.rescaleDataRange();
     QVERIFY(alone.dataRange().lower < 50.0 && alone.dataRange().upper > 50.0);
 }
 
@@ -381,7 +381,7 @@ void TestColorScale::aConstantMapRescalesWithTheLinearRule()
         const QCPRange before = scale->dataRange();
         const double oldWidth = before.size();
 
-        scale->rescaleDataRange(true);
+        scale->rescaleDataRange();
         const QCPRange got = scale->dataRange();
         QVERIFY2(qAbs(got.size() - oldWidth) < 1e-9,
                  qPrintable(QStringLiteral("constant %1: width %2, expected %3")
@@ -598,8 +598,8 @@ void TestColorScale::aColourFitPastTheBoundIsSilent()
     QVERIFY(scale);
     const QCPRange before = scale->dataRange();
 
-    scale->rescaleDataRange(true);
-    map->rescaleDataRange(true);
+    scale->rescaleDataRange();
+    map->rescaleDataRange();
     mPlot->replot();
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));

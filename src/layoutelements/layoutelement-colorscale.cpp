@@ -754,12 +754,12 @@ QCPRange qcp::detail::showableDataRange(const QCPRange& bounds, const QCPRange& 
 }
 
 /*!
-  Changes the data range such that all color maps associated with this color scale are fully mapped
-  to the gradient in the data dimension.
+  Changes the data range such that the visible color maps associated with this color scale are fully
+  mapped to the gradient in the data dimension; \a options.onlyVisible false counts the hidden ones.
 
   \see setDataRange
 */
-void QCPColorScale::rescaleDataRange(bool onlyVisibleMaps)
+void QCPColorScale::rescaleDataRange(const QCPColorFitOptions& options)
 {
     QCPRange newRange;
     bool haveRange = false;
@@ -789,7 +789,7 @@ void QCPColorScale::rescaleDataRange(bool onlyVisibleMaps)
     };
     for (const auto& user : liveUsers(mUsers))
     {
-        if (!user || (onlyVisibleMaps && !user->realVisibility()))
+        if (!user || (options.onlyVisible && !user->realVisibility()))
             continue;
         bool found = false;
         const QCPRange mapRange = user->colorDataBounds(found);

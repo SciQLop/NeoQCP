@@ -3979,34 +3979,17 @@ double QCustomPlot::replotTime(bool average) const
   Rescales the axes such that all plottables (like graphs) in the plot are fully visible.
 
   Only the plottables whose visibility is set to true (QCPLayerable::setVisible) are used, as the
-  fit every replot makes does; pass \a onlyVisiblePlottables false to include the hidden ones.
+  fit every replot makes does; \a options.onlyVisible false includes the hidden ones.
 
-  Each axis leaves its own rescaleMargin() blank on each side of what it fits.
+  Each axis leaves its own rescaleMargin() blank on each side of what it fits, or \a options.margin
+  when it is set. That one is no property: a later rescaleAxes() is not affected.
 
   \see QCPPlottable::rescaleAxes, QCPAxis::rescale, QCPAxisBase::setRescaleMargin
 */
-void QCustomPlot::rescaleAxes(bool onlyVisiblePlottables)
-{
-    rescaleAxesWith(onlyVisiblePlottables, std::nullopt);
-}
-
-/*! \overload
-
-  Same as above, but with \a margin of the fitted span left blank on each side of every axis of this
-  call, whatever their rescaleMargin(): one fit that does not depend on the axes' properties. \a
-  margin is no property, so a later rescaleAxes() is not affected.
-
-  \see QCPAxisBase::rescale
-*/
-void QCustomPlot::rescaleAxes(bool onlyVisiblePlottables, double margin)
-{
-    rescaleAxesWith(onlyVisiblePlottables, margin);
-}
-
-void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin)
+void QCustomPlot::rescaleAxes(const QCPRescaleOptions& options)
 {
     // One report for the call, not one per axis: the axes' own rescale() would report it again.
-    QCP_CHECK_OR_RETURN(!margin || qcp::validRescaleMargin(*margin),
+    QCP_CHECK_OR_RETURN(!options.margin || qcp::validRescaleMargin(*options.margin),
                         "a rescale margin is a fraction: finite and not negative", );
     const QCPEmissionScope scope;
     const QList<QPointer<QCPAxisBase>> axes = allAxes();
@@ -4021,7 +4004,7 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     for (const auto& axis : axes)
         if (axis && !(axis->isIdentityFollower() && walked(axis->doLinkSource())))
             // a rangeChanged slot may delete the others
-            axis->rescale(onlyVisiblePlottables, margin.value_or(axis->receivingMargin()));
+            axis->rescale(options);
 }
 
 QList<QPointer<QCPAxisBase>> QCustomPlot::allAxes() const

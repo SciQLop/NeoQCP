@@ -512,7 +512,7 @@ QCPRange QCPHexbin::colorDataBounds(bool& found) const
     return found ? QCPRange(lower, upper) : QCPRange();
 }
 
-void QCPHexbin::rescaleDataRange(bool /* the range is always made of all the bins */)
+void QCPHexbin::rescaleDataRange()
 {
     mRangeToReplace = dataRange();
     if (mPipeline.result() && !mPipeline.isBusy())

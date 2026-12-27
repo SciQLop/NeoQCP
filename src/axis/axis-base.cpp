@@ -619,7 +619,8 @@ void QCPAxisBase::applyRescaleMargin(double fraction)
   recentres the current range instead (see rescaleTo).
 
   Only the plottables whose visibility is set to true are used, as the fit every replot makes
-  does; pass \a onlyVisiblePlottables false to include the hidden ones.
+  does; \a options.onlyVisible false includes the hidden ones. \a options.margin replaces the
+  receiving axis' rescaleMargin() for this call and leaves the property alone.
 
   A fit asked for from code is an answer to "which range", as setRange is: the axis stops
   following its data, so a fit that differs from the replot's (a window, another margin, the hidden
@@ -627,9 +628,13 @@ void QCPAxisBase::applyRescaleMargin(double fraction)
 
   \see QCPPlottable::rescaleAxes, QCustomPlot::rescaleAxes, setAutoscale
 */
-void QCPAxisBase::rescale(bool onlyVisiblePlottables)
+void QCPAxisBase::rescale(const QCPRescaleOptions& options)
 {
-    rescale(onlyVisiblePlottables, receivingMargin());
+    const double margin = options.margin.value_or(receivingMargin());
+    QCP_CHECK_OR_RETURN(qcp::validRescaleMargin(margin),
+                        "a rescale margin is a fraction: finite and not negative", );
+    fitData(options.onlyVisible, margin);
+    applyAutoscale(false);
 }
 
 /*!
@@ -640,19 +645,6 @@ double QCPAxisBase::receivingMargin() const
 {
     const QCPAxisBase* source = isIdentityFollower() ? doLinkSource() : nullptr;
     return source ? source->mRescaleMargin : mRescaleMargin;
-}
-
-/*! \overload
-
-  Same as above, but with \a margin instead of the receiving axis' rescaleMargin(), which is left
-  unchanged: one fit that does not depend on the axes' properties.
-*/
-void QCPAxisBase::rescale(bool onlyVisiblePlottables, double margin)
-{
-    QCP_CHECK_OR_RETURN(qcp::validRescaleMargin(margin),
-                        "a rescale margin is a fraction: finite and not negative", );
-    fitData(onlyVisiblePlottables, margin);
-    applyAutoscale(false);
 }
 
 /*! \internal

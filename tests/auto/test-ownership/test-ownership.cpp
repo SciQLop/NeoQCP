@@ -1457,7 +1457,7 @@ void TestOwnership::newColorScaleDuringTeardown()
                 scale->setType(QCPAxis::atBottom);
                 scale->setRangeDrag(true);
                 scale->setRangeZoom(true);
-                scale->rescaleDataRange(false);
+                scale->rescaleDataRange({ .onlyVisible = false });
                 QVERIFY(scale->axis().isUnset() || scale->axis().get());
             });
 

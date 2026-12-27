@@ -214,7 +214,7 @@ DOC_SNIPPET(graphs_shared, 600, 420)
     overview->setPen(QPen(QColor(31, 119, 180), 1));
     detail->setPen(QPen(QColor(214, 39, 40), 1.5));
     detailRect->xAxis().setRange(40, 45);
-    detail->rescaleValueAxis(false, true);
+    detail->rescaleValueAxis({ .inKeyRange = true });
     // [/graphs_shared]
 }
 

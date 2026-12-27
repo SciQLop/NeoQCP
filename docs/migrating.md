@@ -72,7 +72,7 @@ Set the old value back if your pictures depend on it, for example `customPlot->s
 
 An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to set it: `customPlot->xAxis->setRange(0, 5)`, which stops the fit like any other range set, even though it names the range a new axis already shows. A slot that echoes `rangeChanged` back therefore freezes the axis; `linkTo()` is how an axis follows another one and keeps following its data. A `rescaleAxes()` after the data is now redundant, and it stops the fit like any other range set from code: `rescaleAxes()`, `axis->rescale()` and a plottable's `rescaleAxes()` all fit now and leave the axis where they put it, so code that refits and then reads the range keeps working. `setAutoscale(false)` is the way to say the range is yours without moving it.
 
-The fit runs at the replot, so a range read right after the data is still the previous one: `range()`, `coordToPixel()`, `scaleRange(factor)` and `setRangeLower()` called before the next `replot()` see the old range. Call `rescaleAxes()` to fit now, or read the range after the replot. The fit and `rescaleAxes()` both leave hidden plottables out of the range unless you pass `false`; 2.x `rescaleAxes()` counted them. Showing or hiding a plottable does not refit by itself: the range stands until the next data change, as in matplotlib.
+The fit runs at the replot, so a range read right after the data is still the previous one: `range()`, `coordToPixel()`, `scaleRange(factor)` and `setRangeLower()` called before the next `replot()` see the old range. Call `rescaleAxes()` to fit now, or read the range after the replot. The fit and `rescaleAxes()` both leave hidden plottables out of the range unless you pass `{ .onlyVisible = false }`; 2.x `rescaleAxes()` counted them. Showing or hiding a plottable does not refit by itself: the range stands until the next data change, as in matplotlib.
 
 GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
 
@@ -165,7 +165,19 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Empty data on a graph.** A data source with no rows keeps the components, with their names and styles. It used to reset their number.
 - **Lane layouts.** `QCPLaneLayout` setters and `QCPIntervals::setCategoryOrder()` emit nothing, and restack nothing, when the value does not change.
 - **First colour map frame.** `QCPColorMap` resamples one event-loop turn after it is shown or resized, not inside the paint. Exports still resample at once: an export of a map that is busy makes its image on the GUI thread, even when an older image is on screen.
-- **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange(true)` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
+- **The rescale calls take named options.** The flags are gone: a margin given alone was read as `true`, and `true` meant something else on a plot than on a graph.
+
+  | 2.x | 3.0 |
+  |---|---|
+  | `plot->rescaleAxes(true)` | `plot->rescaleAxes()`: only the visible plottables, the default |
+  | `plot->rescaleAxes(false)`, `axis->rescale(false)` | `rescaleAxes({ .onlyVisible = false })`, `rescale({ .onlyVisible = false })` |
+  | `graph->rescaleAxes(true)`, `rescaleKeyAxis(true)` | `rescaleAxes({ .onlyEnlarge = true })`, `rescaleKeyAxis({ .onlyEnlarge = true })` |
+  | `graph->rescaleValueAxis(false, true)` | `rescaleValueAxis({ .inKeyRange = true })` |
+  | `colorMap->rescaleDataRange(true)` | `rescaleDataRange()`: always all the data |
+  | `colorScale->rescaleDataRange(false)` | `rescaleDataRange({ .onlyVisible = false })` |
+
+- **`QCPPolarArea::rescale()` fits the axes, not graph after graph.** Two graphs on one radial axis are both in view, and the axis leaves its `rescaleMargin()`.
+- **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange()` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
 - **A plottable of your own that waits for content.** When its `canProduceContent()` answers false, its last frame stays on screen only while it is busy. Call `setBusy(true)` while you prepare the new content, and `setBusy(false)` when it is ready. Without that, a layer whose plottables all have nothing to draw is cleared.
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
 - **Graph keys are sorted.** `QCPGraph::setData()` sorts unsorted keys, whatever the type of the numbers, unless `alreadySorted = true`.

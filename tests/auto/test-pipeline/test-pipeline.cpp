@@ -2272,7 +2272,7 @@ void TestPipeline::aRescaleAtEachBinningEndsWithAFailedJob()
 {
     const ErrorWarnings warnings;
     auto* histogram = mPlot->add<QCPHistogram2D>().get();
-    connect(histogram, &QCPHistogram2D::histogramReady, histogram, [histogram] { histogram->rescaleDataRange(true); });
+    connect(histogram, &QCPHistogram2D::histogramReady, histogram, [histogram] { histogram->rescaleDataRange(); });
     histogram->setDataSource(std::make_shared<FailingSamples>());
     QTRY_COMPARE_GE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
     QTest::qWait(200);
@@ -5355,7 +5355,7 @@ void TestPipeline::histogram2dContoursFollowTheCounts()
 {
     auto* hist = bumpHistogram(mPlot);
     hist->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
-    hist->rescaleDataRange(true);
+    hist->rescaleDataRange();
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
     const QImage without = mPlot->toPixmap().toImage();

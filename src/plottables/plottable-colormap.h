@@ -39,6 +39,7 @@
 #include <painting/contour-overlay.h>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <QPen>
@@ -160,13 +161,7 @@ public:
     void setImageVisible(bool visible);
     [[nodiscard]] bool imageVisible() const { return mImageVisible; }
 
-    using QCPColorMapped::colorDataBounds;
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
-    //! Fits the data range to the values shown, or to all of them with \a recalc. While the picture is
-    //! of older data, or cells were edited since, it fits all of them too.
-    void rescaleDataRange(bool recalc = false) override;
-    //! The range rescaleDataRange() takes. \a found is false when there is none.
-    [[nodiscard]] QCPRange colorDataBounds(bool& found, bool recalc) const;
 
     [[nodiscard]] QCPColormapPipeline& pipeline() { return mPipeline; }
     [[nodiscard]] const QCPColormapPipeline& pipeline() const { return mPipeline; }
@@ -279,6 +274,13 @@ private:
     QCPColorMapData mCells;
     bool mShowsCells = false; //!< and not arrays or a source the user gave
     std::shared_ptr<QCPDataSource2D> mDataSource;
+    struct Bounds
+    {
+        QCPRange range;
+        bool found = false;
+    };
+    //! The bounds of an mDataSource whose values cannot change, once asked for.
+    mutable std::optional<Bounds> mKnownBounds;
     // Captured by value in the pipeline transform (re-baked by the setters and setDataScale)
     // so background jobs never reference this object's memory.
     double mGapThreshold = 1.5;

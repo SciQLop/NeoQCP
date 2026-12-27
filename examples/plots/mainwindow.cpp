@@ -172,7 +172,7 @@ void MainWindow::setupSimpleDemo(QCustomPlot *customPlot)
   // let the ranges scale themselves so graph 0 fits perfectly in the visible area:
   decaying->rescaleAxes();
   // same thing for graph 1, but only enlarge ranges (in case graph 1 is smaller than graph 0):
-  envelope->rescaleAxes(true);
+  envelope->rescaleAxes({ .onlyEnlarge = true });
   // Allow user to drag axis ranges with mouse, zoom with mouse wheel and select graphs by clicking:
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
 }
@@ -233,7 +233,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
 
   // let QCustomPlot determine the axes ranges so the whole thing is visible:
   theory->rescaleAxes();
-  measurement->rescaleAxes(true);
+  measurement->rescaleAxes({ .onlyEnlarge = true });
 
   // setup look of bottom tick labels:
   auto xAxis = ax->xAxis();
@@ -297,7 +297,7 @@ void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
         customScatterPath.cubicTo(qCos(2*M_PI*k/3.0)*9, qSin(2*M_PI*k/3.0)*9, qCos(2*M_PI*(k+0.9)/3.0)*9, qSin(2*M_PI*(k+0.9)/3.0)*9, 0, 0);
       graph->setScatterStyle(QCPScatterStyle(customScatterPath, QPen(Qt::black, 0), QColor(40, 70, 255, 50), 10_px));
     }
-    graph->rescaleAxes(true);
+    graph->rescaleAxes({ .onlyEnlarge = true });
   }
   // set blank axis lines:
   // make top right axes clones of bottom left axes, with no ticks on either:
@@ -327,7 +327,7 @@ void MainWindow::setupLineStyleDemo(QCustomPlot *customPlot)
                                   .name = lineNames.at(i - QCPGraph::lsNone),
                                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5_px) });
     graph->setLineStyle((QCPGraph::LineStyle)i);
-    graph->rescaleAxes(true);
+    graph->rescaleAxes({ .onlyEnlarge = true });
   }
   auto xAxis = ax->xAxis();
   auto yAxis = ax->yAxis();
@@ -1288,7 +1288,7 @@ void MainWindow::realtimeDataSlot()
     realtimeRedGraph->addData(key, qCos(key)+std::rand()/(double)RAND_MAX*0.5*qSin(key/0.4364));
     // rescale value (vertical) axis to fit the current data:
     //realtimeBlueGraph->rescaleValueAxis();
-    //realtimeRedGraph->rescaleValueAxis(true);
+    //realtimeRedGraph->rescaleValueAxis({ .onlyEnlarge = true });
     lastPointKey = key;
   }
   // make key axis range scroll with the data (at a constant range size of 8):

@@ -129,7 +129,7 @@ public:
     void setMinimumCount(int minimumCount);
 
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
-    void rescaleDataRange(bool recalc = false) override;
+    void rescaleDataRange() override;
     [[nodiscard]] QCPHexbinPipeline& pipeline() { return mPipeline; }
     [[nodiscard]] const QCPHexbinPipeline& pipeline() const { return mPipeline; }
     [[nodiscard]] const void* dataSourceIdentity() const override { return mDataSource.get(); }

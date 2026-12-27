@@ -71,7 +71,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
     spectra->setGradient(QCPColorGradient::gpTurbo);
-    spectra->rescaleDataRange(true);
+    spectra->rescaleDataRange();
     spectra->removeFromLegend();
 
     // One time axis for both panels: dates below, linked ranges, aligned margins.

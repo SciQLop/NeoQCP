@@ -19,7 +19,7 @@ void styleColors(Map& map, const Options& options)
     if (options.dataRange)
         map.setDataRange(*options.dataRange);
     else
-        map.rescaleDataRange(true);
+        map.rescaleDataRange();
 }
 } // namespace qcp::detail
 
@@ -84,9 +84,8 @@ public:
     virtual void setColorScale(const QCPHandle<QCPColorScale>& colorScale);
 
     // non-property methods:
-    //! Fits the data range to colorDataBounds(). A class whose bounds can be cached or partial
-    //! overrides it to say what \a recalculate means for it.
-    virtual void rescaleDataRange(bool recalculate = false);
+    //! Fits the data range to colorDataBounds(): to all the data, whatever part is on screen.
+    virtual void rescaleDataRange();
 
     //! The range of the coloured values over all the data; \a found is false when there is none.
     [[nodiscard]] virtual QCPRange colorDataBounds(bool& found) const = 0;

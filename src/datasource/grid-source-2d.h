@@ -50,6 +50,8 @@ public:
         return qcp::algo2d::zRangeOfRows(mCells.rawData(), xSize(), ySize(), found, xBegin, xEnd);
     }
 
+    [[nodiscard]] bool isImmutable() const override { return true; }
+
     [[nodiscard]] qsizetype findXBegin(double sortKey) const override
     {
         return qcp::algo2d::findXBegin(mX, sortKey);

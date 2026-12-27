@@ -19,6 +19,10 @@ private slots:
     void aSwappedSourceRefits();
     void aPolarRescaleStopsTheFit();
     void aPolarRescaleSkipsHiddenGraphs();
+    void aPolarRescaleFitsEveryGraphOfAnAxis();
+    void aPolarRescaleTakesItsMargin();
+    void aFitTakesNoBareNumberOrBool();
+    void aHandleFitsWithTheSameOptions();
     void anEchoingSlotFreezesTheFit();
     void anEqualRangeStillFreezesTheFit();
     void aReplotWithoutADataChangeFitsNothing();

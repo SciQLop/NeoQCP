@@ -300,7 +300,7 @@ void Benchmark::QCPColorScale_Rescale8()
     }
     QBENCHMARK
     {
-        scale->rescaleDataRange(true);
+        scale->rescaleDataRange();
     }
     // The row times the loop over the plot's plottables: if realVisibility ever hid the maps, the
     // loop would walk past all 8 and time nothing.

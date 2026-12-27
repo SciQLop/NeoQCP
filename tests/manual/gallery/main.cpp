@@ -288,7 +288,7 @@ static QWidget* createColorMapTab()
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
     cm->setGradient(gradient);
-    cm->rescaleDataRange(true);
+    cm->rescaleDataRange();
 
     plot->rescaleAxes();
     plot->replot();
@@ -319,7 +319,7 @@ static QWidget* createContourTab()
     plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
     cm->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
-    cm->rescaleDataRange(true);
+    cm->rescaleDataRange();
 
     cm->setAutoContourLevels(8);
     cm->setContourPen(QPen(Qt::white, 1.5));
@@ -387,7 +387,7 @@ static QWidget* createColorMapLogTab()
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
     cm->setGradient(gradient);
-    cm->rescaleDataRange(true);
+    cm->rescaleDataRange();
 
     plot->rescaleAxes();
     plot->replot();
@@ -444,7 +444,7 @@ static QWidget* createColorMapVariableYTab()
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
     cm->setGradient(gradient);
-    cm->rescaleDataRange(true);
+    cm->rescaleDataRange();
 
     plot->rescaleAxes();
     plot->replot();
@@ -1317,7 +1317,7 @@ static QWidget* createDualYAxisTab()
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
     cm->setGradient(gradient);
-    cm->rescaleDataRange(true);
+    cm->rescaleDataRange();
 
     plot->legend->setVisible(true);
     plot->xAxis->setLabel("Time (s)");

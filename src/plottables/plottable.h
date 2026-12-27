@@ -37,6 +37,7 @@
 #include "../drawable.h"
 #include "axis/axis.h"
 #include "axis/range.h"
+#include "fit-options.h"
 #include "global.h"
 #include "handle-ops.h"
 #include "layer.h"
@@ -352,9 +353,9 @@ public:
     [[nodiscard]] QPointF coordsToPixels(double key, double value) const;
     void pixelsToCoords(double x, double y, double& key, double& value) const;
     void pixelsToCoords(const QPointF& pixelPos, double& key, double& value) const;
-    void rescaleAxes(bool onlyEnlarge = false) const;
-    void rescaleKeyAxis(bool onlyEnlarge = false) const;
-    void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
+    void rescaleAxes(const QCPFitOptions& options = { }) const;
+    void rescaleKeyAxis(const QCPFitOptions& options = { }) const;
+    void rescaleValueAxis(const QCPValueFitOptions& options = { }) const;
     void addToLegend(const QCPHandle<QCPLegend>& legend);
     void addToLegend();
     void removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
@@ -751,6 +752,24 @@ public:
     Ret setWantsLegend(bool wants)
     {
         return this->apply([&](T& o) { o.setWantsLegend(wants); });
+    }
+    Ret rescaleAxes(const QCPFitOptions& options = { })
+    {
+        return this->apply([&](T& p) { p.rescaleAxes(options); });
+    }
+    Ret rescaleKeyAxis(const QCPFitOptions& options = { })
+    {
+        return this->apply([&](T& p) { p.rescaleKeyAxis(options); });
+    }
+    Ret rescaleValueAxis(const QCPValueFitOptions& options = { })
+    {
+        return this->apply([&](T& p) { p.rescaleValueAxis(options); });
+    }
+    //! Chains \ref QCPColorMapped::rescaleDataRange, on a plottable that maps values to colours.
+    Ret rescaleDataRange()
+        requires requires(T& p) { p.rescaleDataRange(); }
+    {
+        return this->apply([&](T& p) { p.rescaleDataRange(); });
     }
     // The data calls of a plottable that has them, with the arguments of its own.
     template <typename... Arguments>

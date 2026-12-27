@@ -36,7 +36,7 @@ def test_color_map_set_data_replaces_the_grid(qapp):
     heat = area.colorMap([0.0, 180.0], [0.5], [1.0, 2.0])
     heat.setData(np.array([0.0, 90.0, 180.0, 270.0]), np.array([0.25, 0.75]),
                  np.arange(8.0).reshape(4, 2))
-    heat.rescaleDataRange(True)
+    heat.rescaleDataRange()
     assert heat.dataRange().upper == 7.0
 
 
@@ -58,6 +58,6 @@ def test_color_map_feed_sends_a_grid_from_a_thread(qapp):
         np.array([[4.0, 5.0], [6.0, 7.0], [8.0, 9.0], [10.0, 11.0]])))
     assert error is None
     run_queued_calls(qapp)
-    heat.rescaleDataRange(True)
+    heat.rescaleDataRange()
     assert heat.dataRange().lower == 4.0
     assert heat.dataRange().upper == 11.0

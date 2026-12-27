@@ -1313,7 +1313,7 @@ qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(X&& x, Y&& y,
         plot->setData(std::move(keys), std::move(values), *options.values);
     else
         plot->setData(std::move(keys), std::move(values));
-    plot->rescaleDataRange(true);
+    plot->rescaleDataRange();
     return plot;
 }
 

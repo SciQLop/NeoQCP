@@ -1261,3 +1261,41 @@ def test_a_removed_axis_beside_a_live_one_raises(qapp):
     assert rect.rangeDragAxes(Qt.Horizontal) == before
     with pytest.raises(RuntimeError):
         rect.removeAxis(top)
+
+
+def test_rescales_take_named_options(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0, 2.0, 10.0], [0.0, 1.0, 2.0, 10.0])
+    axis = plot.axisRect().xAxis()
+    axis.rescale(margin=0.1)
+    assert (axis.range().lower, axis.range().upper) == pytest.approx((-1.0, 11.0))
+    plot.rescaleAxes(margin=0)
+    assert (axis.range().lower, axis.range().upper) == pytest.approx((0.0, 10.0))
+
+    axis.setRange(-20, 2)
+    graph.rescaleValueAxis(inKeyRange=True)
+    assert plot.axisRect().yAxis().range().upper == pytest.approx(2.1)
+    graph.rescaleAxes(onlyEnlarge=True)
+    assert axis.range().lower <= -20
+
+    graph.setVisible(False)
+    axis.setRange(3, 4)
+    axis.rescale()
+    assert axis.range().lower == 3
+    axis.rescale(onlyVisible=False)
+    assert axis.range().lower == pytest.approx(-0.5)
+
+
+@pytest.mark.parametrize("call", [
+    lambda plot, graph: plot.rescaleAxes(0.1),
+    lambda plot, graph: plot.axisRect().xAxis().rescale(0.1),
+    lambda plot, graph: graph.rescaleAxes(0.1),
+    lambda plot, graph: graph.rescaleValueAxis(0.1),
+    lambda plot, graph: plot.axisRect().colorScale().rescaleDataRange(0.1),
+    lambda plot, graph: plot.rescaleAxes(margin="wide"),
+])
+def test_a_rescale_refuses_a_bare_number(qapp, call):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    with pytest.raises(TypeError):
+        call(plot, graph)

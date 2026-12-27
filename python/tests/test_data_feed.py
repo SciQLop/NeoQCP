@@ -712,7 +712,7 @@ def test_a_thread_feeds_a_colour_map(qapp, plot):
     assert key_span(colormap) == (0.0, 1.0)
     run_queued_calls(qapp)
     assert key_span(colormap) == (5.0, 9.0)
-    colormap.rescaleDataRange(True)
+    colormap.rescaleDataRange()
     assert (colormap.dataRange().lower, colormap.dataRange().upper) == (1.0, 6.0)
     assert in_a_thread(lambda: feed.setData([0.0, 1.0, 10.0], [0.0, 2.0],
                                             np.array([1.0, 2.0, 3.0, 4.0]))) is None

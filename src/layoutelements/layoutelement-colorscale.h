@@ -28,6 +28,7 @@
 
 #include "../axis/axis.h"
 #include "../coords.h"
+#include "../fit-options.h"
 #include "../colorgradient.h"
 #include "../global.h"
 #include "../handle-fwd.h"
@@ -173,7 +174,7 @@ public:
     //! Every plottable that takes its gradient, range and data scale from this scale.
     [[nodiscard]] QList<QCPHandle<QCPColorMapped>> users() const;
 
-    void rescaleDataRange(bool onlyVisibleMaps);
+    void rescaleDataRange(const QCPColorFitOptions& options = { });
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
@@ -274,6 +275,10 @@ public:
     Ret setRangeZoom(bool enabled)
     {
         return this->apply([&](T& o) { o.setRangeZoom(enabled); });
+    }
+    Ret rescaleDataRange(const QCPColorFitOptions& options = { })
+    {
+        return this->apply([&](T& o) { o.rescaleDataRange(options); });
     }
 };
 

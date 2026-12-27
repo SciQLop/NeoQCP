@@ -26,6 +26,7 @@
 #ifndef QCP_AXIS_AXISBASE_H
 #define QCP_AXIS_AXISBASE_H
 
+#include "../fit-options.h"
 #include "../global.h"
 #include "../layer.h"
 #include "axisticker.h"
@@ -210,9 +211,7 @@ public:
     // their data ranges, in this axis' own dimension, widened by rescaleMargin() on each side.
     // Axes sharing a range through identity links fit the union of all their data, set on the
     // source once, so the margin is the source's.
-    Q_INVOKABLE void rescale(bool onlyVisiblePlottables = true);
-    //! rescale(), leaving \a margin on each side instead of this axis' rescaleMargin().
-    Q_INVOKABLE void rescale(bool onlyVisiblePlottables, double margin);
+    Q_INVOKABLE void rescale(const QCPRescaleOptions& options = { });
     //! The margin of the axis that receives a fit through this one: an identity follower's source,
     //! this axis otherwise.
     [[nodiscard]] double receivingMargin() const;

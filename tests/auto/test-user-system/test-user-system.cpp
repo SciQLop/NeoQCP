@@ -1132,7 +1132,7 @@ void TestUserSystem::aSkewGraphRescalesItsAxes()
     QCOMPARE(rect->axis(QCPAxis::atBottom)->range(), QCPRange(1, 9));
     QCOMPARE(rect->axis(QCPAxis::atLeft)->range(), QCPRange(0, 50));
 
-    graph->rescaleValueAxis(false, true);
+    graph->rescaleValueAxis({ .inKeyRange = true });
     QCOMPARE(rect->axis(QCPAxis::atLeft)->range(), QCPRange(20, 40));
 }
 

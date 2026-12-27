@@ -3095,8 +3095,8 @@ void TestMetaSurface::invokableOnABaseIsFoundThroughADerivedClass()
     auto plot = newPlot();
     graphOn(*plot);
     plot->xAxis->setRange(100, 200);
-    QVERIFY(QCPAxis::staticMetaObject.indexOfMethod("rescale(bool)") >= 0);
-    QVERIFY(QMetaObject::invokeMethod(plot->xAxis, "rescale", Q_ARG(bool, false)));
+    QVERIFY(QCPAxis::staticMetaObject.indexOfMethod("rescale(QCPRescaleOptions)") >= 0);
+    QVERIFY(QMetaObject::invokeMethod(plot->xAxis, "rescale"));
     QVERIFY(plot->xAxis->range().lower <= 0);
     QVERIFY(plot->xAxis->range().upper < 100);
 
@@ -3121,7 +3121,8 @@ const QVector<InvokableRow>& invokables()
     static const QVector<InvokableRow> list {
         { &QCPAxisBase::staticMetaObject, "moveRange(double)" },
         { &QCPAxisBase::staticMetaObject, "scaleRange(double)" },
-        { &QCPAxisBase::staticMetaObject, "rescale(bool)" },
+        { &QCPAxisBase::staticMetaObject, "rescale()" },
+        { &QCPAxisBase::staticMetaObject, "rescale(QCPRescaleOptions)" },
         { &QCPAxisBase::staticMetaObject, "unlink()" },
         { &QCustomPlot::staticMetaObject, "requestRepaint()" },
         { &QCustomPlot::staticMetaObject, "settle()" },

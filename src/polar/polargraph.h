@@ -139,9 +139,9 @@ public:
     [[nodiscard]] const QPointF coordsToPixels(double key, double value) const;
     void pixelsToCoords(double x, double y, double& key, double& value) const;
     void pixelsToCoords(const QPointF& pixelPos, double& key, double& value) const;
-    void rescaleAxes(bool onlyEnlarge = false) const;
-    void rescaleKeyAxis(bool onlyEnlarge = false) const;
-    void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
+    void rescaleAxes(const QCPFitOptions& options = { }) const;
+    void rescaleKeyAxis(const QCPFitOptions& options = { }) const;
+    void rescaleValueAxis(const QCPValueFitOptions& options = { }) const;
 
     [[nodiscard]] int followedColumns() const override { return 1; }
     [[nodiscard]] std::optional<QCP::Data> followedPoint(double key, int column,

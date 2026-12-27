@@ -113,6 +113,27 @@ inline bool optionalFlag(PyObject* object, const char* name, std::optional<bool>
     return true;
 }
 
+// The options of a fit, from its keywords. A bare number is no bool: rescale(0.1) is refused instead of read as True.
+inline bool flagArgument(PyObject* object, const char* name, bool& flag)
+{
+    std::optional<bool> given;
+    if (!optionalFlag(object, name, given))
+        return false;
+    flag = given.value_or(flag);
+    return true;
+}
+
+inline bool rescaleArguments(PyObject* onlyVisible, PyObject* margin, QCPRescaleOptions& options)
+{
+    return flagArgument(onlyVisible, "onlyVisible", options.onlyVisible) && optionalNumber(margin, options.margin);
+}
+
+inline bool fitArguments(PyObject* onlyEnlarge, PyObject* inKeyRange, QCPValueFitOptions& options)
+{
+    return flagArgument(onlyEnlarge, "onlyEnlarge", options.onlyEnlarge)
+        && flagArgument(inKeyRange, "inKeyRange", options.inKeyRange);
+}
+
 // The brush a call names. None or nothing is no brush (the item's own). Anything else a QBrush converts from is
 // a brush: a QBrush, a QColor, a Qt.GlobalColor or a gradient. False with the error set when it is none of those.
 // As for pens, a pointer conversion would take only a QBrush.

@@ -280,7 +280,7 @@ void TestPolarColorMap::colourScaleJoinsRescalesAndHides()
     QCOMPARE(scale->outerRect().right(), mArea->outerRect().right());
     QCOMPARE(mPlot->plotLayout()->elementCount(), 1);
 
-    scale->rescaleDataRange(true);
+    scale->rescaleDataRange();
     QCOMPARE(scale->dataRange().lower, -5.0);
     QCOMPARE(scale->dataRange().upper, 7.0);
     QCOMPARE(mMap->dataRange().upper, 7.0);

@@ -758,10 +758,7 @@ public:
     //! The area \a pos falls in: the deepest one of the layout elements at that pixel.
     [[nodiscard]] QCPHandle<QCPArea> areaAt(const QPointF& pos) const;
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRectAt(const QPointF& pos) const;
-    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables = true);
-    //! rescaleAxes(), leaving \a margin on each side of every axis' fitted range instead of each
-    //! axis' own rescaleMargin().
-    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables, double margin);
+    Q_SLOT void rescaleAxes(const QCPRescaleOptions& options = { });
 
     [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> selectedAxes() const;
     [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
@@ -870,9 +867,6 @@ signals:
 private:
     template <typename T>
     friend struct qcp::Construct;
-    // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives
-    // one rather than the axes' own (a slot signature takes no sentinel).
-    void rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin);
     // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
     // take a handle and refuse a dead one.
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);

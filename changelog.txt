@@ -54,6 +54,13 @@ Shorter calls, and what a review of the whole library found.
         colorMap() takes axes too, and its form with columns draws the contours it is asked for: it dropped them.
   - An option you leave out keeps what the item has: arrow(), ellipse(), tracer(), axvspan(), ... without a pen or a brush.
         axvline() and axhline() take a pen only. text(at, "$x^2$") and annotation() typeset their formula.
+  - Breaking: the rescale calls take named options and no flags: axis->rescale({ .margin = 0.1 }),
+        plot->rescaleAxes({ .onlyVisible = false }), graph->rescaleAxes({ .onlyEnlarge = true }),
+        graph->rescaleValueAxis({ .inKeyRange = true }). rescale(0.1) was rescale(true); it no longer compiles. The chained
+        form has them all. In Python the options are keywords, and rescale(0.1) is a TypeError.
+  - Breaking: rescaleDataRange() of a colour map takes no flag and always fits all the data; without the flag it fitted the
+        averages on screen. A colour scale fits its visible maps, and all of them with { .onlyVisible = false }.
+  - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.
 

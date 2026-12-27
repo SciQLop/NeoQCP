@@ -90,6 +90,8 @@ public:
         return qcp::algo2d::zRange(mZ, mYSize, found, xBegin, xEnd);
     }
 
+    [[nodiscard]] bool isImmutable() const override { return qcp::OwnStorage<XC, YC, ZC>; }
+
     [[nodiscard]] qsizetype findXBegin(double sortKey) const override
     {
         if (!mXAreEdges)
