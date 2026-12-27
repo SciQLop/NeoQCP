@@ -243,8 +243,8 @@ class QCP_LIB_DECL QCPAxis : public QCPAxisBase
         QCPLineEnding lowerEnding READ lowerEnding WRITE setLowerEnding NOTIFY lowerEndingChanged)
     Q_PROPERTY(
         QCPLineEnding upperEnding READ upperEnding WRITE setUpperEnding NOTIFY upperEndingChanged)
-    Q_PROPERTY(QCPLabelRenderer* labelRenderer READ labelRendererRaw WRITE setLabelRenderer NOTIFY
-                   labelRendererChanged)
+    Q_PROPERTY(std::shared_ptr<QCPLabelRenderer> labelRenderer READ installedLabelRenderer WRITE
+                   setLabelRenderer NOTIFY labelRendererChanged)
     /// \endcond
 
 public:
@@ -339,7 +339,7 @@ public:
 
     //! The typesetter this axis labels through: what \ref setLabelRenderer installed, or
     //! QCPLabelRenderer::defaultRenderer() while it installed none. Never null.
-    [[nodiscard]] QCPLabelRenderer& labelRenderer() const;
+    [[nodiscard]] std::shared_ptr<QCPLabelRenderer> labelRenderer() const;
 
     [[nodiscard]] QCP::PixelLength labelPadding() const;
 
@@ -393,9 +393,10 @@ public:
     //! The colour of the label, the tick labels and of the base, tick and sub-tick pens.
     void setColor(const QColor& color);
     void setLabel(const QString& str);
-    /*! Substitute the label typesetter; \a renderer is not owned and must
-        outlive the axis. nullptr restores plain QPainter::drawText. */
-    void setLabelRenderer(QCPLabelRenderer* renderer);
+    //! Draws the label through \a renderer, which the axis shares: one renderer can serve many axes.
+    //! Null gives QCPLabelRenderer::defaultRenderer() back, whichever that is when the axis draws;
+    //! QCPLabelRenderer::plainRenderer() draws the label as plain text.
+    void setLabelRenderer(std::shared_ptr<QCPLabelRenderer> renderer);
     void setLabelPadding(QCP::PixelLength padding);
     void setPadding(QCP::PixelLength padding);
     void setOffset(QCP::PixelLength offset);
@@ -491,7 +492,7 @@ signals:
     void selectedSubTickPenChanged(const QPen& selectedSubTickPen);
     void lowerEndingChanged(const QCPLineEnding& lowerEnding);
     void upperEndingChanged(const QCPLineEnding& upperEnding);
-    void labelRendererChanged(QCPLabelRenderer* labelRenderer);
+    void labelRendererChanged(const std::shared_ptr<QCPLabelRenderer>& labelRenderer);
 
 protected:
     // property members:
@@ -504,7 +505,7 @@ protected:
     //  axis label:
     // int mLabelPadding; // in QCPAxisPainter
     QString mLabel;
-    QCPLabelRenderer* mLabelRenderer = nullptr;
+    std::shared_ptr<QCPLabelRenderer> mLabelRenderer; // null: the default renderer
     QFont mLabelFont, mSelectedLabelFont;
     //! The fonts came from the plot-less constructor, so joining a plot refreshes them.
     bool mLabelFontFromPlot = false;
@@ -598,7 +599,10 @@ private:
     //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass.
     [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.get(); }
     //! The installed typesetter raw, null when none: the Q_PROPERTY, which cannot hold a reference.
-    [[nodiscard]] QCPLabelRenderer* labelRendererRaw() const { return mLabelRenderer; }
+    [[nodiscard]] std::shared_ptr<QCPLabelRenderer> installedLabelRenderer() const
+    {
+        return mLabelRenderer;
+    }
 
     //! The range's ends in the scale's own space, with the range and scale they came from.
     struct ScaledEnds
@@ -673,7 +677,7 @@ public:
     QFont labelFont;
     QColor labelColor;
     QString label;
-    QCPLabelRenderer* labelRenderer = nullptr;
+    std::shared_ptr<QCPLabelRenderer> labelRenderer;
     int tickLabelPadding; // directly accessed by QCPAxis setters/getters
     double tickLabelRotation; // directly accessed by QCPAxis setters/getters
     QCPAxis::LabelSide tickLabelSide; // directly accessed by QCPAxis setters/getters
@@ -715,7 +719,7 @@ protected:
     // changes, so its size and a picture of it are kept until one of these changes.
     struct AxisLabelKey
     {
-        const QCPLabelRenderer* renderer = nullptr;
+        std::shared_ptr<QCPLabelRenderer> renderer;
         QString text;
         QFont font;
         QColor color;
@@ -893,9 +897,9 @@ public:
         return this->apply([&](T& a) { a.setAutoscale(enabled); });
     }
     //! Chains \ref QCPAxisBase::rescale: fits the range to the data now, and stops the autoscale.
-    Ret rescale(bool onlyVisiblePlottables = true)
+    Ret rescale(const QCPRescaleOptions& options = { })
     {
-        return this->apply([&](T& a) { a.rescale(onlyVisiblePlottables); });
+        return this->apply([&](T& a) { a.rescale(options); });
     }
     Ret linkTo(const QCPHandle<QCPAxis>& source, const QCPAxisFunction& forward = {},
                const QCPAxisFunction& inverse = {})
@@ -942,7 +946,7 @@ public:
     {
         return this->apply([&](T& o) { o.setLabelColor(color); });
     }
-    Ret setLabelRenderer(QCPLabelRenderer* renderer)
+    Ret setLabelRenderer(const std::shared_ptr<QCPLabelRenderer>& renderer)
     {
         return this->apply([&](T& o) { o.setLabelRenderer(renderer); });
     }

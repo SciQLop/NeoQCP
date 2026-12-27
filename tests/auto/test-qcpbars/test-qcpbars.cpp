@@ -97,7 +97,7 @@ int leftEdgeShift(QCustomPlot* plot, const std::function<QImage()>& frame, doubl
     const QCPRange range = plot->xAxis->range();
     plot->xAxis->setRange(range.lower + keys, range.upper + keys);
     plot->replot();
-    for (int i = 0; i < 100 && plot->isRepaintQueued(); ++i)
+    for (int i = 0; i < 100 && plot->isReplotQueued(); ++i)
         QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
     const int movedLeft = barLeftEdge(frame(), plot, rowValue);
     if (left < 0 || movedLeft < 0)
@@ -402,7 +402,7 @@ void TestQCPBars::groupedBarsFollowAPanOnGpu()
     plot->xAxis->setRange(0, 4);
     plot->yAxis->setRange(0, 4);
     plot->replot();
-    QTRY_VERIFY(!plot->isRepaintQueued());
+    QTRY_VERIFY(!plot->isReplotQueued());
     const QImage before = plot->grabFramebuffer();
     QVERIFY2(barLeftEdge(before, plot, 0.5) > 0, "the grouped bar must be painted");
 
@@ -430,7 +430,7 @@ void TestQCPBars::stackedBarsFollowAPanOnGpu()
     plot->xAxis->setRange(0, 4);
     plot->yAxis->setRange(0, 4);
     plot->replot();
-    QTRY_VERIFY(!plot->isRepaintQueued());
+    QTRY_VERIFY(!plot->isReplotQueued());
     const QImage before = plot->grabFramebuffer();
     QVERIFY2(barLeftEdge(before, plot, 1.5) > 0, "the stacked bar must be painted");
 
@@ -534,7 +534,7 @@ void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()
     QCOMPARE(qcp::pointers(rect2->plottables()), QList<QCPPlottable*> { upper });
 
     // Both are drawn, each in its own rect: a bar's body shows its own brush in either frame.
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage image = mPlot->toPixmap().toImage();
     const QPoint inFirst(qRound(mPlot->xAxis->coordToPixel(2)), qRound(mPlot->yAxis->coordToPixel(0.5)));
     const QPoint inSecond(qRound(otherKey->coordToPixel(2)), qRound(otherValue->coordToPixel(0.5)));
@@ -774,7 +774,7 @@ void TestQCPBars::bracketDecorationOverTheBars()
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
 
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QTest::qWait(10);
     const QImage frame = plot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
@@ -813,7 +813,7 @@ void TestQCPBars::bracketSubclassKeepsItsDrawBracket()
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
 
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QTest::qWait(10);
     const QImage frame = plot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
@@ -839,7 +839,7 @@ void TestQCPBars::barsPanDoesNotReRecord()
     plot->xAxis->setRange(0, 10);
     plot->yAxis->setRange(0, 1);
     plot->replot();
-    QTRY_VERIFY(!plot->isRepaintQueued());
+    QTRY_VERIFY(!plot->isReplotQueued());
     QCoreApplication::processEvents();
     const int recorded = bars->recordings();
     const quint64 extruded = QCPLineExtruder::extruderCallCount();
@@ -848,7 +848,7 @@ void TestQCPBars::barsPanDoesNotReRecord()
 
     plot->xAxis->setRange(0.002, 10.002); // a pan: same span, shifted
     plot->replot();
-    QTRY_VERIFY(!plot->isRepaintQueued());
+    QTRY_VERIFY(!plot->isReplotQueued());
     QCoreApplication::processEvents();
     QCOMPARE(bars->recordings(), recorded);
     QCOMPARE(QCPLineExtruder::extruderCallCount(), extruded);

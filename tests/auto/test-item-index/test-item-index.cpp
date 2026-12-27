@@ -289,7 +289,7 @@ void TestItemIndex::dragOneItemKeepsTheTree()
         QVERIFY(line);
         line->start->set(QCP::Data { step * 2.0, 10 });
         line->end->set(QCP::Data { step * 2.0 + 1, 20 });
-        plot.replot(QCustomPlot::rpImmediateRefresh);
+        plot.replot();
     }
     QCOMPARE(layer->mItemIndexBuilds, builds);
 }
@@ -640,10 +640,10 @@ void TestItemIndex::anItemWithAPixelOffsetEndIsNotCulled()
     line->start->set(QCP::Data { offScreenKey, 5.0 });
     line->end->set(QCP::Data { offScreenKey, 5.0 });
     // The axes map a coordinate to a pixel only once the layout has placed their rect.
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     const double offset = plot.xAxis->coordToPixel(2.0) - plot.xAxis->coordToPixel(offScreenKey);
     line->end->set(QCP::Data { offScreenKey, 5.0 } + QCP::PixelOffset { offset, 0.0 });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QCoreApplication::processEvents();
 
     const QPointF drawnAt(plot.xAxis->coordToPixel(5.0), plot.yAxis->coordToPixel(5.0));

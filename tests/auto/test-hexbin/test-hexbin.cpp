@@ -1,4 +1,5 @@
 #include "test-hexbin.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -11,6 +12,8 @@
 #include <limits>
 #include <random>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -277,14 +280,14 @@ void TestHexbin::minimumCountHidesSmallBins()
     QCOMPARE(result->cells.size(), std::size_t(2));
     QCOMPARE(mHexbin->minimumCount(), 2);
     int polygons = 0;
-    for (const qcp::QCPDrawCommand& command : mHexbin->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mHexbin->mCore).commands)
         if (std::get_if<qcp::PolygonCmd>(&command))
             ++polygons;
     QCOMPARE(polygons, 1);
     mHexbin->setMinimumCount(1);
     mPlot->replot();
     polygons = 0;
-    for (const qcp::QCPDrawCommand& command : mHexbin->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mHexbin->mCore).commands)
         if (std::get_if<qcp::PolygonCmd>(&command))
             ++polygons;
     QCOMPARE(polygons, 2);
@@ -318,7 +321,7 @@ void TestHexbin::coloursFollowTheRectScale()
     QCOMPARE(mHexbin->dataRange(), bounds);
     const auto* result = mHexbin->pipeline().result();
     QVERIFY(result);
-    for (const qcp::QCPDrawCommand& command : mHexbin->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mHexbin->mCore).commands)
     {
         const auto* polygon = std::get_if<qcp::PolygonCmd>(&command);
         if (!polygon)
@@ -585,7 +588,7 @@ void TestHexbin::seeThroughCellsHaveNoOutline()
         bins->setGradient(gradient);
         QVERIFY(!plot.toPixmap().isNull());
         int cells = 0;
-        for (const qcp::QCPDrawCommand& command : bins->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(bins->mCore).commands)
             if (const auto* cell = std::get_if<qcp::PolygonCmd>(&command))
             {
                 QCOMPARE(cell->pen.style() == Qt::NoPen, alpha < 255);
@@ -624,7 +627,7 @@ void TestHexbin::hexagonsAreRegularInTheRectTheyAreFirstDrawnIn()
     settle(plot, hexbin.get());
     const auto* result = hexbin->pipeline().result();
     QVERIFY(result && !result->cells.empty());
-    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    QVERIFY(!Internals::recordedList(hexbin->mCore).commands.empty());
     plot.rescaleAxes();
     plot.replot();
     const std::vector<double> lengths
@@ -672,7 +675,7 @@ void TestHexbin::aHexbinMovedToARectWithoutASizeIsBinnedThere()
     settle(*mPlot, hexbin.get());
     const auto* result = hexbin->pipeline().result();
     QVERIFY(result && !result->cells.empty());
-    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    QVERIFY(!Internals::recordedList(hexbin->mCore).commands.empty());
 }
 
 void TestHexbin::aLogScaleKeepsTheRequestedFit()
@@ -741,11 +744,11 @@ void TestHexbin::newDataKeepTheHexagonsUntilTheNewOnesCome()
     QVERIFY(hexbin);
     settle(*mPlot, hexbin.get());
     settle(*mPlot, hexbin.get());
-    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    QVERIFY(!Internals::recordedList(hexbin->mCore).commands.empty());
     hexbin->setData(std::vector<double> { 2, 2, 8 }, std::vector<double> { 2, 2, 8 });
     mPlot->resize(300, 280); // as wider tick labels would
     mPlot->replot();
-    QVERIFY(!hexbin->mCore.recordedList().commands.empty());
+    QVERIFY(!Internals::recordedList(hexbin->mCore).commands.empty());
 }
 
 void TestHexbin::theColoursFollowTheMinimumCount()

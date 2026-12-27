@@ -1,4 +1,5 @@
 #include "test-autoscale.h"
+#include "internals.h"
 
 #include "plottables/plottable-colormap.h"
 #include "plottables/plottable-curve.h"
@@ -12,6 +13,8 @@
 #include <functional>
 #include <limits>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -150,15 +153,15 @@ void TestAutoscale::aBurstOfAddDataFitsOnce()
     // A curve only queues a repaint per mutation, so the whole burst reaches one replot.
     QCPCurve* curve = plot.axisRect()->add<QCPCurve>();
     plot.replot();
-    const int fits = plot.xAxis->fitCount();
+    const int fits = Internals::fitCount(*plot.xAxis);
 
     for (int i = 0; i < 100; ++i)
         curve->addData(i, i);
-    QCOMPARE(plot.xAxis->fitCount(), fits); // nothing fitted yet: the paint is queued
+    QCOMPARE(Internals::fitCount(*plot.xAxis), fits); // nothing fitted yet: the paint is queued
 
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), fits + 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), fits + 1);
     verifyRange(plot.xAxis->range(), -4.95, 103.95);
 }
 
@@ -200,12 +203,12 @@ void TestAutoscale::aReplotWithoutADataChangeFitsNothing()
     prepare(plot);
     graphOn(plot, 10.0);
     plot.replot();
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 
     plot.replot();
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 }
 
 void TestAutoscale::aDataChangeAsksForOneFit()
@@ -214,14 +217,14 @@ void TestAutoscale::aDataChangeAsksForOneFit()
     prepare(plot);
     QCPGraph* graph = graphOn(plot, 10.0);
     plot.replot();
-    QCOMPARE(plot.xAxis->fitCount(), 1);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 1);
 
     graph->addData(20.0, 20.0); // a graph asks for its replot
-    QTRY_COMPARE(plot.xAxis->fitCount(), 2);
+    QTRY_COMPARE(Internals::fitCount(*plot.xAxis), 2);
 
     plot.replot();
 
-    QCOMPARE(plot.xAxis->fitCount(), 2);
+    QCOMPARE(Internals::fitCount(*plot.xAxis), 2);
     verifyRange(plot.xAxis->range(), -1.0, 21.0);
 }
 
@@ -307,7 +310,7 @@ void TestAutoscale::rescaleAxesFitsNowAndStopsTheFollow()
     // An explicit fit is an answer: later data leaves the range alone, whatever its margin.
     plot.xAxis->setAutoscale(true);
     plot.yAxis->setAutoscale(true);
-    plot.rescaleAxes(true, 0.1);
+    plot.rescaleAxes({ .margin = 0.1 });
     verifyRange(plot.xAxis->range(), -1.0, 11.0);
 
     graph->addData(20.0, 20.0);
@@ -331,7 +334,7 @@ void TestAutoscale::aWindowedFitKeepsItsWindow()
     QCPGraph* graph = plot.add<QCPGraph>().setData(keys, values).get();
     plot.replot();
     plot.xAxis->setRange(2, 3); // the window a detail view shows
-    graph->rescaleValueAxis(false, true); // the values the window holds
+    graph->rescaleValueAxis({ .inKeyRange = true }); // the values the window holds
 
     verifyRange(plot.yAxis->range(), 1.95, 3.05);
     QVERIFY(!plot.yAxis->autoscale());
@@ -555,11 +558,11 @@ void TestAutoscale::aPolarRescaleStopsTheFit()
 
     area->rescale(); // a fit asked from code is an answer, polar or not
     QVERIFY(!area->radialAxis()->autoscale());
-    verifyRange(area->radialAxis()->range(), 0.0, 2.0); // the radial axis keeps zero in view
+    verifyRange(area->radialAxis()->range(), 0.0, 2.1); // the radial axis keeps zero in view
 
     graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0, 5, 10 });
     plot.replot();
-    verifyRange(area->radialAxis()->range(), 0.0, 2.0); // and the answer stands
+    verifyRange(area->radialAxis()->range(), 0.0, 2.1); // and the answer stands
 }
 
 void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()
@@ -578,7 +581,100 @@ void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()
     area->radialAxis()->setAutoscale(false);
 
     area->rescale();
-    verifyRange(area->radialAxis()->range(), 0.0, 1.0);
+    verifyRange(area->radialAxis()->range(), 0.0, 1.05);
+}
+
+void TestAutoscale::aPolarRescaleFitsEveryGraphOfAnAxis()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    const auto area = plot.polarArea();
+    area->add<QCPPolarGraph>()->setData(QVector<double> { 0, 90 }, QVector<double> { 0, 10 });
+    area->add<QCPPolarGraph>()->setData(QVector<double> { 0, 90 }, QVector<double> { 0, 1 });
+
+    area->rescale();
+    verifyRange(area->radialAxis()->range(), 0.0, 10.5);
+}
+
+void TestAutoscale::aPolarRescaleTakesItsMargin()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    auto area = plot.polarArea();
+    area->add<QCPPolarGraph>()->setData(QVector<double> { 0, 90 }, QVector<double> { 0, 10 });
+
+    area.rescale({ .margin = 0.2 });
+    verifyRange(area->radialAxis()->range(), 0.0, 12.0);
+    QCOMPARE(area->radialAxis()->rescaleMargin(), 0.05);
+}
+
+namespace
+{
+template <class T>
+concept FitsByNameOnly = requires(T& target) {
+    target.rescale();
+    target.rescale({ .margin = 0.1 });
+    target.rescale({ .onlyVisible = false });
+} && !requires(T& target) { target.rescale(0.1); } && !requires(T& target) { target.rescale(true); }
+    && !requires(T& target) { target.rescale({ 0.1 }); };
+
+template <class T>
+concept FitsItsPlotByNameOnly = requires(T& target) {
+    target.rescaleAxes();
+    target.rescaleAxes({ .margin = 0.1 });
+} && !requires(T& target) { target.rescaleAxes(0.1); } && !requires(T& target) { target.rescaleAxes(true); }
+    && !requires(T& target) { target.rescaleAxes({ 0.1 }); };
+
+template <class T>
+concept FitsItsAxesByNameOnly = requires(T& target) {
+    target.rescaleAxes({ .onlyEnlarge = true });
+    target.rescaleKeyAxis({ .onlyEnlarge = true });
+    target.rescaleValueAxis({ .onlyEnlarge = true, .inKeyRange = true });
+} && !requires(T& target) { target.rescaleAxes(true); } && !requires(T& target) { target.rescaleKeyAxis(true); }
+    && !requires(T& target) { target.rescaleValueAxis(true); }
+    && !requires(T& target) { target.rescaleValueAxis(false, true); };
+
+template <class T>
+concept FitsItsColorsByNameOnly = requires(T& target) { target.rescaleDataRange(); }
+    && !requires(T& target) { target.rescaleDataRange(true); };
+}
+
+void TestAutoscale::aFitTakesNoBareNumberOrBool()
+{
+    static_assert(FitsByNameOnly<QCPAxis> && FitsByNameOnly<qcp::HandleFor<QCPAxis>>);
+    static_assert(FitsByNameOnly<QCPPolarAxisRadial>);
+    static_assert(FitsByNameOnly<QCPPolarArea> && FitsByNameOnly<qcp::HandleFor<QCPPolarArea>>);
+    static_assert(FitsItsPlotByNameOnly<QCustomPlot>);
+    static_assert(FitsItsAxesByNameOnly<QCPGraph> && FitsItsAxesByNameOnly<qcp::HandleFor<QCPGraph>>);
+    static_assert(FitsItsAxesByNameOnly<QCPPolarGraph>
+                  && FitsItsAxesByNameOnly<qcp::HandleFor<QCPPolarGraph>>);
+    static_assert(FitsItsColorsByNameOnly<QCPColorMap>
+                  && FitsItsColorsByNameOnly<qcp::HandleFor<QCPColorMap>>);
+    static_assert(FitsItsColorsByNameOnly<QCPColorScale>
+                  && FitsItsColorsByNameOnly<qcp::HandleFor<QCPColorScale>>);
+}
+
+void TestAutoscale::aHandleFitsWithTheSameOptions()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    const std::vector<double> numbers { 0, 1, 2, 10 };
+    auto graph = plot.axisRect()->line(numbers, numbers);
+
+    plot.axisRect()->xAxis().rescale({ .margin = 0.1 }).setLabel("x");
+    verifyRange(plot.xAxis->range(), -1.0, 11.0);
+
+    plot.xAxis->setRange(0, 2);
+    graph.rescaleValueAxis({ .inKeyRange = true }).setName("in view");
+    verifyRange(plot.yAxis->range(), -0.1, 2.1);
+
+    plot.xAxis->setRange(-20, 2);
+    graph.rescaleKeyAxis({ .onlyEnlarge = true });
+    QVERIFY(plot.xAxis->range().lower <= -20.0);
+    QVERIFY(plot.xAxis->range().upper >= 10.0);
+
+    graph.rescaleAxes();
+    verifyRange(plot.xAxis->range(), -0.5, 10.5);
 }
 
 void TestAutoscale::anInfiniteValueIsSkippedByTheFit()

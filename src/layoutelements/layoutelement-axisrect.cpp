@@ -215,7 +215,7 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
                     mWheelZooming = false;
                     mParentPlot->setAntialiasedElements(mAAWheelBackup);
                     mParentPlot->setNotAntialiasedElements(mNotAAWheelBackup);
-                    mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+                    mParentPlot->requestReplot();
                 }
             });
 
@@ -1614,7 +1614,7 @@ int QCPAxisRect::titleExtent() const
     const QCPTextElement* const title = usedTitle();
     if (!title || title->text().isEmpty())
         return 0;
-    const QSize text = QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(),
+    const QSize text = QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer().get(),
                                                      title->font(), title->text());
     return text.height() + title->margins().top() + title->margins().bottom();
 }
@@ -2243,7 +2243,7 @@ void QCPAxisRect::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
     {
         if (mParentPlot->noAntialiasingOnDrag())
             mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
     }
 }
 
@@ -2389,7 +2389,7 @@ void QCPAxisRect::wheelEvent(QWheelEvent* event)
             const QPointer<QCPAxisRect> alive(this); // a rangeChanged slot may delete this rect
             panByPixels(QCP::PixelOffset { pixels.x(), pixels.y() });
             if (alive)
-                mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+                mParentPlot->requestReplot();
         }
         return;
     }
@@ -2426,7 +2426,7 @@ void QCPAxisRect::wheelEvent(QWheelEvent* event)
             zoomAxesAt(pos, qPow(mRangeZoomFactorHorz, wheelSteps),
                        qPow(mRangeZoomFactorVert, wheelSteps));
             if (alive)
-                mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+                mParentPlot->requestReplot();
         }
     }
 }

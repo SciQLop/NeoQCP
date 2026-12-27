@@ -71,7 +71,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
     spectra->setGradient(QCPColorGradient::gpTurbo);
-    spectra->rescaleDataRange(true);
+    spectra->rescaleDataRange();
     spectra->removeFromLegend();
 
     // One time axis for both panels: dates below, linked ranges, aligned margins.
@@ -216,7 +216,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
         for (int i = 0; i < segments.size(); ++i)
             segments[i]->setPen(QPen(QColor::fromRgba(
                 scale->gradient().color(speed[i], scale->dataRange())), 4));
-        customPlot->replot(QCustomPlot::rpQueuedReplot);
+        customPlot->requestReplot();
     };
     QObject::connect(scale, &QCPColorScale::dataRangeChanged, customPlot, recolour);
     QObject::connect(scale, &QCPColorScale::gradientChanged, customPlot, recolour);

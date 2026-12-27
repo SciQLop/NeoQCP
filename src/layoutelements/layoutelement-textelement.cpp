@@ -369,26 +369,18 @@ void QCPTextElement::applyDefaultAntialiasingHint(QCPPainter* painter) const
 /* inherits documentation from base class */
 void QCPTextElement::draw(QCPPainter* painter)
 {
-    const QCPLabelRenderer* renderer = &QCPLabelRenderer::defaultRenderer();
-    if (!renderer)
-    {
-        painter->setFont(mainFont());
-        painter->setPen(QPen(mainTextColor()));
-        painter->drawText(mRect, mTextFlags, mText, &mTextBoundingRect);
-        return;
-    }
-    // The out-parameter drawText fills is what selectTest hit-tests against, so
-    // it has to be kept up to date on this path too.
+    const std::shared_ptr<QCPLabelRenderer> renderer = QCPLabelRenderer::defaultRenderer();
+    // selectTest hit-tests against this rect.
     mTextBoundingRect = QStyle::alignedRect(Qt::LeftToRight, Qt::Alignment(mTextFlags),
                                             renderer->measure(mainFont(), mText), mRect);
-    QCPLabelRenderer::drawWith(renderer, painter, mRect, mainFont(), mainTextColor(), mText,
+    QCPLabelRenderer::drawWith(renderer.get(), painter, mRect, mainFont(), mainTextColor(), mText,
                                mTextFlags);
 }
 
 /* inherits documentation from base class */
 QSize QCPTextElement::minimumOuterSizeHint() const
 {
-    QSize result(QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), mFont, mText));
+    QSize result(QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer().get(), mFont, mText));
     result.rwidth() += mMargins.left() + mMargins.right();
     result.rheight() += mMargins.top() + mMargins.bottom();
     return result;
@@ -397,7 +389,7 @@ QSize QCPTextElement::minimumOuterSizeHint() const
 /* inherits documentation from base class */
 QSize QCPTextElement::maximumOuterSizeHint() const
 {
-    QSize result(QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), mFont, mText));
+    QSize result(QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer().get(), mFont, mText));
     result.setWidth(QWIDGETSIZE_MAX);
     result.rheight() += mMargins.top() + mMargins.bottom();
     return result;

@@ -1,4 +1,5 @@
 #include "test-bubbles.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "polar/polar-area.h"
@@ -12,6 +13,8 @@
 #include <limits>
 #include <variant>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -47,7 +50,7 @@ void TestBubbles::recordedDiscsGoBigToSmall()
     mBubbles = bubbles.get();
     mPlot->replot();
     std::vector<double> radii;
-    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mBubbles->mCore).commands)
         if (const auto* circle = std::get_if<qcp::CircleCmd>(&command))
         {
             radii.push_back(circle->radius);
@@ -76,7 +79,7 @@ void TestBubbles::recordedColoursFollowTheValues()
         qUnpremultiply(gradient.color(2.0, mBubbles->dataRange(), mBubbles->dataScale())));
     QVERIFY(low != high);
     bool sawLow = false, sawHigh = false;
-    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mBubbles->mCore).commands)
         if (const auto* circle = std::get_if<qcp::CircleCmd>(&command))
         {
             sawLow = sawLow || circle->brush.color() == low;
@@ -120,7 +123,7 @@ void TestBubbles::clickSelectsTheSmallBubbleOnTop()
                    .get();
     QVERIFY(mBubbles);
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mBubbles->coordsToPixels(0.5, 1.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mBubbles->selected());
@@ -308,7 +311,7 @@ void TestBubbles::bubbleReachingIntoTheViewFromOutside()
     QVERIFY(mBubbles);
     mPlot->replot();
     int circles = 0;
-    for (const qcp::QCPDrawCommand& command : mBubbles->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mBubbles->mCore).commands)
         circles += std::holds_alternative<qcp::CircleCmd>(command);
     QCOMPARE(circles, 1);
 }
@@ -404,7 +407,7 @@ void TestBubbles::bubblesOnAPolarArea()
     QCOMPARE(bubbles->dataCount(), 2);
     plot.replot();
     int discs = 0;
-    for (const qcp::QCPDrawCommand& command : bubbles->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(bubbles->mCore).commands)
         discs += std::holds_alternative<qcp::CircleCmd>(command);
     QCOMPARE(discs, 2);
 }
@@ -429,7 +432,7 @@ void TestBubbles::bubbleBesideALogViewIsDrawn()
         bubbles->setDiameters(QCP::PixelLength { 60 }, QCP::PixelLength { 60 });
         plot.replot();
         int discs = 0;
-        for (const qcp::QCPDrawCommand& command : bubbles->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(bubbles->mCore).commands)
             discs += std::holds_alternative<qcp::CircleCmd>(command);
         QCOMPARE(discs, 1);
     }

@@ -300,7 +300,7 @@ void Benchmark::QCPColorScale_Rescale8()
     }
     QBENCHMARK
     {
-        scale->rescaleDataRange(true);
+        scale->rescaleDataRange();
     }
     // The row times the loop over the plot's plottables: if realVisibility ever hid the maps, the
     // loop would walk past all 8 and time nothing.
@@ -628,7 +628,7 @@ void Benchmark::QCPItems_Replot10k()
     QBENCHMARK
     {
         mPlot->xAxis->setRange(0.001 * ++step, 1 + 0.001 * step);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -766,7 +766,7 @@ void zoomInPlace(QCustomPlot* plot, double centre, double width, int& step)
 {
     const double w = (step++ % 2) ? width : width * 0.98;
     plot->xAxis->setRange(centre - w / 2, centre + w / 2);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
 }
 } // namespace
 
@@ -881,12 +881,12 @@ void Benchmark::QCPAxisRects_Stack8_Replot()
         mPlot->addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft))->setData(x, y);
         rects.append(rect);
     }
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     int step = 0;
     QBENCHMARK
     {
         rects[3]->axis(QCPAxis::atBottom)->setRange(0.001 * ++step, 0.7 + 0.001 * step);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -906,12 +906,12 @@ void Benchmark::QCPPlots_Stack8_Replot()
     }
     qApp->processEvents();
     QCustomPlot* changing = plots[3].get();
-    changing->replot(QCustomPlot::rpImmediateRefresh);
+    changing->replot();
     int step = 0;
     QBENCHMARK
     {
         changing->xAxis->setRange(0.001 * ++step, 0.7 + 0.001 * step);
-        changing->replot(QCustomPlot::rpImmediateRefresh);
+        changing->replot();
     }
 }
 
@@ -938,15 +938,15 @@ void Benchmark::QCPPlots_Stack8_Aligned_Replot()
     // Two passes per plot settle the shared edges before the timed replots.
     for (int round = 0; round < 2; ++round)
         for (const auto& plot : plots)
-            plot->replot(QCustomPlot::rpImmediateRefresh);
+            plot->replot();
     qApp->processEvents();
     QCustomPlot* changing = plots[3].get();
-    changing->replot(QCustomPlot::rpImmediateRefresh);
+    changing->replot();
     int step = 0;
     QBENCHMARK
     {
         changing->xAxis->setRange(0.001 * ++step, 0.7 + 0.001 * step);
-        changing->replot(QCustomPlot::rpImmediateRefresh);
+        changing->replot();
     }
 }
 
@@ -954,7 +954,7 @@ void Benchmark::QCPInput_MouseMoveStorm()
 {
     mPlot->addGraph()->setData(sineKeys(1000), sineValues(sineKeys(1000)));
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     int moves = 0;
     connect(mPlot, &QCustomPlot::mouseMove, mPlot, [&moves] { ++moves; });
     const int kMoves = 10000;
@@ -1023,7 +1023,7 @@ void Benchmark::QCPItems_FirstFrame10k()
     QBENCHMARK
     {
         addLineItems(mPlot, 10000, 100);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         const int itemsBefore = mPlot->itemCount();
         QCOMPARE(mPlot->clearItems(), itemsBefore);
     }
@@ -1032,7 +1032,7 @@ void Benchmark::QCPItems_FirstFrame10k()
 void Benchmark::QCPItems_DragOne10k()
 {
     addLineItems(mPlot, 10000, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto* dragged = qobject_cast<QCPItemLine*>(mPlot->item(5000));
     QVERIFY(dragged);
     double x = 50.0;
@@ -1041,7 +1041,7 @@ void Benchmark::QCPItems_DragOne10k()
         x += 0.01;
         dragged->start->set(QCP::Data { x, 0.2 });
         dragged->end->set(QCP::Data { x + 0.01, 0.8 });
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
     const int itemsBefore = mPlot->itemCount();
     QCOMPARE(mPlot->clearItems(), itemsBefore);
@@ -1062,7 +1062,7 @@ std::vector<QCPItemLine*> linesOf(const QCustomPlot& plot)
 void Benchmark::QCPItems_RestyleAll10k()
 {
     addLineItems(mPlot, 10000, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const std::vector<QCPItemLine*> lines = linesOf(*mPlot);
     QCOMPARE(int(lines.size()), 10000);
     int round = 0;
@@ -1071,7 +1071,7 @@ void Benchmark::QCPItems_RestyleAll10k()
         const QPen pen(QColor(30 * (round++ % 8), 120, 200), 1 + round % 4);
         for (QCPItemLine* line : lines)
             line->setPen(pen);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
     const int itemsBefore = mPlot->itemCount();
     QCOMPARE(mPlot->clearItems(), itemsBefore);
@@ -1089,7 +1089,7 @@ void Benchmark::QCPItems_Pan10k()
     {
         left += 0.01; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -1336,7 +1336,7 @@ void Benchmark::QCPGpu_Pan100k()
     {
         left += 0.01; // 1 % of the window, the pan-fast-path candidate
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -1754,7 +1754,7 @@ void Benchmark::QCPGraph_FillToGraphPan10k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -2053,7 +2053,7 @@ void Benchmark::QCPInput_WheelOverGraph_1M()
     mg->setData(std::move(keys), std::move(values));
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setRange(-1.2, 1.2);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QRect axisRect = mPlot->axisRect()->rect();
     const QPointF pos(axisRect.left() + 10, axisRect.top() + 10);
@@ -2079,7 +2079,7 @@ void Benchmark::QCPGraph_UserSystem100k()
     std::vector<std::vector<double>> values;
     fillSineMulti(100000, 100000.0, 1, keys, values);
     mg->setData(std::move(keys), std::move(values));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QBENCHMARK
     {
@@ -2127,7 +2127,7 @@ void Benchmark::QCPGpu_GraphPan1M()
     {
         left += 0.01; // 1 % of the window
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2150,7 +2150,7 @@ void Benchmark::QCPGpu_GraphZoom1M()
     {
         const double width = (step++ % 2) ? 1.0 : 0.99; // zoom in place by 1 %
         plot->xAxis->setRange(50 - width / 2, 50 + width / 2);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2177,7 +2177,7 @@ void Benchmark::QCPGpu_CloudZoom1M()
     {
         plot->xAxis->scaleRange(factor);
         factor = 1 / factor;
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2205,7 +2205,7 @@ void Benchmark::QCPGpu_GraphColored100kPan()
     {
         left += 0.01; // 1 % of the window
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2224,7 +2224,7 @@ void Benchmark::QCPGpu_StackedAreasPan100k()
     QVERIFY(plot->axisRect()->stack(keys, values));
     plot->xAxis->setRange(20, 60); // 40000 rows in the view: many on each pixel
     plot->yAxis->setRange(0, 12);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     double left = 20;
     QBENCHMARK
     {
@@ -2232,7 +2232,7 @@ void Benchmark::QCPGpu_StackedAreasPan100k()
         if (left > 60)
             left = 20;
         plot->xAxis->setRange(left, left + 40);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2260,7 +2260,7 @@ void Benchmark::QCPGpu_CurvePan100k()
     {
         left += 0.01; // 1 % of the window
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2310,7 +2310,7 @@ void Benchmark::QCPGpu_BarsPan10k()
     {
         left += 0.01; // a pan: a plot-width bar's pixels all move by one delta
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2444,7 +2444,7 @@ void Benchmark::QCPGpu_ColorMapPan()
         if (left + 2 > 10)
             left = 0; // wrap: one measurement runs far more steps than the data is wide
         plot->xAxis->setRange(left, left + 2);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2475,7 +2475,7 @@ void Benchmark::QCPGpu_ContourLabelsPan()
     {
         left = left < 1.9 ? left + 0.08 : 0;
         plot->xAxis->setRange(left, left + 8);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2499,7 +2499,7 @@ void Benchmark::QCPGpu_ArrayColorMapPan()
         if (left + 400 > 3999)
             left = 0; // wrap: one measurement runs far more steps than the source is wide
         plot->xAxis->setRange(left, left + 400);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2521,7 +2521,7 @@ void Benchmark::QCPGpu_ArrayColorMapZoom()
     {
         const double width = (step++ % 2) ? 400.0 : 396.0; // zoom in place by 1 %
         plot->xAxis->setRange(2000 - width / 2, 2000 + width / 2);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2546,7 +2546,7 @@ void Benchmark::QCPGpu_Histogram2DPan()
         if (left + 20 > 100)
             left = 0; // wrap: one measurement runs far more steps than the data is wide
         plot->xAxis->setRange(left, left + 20);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2578,7 +2578,7 @@ void Benchmark::QCPGpu_HistogramPan()
         if (left + 20 > 100)
             left = 0; // wrap: one measurement runs far more steps than the data is wide
         plot->xAxis->setRange(left, left + 20);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -2620,7 +2620,7 @@ void Benchmark::QCPBars_Pan10k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -2674,7 +2674,7 @@ void Benchmark::QCPGraph_Click1M()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(manyKeys(1'000'000), manyValues(1'000'000));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY(!graph->hasPendingData() && !graph->pipeline().isBusy());
     clickBeside(*mPlot, *graph);
 }
@@ -2699,7 +2699,7 @@ void Benchmark::QCPCurve_Pan100k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3051,7 +3051,7 @@ void Benchmark::QCPDrawn_Pan10k()
     {
         left += 0.01; // a pan step: the kept triangles only need the delta
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -3070,7 +3070,7 @@ void Benchmark::QCPDrawn_Pan10kOneRecording()
     {
         left += 0.01; // a pan step: the kept triangles only need the delta
         plot->xAxis->setRange(left, left + 1);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
 }
 
@@ -3105,7 +3105,7 @@ void Benchmark::QCPErrorBars_Pan10k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3137,7 +3137,7 @@ void Benchmark::QCPFinancial_Pan10k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3170,7 +3170,7 @@ void Benchmark::QCPStatisticalBox_Pan1k()
     {
         left += 0.01;
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3204,7 +3204,7 @@ void Benchmark::QCPIntervals_Pan10k()
     {
         left += 0.001; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3241,7 +3241,7 @@ void Benchmark::QCPIntervals_Pan10kLabelled()
     {
         left += 0.001; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3321,7 +3321,7 @@ void Benchmark::QCPItems_MixedKinds_Pan1k()
     {
         left += 0.001; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3354,7 +3354,7 @@ void Benchmark::QCPItems_Tracers_Pan1k()
     {
         left += 0.001; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3386,7 +3386,7 @@ void Benchmark::QCPSpans_Pan100()
     {
         left += 0.001; // a pan step: the width never changes, only the window slides
         mPlot->xAxis->setRange(left, left + 1);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3423,7 +3423,7 @@ void Benchmark::QCPPolar_Draw10k()
     mPlot->replot(); // build once, so the row measures drawing only
     QBENCHMARK
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3437,7 +3437,7 @@ void Benchmark::QCPPolar_Rotate10k()
     {
         lower += 0.5; // a rotation step: the angular window slides, its width never changes
         angular->setRange(lower, lower + 360);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3451,7 +3451,7 @@ void Benchmark::QCPPolar_RadialZoom10k()
     {
         radial->scaleRange(factor); // alternating, so the data stays inside the visible disc
         factor = 1.0 / factor;
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3487,7 +3487,7 @@ void Benchmark::QCPPlottables_Pan200()
     {
         left += 0.002; // about a pixel: the window slides, its width never changes
         mPlot->xAxis->setRange(left, left + 1000);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3512,7 +3512,7 @@ void Benchmark::QCPPlottables_Zoom200()
     {
         mPlot->xAxis->scaleRange(factor); // alternating about the centre keeps every graph in view
         factor = 1.0 / factor;
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3532,7 +3532,7 @@ void Benchmark::QCPEvents_Record1M()
     QBENCHMARK
     {
         events->update();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3557,7 +3557,7 @@ void Benchmark::QCPBubbles_Record1M()
     QBENCHMARK
     {
         bubbles->update();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3603,7 +3603,7 @@ void Benchmark::QCPVectorField_Record1M()
     QBENCHMARK
     {
         field->update();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3634,7 +3634,7 @@ void Benchmark::QCPStreamlines_Record1M()
     {
         dense = !dense;
         field->setDensity(dense ? 1.5 : 1.6);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3657,7 +3657,7 @@ void Benchmark::QCPStackedAreas_Record1M()
     QBENCHMARK
     {
         areas->update();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 
@@ -3677,7 +3677,7 @@ void Benchmark::QCPViolin_Record1M()
     {
         alternate = !alternate;
         violin->setBandwidth(alternate ? 0.2 : 0.21);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     }
 }
 

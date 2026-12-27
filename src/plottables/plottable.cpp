@@ -1140,7 +1140,7 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
     {
         // The system and the axes signal: a slot of the first may delete this plottable.
         const QCPEmissionScope scope;
-        const bool hadSystem = mSystem;
+        const bool hadSystem = mSystem != nullptr;
         if (hadSystem)
             systemWillChange(nullptr);
         mSystem = nullptr;
@@ -1509,19 +1509,19 @@ void QCPPlottable::pixelsToCoords(const QPointF& pixelPos, double& key, double& 
   Instead it will stay in the current sign domain and ignore all parts of the plottable that lie
   outside of that domain.
 
-  \a onlyEnlarge makes sure the ranges are only expanded, never reduced. So it's possible to show
-  multiple plottables in their entirety by multiple calls to rescaleAxes where the first call has
-  \a onlyEnlarge set to false (the default), and all subsequent set to true.
+  \a options.onlyEnlarge makes sure the ranges are only expanded, never reduced. So it's possible to
+  show multiple plottables in their entirety by multiple calls to rescaleAxes where the first call
+  has \a onlyEnlarge set to false (the default), and all subsequent set to true.
 
   The fit is an answer to "which range", as setRange is: the axes it fits stop following their
   data, so a fit that differs from the replot's is not undone by the next replot.
 
   \see rescaleKeyAxis, rescaleValueAxis, QCustomPlot::rescaleAxes, QCPAxis::rescale
 */
-void QCPPlottable::rescaleAxes(bool onlyEnlarge) const
+void QCPPlottable::rescaleAxes(const QCPFitOptions& options) const
 {
-    rescaleKeyAxis(onlyEnlarge);
-    rescaleValueAxis(onlyEnlarge);
+    rescaleKeyAxis(options);
+    rescaleValueAxis({ .onlyEnlarge = options.onlyEnlarge });
 }
 
 /*!
@@ -1529,7 +1529,7 @@ void QCPPlottable::rescaleAxes(bool onlyEnlarge) const
 
   See \ref rescaleAxes for detailed behaviour.
 */
-void QCPPlottable::rescaleKeyAxis(bool onlyEnlarge) const
+void QCPPlottable::rescaleKeyAxis(const QCPFitOptions& options) const
 {
     // The system's own axis, whatever its kind: a user system on a QCPAxis rect has an ordinary
     // axis to fit. A polar system's axis is not a QCPAxis, so the cast answers null and the area
@@ -1548,22 +1548,19 @@ void QCPPlottable::rescaleKeyAxis(bool onlyEnlarge) const
         qcp::detail::commitRange(
             *keyAxis,
             qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
-                             keyAxis->receivingMargin(), onlyEnlarge,
+                             keyAxis->receivingMargin(), options.onlyEnlarge,
                              stickyValues(QCPDrawnSide::Key)),
             QCPAxisBase::RangeOrigin::Derived);
 }
 
 /*!
-  Rescales the value axis of the plottable so the whole plottable is visible. If \a inKeyRange is
-  set to true, only the data points which are in the currently visible key axis range are
-  considered.
-
-  Returns true if the axis was actually scaled. This might not be the case if this plottable has an
-  invalid range, e.g. because it has no data points.
+  Rescales the value axis of the plottable so the whole plottable is visible. If \a
+  options.inKeyRange is set to true, only the data points which are in the currently visible key
+  axis range are considered.
 
   See \ref rescaleAxes for detailed behaviour.
 */
-void QCPPlottable::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
+void QCPPlottable::rescaleValueAxis(const QCPValueFitOptions& options) const
 {
     // Same side as rescaleKeyAxis: the system's own axes when they are ordinary QCPAxis objects,
     // null and silent on a polar frame.
@@ -1578,12 +1575,13 @@ void QCPPlottable::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
 
     bool foundRange;
     const QCPRange newRange = getValueRange(foundRange, signDomain,
-                                            inKeyRange && keyAxis ? keyAxis->range() : QCPRange());
+                                            options.inKeyRange && keyAxis ? keyAxis->range()
+                                                                          : QCPRange());
     if (foundRange)
         qcp::detail::commitRange(
             *valueAxis,
             qcp::fittedRange(valueAxis->scale(), newRange, valueAxis->range(),
-                             valueAxis->receivingMargin(), onlyEnlarge,
+                             valueAxis->receivingMargin(), options.onlyEnlarge,
                              stickyValues(QCPDrawnSide::Value)),
             QCPAxisBase::RangeOrigin::Derived);
 }

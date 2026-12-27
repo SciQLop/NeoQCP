@@ -11,7 +11,7 @@ void TestPipeline::viewportOffsetLinearHorizontal()
 
     mPlot->xAxis->setRange(newKey);
     mPlot->yAxis->setRange(newVal);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto offset = qcp::computeViewportOffset(
         mPlot->xAxis, mPlot->yAxis, oldKey, oldVal);
@@ -32,7 +32,7 @@ void TestPipeline::viewportOffsetLinearVertical()
     QCPRange newKey(10, 110);
     keyAxis->setRange(newKey);
     valueAxis->setRange(0, 50);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto offset = qcp::computeViewportOffset(
         keyAxis, valueAxis, oldKey, QCPRange(0, 50));
@@ -49,7 +49,7 @@ void TestPipeline::viewportOffsetLogScale()
     QCPRange newKey(10, 10000);
     mPlot->xAxis->setRange(newKey);
     mPlot->yAxis->setRange(0, 50);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto offset = qcp::computeViewportOffset(
         mPlot->xAxis, mPlot->yAxis, oldKey, QCPRange(0, 50));
@@ -66,7 +66,7 @@ void TestPipeline::viewportOffsetNoChange()
     QCPRange val(0, 50);
     mPlot->xAxis->setRange(key);
     mPlot->yAxis->setRange(val);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto offset = qcp::computeViewportOffset(
         mPlot->xAxis, mPlot->yAxis, key, val);

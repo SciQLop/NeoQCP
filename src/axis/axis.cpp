@@ -34,6 +34,7 @@
 
 #include "../Profiling.hpp"
 #include "../core.h"
+#include "../internals.h"
 #include "../items/item.h"
 #include "../items/item-axis-tag.h"
 #include "../layoutelements/layoutelement-axisrect.h"
@@ -142,7 +143,7 @@ void QCPGrid::setSubGridVisible(bool visible)
         return;
     mSubGridVisible = visible;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::subGridVisibleChanged, subGridVisible());
@@ -182,7 +183,7 @@ void QCPGrid::setPen(const QPen& pen)
         return;
     mPen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::penChanged, mPen);
@@ -198,7 +199,7 @@ void QCPGrid::setSubGridPen(const QPen& pen)
         return;
     mSubGridPen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::subGridPenChanged, subGridPen());
@@ -217,7 +218,7 @@ void QCPGrid::setZeroLinePen(const QPen& pen)
         return;
     mZeroLinePen = pen;
     if (auto* plot = mParentAxis ? mParentAxis->parentPlot().get() : nullptr)
-        if (auto* grl = plot->gridRhiLayer())
+        if (auto* grl = qcp::detail::Internals::gridRhiLayer(*plot))
             grl->markGeometryDirty();
     update();
     qcpEmit(this, mParentPlot, &QCPGrid::zeroLinePenChanged, zeroLinePen());
@@ -258,7 +259,8 @@ void QCPGrid::draw(QCPPainter* painter)
     // a linked axis' grid is painted here.
     if (QCustomPlot* plot = mParentAxis->parentPlot())
     {
-        if (!painter->isExporting() && plot->gridLayerDraws(mParentAxis))
+        if (!painter->isExporting()
+            && qcp::detail::Internals::gridLayerDraws(*plot, mParentAxis))
             return;
     }
 
@@ -667,7 +669,7 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
 
 /* end of documentation of signals */
 
-/*! \fn void QCPAxis::labelRendererChanged(QCPLabelRenderer* labelRenderer)
+/*! \fn void QCPAxis::labelRendererChanged(const std::shared_ptr<QCPLabelRenderer>& labelRenderer)
 
   This signal is emitted when \ref labelRenderer changes, after the plot delivers its deferred
   signals.
@@ -730,9 +732,6 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     mTickLabelFontFromPlot = mParentPlot == nullptr;
     mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
-    // Opt out with setLabelRenderer(nullptr); plain labels are unaffected
-    // either way, since a renderer only diverts text with a `$...$` span.
-    mLabelRenderer = &QCPLabelRenderer::defaultRenderer();
     // A rect being destroyed deletes its children: an axis made on it stays free-standing.
     setParent(qcp::detail::liveOrNull(parent));
     mGrid->setVisible(false);
@@ -1403,16 +1402,16 @@ void QCPAxis::setLabel(const QString& str)
     }
 }
 
-QCPLabelRenderer& QCPAxis::labelRenderer() const
+std::shared_ptr<QCPLabelRenderer> QCPAxis::labelRenderer() const
 {
-    return mLabelRenderer ? *mLabelRenderer : QCPLabelRenderer::defaultRenderer();
+    return mLabelRenderer ? mLabelRenderer : QCPLabelRenderer::defaultRenderer();
 }
 
-void QCPAxis::setLabelRenderer(QCPLabelRenderer* renderer)
+void QCPAxis::setLabelRenderer(std::shared_ptr<QCPLabelRenderer> renderer)
 {
     if (mLabelRenderer != renderer)
     {
-        mLabelRenderer = renderer;
+        mLabelRenderer = std::move(renderer);
         mCachedMarginValid = false; // a different typesetter means a different size
         markAppearanceDirty();
         qcpEmit(this, mParentPlot, &QCPAxis::labelRendererChanged, mLabelRenderer);
@@ -2048,7 +2047,7 @@ void QCPAxis::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
 
         if (mParentPlot->noAntialiasingOnDrag())
             mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
     }
 }
 
@@ -2119,7 +2118,7 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
     // A zoom whose axis left the plot stops here: neither it nor the plot it named is left to replot.
     if (alive && targetAlive && !qcp::detail::goingAway(alive.data())
         && !qcp::detail::goingAway(targetAlive.data()))
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
 }
 
 /*! \internal
@@ -2184,7 +2183,7 @@ void QCPAxis::draw(QCPPainter* painter)
     mAxisPainter->labelFont = getLabelFont();
     mAxisPainter->labelColor = getLabelColor();
     mAxisPainter->label = mLabel;
-    mAxisPainter->labelRenderer = mLabelRenderer;
+    mAxisPainter->labelRenderer = labelRenderer();
     applyTickLabelFormat();
     mAxisPainter->tickPen = getTickPen();
     mAxisPainter->subTickPen = getSubTickPen();
@@ -2363,7 +2362,8 @@ int QCPAxis::calculateMargin()
                    // setVisible in QCPAxis
         return 0;
 
-    if (mCachedMarginValid)
+    // An axis without a renderer of its own follows the default one, which can change.
+    if (mCachedMarginValid && mAxisPainter->labelRenderer == labelRenderer())
         return mCachedMargin;
 
     // run through similar steps as QCPAxis::draw, and calculate margin needed to fit axis and its
@@ -2391,7 +2391,7 @@ int QCPAxis::calculateMargin()
     mAxisPainter->type = mAxisType;
     mAxisPainter->labelFont = getLabelFont();
     mAxisPainter->label = mLabel;
-    mAxisPainter->labelRenderer = mLabelRenderer;
+    mAxisPainter->labelRenderer = labelRenderer();
     mAxisPainter->tickLabelFont = mTickLabelFont;
     applyTickLabelFormat();
     mAxisPainter->axisRect = axisRect()->rect();
@@ -2900,7 +2900,7 @@ QSize QCPAxisPainterPrivate::axisLabelSize()
 {
     const AxisLabelKey key {labelRenderer, label, labelFont, labelColor};
     if (!(mAxisLabel.key == key))
-        mAxisLabel = {key, QCPLabelRenderer::measureWith(labelRenderer, labelFont, label)};
+        mAxisLabel = {key, QCPLabelRenderer::measureWith(labelRenderer.get(), labelFont, label)};
     return mAxisLabel.size;
 }
 
@@ -2915,10 +2915,11 @@ void QCPAxisPainterPrivate::drawLabelInRect(QCPPainter* painter, const QRect& re
     constexpr int flags = Qt::TextDontClip | Qt::AlignCenter;
     // A label longer than its axis ran into the neighbouring plots' labels: shorten it
     // when its renderer can (math is kept whole).
-    const QString text = QCPLabelRenderer::elideWith(labelRenderer, labelFont, label, rect.width());
+    const QString text
+        = QCPLabelRenderer::elideWith(labelRenderer.get(), labelFont, label, rect.width());
     if (painter->modes().testFlag(QCPPainter::pmNoCaching))
     {
-        QCPLabelRenderer::drawWith(labelRenderer, painter, rect, labelFont, labelColor, text,
+        QCPLabelRenderer::drawWith(labelRenderer.get(), painter, rect, labelFont, labelColor, text,
                                    flags);
         return;
     }
@@ -2933,7 +2934,7 @@ void QCPAxisPainterPrivate::drawLabelInRect(QCPPainter* painter, const QRect& re
         pixmap.setDevicePixelRatio(dpr);
         pixmap.fill(Qt::transparent);
         QCPPainter cachePainter(&pixmap);
-        QCPLabelRenderer::drawWith(labelRenderer, &cachePainter, QRect(inset, rect.size()),
+        QCPLabelRenderer::drawWith(labelRenderer.get(), &cachePainter, QRect(inset, rect.size()),
                                    labelFont, labelColor, text, flags);
         cachePainter.end();
         mAxisLabel.pixmap = std::move(pixmap);

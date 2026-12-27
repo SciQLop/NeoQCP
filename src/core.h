@@ -88,6 +88,7 @@ class QCustomPlot;
 
 namespace qcp::detail
 {
+struct Internals;
 // What the plot stores: the creation state calls both with raw pointers.
 using ItemCreator
     = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
@@ -371,31 +372,6 @@ public:
     };
     Q_ENUM(LayerInsertMode)
 
-    /*!
-      Defines with what timing the QCustomPlot surface is refreshed after a replot.
-
-      \see replot
-    */
-    enum RefreshPriority
-    {
-        rpImmediateRefresh ///< Replots immediately. Under QRhiWidget, the
-                           ///< widget repaint is always queued via update().
-        ,
-#ifndef QCP_SHIBOKEN_GENERATOR // the Python generator would emit duplicate case labels for these aliases
-        rpQueuedRefresh [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
-        ,
-        rpRefreshHint [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
-        ,
-#endif
-        rpQueuedReplot
-        = 3 ///< Queues the entire replot for the next event loop iteration. This way
-            ///< multiple redundant replots can be avoided.
-            ///< (Value 3 preserves ABI; 1–2 were the former rpQueuedRefresh/rpRefreshHint.)
-    };
-    Q_ENUM(RefreshPriority)
-
     explicit QCustomPlot(QWidget* parent = nullptr);
     virtual ~QCustomPlot() override;
 
@@ -404,42 +380,8 @@ public:
 
     [[nodiscard]] double bufferDevicePixelRatio() const { return mBufferDevicePixelRatio; }
 
-    /*!
-      Bumped whenever the viewport size, the device pixel ratio or the theme changes.
-
-      A recording that contains view-dependent commands (text, images, painter paths, raw painter
-      code) is keyed on this on top of the object's own generation, so a resize re-records it while
-      a pan or a zoom, which changes neither, does not.
-    */
-    [[nodiscard]] quint64 viewEpoch() const { return mViewEpoch; }
-
-    /*!
-      Bumped whenever an item is removed or deleted from the plot.
-
-      A recording that holds a QCP::AnchorOffset keeps a handle on the anchor. The item that owns
-      that anchor may be gone, and the handle then reads none, but the recording would still show
-      the old picture, so such a recording is keyed on this epoch as well.
-    */
-    [[nodiscard]] quint64 itemsEpoch() const { return mItemsEpoch; }
-
-    /*!
-      Bumped once per painted frame, from one process-wide counter (qcp::nextFrameEpoch()).
-
-      An \ref QCPDrawContext::recordEveryFrame "everyFrame()" recording is rebuilt by the frame it
-      is painted in, and every query of that frame - the paint itself, a hit test, a range - sees
-      the recording the frame built, not one per query. A per-plot counter would repeat itself
-      across plots, and a frame cached for one plot (drawable.cpp keys it on the epoch) would then
-      answer for another one that happened to reuse its address.
-    */
-    [[nodiscard]] quint64 frameEpoch() const { return mFrameEpoch; }
-
     [[nodiscard]] QRhi* rhi() const { return mRhi; }
 
-    [[nodiscard]] QCPPlottableRhiLayer* plottableRhiLayer(QCPLayer* layer);
-    [[nodiscard]] QCPScatterRhiLayer* scatterRhiLayer(QCPLayer* layer);
-    //! Whether GPU content is already on screen where \a layer's painter-only content would land:
-    //! the layer's own, and that of the layers below it sharing its paint buffer.
-    [[nodiscard]] bool gpuContentBefore(const QCPLayer* layer) const;
     [[nodiscard]] QSize rhiOutputSize() const;
 
     [[nodiscard]] QPixmap background() const { return mBackgroundPixmap; }
@@ -558,13 +500,9 @@ public:
 
     [[nodiscard]] bool isReplotting() const { return mReplotting; }
 
-    // Schedules one queued replot for the next event-loop turn; requests and layer marks coalesce
-    // into it. Asked during a replot, it runs in the turn after that replot. GUI thread only.
-    Q_INVOKABLE void requestRepaint();
-
     // False also while a hidden plot owes a change: it is drawn when the plot shows again, and
     // nothing is queued meanwhile (setSkipReplotsWhenHidden).
-    [[nodiscard]] bool isRepaintQueued() const { return mReplotQueued; }
+    [[nodiscard]] bool isReplotQueued() const { return mReplotQueued; }
 
     // The export barrier, run first by every export: commits pending data swaps that are ready, so
     // the export shows the newest data. Does not wait for worker-thread pipelines, and does not
@@ -572,14 +510,6 @@ public:
     Q_INVOKABLE void settle();
     // overlay:
     [[nodiscard]] QCPHandle<QCPOverlay> overlay();
-    // grid GPU layer:
-    [[nodiscard]] QCPGridRhiLayer* gridRhiLayer();
-    // Non-lazy accessor: returns the grid RHI layer only if it already exists and
-    // never creates one. Safe to call from destructors (e.g. ~QCPAxis).
-    [[nodiscard]] QCPGridRhiLayer* gridRhiLayerIfExists() const;
-    // True when the GPU grid layer draws \a axis' grid lines and tick marks on screen, so its
-    // painter leaves them out: an axis of one of the plot's axis rects, not linked.
-    [[nodiscard]] bool gridLayerDraws(const QCPAxis* axis);
     // When enabled, replot() does nothing while the widget is hidden after having
     // been shown at least once, avoiding wasted CPU painting into invisible paint
     // buffers. Never-shown widgets (offscreen rendering, tests) keep the classic
@@ -758,10 +688,7 @@ public:
     //! The area \a pos falls in: the deepest one of the layout elements at that pixel.
     [[nodiscard]] QCPHandle<QCPArea> areaAt(const QPointF& pos) const;
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRectAt(const QPointF& pos) const;
-    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables = true);
-    //! rescaleAxes(), leaving \a margin on each side of every axis' fitted range instead of each
-    //! axis' own rescaleMargin().
-    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables, double margin);
+    Q_SLOT void rescaleAxes(const QCPRescaleOptions& options = { });
 
     [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> selectedAxes() const;
     [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
@@ -779,8 +706,11 @@ public:
                                     const QCPExportOptions& options = { });
     [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
-    Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority
-                       = QCustomPlot::rpImmediateRefresh);
+    //! Draws the plot now.
+    Q_SLOT void replot();
+    //! Draws the plot once, on the next turn of the event loop, however many requests and changes
+    //! there are until then. Asked during a replot, it runs in the turn after that replot.
+    Q_SLOT void requestReplot();
     [[nodiscard]] double replotTime(bool average = false) const;
 
     // ~QCPAxis calls axisRemoved and ~QCPLegend calls legendRemoved, and both drop the matching
@@ -870,9 +800,6 @@ signals:
 private:
     template <typename T>
     friend struct qcp::Construct;
-    // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives
-    // one rather than the axes' own (a slot signature takes no sentinel).
-    void rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin);
     // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
     // take a handle and refuse a dead one.
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);
@@ -929,9 +856,17 @@ protected:
     // property members:
     QRect mViewport;
     QSize mViewportWidgetSize; // the widget size the viewport was last taken from
-    quint64 mViewEpoch = 0; // bumped on a viewport, device pixel ratio or theme change (viewEpoch)
-    quint64 mItemsEpoch = 0; // bumped when an item is removed (itemsEpoch)
-    quint64 mFrameEpoch = qcp::nextFrameEpoch(); // bumped when a frame starts painting (frameEpoch)
+    // Bumped when the viewport size, the device pixel ratio or the theme changes. A recording with
+    // view-dependent commands (text, images, painter paths) is keyed on it beside the object's own
+    // generation: a resize records it again, a pan or a zoom does not.
+    quint64 mViewEpoch = 0;
+    // Bumped when an item leaves the plot. A recording that holds a QCP::AnchorOffset is keyed on it:
+    // the handle on the anchor reads none by then, but the recording still shows the old picture.
+    quint64 mItemsEpoch = 0;
+    // Bumped once per painted frame, from one process-wide counter: every query of a frame (the paint,
+    // a hit test, a range) sees the recording that frame built. A counter per plot would repeat
+    // itself across plots, and a frame cached for one would answer for another at its old address.
+    quint64 mFrameEpoch = qcp::nextFrameEpoch();
     double mBufferDevicePixelRatio;
     QPointer<QCPLayoutGrid> mPlotLayout;
     QCPAxisRectGridState mAxisRectGrid;
@@ -990,7 +925,7 @@ protected:
     // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current
     // one.
     quint64 mPaintGeneration = 0;
-    // An explicit rpQueuedReplot during a replot: the end of that replot schedules it.
+    // A requestReplot() during a replot: the end of that replot schedules it.
     bool mRepaintAskedDuringReplot = false;
     // An aligned element's layout moved an edge its margin was computed from (settleAlignment).
     bool mAlignmentUnsettled = false;
@@ -1300,6 +1235,22 @@ protected:
     friend class TestRepaint;
     friend class TestItemIndex;
     friend class TestHitRule;
+
+private:
+    friend struct qcp::detail::Internals;
+
+    // The GPU layers behind a layer and behind the grids, made on first use.
+    [[nodiscard]] QCPPlottableRhiLayer* plottableRhiLayer(QCPLayer* layer);
+    [[nodiscard]] QCPScatterRhiLayer* scatterRhiLayer(QCPLayer* layer);
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayer();
+    // Never makes one: safe to call from a destructor (e.g. ~QCPAxis).
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayerIfExists() const;
+    // True when the GPU grid layer draws \a axis' grid lines and tick marks on screen, so its
+    // painter leaves them out: an axis of one of the plot's axis rects, not linked.
+    [[nodiscard]] bool gridLayerDraws(const QCPAxis* axis);
+    // Whether GPU content is already on screen where \a layer's painter-only content would land:
+    // the layer's own, and that of the layers below it sharing its paint buffer.
+    [[nodiscard]] bool gpuContentBefore(const QCPLayer* layer) const;
 };
 
 namespace qcp::detail

@@ -61,8 +61,11 @@ private slots:
   void QCPColorScale_attachingTakesTheScaleValues();
   void QCPColorScale_deletingTheScaleIsNoticed();
   void QCPColorScale_deletingAUserLeavesTheScaleList();
-  void QCPColorMap_rescaleKeepsItsViewMeaning();
-  void QCPColorMap_rescaleThroughTheBaseRecalculates();
+  void QCPColorMap_rescaleFitsAllTheData();
+  void valuesThatCannotChangeAreSearchedOnce();
+  void aRescaleSeesWhatWasWrittenIntoAViewedArray();
+  void aScaleFitsTheVisibleMapsUnlessAsked();
+  void QCPColorMap_rescaleSeesALoweredMaximum();
   void cellsAreOneImageWithWholeOuterCells();
   void colourMapIsOneImageCommand();
   void aPanDoesNotRecolour();

@@ -32,6 +32,10 @@ public:
     //! The alpha of the cells, in the order of rawZRows(). Null when all are opaque.
     [[nodiscard]] virtual const unsigned char* rawAlphaRows() const { return nullptr; }
 
+    //! Whether nobody can change the values once the source is made. What was read of them is then kept:
+    //! say so only for numbers the source owns, and not for a view of memory that is written to.
+    [[nodiscard]] virtual bool isImmutable() const { return false; }
+
     //! What the column covers when there is only one, which has no neighbour to tell its width.
     //! Empty when the source does not know: that column is not drawn.
     [[nodiscard]] virtual QCPRange loneColumn() const { return {}; }

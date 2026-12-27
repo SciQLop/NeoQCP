@@ -1,4 +1,5 @@
 #include "test-pipeline.h"
+#include "internals.h"
 #include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include <QElapsedTimer>
@@ -35,6 +36,8 @@
 #include <plottables/plottable-waterfall.h>
 #include <qcustomplot.h>
 #include <thread>
+
+using qcp::detail::Internals;
 
 namespace {
 using GenericPipeline = QCPAsyncPipeline<QCPDataSource, QCPDataSource>;
@@ -866,7 +869,7 @@ void TestPipeline::multiGraphPipelinePassthrough()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(std::vector<double>{1, 2, 3}, std::vector<double>{4, 5, 6});
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(graph->dataSource()->size(), 3);
 }
@@ -937,7 +940,7 @@ void TestPipeline::colormapPipelineResample()
     QVERIFY(result->keySize() > 0);
     QVERIFY(result->valueSize() > 0);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::colormapFirstDataAfterManyPansWithNoSourceResamplesCorrectly()
@@ -1128,7 +1131,7 @@ void TestPipeline::colormapDataFromExternalThread()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 2000);
     QVERIFY(cm->pipeline().result() != nullptr);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     thread.quit();
     thread.wait();
@@ -1160,7 +1163,7 @@ void TestPipeline::colormapResamplesAgainAfterResize()
     fresh.resize(mPlot->size());
     colormapOn(&fresh);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh); // the coarse image is on screen
+    mPlot->replot(); // the coarse image is on screen
     const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(800, 400) }).toImage();
     QCOMPARE(exported, fresh.toPixmap(QCPExportOptions { .size = QSize(800, 400) }).toImage());
     QTRY_VERIFY(cm->pipeline().result()->keySize() >= nx); // the screen gets its own
@@ -1184,11 +1187,11 @@ QCPColorMap* shownWideMap(QCustomPlot* plot)
     map->setDataSource(std::make_shared<QCPSoADataSource2D<
         std::vector<double>, std::vector<double>, std::vector<double>>>(std::move(x), std::move(y), std::move(z)));
     map->rescaleDataRange();
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     const auto isSettled = [&]
     {
         const auto view = ViewportParams::fromAxes(plot->xAxis.get(), plot->yAxis.get());
-        return map->pipeline().result() && !map->pipeline().isBusy() && !plot->isRepaintQueued()
+        return map->pipeline().result() && !map->pipeline().isBusy() && !plot->isReplotQueued()
             && map->pipeline().resultViewport() == view;
     };
     return QTest::qWaitFor(isSettled, 5000) ? map : nullptr;
@@ -1213,7 +1216,7 @@ void TestPipeline::anExportLeavesTheColourMapOnScreen()
         map->setAutoContourLevels(4);
         map->setContourLabelEnabled(true);
     }
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QCPColorMapData* shown = map->pipeline().result();
     const ViewportParams viewport = map->pipeline().resultViewport();
     const QImage before = pictureOf(*map);
@@ -1223,7 +1226,7 @@ void TestPipeline::anExportLeavesTheColourMapOnScreen()
     QVERIFY(map->pipeline().resultViewport() == viewport);
     QCOMPARE(pictureOf(*map), before);
 
-    QTRY_VERIFY(!map->pipeline().isBusy() && !mPlot->isRepaintQueued());
+    QTRY_VERIFY(!map->pipeline().isBusy() && !mPlot->isReplotQueued());
     QVERIFY(map->pipeline().resultViewport() == viewport);
     QCOMPARE(pictureOf(*map), before);
 
@@ -1780,19 +1783,19 @@ void TestPipeline::aGraphWhoseJobThrowsDrawsItsRows()
     if (staged)
     {
         graph->setDataSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         graph->setDeferredDataSwap(true);
     }
     QSignalSpy jobs(&graph->pipeline(), &QCPGraphPipeline::finished);
     const auto source = std::make_shared<FailingRows>(rows, atTheEnd ? rows - 2 : 1, badKey);
     graph->setDataSource(source);
     QTRY_VERIFY_WITH_TIMEOUT(!graph->busy() && !graph->hasPendingData(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(graph->mCore.recordedPolylinePointCount() > 500);
+    mPlot->replot();
+    QVERIFY(Internals::recordedPolylinePointCount(graph->mCore) > 500);
     QVERIFY(!graph->mL2Result);
 
     mPlot->xAxis->setRange(0, rows / 2); // nothing asks for the same job again
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(200);
     QVERIFY(!graph->busy());
     QCOMPARE(jobs.count(), 1);
@@ -1818,8 +1821,8 @@ void TestPipeline::aGraphWhoseColouredJobThrowsDrawsItsRows()
     source->failing = true;
     graph->setColorValues(std::vector<double>(rows, 1.0)); // asks for a summary with row numbers
     QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    mPlot->replot();
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->points->size() > 500);
     QVERIFY(line->colours);
     QCOMPARE(ErrorWarnings::seen(), 1);
@@ -1836,14 +1839,14 @@ void TestPipeline::aMapWhoseJobThrowsKeepsItsImage()
     cells->failing = false;
     map->setDataSource(cells);
     QTRY_VERIFY_WITH_TIMEOUT(map->pipeline().result() && !map->busy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(100);
     QVERIFY(!map->busy());
 
     cells->failing = true;
     QSignalSpy jobs(&map->pipeline(), &QCPColormapPipeline::finished);
     mPlot->resize(400, 300);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(jobs.count() >= 1, 5000);
     QTest::qWait(300);
     QVERIFY(!map->busy());
@@ -1901,7 +1904,7 @@ void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes()
     }
     setSource(false);
     QTRY_VERIFY_WITH_TIMEOUT(hasResult() && !plottable->busy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(100);
     jobs = 0;
 
@@ -1909,7 +1912,7 @@ void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes()
     QTRY_VERIFY_WITH_TIMEOUT(jobs > 0, 5000);
     for (int i = 0; i < 5; ++i)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QTest::qWait(30);
     }
     QVERIFY(!plottable->busy());
@@ -2031,7 +2034,7 @@ public:
 
     [[nodiscard]] bool settle() const
     {
-        const auto done = [this] { return !mPlottable->busy() && !mPlot->isRepaintQueued(); };
+        const auto done = [this] { return !mPlottable->busy() && !mPlot->isReplotQueued(); };
         return QTest::qWaitFor([&] { QCoreApplication::processEvents(); return done(); }, 5000);
     }
     // A bar of level 80 covers the point looked at, one of level 10 does not.
@@ -2093,13 +2096,13 @@ void TestPipeline::aFailedJobIsNotAskedForAgain()
     QFETCH(bool, besideALine);
     const ErrorWarnings warnings;
     PicturedJob shown(mPlot, kind, besideALine);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(shown.settle());
 
     shown.setFailingSource();
     QTRY_COMPARE_GE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
     QTest::qWait(300);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(100);
     QVERIFY(shown.settle());
     QCOMPARE(ErrorWarnings::seen(), 1);
@@ -2110,7 +2113,7 @@ void TestPipeline::aFailedJobIsNotAskedForAgain()
     QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 2, 5000);
     QTest::qWait(200);
     mPlot->resize(500, 300);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 3, 5000);
     QTest::qWait(200);
     QVERIFY(shown.settle());
@@ -2121,7 +2124,7 @@ void TestPipeline::aMapOutsideTheViewIsNotAskedForAgain()
 {
     PicturedJob shown(mPlot, "colour map", true);
     mPlot->xAxis->setRange(5, 6);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     shown.setLevel(80);
     QTest::qWait(300);
     QVERIFY(shown.settle());
@@ -2142,7 +2145,7 @@ void TestPipeline::theOldPictureGoesWithAFailedJob()
     QFETCH(bool, besideALine);
     const ErrorWarnings warnings;
     PicturedJob shown(mPlot, kind, besideALine);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(shown.settle());
     const QRgb nothing = shown.onScreen();
     shown.setLevel(80);
@@ -2152,7 +2155,7 @@ void TestPipeline::theOldPictureGoesWithAFailedJob()
     {
         JobsHeldBack jobs(*mPlot);
         shown.setFailingSource();
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QCOMPARE(shown.onScreen(), old); // the job is on its way
     }
     QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
@@ -2175,7 +2178,7 @@ void TestPipeline::newDataTakesOneFrame()
     QFETCH(QString, kind);
     QFETCH(bool, besideALine);
     PicturedJob shown(mPlot, kind, besideALine);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     shown.setLevel(80);
     QVERIFY(shown.settle());
     QTest::qWait(50);
@@ -2201,7 +2204,7 @@ void TestPipeline::thePictureGoesWithTheSource()
     QFETCH(QString, kind);
     QFETCH(bool, besideALine);
     PicturedJob shown(mPlot, kind, besideALine);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(shown.settle());
     const QRgb nothing = shown.onScreen();
     shown.setLevel(80);
@@ -2214,7 +2217,7 @@ void TestPipeline::thePictureGoesWithTheSource()
 
     JobsHeldBack jobs(*mPlot);
     shown.setLevel(80);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(shown.onScreen(), nothing); // not the picture from before the removal
 }
 
@@ -2229,7 +2232,7 @@ void TestPipeline::anExportRightAfterNewDataDrawsIt()
     QFETCH(bool, besideALine);
     const ErrorWarnings warnings;
     PicturedJob shown(mPlot, kind, besideALine);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QRgb nothing = shown.exported();
     shown.setLevel(10);
     QVERIFY(shown.settle());
@@ -2272,7 +2275,7 @@ void TestPipeline::aRescaleAtEachBinningEndsWithAFailedJob()
 {
     const ErrorWarnings warnings;
     auto* histogram = mPlot->add<QCPHistogram2D>().get();
-    connect(histogram, &QCPHistogram2D::histogramReady, histogram, [histogram] { histogram->rescaleDataRange(true); });
+    connect(histogram, &QCPHistogram2D::histogramReady, histogram, [histogram] { histogram->rescaleDataRange(); });
     histogram->setDataSource(std::make_shared<FailingSamples>());
     QTRY_COMPARE_GE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
     QTest::qWait(200);
@@ -2298,7 +2301,7 @@ void TestPipeline::aSummaryAfterAFailedJobIsUsed()
     if (staged)
     {
         graph->setDataSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         graph->setDeferredDataSwap(true);
     }
     const auto source = std::make_shared<FailingRows>(rows, 1, false);
@@ -2311,9 +2314,9 @@ void TestPipeline::aSummaryAfterAFailedJobIsUsed()
         graph->setColorValues(std::vector<double>(rows, 1.0));
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache && !graph->busy(), 5000);
     QCOMPARE(ErrorWarnings::seen(), 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->mL2Result);
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->colours);
     QVERIFY(line->points->size() < 10'000);
 }
@@ -2890,7 +2893,7 @@ void TestPipeline::graphResamplerEmptyBinsAreLeftOut()
 void TestPipeline::multiGraphLineCacheRebuiltOnQueuedZoomWithBigData()
 {
     // Driven the way real interaction drives it: several range changes fired in quick
-    // succession, each via rpQueuedReplot (what QCPAxisRect::wheelEvent/mouseMoveEvent use),
+    // succession, each via requestReplot() (what QCPAxisRect::wheelEvent/mouseMoveEvent use),
     // with only one event-loop pump at the end -- not one synchronous replot per step.
     auto* g = mPlot->add<QCPGraph>().get();
 
@@ -2902,9 +2905,9 @@ void TestPipeline::multiGraphLineCacheRebuiltOnQueuedZoomWithBigData()
     mPlot->xAxis->setRange(0, N - 1);
     mPlot->yAxis->setRange(-1, 1);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
 
     const int fullRangeRecordings = g->mCore.recordingCount();
@@ -2917,7 +2920,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnQueuedZoomWithBigData()
         lo = center - width / 2.0;
         hi = center + width / 2.0;
         mPlot->xAxis->setRange(lo, hi);
-        mPlot->replot(QCustomPlot::rpQueuedReplot);
+        mPlot->requestReplot();
     }
     QCoreApplication::processEvents();
     QTest::qWait(50);
@@ -2928,7 +2931,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnQueuedZoomWithBigData()
              "queued zoom-in did not record fresh lines");
 
     mPlot->xAxis->setRange(0, N - 1);
-    mPlot->replot(QCustomPlot::rpQueuedReplot);
+    mPlot->requestReplot();
     QCoreApplication::processEvents();
     QTest::qWait(50);
     QCoreApplication::processEvents();
@@ -2966,7 +2969,7 @@ void TestPipeline::multiGraphLargeToSmallDataFallback()
     // draw() should render normally and not crash
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 7);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(g->dataSource());
     QCOMPARE(g->dataSource()->size(), 3);
@@ -3081,11 +3084,11 @@ void TestPipeline::multiGraphL2RebuildDeferredToDraw()
     mPlot->xAxis->setRange(0, N - 1);
     mPlot->yAxis->setRange(-1, 1);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Wait for L1 build
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL1Cache);
     QVERIFY(g->mL2Result);
 
@@ -3097,7 +3100,7 @@ void TestPipeline::multiGraphL2RebuildDeferredToDraw()
     QCOMPARE(g->mL2Result, oldL2); // still the old L2
 
     // Now replot — draw() should rebuild L2
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->binsFitTheView(0.0));
     QVERIFY(g->mL2Result);
     QVERIFY(g->mL2Result != oldL2); // rebuilt with new viewport
@@ -3115,10 +3118,10 @@ void TestPipeline::multiGraphL2CoalescesMultipleViewportChanges()
     mPlot->xAxis->setRange(0, N - 1);
     mPlot->yAxis->setRange(-1, 1);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
 
     auto oldL2 = g->mL2Result;
@@ -3135,7 +3138,7 @@ void TestPipeline::multiGraphL2CoalescesMultipleViewportChanges()
     QCOMPARE(g->mL2Result, oldL2);
 
     // Single replot rebuilds L2 once with the final viewport
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->binsFitTheView(0.0));
     QVERIFY(g->mL2Result != oldL2);
 }
@@ -3375,7 +3378,7 @@ void TestPipeline::histogram2dSelectTestReflectsNewData()
     // change must invalidate the cache, not keep answering for the old data.
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     auto* hist = mPlot->add<QCPHistogram2D>().get();
     hist->setData(std::vector<double>{10.0, 20.0}, std::vector<double>{10.0, 20.0});
@@ -3639,7 +3642,7 @@ void TestPipeline::histogram2dRebinsForANewKeyAxisScaleWithoutADraw()
     QVERIFY(spy.wait(2000));
     hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(1, 1000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(50);
     mPlot->xAxis2->setScale(QCPScale::log());
     QTRY_VERIFY_WITH_TIMEOUT(spreadOverDecades(hist->pipeline().result(), true), 2000);
@@ -3652,7 +3655,7 @@ void TestPipeline::histogram2dRebinsForANewValueAxisScaleWithoutADraw()
     QVERIFY(spy.wait(2000));
     hist->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->yAxis2->setRange(1, 1000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(50);
     mPlot->yAxis2->setScale(QCPScale::log());
     QTRY_VERIFY_WITH_TIMEOUT(spreadOverDecades(hist->pipeline().result(), false), 2000);
@@ -3918,7 +3921,7 @@ QImage exportedLogKeyDecades(QCustomPlot* plot, bool drawnLinearFirst)
     plot->xAxis->setRange(1, 1000);
     plot->yAxis->setRange(0, 5);
     if (drawnLinearFirst)
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     plot->xAxis->setScale(QCPScale::log());
     plot->xAxis->setRange(1, 1000);
     return plot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
@@ -3955,7 +3958,7 @@ bool TestPipeline::repaintFollows(QCPHistogram2D* hist, const std::function<void
         qWarning("no binned result");
         return false;
     }
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(20);
     const auto buffer = hist->layer()->mPaintBuffer.toStrongRef();
     if (!buffer || buffer->contentDirty())
@@ -4012,7 +4015,7 @@ void TestPipeline::reversedKeyAxisKeepsContourLabelsWithTheirLines()
     QCOMPARE(labels.size(), 1);
     // Level 2 sits between the 1 and 3 sample columns: u = 0.25 of the grid, key 6 here.
     double key = qQNaN();
-    for (const auto& command : hist->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(hist->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& candidate : *line->points)
                 if (!std::isnan(candidate.x()))
@@ -4060,7 +4063,7 @@ void TestPipeline::histogram2dContoursMapALogKeyGeometrically()
     QVERIFY(!mPlot->toPixmap().isNull());
 
     QPointF point(qQNaN(), qQNaN());
-    for (const auto& command : hist->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(hist->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {
             for (const QPointF& candidate : *line->points)
@@ -4258,7 +4261,7 @@ void TestPipeline::multiGraphSmallDataNoResampling()
     mg->setData(std::move(keys), std::move(cols));
 
     QVERIFY(!mg->pipeline().hasTransform());
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::multiGraphLargeDataL1L2()
@@ -4286,7 +4289,7 @@ void TestPipeline::multiGraphLargeDataL1L2()
     QVERIFY(mg->mL1Cache);
 
     // Trigger replot to build L2
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->mL2Result);
     QVERIFY(mg->mL2Result->size() > 0);
     QVERIFY(mg->mL2Result->size() < N / 10);
@@ -4317,7 +4320,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnZoom()
     loop.exec();
     QVERIFY(mg->mL1Cache);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->mL2Result);
 
     QVERIFY(mg->hasRenderedRange());
@@ -4325,13 +4328,13 @@ void TestPipeline::multiGraphLineCacheRebuiltOnZoom()
 
     // Zoom IN on the big (resampled) dataset.
     mPlot->xAxis->setRange(N * 0.25, N * 0.75);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const int zoomedInRecordings = mg->mCore.recordingCount();
     QVERIFY2(zoomedInRecordings > fullRangeRecordings, "zoom-in did not record fresh lines");
 
     // Zoom back OUT to the full range.
     mPlot->xAxis->setRange(0, N - 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(mg->mCore.recordingCount() > zoomedInRecordings,
              "zoom-out did not record fresh lines");
 }
@@ -4359,7 +4362,7 @@ void TestPipeline::multiGraphPendingSourceCommitsAfterZoomTriggeredRefetch()
         loop.exec();
     }
     QVERIFY(mg->mL1Cache);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange());
 
     // Zoom in and, as a real zoom-triggered refetch would, supply fresh
@@ -4381,7 +4384,7 @@ void TestPipeline::multiGraphPendingSourceCommitsAfterZoomTriggeredRefetch()
     // Give the debounced swap (default 200ms debounce, 1000ms cap) every
     // chance to fire, pumping the event loop the whole time.
     QTest::qWait(1500);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY2(mg->dataSource() == source2.get(),
              "the newly fetched data source never got committed as displayed");
@@ -4414,7 +4417,7 @@ void TestPipeline::multiGraphMultipleRapidLegitimateSupersessionsCommitLast()
         connect(&mg->pipeline(), &QCPGraphPipeline::finished, &loop, &QEventLoop::quit);
         loop.exec();
     }
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->hasRenderedRange()); // canDefer() now possible
 
     // Five legitimate, in-order, back-to-back "remote responses" -- each
@@ -4432,7 +4435,7 @@ void TestPipeline::multiGraphMultipleRapidLegitimateSupersessionsCommitLast()
     // Replot until it settles. Waiting for one `finished` and a fixed delay raced on slow CI
     // runners: that `finished` could be an earlier, superseded job's.
     auto lastIsDisplayed = [&] {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         return mg->dataSource() == lastSource.get();
     };
     QTRY_VERIFY2_WITH_TIMEOUT(lastIsDisplayed(),
@@ -4485,7 +4488,7 @@ void TestPipeline::multiGraphRapidSetDataSource()
     loop.exec();
 
     // Should not crash, and L1 should be available
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::multiGraphExportSynchronousFallback()
@@ -4536,7 +4539,7 @@ void TestPipeline::multiGraphLogScaleFallback()
     loop.exec();
 
     // Draw should not crash — log scale draw path falls back to raw data for L2
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::multiGraphDataChangedInvalidatesL1()
@@ -4561,7 +4564,7 @@ void TestPipeline::multiGraphDataChangedInvalidatesL1()
                 &loop, &QEventLoop::quit);
         loop.exec();
     }
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->mL1Cache);
 
     // A new source should invalidate L1 and trigger a rebuild
@@ -4579,7 +4582,7 @@ void TestPipeline::multiGraphDataChangedInvalidatesL1()
         loop.exec();
     }
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(mg->mL1Cache);
 }
 
@@ -4652,7 +4655,7 @@ void TestPipeline::multiGraphHiddenComponentsStillResampled()
     QCOMPARE(mg->mL1Cache->columns.size(), std::size_t(3));
 
     // Draw with one hidden component — should not crash
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::multiGraphLineCacheRebuiltOnLargePan()
@@ -4664,7 +4667,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnLargePan()
     graph->setDataSource(oneColumnSource(keys, values));
     mPlot->xAxis->setRange(0, N);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const int recordingsBefore = graph->mCore.recordingCount();
     QVERIFY(recordingsBefore > 0);
@@ -4672,7 +4675,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnLargePan()
     // Large pan: shift by 110% — should trigger rebuild (threshold is now 100%)
     double shift = N * 1.1;
     mPlot->xAxis->setRange(shift, N + shift);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(graph->mCore.recordingCount() > recordingsBefore, 2000);
 }
@@ -4685,7 +4688,7 @@ void TestPipeline::multiGraphLineCacheSurvives75PercentPan()
     graph->setData(std::move(keys), std::move(vals));
 
     mPlot->xAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->hasRenderedRange());
 
     // Pan 75% of axis range — now survives with 100% threshold
@@ -4703,14 +4706,14 @@ void TestPipeline::multiGraphSmallDataLineCacheRebuiltOnZoom()
     graph->setDataSource(oneColumnSource(keys, values));
     mPlot->xAxis->setRange(0, N);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const int recordingsBefore = graph->mCore.recordingCount();
     QVERIFY(recordingsBefore > 0);
 
     // Zoom in 2x (center stays same, range halved) — should trigger rebuild
     mPlot->xAxis->setRange(N * 0.25, N * 0.75);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(graph->mCore.recordingCount() > recordingsBefore, 2000);
 }
@@ -4724,7 +4727,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnSmallZoom()
     graph->setDataSource(oneColumnSource(keys, values));
     mPlot->xAxis->setRange(0, N);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const int recordingsBefore = graph->mCore.recordingCount();
     QVERIFY(recordingsBefore > 0);
@@ -4734,7 +4737,7 @@ void TestPipeline::multiGraphLineCacheRebuiltOnSmallZoom()
     double half = N * 0.5;
     double shrink = N * 0.0025; // 0.5% of range on each side
     mPlot->xAxis->setRange(half - (N / 2.0 - shrink), half + (N / 2.0 - shrink));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(graph->mCore.recordingCount() > recordingsBefore, 2000);
 }
@@ -4748,7 +4751,7 @@ void TestPipeline::multiGraphLineCacheInvalidatedOnDataChange()
     graph->setDataSource(oneColumnSource(keys, values));
     mPlot->xAxis->setRange(0, N);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const int recordingsBefore = graph->mCore.recordingCount();
     QVERIFY(recordingsBefore > 0);
@@ -4783,7 +4786,7 @@ void TestPipeline::multiGraphLineCacheReusedOnSmallPan()
         std::move(keys), std::move(values)));
     mPlot->xAxis->setRange(0, N);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(mg->hasRenderedRange());
     const int recordings = mg->mCore.recordingCount();
@@ -4791,7 +4794,7 @@ void TestPipeline::multiGraphLineCacheReusedOnSmallPan()
     // Small pan
     double shift = N * 0.05;
     mPlot->xAxis->setRange(shift, N + shift);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QCOMPARE(mg->mCore.recordingCount(), recordings); // a pan inside the window is a translation
 }
@@ -4892,14 +4895,14 @@ void TestPipeline::multiGraphGapThresholdZeroDrawsIrregularSteps()
         kIrregularKeys, std::vector<std::vector<double>>{kStateValues}));
     mPlot->xAxis->setRange(0, 12);
     mPlot->yAxis->setRange(-1, 2);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(g->mCore.recordedCommandCount(), 1);
-    QVERIFY(g->mCore.recordedPolylineNaNs() > 0);
+    mPlot->replot();
+    QCOMPARE(Internals::recordedCommandCount(g->mCore), 1);
+    QVERIFY(Internals::recordedPolylineNaNs(g->mCore) > 0);
 
     g->setGapThreshold(0);
     QCOMPARE(g->gapThreshold(), 0.0);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(g->mCore.recordedPolylineNaNs(), 0);
+    mPlot->replot();
+    QCOMPARE(Internals::recordedPolylineNaNs(g->mCore), 0);
 }
 
 namespace {
@@ -4932,15 +4935,15 @@ void TestPipeline::multiGraphGapThresholdReachesResampledSource()
     mPlot->yAxis->setRange(-1, 1);
     g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         keysWithHole(), std::vector<std::vector<double>>{sineValues()}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
-    QVERIFY(g->mCore.recordedPolylineNaNs() > 0);
+    QVERIFY(Internals::recordedPolylineNaNs(g->mCore) > 0);
 
     g->setGapThreshold(0);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(g->mCore.recordedPolylineNaNs(), 0);
+    mPlot->replot();
+    QCOMPARE(Internals::recordedPolylineNaNs(g->mCore), 0);
 }
 
 namespace {
@@ -4979,7 +4982,7 @@ QStringList zoomsThatBreakUniformData(QCustomPlot* plot, Breaks breaks, UsesL2 u
     {
         const double start = kUniformN * kUniformStep / 2;
         plot->xAxis->setRange(start, start + perPixel * width * kUniformStep);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
         if (const int count = breaks(); count > 0)
             broken << QString("%1 samples/px (%2): %3 breaks")
                           .arg(perPixel)
@@ -4997,11 +5000,11 @@ void TestPipeline::multiGraphUniformDataNeverBreaksAtAnyZoom()
     mPlot->yAxis->setRange(-1.5, 1.5);
     g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{uniformValues()}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
 
     const auto broken = zoomsThatBreakUniformData(
-        mPlot, [g] { return g->mCore.recordedPolylineNaNs(); }, [g] { return bool(g->mL2Result); });
+        mPlot, [g] { return Internals::recordedPolylineNaNs(g->mCore); }, [g] { return bool(g->mL2Result); });
     QVERIFY2(broken.isEmpty(), qPrintable(broken.join("; ")));
     QVERIFY2(g->mL2Result, "the widest zoom must be drawn from L2, or this test checks nothing");
 }
@@ -5018,7 +5021,7 @@ void TestPipeline::multiGraphNaNHoleBreaksTheResampledLine()
     mPlot->yAxis->setRange(-1.5, 1.5);
     g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{values}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
 
     for (const double perPixel : {3.4, 12.0})
@@ -5027,9 +5030,9 @@ void TestPipeline::multiGraphNaNHoleBreaksTheResampledLine()
         const double span = perPixel * mPlot->xAxis->axisRect()->width() * kUniformStep;
         mPlot->xAxis->setRange(centre - span / 2, centre + span / 2);
         g->setGapThreshold(0);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QVERIFY(g->mL2Result);
-        QVERIFY2(g->mCore.recordedPolylineNaNs() > 0, qPrintable(QString::number(perPixel)));
+        QVERIFY2(Internals::recordedPolylineNaNs(g->mCore) > 0, qPrintable(QString::number(perPixel)));
     }
 }
 
@@ -5043,15 +5046,15 @@ void TestPipeline::multiGraphNaNHoleInOneColumnBreaksThatLine()
     mPlot->yAxis->setRange(-1.5, 1.5);
     g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{hole, uniformValues()}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
 
     const double centre = (kUniformN / 2 + 2'400) * kUniformStep;
     const double span = 3 * 3600;  // 3 h view: the hole is ~1/36 of the width
     mPlot->xAxis->setRange(centre - span / 2, centre + span / 2);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
-    const int breaks = g->mCore.recordedPolylineNaNs();
+    const int breaks = Internals::recordedPolylineNaNs(g->mCore);
     qInfo() << "plot width" << mPlot->xAxis->axisRect()->width() << "px, column 0 breaks" << breaks;
     QVERIFY2(breaks > 0, "the hole was bridged: the recorded line has no break");
 }
@@ -5069,10 +5072,10 @@ void TestPipeline::sporadicNaNNeverBreaksTheResampledLine()
     mPlot->yAxis->setRange(-1.5, 1.5);
     g->setDataSource(std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         uniformKeys(), std::vector<std::vector<double>>{values, values}));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
     QStringList broken = zoomsThatBreakUniformData(
-        mPlot, [g] { return g->mCore.recordedPolylineNaNs(); }, [g] { return bool(g->mL2Result); },
+        mPlot, [g] { return Internals::recordedPolylineNaNs(g->mCore); }, [g] { return bool(g->mL2Result); },
         subPixelNaN);
 
     QVERIFY2(broken.isEmpty(), qPrintable(broken.join("; ")));
@@ -5102,15 +5105,15 @@ void TestPipeline::densePanIsRedrawnFreshBesideASmallGraph()
     dense->setData(keys, values);
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!dense->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(dense->mL2Result);
     QCOMPARE(small->layer(), dense->layer());
 
     const int recordings = dense->mCore.recordingCount();
     mPlot->xAxis->setRange(25000, 125000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY2_WITH_TIMEOUT(dense->mCore.recordingCount() > recordings,
                               "the dense graph was never drawn fresh", 2000);
 }
@@ -5132,9 +5135,9 @@ void TestPipeline::colormapNewDataShowsWhileAnotherLayerIsDirty()
     cm->setData(std::move(x0), std::move(y0), std::move(z0));
     mPlot->xAxis->setRange(0, 49);
     mPlot->yAxis->setRange(0, 49);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const auto centre = [&] {
         const QImage frame = mPlot->grabFramebuffer();
         const QPoint c = mPlot->axisRect()->rect().center() * frame.devicePixelRatio();
@@ -5154,13 +5157,13 @@ void TestPipeline::multiGraphSetterRedrawsWhileAnotherLayerIsDirty()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 0, 1, 0, 1 });
     mPlot->xAxis->setRange(0, 3);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->hasRenderedRange());
     const int recordings = graph->mCore.recordingCount();
     // Like a crosshair following the mouse: some other layer is dirty on every replot.
     connect(mPlot, &QCustomPlot::beforeReplot, mPlot, [this] { mPlot->layer("overlay")->markDirty(); });
     graph->setGapThreshold(0);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(graph->mCore.recordingCount() > recordings,
              "the graph was not drawn after setGapThreshold");
 }
@@ -5184,8 +5187,8 @@ QCPGraph* drawnPositiveGraph(QCustomPlot* plot, bool logKeys, bool logValues)
         plot->yAxis->setScale(QCPScale::log());
     plot->xAxis->setRange(10, 100);
     plot->yAxis->setRange(0.5, 5);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
+    plot->replot();
     return graph;
 }
 } // namespace
@@ -5207,11 +5210,11 @@ void TestPipeline::logKeyAxisPanStaysCovered()
         QSKIP("no QRhi available in this environment");
     auto* graph = drawnPositiveGraph(mPlot, true, false);
     mPlot->xAxis->moveRange(2.0); // [10, 100] -> [20, 200]
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     // The thinned lines depend on the key view, so a pan records them again (no translation):
     // the recording holds data coordinates and must still span the view. A linear key window would stop at 190 and leave the right edge blank.
     double left = std::numeric_limits<double>::max(), right = std::numeric_limits<double>::lowest();
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
     {
         const auto* polyline = std::get_if<qcp::PolylineDataCmd>(&command);
         if (!polyline || !polyline->points)
@@ -5300,7 +5303,7 @@ QCPHistogram2D* bumpHistogram(QCustomPlot* plot)
 int recordedContourLines(const QCPDrawnCore& core)
 {
     int lines = 0;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         lines += std::get_if<qcp::PolylineDataCmd>(&command) != nullptr;
     return lines;
 }
@@ -5355,7 +5358,7 @@ void TestPipeline::histogram2dContoursFollowTheCounts()
 {
     auto* hist = bumpHistogram(mPlot);
     hist->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
-    hist->rescaleDataRange(true);
+    hist->rescaleDataRange();
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
     const QImage without = mPlot->toPixmap().toImage();
@@ -5629,9 +5632,9 @@ void TestPipeline::graphBinsASymlogKeyAxisInScaleSpace()
     mPlot->xAxis->setRange(-1e6, 1e6);
     mPlot->yAxis->setRange(-1e6, 1e6);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(g->mL1Cache, "the L1 cache landed");
     QVERIFY2(g->mL2Result, "L2 was built for the symlog key axis");
 
@@ -5672,9 +5675,9 @@ void TestPipeline::aGraphRebinsWhenTheKeyScaleChanges()
     mPlot->xAxis->setRange(-1e6, 1e6);
     mPlot->yAxis->setRange(-1e6, 1e6);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
 
     const auto keysAreEvenIn = [&](const QCPScale& scale)
@@ -5704,14 +5707,14 @@ void TestPipeline::aGraphRebinsWhenTheKeyScaleChanges()
 
     mPlot->xAxis->setScale(QCPScale::symlog(2));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 2, 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
     keysAreEvenIn(QCPScale::symlog(2));
     QCOMPARE(g->mL1Cache->gapSpace, QCPScale::symlog(2));
 
     mPlot->xAxis->setScale(QCPScale::symlog(3));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 3, 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     keysAreEvenIn(QCPScale::symlog(3));
     QCOMPARE(g->mL1Cache->gapSpace, QCPScale::symlog(3));
 }
@@ -5735,10 +5738,10 @@ void TestPipeline::graphThinningFollowsTheScaleWindow()
     mPlot->xAxis->setRange(-1e6, 1e6);
     mPlot->yAxis->setRange(-2, 2);
     g->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     std::set<int> columns;
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& p : *line->points)
                 if (std::isfinite(p.x()))
@@ -5772,10 +5775,10 @@ void TestPipeline::stepCentreOnASymlogAxis()
     mPlot->xAxis->setRange(0.5, 2000);
     mPlot->yAxis->setRange(-1, 1);
     g->setData(std::vector<double> { 1.0, 1000.0 }, std::vector<double> { 0.0, 0.0 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     double centre = qQNaN();
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& p : *line->points)
                 if (std::isfinite(p.x()) && std::abs(p.x() - 1.0) > 1e-9
@@ -5799,10 +5802,10 @@ void TestPipeline::stepCentreOnANegativeLogAxis()
     mPlot->xAxis->setRange(-2000, -0.5);
     mPlot->yAxis->setRange(-1, 1);
     g->setData(std::vector<double> { -1000.0, -10.0 }, std::vector<double> { 0.0, 0.5 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     std::vector<QPointF> line;
-    for (const auto& command : g->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(g->mCore).commands)
         if (const auto* polyline = std::get_if<qcp::PolylineDataCmd>(&command))
             line = *polyline->points;
     const std::vector<QPointF> want { { -1000, 0 }, { -100, 0 }, { -100, 0.5 }, { -10, 0.5 } };
@@ -5881,10 +5884,10 @@ void TestPipeline::aPanShowsTheNewPartAtOnce()
     QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
     graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->mL2Result);
     const int width = mPlot->axisRect()->rect().width();
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10);
     QTest::qWait(300); // whatever the first frames started is over
     const int recordings = graph->mCore.recordingCount();
 
@@ -5895,14 +5898,14 @@ void TestPipeline::aPanShowsTheNewPartAtOnce()
     }
     else
         mPlot->xAxis->setRange(after);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(graph->mCore.recordingCount(), recordings); // the pan itself moves what is there
-    QVERIFY2(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10,
+    QVERIFY2(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10,
              "the part that came into view is blank");
 
     // The next pan starts from lines made around this view.
     QTRY_COMPARE_WITH_TIMEOUT(graph->mCore.recordingCount(), recordings + 1, 1500);
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > width * 9 / 10);
 }
 
 QCPGraph* TestPipeline::drawnMillionRows(const QCPScale& scale, const QCPRange& data, const QCPRange& view)
@@ -5920,7 +5923,7 @@ QCPGraph* TestPipeline::drawnMillionRows(const QCPScale& scale, const QCPRange& 
     graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
     if (!QTest::qWaitFor([&] { return spy.count() >= 1; }, 30000))
         return nullptr;
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(300);
     return graph;
 }
@@ -5964,12 +5967,12 @@ void TestPipeline::aResizeWithANewRangeDrawsTheWholeView()
     mPlot->resize(mPlot->width() + 200, mPlot->height());
     if (order == "resize first")
         setWider();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(width(), oldWidth + 200);
 
     QTest::qWait(400); // past the 150 ms settle
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    const int columns = columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis);
+    mPlot->replot();
+    const int columns = columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis);
     QVERIFY2(columns > width() * 9 / 10, qPrintable(QString("%1 of %2 columns").arg(columns).arg(width())));
 }
 
@@ -5992,7 +5995,7 @@ void TestPipeline::aFreshFrameNeedsNoSettle()
     auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
     QVERIFY(graph && graph->mL2Result);
     graph->setVisible(visible);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(50);
     const int recordings = graph->mCore.recordingCount();
     QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
@@ -6001,7 +6004,7 @@ void TestPipeline::aFreshFrameNeedsNoSettle()
         mPlot->resize(mPlot->width() + 200, mPlot->height());
     mPlot->xAxis->setRange(resizeAndPan ? QCPRange(300, 500) : QCPRange(250, 350));
     if (askForTheFrame)
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
     QTest::qWait(50); // the frame the range change asks for by itself
     const auto frames = replots.count();
     QVERIFY(frames >= 1);
@@ -6016,14 +6019,14 @@ void TestPipeline::aGraphHiddenDuringAPanIsRightWhenShown()
     auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
     QVERIFY(graph && graph->mL2Result);
     graph->setVisible(false);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     mPlot->xAxis->setRange(300, 500);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(400); // past the 150 ms settle
 
     graph->setVisible(true);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+    mPlot->replot();
+    QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
 }
 
 void TestPipeline::aGraphOnlyMeasuredBeforeAPanIsRightWhenShown()
@@ -6033,18 +6036,18 @@ void TestPipeline::aGraphOnlyMeasuredBeforeAPanIsRightWhenShown()
     QVERIFY(measured && measured->mL2Result);
     measured->setVisible(false);
     mPlot->xAxis->setRange(600, 800);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(400);
     const int recordings = measured->mCore.recordingCount();
     QVERIFY(measured->drawnDataRange());
     QCOMPARE(measured->mCore.recordingCount(), recordings + 1);
     mPlot->xAxis->setRange(700, 900);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(400);
 
     measured->setVisible(true);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(columnsDrawn(measured->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+    mPlot->replot();
+    QVERIFY(columnsDrawn(Internals::recordedList(measured->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
 }
 
 void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
@@ -6052,7 +6055,7 @@ void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
     auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
     QVERIFY(graph && graph->mL2Result);
     mPlot->xAxis->setRange(300, 500);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->mCore.drawnForAnotherRange(graph->view()));
     const int recordings = graph->mCore.recordingCount();
 
@@ -6102,7 +6105,7 @@ void TestPipeline::theBinsFitTheSizeTheyAreDrawnAt()
     QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
     graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(graph->mL2Result);
     QTest::qWait(300); // whatever the first frames started is over
 
@@ -6119,11 +6122,11 @@ void TestPipeline::theBinsFitTheSizeTheyAreDrawnAt()
     if (!window.isEmpty())
     {
         mPlot->resize(window);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         pixels = keyPixels();
     }
 
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     // A lowest and a highest value for each pixel of the view.
     const auto inView = std::ranges::count_if(*line->points, [&](const QPointF& p) { return keyAxis->range().contains(p.x()); });
@@ -6201,17 +6204,17 @@ void TestPipeline::aBandBetweenLinesOfAHiddenLayerSettles()
     first->setLayer("lines");
     second->setLayer("lines");
     mPlot->layer("lines")->setVisible(false);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(300);
     const auto exportAt = [&](QSize size) { return size.isEmpty() || !mPlot->toPixmap(QCPExportOptions { .size = QSize(size.width(), size.height()) }).isNull(); };
 
     mPlot->xAxis->setRange(range);
     QVERIFY(exportAt(exportBefore));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     if (otherBandDrawnAgain)
     {
         other->setBrush(Qt::blue);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QCOMPARE(other->screenRange, range);
         QVERIFY(band->screenRange != range);
     }
@@ -6230,7 +6233,7 @@ public:
     std::vector<QPointF> outline() const
     {
         std::vector<QPointF> points;
-        for (const auto& command : mCore.recordedList().commands)
+        for (const auto& command : Internals::recordedList(mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 for (const auto& side : { fill->upper, fill->lower })
                     points.insert(points.end(), side->begin(), side->end());
@@ -6243,7 +6246,7 @@ public:
         std::vector<std::pair<int, int>> sides; // pixels
         const auto pixelInView = [&](double key)
         { return qRound(keyAxis()->coordToPixel(std::clamp(key, shown.lower, shown.upper))); };
-        for (const auto& command : mCore.recordedList().commands)
+        for (const auto& command : Internals::recordedList(mCore).commands)
             if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
                 for (const auto& side : { fill->upper, fill->lower })
                     if (!side->empty())
@@ -6306,13 +6309,13 @@ struct BandedPlot
         for (QCPLayerable* one : std::initializer_list<QCPLayerable*> { first, second, band })
             one->setVisible(true);
     }
-    void frame() { plot->replot(QCustomPlot::rpImmediateRefresh); }
+    void frame() { plot->replot(); }
 };
 
 void changeTheView(QCustomPlot& plot, const QString& event)
 {
     QCPAxis& axis = *plot.xAxis;
-    const auto frame = [&] { plot.replot(QCustomPlot::rpImmediateRefresh); };
+    const auto frame = [&] { plot.replot(); };
     const int oldWidth = plot.axisRect()->rect().width();
     if (event.contains("resize"))
         plot.resize(plot.width() + 200, plot.height());
@@ -6393,7 +6396,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
     // The settle is not waited for but made here: on a slow machine its 150 ms end before the frames
     // of the change are drawn, or in another turn of the event loop for each line.
     const auto drawWhatWasAskedFor = [](const BandedPlot& shown)
-    { return QTest::qWaitFor([&] { return !shown.plot->isRepaintQueued(); }); };
+    { return QTest::qWaitFor([&] { return !shown.plot->isReplotQueued(); }); };
     const auto linesThatWait = [](const BandedPlot& shown)
     {
         std::vector<QCPGraph*> waiting;
@@ -6465,13 +6468,13 @@ void TestPipeline::anExportBeforeTheSummaryMakesOne()
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
     const auto first = source->takeCount();
     QVERIFY2(first < 1.5 * rows, qPrintable(QString::number(first))); // each row once, and those of a few slots
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->points->size() > 500);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(800, 300) }).isNull());
     QVERIFY(source->takeCount() < rows / 10);
 
     // The screen still waits for its job, and that one lands.
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!graph->mL1Cache && !graph->mL2Result);
     jobs.open();
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
@@ -6505,23 +6508,23 @@ void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
         graph->addData(rows - 3 + i + 0.5, 5.0); // between two rows: a job makes the next summary
     if (coloured)
         graph->setColorValues(std::vector<double>(rows + 3, 1.0));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!graph->mL1Cache && graph->mL2Result);
     const auto oldBins = graph->mL2Result;
-    const auto points = [&] { return std::vector<QPointF>(*recordedLine(graph->mCore.recordedList())->points); };
+    const auto points = [&] { return std::vector<QPointF>(*recordedLine(Internals::recordedList(graph->mCore))->points); };
     const auto onScreen = points();
     QSignalSpy frames(mPlot, &QCustomPlot::afterReplot);
 
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(900, 300) }).isNull());
     const auto framesOfTheExport = frames.count();
-    const auto* exported = recordedLine(graph->mCore.recordedList());
+    const auto* exported = recordedLine(Internals::recordedList(graph->mCore));
     QCOMPARE(std::ranges::max(*exported->points, {}, &QPointF::y).y(), 5.0); // the new rows
     QVERIFY(exported->points->size() > 1.8 * 800);
     QCOMPARE(bool(exported->colours), coloured);
     QTest::qWait(300);
     QCOMPARE(frames.count(), framesOfTheExport);
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!graph->mL1Cache);
     QCOMPARE(graph->mL2Result, oldBins);
     QVERIFY(points().size() == onScreen.size());
@@ -6530,7 +6533,7 @@ void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
     jobs.open();
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
     QCOMPARE(graph->mL1Cache->rowCount, rows + 3);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(std::ranges::max(points(), {}, &QPointF::y).y(), 5.0);
 }
 
@@ -6544,11 +6547,11 @@ void TestPipeline::anExportRightAfterColouringIsColoured()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(std::move(keys), std::vector<double>(rows, 1.0));
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     JobsHeldBack jobs(*mPlot);
     graph->setColorValues(std::vector<double>(rows, 1.0)); // the bins there are know no row numbers
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line && line->colours);
     QVERIFY(line->points->size() < 10'000); // thinned
 }
@@ -6580,7 +6583,7 @@ void TestPipeline::aBandInAnExportFollowsTheNewBins()
     std::vector<QPointF> ofTheLines;
     for (const QCPGraph* line : { shown.first, shown.second })
     {
-        const auto* bins = recordedLine(line->mCore.recordedList());
+        const auto* bins = recordedLine(Internals::recordedList(line->mCore));
         QVERIFY(bins && bins->points->size() > 500 && bins->points->size() < 10'000); // all rows: 100 000
         ofTheLines.insert(ofTheLines.end(), bins->points->begin(), bins->points->end());
     }
@@ -6607,7 +6610,7 @@ void TestPipeline::anExportDrawsTheShownRowsNotTheStagedOnes()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(keys, std::vector<double>(rows, 1.0));
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     JobsHeldBack jobs(*mPlot);
     graph->addData(rows, 1.0);
     graph->setDeferredDataSwap(true);
@@ -6615,7 +6618,7 @@ void TestPipeline::anExportDrawsTheShownRowsNotTheStagedOnes()
     QVERIFY(graph->hasPendingData());
 
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(500, 300) }).isNull());
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     for (const QPointF& p : *line->points)
         QCOMPARE(p.y(), 1.0);
@@ -6659,20 +6662,20 @@ void TestPipeline::aLineCrossesAViewWithoutRows()
     {
         mPlot->xAxis->setScale(scale);
         mPlot->xAxis->setRange(110, 190);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         QVERIFY(graph->mL2Result);
-        QVERIFY(graph->mCore.recordedPolylinePointCount() >= 2);
-        QCOMPARE(graph->mCore.recordedPolylineNaNs(), 0);
+        QVERIFY(Internals::recordedPolylinePointCount(graph->mCore) >= 2);
+        QCOMPARE(Internals::recordedPolylineNaNs(graph->mCore), 0);
 
         // The bins say nothing of the rows beside the view: a pan is drawn at once, not when it settles.
         mPlot->xAxis->setRange(150, 230);
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() / 4);
+        mPlot->replot();
+        QVERIFY(columnsDrawn(Internals::recordedList(graph->mCore), *mPlot->xAxis) > mPlot->axisRect()->rect().width() / 4);
     }
     graph->setGapThreshold(qcp::algo::kDefaultGapThreshold);
     mPlot->xAxis->setRange(110, 190);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QCOMPARE(graph->mCore.recordedPolylineNaNs(), 1);
+    mPlot->replot();
+    QCOMPARE(Internals::recordedPolylineNaNs(graph->mCore), 1);
 }
 
 void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned_data()
@@ -6723,8 +6726,8 @@ void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
         graph->setDataSource(oneColumnSource(std::vector(k), std::vector(v)));
         if (coloured)
             graph->setColorValues(std::vector<double>(k.size(), 1.0));
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        return std::pair(graph->mCore.recordedPolylinePointCount(), graph->mCore.recordedPolylineNaNs());
+        mPlot->replot();
+        return std::pair(Internals::recordedPolylinePointCount(graph->mCore), Internals::recordedPolylineNaNs(graph->mCore));
     };
     const auto [pointsAlone, breaksAlone] = drawn(keys, values);
     QVERIFY(pointsAlone > 1000 && pointsAlone < 8000);
@@ -6810,9 +6813,9 @@ void TestPipeline::theSourcesOwnLinesAreAskedInEveryView()
     auto* graph = mPlot->add<QCPGraph>().get();
     auto source = std::make_shared<SelfDrawnSource>(keys);
     graph->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
-    const auto* line = recordedLine(graph->mCore.recordedList());
+    const auto* line = recordedLine(Internals::recordedList(graph->mCore));
     QVERIFY(line);
     const QCPRange window = qcp::algo::lineCacheKeyRange(view, scale);
     // Every row the draw takes, once, as the source draws it.
@@ -6868,8 +6871,8 @@ void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
     graph->setDataSource(oneColumnSource(std::move(keys), std::vector<double>(rows, 1.0)));
     const auto crossesTheGap = [&]
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        mPlot->replot();
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         const auto isBefore = [&](const QPointF& p) { return (mirrored ? -p.x() : p.x()) < 300; };
         return !line || std::ranges::adjacent_find(*line->points, [&](const QPointF& a, const QPointF& b)
                                                    { return std::isfinite(a.x()) && std::isfinite(b.x())
@@ -6880,11 +6883,11 @@ void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
     {
         const double lower = firstView + i * viewStep;
         mPlot->xAxis->setRange(placed(lower - 5000, lower + 5000)); // a zoom: the next view is recorded anew
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         mPlot->xAxis->setRange(placed(lower, lower + 1000)); // the narrow window of a zoom
         wrong += crossesTheGap();
         mPlot->xAxis->setRange(placed(lower + 1500, lower + 2500));
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         mPlot->xAxis->setRange(placed(lower, lower + 1000)); // the wide window of a pan
         wrong += crossesTheGap();
         const int recordings = graph->mCore.recordingCount();
@@ -6943,8 +6946,8 @@ void TestPipeline::aFarRowStaysApartForASourceThatSeesOnlyTheRowsAskedFor()
     {
         mPlot->xAxis->setRange(mirrored ? QCPRange(-lower - 1000, -lower) : QCPRange(lower, lower + 1000));
         graph->update(); // each view is recorded anew
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        mPlot->replot();
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         QVERIFY(line);
         QVERIFY(line->points->size() < 15'000); // thinned
         wrong += std::ranges::adjacent_find(*line->points, [](const QPointF& a, const QPointF& b)
@@ -7018,8 +7021,8 @@ void TestPipeline::theRowsOutsideJoinTheThinnedLine()
     };
     const auto edgeDrawn = [&]
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        const auto* line = recordedLine(graph->mCore.recordedList());
+        mPlot->replot();
+        const auto* line = recordedLine(Internals::recordedList(graph->mCore));
         if (!line)
             return Edge {};
         std::vector<QPointF> points = *line->points;
@@ -7066,7 +7069,7 @@ void TestPipeline::fillThinningOnSymlog()
     mPlot->yAxis->setRange(-1, 1);
     // A real pixel width: the binning is a pixel decision, and an unlaid-out rect is 0 px wide.
     mPlot->resize(400, 300);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const int width = mPlot->axisRect()->rect().width();
     QVERIFY2(width > 100, qPrintable(QString("axis rect is %1 px wide").arg(width)));
 
@@ -7183,9 +7186,9 @@ void TestPipeline::aLogToLinearScaleChangeKeepsTheL1Bins()
     mPlot->xAxis->setRange(1e-3, 1e6);
     mPlot->yAxis->setRange(-1.0, 1.0);
     g->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL1Cache);
     const auto* keptBins = g->mL1Cache.get();
     const int jobsBefore = spy.count();
@@ -7195,7 +7198,7 @@ void TestPipeline::aLogToLinearScaleChangeKeepsTheL1Bins()
     QVERIFY2(g->mL1Cache.get() == keptBins,
              "the linear axis dropped L1 bins that were still valid in its own space");
     QCOMPARE(spy.count(), jobsBefore);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(g->mL2Result, "the frame after the scale change drew nothing from the kept bins");
 }
 
@@ -7209,9 +7212,9 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
     mPlot->xAxis->setRange(-1e6, 1e6);
     mPlot->yAxis->setRange(-1e6, 1e6);
     g->setDataSource(source);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL1Cache);
     QCOMPARE(g->mL1Cache->gapSpace, QCPScale());
 
@@ -7221,7 +7224,7 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
     const int finishedBefore = spy.count();
     g->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() > finishedBefore, 10000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL1Cache);
     QVERIFY2(g->mL1Cache->gapSpace == symlog, "the summary measures gaps in the new key axis' scale");
 
@@ -7264,7 +7267,7 @@ void TestPipeline::aGraphRejectsAnOldScaleBinLandingLate()
     mPlot->xAxis->setScale(QCPScale::symlog(2)); // before it lands
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 60000);
     QVERIFY2(!sawOldScale, "the linear bins of the superseded job were installed");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache && g->mL1Cache->gapSpace.isSymlog(), 60000);
 }
 
@@ -7288,6 +7291,6 @@ void TestPipeline::aGraphRestartsAnL1BuildWhenItsAxisMoves()
     QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache != nullptr, 60000);
     QVERIFY2(g->mL1Cache->gapSpace == symlog,
              "the bins of the job started on the old axis were installed");
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(g->mL2Result);
 }

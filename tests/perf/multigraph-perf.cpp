@@ -98,7 +98,7 @@ static PlotFixture setupPlotWithRhi(TestData& data)
         QApplication::processEvents();
     }
     // First full replot with L2
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QApplication::processEvents();
 
     return {plot, mg};
@@ -261,7 +261,7 @@ static void scenarioFullReplot(int iters)
     for (int i = 0; i < iters; ++i) {
         // Force full cache invalidation
         mg->setAdaptiveSampling(mg->adaptiveSampling());
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);
@@ -286,7 +286,7 @@ static void scenarioPanReplot(int iters)
     for (int i = 0; i < iters; ++i) {
         QCPRange r = plot->xAxis->range();
         plot->xAxis->setRange(r.lower + panStep, r.upper + panStep);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);
@@ -304,7 +304,7 @@ static void colourAndSettle(QCustomPlot* plot, QCPGraph* mg)
         QThread::msleep(50);
         QApplication::processEvents();
     }
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QApplication::processEvents();
 }
 
@@ -320,7 +320,7 @@ static void scenarioColouredFullReplot(int iters)
     timer.start();
     for (int i = 0; i < iters; ++i) {
         mg->setAdaptiveSampling(mg->adaptiveSampling());
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);
@@ -341,7 +341,7 @@ static void scenarioColouredPanReplot(int iters)
     for (int i = 0; i < iters; ++i) {
         QCPRange r = plot->xAxis->range();
         plot->xAxis->setRange(r.lower + panStep, r.upper + panStep);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);
@@ -356,7 +356,7 @@ static void zoomLoop(QCustomPlot* plot, int iters)
         const QCPRange r = plot->xAxis->range();
         const double f = (i % 2) ? 1.0 / 0.98 : 0.98;
         plot->xAxis->setRange(r.center() - r.size() * f / 2, r.center() + r.size() * f / 2);
-        plot->replot(QCustomPlot::rpImmediateRefresh);
+        plot->replot();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);

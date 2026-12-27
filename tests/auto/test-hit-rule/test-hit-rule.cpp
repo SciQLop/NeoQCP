@@ -42,7 +42,7 @@ void TestHitRule::init()
     mPlot->resize(400, 300);
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestHitRule::cleanup()
@@ -75,7 +75,7 @@ void TestHitRule::wheelAt(QPointF pos)
 void TestHitRule::wheelNeedsDistanceToo()
 {
     auto* multi = addDiagonalMultiGraph(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QPointF far = pixelOf(1, 9);
     QVERIFY(mPlot->axisRect()->rect().contains(far.toPoint()));
@@ -88,7 +88,7 @@ void TestHitRule::wheelNeedsDistanceToo()
 void TestHitRule::pressAndSelectionAgreeWhenSelectable()
 {
     auto* graph = addDiagonalMultiGraph(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QPointF pos = pixelOf(5, 5);
     const QList<QCPHit> press = mPlot->hitsAt(pos, QCPHitAction::Press);
@@ -107,7 +107,7 @@ void TestHitRule::nonSelectableLabelTakesPressGraphTakesSelection()
     text->setText(QStringLiteral("label"));
     text->position->set(QCP::Data { 5, 5 });
     text->setSelectable(QCP::stNone);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QPointF pos = pixelOf(5, 5);
     QCOMPARE(mPlot->hitsAt(pos, QCPHitAction::Press).first().layerable,
@@ -124,7 +124,7 @@ void TestHitRule::axisRectWheelZoomStillWins()
 {
     mPlot->setInteraction(QCP::iRangeZoom);
     addDiagonalMultiGraph(mPlot);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QCPRange before = mPlot->xAxis->range();
     wheelAt(pixelOf(5, 5));
@@ -140,7 +140,7 @@ void TestHitRule::topmostWithinToleranceWins()
     auto upper = mPlot->add<QCPItemText>();
     upper->setText(QStringLiteral("hit"));
     upper->position->set(QCP::Data { 5, 5 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QPointF pos = pixelOf(5, 5);
     for (const QCPHitAction action : { QCPHitAction::Press, QCPHitAction::Select })
@@ -157,7 +157,7 @@ void TestHitRule::spanDragStillBeatsRangeDrag()
     mPlot->setInteraction(QCP::iRangeDrag);
     auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
     span->setRange(QCPRange(3, 7));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QCPRange before = mPlot->xAxis->range();
     const QPoint from(qRound(mPlot->xAxis->coordToPixel(5)),
@@ -184,7 +184,7 @@ void TestHitRule::aWhiskerTipIsHitThroughTheIndex()
     bars->setData(QVector<double> { 2 });
     bars->setWhiskerWidth(QCP::PixelLength { 40 });
     mPlot->setSelectionTolerance(QCP::PixelLength { 2 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QPointF tip = pixelOf(5, 7) - QPointF(15, 0);
     QVERIFY(hitsContain(mPlot->hitsAt(tip, QCPHitAction::Select), bars));

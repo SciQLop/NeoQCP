@@ -41,9 +41,10 @@ JKQTMathText& parserFor(const QFont& font, const QColor& color, const QString& t
 }
 }
 
-QCPLatexLabelRenderer& QCPLatexLabelRenderer::instance()
+std::shared_ptr<QCPLatexLabelRenderer> QCPLatexLabelRenderer::instance()
 {
-    static QCPLatexLabelRenderer renderer;
+    static const auto& renderer
+        = *new std::shared_ptr<QCPLatexLabelRenderer>(new QCPLatexLabelRenderer);
     return renderer;
 }
 

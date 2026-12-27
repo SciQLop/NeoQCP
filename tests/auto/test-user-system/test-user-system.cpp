@@ -1,4 +1,5 @@
 #include "test-user-system.h"
+#include "internals.h"
 #include "../retire-helper.h"
 #include "../misuse-recorder.h"
 #include "drawable.h"
@@ -21,20 +22,22 @@
 #include <memory>
 #include <vector>
 
+using qcp::detail::Internals;
+
 namespace
 {
 void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
 //! Draws what a scheduleRepaint asked for, without a manual replot: the test of a dirty mark.
 void flushRepaints(QCustomPlot& plot)
 {
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -122,7 +125,7 @@ public:
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
-    [[nodiscard]] const QCPDrawList& recording() const { return mCore.recordedList(); }
+    [[nodiscard]] const QCPDrawList& recording() const { return Internals::recordedList(mCore); }
 };
 
 bool recordingHolds(const QCPDrawList& list, QPointF dataPoint)
@@ -192,7 +195,7 @@ public:
     using QCPGraph::QCPGraph;
 
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
-    [[nodiscard]] const QCPDrawList& recording() const { return mCore.recordedList(); }
+    [[nodiscard]] const QCPDrawList& recording() const { return Internals::recordedList(mCore); }
     [[nodiscard]] bool hasBins() const { return mL1Cache != nullptr || mL2Result != nullptr; }
     [[nodiscard]] bool hasL1() const { return mL1Cache != nullptr; }
     [[nodiscard]] bool needsResampling() const { return mNeedsResampling; }
@@ -787,7 +790,7 @@ void TestUserSystem::aRefusedIntervalsLeavesNoLayerOrLegendRow()
     QVERIFY(plot.findChildren<QCPIntervals*>().isEmpty());
     // The label layer of a refused object never existed: it is made on arrival, which is refused.
     QCOMPARE(plot.layer(QStringLiteral("intervals labels")), QCPHandle<QCPLayer> { });
-    delete layout;
+    delete layout.get();
     test_misuse::calls.clear();
 }
 
@@ -1005,7 +1008,7 @@ void TestUserSystem::aShearChangeRepaints()
 
     const int recordings = curve->recordings();
     system->setShear(0.5);
-    QVERIFY2(plot.isRepaintQueued(), "a shear change left every layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a shear change left every layer clean");
     flushRepaints(plot);
 
     const QPointF curveAfter = pixelOf(system->pixelOf(5, 5));
@@ -1082,7 +1085,7 @@ void TestUserSystem::anAxisRangeChangeRepaintsASkewCurve()
 
     // The value axis alone moves it: the two ends of the key range keep the point inside the rect.
     rect->axis(QCPAxis::atLeft)->setRange(0, 20);
-    QVERIFY2(plot.isRepaintQueued(), "a range change left the curve's layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a range change left the curve's layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(8, 1));
@@ -1132,7 +1135,7 @@ void TestUserSystem::aSkewGraphRescalesItsAxes()
     QCOMPARE(rect->axis(QCPAxis::atBottom)->range(), QCPRange(1, 9));
     QCOMPARE(rect->axis(QCPAxis::atLeft)->range(), QCPRange(0, 50));
 
-    graph->rescaleValueAxis(false, true);
+    graph->rescaleValueAxis({ .inKeyRange = true });
     QCOMPARE(rect->axis(QCPAxis::atLeft)->range(), QCPRange(20, 40));
 }
 
@@ -1150,7 +1153,7 @@ void TestUserSystem::anAxisRangeChangeRepaintsASkewGraph()
     QVERIFY2(lightnessAt(render(plot), before) < 128, "the graph starts on its mapping");
 
     rect->axis(QCPAxis::atLeft)->setRange(0, 20);
-    QVERIFY2(plot.isRepaintQueued(), "a range change left the graph's layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a range change left the graph's layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(8, 1));
@@ -2159,7 +2162,7 @@ void TestUserSystem::aShearChangeRedrawsAMultiGraph()
     QVERIFY2(lightnessAt(render(plot), before) < 200, "the multigraph starts off its mapping");
 
     system->setShear(0.5);
-    QVERIFY2(plot.isRepaintQueued(), "a shear change left every layer clean");
+    QVERIFY2(plot.isReplotQueued(), "a shear change left every layer clean");
     flushRepaints(plot);
 
     const QPointF after = pixelOf(system->pixelOf(5, 5));

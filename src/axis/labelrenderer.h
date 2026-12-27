@@ -9,6 +9,8 @@
 #include <QtGui/QColor>
 #include <QtGui/QFont>
 
+#include <memory>
+
 class QCPPainter;
 
 /*!
@@ -20,11 +22,11 @@ class QCPPainter;
   should presume. Anything more -- markup, mathematical typesetting -- is a
   domain concern, and this is the seam where that domain plugs in.
 
-  \ref defaultRenderer is what every text-bearing element consults, and is
-  what QCPAxis starts out with. There is no default subclass to inherit from,
-  because a null renderer *is* the plain-text default: \ref measureWith and
-  \ref drawWith fall back to QPainter::drawText when handed one, so a call site
-  never has to branch.
+  \ref defaultRenderer is what every text-bearing element consults, an axis
+  included while \ref QCPAxis::setLabelRenderer gave it none of its own.
+  \ref plainRenderer is the plain-text one. \ref measureWith and \ref drawWith
+  fall back to QPainter::drawText when handed null, so a call site never has to
+  branch.
 
   \a measure is answered without a QPainter because sizes are needed while the
   layout computes margins, before any painting begins. An implementation that
@@ -63,9 +65,11 @@ public:
       QPainter::drawText renderer otherwise -- never nothing, so a caller that
       wants the default needs no branch.
     */
-    static QCPLabelRenderer& defaultRenderer();
-    //! Replace \ref defaultRenderer; null restores plain QPainter::drawText.
-    static void setDefaultRenderer(QCPLabelRenderer* renderer);
+    [[nodiscard]] static std::shared_ptr<QCPLabelRenderer> defaultRenderer();
+    //! Replace \ref defaultRenderer; null gives \ref plainRenderer.
+    static void setDefaultRenderer(std::shared_ptr<QCPLabelRenderer> renderer);
+    //! Draws every text with QPainter::drawText, a `$...$` span included.
+    [[nodiscard]] static std::shared_ptr<QCPLabelRenderer> plainRenderer();
 
     //! \ref measure through \a renderer, or plain font metrics when it is null.
     [[nodiscard]] static QSize measureWith(const QCPLabelRenderer* renderer, const QFont& font,

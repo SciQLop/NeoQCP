@@ -30,6 +30,7 @@
 #include <cmath>
 #include <utility>
 #include <core.h>
+#include <internals.h>
 #include <painting/draw-context.h>
 #include <layoutelements/layoutelement-axisrect.h>
 #include <axis/axis.h>
@@ -334,6 +335,11 @@ void QCPColorMap::setInterpolate(bool enabled)
     changeResampling(mInterpolate, enabled, &QCPColorMap::interpolateChanged);
 }
 
+bool QCPColorMap::hasRenderedRange() const
+{
+    return qcp::detail::Internals::recordedCommandCount(mCore) > 0;
+}
+
 void QCPColorMap::setImageVisible(bool visible)
 {
     if (mImageVisible == visible)
@@ -414,6 +420,7 @@ void QCPColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
     if (!source)
         update(); // no job will land and repaint
     mDataSource = std::move(source);
+    mKnownBounds.reset();
     // The view may have changed while there was nothing to show, unheard of: the first job of this
     // data must be for the view of now. A view that is known needs no job of its own.
     const bool viewIsNew = keyAxisRaw() && valueAxisRaw()
@@ -433,22 +440,19 @@ void QCPColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
 
 QCPRange QCPColorMap::colorDataBounds(bool& found) const
 {
-    return colorDataBounds(found, true);
-}
-
-QCPRange QCPColorMap::colorDataBounds(bool& found, bool recalc) const
-{
     found = false;
     const auto source = latestSource();
     if (!source)
         return {};
-    const bool isOnScreen = !hasEditsToShow() && !mPipeline.resultIsOfOlderData();
-    if (const auto* shown = mPipeline.result(); shown && isOnScreen && !recalc)
+    if (source != mDataSource || !source->isImmutable())
+        return source->zRange(found);
+    if (!mKnownBounds)
     {
-        found = true;
-        return shown->dataBounds();
+        const QCPRange range = source->zRange(found);
+        mKnownBounds = Bounds { range, found };
     }
-    return source->zRange(found);
+    found = mKnownBounds->found;
+    return mKnownBounds->range;
 }
 
 void QCPColorMap::colorMappingChanged()
@@ -721,12 +725,4 @@ void QCPColorMap::setAutoContourLevels(int count)
     contoursChanged();
     if (contourLevels() != before)
         qcpEmit(this, mParentPlot, &QCPColorMap::contourLevelsChanged, contourLevels());
-}
-
-void QCPColorMap::rescaleDataRange(bool recalc)
-{
-    bool found = false;
-    const QCPRange bounds = colorDataBounds(found, recalc);
-    if (found)
-        fitDataRange(bounds);
 }

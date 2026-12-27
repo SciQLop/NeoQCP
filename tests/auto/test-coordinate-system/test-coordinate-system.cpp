@@ -18,7 +18,7 @@ void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -709,7 +709,7 @@ void TestCoordinateSystem::aDropSystemHookMayDeleteASibling()
     QPointer<RecordingPlottable> victim(sibling);
     first->onSystemChanged = [&victim] { delete victim.data(); };
 
-    delete rect->axis(QCPAxis::atBottom); // the systems detach their plottables, then die
+    delete rect->axis(QCPAxis::atBottom).get(); // the systems detach their plottables, then die
     QVERIFY(!victim);
     QVERIFY(!first->system());
     QVERIFY(!first->keyAxis());

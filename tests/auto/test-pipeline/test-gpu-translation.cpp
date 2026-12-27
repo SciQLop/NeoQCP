@@ -13,16 +13,16 @@ void TestPipeline::multiGraphTranslationResetsOnFreshData()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(!graph->pipeline().isBusy());
 }
@@ -42,13 +42,13 @@ void TestPipeline::multiGraphTranslationOffsetWhenBusy()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     if (mg->pipeline().isBusy())
         QVERIFY(mg->hasRenderedRange());
@@ -70,14 +70,14 @@ void TestPipeline::histogram2dTranslationOffsetWhenBusy()
 
     mPlot->xAxis->setRange(0, 500);
     mPlot->yAxis->setRange(0, 400);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Pan while pipeline may be busy — should not crash or double-translate
     mPlot->xAxis->setRange(50, 550);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::colormapTranslationOffsetWhenBusy()
@@ -96,14 +96,14 @@ void TestPipeline::colormapTranslationOffsetWhenBusy()
 
     mPlot->xAxis->setRange(0, 500);
     mPlot->yAxis->setRange(0, 500);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Pan while pipeline may be busy — should not crash or double-translate
     mPlot->xAxis->setRange(50, 550);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestPipeline::translatedGeometryClippedToAxisRect()
@@ -119,14 +119,14 @@ void TestPipeline::translatedGeometryClippedToAxisRect()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-2, 2);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Large pan to push data far outside the axis rect
     mPlot->xAxis->setRange(200000, 300000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // toPixmap uses QPainter export path, not RHI. Verifies QPainter clipping.
     // RHI scissor clipping is hardware-enforced and inherently correct.
@@ -164,16 +164,16 @@ void TestPipeline::multipleMultiGraphsIndependentOffsets()
 
     mPlot->xAxis->setRange(0, 100000);
     mPlot->yAxis->setRange(-1, 1);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QTRY_VERIFY_WITH_TIMEOUT(
         !small->pipeline().isBusy() && !large->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY(small->hasRenderedRange());
     QVERIFY(large->hasRenderedRange());
 
     // Smoke test: replot doesn't crash with independent offset states
     mPlot->xAxis->setRange(10000, 110000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }

@@ -114,7 +114,7 @@ void TestPlottableGroup::removedPlottableLeavesTheGroup()
     group->addMember(QCPHandle<QCPPlottable>(c));
 
     mPlot->removePlottable(QCPHandle<QCPPlottable>(a));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QCOMPARE(qcp::pointers(group->members()), (QList<QCPPlottable*> { b, c }));
     QCOMPARE(mPlot->legend->itemCount(), 1);
 }
@@ -126,7 +126,7 @@ void TestPlottableGroup::emptyGroupStaysWithoutARow()
     group->addMember(QCPHandle<QCPPlottable>(a));
 
     group->removeMember(QCPHandle<QCPPlottable>(a));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(group);
     QVERIFY(!groupRow());
     QCOMPARE(plottableRows(), 1); // a got its row back
@@ -252,14 +252,14 @@ void TestPlottableGroup::rowRepaintsWhenMembersHide()
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(QCPHandle<QCPPlottable>(graph));
     group->addMember(QCPHandle<QCPPlottable>(multiGraph));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
     QVERIFY(buffer);
     QVERIFY(!buffer->contentDirty());
     graph->setVisible(false);
     QVERIFY(buffer->contentDirty());
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(!buffer->contentDirty());
     multiGraph->setComponentVisible(0, false);
     QVERIFY(buffer->contentDirty());
@@ -287,7 +287,7 @@ void TestPlottableGroup::deletingThePlotWithGroupsIsSafe()
     group->addMember(plot->addGraph());
     group->addMember(QCPHandle<QCPPlottable>(plot->add<QCPGraph>().get()));
     QVERIFY(plot->addPlottableGroup("empty"));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     delete plot;
 }
 
@@ -410,7 +410,7 @@ void TestPlottableGroup::clearPlottablesEmptiesGroups()
     group->addMember(mPlot->addGraph());
     group->addMember(mPlot->addGraph());
     QVERIFY(mPlot->clearPlottables());
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(group);
     QVERIFY(group->members().isEmpty());
     QCOMPARE(mPlot->legend->itemCount(), 0);

@@ -29,6 +29,7 @@
 #include "../coordinate-system.h"
 #include "../coords.h"
 #include "../core.h"
+#include "../internals.h"
 #include "../misuse.h"
 #include "../painting/draw-commands.h"
 #include "../painting/draw-context.h"
@@ -346,13 +347,13 @@ void QCPPolarGraph::pixelsToCoords(const QPointF& pixelPos, double& key, double&
     radial->pixelToCoord(pixelPos, key, value);
 }
 
-void QCPPolarGraph::rescaleAxes(bool onlyEnlarge) const
+void QCPPolarGraph::rescaleAxes(const QCPFitOptions& options) const
 {
-    rescaleKeyAxis(onlyEnlarge);
-    rescaleValueAxis(onlyEnlarge);
+    rescaleKeyAxis(options);
+    rescaleValueAxis({ .onlyEnlarge = options.onlyEnlarge });
 }
 
-void QCPPolarGraph::rescaleKeyAxis(bool onlyEnlarge) const
+void QCPPolarGraph::rescaleKeyAxis(const QCPFitOptions& options) const
 {
     QCPPolarAxisAngular* keyAxis = angularAxis();
     if (!keyAxis)
@@ -365,7 +366,7 @@ void QCPPolarGraph::rescaleKeyAxis(bool onlyEnlarge) const
     QCPRange newRange = getKeyRange(foundRange, QCP::sdBoth);
     if (foundRange)
     {
-        if (onlyEnlarge)
+        if (options.onlyEnlarge)
             newRange.expand(keyAxis->range());
         if (!QCPRange::validRange(newRange))
         {
@@ -377,7 +378,7 @@ void QCPPolarGraph::rescaleKeyAxis(bool onlyEnlarge) const
     }
 }
 
-void QCPPolarGraph::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
+void QCPPolarGraph::rescaleValueAxis(const QCPValueFitOptions& options) const
 {
     QCPPolarAxisAngular* keyAxis = angularAxis();
     QCPPolarAxisRadial* valueAxis = radialAxis();
@@ -393,10 +394,10 @@ void QCPPolarGraph::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
 
     bool foundRange;
     QCPRange newRange
-        = getValueRange(foundRange, signDomain, inKeyRange ? keyAxis->range() : QCPRange());
+        = getValueRange(foundRange, signDomain, options.inKeyRange ? keyAxis->range() : QCPRange());
     if (foundRange)
     {
-        if (onlyEnlarge)
+        if (options.onlyEnlarge)
             newRange.expand(valueAxis->range());
         if (!QCPRange::validRange(newRange))
         {
@@ -542,7 +543,7 @@ double QCPPolarGraph::visibleDistance(const QPointF& pos, const QCPTransform& fr
     };
 
     double nearest = std::numeric_limits<double>::max();
-    for (const auto& command : mCore.recordedList().commands)
+    for (const auto& command : qcp::detail::Internals::recordedList(mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
         {

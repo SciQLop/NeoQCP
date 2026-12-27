@@ -1,4 +1,5 @@
 #include "test-events.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "qcustomplot.h"
@@ -10,6 +11,8 @@
 #include <limits>
 #include <variant>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -42,7 +45,7 @@ void TestEvents::recordedTicksStandOnTheirLines()
     mEvents = events.get();
     mPlot->replot();
     int ticks = 0;
-    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mEvents->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             ++ticks;
@@ -62,7 +65,7 @@ void TestEvents::clickSelectsTheEventRow()
     QVERIFY(events);
     mEvents = events.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mEvents->coordsToPixels(0.2, 0.4);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mEvents->selected());
@@ -227,8 +230,8 @@ void TestEvents::manyEventsCostThePlotWidth()
     mEvents = events.get();
     mPlot->replot();
     const int width = mPlot->xAxis->axisRect()->width();
-    QVERIFY(mEvents->mCore.recordedCommandCount() > 0);
-    QVERIFY(mEvents->mCore.recordedCommandCount() <= 4 * width + 4);
+    QVERIFY(Internals::recordedCommandCount(mEvents->mCore) > 0);
+    QVERIFY(Internals::recordedCommandCount(mEvents->mCore) <= 4 * width + 4);
 }
 
 void TestEvents::selectedEventUsesTheSelectionDecorator()
@@ -240,7 +243,7 @@ void TestEvents::selectedEventUsesTheSelectionDecorator()
     mEvents->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
     mPlot->replot();
     int selectedTicks = 0;
-    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mEvents->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::Data>(&line->a);
@@ -266,7 +269,7 @@ void TestEvents::selectedEventSharesItsPixelWithAnUnselectedOne()
     mEvents->setSelection(QCPDataSelection(QCPDataRange(1, 2)));
     mPlot->replot();
     std::vector<QPen> pens;
-    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mEvents->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
             pens.push_back(line->pen);
     QCOMPARE(pens.size(), std::size_t(2));
@@ -306,7 +309,7 @@ void TestEvents::aNegativeLogAxisDrawsItsEvents()
     QVERIFY(mEvents);
     mPlot->replot();
     int ticks = 0;
-    for (const qcp::QCPDrawCommand& command : mEvents->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mEvents->mCore).commands)
         ticks += std::holds_alternative<qcp::LineCmd>(command);
     QCOMPARE(ticks, 3);
 }

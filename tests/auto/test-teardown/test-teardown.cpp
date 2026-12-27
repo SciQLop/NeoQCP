@@ -3813,9 +3813,9 @@ void TestTeardown::aDrawnGraphsPartsAreQuietWhileItsBaseDestructorRuns()
     plot.xAxis->setRange(0, count - 1);
     plot.yAxis->setRange(-1, 1);
     graph->setData(std::move(keys), std::move(values));
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY2(graph->drawnDataSource().size() < graph->dataSource().size(),
              "the test needs the L2 bins");
 
@@ -4043,9 +4043,9 @@ void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
     plot.xAxis->setRange(0, count - 1);
     plot.yAxis->setRange(-1, 1);
     graph->setData(std::move(keys), std::move(values));
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     QVERIFY2(graph->drawnDataSource().size() < graph->dataSource().size(),
              "the test needs the L2 bins");
 

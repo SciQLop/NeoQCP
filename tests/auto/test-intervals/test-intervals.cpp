@@ -1,4 +1,5 @@
 #include "test-intervals.h"
+#include "internals.h"
 #include "painting/draw-commands.h"
 #include "misuse.h"
 #include "../misuse-recorder.h"
@@ -15,6 +16,8 @@
 #include <QtWidgets/qtestsupport_widgets.h>
 #include <limits>
 #include <numeric>
+
+using qcp::detail::Internals;
 
 void TestIntervals::init()
 {
@@ -480,11 +483,11 @@ void TestIntervals::barsAndLabelsShowOnTheGpu()
     auto* iv = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
     iv->setCategoryColors({ Qt::red });
     mPlot->xAxis->setRange(0, 100);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto c = columns({ 0 }, { 100 }, { layout.laneIndex("A") });
     c.labels = QStringList { labelSpanningHalfTheAxisRect(mPlot) };
     iv->setData(std::move(c));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage frame = mPlot->grabFramebuffer();
     const double laneCentre = layout.lanePixelHeight(mPlot->axisRect()->rect()) / 2;
     QVERIFY(isRedish(pixelAt(frame, mPlot, 5, laneCentre)));
@@ -503,11 +506,11 @@ QCPIntervals* drawnLabelledBar(QCustomPlot* plot, QCPLaneLayout* layout)
     auto* iv = plot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(layout)).get();
     iv->setCategoryColors({ Qt::red });
     plot->xAxis->setRange(0, 100);
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     auto c = columns({ 0 }, { 100 }, { layout->laneIndex("A") });
     c.labels = QStringList { labelSpanningHalfTheAxisRect(plot) };
     iv->setData(std::move(c));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     return iv;
 }
 
@@ -533,7 +536,7 @@ void TestIntervals::labelsFollowAPanOnTheGpu()
     // now are; drawn again, it is centred in the bar's visible part (keys 40..100), about
     // keys 45..95, so text shows up in 46..62 only if the labels were redrawn.
     mPlot->xAxis->setRange(40, 140);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 46, 62, laneCentre) > 5);
 }
 
@@ -546,7 +549,7 @@ void TestIntervals::selectionOutlineShowsOnTheGpu()
     QCOMPARE(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 5, 20, 1.5), 0);
 
     iv->setSelectedRows({ 0 });
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QVERIFY2(nonRedBetween(mPlot->grabFramebuffer(), mPlot, 5, 20, 1.5) > 5,
              "the selection outline was not drawn");
 }
@@ -653,7 +656,7 @@ void TestIntervals::recordedIntervalsMatchTheirReferences()
         QCOMPARE(plot.legend->itemCount(), 1);
     }
     plot.replot();
-    QVERIFY2(intervals->mCore.recordedCommandCount() > 0, "the intervals recorded nothing");
+    QVERIFY2(Internals::recordedCommandCount(intervals->mCore) > 0, "the intervals recorded nothing");
     checkReference(plot.toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage().convertToFormat(QImage::Format_ARGB32), name);
 }
 
@@ -671,7 +674,7 @@ void TestIntervals::aPannedIntervalStaysCorrect()
     const int rowY = qRound(mPlot->axisRect()->rect().top() + centre);
     const int oldX = qRound(mPlot->xAxis->coordToPixel(25));
     const QImage before = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
-    QVERIFY2(iv->mCore.recordedCommandCount() > 0, "the intervals recorded nothing");
+    QVERIFY2(Internals::recordedCommandCount(iv->mCore) > 0, "the intervals recorded nothing");
     QVERIFY2(isRedish(pixelAt(before, mPlot, 25, centre)), "the visible bar was not drawn");
     const int recordings = iv->mCore.recordingCount();
 
@@ -2366,7 +2369,7 @@ void TestIntervals::theLegendIconIsRecorded()
     mPlot->legend->clearItems();
     QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, intervals)));
     [[maybe_unused]] const QPixmap painted = mPlot->toPixmap(QCPExportOptions { .size = QSize(300, 200) });
-    const QCPDrawList& icon = intervals->mCore.iconRecordedList();
+    const QCPDrawList& icon = Internals::iconRecordedList(intervals->mCore);
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
     // The icon names positions in the icon rect: no data box, or the replay would fit it.
     QVERIFY2(!icon.data.keyBounded && !icon.data.valueBounded,

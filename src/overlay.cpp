@@ -103,7 +103,7 @@ void QCPOverlay::redraw()
     if (mLayer)
         mLayer->invalidatePaintBuffer();
     if (mParentPlot)
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
 }
 
 QColor QCPOverlay::levelColor() const

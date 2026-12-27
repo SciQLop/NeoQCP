@@ -1,4 +1,5 @@
 #include "test-histogram-plottable.h"
+#include "internals.h"
 #include "qcustomplot.h"
 #include "plottables/plottable-histogram.h"
 #include "painting/draw-commands.h"
@@ -11,6 +12,8 @@
 #include <atomic>
 #include <numeric>
 #include <variant>
+
+using qcp::detail::Internals;
 
 namespace {
 int gRefusals = 0;
@@ -31,14 +34,14 @@ struct Probe : QCPHistogram
 template <typename Command>
 int commandCount(const QCPDrawnCore& core)
 {
-    const auto& commands = core.recordedList().commands;
+    const auto& commands = Internals::recordedList(core).commands;
     return int(std::count_if(commands.begin(), commands.end(),
                              [](const auto& command) { return std::holds_alternative<Command>(command); }));
 }
 
 const qcp::RectsCmd* firstBatch(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* batch = std::get_if<qcp::RectsCmd>(&command))
             return batch;
     return nullptr;
@@ -46,7 +49,7 @@ const qcp::RectsCmd* firstBatch(const QCPDrawnCore& core)
 
 const qcp::PolylineDataCmd* firstPolyline(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             return line;
     return nullptr;
@@ -251,7 +254,7 @@ void TestHistogramPlottable::emptyDataAfterDataHasNoRangeAndNoCrash()
     QVERIFY(valueRange == QCPRange());
     QVERIFY(!found);
     mPlot->rescaleAxes();
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     h->setDataSource(values({1, 2}));
     QVERIFY(waitForResult(h));
     QVERIFY(h->histogram());
@@ -658,7 +661,7 @@ void TestHistogramPlottable::histogramColumnIsOneBatch()
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 8);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
-    QCOMPARE(int(h->core().recordedCommandCount()), 1);
+    QCOMPARE(int(Internals::recordedCommandCount(h->core())), 1);
     const auto* batch = firstBatch(h->core());
     QVERIFY(batch);
     QCOMPARE(int(batch->boxes->aKey.size()), 3);
@@ -770,7 +773,7 @@ void TestHistogramPlottable::stepBreaksAtAnAbsentBar()
     h->setBinned({0, 1, 2, 3}, {{4, 0, 4}});
     mPlot->xAxis->setRange(0, 3);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
-    QVERIFY(h->core().recordedPolylineNaNs() > 0);
+    QVERIFY(Internals::recordedPolylineNaNs(h->core()) > 0);
 }
 
 void TestHistogramPlottable::emptyBinsOnALogAxisHaveNoBoxes()
@@ -839,7 +842,7 @@ void TestHistogramPlottable::barsAreDrawnOnTheGpu()
     h->setBinned({0, 1, 2}, {{3, 6}});
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 8);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QImage frame = mPlot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
     const auto px = [&](double x, double y) {
@@ -858,7 +861,7 @@ void TestHistogramPlottable::emptyBinOnALinearAxisKeepsTheStepLine()
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(0, 10);
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).isNull());
-    QCOMPARE(h->core().recordedPolylineNaNs(), 0);
+    QCOMPARE(Internals::recordedPolylineNaNs(h->core()), 0);
 }
 namespace {
 QColor exportedPixel(QCustomPlot* plot, double x, double y)
@@ -1186,7 +1189,7 @@ void TestHistogramPlottable::theSameBinCountDoesNotRebin()
 
 bool TestHistogramPlottable::repaintFollows(QCPHistogram* h, const std::function<void()>& change)
 {
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     QTest::qWait(20);
     const auto buffer = h->layer()->mPaintBuffer.toStrongRef();
     if (!buffer || buffer->contentDirty())

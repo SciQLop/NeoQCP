@@ -769,7 +769,7 @@ void TestDataSource2D::resampleLogYResolutionNotCoarse()
     //
     // Fix: use log-space fraction for log-scaled axes.
     mPlot->resize(800, 600);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh); // force layout so axisRect has correct size
+    mPlot->replot(); // force layout so axisRect has correct size
     auto* cm = mPlot->add<QCPColorMap>().get();
 
     const int nChannels = 32;
@@ -967,7 +967,7 @@ void TestDataSource2D::colormapCreation()
     auto* cm = mPlot->add<QCPColorMap>().get();
     QVERIFY(cm->dataSource() == nullptr);
     QCOMPARE(cm->gapThreshold(), 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSource2D::colormapSetDataOwning()
@@ -1111,7 +1111,7 @@ void TestDataSource2D::colormapRender()
     cm->rescaleAxes();
 
     // Render without waiting for async resample — draw() handles null mResampledData
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     // Now wait for async resample and render again
     QEventLoop loop;
@@ -1122,7 +1122,7 @@ void TestDataSource2D::colormapRender()
     connect(mPlot, &QCustomPlot::afterReplot, &loop, &QEventLoop::quit);
     loop.exec();
 
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 }
 
 void TestDataSource2D::colormapAxisRescale()
@@ -1316,7 +1316,7 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
     // The first result races the plot's layout: on macOS the pipeline had run before the axisRect
     // settled and the grid was a few rows tall. Lay out with the axes in place, then wait for the
     // settled grid.
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QCPColorMapData* r = nullptr;
     QTRY_VERIFY_WITH_TIMEOUT((r = cm->pipeline().result()) && r->valueSize() > 8, 3000);
 
@@ -1398,7 +1398,7 @@ void TestDataSource2D::colormapKeyAxisFollowsTheScale()
         plot.xAxis->setRange(x.front(), x.back());
 
         // Same race as colorMapRowsOnASymlogAxis: the first result may predate the layout.
-        plot.replot(QCustomPlot::rpImmediateRefresh);
+        plot.replot();
         const QCPColorMapData* r = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((r = cm->pipeline().result()) && r->keySize() > 8, 3000);
         const QCPRange axisRange = plot.xAxis->range();

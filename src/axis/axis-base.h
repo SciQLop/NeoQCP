@@ -26,6 +26,7 @@
 #ifndef QCP_AXIS_AXISBASE_H
 #define QCP_AXIS_AXISBASE_H
 
+#include "../fit-options.h"
 #include "../global.h"
 #include "../layer.h"
 #include "axisticker.h"
@@ -45,6 +46,7 @@ struct QCPAxisLink;
 
 namespace qcp::detail
 {
+struct Internals;
 // Where a range that reaches the axis came from:
 enum class RangeOrigin
 {
@@ -155,9 +157,6 @@ public:
     //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
     [[nodiscard]] bool autoscale() const;
 
-    //! How many replots have fitted this axis: the scheduler's own count, asked by the tests.
-    [[nodiscard]] int fitCount() const { return mFitCount; }
-
     [[nodiscard]] QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
 
     [[nodiscard]] QVector<double> tickVector() const { return mTickVector; }
@@ -210,9 +209,7 @@ public:
     // their data ranges, in this axis' own dimension, widened by rescaleMargin() on each side.
     // Axes sharing a range through identity links fit the union of all their data, set on the
     // source once, so the margin is the source's.
-    Q_INVOKABLE void rescale(bool onlyVisiblePlottables = true);
-    //! rescale(), leaving \a margin on each side instead of this axis' rescaleMargin().
-    Q_INVOKABLE void rescale(bool onlyVisiblePlottables, double margin);
+    Q_INVOKABLE void rescale(const QCPRescaleOptions& options = { });
     //! The margin of the axis that receives a fit through this one: an identity follower's source,
     //! this axis otherwise.
     [[nodiscard]] double receivingMargin() const;
@@ -301,7 +298,7 @@ protected:
     quint64 mFitStamp = 0;
     bool mFitted = false;
     bool mFitRequested = true;
-    int mFitCount = 0;
+    int mFitCount = 0; // how many replots have fitted this axis
 
     // reimplemented virtual methods:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
@@ -386,6 +383,7 @@ private:
 
     // The replot's fit: asks whether a fit is current and marks the one it ran.
     friend class QCustomPlot;
+    friend struct qcp::detail::Internals;
 
     // Tells the area its axis maps differently: the systems that use it are stale from now on.
     void notifyMappingChanged();

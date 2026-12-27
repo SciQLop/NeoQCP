@@ -54,6 +54,25 @@ Shorter calls, and what a review of the whole library found.
         colorMap() takes axes too, and its form with columns draws the contours it is asked for: it dropped them.
   - An option you leave out keeps what the item has: arrow(), ellipse(), tracer(), axvspan(), ... without a pen or a brush.
         axvline() and axhline() take a pen only. text(at, "$x^2$") and annotation() typeset their formula.
+  - Breaking: the rescale calls take named options and no flags: axis->rescale({ .margin = 0.1 }),
+        plot->rescaleAxes({ .onlyVisible = false }), graph->rescaleAxes({ .onlyEnlarge = true }),
+        graph->rescaleValueAxis({ .inKeyRange = true }). rescale(0.1) was rescale(true); it no longer compiles. The chained
+        form has them all. In Python the options are keywords, and rescale(0.1) is a TypeError.
+  - Breaking: rescaleDataRange() of a colour map takes no flag and always fits all the data; without the flag it fitted the
+        averages on screen. A colour scale fits its visible maps, and all of them with { .onlyVisible = false }.
+  - Breaking: replot() draws now and requestReplot() once on the next turn of the event loop, without arguments, so
+        any signal connects to them. QCustomPlot::RefreshPriority and requestRepaint() are gone, and isRepaintQueued()
+        is isReplotQueued().
+  - Breaking: a handle is no pointer to delete or to count with: `delete h`, `h + 1`, `h1 < h2` and `h[0]` do not compile.
+        h.remove() takes the object out of its plot. `*h` stops the program on an empty handle, as `h->` does.
+        `bool b = h;` is now `bool b = bool(h);`, and a call with one overload for a pointer and one for bool needs h.get().
+  - Breaking: label renderers are shared, so none can dangle: QCPAxis::setLabelRenderer() and
+        QCPLabelRenderer::setDefaultRenderer() take a std::shared_ptr, and the getters return one. An axis given none, or
+        null, follows the default renderer, also when that one changes later. The new QCPLabelRenderer::plainRenderer()
+        draws plain text.
+  - Breaking: what a plot type never needs left the public classes: the GPU layers of a plot, its frame counters
+        (viewEpoch(), itemsEpoch(), frameEpoch()), QCPAxisBase::fitCount() and what QCPDrawnCore told the tests.
+  - QCPPolarArea::rescale() fits every plottable on its radial axes and leaves their margin. It fitted the last graph only.
   - Python: an item subclass offers its own anchors, self.createAnchor(name, function). The callout and peak-fit examples
         run in Python.
 
@@ -272,7 +291,7 @@ Parts the plot re-creates, and getters that never create:
   - QCPAxis::grid() (a new hidden grid), plotLayout() and overlay() make a new part when the old one
         was deleted; setTheme(nullptr) makes a new owned theme. While the plot is being destroyed they
         make nothing and may return null.
-  - gridIfExists(), spanRhiLayerIfExists(), gridRhiLayerIfExists() return what exists, or null.
+  - gridIfExists() returns what exists, or null.
   - isBeingDestroyed() and isReplotting() tell a slot what state the plot is in.
   - Deleting every layer is allowed: new plottables and items then have no layer and are not drawn
         until given one; addLayer() starts a new list (removeLayer() still keeps the last layer).
@@ -319,14 +338,14 @@ Removing: handle.remove() asks the owner: an axis through its rect, a layer thro
         deleted. The plot widget has no remove() (close the window or call deleteLater()).
 Automatic repaint:
   - Every appearance and data setter schedules one repaint for the next event-loop turn; no replot()
-        is needed to see a change. requestRepaint() schedules one by hand (after changing a shared
-        ticker in place, for example); isRepaintQueued() tells whether one is pending.
+        is needed to see a change. requestReplot() schedules one by hand (after changing a shared
+        ticker in place, for example); isReplotQueued() tells whether one is pending.
   - replot() stays synchronous, for tests and for code that reads pixels or layout right after a
         change. settle() applies everything pending (a theme change, ready staged data) without
         drawing the screen; every export (savePng, toPixmap, ...) settles first.
   - A colour map's data (map->data()->setCell(...), setSize, fill, ...) repaints its map; a cell-by-cell
         fill costs one mark. Not seen by the plot: a ticker changed in place and a selection
-        decorator's pen; call requestRepaint() after changing them.
+        decorator's pen; call requestReplot() after changing them.
   - A layer marked after it was drawn in a replot gets one more repaint on the next turn.
   - The setter rule (for subclass authors, see QCPLayerable::update()): return early on an equal
         value, mark, then store and emit. A call that changes nothing never marks, and nothing marks
@@ -392,7 +411,7 @@ Writing a plot type: derive from QCPDrawn<Base> (QCPPlottable, a QCPPlottable1D<
         label, 73 lines of code) is a complete one.
   - A recording is transform independent; a replay is not. The plot records once and replays the
         commands until the object changed or the view epoch did (viewport size, device pixel ratio,
-        theme: QCustomPlot::viewEpoch()). A pan and a zoom change neither key, so both replay.
+        theme). A pan and a zoom change neither key, so both replay.
   - Positions keep the space they were written in: QCP::Data, QCP::Pixels, QCP::AxisRatio,
         QCP::AnchorOffset (an anchor plus a QCP::PixelOffset) and the per-axis mixes QCP::DataXRatioY
         and QCP::RatioXDataY. QCP::PixelOffset keeps a data value from being passed where pixels are

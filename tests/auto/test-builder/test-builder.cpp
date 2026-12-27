@@ -20,7 +20,7 @@ void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -177,7 +177,7 @@ void TestBuilder::oneChainOneRepaint()
                  .setBrush(QBrush(Qt::blue))
                  .setLineStyle(QCPGraph::lsStepLeft)
                  .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle));
-    QVERIFY(plot.isRepaintQueued());
+    QVERIFY(plot.isReplotQueued());
     QCOMPARE(after.count(), 0);
     QTRY_COMPARE(after.count(), 1);
     for (int i = 0; i < 3; ++i)

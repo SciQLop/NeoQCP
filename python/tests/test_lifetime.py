@@ -129,7 +129,7 @@ _COLLECTED_MID_EVENT_SCRIPT = textwrap.dedent("""
         plot.add(CollectingItem())
         cycle = [plot]
         cycle.append(cycle)
-        plot.replot(NeoQCP.QCustomPlot.RefreshPriority.rpQueuedReplot)
+        plot.requestReplot()
 
     gc.disable()
     show_a_plot_only_a_cycle_holds(

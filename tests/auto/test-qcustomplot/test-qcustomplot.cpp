@@ -107,7 +107,7 @@ void TestQCustomPlot::interface_plottables()
   QCOMPARE(point, (QCPDataPoint { 1, 0 }));
 
   /*
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QApplication::processEvents();
   QTest::qWait(2000);
   */
@@ -144,7 +144,7 @@ void TestQCustomPlot::interface_items()
   QCOMPARE(mPlot->itemAt<QCPItemTracer>(QPointF(250, 130), false), static_cast<QCPItemTracer*>(nullptr));
 
   /*
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
   QApplication::processEvents();
   QTest::qWait(2000);
   */
@@ -164,14 +164,14 @@ void TestQCustomPlot::rescaleAxes_GraphVisibility()
   mPlot->graph(1)->setVisible(false);
   
   // test rescaling with respect to all graphs, even invisible ones:
-  mPlot->rescaleAxes(false);
+  mPlot->rescaleAxes({ .onlyVisible = false });
   QCOMPARE(mPlot->xAxis->range().lower, 3.0);
   QCOMPARE(mPlot->xAxis->range().upper, 7.0);
   QCOMPARE(mPlot->yAxis->range().lower, -3.0);
   QCOMPARE(mPlot->yAxis->range().upper, 1.0);
   
   // test rescaling with respect to all visible graphs:
-  mPlot->rescaleAxes(true);
+  mPlot->rescaleAxes();
   QCOMPARE(mPlot->xAxis->range().lower, 4.0);
   QCOMPARE(mPlot->xAxis->range().upper, 6.0);
   QCOMPARE(mPlot->yAxis->range().lower, -2.0);
@@ -235,7 +235,7 @@ void TestQCustomPlot::calculateMargin_staleTickVectors()
   mPlot->yAxis->setRange(1, 100);
 
   // Replot populates mTickVector and mTickVectorLabels in sync
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   // Disable tick labels — this clears mTickVectorLabels (axis.cpp line 852)
   mPlot->yAxis->setTickLabels(false);
@@ -243,7 +243,7 @@ void TestQCustomPlot::calculateMargin_staleTickVectors()
   // Replot regenerates mTickVector via setupTickVectors(), but does NOT
   // regenerate mTickVectorLabels (nullptr passed to generate() since
   // mTickLabels is false). Now mTickVector has entries, mTickVectorLabels is empty.
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->replot();
 
   // Re-enable tick labels WITHOUT a replot. mTickLabels is now true,
   // but mTickVectorLabels is still empty from the clear above.
@@ -270,7 +270,7 @@ void TestQCustomPlot::dateTimeTicker_extremeZoomOutNoCrash()
     mPlot->xAxis->setTicker(ticker);
     // Range spanning ~6000 years in seconds — triggers huge tickStep values
     mPlot->xAxis->setRange(0, 2e11);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     // If we reach here without asserting, the guard works
 }
 
@@ -830,7 +830,7 @@ void replaceRectOn(QCustomPlot* plot, Signal signal)
 template <typename Signal>
 void deleteRectOn(QCustomPlot* plot, Signal signal)
 {
-  QObject::connect(plot->selectionRect(), signal, plot, [plot] { delete plot->selectionRect(); },
+  QObject::connect(plot->selectionRect(), signal, plot, [plot] { delete plot->selectionRect().get(); },
                    Qt::SingleShotConnection);
 }
 } // namespace

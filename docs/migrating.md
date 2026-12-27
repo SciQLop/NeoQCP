@@ -37,20 +37,17 @@ Exports (`savePdf()`, `savePng()`, `saveJpg()`, `saveBmp()`, `saveRastered()`, `
 
 {doc}`performance` explains what is drawn on the GPU, and {doc}`architecture/qrhi-rendering-pipeline` how.
 
-## Replot priorities
+## Replot now, or on the next turn
 
+`RefreshPriority` is gone, and `replot()` takes no argument.
 Under `QRhiWidget` the widget repaint is always queued; there is no synchronous repaint.
 
-| `RefreshPriority` | Upstream | NeoQCP |
-|---|---|---|
-| `rpImmediateRefresh` | replot, then repaint at once | replot now, repaint on the next frame |
-| `rpQueuedRefresh` | replot, then queue the repaint | deprecated alias of `rpImmediateRefresh` |
-| `rpRefreshHint` | depends on `phImmediateRefresh` | deprecated alias of `rpImmediateRefresh` |
-| `rpQueuedReplot` | replot on the next event-loop pass | unchanged |
+| 2.x | 3.0 |
+|---|---|
+| `replot()`, `replot(rpImmediateRefresh)`, `replot(rpQueuedRefresh)`, `replot(rpRefreshHint)` | `replot()`: replot now, repaint on the next frame |
+| `replot(rpQueuedReplot)` | `requestReplot()`: replot once, on the next event-loop pass |
 
-The default argument of `replot()` is now `rpImmediateRefresh` (it was `rpRefreshHint`). The `QCP::phImmediateRefresh` plotting hint is still accepted but has no effect any more.
-
-Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation warning.
+The `QCP::phImmediateRefresh` plotting hint is still accepted but has no effect any more.
 
 ## Changed defaults
 
@@ -72,7 +69,7 @@ Set the old value back if your pictures depend on it, for example `customPlot->s
 
 An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to set it: `customPlot->xAxis->setRange(0, 5)`, which stops the fit like any other range set, even though it names the range a new axis already shows. A slot that echoes `rangeChanged` back therefore freezes the axis; `linkTo()` is how an axis follows another one and keeps following its data. A `rescaleAxes()` after the data is now redundant, and it stops the fit like any other range set from code: `rescaleAxes()`, `axis->rescale()` and a plottable's `rescaleAxes()` all fit now and leave the axis where they put it, so code that refits and then reads the range keeps working. `setAutoscale(false)` is the way to say the range is yours without moving it.
 
-The fit runs at the replot, so a range read right after the data is still the previous one: `range()`, `coordToPixel()`, `scaleRange(factor)` and `setRangeLower()` called before the next `replot()` see the old range. Call `rescaleAxes()` to fit now, or read the range after the replot. The fit and `rescaleAxes()` both leave hidden plottables out of the range unless you pass `false`; 2.x `rescaleAxes()` counted them. Showing or hiding a plottable does not refit by itself: the range stands until the next data change, as in matplotlib.
+The fit runs at the replot, so a range read right after the data is still the previous one: `range()`, `coordToPixel()`, `scaleRange(factor)` and `setRangeLower()` called before the next `replot()` see the old range. Call `rescaleAxes()` to fit now, or read the range after the replot. The fit and `rescaleAxes()` both leave hidden plottables out of the range unless you pass `{ .onlyVisible = false }`; 2.x `rescaleAxes()` counted them. Showing or hiding a plottable does not refit by itself: the range stands until the next data change, as in matplotlib.
 
 GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
 
@@ -165,7 +162,19 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Empty data on a graph.** A data source with no rows keeps the components, with their names and styles. It used to reset their number.
 - **Lane layouts.** `QCPLaneLayout` setters and `QCPIntervals::setCategoryOrder()` emit nothing, and restack nothing, when the value does not change.
 - **First colour map frame.** `QCPColorMap` resamples one event-loop turn after it is shown or resized, not inside the paint. Exports still resample at once: an export of a map that is busy makes its image on the GUI thread, even when an older image is on screen.
-- **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange(true)` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
+- **The rescale calls take named options.** The flags are gone: a margin given alone was read as `true`, and `true` meant something else on a plot than on a graph.
+
+  | 2.x | 3.0 |
+  |---|---|
+  | `plot->rescaleAxes(true)` | `plot->rescaleAxes()`: only the visible plottables, the default |
+  | `plot->rescaleAxes(false)`, `axis->rescale(false)` | `rescaleAxes({ .onlyVisible = false })`, `rescale({ .onlyVisible = false })` |
+  | `graph->rescaleAxes(true)`, `rescaleKeyAxis(true)` | `rescaleAxes({ .onlyEnlarge = true })`, `rescaleKeyAxis({ .onlyEnlarge = true })` |
+  | `graph->rescaleValueAxis(false, true)` | `rescaleValueAxis({ .inKeyRange = true })` |
+  | `colorMap->rescaleDataRange(true)` | `rescaleDataRange()`: always all the data |
+  | `colorScale->rescaleDataRange(false)` | `rescaleDataRange({ .onlyVisible = false })` |
+
+- **`QCPPolarArea::rescale()` fits the axes, not graph after graph.** Two graphs on one radial axis are both in view, and the axis leaves its `rescaleMargin()`.
+- **Rescaling the colours starts no binning.** `QCPHistogram2D::rescaleDataRange()` reads the counts that are there. It used to bin again when there were none. After you repaired a data source whose binning failed, call `refreshBinning()`.
 - **A plottable of your own that waits for content.** When its `canProduceContent()` answers false, its last frame stays on screen only while it is busy. Call `setBusy(true)` while you prepare the new content, and `setBusy(false)` when it is ready. Without that, a layer whose plottables all have nothing to draw is cleared.
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
 - **Graph keys are sorted.** `QCPGraph::setData()` sorts unsorted keys, whatever the type of the numbers, unless `alreadySorted = true`.
@@ -224,7 +233,8 @@ Take a handle while its object is alive: a handle made from a pointer the plot a
 Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `follow()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
 A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle still works.
-`delete handle` compiles and skips `remove()`; delete through the plot instead.
+`delete handle` does not compile: call `handle.remove()`, or remove the object through the plot.
+`bool alive = handle;` does not compile either: write `bool(handle)`. `if (handle)` and `!handle` work.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
 A getter of a list returns the element type's fluent handle whenever that type has an ops class, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, `plottables()` and `items()`, a system's `plottables()`, a plottable group's `members()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`, and the plot's and a layer's `selectedPlottables()`, `selectedItems()` and `children()`.
 A list whose element type has no ops class keeps plain handles: `allAxes()`, `identityFollowers()`, `linkedFollowers()`, `elements()`, `areas()`, `systems()`, a legend's `selectedItems()`, a colour scale's `users()` and `dependentLayers()`.
@@ -232,7 +242,8 @@ Signals carry raw pointers, as before.
 
 Some getters hand out a part handle or a reference instead of a `QCPHandle`:
 `QCPItem::positions()` and `anchors()` (lists of them), `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, and a colour map's `data()`.
-The label renderers hand out references: `labelRenderer()` and `QCPLabelRenderer::defaultRenderer()` return a `QCPLabelRenderer&`, `QCPLatexLabelRenderer::instance()` a `QCPLatexLabelRenderer&`, because the typesetter is shared and there is always one.
+The label renderers are shared: `setLabelRenderer()` and `QCPLabelRenderer::setDefaultRenderer()` take a `std::shared_ptr<QCPLabelRenderer>`, and `labelRenderer()`, `defaultRenderer()` and `QCPLatexLabelRenderer::instance()` return one, never null.
+Write `axis->setLabelRenderer(std::make_shared<MyRenderer>())`. A null renderer gives the default one, not plain text: that is `QCPLabelRenderer::plainRenderer()`.
 A part handle names the object that owns the part, so it reads the *current* part: after `setSelectionDecorator()` or `setData()` the same handle reaches the new one.
 It has no implicit conversion to `T*`, so `QCPColorMapData* d = map->data();` no longer compiles: write `auto d = map->data();` or `map->data().get()`.
 A plottable of your own that implements the 1D data interface now overrides the protected `doInterface1D()`, not the public `interface1D()`, which is not virtual any more and returns the handle.

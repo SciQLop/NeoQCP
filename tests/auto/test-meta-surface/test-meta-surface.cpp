@@ -28,7 +28,7 @@ std::unique_ptr<QCustomPlot> newPlot()
 void settle(QCustomPlot& plot)
 {
     plot.replot();
-    QTRY_VERIFY(!plot.isRepaintQueued());
+    QTRY_VERIFY(!plot.isReplotQueued());
 }
 
 QCPGraph* graphOn(QCustomPlot& plot)
@@ -411,7 +411,7 @@ void TestMetaSurface::spikeBindingDrivesTheSetterAndRepaints()
     write(source, c.property, c.other);
     QCOMPARE(target->property(c.property), c.other);
     QCOMPARE(spy.count(), 1);
-    QVERIFY2(bound->isRepaintQueued(), "the binding changed the value and scheduled no repaint");
+    QVERIFY2(bound->isReplotQueued(), "the binding changed the value and scheduled no repaint");
     QVERIFY(c.bindable(target, c.property).hasBinding());
 
     auto called = newPlot();
@@ -603,7 +603,7 @@ void TestMetaSurface::componentRepenRepaintsWithoutPenChanged()
     graph->setPen(QPen(Qt::red));
 
     QCOMPARE(spy.count(), 0);
-    QVERIFY(plot->isRepaintQueued());
+    QVERIFY(plot->isReplotQueued());
     QCOMPARE(graph->component(0).pen, QPen(Qt::red));
 }
 
@@ -749,7 +749,7 @@ QCustomPlot* plotOf(QObject* object)
     return qobject_cast<QCustomPlot*>(object);
 }
 
-// A typesetter other than the default one, which is null without LaTeX.
+// A typesetter other than the default one.
 class PlainRenderer : public QCPLabelRenderer
 {
 public:
@@ -763,7 +763,7 @@ public:
     {
         drawWith(nullptr, painter, rect, font, color, text, flags);
     }
-} plainRenderer;
+};
 
 QColor otherColor(const QColor& color)
 {
@@ -890,9 +890,9 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
                                     { return new QCPBarsGroup(plotOf(object)); }),
         differentFor<QCPColorScale*>([](QCPColorScale* const&, QObject* object) -> QCPColorScale*
                                      { return colorScaleOn(*plotOf(object)); }),
-        differentFor<QCPLabelRenderer*>(
-            [](QCPLabelRenderer* const& v, QObject*) -> QCPLabelRenderer*
-            { return v == &plainRenderer ? nullptr : &plainRenderer; }),
+        differentFor<std::shared_ptr<QCPLabelRenderer>>(
+            [](const std::shared_ptr<QCPLabelRenderer>&, QObject*)
+                -> std::shared_ptr<QCPLabelRenderer> { return std::make_shared<PlainRenderer>(); }),
         differentFor<QCPPolarAxisRadial*>(
             [](QCPPolarAxisRadial* const& v, QObject* object) -> QCPPolarAxisRadial*
             {
@@ -2879,7 +2879,7 @@ void TestMetaSurface::exceptionRulesHold()
             spy.clear();
             QVERIFY(meta.write(object, QVariant(line->pen())));
             QCOMPARE(spy.count(), 0);
-            QVERIFY(plot->isRepaintQueued());
+            QVERIFY(plot->isReplotQueued());
             break;
         }
         case Rule::Refuses:
@@ -2962,7 +2962,6 @@ const QVector<EnumRow>& publicEnums()
         { &QCPAxis::staticMetaObject, "AxisTypes", true },
         { &QCPLayer::staticMetaObject, "LayerMode", false },
         { &QCustomPlot::staticMetaObject, "LayerInsertMode", false },
-        { &QCustomPlot::staticMetaObject, "RefreshPriority", false },
         { &QCPLayoutElement::staticMetaObject, "UpdatePhase", false },
         { &QCPLayoutGrid::staticMetaObject, "FillOrder", false },
         { &QCPLayoutInset::staticMetaObject, "InsetPlacement", false },
@@ -3053,7 +3052,7 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPLabelPainterPrivate::AnchorMode), TYPE_ROW(QCPLabelPainterPrivate::AnchorSide),
         TYPE_ROW(QCPColorGradient::ColorInterpolation), TYPE_ROW(QCPColorGradient::NanHandling),
         TYPE_ROW(QCPColorGradient::GradientPreset), TYPE_ROW(QCustomPlot::LayerInsertMode),
-        TYPE_ROW(QCustomPlot::RefreshPriority), TYPE_ROW(QCPItemBracket::BracketStyle),
+        TYPE_ROW(QCPItemBracket::BracketStyle),
         TYPE_ROW(QCPItemTracer::TracerStyle), TYPE_ROW(QCPItemPosition::PositionType),
         TYPE_ROW(QCPLayer::LayerMode), TYPE_ROW(QCPLayoutElement::UpdatePhase),
         TYPE_ROW(QCPLayoutGrid::FillOrder), TYPE_ROW(QCPLayoutInset::InsetPlacement),
@@ -3095,8 +3094,8 @@ void TestMetaSurface::invokableOnABaseIsFoundThroughADerivedClass()
     auto plot = newPlot();
     graphOn(*plot);
     plot->xAxis->setRange(100, 200);
-    QVERIFY(QCPAxis::staticMetaObject.indexOfMethod("rescale(bool)") >= 0);
-    QVERIFY(QMetaObject::invokeMethod(plot->xAxis, "rescale", Q_ARG(bool, false)));
+    QVERIFY(QCPAxis::staticMetaObject.indexOfMethod("rescale(QCPRescaleOptions)") >= 0);
+    QVERIFY(QMetaObject::invokeMethod(plot->xAxis, "rescale"));
     QVERIFY(plot->xAxis->range().lower <= 0);
     QVERIFY(plot->xAxis->range().upper < 100);
 
@@ -3121,9 +3120,9 @@ const QVector<InvokableRow>& invokables()
     static const QVector<InvokableRow> list {
         { &QCPAxisBase::staticMetaObject, "moveRange(double)" },
         { &QCPAxisBase::staticMetaObject, "scaleRange(double)" },
-        { &QCPAxisBase::staticMetaObject, "rescale(bool)" },
+        { &QCPAxisBase::staticMetaObject, "rescale()" },
+        { &QCPAxisBase::staticMetaObject, "rescale(QCPRescaleOptions)" },
         { &QCPAxisBase::staticMetaObject, "unlink()" },
-        { &QCustomPlot::staticMetaObject, "requestRepaint()" },
         { &QCustomPlot::staticMetaObject, "settle()" },
         { &QCustomPlot::staticMetaObject, "requestDataSwap()" },
         { &QCustomPlot::staticMetaObject, "removePlottable(int)" },

@@ -12,7 +12,7 @@
 
   Axes install this by default when NeoQCP is built with `with_latex`, which is
   the only reason \ref QCPAxis::setLabelRenderer needs to be called explicitly:
-  to replace it, or to pass nullptr and get plain text back.
+  to replace it, by \ref QCPLabelRenderer::plainRenderer to get plain text back.
 
   One instance serves every axis -- it keeps no per-label state between calls --
   so use \ref instance rather than constructing your own.
@@ -20,7 +20,7 @@
 class QCP_LIB_DECL QCPLatexLabelRenderer : public QCPLabelRenderer
 {
 public:
-    static QCPLatexLabelRenderer& instance();
+    [[nodiscard]] static std::shared_ptr<QCPLatexLabelRenderer> instance();
 
     //! True when \a text has a `$...$` span, i.e. is worth handing to the parser.
     [[nodiscard]] static bool containsMath(const QString& text) noexcept;

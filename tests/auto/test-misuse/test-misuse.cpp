@@ -430,10 +430,10 @@ void TestMisuse::wheelZoomPastTheBoundIsSilent()
     plot.setInteractions(QCP::iRangeZoom);
     QCPGraph* graph = plot.addGraph();
     graph->setData(QVector<double> { 0.25, 0.75 }, QVector<double> { 1.0, 2.0 });
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.replot();
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
-    plot.replot(QCustomPlot::rpImmediateRefresh);   // the layout of the shown plot
+    plot.replot();   // the layout of the shown plot
 
     QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
     // A range the program asked for, symmetric on 0: the axis stops following, and every
@@ -476,7 +476,7 @@ void TestMisuse::aFitPastTheBoundIsSilent()
     QVERIFY(!QCPRange::validRange(qcp::fittedRange(yAxis->scale(), QCPRange(9e299, 1e300),
                                                    QCPRange(0, 5), yAxis->rescaleMargin(), false, {})));
 
-    plot.replot(QCustomPlot::rpImmediateRefresh); // the replot's fit
+    plot.replot(); // the replot's fit
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 
     graph->rescaleAxes(); // an explicit fit

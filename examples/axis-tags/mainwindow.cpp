@@ -81,8 +81,8 @@ void MainWindow::timerSlot()
   // make key axis range scroll with the data:
   auto keyAxis = mPlot->axisRect()->xAxis();
   keyAxis->rescale();
-  mGraph1->rescaleValueAxis(false, true);
-  mGraph2->rescaleValueAxis(false, true);
+  mGraph1->rescaleValueAxis({ .inKeyRange = true });
+  mGraph2->rescaleValueAxis({ .inKeyRange = true });
   keyAxis->setRange(keyAxis->range().upper, 100, Qt::AlignRight);
   
   // update the vertical axis tag positions and texts to match the rightmost data point of the graphs:

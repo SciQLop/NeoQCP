@@ -49,7 +49,7 @@ DOC_SNIPPET(colormaps_arrays, 600, 360)
 
     auto map = customPlot->add<QCPColorMap>().setData(std::move(time), std::move(frequency), std::move(power));
     map->setGradient(QCPColorGradient::gpTurbo);
-    map->rescaleDataRange(true);
+    map->rescaleDataRange();
 
     auto ax = customPlot->axisRect();
     ax->xAxis()->setLabel("time [s]");
@@ -84,7 +84,7 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     auto map = customPlot->add<QCPColorMap>();
     map->setGradient(QCPColorGradient::gpInferno);
     map->setData(std::move(time), std::move(energy), std::move(flux));
-    map->rescaleDataRange(true);
+    map->rescaleDataRange();
 
     ax->xAxis()->setLabel("time [s]");
     ax->yAxis()->setLabel("energy [eV]");
@@ -269,7 +269,7 @@ DOC_SNIPPET(colormaps_nan, 600, 360)
     gradient.setNanHandling(QCPColorGradient::nhNanColor);
     gradient.setNanColor(QColor(160, 160, 160));
     map->setGradient(gradient);
-    map->rescaleDataRange(true);
+    map->rescaleDataRange();
     // [/colormaps_nan]
 }
 

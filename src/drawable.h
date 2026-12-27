@@ -37,6 +37,11 @@ namespace qcp
 class QCPRasterFallback;
 }
 
+namespace qcp::detail
+{
+struct Internals;
+}
+
 /*!
   \brief What the adapter reads from its object once per frame.
 
@@ -216,27 +221,6 @@ public:
     //! Whether a recording exists: the object has drawn at least once, and it was not dropped since.
     [[nodiscard]] bool hasRecording() const;
 
-    //! Test hook: how many commands the recording holds.
-    [[nodiscard]] int recordedCommandCount() const;
-
-    //! Test hook: the recording itself, empty before the object has drawn.
-    [[nodiscard]] const QCPDrawList& recordedList() const;
-
-    //! Test hook: the legend icon recording, empty before the icon was painted.
-    [[nodiscard]] const QCPDrawList& iconRecordedList() const;
-
-    //! Test hook: how many vertices the recording's polylines hold.
-    [[nodiscard]] int recordedPolylinePointCount() const;
-
-    //! Test hook: how many of those vertices are NaNs, i.e. where the line is broken.
-    [[nodiscard]] int recordedPolylineNaNs() const;
-
-    //! Test hook: how many times the resolve cache mapped a recording again.
-    [[nodiscard]] quint64 resolveRemapCount() const;
-
-    //! Test hook: how many rasterised images the object's replay keeps.
-    [[nodiscard]] int rasterCount() const;
-
     /*!
       The pixels a pan has to shift this object's layer texture by, or a null point when the layer
       must repaint it instead.
@@ -248,6 +232,29 @@ public:
     [[nodiscard]] QPointF stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const;
 
 private:
+    friend struct qcp::detail::Internals;
+
+    //! How many commands the recording holds.
+    [[nodiscard]] int recordedCommandCount() const;
+
+    //! The recording itself, empty before the object has drawn.
+    [[nodiscard]] const QCPDrawList& recordedList() const;
+
+    //! The legend icon recording, empty before the icon was painted.
+    [[nodiscard]] const QCPDrawList& iconRecordedList() const;
+
+    //! How many vertices the recording's polylines hold.
+    [[nodiscard]] int recordedPolylinePointCount() const;
+
+    //! How many of those vertices are NaNs, i.e. where the line is broken.
+    [[nodiscard]] int recordedPolylineNaNs() const;
+
+    //! How many times the resolve cache mapped a recording again.
+    [[nodiscard]] quint64 resolveRemapCount() const;
+
+    //! How many rasterised images the object's replay keeps.
+    [[nodiscard]] int rasterCount() const;
+
     //! True when the recording would be remade for \a view: the test ensureRecording() takes. \a known
     //! is the frame the caller built, when it has one, so the paint path builds no second transform.
     [[nodiscard]] bool recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,

@@ -110,8 +110,7 @@ Also give each log axis a `QCPAxisTickerLog`. Changing the scale does not change
 
 ## The range of the colours
 
-`rescaleDataRange(true)` fits the data range to the smallest and largest z of your data, so it works right after `setData()` or `setCell()`.
-`rescaleDataRange()` fits it to the values on screen, which are averages when cells are smaller than a pixel. While the picture is still of older data, it reads your data too.
+`rescaleDataRange()` fits the data range to the smallest and largest z of all your data, so it works right after `setData()` or `setCell()`, whatever part is on screen.
 If every cell has the same value, the range keeps its width and that value comes to its middle.
 NaN and infinite values are left out.
 
@@ -138,7 +137,7 @@ The options are named after the setter each one feeds:
 - `colorBar`: `true` puts the map on the rect's colour bar. `false` leaves it on no colour scale at
   all: no bar, and no room taken by one.
 - `dataRange`: the range the bar covers. Unset fits it on the data given, as
-  `rescaleDataRange(true)` does.
+  `rescaleDataRange()` does.
 - `name`: the name a legend shows.
 
 One column of z per x cell works too: give `z` as a range of ranges, `z[i]` the column at `x[i]`,
@@ -254,7 +253,7 @@ So attach the scale first, then set the gradient and the range. Or set them on t
 
 A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as {doc}`layout` shows, to line their edges up.
 
-`QCPColorScale::rescaleDataRange()` fits the scale to every map attached to it.
+`QCPColorScale::rescaleDataRange()` fits the scale to the visible maps attached to it, and `rescaleDataRange({ .onlyVisible = false })` to all of them.
 For a `QCPHistogram2D`, call it once the counts exist (after `finished`, see above).
 
 ## Gradients

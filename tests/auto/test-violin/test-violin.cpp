@@ -1,4 +1,5 @@
 #include "test-violin.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "qcustomplot.h"
@@ -10,6 +11,8 @@
 #include <limits>
 #include <variant>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -113,7 +116,7 @@ void TestViolin::rowWithoutSamplesDrawsNoDistribution()
     QVERIFY(mViolin->densityAt(0).empty());
     mPlot->replot();
     int shapes = 0;
-    for (const qcp::QCPDrawCommand& command : mViolin->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mViolin->mCore).commands)
         shapes += std::holds_alternative<qcp::PolygonCmd>(command)
             || std::holds_alternative<qcp::LineCmd>(command);
     QCOMPARE(shapes, 0);
@@ -168,7 +171,7 @@ void TestViolin::recordedBodyHasDensityPoints()
     mViolin = violin.get();
     mPlot->replot();
     std::vector<int> sizes;
-    for (const qcp::QCPDrawCommand& command : mViolin->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mViolin->mCore).commands)
         if (const auto* polygon = std::get_if<qcp::PolygonCmd>(&command))
         {
             sizes.push_back(int(polygon->points.size()));
@@ -198,7 +201,7 @@ void TestViolin::marksFollowTheOptions()
     {
         mPlot->replot();
         int lines = 0;
-        for (const qcp::QCPDrawCommand& command : mViolin->mCore.recordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mViolin->mCore).commands)
             if (std::holds_alternative<qcp::LineCmd>(command))
                 ++lines;
         return lines;
@@ -233,7 +236,7 @@ void TestViolin::clickSelectsTheViolinRow()
     QVERIFY(violin);
     mViolin = violin.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF pixel = mViolin->coordsToPixels(0.0, 3.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
     QVERIFY(mViolin->selected());

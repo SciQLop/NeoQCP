@@ -241,7 +241,7 @@ void TestSignalDelivery::anEditBeforeAReplotAsksForNoSecondOne()
     plot->replot();
     QTest::qWait(50);
     QCOMPARE(frames, 1);
-    plot->replot(QCustomPlot::rpQueuedReplot); // a later request counts again
+    plot->requestReplot(); // a later request counts again
     QTRY_COMPARE(frames, 2);
 }
 
@@ -267,7 +267,7 @@ void TestSignalDelivery::deleteLayerWhoseChildSlotDeletesPlot()
     QCPGraph* graph = plot->graph(0);
     graph->setLayer(QStringLiteral("custom"));
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
-    delete plot->layer(QStringLiteral("custom"));
+    delete plot->layer(QStringLiteral("custom")).get();
     QVERIFY(!alive);
 }
 

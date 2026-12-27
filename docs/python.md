@@ -24,7 +24,8 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
   `QCPItemRSpan.HitPart.None_`.
 - Options structs become keywords. `setAxisRectGrid(2, 1, { .shareX = true })` in C++ is
   `plot.setAxisRectGrid(2, 1, shareX=True)`, and `rect.line(x, y, pen=pen, name="signal")` takes the options of
-  `QCPLineOptions` the same way.
+  `QCPLineOptions` the same way. So do the fits: `axis.rescale(margin=0.1)`, `plot.rescaleAxes(onlyVisible=False)`,
+  `line.rescaleValueAxis(inKeyRange=True)`.
 - A plain number goes where C++ takes a value with a unit: `axis.setPadding(5)` is `axis.setPadding(QCP.PixelLength(5))`, and
   `item.setRotation(45)` is in degrees. Reading gives the value type, and `float(axis.padding())` the number.
   A `QCP.NumberFormat` is read only: make a new one, `axis.setNumberFormat(QCP.NumberFormat("f", beautiful=False))`.
@@ -266,12 +267,12 @@ methods have the same names and signatures as their C++ counterparts; protected 
 - `QCPLabelRenderer` draws an axis title: override `measure(self, font, text)`, `draw(self, painter, rect, font,
   color, text, flags)` and `elide(self, font, text, width)`. The `QPainter` passed to `draw` is valid only during
   that call; using it later raises `RuntimeError`. Install a process default with
-  `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. A Python
-  default stays alive for the rest of the process; if Python set the default, the built-in default is restored
-  before the interpreter finalises. Attach a renderer to one axis with `axis.setLabelRenderer(renderer_or_None)`
-  (`None` returns it to the process default) and read the renderer in effect with `axis.labelRenderer()`,
-  separately from the process default. A Python renderer attached to an axis stays alive for as long as the axis
-  uses it.
+  `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. If Python
+  set the default, plain text is restored before the interpreter finalises. Attach a renderer to one axis with
+  `axis.setLabelRenderer(renderer_or_None)` (`None` returns it to the process default) and read the renderer in
+  effect with `axis.labelRenderer()`. A renderer stays alive for as long as an axis or the default uses it, so
+  `axis.setLabelRenderer(MyRenderer())` needs no other reference. `QCPLabelRenderer.plainRenderer()` draws plain
+  text, dollar signs included.
 - `QCPAxisTicker` generates axis ticks: override `getTickStep`, `getSubTickCount`, `getTickLabel`,
   `createTickVector`, `createSubTickVector` and `createLabelVector`. `generate` fills out-vectors and is not an
   override point. If a hook raises or returns the wrong type, the error is reported and the axis draws no ticks for

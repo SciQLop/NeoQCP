@@ -1,4 +1,5 @@
 #include "test-annotation.h"
+#include "internals.h"
 
 #include <construct.h>
 #include <core.h>
@@ -24,6 +25,8 @@
 #include <optional>
 #include <vector>
 
+using qcp::detail::Internals;
+
 using namespace QCP::Literals;
 
 //! Reads an annotation's recording through QCPItemAnnotation's friendship: nothing else may.
@@ -31,7 +34,7 @@ struct AnnotationRecording
 {
     static const std::vector<qcp::QCPDrawCommand>& commands(const QCPItemAnnotation& item)
     {
-        return item.mCore.recordedList().commands;
+        return Internals::recordedList(item.mCore).commands;
     }
 
     static int recordings(const QCPItemAnnotation& item) { return item.mCore.recordingCount(); }

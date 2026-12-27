@@ -96,7 +96,7 @@ def test_interpolation_changes_what_is_drawn(qapp):
     map.data().setSize((3, 3))
     map.data().setRange((0.0, 2.0, 0.0, 2.0))
     map.data().setCell((1, 1), 4.0)
-    map.rescaleDataRange(True)
+    map.rescaleDataRange()
     map.setColorScale(None)
     sharp = plot.toPixmap(QCPExportOptions(size=QSize(60, 60))).toImage()
     map.setInterpolate(True)
@@ -146,7 +146,7 @@ def test_a_single_centre_along_an_axis_is_accepted_with_a_warning(qapp):
     colour_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], np.ones((2, 2)), colorBar=False)
     with pytest.warns(MisuseWarning, match="edge"):
         colour_map.setData([5.0], [0.0, 1.0], [1.0, 2.0])
-    colour_map.rescaleDataRange(True)
+    colour_map.rescaleDataRange()
     assert (colour_map.dataRange().lower, colour_map.dataRange().upper) == (1.0, 2.0)
     with pytest.warns(MisuseWarning, match="edge"):
         second = plot.axisRect().colorMap([5.0], [0.0, 1.0], [1.0, 2.0], colorBar=False)

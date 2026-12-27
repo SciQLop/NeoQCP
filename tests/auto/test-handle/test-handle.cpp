@@ -81,7 +81,6 @@ enum class OverloadPicked
 {
     none,
     pointer,
-    boolean,
     object
 };
 OverloadPicked gPicked = OverloadPicked::none;
@@ -89,11 +88,6 @@ OverloadPicked gPicked = OverloadPicked::none;
 void pickOverload(QCPAxis*)
 {
     gPicked = OverloadPicked::pointer;
-}
-
-void pickOverload(bool)
-{
-    gPicked = OverloadPicked::boolean;
 }
 
 void pickOverload(QObject*)
@@ -135,6 +129,40 @@ constexpr bool aPlotTakesNoRawOwnershipArgument()
     && !requires(Plot& plot, QCPLayer* layer) { plot.addLayer(QStringLiteral("x"), layer); }
     && !requires(Plot& plot, QCPAxis* axis) { plot.addGraph(axis, axis); };
 }
+
+// The GPU layers, the frame counters and what a recording holds are the library's own business: they
+// are reached through internals.h, which qcustomplot.h does not include.
+template <typename Plot>
+constexpr bool aPlotKeepsItsInsides()
+{
+    return !requires(Plot& plot, QCPLayer* layer) { plot.plottableRhiLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.scatterRhiLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.gpuContentBefore(layer); }
+    && !requires(Plot& plot, QCPAxis* axis) { plot.gridLayerDraws(axis); }
+    && !requires(Plot& plot) { plot.gridRhiLayer(); }
+    && !requires(Plot& plot) { plot.gridRhiLayerIfExists(); }
+    && !requires(Plot& plot) { plot.viewEpoch(); } && !requires(Plot& plot) { plot.itemsEpoch(); }
+    && !requires(Plot& plot) { plot.frameEpoch(); };
+}
+
+template <typename Core>
+constexpr bool aRecordingKeepsItsInsides()
+{
+    return !requires(const Core& core) { core.recordedList(); }
+    && !requires(const Core& core) { core.iconRecordedList(); }
+    && !requires(const Core& core) { core.recordedCommandCount(); }
+    && !requires(const Core& core) { core.recordedPolylinePointCount(); }
+    && !requires(const Core& core) { core.recordedPolylineNaNs(); }
+    && !requires(const Core& core) { core.resolveRemapCount(); }
+    && !requires(const Core& core) { core.rasterCount(); };
+}
+
+template <typename Axis>
+concept CountsItsFits = requires(const Axis& axis) { axis.fitCount(); };
+
+static_assert(aPlotKeepsItsInsides<QCustomPlot>());
+static_assert(aRecordingKeepsItsInsides<QCPDrawnCore>());
+static_assert(!CountsItsFits<QCPAxis> && !CountsItsFits<QCPPolarAxisRadial>);
 
 // The plottable's wiring takes handles as well: the axes, the system, a dependent, the scheduler
 // and the legend.
@@ -440,11 +468,76 @@ void TestHandle::aHandleConvertsToItsPointer()
     QVERIFY(static_cast<QCPGraph*>(handle) == nullptr);
     QVERIFY(!handle);
 
-    // `delete h` compiles through the conversion (and bypasses remove()).
-    QCPHandle<QCPTextElement> loose(new QCPTextElement(&plot, "loose"));
-    QVERIFY(loose);
-    delete loose;
-    QVERIFY(!loose);
+    QCOMPARE(gMisuses, 0);
+}
+
+namespace
+{
+template <typename H>
+concept PointerArithmetic = requires(H h) { h + 1; } || requires(H h) { h - 1; }
+    || requires(H a, H b) { a - b; } || requires(H h) { h++; };
+
+template <typename H>
+concept OrdersLikeAPointer = requires(H a, H b) { a < b; } || requires(H a, H b) { a >= b; };
+
+template <typename H>
+concept IndexesLikeAPointer = requires(H h) { h[0]; };
+
+template <typename H>
+constexpr bool isNoBarePointer
+    = !PointerArithmetic<H> && !OrdersLikeAPointer<H> && !IndexesLikeAPointer<H>;
+
+static_assert(isNoBarePointer<QCPHandle<QCPGraph>> && isNoBarePointer<qcp::HandleFor<QCPGraph>>);
+static_assert(isNoBarePointer<QCPHandle<QCustomPlot>>);
+static_assert(isNoBarePointer<QCPItemPositionOps> && isNoBarePointer<QCPItemAnchorOps>);
+
+// GCC refuses `delete h` as well, but with an error that a requires-expression does not catch.
+#ifdef __clang__
+template <typename H>
+concept Deletes = requires(H h) { delete h; } || requires(H h) { delete[] h; };
+
+static_assert(!Deletes<QCPHandle<QCPGraph>> && !Deletes<qcp::HandleFor<QCPGraph>>);
+static_assert(!Deletes<QCPItemPositionOps> && !Deletes<QCPItemAnchorOps>);
+#endif
+
+template <typename H>
+void usesAHandleLikeItsPointer(const H& handle, const H& same, QCPGraph* raw)
+{
+    const QCPGraph* const constRaw = raw;
+    QPointer<QCPGraph> guarded(handle);
+    QCPPlottable* base = handle;
+    QCOMPARE(guarded.data(), raw);
+    QCOMPARE(base, raw);
+    QCOMPARE(qobject_cast<QCPGraph*>(handle), raw);
+    QCOMPARE(static_cast<QObject*>(handle), raw);
+    QCOMPARE(&*handle, raw);
+
+    QVERIFY(handle == raw && raw == handle && handle == constRaw && handle == same);
+    QVERIFY(handle != nullptr && nullptr != handle && !(handle != raw));
+    QVERIFY(handle ? true : false);
+    QVERIFY(!!handle);
+    QVERIFY(handle && same);
+
+    QString printed;
+    QDebug(&printed) << handle;
+    QVERIFY(printed.startsWith(QStringLiteral("QCPHandle(")));
+
+    int renamed = 0;
+    const QMetaObject::Connection link
+        = QObject::connect(handle, &QCPPlottable::nameChanged, handle, [&] { ++renamed; });
+    handle->setName(handle->name() + QStringLiteral("x"));
+    QCOMPARE(renamed, 1);
+    QVERIFY(QObject::disconnect(link));
+}
+}
+
+void TestHandle::aHandleIsUsedLikeItsPointerButNotDeletedLikeOne()
+{
+    QCustomPlot plot;
+    const auto graph = plot.addGraph();
+    usesAHandleLikeItsPointer(graph, graph, graph.get());
+    const QCPHandle<QCPGraph> plain = graph;
+    usesAHandleLikeItsPointer(plain, plain, graph.get());
     QCOMPARE(gMisuses, 0);
 }
 
@@ -726,13 +819,6 @@ void TestHandle::thePlotHandsOutHandles()
                                  void>);
 
     // H-3: the returns that are not QObjects.
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().gridRhiLayer()), QCPGridRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<const Plot&>().gridRhiLayerIfExists()),
-                                 QCPGridRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottableRhiLayer(nullptr)),
-                                 QCPPlottableRhiLayer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Plot&>().scatterRhiLayer(nullptr)),
-                                 QCPScatterRhiLayer*>);
 
     QCustomPlot plot;
     QVERIFY(plot.plottableAt(QPointF()) == nullptr);
@@ -1023,7 +1109,8 @@ void TestHandle::theAxesHandOutHandles()
         std::is_same_v<decltype(std::declval<Axis&>().gridIfExists()), qcp::HandleFor<QCPGrid>>);
     // H-3: not owned by the axis.
     static_assert(
-        std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()), QCPLabelRenderer&>);
+        std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()),
+                       std::shared_ptr<QCPLabelRenderer>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPAxisOps<QCPAxis>>);
     static_assert(
@@ -2430,9 +2517,9 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     plot->xAxis->setRange(0, count - 1);
     plot->yAxis->setRange(-1, 1);
     graph->setData(std::move(keys), std::move(values));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
     QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
 
     QCPDataSourceOps<QCPGraph, const QCPDataSource> drawn = graph->drawnDataSource();
     QVERIFY(drawn);
@@ -2442,7 +2529,7 @@ void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
     QVERIFY(firstKey > 0.0);
 
     plot->xAxis->setRange(count * 3 / 4, count - 1); // the bins reach a view width around it
-    plot->replot(QCustomPlot::rpImmediateRefresh);
+    plot->replot();
 
     QVERIFY(drawn.get() != firstBins);
     QVERIFY(drawn.keyAt(0) > firstKey);

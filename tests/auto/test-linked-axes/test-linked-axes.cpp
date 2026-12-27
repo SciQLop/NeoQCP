@@ -917,7 +917,7 @@ void TestLinkedAxes::rescaleAxesMarginArgumentOverridesTheAxes()
     plot.xAxis->setRescaleMargin(0.1);
     plot.yAxis->setRescaleMargin(0.1);
     plot.axisRect()->line(ramp(0, 10), ramp(0, 10));
-    plot.rescaleAxes(false, 0.0);
+    plot.rescaleAxes({ .onlyVisible = false, .margin = 0.0 });
     QCOMPARE(plot.xAxis->range(), QCPRange(0, 10));
     QCOMPARE(plot.yAxis->range(), QCPRange(0, 10));
     QCOMPARE(plot.xAxis->rescaleMargin(), 0.1);
@@ -962,10 +962,10 @@ void TestLinkedAxes::plottableRescaleOnlyEnlargeDoesNotGrow()
     // The margin widens the data range before the union, so a repeated onlyEnlarge call stays put.
     QCustomPlot plot;
     const auto graph = plot.axisRect()->line(ramp(0, 10), ramp(0, 10));
-    graph->rescaleAxes(true);
+    graph->rescaleAxes({ .onlyEnlarge = true });
     const QCPRange once = plot.xAxis->range();
     QCOMPARE(once, QCPRange(-0.5, 10.5));
-    graph->rescaleAxes(true);
+    graph->rescaleAxes({ .onlyEnlarge = true });
     QCOMPARE(plot.xAxis->range(), once);
     QCOMPARE(gMisuses, 0);
 }

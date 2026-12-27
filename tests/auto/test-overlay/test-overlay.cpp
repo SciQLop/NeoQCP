@@ -252,7 +252,7 @@ void TestOverlay::updateWhileVisibleRedrawsLayer()
     QCPOverlay* ov = mPlot->overlay();
     ov->setCollapsible(change == 3);
     ov->showMessage("Info first", QCPOverlay::Level::Info, QCPOverlay::SizeMode::FitContent);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     auto buffer = ov->layer()->mPaintBuffer.toStrongRef();
     QVERIFY(buffer);
     QVERIFY(!buffer->contentDirty());

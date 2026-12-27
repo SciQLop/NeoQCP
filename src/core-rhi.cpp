@@ -76,7 +76,7 @@ void QCustomPlot::initialize(QRhiCommandBuffer* cb)
         // QRhiWidget calls initialize() on resize BEFORE resizeEvent() fires.
         // Regenerate geometry now so render() has fresh data for the new size.
         adoptWidgetViewport();
-        replot(rpImmediateRefresh);
+        replot();
         return;
     }
 
@@ -132,7 +132,7 @@ void QCustomPlot::initialize(QRhiCommandBuffer* cb)
     // Draw content into the fresh buffers so the first frame is not blank.
     // This handles widgets that are initially hidden (e.g. in a QTabWidget).
     adoptWidgetViewport();
-    replot(rpImmediateRefresh);
+    replot();
 }
 
 /*! \internal
@@ -193,7 +193,7 @@ void QCustomPlot::ensureCompositePipeline()
 
   Refreshes the GPU translation offsets of layers that are skipping their repaint
   via translation, using the freshest axis ranges. replot() sets these offsets too,
-  but replots are coalesced (rpQueuedReplot): a range change landing between the
+  but replots are coalesced (requestReplot()): a range change landing between the
   last replot and this frame would otherwise leave plottable/scatter/colormap
   geometry trailing render-time-updated layers (spans, grid) by up to a frame.
 
@@ -417,7 +417,7 @@ void QCustomPlot::render(QRhiCommandBuffer* cb)
         setBufferDevicePixelRatio(newDpr);
         if (!userOverrode)
             setSampleCount(newDpr >= 2.0 ? 1 : 4);
-        replot(QCustomPlot::rpImmediateRefresh);
+        replot();
         return;
     }
 

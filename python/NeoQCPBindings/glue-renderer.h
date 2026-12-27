@@ -1,93 +1,47 @@
 // Native glue for Python label renderers: the QPainter a draw override receives and the default
-// renderer's Python references.
+// renderer.
 #ifndef NEOQCP_BINDINGS_GLUE_RENDERER_H
 #define NEOQCP_BINDINGS_GLUE_RENDERER_H
 
 #include <qcustomplot.h>
-#include <algorithm>
 #include <shiboken.h>
 #include <memory>
-#include <vector>
 #include "glue.h"
 #include "glue-axes.h"
 #include "glue-draw.h"
 
-// A Python renderer installed as the process default, or given to an axis, stays alive for the rest
-// of the process: an axis keeps its raw pointer after the default is replaced, and a Python axis
-// wrapper is transient. The list is leaked deliberately; stopPythonWork resets the C++ default to
-// the built-in before finalization when Python set it.
-struct HeldLabelRenderer
+// The default renderer that came from Python, if any: stopPythonWork gives the built-in one back before the
+// interpreter finalises.
+inline std::weak_ptr<QCPLabelRenderer>& defaultRendererFromPython()
 {
-    std::shared_ptr<PyObject> object;
-    QCPLabelRenderer* renderer;
-};
-
-inline std::vector<HeldLabelRenderer>& rendererHolds()
-{
-    static auto* holds = new std::vector<HeldLabelRenderer>();
-    return *holds;
-}
-
-inline void holdLabelRenderer(PyObject* object, QCPLabelRenderer* renderer)
-{
-    auto& holds = rendererHolds();
-    // simplify: a linear scan of the tiny process-lifetime list; use a set if many renderers are ever installed.
-    if (std::none_of(holds.begin(), holds.end(),
-                     [object](const auto& held) { return held.object.get() == object; }))
-        holds.push_back(HeldLabelRenderer { holdPython(object), renderer });
+    static std::weak_ptr<QCPLabelRenderer> installed;
+    return installed;
 }
 
 inline bool setDefaultLabelRenderer(PyObject* object)
 {
-    if (!object || object == Py_None) {
-        QCPLabelRenderer::setDefaultRenderer(nullptr);
-        return true;
-    }
-    if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPLabelRenderer>(),
-                                                                  object)) {
-        PyErr_SetString(PyExc_TypeError, "the default renderer must be a label renderer or None");
+    std::shared_ptr<QCPLabelRenderer> renderer;
+    if (!labelRendererOf(object, renderer))
         return false;
-    }
-    if (!Shiboken::Object::isValid(object, true))
-        return false;
-    QCPLabelRenderer* renderer = nullptr;
-    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLabelRenderer>(), object, &renderer);
-    if (!renderer) {
-        PyErr_SetString(PyExc_TypeError, "the default renderer must be a label renderer or None");
-        return false;
-    }
-    holdLabelRenderer(object, renderer);
+    defaultRendererFromPython() = renderer;
     QCPLabelRenderer::setDefaultRenderer(renderer);
     return true;
 }
 
 inline bool setAxisLabelRenderer(QCPAxis* axis, PyObject* object)
 {
-    QCPLabelRenderer* renderer = nullptr;
+    std::shared_ptr<QCPLabelRenderer> renderer;
     if (!labelRendererOf(object, renderer))
         return false;
-    if (renderer) {
-        if (!Shiboken::Object::isValid(object, true))
-            return false;
-        holdLabelRenderer(object, renderer);
-    }
     axis->setLabelRenderer(renderer);
     return true;
 }
 
 inline void resetDefaultLabelRendererIfPythonHeld()
 {
-    const QCPLabelRenderer* current = &QCPLabelRenderer::defaultRenderer();
-    const auto& holds = rendererHolds();
-    if (std::any_of(holds.begin(), holds.end(),
-                    [current](const HeldLabelRenderer& held) { return held.renderer == current; }))
+    const auto fromPython = defaultRendererFromPython().lock();
+    if (fromPython && fromPython == QCPLabelRenderer::defaultRenderer())
         QCPLabelRenderer::setDefaultRenderer(nullptr);
-}
-
-inline PyObject* defaultLabelRendererToPython()
-{
-    return Shiboken::Conversions::referenceToPython(Shiboken::SbkType<QCPLabelRenderer>(),
-                                                     &QCPLabelRenderer::defaultRenderer());
 }
 
 // The painter argument of a Python draw() override, or None for a null painter.

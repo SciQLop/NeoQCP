@@ -13,7 +13,7 @@ public:
         setPlottingHint(QCP::phCacheLabels, cacheLabels);
         for (auto* layer : std::as_const(mLayers))
             layer->invalidatePaintBuffer();
-        replot(rpImmediateRefresh);
+        replot();
         const double dpr = bufferDevicePixelRatio();
         QImage image(size() * dpr, QImage::Format_ARGB32_Premultiplied);
         image.setDevicePixelRatio(dpr);

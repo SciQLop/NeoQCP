@@ -1,6 +1,9 @@
 #include "test-span-rhi.h"
+#include "internals.h"
 #include <QtWidgets/qtestsupport_widgets.h>
 #include "../../../src/qcp.h"
+
+using qcp::detail::Internals;
 
 void TestSpanRhi::init()
 {
@@ -31,7 +34,7 @@ class RecordingSpan : public QCPItemSpan
 public:
     using QCPItemSpan::QCPItemSpan;
 
-    int recordedCommands() const { return mCore.recordedCommandCount(); }
+    int recordedCommands() const { return Internals::recordedCommandCount(mCore); }
 };
 
 bool waitForRhi(QCustomPlot* plot)
@@ -71,7 +74,7 @@ void TestSpanRhi::exportedSpanHasNoOutlineTheScreenLacks()
     mPlot->yAxis->setRange(0, 10);
     auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
     span->setRange(QCPRange(2, 8));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()) }).toImage();
     const QRect r = mPlot->axisRect()->rect();
@@ -96,7 +99,7 @@ void TestSpanRhi::dashedSpanBorderIsDashedOnScreen()
     span->setRange(QCPRange(5, 8));
     span->setBrush(Qt::NoBrush);
     span->setBorderPen(QPen(Qt::black, 2, Qt::DashLine));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage screen = mPlot->grabFramebuffer();
     QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(mPlot->width(), mPlot->height()), .scale = screen.devicePixelRatio() }).toImage();
@@ -119,7 +122,7 @@ void TestSpanRhi::gradientSpanBrushLooksTheSameOnScreen()
     gradient.setColorAt(0, Qt::red);
     gradient.setColorAt(1, Qt::blue);
     span->setBrush(gradient);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage screen = mPlot->grabFramebuffer();
     const double dpr = screen.devicePixelRatio();
@@ -144,7 +147,7 @@ void TestSpanRhi::spanOnALowerLayerStaysUnderTheData()
     QCPGraph* graph = mPlot->addGraph();
     graph->setData(QVector<double> { 0, 10 }, QVector<double> { 5, 5 });
     graph->setPen(QPen(Qt::red, 4));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     const QImage screen = mPlot->grabFramebuffer();
     const double dpr = screen.devicePixelRatio();
@@ -165,7 +168,7 @@ void TestSpanRhi::aRecordedSpanDrawsOnTheGpuPath()
     auto span = mPlot->add<RecordingSpan>(Qt::Vertical);
     span->setRange(QCPRange(5, 9));
     span->setBrush(QColor(0, 0, 255));
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
 
     QVERIFY2(span->recordedCommands() > 0, "the span did not record");
     const QImage screen = mPlot->grabFramebuffer();

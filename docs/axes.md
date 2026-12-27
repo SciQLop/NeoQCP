@@ -78,7 +78,7 @@ The first range the code or the mouse asks for is taken as the answer, and the a
 - `setScale()` is not a range answer either: a logarithmic axis still follows its data.
 - A range the axis cannot show is refused: the axis keeps the range it showed, and the refusal is reported through the misuse handler, naming the range it refused. An empty span (lower == upper), a span narrower than the smallest the axis can show (`QCPRange::minRange`), and a range outside the bounds it can show (`QCPRange::minRange` to `QCPRange::maxRange`) are all refused. A fit that reaches those bounds is not applied, and not reported.
 - A linked axis follows its source's answer. A range that arrives through the link is not a range set on the follower; setting a range on the follower, or dragging it, answers for the pair.
-- Only the visible plottables take part in the fit, as in `rescale(true)`. Hiding one does not refit by itself, since a visibility change is not a data change: the range stands until the next data change, which fits over the visible plottables.
+- Only the visible plottables take part in the fit, as in `rescale()`. Hiding one does not refit by itself, since a visibility change is not a data change: the range stands until the next data change, which fits over the visible plottables.
 - A polar plot's angular axis never fits: it shows the whole turn. Its radial axis does.
 
 ## The margin a fit leaves
@@ -96,7 +96,8 @@ The default is 5 % per side, so a marker or a lollipop disc sitting on an extrem
 ![A fit with the default 5 % margin on x and 10 % on y](images/axes-rescale-margin.png)
 
 - `setRescaleMargin(fraction)` sets the margin of one axis, `rescaleMargin()` reads it. `setRescaleMargin(0)` puts the data back on the edges.
-- `rescale(onlyVisiblePlottables, margin)` and `rescaleAxes(onlyVisiblePlottables, margin)` take one margin for that call and leave the axes' property alone.
+- `rescale({ .margin = 0.1 })` and `rescaleAxes({ .margin = 0.1 })` take one margin for that call and leave the axes' property alone. `{ .onlyVisible = false }` fits the hidden plottables too.
+- A plottable's own `rescaleAxes({ .onlyEnlarge = true })` never makes a range smaller, and `rescaleValueAxis({ .inKeyRange = true })` fits the values of the keys on screen.
 - The fraction is of the span in the axis' own scale: of the data span on a linear axis, of the decades on a log axis. A log fit stays in its sign domain, since the margin is applied in log space.
 - A fit of constant data has no span to widen: it recentres the current range instead, with no margin.
 - Some plottables take no margin on a side they draw against, as matplotlib's sticky edges: a
@@ -289,9 +290,9 @@ Write math between dollar signs. It is typeset like LaTeX.
 
 The typesetting goes through a <a href="api/classQCPLabelRenderer.html">QCPLabelRenderer</a>:
 
-- `axis->setLabelRenderer(nullptr)` draws one axis label as plain text.
-- `QCPLabelRenderer::setDefaultRenderer()` replaces the renderer for everything else. `nullptr` gives plain text everywhere.
-- Subclass `QCPLabelRenderer` to plug in another typesetter.
+- `axis->setLabelRenderer(QCPLabelRenderer::plainRenderer())` draws one axis label as plain text. `nullptr` gives the default renderer back.
+- `QCPLabelRenderer::setDefaultRenderer()` replaces the renderer of everything else, and of the axes that were given none. `nullptr` gives plain text everywhere.
+- Subclass `QCPLabelRenderer` to plug in another typesetter: `axis->setLabelRenderer(std::make_shared<MyRenderer>())`. The axis shares it, and one renderer can serve many axes.
 
 LaTeX support is built in by default. Build NeoQCP with `-Dwith_latex=false` to leave it out, along with JKQTMathText. Labels are then plain text, dollar signs included.
 

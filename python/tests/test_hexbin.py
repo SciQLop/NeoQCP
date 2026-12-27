@@ -29,7 +29,7 @@ def test_hexbin_shortcut_takes_arrays(rect):
 def test_hexbin_set_data_replaces_the_samples(rect):
     bins = rect.hexbin(np.array([1.0, 2.0]), np.array([1.0, 2.0]), columns=8)
     bins.setData(np.array([5.0, 5.1, 5.2]), np.array([5.0, 5.1, 5.2]))
-    bins.rescaleDataRange(True)
+    bins.rescaleDataRange()
     assert bins.columns() == 8
 
 
@@ -51,7 +51,7 @@ def test_hexbin_feed_sends_samples_from_a_thread(rect, qapp):
         np.array([1.0, 8.0]), np.array([1.0, 8.0]), np.array([10.0, 20.0])))
     assert error is None
     run_queued_calls(qapp)
-    bins.rescaleDataRange(True)
+    bins.rescaleDataRange()
     wait_until(qapp, lambda: not bins.busy() and bins.dataRange().upper == 20.0)
     assert bins.dataRange().lower == 10.0
 

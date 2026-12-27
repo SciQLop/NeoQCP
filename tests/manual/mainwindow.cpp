@@ -313,7 +313,7 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   m->data()->setCell(QCP::CellIndex { 2, 1 }, 5);
   m->data()->setCell(QCP::CellIndex { 2, 2 }, 2);
   m->setColorScale(QCPHandle<QCPColorScale>(s));
-  m->rescaleDataRange(true);
+  m->rescaleDataRange();
   m->setInterpolate(false);
   m->setTightBoundary(false);
   customPlot->xAxis->setScale(QCPScale::log());
@@ -790,7 +790,7 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   gradient.setPeriodic(false);
   gradient.setColorStopAt(0.5, QColor(255, 255, 255, 0));
   colorMap->setGradient(gradient);
-  colorMap->rescaleDataRange(true);
+  colorMap->rescaleDataRange();
   
   customPlot->rescaleAxes();
   customPlot->replot();
@@ -1118,13 +1118,13 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
   }
   qDebug() << "create" << timer.nsecsElapsed()/1e6 << "ms";
   customPlot->rescaleAxes();
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
   
   timer.start();
   qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   qDebug() << "remove" << timer.nsecsElapsed()/1e6 << "ms";
   
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
   
   // create next set right away:
   for (int n=0; n<10; ++n)
@@ -1139,7 +1139,7 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
     g->setData(keys, values, true);
   }
   customPlot->rescaleAxes();
-  customPlot->replot(QCustomPlot::rpImmediateRefresh);
+  customPlot->replot();
 #else
   qDebug() << Q_FUNC_INFO << "unavailable in Qt < 4.7";
 #endif
@@ -1498,7 +1498,7 @@ void MainWindow::setupArrayColorMapTest(QCustomPlot *customPlot)
   auto *cm = customPlot->add<QCPColorMap>().get();
   cm->setData(std::move(x), std::move(y), std::move(z));
   cm->setGapThreshold(3.0);
-  cm->rescaleDataRange(true);
+  cm->rescaleDataRange();
 
   auto *colorScale = new QCPColorScale(customPlot);
   customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
@@ -1809,7 +1809,7 @@ void MainWindow::colorMapMouseMove(QMouseEvent *event)
 }
     map->data()->fill(0);
     map->data()->setCell(QCP::CellIndex { ik, iv }, 1);
-    map->rescaleDataRange(true);
+    map->rescaleDataRange();
     
     double ck, cv;
     {

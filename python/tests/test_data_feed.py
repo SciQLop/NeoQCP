@@ -240,7 +240,7 @@ def viewed_line(qapp, plot, rows):
     graph = plot.axisRect().line(numbers, numbers)
     wait_until(qapp, lambda: not graph.busy())
     plot.rescaleAxes()
-    plot.replot(QCustomPlot.rpImmediateRefresh)
+    plot.replot()
     return graph
 
 
@@ -296,7 +296,7 @@ def test_the_line_stays_while_the_graph_takes_over_its_rows(qapp, plot, edit):
 
     def shows_the_line():
         qapp.processEvents()
-        plot.replot(QCustomPlot.rpImmediateRefresh)
+        plot.replot()
         frame = plot.grabFramebuffer()
         # The offscreen platform has no screen to look at: ask what a frame would draw from.
         return graph.canProduceContent() if frame.isNull() else has_red(frame)
@@ -712,7 +712,7 @@ def test_a_thread_feeds_a_colour_map(qapp, plot):
     assert key_span(colormap) == (0.0, 1.0)
     run_queued_calls(qapp)
     assert key_span(colormap) == (5.0, 9.0)
-    colormap.rescaleDataRange(True)
+    colormap.rescaleDataRange()
     assert (colormap.dataRange().lower, colormap.dataRange().upper) == (1.0, 6.0)
     assert in_a_thread(lambda: feed.setData([0.0, 1.0, 10.0], [0.0, 2.0],
                                             np.array([1.0, 2.0, 3.0, 4.0]))) is None

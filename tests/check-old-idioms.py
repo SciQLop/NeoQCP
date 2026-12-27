@@ -33,12 +33,13 @@ PATTERNS = (
     r"QCPLayoutElement\s*\*\s*\w+\s*=\s*[^;]*\btake(?:At)?\(",
     # The getters that hand out part handles or references now: holding their result in a raw
     # pointer variable is the 2.x spelling. A handle chains (`positions()[0].setCoords(...)`) and a
-    # renderer is used through a reference.
+    # renderer is shared.
     r"\bQCP(?:ItemPosition|ItemAnchor|SelectionDecorator|PlottableInterface1D|ColorMapData)\s*\*\s*\w+\s*=",
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=\s*[^;]*\bdataSource\(",
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=",
     r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
+    r"\bset(?:Label|Default)Renderer\(\s*(?:&|new\b)",
     # A list whose element type has an ops class holds fluent handles: declaring it as a list of
     # plain handles no longer compiles. A plain list of a type without one (allAxes(), elements())
     # stays the 3.0 spelling.
@@ -102,6 +103,10 @@ PATTERNS = (
     r"\bsetBins\(\s*[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
     r"\bsetRangeZoomFactor\(\s*(?!Qt::)[^,{}()]+\s*,\s*[^,{}()]+\s*\)",
     r"\bsetRange(?:Drag|Zoom)Axes\(\s*[^,{}()]*(?:QCPHandle|QCPAxis|\baxis\b|->xAxis|->yAxis)[^,{}()]*,\s*[^,{}()]+\)",
+    # A replot takes no priority, and a fit takes named options instead of flags.
+    r"\brp(?:ImmediateRefresh|QueuedRefresh|RefreshHint|QueuedReplot)\b|\bRefreshPriority\b",
+    r"\brequestRepaint\(",
+    r"\brescale(?:Axes|KeyAxis|ValueAxis|DataRange)?\(\s*(?:true|false|True|False|[\d.])",
     # Row indices are qsizetype: the old int spellings in click slots and signal names.
     r"\bplottableClick\s*\(\s*QCPPlottable\s*\*\s*,\s*int\b",
     r"\(\s*QCPPlottable\s*\*\s*,\s*int\s+\w+\s*,\s*QMouseEvent\s*\*",
@@ -215,6 +220,15 @@ SELF_TEST = (
     ("graph->setComponentFill({ .owner = 0, .target = 0.0, .brush = brush });", False),
     ("plot.toPixmap(300, 200);", True),
     ("plot.toPixmap(QCPExportOptions { .size = QSize(300, 200) });", False),
+    ("plot.replot(QCustomPlot::rpQueuedReplot);", True),
+    ("plot.replot();", False),
+    ("plot.requestRepaint();", True),
+    ("axis->setLabelRenderer(&renderer);", True),
+    ("axis->setLabelRenderer(std::make_shared<Renderer>());", False),
+    ("plot.requestReplot();", False),
+    ("graph.rescaleValueAxis(false, true);", True),
+    ("graph.rescaleValueAxis({ .inKeyRange = true });", False),
+    ("plot.rescaleAxes();", False),
     ("bars.setWidthType(QCPBars::wtPlotCoords);", True),
     ("bars.setWidth(QCP::PixelLength { 8 });", False),
     ("bars.setWidth(0.75);", False),

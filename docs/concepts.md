@@ -109,7 +109,7 @@ You use a handle like the pointer it replaces.
 - In a slot that an object's destructor runs, any handle is safe to hold: it answers none once its object has left `T`, and its setters stay quiet while the destructor runs. Converting one to a type whose destructor has finished is undefined behaviour in C++, so convert only to the class whose destructor is running, or to a base of it.
 - `h.isUnset()` tells a handle that names nothing on purpose (a default one, or one you cleared) from one that lost its object: it is `state() == Unset` and does not ask whether the object is still usable. A setter that treats `nullptr` as "unset" tells the two apart here, so a dead handle still gets its one misuse report.
 - `QObject::connect(h, ...)` works. On a dead handle Qt warns about a null sender and the connection is invalid.
-- `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.
+- `delete h` does not compile, and neither do `h + 1`, `h1 < h2` and `h[0]`: a handle stands for one object, which the plot owns. Take it out with `h.remove()`. `*h` is the object, and stops the program where `h->` does. To sort handles, compare `h.get()`. `if (h)`, `!h` and `h && other` work, and `bool alive = h;` is `bool alive = bool(h);`. A function with an overload for `T*` and one for `bool` needs `h.get()`.
 - Handles print to `QDebug`, and hash by the address they were made for, so a `QSet` or `std::unordered_set` of handles keeps its keys when their objects die: a dead handle still finds itself, and a new object at the same address does not match it. The handle of a part (a grid, an item position, a colour map's `data()`) has no hash, because its owner can replace the part: hash the owner's handle instead.
 
 A getter of several objects returns a `QList` of handles, and the element type decides which handle.
@@ -121,6 +121,7 @@ Setters that take several objects take handles too: `setRangeDragAxes()` and `se
 `qcp::pointers(list)` turns a list of handles back into a `QList<T*>`.
 
 Setters that take one object take a `const QCPHandle<T>&`: `setKeyAxis()`, `setValueAxis()`, `follow()`, `setAxisRect()`, `addToLegend()`, `setTheme()` and the rest.
+Positions and anchors are part handles, so `setParentAnchor()` takes an anchor handle: `position.setParentAnchor(anchor)`.
 A raw pointer does not convert to a handle implicitly, so `graph->setKeyAxis(axisPtr)` does not compile: pass the handle a getter gave you, or write `QCPHandle<QCPAxis>(axisPtr)`.
 Assigning a `T*` to an existing handle stays implicit.
 
@@ -138,7 +139,7 @@ A single-object getter hands out a handle even where the type it names is only f
 Some getters hand out something else:
 
 - A part that is not a `QObject` comes back as a *part handle*, which pairs the object that owns it with the part. `QCPItem::positions()` and `anchors()` return lists of them; `parentAnchor()`, `position(name)`, `selectionDecorator()`, `interface1D()`, a plottable's `dataSource()` and `histogram()`, and a colour map's `data()` answer one. It reads and writes through the same `->` and its own fluent setters, it follows the part its owner hands out (after `setSelectionDecorator()` or `setData()` the same handle reaches the new one), and it answers for the part as long as the owner holds it, even while the owner is being destroyed, until the class that owns the part declares it freed just before the first of its parts goes; only a part the owner has already freed reads as none. What a call after that answers depends on the call: `.get()` reads none, a fluent setter reports the misuse once and changes nothing, and `->` stops the program in every build — reaching through a handle for a part that is gone is a bug, not a state. It does not convert to `T*`: write `.get()`.
-- `labelRenderer()` and `QCPLabelRenderer::defaultRenderer()` hand out a `QCPLabelRenderer&`, and `QCPLatexLabelRenderer::instance()` a `QCPLatexLabelRenderer&`: the typesetter is shared and there is always one.
+- `labelRenderer()`, `QCPLabelRenderer::defaultRenderer()` and `QCPLatexLabelRenderer::instance()` hand out a `std::shared_ptr`: the typesetter is shared and there is always one.
 - A getter that gives the object away returns a `std::unique_ptr<T>`: `QCustomPlot::take(handle)` for a plottable, an item or a polar graph, and a layout's `take(element)` and `takeAt(index)`. Nothing in the plot deletes the object afterwards, and `take()` is `[[nodiscard]]`, so ignoring it deletes the object. A layout element goes back into a layout with `addElement()`; the cell form `addElement(row, column, std::move(taken))` puts it back where it was.
 - The other direction takes the ownership: `QCustomPlot::add(std::unique_ptr<T>)`, `QCPLayout::addElement(std::unique_ptr<QCPLayoutElement>)` and `QCPLegend::addItem(std::unique_ptr<QCPLegendItem>)` return the adopted handle; `QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator>)` and a colour map's `setData(std::unique_ptr<QCPColorMapData>)` keep the object with the plottable. A colour map's `setData(const QCPColorMapData&)` keeps a copy instead. A refused object is deleted, not handed back: `add()` checks the coordinate system before it touches the object, and `addElement()` refuses an element of another plot, an occupied cell, a move that would make the layout hold itself, and a plotted element when the layout has no plot of its own. A layout with no plot accepts its elements only after it has joined one: attach it to the plot first, then fill it. Anything asked of a layout whose own teardown has started answers quietly with an empty handle (a `unique_ptr` it was given is then deleted): a dying object neither takes nor is taken, and a plot that is being destroyed answers the same way. An element that already sits in a layout moves with the handle form, `addElement(row, column, handle)`, which leaves a refused element where it is; a `unique_ptr` of one cannot be had without pulling a raw pointer from a handle. `add<T>()` with no argument builds the object and returns its handle, which is what new code uses.
 - The paint buffers and RHI layers stay raw: they are internal and die with the frame.
@@ -148,7 +149,6 @@ What stays raw, and why:
 - **Signals.** A signal carries a raw pointer, as in 2.x: the object is alive when the signal is emitted. Connect through the handle, `QObject::connect(h, ...)`, and the slot receives the same pointer 2.x had. Once the library's part of an object's destructor starts, it emits only `destroyed()`: `beginTeardown()` blocks the rest first, so a slot cannot be reached halfway through a teardown. A subclass's own destructor body runs before that, and can still emit. A removal is the exception that proves the rule: the container that held the object sends the signal, not the object, so a slot that reads it is reading something already gone from every list and not yet freed.
 - **Properties.** An object-typed `Q_PROPERTY` keeps its pointer type, so `QObject::property()` and `setProperty()` read and write a `T*` as before, and the property's `READ` may go through a private raw accessor.
 - **Protected subclass-author helpers.** A subclass reads its parts raw: `keyAxisRaw()`, `valueAxisRaw()` and `systemRaw()` on a plottable, `dataSourceRaw()` on a graph, `positionsRaw()`, `anchorsRaw()` and `clipAreaRaw()` on an item, `elementsRaw()` on a layout. So does the raw hook a subclass implements behind a public handle: `doInterface1D()` behind `interface1D()`, `doLinkSource()` and `doMoveTarget()` behind `linkSource()` and `moveTarget()`. The exception is `drawnSource(bool exporting)` on a graph, which gives what a frame or an export draws from: it returns a `shared_ptr`, because an export makes rows of its own. The library's own per-frame paths go further and use private raw accessors of their class, which a subclass cannot reach: `QCPAxis::axisRectRaw()`, `QCPItemPosition`'s.
-- **Non-`QObject` parameters that stay the caller's.** A label renderer (`setLabelRenderer()`) is neither a `QObject` nor owned by the object it is set on, so that setter takes a raw pointer. Positions and anchors are part handles, so `setParentAnchor()` takes an anchor handle: `position.setParentAnchor(anchor)`.
 
 The members `xAxis`, `yAxis`, `xAxis2`, `yAxis2` and `legend` are plain handles under their 2.x names, written `h->setLabel("x")`; the rect's `xAxis()` and `yAxis()` getters return fluent ones.
 `plottable(i)`, `graph(i)` and `addGraph()` keep their 2.x spellings and return handles.
@@ -220,7 +220,7 @@ Each buffered layer costs one more texture, so do not make every layer buffered.
 Changing a plot does not redraw it.
 Setting data, ranges or pens only stores the new state.
 `replot()` then lays out the plot, redraws the layers that changed, and asks the widget to repaint.
-Calls like `setData()` or `setRange()` ask for that redraw themselves, so a program rarely calls `replot()`. Use `requestRepaint()` for the changes the plot cannot see: a ticker modified in place, a selection decorator's pen.
+Calls like `setData()` or `setRange()` ask for that redraw themselves, so a program rarely calls `replot()`. Use `requestReplot()` for the changes the plot cannot see: a ticker modified in place, a selection decorator's pen.
 
 ```{literalinclude} snippets/concepts.cpp
 :start-after: // [concepts_replot_batch]
@@ -232,12 +232,12 @@ Calls like `setData()` or `setRange()` ask for that redraw themselves, so a prog
 Batch your changes and replot once.
 Each `replot()` redraws every layer that changed, so ten replots cost about ten times one.
 
-`replot()` takes a refresh priority:
+There are two calls, and any signal connects to either:
 
-- `QCustomPlot::rpImmediateRefresh` (the default): redraw now. The widget repaint itself is always queued by Qt.
-- `QCustomPlot::rpQueuedReplot`: redraw on the next event loop iteration. Many calls before then give a single redraw.
+- `replot()` redraws now. The widget repaint itself is always queued by Qt.
+- `requestReplot()` redraws on the next event loop iteration. Many calls before then give a single redraw.
 
-Use `rpQueuedReplot` in code that may run many times per event: slots connected to range changes, data callbacks, timers.
+Use `requestReplot()` in code that may run many times per event: slots connected to range changes, data callbacks, timers.
 
 ```{literalinclude} snippets/concepts.cpp
 :start-after: // [concepts_queued_replot]

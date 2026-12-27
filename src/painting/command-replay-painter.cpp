@@ -47,9 +47,9 @@ QPoint boxTopLeft(const QSize& size, Qt::Alignment alignment)
     return topLeft.toPoint();
 }
 
-const QCPLabelRenderer* textRenderer(const QCPTextStyle& style)
+std::shared_ptr<QCPLabelRenderer> textRenderer(const QCPTextStyle& style)
 {
-    return style.mathText.value_or(false) ? &QCPLabelRenderer::defaultRenderer() : nullptr;
+    return style.mathText.value_or(false) ? QCPLabelRenderer::defaultRenderer() : nullptr;
 }
 
 //! Counts the measurements, so a test can tell a cached box from a re-measure.
@@ -59,7 +59,7 @@ std::atomic<quint64> gTextMeasures { 0 };
 QSize qcpMeasureText(const QCPTextStyle& style, const QString& text)
 {
     gTextMeasures.fetch_add(1, std::memory_order_relaxed);
-    return QCPLabelRenderer::measureRectWith(textRenderer(style), style.font, text, style.textFlags)
+    return QCPLabelRenderer::measureRectWith(textRenderer(style).get(), style.font, text, style.textFlags)
         .size();
 }
 
@@ -165,7 +165,7 @@ void replayText(const qcp::TextCmd& cmd, QCPPainter& painter, const QCPDrawFrame
         painter.drawRect(layout.box);
         painter.setBrush(Qt::NoBrush);
     }
-    QCPLabelRenderer::drawWith(textRenderer(style), &painter, layout.glyphs, style.font, color,
+    QCPLabelRenderer::drawWith(textRenderer(style).get(), &painter, layout.glyphs, style.font, color,
                                cmd.text, style.textFlags);
     painter.restore();
 }
@@ -209,7 +209,7 @@ void replayBoxedText(const qcp::BoxedTextCmd& cmd, QCPPainter& painter, const QC
     // close to the box but not the box.
     painter.save();
     painter.setClipRect(box, Qt::IntersectClip);
-    QCPLabelRenderer::drawWith(textRenderer(style), &painter, inner.toRect(), style.font, color,
+    QCPLabelRenderer::drawWith(textRenderer(style).get(), &painter, inner.toRect(), style.font, color,
                                payload.wrapped, style.textFlags);
     painter.restore();
 }

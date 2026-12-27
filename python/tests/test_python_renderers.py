@@ -12,6 +12,7 @@ import weakref
 
 import numpy as np
 import pytest
+import shiboken6
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtTest import QTest
@@ -210,47 +211,59 @@ def test_raising_measure_and_elide_return_their_documented_fallbacks(qapp):
     assert text == "some long text"
 
 
-def test_a_python_default_renderer_stays_alive_for_axes_after_replacement(qapp):
-    draw_calls = []
-    measure_calls = []
-
-    class DefaultRenderer(NeoQCP.QCPLabelRenderer):
-        def measure(self, font, text):
-            measure_calls.append(text)
-            return QSize(120, 24)
-
-        def draw(self, painter, rect, font, color, text, flags):
-            draw_calls.append(text)
-            painter.fillRect(rect, FILL)
-
-    renderer = DefaultRenderer()
+def test_a_python_default_renderer_draws_until_it_is_replaced_and_is_then_freed(qapp):
+    renderer = PaintRenderer(QSize(120, 24))
     NeoQCP.QCPLabelRenderer.setDefaultRenderer(renderer)
     try:
         assert NeoQCP.QCPLabelRenderer.defaultRenderer() is renderer
-        refs_after_first = sys.getrefcount(renderer)
-        NeoQCP.QCPLabelRenderer.setDefaultRenderer(renderer)
-        assert sys.getrefcount(renderer) == refs_after_first
         plot = _shown_plot()
         plot.axisRect().xAxis().setLabel("default title")
-        NeoQCP.QCPLabelRenderer.setDefaultRenderer(None)
-        assert NeoQCP.QCPLabelRenderer.defaultRenderer() is not renderer
+        assert plot.axisRect().xAxis().labelRenderer() is renderer
+        plot.replot()
+        assert _count_color(_image(plot), FILL) > 20
+
         ref = weakref.ref(renderer)
         del renderer
         gc.collect()
         assert ref() is not None
-        plot.replot()
-        image = _image(plot)
-        assert draw_calls
-        assert _count_color(image, FILL) > 20
-        assert measure_calls
 
-        calls_before_new_plot = len(draw_calls)
-        fresh = NeoQCP.QCustomPlot()
-        fresh.axisRect().xAxis().setLabel("fresh title")
-        fresh.replot()
-        assert len(draw_calls) == calls_before_new_plot
+        NeoQCP.QCPLabelRenderer.setDefaultRenderer(None)
+        plot.replot()
+        assert _count_color(_image(plot), FILL) == 0
+        gc.collect()
+        assert ref() is None
     finally:
         NeoQCP.QCPLabelRenderer.setDefaultRenderer(None)
+
+
+def test_an_axis_frees_its_renderer_when_it_gets_another_or_goes(qapp):
+    plot = _shown_plot()
+    axis = plot.axisRect().xAxis()
+    axis.setLabel("title")
+    renderers = [PaintRenderer(), PaintRenderer()]
+    refs = [weakref.ref(renderer) for renderer in renderers]
+    axis.setLabelRenderer(renderers.pop(0))
+    plot.replot()
+    gc.collect()
+    assert refs[0]() is not None and refs[0]().draw_calls > 0
+
+    axis.setLabelRenderer(renderers.pop())
+    plot.replot()
+    gc.collect()
+    assert refs[0]() is None
+    assert axis.labelRenderer() is refs[1]()
+
+    shiboken6.delete(plot)
+    gc.collect()
+    assert refs[1]() is None
+
+
+def test_a_plain_renderer_draws_the_dollars(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    axis.setLabelRenderer(NeoQCP.QCPLabelRenderer.plainRenderer())
+    text = r"$\frac{a}{b}$"
+    plain = NeoQCP.QCPLabelRenderer.measureWith(None, QFont(), text)
+    assert axis.labelRenderer().measure(QFont(), text) == plain
 
 
 def test_set_default_renderer_refuses_a_non_renderer(qapp):

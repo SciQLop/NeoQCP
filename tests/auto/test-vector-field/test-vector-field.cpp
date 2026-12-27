@@ -1,4 +1,5 @@
 #include "test-vector-field.h"
+#include "internals.h"
 
 #include "../misuse-recorder.h"
 #include "qcustomplot.h"
@@ -16,6 +17,8 @@
 #include <variant>
 #include <span>
 #include <vector>
+
+using qcp::detail::Internals;
 
 namespace
 {
@@ -81,7 +84,7 @@ void TestVectorField::recordedArrowsFollowTheScaleAndAngle()
     mPlot->replot();
     std::vector<QCP::PixelOffset> deltas;
     int heads = 0;
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::DataOffset>(&line->a);
@@ -109,7 +112,7 @@ void TestVectorField::pivotsMoveTheArrow()
     QVERIFY(field);
     mField = field.get();
     mPlot->replot();
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::DataOffset>(&line->a);
@@ -120,7 +123,7 @@ void TestVectorField::pivotsMoveTheArrow()
         }
     mField->setPivot(QCPVectorField::Pivot::Tip);
     mPlot->replot();
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::DataOffset>(&line->a);
@@ -141,7 +144,7 @@ void TestVectorField::zeroVectorDrawsADotAndNanDrawsNothing()
     QVERIFY(mField);
     mPlot->replot();
     int lines = 0, heads = 0, dots = 0;
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
     {
         lines += std::holds_alternative<qcp::LineCmd>(command);
         heads += std::holds_alternative<qcp::PolygonCmd>(command);
@@ -162,7 +165,7 @@ void TestVectorField::defaultScaleFitsTheLongestArrowToThePointSpacing()
     mPlot->replot();
     const double spacing = std::abs(mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(0.0));
     double longest = 0.0;
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
         {
             const auto* a = std::get_if<QCP::DataOffset>(&line->a);
@@ -190,7 +193,7 @@ void TestVectorField::defaultScaleUsesThePointBoxOnEachAxisScale()
                                         - mPlot->yAxis->coordToPixel(0.0));
     const double meanDistance = std::sqrt(keyPixels * valuePixels / 4.0);
     QVERIFY(keyPixels != valuePixels);
-    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    const auto deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas.size(), std::size_t(1));
     const double longest = std::hypot(deltas[0].dx, deltas[0].dy);
     QVERIFY(std::abs(longest - meanDistance) < 1e-6);
@@ -205,13 +208,13 @@ void TestVectorField::defaultScaleIsTheSameAcrossAPan()
     QVERIFY(mField);
     mPlot->replot();
     const int recorded = mField->mCore.recordingCount();
-    auto before = lineDeltas(mField->mCore.recordedList().commands);
+    auto before = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QVERIFY(!before.empty());
     QVERIFY(before[0].dx > 0.0);
     mPlot->xAxis->setRange(8.0, 11.0);
     mPlot->replot();
     QVERIFY(mField->mCore.recordingCount() > recorded);
-    const auto after = lineDeltas(mField->mCore.recordedList().commands);
+    const auto after = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QVERIFY(!after.empty());
     QCOMPARE(after[0].dx, before[0].dx);
     QCOMPARE(after[0].dy, before[0].dy);
@@ -228,23 +231,23 @@ void TestVectorField::arrowsFollowVerticalAndReversedAxes()
     mField = field.get();
     const QCP::PixelOffset expectedNormal { 10.0, -10.0 };
     mPlot->replot();
-    auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    auto deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas.size(), std::size_t(1));
     QCOMPARE(deltas[0].dx, expectedNormal.dx);
     QCOMPARE(deltas[0].dy, expectedNormal.dy);
     mPlot->yAxis->setRangeReversed(true);
     mPlot->replot();
-    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas[0].dx, 10.0);
     QCOMPARE(deltas[0].dy, 10.0);
     mPlot->xAxis->setRangeReversed(true);
     mPlot->replot();
-    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas[0].dx, -10.0);
     QCOMPARE(deltas[0].dy, 10.0);
     mPlot->yAxis->setRangeReversed(false);
     mPlot->replot();
-    deltas = lineDeltas(mField->mCore.recordedList().commands);
+    deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas[0].dx, -10.0);
     QCOMPARE(deltas[0].dy, -10.0);
 }
@@ -269,7 +272,7 @@ void TestVectorField::colorsFollowTheLength()
         qUnpremultiply(gradient.color(2.0, mField->dataRange(), mField->dataScale())));
     QVERIFY(low != high);
     std::vector<QColor> pens;
-    for (const qcp::QCPDrawCommand& command : mField->mCore.recordedList().commands)
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(mField->mCore).commands)
         if (const auto* line = std::get_if<qcp::LineCmd>(&command))
             pens.push_back(line->pen.color());
     QCOMPARE(pens.size(), std::size_t(2));
@@ -301,7 +304,7 @@ void TestVectorField::keyArrowIsTheLegendRowAndIcon()
     mField->setKeyArrow(5.0, QStringLiteral("a much longer key arrow label"));
     mPlot->replot();
     QVERIFY(mPlot->legend->outerRect().width() > rowWidth);
-    QVERIFY(mField->mCore.iconRecordedList().commands.size() > 0);
+    QVERIFY(Internals::iconRecordedList(mField->mCore).commands.size() > 0);
 }
 
 void TestVectorField::keyArrowIconFollowsTheScale()
@@ -317,7 +320,7 @@ void TestVectorField::keyArrowIconFollowsTheScale()
         QImage image(200, 40, QImage::Format_ARGB32);
         image.fill(Qt::transparent);
         QCPPainter painter(&image);
-        for (const qcp::QCPDrawCommand& command : mField->mCore.iconRecordedList().commands)
+        for (const qcp::QCPDrawCommand& command : Internals::iconRecordedList(mField->mCore).commands)
             if (const auto* paint = std::get_if<qcp::PainterCmd>(&command))
                 (*paint->callback)(painter, QCPTransform::fitted(QCPDataBox { 0.0, 1.0, 0.0, 1.0 },
                                                                   QRectF(0, 0, 200, 40)));
@@ -341,7 +344,7 @@ void TestVectorField::arrowReachesIntoTheViewFromOutside()
                  .get();
     QVERIFY(mField);
     mPlot->replot();
-    QCOMPARE(lineDeltas(mField->mCore.recordedList().commands).size(), std::size_t(1));
+    QCOMPARE(lineDeltas(Internals::recordedList(mField->mCore).commands).size(), std::size_t(1));
 }
 
 void TestVectorField::clickSelectsTheArrowRow()
@@ -350,7 +353,7 @@ void TestVectorField::clickSelectsTheArrowRow()
     QVERIFY(field);
     mField = field.get();
     mPlot->setInteractions(QCP::iSelectPlottables);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->replot();
     const QPointF tail = mField->coordsToPixels(0.0, 0.0);
     const QPointF pixel = tail + QPointF(5.0, 0.0);
     QTest::mouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, pixel.toPoint());
@@ -568,11 +571,11 @@ void TestVectorField::aZoomOfEitherAxisFitsTheArrowsAgain()
     mPlot->replot();
     for (QCPAxis* axis : { mPlot->yAxis, mPlot->xAxis })
     {
-        const auto before = lineDeltas(mField->mCore.recordedList().commands);
+        const auto before = lineDeltas(Internals::recordedList(mField->mCore).commands);
         QVERIFY(!before.empty());
         axis->setRange(axis->range().lower / 2.0, axis->range().upper / 2.0);
         mPlot->replot();
-        const auto after = lineDeltas(mField->mCore.recordedList().commands);
+        const auto after = lineDeltas(Internals::recordedList(mField->mCore).commands);
         QCOMPARE(after.size(), before.size());
         // An arrow is as long as the mean spacing of the four rows, which spread over a unit square.
         const double width = std::abs(mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(0.0));
@@ -592,13 +595,13 @@ void TestVectorField::arrowsKeepTheirLengthOverALogPan()
                  .get();
     QVERIFY(mField);
     mPlot->replot();
-    const auto before = lineDeltas(mField->mCore.recordedList().commands);
+    const auto before = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(before.size(), std::size_t(3));
     mPlot->xAxis->setRange(1000.0, 100000.0); // far beyond the window that was recorded
     mPlot->replot();
     mPlot->xAxis->setRange(2.0, 200.0);
     mPlot->replot();
-    const auto after = lineDeltas(mField->mCore.recordedList().commands);
+    const auto after = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(after.size(), std::size_t(3));
     QVERIFY(std::abs(after[0].dx - before[0].dx) < 1e-6);
 }
@@ -614,7 +617,7 @@ void TestVectorField::aNegativeLogAxisPlacesItsArrows()
                  .get();
     QVERIFY(mField);
     mPlot->replot();
-    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    const auto deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas.size(), std::size_t(2));
     QVERIFY(std::abs(deltas[0].dx - mPlot->axisRect()->width()) <= 1.0);
 }
@@ -641,7 +644,7 @@ void TestVectorField::theLegendFollowsTheKeyArrow()
     mPlot->layer("legend")->setMode(QCPLayer::lmBuffered); // not painted with the axes
     const auto repaintsTheLegend = [&](const std::function<void()>& change)
     {
-        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->replot();
         const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
         const bool clean = buffer && !buffer->contentDirty();
         change();
@@ -660,7 +663,7 @@ void TestVectorField::arrowsInOneRowAreAsLongAsTheirSpacing()
     QVERIFY(mField);
     mPlot->replot();
     const double spacing = std::abs(mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(0.0));
-    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    const auto deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas.size(), std::size_t(5));
     for (const QCP::PixelOffset& delta : deltas)
         QVERIFY(std::abs(std::hypot(delta.dx, delta.dy) - spacing) < 1e-6);
@@ -674,7 +677,7 @@ void TestVectorField::arrowsAtOnePlaceHaveALength()
                  .get();
     QVERIFY(mField);
     mPlot->replot();
-    const auto deltas = lineDeltas(mField->mCore.recordedList().commands);
+    const auto deltas = lineDeltas(Internals::recordedList(mField->mCore).commands);
     QCOMPARE(deltas.size(), std::size_t(2));
     const double longest = std::hypot(deltas[0].dx, deltas[0].dy);
     QVERIFY(longest > 10.0 && longest < mPlot->axisRect()->width() / 2.0);

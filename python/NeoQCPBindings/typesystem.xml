@@ -2062,7 +2062,7 @@
     </object-type>
     <!-- Label renderers: typesetters an axis draws its label through. A Python subclass overrides
          measure, draw and elide; draw receives a QPainter wrapper that is invalidated after the call,
-         and a Python default renderer stays alive for the process. Overrides report through
+         and a renderer lives as long as an axis or the default uses it. Overrides report through
          OverrideErrorReporter on both the native and shell paths. -->
     <object-type name="QCPLabelRenderer" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -2092,8 +2092,8 @@
             <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawWith(const QCPLabelRenderer*,QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)" remove="all"/>
-        <modify-function signature="setDefaultRenderer(QCPLabelRenderer*)" remove="all"/>
         <modify-function signature="defaultRenderer()" remove="all"/>
+        <modify-function signature="plainRenderer()" remove="all"/>
         <add-function signature="setDefaultRenderer(PyObject@renderer@)" static="yes" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!setDefaultLabelRenderer(%1))
@@ -2101,7 +2101,10 @@
             </inject-code>
         </add-function>
         <add-function signature="defaultRenderer()" static="yes" return-type="QCPLabelRenderer*">
-            <inject-code class="target" position="beginning">%PYARG_0 = defaultLabelRendererToPython();</inject-code>
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(QCPLabelRenderer::defaultRenderer());</inject-code>
+        </add-function>
+        <add-function signature="plainRenderer()" static="yes" return-type="QCPLabelRenderer*">
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(QCPLabelRenderer::plainRenderer());</inject-code>
         </add-function>
     </object-type>
     <!-- The look of a selection. Python makes one, installs it with QCPPlottable.setSelectionDecorator (the plottable
@@ -2155,6 +2158,16 @@
              and shiboken emits stub implementations in the wrapper, keeping it concrete. -->
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <!-- The options of rescale() become keywords: onlyVisible and margin. -->
+        <modify-function signature="rescale(const QCPRescaleOptions&amp;)" remove="all"/>
+        <add-function signature="rescale(PyObject@onlyVisible@ = nullptr, PyObject@margin@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPRescaleOptions options;
+                if (!rescaleArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF->rescale(options);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -2297,6 +2310,34 @@
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
+        <!-- The options of a fit become keywords: onlyEnlarge and inKeyRange. -->
+        <modify-function signature="rescaleAxes(const QCPFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleAxes(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF->rescaleAxes(options);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rescaleKeyAxis(const QCPFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleKeyAxis(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF->rescaleKeyAxis(options);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rescaleValueAxis(const QCPValueFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleValueAxis(PyObject@onlyEnlarge@ = nullptr, PyObject@inKeyRange@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPValueFitOptions options;
+                if (!fitArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF->rescaleValueAxis(options);
+            </inject-code>
+        </add-function>
     </object-type>
     <!-- QCPColorMapped/QCPLine keep the inherited draw override from QCPPlottable: both
          re-declare draw pure, and a Python subclass overrides it normally. -->
@@ -2454,7 +2495,18 @@
     <!-- The colour bar: QCPAxisRect.colorScale() hands it out. -->
     <object-type name="QCPColorScale" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="QCPColorScale(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <!-- The option of rescaleDataRange() becomes a keyword: onlyVisible. -->
+        <modify-function signature="rescaleDataRange(const QCPColorFitOptions&amp;)" remove="all"/>
+        <add-function signature="rescaleDataRange(PyObject@onlyVisible@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPColorFitOptions options;
+                if (!flagArgument(%1, "onlyVisible", options.onlyVisible))
+                    return nullptr;
+                %CPPSELF->rescaleDataRange(options);
+            </inject-code>
+        </add-function>
     </object-type>
     <!-- The 2-D colour map: QCPAxisRect.colorMap() and addColorMap() return it. It shows arrays (setData below) or the
          cells of data(). -->
@@ -2704,9 +2756,9 @@
          installPartConverters). Handles are not pointers, so each handle type keeps a primitive-type entry. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
-        <enum-type name="RefreshPriority" python-type="IntEnum"/>
         <enum-type name="LayerInsertMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
         <!-- With no QApplication, Qt aborts the interpreter in the QWidget constructor. NeoQCP._ensure_application
              creates one (after IPython's Qt loop when IPython runs) or raises. The code runs inside tp_init, so
              returning -1 with the error set makes __init__ raise it before the C++ constructor runs. -->
@@ -2994,6 +3046,16 @@
         </add-function>
         <add-function signature="addZoomIndicator()" return-type="QCPItemZoomIndicator*">
             <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemZoomIndicator&gt;().get(), self);</inject-code>
+        </add-function>
+        <!-- The options of rescaleAxes() become keywords: onlyVisible and margin. -->
+        <modify-function signature="rescaleAxes(const QCPRescaleOptions&amp;)" remove="all"/>
+        <add-function signature="rescaleAxes(PyObject@onlyVisible@ = nullptr, PyObject@margin@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPRescaleOptions options;
+                if (!rescaleArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF->rescaleAxes(options);
+            </inject-code>
         </add-function>
     </object-type>
 
@@ -4905,6 +4967,16 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
+        <!-- The options of rescale() become keywords: onlyVisible and margin. -->
+        <modify-function signature="rescale(const QCPRescaleOptions&amp;)" remove="all"/>
+        <add-function signature="rescale(PyObject@onlyVisible@ = nullptr, PyObject@margin@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPRescaleOptions options;
+                if (!rescaleArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF->rescale(options);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPPolarColorMap" parent-management="yes">
         <modify-function signature="QCPPolarColorMap()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -5076,6 +5148,34 @@
             <inject-code class="target" position="beginning">
                 const QCPPolarGraphFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPPolarGraphFeed](feed);
+            </inject-code>
+        </add-function>
+        <!-- The options of a fit become keywords: onlyEnlarge and inKeyRange. -->
+        <modify-function signature="rescaleAxes(const QCPFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleAxes(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF->rescaleAxes(options);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rescaleKeyAxis(const QCPFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleKeyAxis(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF->rescaleKeyAxis(options);
+            </inject-code>
+        </add-function>
+        <modify-function signature="rescaleValueAxis(const QCPValueFitOptions&amp;)const" remove="all"/>
+        <add-function signature="rescaleValueAxis(PyObject@onlyEnlarge@ = nullptr, PyObject@inKeyRange@ = nullptr)const" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPValueFitOptions options;
+                if (!fitArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF->rescaleValueAxis(options);
             </inject-code>
         </add-function>
     </object-type>
@@ -5466,14 +5566,16 @@
         <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="AxisType" flags="AxisTypes"/>
         <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
-        <!-- The axis uses the renderer it is given without owning it: C++ holds the Python renderer for the
-             life of the process (glue-renderer.h), never the transient axis wrapper. -->
-        <modify-function signature="setLabelRenderer(QCPLabelRenderer*)" remove="all"/>
+        <!-- The axis shares the renderer it is given, and holds the Python object with it (glue-axes.h). -->
         <add-function signature="setLabelRenderer(PyObject@renderer@)" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!setAxisLabelRenderer(%CPPSELF, %1))
                     return nullptr;
             </inject-code>
+        </add-function>
+        <modify-function signature="labelRenderer()const" remove="all"/>
+        <add-function signature="labelRenderer()const" return-type="QCPLabelRenderer*">
+            <inject-code class="target" position="beginning">%PYARG_0 = labelRendererToPython(%CPPSELF->labelRenderer());</inject-code>
         </add-function>
         <enum-type name="LabelSide"/>
         <!-- Non-pure users of the opaque types: removed so they never generate

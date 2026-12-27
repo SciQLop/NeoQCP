@@ -271,7 +271,7 @@ public:
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
     void removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
-    void rescale(bool onlyVisiblePlottables = true);
+    void rescale(const QCPRescaleOptions& options = { });
 
     void setRangeZoomFactor(double factor);
 
@@ -369,7 +369,7 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarArea)
 
-    // The polar graphs raw: rescale() walks them, and graphs() wraps them once.
+    // The polar graphs raw: graphs() wraps them once.
     QList<QCPPolarGraph*> graphsRaw() const;
 
     // The teardown path: the destructor unlists the axes it is about to delete.
@@ -442,6 +442,10 @@ public:
     Ret setRangeZoomFactor(double factor)
     {
         return this->apply([&](T& o) { o.setRangeZoomFactor(factor); });
+    }
+    Ret rescale(const QCPRescaleOptions& options = { })
+    {
+        return this->apply([&](T& o) { o.rescale(options); });
     }
 };
 

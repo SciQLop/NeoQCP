@@ -151,6 +151,7 @@ set(NEOQCP_MOC_HEADERS
     src/misuse.h
     src/teardown.h
     src/handle.h
+    src/fit-options.h
     src/handle-fwd.h
     src/signal-delivery.h
     src/retire.h

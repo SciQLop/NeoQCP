@@ -1,4 +1,5 @@
 #include "test-polar.h"
+#include "internals.h"
 #include "coords.h"
 #include "misuse-recorder.h"
 #include "painting/draw-commands.h"
@@ -15,13 +16,15 @@
 #include <vector>
 #include "misuse.h"
 
+using qcp::detail::Internals;
+
 namespace
 {
 void settle(QCustomPlot& plot)
 {
     plot.resize(400, 300);
     plot.replot();
-    for (int i = 0; i < 10 && plot.isRepaintQueued(); ++i)
+    for (int i = 0; i < 10 && plot.isReplotQueued(); ++i)
         QCoreApplication::processEvents();
 }
 
@@ -70,7 +73,7 @@ QPointF findPart(QCPAxisBase* axis, const QRect& rect, QCPAxisBase::SelectablePa
 std::vector<std::vector<QPointF>> recordedPolylines(const QCPDrawnCore& core)
 {
     std::vector<std::vector<QPointF>> out;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             out.push_back(*line->points);
     return out;
@@ -79,7 +82,7 @@ std::vector<std::vector<QPointF>> recordedPolylines(const QCPDrawnCore& core)
 // The number of vertices of the recorded fill, zero when it recorded none.
 std::size_t recordedPolygonSize(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* polygon = std::get_if<qcp::PolygonCmd>(&command))
             return polygon->points.size();
     return 0;
@@ -88,7 +91,7 @@ std::size_t recordedPolygonSize(const QCPDrawnCore& core)
 std::size_t recordedPolygonCount(const QCPDrawnCore& core)
 {
     std::size_t count = 0;
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (std::get_if<qcp::PolygonCmd>(&command))
             ++count;
     return count;
@@ -96,7 +99,7 @@ std::size_t recordedPolygonCount(const QCPDrawnCore& core)
 
 std::size_t recordedMarkerCount(const QCPDrawnCore& core)
 {
-    for (const auto& command : core.recordedList().commands)
+    for (const auto& command : Internals::recordedList(core).commands)
         if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
             return markers->points ? markers->points->size() : 0;
     return 0;
@@ -513,7 +516,7 @@ void TestPolar::aValueTheRadialScaleCannotTakeIsAGap()
     // And every recorded point maps: the frame reports no NaN for anything recorded.
     const QCPTransform frame = graph->system()->transform();
     QVERIFY(frame.valid());
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
     {
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             for (const QPointF& point : *line->points)
@@ -1009,7 +1012,7 @@ void TestPolar::aLineSegmentTakesTheSelectedStyleOnlyWhenBothEndsAreSelected()
 
     // 2.x styles a segment when both of its ends are selected: the two segments that touch point 7
     // keep the graph's pen, and only the marker takes the decorated one.
-    for (const auto& command : graph->mCore.recordedList().commands)
+    for (const auto& command : Internals::recordedList(graph->mCore).commands)
         if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
             QVERIFY2(line->pen.color() != QColor(Qt::red),
                      "a segment with one unselected end took the selection pen");
@@ -1285,7 +1288,7 @@ void TestPolar::deletingTheRadialAxisLeavesTheGraphInert()
     QVERIFY(graph);
     settle(plot);
 
-    delete area->radialAxis(0);
+    delete area->radialAxis(0).get();
     QCOMPARE(area->radialAxisCount(), 0);
     QVERIFY2(graph->system() == nullptr, "the system of a deleted radial axis outlived it");
     settle(plot);
@@ -1442,7 +1445,7 @@ void TestPolar::angularWheelZoomRequeuesTheRepaint()
     plot.setInteractions(QCP::iRangeZoom);
     angular->setRange(0, 360);
     settle(plot);
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
 
     const QPointF cursor = area->center() + QPointF(0.5 * area->radius(), 0);
     QWheelEvent wheel(cursor, plot.mapToGlobal(cursor.toPoint()), QPoint(), QPoint(0, 120),
@@ -1451,7 +1454,7 @@ void TestPolar::angularWheelZoomRequeuesTheRepaint()
 
     QVERIFY2(angular->range().size() < 360,
              qPrintable(QString::number(angular->range().size())));
-    QVERIFY2(plot.isRepaintQueued(), "an angular-only wheel zoom scheduled no repaint");
+    QVERIFY2(plot.isReplotQueued(), "an angular-only wheel zoom scheduled no repaint");
 }
 
 void TestPolar::polarAxisPartsAreClickable()
@@ -1565,7 +1568,7 @@ void TestPolar::deletingAPolarChildIsSafe()
         auto* area = polarArea(plot);
         auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 180 }, QVector<double> { 1, 1 });
         QVERIFY(graph);
-        delete area->angularAxis();
+        delete area->angularAxis().get();
         QCOMPARE(area->angularAxis(), nullptr);
         settle(plot); // the graph lost its system: it reports that once, then stays inert
         test_misuse::calls.clear();
@@ -1576,7 +1579,7 @@ void TestPolar::deletingAPolarChildIsSafe()
     {
         QCustomPlot plot;
         auto* area = polarArea(plot);
-        delete area->radialAxis(0);
+        delete area->radialAxis(0).get();
         QCOMPARE(area->radialAxisCount(), 0);
         settle(plot);
         plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
@@ -1586,7 +1589,7 @@ void TestPolar::deletingAPolarChildIsSafe()
     {
         QCustomPlot plot;
         auto* area = polarArea(plot);
-        delete area->grid();
+        delete area->grid().get();
         QCOMPARE(area->grid(), nullptr);
         settle(plot);
         plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));

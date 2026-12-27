@@ -134,11 +134,11 @@ void TestRSpan::everyEditAsksForARepaint()
     };
     for (std::size_t i = 0; i < edits.size(); ++i)
     {
-        for (int turn = 0; turn < 10 && mPlot->isRepaintQueued(); ++turn)
+        for (int turn = 0; turn < 10 && mPlot->isReplotQueued(); ++turn)
             QCoreApplication::processEvents();
-        QVERIFY(!mPlot->isRepaintQueued());
+        QVERIFY(!mPlot->isReplotQueued());
         edits[i]();
-        QVERIFY2(mPlot->isRepaintQueued(), qPrintable(QStringLiteral("edit %1").arg(i)));
+        QVERIFY2(mPlot->isReplotQueued(), qPrintable(QStringLiteral("edit %1").arg(i)));
     }
 }
 

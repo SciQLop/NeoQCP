@@ -401,18 +401,17 @@ void QCPPolarArea::setRangeZoomFactor(double factor)
 }
 
 /*!
-  Rescales the radial axis of every graph drawn on this area, so that the graphs' radii are fully
-  visible. The angular axis keeps its full turn: it has no data range of its own (one rule
-  for it, whether the fit comes from here or from \ref QCustomPlot::rescaleAxes).
+  Rescales every radial axis of this area to the plottables on it, as QCPAxisBase::rescale() does for
+  one axis. The angular axis keeps its full turn: it has no data range of its own (one rule for it,
+  whether the fit comes from here or from \ref QCustomPlot::rescaleAxes).
 */
-void QCPPolarArea::rescale(bool onlyVisiblePlottables)
+void QCPPolarArea::rescale(const QCPRescaleOptions& options)
 {
-    for (QCPPolarGraph* graph : graphsRaw())
-    {
-        if (!graph->realVisibility() && onlyVisiblePlottables)
-            continue;
-        graph->rescaleValueAxis();
-    }
+    QCP_CHECK_OR_RETURN(!options.margin || qcp::validRescaleMargin(*options.margin),
+                        "a rescale margin is a fraction: finite and not negative", );
+    for (const QCPHandle<QCPPolarAxisRadial>& axis : radialAxes())
+        if (axis) // a rangeChanged slot may delete the others
+            axis->rescale(options);
 }
 
 /* inherits documentation from base class */
@@ -700,7 +699,7 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
         {
             if (mParentPlot->noAntialiasingOnDrag())
                 mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-            mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+            mParentPlot->requestReplot();
         }
     }
 }
@@ -750,7 +749,7 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
         }
     }
     if (alive && doReplot)
-        mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+        mParentPlot->requestReplot();
 }
 
 /*!

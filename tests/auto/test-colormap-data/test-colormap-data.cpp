@@ -121,12 +121,12 @@ void TestColorMapData::aCopyRepaintsNoMap()
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
     map->setData(sixCells());
-    plot.replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(!plot.isRepaintQueued());
+    plot.replot();
+    QVERIFY(!plot.isReplotQueued());
 
     QCPColorMapData copy = *map->data().get();
     copy.setCell(QCP::CellIndex { 0, 0 }, 50);
-    QVERIFY(!plot.isRepaintQueued());
+    QVERIFY(!plot.isReplotQueued());
     QCOMPARE(map->data()->cell(QCP::CellIndex { 0, 0 }), 1.0);
 }
 
@@ -134,14 +134,14 @@ void TestColorMapData::assigningToTheCellsOfAMapRepaintsIt()
 {
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    plot.replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(!plot.isRepaintQueued());
+    plot.replot();
+    QVERIFY(!plot.isReplotQueued());
 
     *map->data().get() = sixCells();
-    QVERIFY(plot.isRepaintQueued());
-    plot.replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(plot.isReplotQueued());
+    plot.replot();
     map->data()->setCell(QCP::CellIndex { 0, 0 }, 50);
-    QVERIFY(plot.isRepaintQueued()); // the assigned cells still belong to the map
+    QVERIFY(plot.isReplotQueued()); // the assigned cells still belong to the map
 }
 
 void TestColorMapData::cellsGivenToTheConstructorAreTheGrid()

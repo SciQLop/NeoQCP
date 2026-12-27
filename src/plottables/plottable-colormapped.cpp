@@ -140,7 +140,7 @@ void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChose
     qcpEmit(this, mParentPlot, &QCPColorMapped::colorScaleChanged);
 }
 
-void QCPColorMapped::rescaleDataRange(bool)
+void QCPColorMapped::rescaleDataRange()
 {
     bool found = false;
     const QCPRange bounds = colorDataBounds(found);
