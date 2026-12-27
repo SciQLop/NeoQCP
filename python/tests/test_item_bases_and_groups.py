@@ -400,10 +400,15 @@ def test_interval_whole_numbers_outside_their_integer_type_are_refused(qapp, key
 
 @pytest.mark.parametrize("keyword, value", [
     ("ids", -float(ID_TOP)), ("ids", float(ID_TOP - 1024)), ("lane", float(INT_TOP - 1)), ("lane", 0.0),
-    ("category", -float(INT_TOP)),
+    ("category", 0.0), ("category", float(INT_TOP - 1)),
 ])
 def test_interval_whole_numbers_at_the_edge_of_their_type_are_accepted(qapp, keyword, value):
     assert QCustomPlot().axisRect().intervals([0.0], [1.0], **{keyword: [value]}).dataCount() == 1
+
+
+def test_a_negative_category_is_refused(qapp):
+    with pytest.raises(ValueError, match="category must not be negative"):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], category=[-1])
 
 
 def test_a_category_order_outside_the_integers_or_fractional_is_refused(qapp):
@@ -792,8 +797,10 @@ def test_an_id_whose_index_fails_keeps_its_own_error(qapp):
         QCustomPlot().axisRect().intervals([0.0], [1.0], ids=[BrokenIndex()])
 
 
-@pytest.mark.parametrize("name", ["lane", "category"])
-@pytest.mark.parametrize("value, fits", [(2**31 - 1, True), (-2**31, True), (2**31, False), (-2**31 - 1, False)])
+@pytest.mark.parametrize("name, value, fits", [
+    ("lane", 2**31 - 1, True), ("lane", -2**31, True), ("lane", 2**31, False), ("lane", -2**31 - 1, False),
+    ("category", 2**31 - 1, True), ("category", 0, True), ("category", 2**31, False), ("category", -2**31 - 1, False),
+])
 def test_lane_and_category_hold_an_int32(qapp, name, value, fits):
     make = lambda: QCustomPlot().axisRect().intervals([0.0], [1.0], **{name: [value]})
     if fits:

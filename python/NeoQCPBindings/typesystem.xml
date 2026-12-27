@@ -5083,7 +5083,8 @@
         <enum-type name="GridType" flags="GridTypes"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
-        <modify-function signature="drawRadialGrid(QCPPainter*,const QPointF&amp;,const QVector&lt;double&gt;&amp;,const QPen&amp;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="drawRadialGrid(QCPPainter*,const QPointF&amp;,const QVector&lt;double&gt;&amp;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="drawZeroRing(QCPPainter*,const QPointF&amp;)" remove="all"/>
         <modify-function signature="drawAngularGrid(QCPPainter*,const QPointF&amp;,double,const QVector&lt;QPointF&gt;&amp;,const QPen&amp;)" remove="all"/>
         <modify-function signature="radialAxis()const" remove="all"/>
         <modify-function signature="setRadialAxis(const QCPHandle&lt;QCPPolarAxisRadial&gt;&amp;)" remove="all"/>
