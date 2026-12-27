@@ -13,7 +13,4 @@ private slots:
     void powersBelowOneAreTheNearest();
     void farDatesKeepTheirTicks();
     void farPiTicksKeepTheirSign();
-    void longTimesFitTheirLabel();
-    void aFormatOfDaysStepsByDays_data();
-    void aFormatOfDaysStepsByDays();
 };

@@ -471,25 +471,6 @@ void MainWindow::genAxisTickers()
   savePng("axisticker-datetime.png", 600, 50);
   
   
-  // QCPAxisTickerTime:
-  //! [axistickertime-creation]
-  QSharedPointer<QCPAxisTickerTime> timeTicker(new QCPAxisTickerTime);
-  customPlot->xAxis->setTicker(timeTicker);
-  
-  customPlot->xAxis->setRange(-60*3.5, 60*11);
-  timeTicker->setTimeFormat("%m:%s");
-  //! [axistickertime-creation]
-  customPlot->xAxis->ticker()->setTickCount(7);
-  savePng("axisticker-time.png", 600, 50);
-  
-  customPlot->xAxis->setRange(-3600*12, 3600*24*4);
-  //! [axistickertime-creation-2]
-  timeTicker->setTimeFormat("day %d\n%h:%m");
-  //! [axistickertime-creation-2]
-  customPlot->xAxis->ticker()->setTickCount(9);
-  savePng("axisticker-time2.png", 600, 50);
-  
-  
   // QCPAxisTickerPi:
   customPlot->xAxis->setRange(-4, 10);
   //! [axistickerpi-creation]

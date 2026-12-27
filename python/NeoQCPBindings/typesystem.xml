@@ -215,10 +215,6 @@
     <rejection class="QCPAxisTickerDateTime" field-name="mDateStrategy"/>
     <rejection class="QCPAxisTickerFixed" field-name="mScaleStrategy"/>
     <rejection class="QCPAxisTickerPi" field-name="mFractionStyle"/>
-    <rejection class="QCPAxisTickerTime" field-name="mBiggestUnit"/>
-    <rejection class="QCPAxisTickerTime" field-name="mFieldWidth"/>
-    <rejection class="QCPAxisTickerTime" field-name="mFormatPattern"/>
-    <rejection class="QCPAxisTickerTime" field-name="mSmallestUnit"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
@@ -611,9 +607,6 @@
     <rejection class="QCPAxisTickerText" field-name="mTickCount"/>
     <rejection class="QCPAxisTickerText" field-name="mTickOrigin"/>
     <rejection class="QCPAxisTickerText" field-name="mTicks"/>
-    <rejection class="QCPAxisTickerTime" field-name="mTickCount"/>
-    <rejection class="QCPAxisTickerTime" field-name="mTickOrigin"/>
-    <rejection class="QCPAxisTickerTime" field-name="mTimeFormat"/>
     <rejection class="QCPBars" field-name="mBarsGroup"/>
     <rejection class="QCPBarsGroup" field-name="mBars"/>
     <rejection class="QCPBarsGroup" field-name="mParentPlot"/>
@@ -2055,11 +2048,6 @@
     <object-type name="QCPAxisTickerSymlog">
         <inject-code class="native" position="beginning" file="glue-tickers.h"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
-    </object-type>
-    <object-type name="QCPAxisTickerTime">
-        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
-        <inject-code class="native" position="beginning" file="glue.h"/>
-        <enum-type name="TimeUnit" python-type="IntEnum"/>
     </object-type>
     <!-- Label renderers: typesetters an axis draws its label through. A Python subclass overrides
          measure, draw and elide; draw receives a QPainter wrapper that is invalidated after the call,

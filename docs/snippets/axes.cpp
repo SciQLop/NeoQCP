@@ -102,8 +102,6 @@ DOC_SNIPPET(axes_tickers, 600, 640)
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
     addRow(dates, "QCPAxisTickerDateTime", 1709251200, 1709251200 + 10 * 86400);   // 1 to 11 March 2024
 
-    addRow(QSharedPointer<QCPAxisTickerTime>::create(), "QCPAxisTickerTime", 0, 3 * 3600);
-
     auto logAxis = addRow(QSharedPointer<QCPAxisTickerLog>::create(), "QCPAxisTickerLog", 1e-2, 1e4);
     logAxis.setScale(QCPScale::log());
     logAxis->setNumberFormat({ 'e', true, false });

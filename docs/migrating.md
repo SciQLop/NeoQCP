@@ -483,6 +483,7 @@ Plot-wide settings:
 | The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoADataSource2D` and `QCPRowMajorDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
 | `QCustomPlot::saveBmp()` | `saveRastered(fileName, "BMP", options)` |
 | `QCPFinancial::timeSeriesToOhlc()` | bin the series into open/high/low/close rows yourself and give them to `setData()`, or pass the columns to `setData(keys, open, high, low, close)` |
+| `QCPAxisTickerTime` | for durations below a day, `QCPAxisTickerDateTime` with `setDateTimeSpec(Qt::UTC)` (or `setTimeZone(QTimeZone(QTimeZone::UTC))`) and a `"hh:mm:ss"` format; otherwise a `QCPAxisTicker` subclass |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 

@@ -44,7 +44,6 @@ void TestAxisTicker::moreTicksThanAnAxisCanShowAreNone_data()
     QTest::newRow("more steps than an integer holds")
         << TickerPtr(new QCPAxisTickerFixed) << QCPRange(0, 1e20);
     QTest::newRow("numbers") << TickerPtr(withTickCount<QCPAxisTicker>(tooMany)) << decades;
-    QTest::newRow("times") << TickerPtr(withTickCount<QCPAxisTickerTime>(tooMany)) << decades;
     QTest::newRow("dates") << TickerPtr(withTickCount<QCPAxisTickerDateTime>(tooMany)) << decades;
     QTest::newRow("pi") << TickerPtr(withTickCount<QCPAxisTickerPi>(tooMany)) << decades;
     QTest::newRow("powers") << TickerPtr(fineLog) << decades;
@@ -121,29 +120,4 @@ void TestAxisTicker::farPiTicksKeepTheirSign()
         QVERIFY2(label.startsWith(QStringLiteral("3.1831e+06")), qPrintable(label));
 }
 
-void TestAxisTicker::longTimesFitTheirLabel()
-{
-    QCPAxisTickerTime ticker;
-    const Ticks ticks = generate(ticker, QCPRange(1e13, 1e13 + 100));
-    QVERIFY(!ticks.labels.isEmpty());
-    for (const QString& label : ticks.labels)
-        QVERIFY2(label.startsWith(QStringLiteral("2777777777:4")), qPrintable(label));
-}
 
-void TestAxisTicker::aFormatOfDaysStepsByDays_data()
-{
-    QTest::addColumn<QCPRange>("range");
-    QTest::addColumn<QVector<double>>("expected");
-    QTest::newRow("hours") << QCPRange(0, 5 * 3600) << QVector<double> { 0 };
-    QTest::newRow("days") << QCPRange(0, 3 * 86400)
-                          << QVector<double> { 0, 86400, 2 * 86400, 3 * 86400 };
-}
-
-void TestAxisTicker::aFormatOfDaysStepsByDays()
-{
-    QFETCH(QCPRange, range);
-    QFETCH(QVector<double>, expected);
-    QCPAxisTickerTime ticker;
-    ticker.setTimeFormat(QStringLiteral("%d"));
-    QCOMPARE(generate(ticker, range).major, expected);
-}

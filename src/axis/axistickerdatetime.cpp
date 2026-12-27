@@ -71,10 +71,6 @@ QTimeZone zoneForSpec(Qt::TimeSpec spec)
 
   The ticker can be created and assigned to an axis like this:
   \snippet documentation/doc-image-generator/mainwindow.cpp axistickerdatetime-creation
-
-  \note If you rather wish to display relative times in terms of days, hours, minutes, seconds and
-  milliseconds, and are not interested in the intricacies of real calendar dates with months and
-  (leap) years, have a look at QCPAxisTickerTime instead.
 */
 
 /*!

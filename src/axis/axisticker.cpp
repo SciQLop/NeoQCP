@@ -62,9 +62,7 @@
   axisticker-pi.png</td></tr> <tr><td style="text-align:right; padding: 0
   1em">QCPAxisTickerText</td><td>\image html axisticker-text.png</td></tr> <tr><td
   style="text-align:right; padding: 0 1em">QCPAxisTickerDateTime</td><td>\image html
-  axisticker-datetime.png</td></tr> <tr><td style="text-align:right; padding: 0
-  1em">QCPAxisTickerTime</td><td>\image html axisticker-time.png
-    \image html axisticker-time2.png</td></tr>
+  axisticker-datetime.png</td></tr>
   </table>
   </center>
 

@@ -2521,7 +2521,6 @@ const QVector<FormRow>& formRows()
             r += { { &QCPAxisTickerFixed::staticMetaObject, name, Form::Off } };
         for (const char* name : { "piSymbol", "piValue", "periodicity", "fractionStyle" })
             r += { { &QCPAxisTickerPi::staticMetaObject, name, Form::Off } };
-        r += { { &QCPAxisTickerTime::staticMetaObject, "timeFormat", Form::Off } };
         for (const char* name :
              { "anchorSide", "anchorMode", "anchorReference", "anchorReferenceType", "font",
                "color", "padding", "rotation", "substituteExponent", "multiplicationSymbol",
@@ -3048,7 +3047,7 @@ const QVector<TypeRow>& metatypeRows()
         TYPE_ROW(QCPAxisBase::SelectablePart),
         TYPE_ROW(QCPAxis::AxisType), TYPE_ROW(QCPAxis::LabelSide),
         TYPE_ROW(QCPAxisTicker::TickStepStrategy), TYPE_ROW(QCPAxisTickerFixed::ScaleStrategy),
-        TYPE_ROW(QCPAxisTickerPi::FractionStyle), TYPE_ROW(QCPAxisTickerTime::TimeUnit),
+        TYPE_ROW(QCPAxisTickerPi::FractionStyle),
         TYPE_ROW(QCPLabelPainterPrivate::AnchorMode), TYPE_ROW(QCPLabelPainterPrivate::AnchorSide),
         TYPE_ROW(QCPColorGradient::ColorInterpolation), TYPE_ROW(QCPColorGradient::NanHandling),
         TYPE_ROW(QCPColorGradient::GradientPreset), TYPE_ROW(QCustomPlot::LayerInsertMode),

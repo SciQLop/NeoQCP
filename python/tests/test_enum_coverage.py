@@ -17,7 +17,6 @@ ENUMS = [
     ("QCPAxisTickerDateTime", "DateStrategy", ["dsNone", "dsUniformTimeInDay", "dsUniformDayInMonth"]),
     ("QCPAxisTickerFixed", "ScaleStrategy", ["ssNone", "ssMultiples", "ssPowers"]),
     ("QCPAxisTickerPi", "FractionStyle", ["fsFloatingPoint", "fsAsciiFractions", "fsUnicodeFractions"]),
-    ("QCPAxisTickerTime", "TimeUnit", ["tuMilliseconds", "tuSeconds", "tuMinutes", "tuHours", "tuDays"]),
     ("QCPPolarAxisAngular", "LabelMode", ["lmUpright", "lmRotated"]),
     ("QCPPolarAxisRadial", "AngleReference", ["arAbsolute", "arAngularAxis"]),
     ("QCPPolarAxisRadial", "LabelMode", ["lmUpright", "lmRotated"]),
@@ -58,7 +57,6 @@ METHODS = [
     ("QCPAxisTicker", "tickStepStrategy"), ("QCPAxisTicker", "setTickStepStrategy"),
     ("QCPAxisTickerFixed", "scaleStrategy"), ("QCPAxisTickerFixed", "setScaleStrategy"),
     ("QCPAxisTickerPi", "fractionStyle"), ("QCPAxisTickerPi", "setFractionStyle"),
-    ("QCPAxisTickerTime", "fieldWidth"), ("QCPAxisTickerTime", "setFieldWidth"),
     ("QCPPolarAxisAngular", "tickLabelMode"), ("QCPPolarAxisAngular", "setTickLabelMode"),
     ("QCPPolarAxisRadial", "angleReference"), ("QCPPolarAxisRadial", "setAngleReference"),
     ("QCPPolarAxisRadial", "tickLabelMode"), ("QCPPolarAxisRadial", "setTickLabelMode"),
@@ -114,9 +112,6 @@ def test_ticker_roundtrips():
     p = NeoQCP.QCPAxisTickerPi()
     p.setFractionStyle(NeoQCP.QCPAxisTickerPi.FractionStyle.fsUnicodeFractions)
     assert p.fractionStyle() == NeoQCP.QCPAxisTickerPi.FractionStyle.fsUnicodeFractions
-    tm = NeoQCP.QCPAxisTickerTime()
-    tm.setFieldWidth(NeoQCP.QCPAxisTickerTime.TimeUnit.tuDays, 5)
-    assert tm.fieldWidth(NeoQCP.QCPAxisTickerTime.TimeUnit.tuDays) == 5
 
 
 def test_polar_roundtrips(qapp):

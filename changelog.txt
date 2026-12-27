@@ -29,7 +29,7 @@ Shorter calls, and what a review of the whole library found.
   - An edit in a beforeReplot() slot shows in the replot that follows, without a second one.
   - A hidden element takes no part in its alignment group.
   - A tick step far too small for its range makes no ticks and one warning. It used up all the memory. Dates and pi
-        fractions far from zero keep their labels, and a time axis whose smallest unit is a day steps by days.
+        fractions far from zero keep their labels.
   - The zero line of a grid is drawn at zero even when no tick falls there, in polar plots too.
   - A legend or an inset aligned to the right or the bottom ends on the last pixel of its axis rect, not one before it.
   - Intervals take any category number from 0 up; a large one used memory for all the numbers below it. A negative one is
@@ -1428,6 +1428,9 @@ see "Removed APIs" in docs/migrating.md.
 
 QCPFinancial::timeSeriesToOhlc() is removed. Bin the series into open/high/low/close rows yourself
 and pass them to setData(); see "Removed APIs" in docs/migrating.md.
+
+QCPAxisTickerTime is removed. For durations below a day, use QCPAxisTickerDateTime in UTC with a
+"hh:mm:ss" format; see "Removed APIs" in docs/migrating.md.
 
 #### NeoQCP, unreleased ####
 

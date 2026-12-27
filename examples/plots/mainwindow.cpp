@@ -656,8 +656,9 @@ void MainWindow::setupRealtimeDataDemo(QCustomPlot *customPlot)
   realtimeBlueGraph = ax->add<QCPGraph>().setPen(QPen(QColor(40, 110, 255))); // blue line
   realtimeRedGraph = ax->add<QCPGraph>().setPen(QPen(QColor(255, 110, 40))); // red line
 
-  auto timeTicker = QSharedPointer<QCPAxisTickerTime>::create();
-  timeTicker->setTimeFormat("%h:%m:%s");
+  auto timeTicker = QSharedPointer<QCPAxisTickerDateTime>::create();
+  timeTicker->setDateTimeSpec(Qt::UTC);
+  timeTicker->setDateTimeFormat("hh:mm:ss");
   realtimeKeyAxis = ax->xAxis();
   realtimeKeyAxis.setTicker(timeTicker);
   // make left and bottom axes transfer their ranges to right and top axes:
