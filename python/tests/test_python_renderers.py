@@ -378,3 +378,22 @@ print("draw_calls", NoKeepRenderer.calls)
     assert result.returncode == 0, result.stderr
     match = re.search(r"^draw_calls (\d+)$", result.stdout, re.MULTILINE)
     assert match and int(match.group(1)) > 0, result.stdout
+
+
+def test_the_renderer_signal_and_property_give_the_renderer(qapp):
+    class Renderer(NeoQCP.QCPLabelRenderer):
+        def measure(self, font, text):
+            return QSize(10, 10)
+
+        def draw(self, painter, rect, font, color, text, flags):
+            pass
+
+    axis = NeoQCP.QCustomPlot().xAxis
+    heard = []
+    axis.labelRendererChanged.connect(lambda renderer: heard.append(renderer))
+    renderer = Renderer()
+    axis.setLabelRenderer(renderer)
+    assert axis.property("labelRenderer") is renderer
+    axis.setLabelRenderer(None)
+    assert heard == [renderer, None]
+    assert axis.property("labelRenderer") is None

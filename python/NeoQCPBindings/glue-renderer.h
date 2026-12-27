@@ -10,7 +10,7 @@
 #include "glue-axes.h"
 #include "glue-draw.h"
 
-// The default renderer that came from Python, if any: stopPythonWork gives the built-in one back before the
+// The default renderer that came from Python, if any: stopPythonWork installs the plain one before the
 // interpreter finalises.
 inline std::weak_ptr<QCPLabelRenderer>& defaultRendererFromPython()
 {

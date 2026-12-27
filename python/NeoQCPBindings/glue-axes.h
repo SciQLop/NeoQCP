@@ -125,6 +125,42 @@ inline PyObject* labelRendererToPython(const std::shared_ptr<QCPLabelRenderer>& 
     return sharedToPython<QCPLabelRenderer>(renderer);
 }
 
+// What a signal carries and a property holds, by the name Qt gives its type: the object an axis shares arrives
+// in Python as the getter gives it, and a signal emitted from Python takes it.
+template <auto toPython, typename Shared>
+PyObject* sharedArgumentToPython(const void* shared)
+{
+    return toPython(*static_cast<const Shared*>(shared));
+}
+
+template <auto fromPython, typename Shared>
+void sharedArgumentFromPython(PyObject* object, void* shared)
+{
+    fromPython(object, *static_cast<Shared*>(shared)); // false has set the error the caller looks for
+}
+
+template <typename T, typename Shared, auto toPython, auto fromPython>
+void installSharedConverter(const char* name)
+{
+    SbkConverter* converter = Shiboken::Conversions::createConverter(
+        Shiboken::SbkType<T>(), &sharedArgumentToPython<toPython, Shared>);
+    Shiboken::Conversions::registerConverterName(converter, name);
+    Shiboken::Conversions::addPythonToCppValueConversion(
+        converter, &sharedArgumentFromPython<fromPython, Shared>, [](PyObject* object) {
+            return Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<T>(), object)
+                ? &sharedArgumentFromPython<fromPython, Shared>
+                : nullptr;
+        });
+}
+
+inline void installSharedConverters()
+{
+    installSharedConverter<QCPAxisTicker, QSharedPointer<QCPAxisTicker>, &tickerToPython, &sharedTickerOf>(
+        "QSharedPointer<QCPAxisTicker>");
+    installSharedConverter<QCPLabelRenderer, std::shared_ptr<QCPLabelRenderer>, &labelRendererToPython,
+                           &labelRendererOf>("std::shared_ptr<QCPLabelRenderer>");
+}
+
 // The Python-side token of a link. Its capsule goes with the plot's wrapper; when it goes, the token expires,
 // and a link on a plot that outlives its wrapper (a parent-owned plot) answers NaN instead of calling a
 // callable that is gone.

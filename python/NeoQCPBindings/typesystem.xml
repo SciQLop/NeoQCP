@@ -108,6 +108,7 @@
                 installSignalHandleConverter&lt;QCPAxis&gt;("QCPHandle&lt;QCPAxis&gt;");
                 installSignalHandleConverter&lt;QCPLegend&gt;("QCPHandle&lt;QCPLegend&gt;");
                 installSignalHandleConverter&lt;QCPLegendItem&gt;("QCPHandle&lt;QCPLegendItem&gt;");
+                installSharedConverters(); // tickers and label renderers (glue-axes.h)
                 // A plot Python owns is not deleted inside its own event (glue.h).
                 Shiboken::ObjectType::setDestructorFunction(Shiboken::SbkType&lt;QCustomPlot&gt;(),
                                                             &amp;deleteOutsideEvents&lt;QCustomPlot&gt;);

@@ -705,6 +705,16 @@ def test_a_default_ticker_read_back_outlives_its_plot(qapp):
     assert ticker.tickStepStrategy() == NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount
 
 
+def test_the_ticker_signal_and_property_give_the_ticker(qapp):
+    axis = NeoQCP.QCustomPlot().xAxis
+    heard = []
+    axis.tickerChanged.connect(lambda ticker: heard.append(ticker))
+    ticker = NeoQCP.QCPAxisTickerLog()
+    axis.setTicker(ticker)
+    assert heard == [ticker]
+    assert axis.property("ticker") is ticker
+
+
 def test_a_ticker_read_back_can_be_given_to_another_axis(qapp):
     rect = NeoQCP.QCustomPlot().axisRect()
     first, second = rect.xAxis(), rect.yAxis()
