@@ -18,6 +18,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -39,10 +40,10 @@ class QCPScatterStyle;
   rotation around the anchor in degrees. \a padding grows the box on every side; the glyphs keep
   their own rect inside it, as QCPItemText places them.
 
-  \a mathText measures and draws through \ref QCPLabelRenderer::defaultRenderer, which is what
-  QCPItemText does (the LaTeX typesetter when the library is built with it). It is off by default
-  because the renderer measures a plain string one pixel wider and taller than plain font metrics,
-  so a recording that never promised math keeps the plain look.
+  \a mathText measures and draws through \ref QCPLabelRenderer::defaultRenderer (the LaTeX
+  typesetter when the library is built with it). Not set, it leaves the choice to whoever draws the
+  text: an item typesets, and a drawing context does not, because the renderer measures a plain
+  string one pixel wider and taller than plain font metrics.
 */
 struct QCP_LIB_DECL QCPTextStyle
 {
@@ -54,7 +55,7 @@ struct QCP_LIB_DECL QCPTextStyle
     int textFlags = Qt::AlignLeft; //!< how the glyphs are measured and drawn inside the box
     QCP::Degrees rotation = { };
     QMarginsF padding = { };
-    bool mathText = false;
+    std::optional<bool> mathText = std::nullopt;
 
     bool operator==(const QCPTextStyle&) const = default;
 };

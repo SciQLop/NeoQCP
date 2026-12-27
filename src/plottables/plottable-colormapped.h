@@ -5,6 +5,27 @@
 #include <layoutelements/layoutelement-colorscale.h>
 
 //! The colour mapping a plottable shares with a QCPColorScale: gradient, data range, data scale.
+class QCPColorMapped;
+
+namespace qcp::detail
+{
+// The colour part of a map's options, on a map that has its data: a range that is not given is
+// fitted.
+template <typename Map, typename Options>
+void styleColors(Map& map, const Options& options)
+{
+    if (!options.colorBar)
+        map.setColorScale(nullptr);
+    map.setGradient(options.gradient);
+    map.setDataScale(options.dataScale);
+    map.setName(options.name);
+    if (options.dataRange)
+        map.setDataRange(*options.dataRange);
+    else
+        map.rescaleDataRange(true);
+}
+} // namespace qcp::detail
+
 class QCP_LIB_DECL QCPColorMapped : public QCPPlottable
 {
     Q_OBJECT

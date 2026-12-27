@@ -21,7 +21,11 @@ private slots:
     void zoomedViewKeepsALabelOnTheVisiblePart();
     void untouchedSegmentsKeepExactDataPoints();
     void colorMapOptionsCarryContours();
+    void theColumnsFormCarriesContoursToo();
     void rectContourDrawsLinesWithoutColours();
+    void rectContourTakesItsOptions_data();
+    void rectContourTakesItsOptions();
+    void colorMapsTakeTheirAxes();
     void contoursOnNegativeLogRanges();
     void shortSegmentsUnderALabelAreNotDrawn();
     void histogramLabelsAppearAfterAZoom();

@@ -5,6 +5,7 @@
 #include "plottables/box-stats.h"
 
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <variant>
 #include <vector>
@@ -543,4 +544,91 @@ void TestShortcutsMpl::aDeadAxisHandleIsRefusedWithOneReport()
 
     QVERIFY(!rect->hist(ys, { .valueAxis = dead }));
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+namespace
+{
+using Points = std::vector<double>;
+using Shortcut = std::function<const double*(QCPAxisRect&, Points&, Points&)>;
+} // namespace
+
+// Each row hands two vectors over, and answers where the plottable has the values.
+void TestShortcutsMpl::movedVectorsAreMovedIntoTheShortcut_data()
+{
+    QTest::addColumn<Shortcut>("draw");
+    const auto valuesOf = [](const auto& plottable) { return plottable->dataSource()->rawColumn(0).data; };
+    const auto row = [](const char* name, auto draw)
+    {
+        QTest::newRow(name) << Shortcut([draw](QCPAxisRect& rect, Points& x, Points& y)
+                                        { return static_cast<const double*>(draw(rect, x, y)); });
+    };
+    row("line", [=](QCPAxisRect& rect, Points& x, Points& y)
+        { return valuesOf(rect.line(std::move(x), std::move(y))); });
+    row("line with columns", [=](QCPAxisRect& rect, Points& x, Points& y)
+        {
+            std::vector<Points> columns;
+            columns.push_back(std::move(y));
+            return valuesOf(rect.line(std::move(x), std::move(columns)));
+        });
+    row("scatter", [=](QCPAxisRect& rect, Points& x, Points& y)
+        { return valuesOf(rect.scatter(std::move(x), std::move(y))); });
+    row("errorbar", [=](QCPAxisRect& rect, Points& x, Points& y)
+        { return valuesOf(rect.errorbar(std::move(x), std::move(y), Points { 1, 1, 1 })); });
+}
+
+void TestShortcutsMpl::movedVectorsAreMovedIntoTheShortcut()
+{
+    QFETCH(Shortcut, draw);
+    Points x { 1, 2, 3 };
+    Points y { 4, 5, 6 };
+    const double* const numbers = y.data();
+    QCOMPARE(draw(*mPlot->axisRect(), x, y), numbers);
+    QVERIFY(x.empty());
+    QVERIFY(y.empty());
+}
+
+void TestShortcutsMpl::copiedVectorsAreLeftAlone()
+{
+    QCPAxisRect& rect = *mPlot->axisRect();
+    Points x { 1, 2, 3 };
+    Points y { 4, 5, 6 };
+    std::vector<Points> columns { y };
+    QVERIFY(rect.line(x, y));
+    QVERIFY(rect.line(x, columns));
+    QVERIFY(rect.scatter(x, y));
+    QVERIFY(rect.bar(x, y));
+    QVERIFY(rect.errorbar(x, y, y));
+    QVERIFY(rect.curve(x, x, y));
+    QCOMPARE(x, (Points { 1, 2, 3 }));
+    QCOMPARE(y, (Points { 4, 5, 6 }));
+    QCOMPARE(columns, (std::vector<Points> { y }));
+}
+
+void TestShortcutsMpl::itemsKeepWhatTheirOptionsLeaveOut()
+{
+    QCPAxisRect& rect = *mPlot->axisRect();
+    const QCP::Data a { 0, 0 };
+    const QCP::Data b { 1, 1 };
+    const auto keepsItsOwnLook = [](const auto& made, const auto& own)
+    { return made->pen() == own->pen() && made->brush() == own->brush(); };
+    QVERIFY(keepsItsOwnLook(rect.rect(a, b), mPlot->add<QCPItemRect>()));
+    QVERIFY(keepsItsOwnLook(rect.ellipse(a, b), mPlot->add<QCPItemEllipse>()));
+
+    const auto ownBand = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    for (const auto& band : { rect.axvspan(1, 2), rect.axhspan(1, 2) })
+    {
+        QCOMPARE(band->borderPen(), ownBand->borderPen());
+        QCOMPARE(band->brush(), ownBand->brush());
+    }
+    const auto filled = rect.axvspan(1, 2, { .brush = QBrush(Qt::red) });
+    QCOMPARE(filled->brush(), QBrush(Qt::red));
+    QCOMPARE(filled->borderPen(), ownBand->borderPen());
+}
+
+void TestShortcutsMpl::aTextTypesetsItsFormula()
+{
+    QVERIFY(mPlot->axisRect()->text(QCP::Data { 0, 0 }, QStringLiteral("$x^2$"))->mathText());
+    QVERIFY(mPlot->axisRect()
+                ->text(QCP::Data { 0, 0 }, QStringLiteral("$x^2$"), { .color = Qt::red })
+                ->mathText());
 }

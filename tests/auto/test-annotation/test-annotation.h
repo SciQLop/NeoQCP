@@ -22,6 +22,7 @@ private slots:
     void aLongArcTrimsInLinearTime();
     void changingTextFlagsRemeasuresTheText();
     void changingTextFlagsRemeasuresTheAnnotation();
+    void anAnnotationTypesetsItsFormula();
     void aDefaultPenTakesTheThemeForeground();
     void aFarDataTargetRecordsNothing();
     void aLongStraightConnectorKeepsItsTwoEnds();
