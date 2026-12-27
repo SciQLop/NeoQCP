@@ -3429,6 +3429,7 @@ void TestQCPAxisRect::aLayerDrawnAloneKeepsNoMarginOfTheRendererBefore()
 {
     const DefaultRendererScope scope;
     mPlot->xAxis->setLabel(QStringLiteral("time"));
+    mPlot->xAxis->layer()->setMode(QCPLayer::lmBuffered); // any other layer redraws the plot
     mPlot->replot();
     const int height = mPlot->axisRect()->height();
     QCPLabelRenderer::setDefaultRenderer(std::make_shared<TallRenderer>());
