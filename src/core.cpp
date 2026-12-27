@@ -1867,15 +1867,8 @@ void QCustomPlot::setBackgroundScaledMode(Qt::AspectRatioMode mode)
 */
 qcp::HandleFor<QCPPlottable> QCustomPlot::plottable(int index)
 {
-    if (index >= 0 && index < mPlottables.size())
-    {
-        return qcp::HandleFor<QCPPlottable>(mPlottables.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mPlottables.size(), "the plot has no plottable of that index", {});
+    return qcp::HandleFor<QCPPlottable>(mPlottables.at(index));
 }
 
 /*! \overload
@@ -2586,15 +2579,8 @@ bool QCustomPlot::hasPlottable(const QCPHandle<QCPPlottable>& plottable) const
 */
 QCPGraphOps<QCPGraph> QCustomPlot::graph(int index) const
 {
-    if (index >= 0 && index < mGraphs.size())
-    {
-        return QCPGraphOps<QCPGraph>(mGraphs.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mGraphs.size(), "the plot has no graph of that index", {});
+    return QCPGraphOps<QCPGraph>(mGraphs.at(index));
 }
 
 /*! \overload
@@ -2650,19 +2636,9 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
         return {};
     QCPAxis* key = keyRead.live() ? keyRead.live() : xAxis.get();
     QCPAxis* value = valueRead.live() ? valueRead.live() : yAxis.get();
-    if (!key || !value)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "can't use default QCustomPlot xAxis or yAxis, because at least one is invalid "
-                    "(has been deleted)";
-        return {};
-    }
-    if (key->parentPlot() != this || value->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "passed keyAxis or valueAxis doesn't have this QCustomPlot as parent";
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(key && value, "the plot has no default axes for the graph", {});
+    QCP_CHECK_OR_RETURN(key->parentPlot() == this && value->parentPlot() == this,
+                        "the axes of the graph belong to another plot", {});
 
     auto newGraph = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key),
                                                    QCPHandle<QCPAxis>(value));
@@ -2768,15 +2744,8 @@ QList<QCPGraphOps<QCPGraph>> QCustomPlot::selectedGraphs() const
 */
 qcp::HandleFor<QCPItem> QCustomPlot::item(int index) const
 {
-    if (index >= 0 && index < mItems.size())
-    {
-        return qcp::HandleFor<QCPItem>(mItems.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mItems.size(), "the plot has no item of that index", {});
+    return qcp::HandleFor<QCPItem>(mItems.at(index));
 }
 
 /*! \overload
@@ -2987,15 +2956,8 @@ QCPHandle<QCPLayer> QCustomPlot::layer(const QString& name) const
 */
 QCPHandle<QCPLayer> QCustomPlot::layer(int index) const
 {
-    if (index >= 0 && index < mLayers.size())
-    {
-        return QCPHandle<QCPLayer>(mLayers.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < mLayers.size(), "the plot has no layer of that index", {});
+    return QCPHandle<QCPLayer>(mLayers.at(index));
 }
 
 /*!
@@ -3365,22 +3327,10 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int index) const
 {
     // The default index is asked per created item position: walk to the first rect only.
     if (index == 0)
-    {
-        QCPAxisRect* first = firstAxisRect();
-        if (!first)
-            qDebug() << Q_FUNC_INFO << "invalid axis rect index" << index;
-        return qcp::HandleFor<QCPAxisRect>(first);
-    }
+        return qcp::HandleFor<QCPAxisRect>(firstAxisRect());
     const QList<QCPAxisRect*> rectList = axisRectsRaw();
-    if (index >= 0 && index < rectList.size())
-    {
-        return qcp::HandleFor<QCPAxisRect>(rectList.at(index));
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "invalid axis rect index" << index;
-        return {};
-    }
+    QCP_CHECK_OR_RETURN(index >= 0 && index < rectList.size(), "the plot has no axis rect of that index", {});
+    return qcp::HandleFor<QCPAxisRect>(rectList.at(index));
 }
 
 /*!
@@ -5815,18 +5765,8 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 {
     if (isBeingDestroyed())
         return false;
-    if (mPlottables.contains(plottable))
-    {
-        qDebug() << Q_FUNC_INFO << "plottable already added to this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(plottable);
-        return false;
-    }
-    if (plottable->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO << "plottable not created with this QCustomPlot as parent:"
-                 << reinterpret_cast<quintptr>(plottable);
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(!mPlottables.contains(plottable), "the plottable is already in this plot", false);
+    QCP_CHECK_OR_RETURN(plottable->parentPlot() == this, "the plottable belongs to another plot", false);
 
     mPlottables.append(plottable);
     // possibly add plottable to legend:
@@ -5881,16 +5821,8 @@ bool QCustomPlot::registerGraph(QCPGraph* graph)
 {
     if (isBeingDestroyed()) // the plot is going: quiet, as registerPlottable is
         return false;
-    if (!graph)
-    {
-        qDebug() << Q_FUNC_INFO << "passed graph is zero";
-        return false;
-    }
-    if (mGraphs.contains(graph))
-    {
-        qDebug() << Q_FUNC_INFO << "graph already registered with this QCustomPlot";
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(graph, "there is no graph to register", false);
+    QCP_CHECK_OR_RETURN(!mGraphs.contains(graph), "the graph is already in this plot", false);
 
     mGraphs.append(graph);
     return true;
@@ -5925,18 +5857,8 @@ bool QCustomPlot::registerItem(QCPItem* item)
         return false;
     // A live item knows the plot that lists it (registerItem sets it below, detach clears it), so
     // the duplicate test needs no scan.
-    if (item->mRegisteredPlot == this)
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "item already added to this QCustomPlot:" << reinterpret_cast<quintptr>(item);
-        return false;
-    }
-    if (item->parentPlot() != this)
-    {
-        qDebug() << Q_FUNC_INFO << "item not created with this QCustomPlot as parent:"
-                 << reinterpret_cast<quintptr>(item);
-        return false;
-    }
+    QCP_CHECK_OR_RETURN(item->mRegisteredPlot != this, "the item is already in this plot", false);
+    QCP_CHECK_OR_RETURN(item->parentPlot() == this, "the item belongs to another plot", false);
 
     mItems.append(item);
     // Items annotate the data, so they go to the "annotations" layer whatever the current layer
@@ -6254,18 +6176,14 @@ void QCustomPlot::toPainter(QCPPainter* painter, int width, int height)
         newHeight = height;
     }
 
-    if (painter->isActive())
-    {
-        const ExportViewport exportViewport(this, newWidth, newHeight);
-        painter->setMode(QCPPainter::pmNoCaching);
-        if (mBackgroundBrush.style()
-            != Qt::NoBrush) // unlike in toPixmap, we can't do QPixmap::fill for Qt::SolidPattern
-                            // brush style, so we also draw solid fills with fillRect here
-            painter->fillRect(mViewport, mBackgroundBrush);
-        draw(painter);
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "Passed painter is not active";
+    QCP_CHECK_OR_RETURN(painter->isActive(), "the painter to export to is not active");
+    const ExportViewport exportViewport(this, newWidth, newHeight);
+    painter->setMode(QCPPainter::pmNoCaching);
+    if (mBackgroundBrush.style()
+        != Qt::NoBrush) // unlike in toPixmap, we can't do QPixmap::fill for Qt::SolidPattern
+                        // brush style, so we also draw solid fills with fillRect here
+        painter->fillRect(mViewport, mBackgroundBrush);
+    draw(painter);
 }
 
 // The owner of each family removes its member (see qcp::detail::removeObject in handle.h).

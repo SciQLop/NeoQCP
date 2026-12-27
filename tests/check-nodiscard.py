@@ -2,7 +2,7 @@
 
 A query's answer that nobody reads is a bug the compiler should warn about, so every public declaration
 that returns a value carries [[nodiscard]]. These are exempt, because dropping their result is normal:
-void, constructors and destructors, operators, creators that return a handle (QCPHandle, HandleFor),
+void, constructors and destructors, operators, deleted functions, creators that return a handle (QCPHandle, HandleFor),
 chainable setters (a return of the enclosing class, or of an *Ops fluent handle), and the members of
 private, protected and anonymous-namespace scopes.
 
@@ -123,6 +123,7 @@ SELF_TEST = (
     ("class A {\npublic:\n  const A& self() const;\n};", 1),
     ("class A {\npublic signals:\n  int sig();\n};", 1),
     ("class A {\npublic:\n  A() : mA(1), mB{2} {}\n};", 0),
+    ("size_t qHash(const A& a, size_t seed = 0) = delete;", 0),
 )
 
 
@@ -219,7 +220,7 @@ def parse(statement, class_name):
     if "(" not in text:
         return None
     prefix = text[: text.index("(")]
-    if re.search(r"\b(?:operator|using|typedef|friend)\b|=", prefix):
+    if re.search(r"\b(?:operator|using|typedef|friend)\b|=", prefix) or text.endswith("= delete"):
         return None
     nodiscard = "[[nodiscard]]" in text
     prefix = ATTRIBUTE.sub("", prefix)

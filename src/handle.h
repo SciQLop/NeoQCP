@@ -693,27 +693,10 @@ private:
     bool mBound = false;
 };
 
-// A part handle hashes as the part it hands out, so QSet and std::unordered_set work as they do
-// for QCPHandle. The part is not fixed for the life of the owner: a colour map's setData() installs
-// a new one, so a handle already in a QSet sits under a stale hash and must be removed or rehashed
-// after the part it follows is replaced.
+// No hash: the part is not fixed for the life of the owner (a colour map's setData() installs a new
+// one), and a key must not change under a QSet. Deleted, or the handle would hash as its pointer.
 template <typename Owner, typename Part>
-[[nodiscard]] size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0)
-{
-    return qHash(handle.get(), seed);
-}
-
-namespace std
-{
-template <typename Owner, typename Part>
-struct hash<QCPPartHandle<Owner, Part>>
-{
-    size_t operator()(const QCPPartHandle<Owner, Part>& handle) const noexcept
-    {
-        return hash<Part*> { }(handle.get());
-    }
-};
-} // namespace std
+size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0) = delete;
 
 template <typename Owner, typename Part>
 QDebug operator<<(QDebug debug, const QCPPartHandle<Owner, Part>& handle)

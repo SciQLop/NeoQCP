@@ -662,8 +662,7 @@ public:
     // An axis is not built here: axisRect()->addAxis(type) adds it to the rect that owns it.
     // A refusal (no default axes, a taken cell, ...) reports misuse (qcp::reportMisuse) and
     // returns an empty handle; a plot whose destructor started answers quietly with an empty
-    // handle instead, as every attach does (see teardown.h). addGraph() logs with qDebug and
-    // returns nullptr.
+    // handle instead, as every attach does (see teardown.h). addGraph() refuses the same way.
     template <typename T, typename... Args>
     qcp::HandleFor<T> add(Args&&... args);
 
@@ -1517,8 +1516,8 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
   If \a onlySelectable is true, only plottables that are selectable
   (QCPPlottable::setSelectable) are considered.
 
-  if \a dataIndex is non-null, it is set to the index of the plottable's data point that is closest
-  to \a pos.
+  If \a point is given, it receives the row and the component of the data point the click lands on,
+  or {-1, -1} when there is no plottable at \a pos.
 
   If there is no plottable of the specified type at \a pos, returns \c nullptr.
 
@@ -1536,7 +1535,7 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
 
     for (QCPPlottable* plottable : mPlottables)
     {
-        PlottableType* currentPlottable = qobject_cast<PlottableType*>(plottable);
+        PlottableType* currentPlottable = qcp::detail::typedObject<PlottableType>(plottable);
         if (!currentPlottable
             || (onlySelectable
                 && currentPlottable->selectable()
@@ -1589,7 +1588,7 @@ qcp::HandleFor<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelect
 
     for (QCPItem* item : mItems)
     {
-        ItemType* currentItem = qobject_cast<ItemType*>(item);
+        ItemType* currentItem = qcp::detail::typedObject<ItemType>(item);
         if (!currentItem
             || (onlySelectable
                 && currentItem->selectable()

@@ -25,6 +25,11 @@ private slots:
     void setValueAxisRefusesAForeignAxis();
     void removePlottableByIndexRefusesOutOfRange();
     void removeGraphByIndexRefusesOutOfRange();
+    void anIndexOutOfRangeIsRefused();
+    void aPlotWithoutARectHasNoneAndSaysNothing();
+    void addGraphRefusesTheAxesOfAnotherPlot();
+    void addGraphRefusesAPlotWithoutAxes();
+    void anInactivePainterIsRefused();
     void removeItemByIndexRefusesOutOfRange();
     void removePlottableGroupRefusesAForeignGroup();
     void removeItemRefusesAForeignItem();

@@ -17,6 +17,7 @@ private slots:
     void setAxesByRole();
     void setAxisRectAndLayerAreChecked();
     void addUserSubclass();
+    void aSubclassWithoutQObjectIsFoundByItsType();
     void addRefusedDuringTeardown();
     void addRefusedWithoutAxisRect();
     void addPutsOneLegendRow();

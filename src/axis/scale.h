@@ -48,7 +48,7 @@ public:
       matplotlib's SymmetricalLogTransform. See the class documentation for the formula. Any
       parameter that is refused gives symlog() with all its defaults, not just the refused one.
     */
-    static QCPScale symlog(double threshold = kDefaultThreshold, double base = kDefaultBase,
+    [[nodiscard]] static QCPScale symlog(double threshold = kDefaultThreshold, double base = kDefaultBase,
                            double linearScale = kDefaultLinearScale);
 
     [[nodiscard]] Kind kind() const { return mKind; }

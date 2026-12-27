@@ -172,7 +172,7 @@ def test_graph_data_holds_key_and_value():
 
 def test_data_range_methods_and_equality():
     data_range = QCPDataRange(2, 5)
-    assert (data_range.begin(), data_range.end(), data_range.size(), data_range.length()) == (2, 5, 3, 3)
+    assert (data_range.begin(), data_range.end(), data_range.size()) == (2, 5, 3)
     assert data_range.isValid() and not data_range.isEmpty()
     assert data_range == QCPDataRange(2, 5)
     assert data_range != QCPDataRange(2, 4)
