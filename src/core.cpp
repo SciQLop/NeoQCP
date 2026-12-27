@@ -641,8 +641,6 @@ QCPAxisRect* QCustomPlot::createAxisRect()
         QCPAxis* axis = rect->axis(type).get();
         axis->setLayer(QCPLayerable::standardLayer(this, QLatin1String("axes")));
         axis->grid()->setLayer(QCPLayerable::standardLayer(this, QLatin1String("grid")));
-        if (mTheme)
-            applyThemeToAxis(axis);
     }
     rect->insetLayout()->setMargins(QMargins(12, 12, 12, 12));
     return rect;
@@ -943,83 +941,28 @@ void QCustomPlot::connectThemeSignal()
     });
 }
 
-void QCustomPlot::applyThemeToAxis(QCPAxis* axis)
-{
-    const QColor fg = mTheme->foreground();
-    const QColor sel = mTheme->selection();
-    auto recoloredPen = [](QPen pen, const QColor& c) { pen.setColor(c); return pen; };
+/*!
+  Gives the plot's background, axes, grids, legends, texts and items the theme's colours, wherever
+  the user set none.
 
-    axis->setBasePen(recoloredPen(axis->basePen(), fg));
-    axis->setTickPen(recoloredPen(axis->tickPen(), fg));
-    axis->setSubTickPen(recoloredPen(axis->subTickPen(), fg));
-    axis->setLabelColor(fg);
-    axis->setTickLabelColor(fg);
-
-    axis->setSelectedBasePen(recoloredPen(axis->selectedBasePen(), sel));
-    axis->setSelectedTickPen(recoloredPen(axis->selectedTickPen(), sel));
-    axis->setSelectedSubTickPen(recoloredPen(axis->selectedSubTickPen(), sel));
-    axis->setSelectedLabelColor(sel);
-    axis->setSelectedTickLabelColor(sel);
-
-    QCPGrid* grid = axis->grid();
-    grid->setPen(recoloredPen(grid->pen(), mTheme->grid()));
-    grid->setSubGridPen(recoloredPen(grid->subGridPen(), mTheme->subGrid()));
-    grid->setZeroLinePen(recoloredPen(grid->zeroLinePen(), mTheme->grid()));
-}
-
+  There is no need to call it: \ref setTheme, a change of the theme and a part that joins the plot
+  all do it. After a change of the theme it saves waiting for the event loop.
+*/
 void QCustomPlot::applyTheme()
 {
-    // The walk over the axes, elements and items must outlive every setter's signal (see setTheme).
+    // The walk over the parts must outlive every setter's signal (see setTheme).
     const QCPEmissionScope scope;
     if (!mTheme || isBeingDestroyed())
         return;
 
     ++mViewEpoch;
 
-    auto recoloredPen = [](QPen pen, const QColor& c) { pen.setColor(c); return pen; };
+    if (!mBackgroundSetByUser)
+        mBackgroundBrush.setColor(mTheme->background());
 
-    mBackgroundBrush.setColor(mTheme->background());
-
-    const QColor fg = mTheme->foreground();
-    const QColor sel = mTheme->selection();
-
-    for (auto* rect : axisRectsRaw())
-    {
-        for (auto* axis : rect->axesRaw())
-            applyThemeToAxis(axis);
-        // The rect's own scale is outside the layout tree: theme its axis here.
-        if (QCPColorScale* scale = rect->colorScaleHost()->raw())
-            applyThemeToAxis(scale->axis());
-        // An inset is opaque in the plot's background colour (the rect it sits on shows through
-        // no other way), until the user names a background of its own.
-        if (rect->isInset() && !rect->backgroundSetByUser())
-            rect->setThemedBackground(mBackgroundBrush);
-    }
-
-    if (legend) {
-        legend->setBrush(QBrush(mTheme->legendBackground()));
-        legend->setBorderPen(recoloredPen(legend->borderPen(), mTheme->legendBorder()));
-        legend->setTextColor(fg);
-        legend->setSelectedTextColor(sel);
-        legend->setSelectedBorderPen(recoloredPen(legend->selectedBorderPen(), sel));
-    }
-
-    std::function<void(QCPLayoutElement*)> walkLayout = [&](QCPLayoutElement* el) {
-        if (!el) return;
-        if (auto* te = qobject_cast<QCPTextElement*>(el)) {
-            te->setTextColor(fg);
-            te->setSelectedTextColor(sel);
-        }
-        if (auto* cs = qobject_cast<QCPColorScale*>(el))
-            applyThemeToAxis(cs->axis());
-        if (auto* layout = qobject_cast<QCPLayout*>(el))
-            for (QCPLayoutElement* child : layout->elementsRaw(false))
-                walkLayout(child);
-    };
-    walkLayout(plotLayoutRaw());
-
-    if (mSelectionRect)
-        mSelectionRect->setPen(recoloredPen(mSelectionRect->pen(), sel));
+    // Every part is a child of the plot, on a layer or not.
+    for (QCPLayerable* part : findChildren<QCPLayerable*>())
+        part->takeTheme();
 
     // A plottable without a colour of its own draws in the new cycle.
     for (QCPPlottable* plottable : mPlottables)
@@ -1800,12 +1743,10 @@ void QCustomPlot::setBackground(const QPixmap& pm)
 */
 void QCustomPlot::setBackground(const QBrush& brush)
 {
+    mBackgroundSetByUser = true;
     mBackgroundBrush = brush;
-    // An inset that follows the theme is opaque in the plot's colour: it takes the new brush, or
-    // the rect it sits on would show through it.
     for (QCPAxisRect* rect : axisRectsRaw())
-        if (rect->isInset() && !rect->backgroundSetByUser())
-            rect->setThemedBackground(brush);
+        rect->followPlotBackground();
 }
 
 /*! \overload

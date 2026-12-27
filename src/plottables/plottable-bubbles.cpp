@@ -336,11 +336,12 @@ void QCPBubbles::draw(QCPDrawContext& context) const
     std::stable_sort(discs.begin(), discs.end(), [](const Disc& a, const Disc& b)
                      { return a.radius > b.radius; });
     const bool selectedAny = selected();
+    const bool ownPen = mThemedColors.claimed(qcp::detail::ThemedColor::Pen);
     for (const Disc& disc : discs)
     {
         const bool selectedRow = selectedAny && selection().contains(disc.index);
         QBrush brush = disc.fill;
-        QPen pen = std::isfinite(disc.colorValue) && mPenThemed ? QPen(Qt::NoPen) : mPen;
+        QPen pen = std::isfinite(disc.colorValue) && !ownPen ? QPen(Qt::NoPen) : mPen;
         if (selectedRow && mSelectionDecorator)
         {
             pen = mSelectionDecorator->pen();

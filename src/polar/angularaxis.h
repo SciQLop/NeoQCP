@@ -315,6 +315,8 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarAxisAngular)
 
+    void followTheme(const QCPTheme& theme) override;
+
     friend class QCustomPlot;
     friend class QCPPolarArea;
     friend class QCPPolarGrid;

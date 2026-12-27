@@ -3,6 +3,7 @@
 #include "misuse-recorder.h"
 
 #include <QMetaProperty>
+#include <functional>
 
 void TestTheme::lightFactoryDefaults()
 {
@@ -576,4 +577,519 @@ void TestTheme::aDeletedThemeLeavesBlackText()
     QCOMPARE(text->color(), QColor(Qt::black));
     QCOMPARE(text->selectedColor(), QColor(Qt::blue));
     QVERIFY(!mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 150) }).isNull());
+}
+
+namespace
+{
+struct Colour
+{
+    const char* property;
+    const char* role;
+};
+
+struct Part
+{
+    const char* name;
+    std::function<QCPLayerable*(QCustomPlot&)> make;
+    QList<Colour> colours;
+    bool movable = true;
+};
+
+const QList<Colour> axisColours {
+    { "basePen", "foreground" },          { "tickPen", "foreground" },
+    { "subTickPen", "foreground" },       { "labelColor", "foreground" },
+    { "tickLabelColor", "foreground" },   { "selectedBasePen", "selection" },
+    { "selectedTickPen", "selection" },   { "selectedSubTickPen", "selection" },
+    { "selectedLabelColor", "selection" }, { "selectedTickLabelColor", "selection" },
+};
+const QList<Colour> gridColours {
+    { "pen", "grid" }, { "subGridPen", "subGrid" }, { "zeroLinePen", "grid" }
+};
+const QList<Colour> legendColours {
+    { "borderPen", "legendBorder" },      { "brush", "legendBackground" },
+    { "textColor", "foreground" },        { "selectedBorderPen", "selection" },
+    { "selectedBrush", "legendBackground" }, { "selectedTextColor", "selection" },
+    { "selectedIconBorderPen", "selection" },
+};
+const QList<Colour> textColours {
+    { "textColor", "foreground" }, { "selectedTextColor", "selection" }
+};
+const QList<Colour> itemColours { { "pen", "foreground" }, { "selectedPen", "selection" } };
+
+const QList<Colour> borderColours { { "borderPen", "foreground" },
+                                    { "selectedBorderPen", "selection" } };
+
+template <class T>
+QCPLayerable* added(QCustomPlot& plot)
+{
+    return plot.add<T>().get();
+}
+
+template <class T>
+T* inTheLayout(QCustomPlot& plot, std::unique_ptr<T> element)
+{
+    T* const raw = element.get();
+    return plot.plotLayout()->addElement(1, 0, std::move(element)) ? raw : nullptr;
+}
+
+QCPPolarArea* polarArea(QCustomPlot& plot)
+{
+    return inTheLayout(plot, std::make_unique<QCPPolarArea>(&plot));
+}
+
+const QList<Part>& parts()
+{
+    static const QList<Part> all {
+        { "first axis", [](QCustomPlot& p) { return p.xAxis.get(); }, axisColours },
+        { "third axis",
+          [](QCustomPlot& p)
+          {
+              p.axisRect()->twinY();
+              return p.axisRect()->twinY().get();
+          },
+          axisColours },
+        { "axis of an added rect",
+          [](QCustomPlot& p) { return p.add<QCPAxisRect>(1, 0)->xAxis().get(); }, axisColours },
+        { "axis of an inset",
+          [](QCustomPlot& p)
+          { return p.axisRect()->addInset({ 0.5, 0.5 }, { 0.9, 0.9 })->xAxis().get(); },
+          axisColours },
+        { "axis of the rect's colour scale",
+          [](QCustomPlot& p)
+          {
+              p.add<QCPColorMap>();
+              return p.axisRect()->colorScale()->axis().get();
+          },
+          axisColours },
+        { "axis of an added colour scale",
+          [](QCustomPlot& p)
+          { return inTheLayout(p, std::make_unique<QCPColorScale>(&p))->axis().get(); },
+          axisColours },
+        { "angular axis", [](QCustomPlot& p) { return polarArea(p)->angularAxis().get(); },
+          axisColours },
+        { "radial axis", [](QCustomPlot& p) { return polarArea(p)->radialAxis().get(); },
+          axisColours },
+        { "second radial axis",
+          [](QCustomPlot& p) { return polarArea(p)->addRadialAxis().get(); }, axisColours },
+        { "grid", [](QCustomPlot& p) { return p.xAxis->grid().get(); }, gridColours },
+        { "grid of an added rect",
+          [](QCustomPlot& p) { return p.add<QCPAxisRect>(1, 0)->yAxis()->grid().get(); },
+          gridColours },
+        { "polar grid",
+          [](QCustomPlot& p) { return polarArea(p)->grid().get(); },
+          { { "angularPen", "grid" },
+            { "angularSubGridPen", "subGrid" },
+            { "radialPen", "grid" },
+            { "radialSubGridPen", "subGrid" },
+            { "radialZeroLinePen", "grid" } } },
+        { "legend", [](QCustomPlot& p) { return p.legend.get(); }, legendColours },
+        { "second legend",
+          [](QCustomPlot& p) { return inTheLayout(p, std::make_unique<QCPLegend>()); },
+          legendColours },
+        { "legend row",
+          [](QCustomPlot& p)
+          {
+              p.addGraph();
+              return p.legend->item(0).get();
+          },
+          textColours, false },
+        { "text element",
+          [](QCustomPlot& p)
+          { return inTheLayout(p, std::make_unique<QCPTextElement>(&p, QStringLiteral("t"))); },
+          textColours },
+        { "selection rect", [](QCustomPlot& p) { return p.selectionRect().get(); },
+          { { "pen", "selectionRect" } }, false },
+        { "second selection rect",
+          [](QCustomPlot& p)
+          {
+              p.setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(&p)));
+              return p.selectionRect().get();
+          },
+          { { "pen", "selectionRect" } }, false },
+        { "line", added<QCPItemLine>, itemColours },
+        { "straight line", added<QCPItemStraightLine>, itemColours },
+        { "curve", added<QCPItemCurve>, itemColours },
+        { "ellipse", added<QCPItemEllipse>, itemColours },
+        { "rectangle", added<QCPItemRect>, itemColours },
+        { "bracket", added<QCPItemBracket>, itemColours },
+        { "tracer", added<QCPItemTracer>, itemColours },
+        { "annotation", added<QCPItemAnnotation>, itemColours },
+        { "zoom indicator", added<QCPItemZoomIndicator>, { { "pen", "foreground" } } },
+        { "pixmap", added<QCPItemPixmap>, { { "selectedPen", "selection" } } },
+        { "text", added<QCPItemText>,
+          { { "color", "foreground" }, { "selectedColor", "selection" } } },
+        { "span", [](QCustomPlot& p) { return p.add<QCPItemSpan>(Qt::Vertical).get(); },
+          borderColours },
+        { "range span", added<QCPItemRSpan>, borderColours },
+        { "one-coloured candles", added<QCPFinancial>, { { "pen", "foreground" } } },
+        { "error bars", added<QCPErrorBars>, { { "pen", "foreground" } } },
+        { "statistical box", added<QCPStatisticalBox>,
+          { { "pen", "foreground" },
+            { "whiskerPen", "foreground" },
+            { "whiskerBarPen", "foreground" },
+            { "medianPen", "foreground" } } },
+    };
+    return all;
+}
+
+QColor colourOf(const QCPLayerable* part, const Colour& colour)
+{
+    const QVariant value = part->property(colour.property);
+    switch (value.typeId())
+    {
+        case QMetaType::QPen: return value.value<QPen>().color();
+        case QMetaType::QBrush: return value.value<QBrush>().color();
+        default: return value.value<QColor>();
+    }
+}
+
+void give(QCPLayerable* part, const Colour& colour, const QColor& wanted)
+{
+    QVariant value = part->property(colour.property);
+    if (value.typeId() == QMetaType::QPen)
+    {
+        QPen pen = value.value<QPen>();
+        pen.setColor(wanted);
+        value = pen;
+    }
+    else if (value.typeId() == QMetaType::QBrush)
+        value = QBrush(wanted);
+    else
+        value = wanted;
+    QVERIFY(part->setProperty(colour.property, value));
+}
+
+QColor roleOf(const QCPTheme& theme, const Colour& colour)
+{
+    // The light theme's rectangle is the grey it always was, not the blue of selected parts.
+    if (colour.role == QByteArrayView("selectionRect"))
+        return theme.selection() == QColor(Qt::blue) ? QColor(Qt::gray) : theme.selection();
+    return theme.property(colour.role).value<QColor>();
+}
+
+//! Every colour of \a part is \a theme's, but for the one called \a own, which is \a kept.
+void verifyFollows(const QCPLayerable* part, const QList<Colour>& colours, const QCPTheme& theme,
+                   const char* own = nullptr, const QColor& kept = QColor())
+{
+    for (const Colour& colour : colours)
+    {
+        const QColor wanted = colour.property == own ? kept : roleOf(theme, colour);
+        const QColor drawn = colourOf(part, colour);
+        QVERIFY2(drawn == wanted,
+                 qPrintable(QStringLiteral("%1 is %2, not %3")
+                                .arg(QLatin1String(colour.property), drawn.name(QColor::HexArgb),
+                                     wanted.name(QColor::HexArgb))));
+    }
+}
+
+//! Takes the element of the layout that holds \a part, or the part itself, over to \a to.
+void moveToOtherPlot(QCustomPlot& from, QCustomPlot& to, QCPLayerable* part)
+{
+    if (auto* item = qobject_cast<QCPItem*>(part))
+    {
+        QVERIFY(to.add(from.take(QCPHandle<QCPItem>(item))));
+        return;
+    }
+    if (auto* plottable = qobject_cast<QCPPlottable*>(part))
+    {
+        QVERIFY(to.add(from.take(QCPHandle<QCPPlottable>(plottable))));
+        return;
+    }
+    QCPLayerable* top = part;
+    while (top->parentLayerable().get() != from.plotLayout().get())
+        top = top->parentLayerable().get();
+    auto taken = from.plotLayout()->take(
+        QCPHandle<QCPLayoutElement>(qobject_cast<QCPLayoutElement*>(top)));
+    QVERIFY(taken);
+    QVERIFY(to.plotLayout()->addElement(2, 0, std::move(taken)));
+}
+
+const QColor own(Qt::red);
+
+using Scenario = void (*)(const Part&);
+
+void themeFirst(const Part& part)
+{
+    QCustomPlot plot;
+    const auto dark = QCPTheme::dark(&plot);
+    plot.setTheme(dark);
+    verifyFollows(part.make(plot), part.colours, *dark);
+}
+
+void partFirst(const Part& part)
+{
+    QCustomPlot plot;
+    QCPLayerable* const made = part.make(plot);
+    verifyFollows(made, part.colours, *plot.theme());
+    const auto dark = QCPTheme::dark(&plot);
+    plot.setTheme(dark);
+    verifyFollows(made, part.colours, *dark);
+}
+
+void themeTwice(const Part& part)
+{
+    QCustomPlot plot;
+    const auto dark = QCPTheme::dark(&plot);
+    plot.setTheme(dark);
+    QCPLayerable* const made = part.make(plot);
+    plot.setTheme(nullptr);
+    verifyFollows(made, part.colours, *plot.theme());
+    plot.setTheme(dark);
+    verifyFollows(made, part.colours, *dark);
+}
+
+void themeValueLater(const Part& part)
+{
+    QCustomPlot plot;
+    QCPLayerable* const made = part.make(plot);
+    const auto theme = plot.theme();
+    theme->setForeground(Qt::darkGreen);
+    theme->setSelection(Qt::magenta);
+    theme->setGrid(Qt::cyan);
+    theme->setSubGrid(Qt::darkCyan);
+    theme->setLegendBorder(Qt::darkYellow);
+    theme->setLegendBackground(Qt::yellow);
+    plot.applyTheme();
+    verifyFollows(made, part.colours, *theme);
+}
+
+void ownBefore(const Part& part)
+{
+    for (const Colour& colour : part.colours)
+    {
+        QCustomPlot plot;
+        QCPLayerable* const made = part.make(plot);
+        give(made, colour, own);
+        const auto dark = QCPTheme::dark(&plot);
+        plot.setTheme(dark);
+        verifyFollows(made, part.colours, *dark, colour.property, own);
+    }
+}
+
+void ownAfter(const Part& part)
+{
+    for (const Colour& colour : part.colours)
+    {
+        QCustomPlot plot;
+        const auto dark = QCPTheme::dark(&plot);
+        plot.setTheme(dark);
+        QCPLayerable* const made = part.make(plot);
+        give(made, colour, own);
+        plot.applyTheme();
+        verifyFollows(made, part.colours, *dark, colour.property, own);
+        plot.setTheme(nullptr);
+        verifyFollows(made, part.colours, *plot.theme(), colour.property, own);
+    }
+}
+
+void ownEqualToTheThemes(const Part& part)
+{
+    for (const Colour& colour : part.colours)
+    {
+        QCustomPlot plot;
+        QCPLayerable* const made = part.make(plot);
+        const QColor shown = colourOf(made, colour);
+        give(made, colour, shown);
+        const auto dark = QCPTheme::dark(&plot);
+        plot.setTheme(dark);
+        verifyFollows(made, part.colours, *dark, colour.property, shown);
+    }
+}
+
+void takenToAnotherPlot(const Part& part)
+{
+    if (!part.movable)
+        return;
+    QCustomPlot from, to;
+    const auto dark = QCPTheme::dark(&to);
+    to.setTheme(dark);
+    QCPLayerable* const made = part.make(from);
+    moveToOtherPlot(from, to, made);
+    verifyFollows(made, part.colours, *dark);
+}
+
+void ownTakenToAnotherPlot(const Part& part)
+{
+    if (!part.movable)
+        return;
+    for (const Colour& colour : part.colours)
+    {
+        QCustomPlot from, to;
+        const auto dark = QCPTheme::dark(&to);
+        to.setTheme(dark);
+        QCPLayerable* const made = part.make(from);
+        give(made, colour, own);
+        moveToOtherPlot(from, to, made);
+        verifyFollows(made, part.colours, *dark, colour.property, own);
+    }
+}
+} // namespace
+
+Q_DECLARE_METATYPE(Scenario)
+
+void TestTheme::aColourNobodySetFollowsTheTheme_data()
+{
+    struct Named
+    {
+        const char* name;
+        Scenario run;
+    };
+    const QList<Named> scenarios {
+        { "theme first", themeFirst },
+        { "part first", partFirst },
+        { "theme changed twice", themeTwice },
+        { "a value of the theme changed", themeValueLater },
+        { "own colour before the theme", ownBefore },
+        { "own colour after the theme", ownAfter },
+        { "own colour equal to the theme's", ownEqualToTheThemes },
+        { "taken to another plot", takenToAnotherPlot },
+        { "taken to another plot with its own colour", ownTakenToAnotherPlot },
+    };
+    QTest::addColumn<int>("part");
+    QTest::addColumn<Scenario>("scenario");
+    for (int i = 0; i < parts().size(); ++i)
+        for (const Named& scenario : scenarios)
+            QTest::addRow("%s: %s", parts()[i].name, scenario.name) << i << scenario.run;
+}
+
+// A colour nobody set follows the theme, at any time and in any order of calls; a colour the user
+// set stays.
+void TestTheme::aColourNobodySetFollowsTheTheme()
+{
+    QFETCH(int, part);
+    QFETCH(Scenario, scenario);
+    scenario(parts()[part]);
+}
+
+void TestTheme::axisSetColorKeepsEveryColourItWrites()
+{
+    const auto dark = QCPTheme::dark(mPlot);
+    QCPAxis* const red = mPlot->xAxis;
+    QCPAxis* const black = mPlot->yAxis;
+    red->setColor(Qt::red);
+    black->setColor(Qt::black); // the colour it has already
+    mPlot->setTheme(dark);
+    for (const Colour& colour : axisColours)
+    {
+        const bool selected = QByteArrayView(colour.role) == "selection";
+        QCOMPARE(colourOf(red, colour), selected ? dark->selection() : QColor(Qt::red));
+        QCOMPARE(colourOf(black, colour), selected ? dark->selection() : QColor(Qt::black));
+    }
+}
+
+namespace
+{
+class RedLine : public QCPItemLine
+{
+public:
+    RedLine() { setPen(QPen(Qt::red)); }
+};
+} // namespace
+
+void TestTheme::aColourSetInAConstructorIsTheUsers()
+{
+    const auto dark = QCPTheme::dark(mPlot);
+    mPlot->setTheme(dark);
+    const auto line = mPlot->add<RedLine>();
+    QCOMPARE(line->pen().color(), QColor(Qt::red));
+    QCOMPARE(line->selectedPen().color(), dark->selection());
+}
+
+void TestTheme::theBackgroundFollowsUntilTheUserSetsIt()
+{
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto inset = mPlot->axisRect()->addInset({ 0.5, 0.5 }, { 0.9, 0.9 });
+    mPlot->setTheme(dark);
+    QCOMPARE(mPlot->backgroundBrush().color(), dark->background());
+    QCOMPARE(inset->backgroundBrush().color(), dark->background());
+
+    mPlot->setBackground(QBrush(Qt::red));
+    mPlot->setTheme(nullptr);
+    QCOMPARE(mPlot->backgroundBrush().color(), QColor(Qt::red));
+    QCOMPARE(inset->backgroundBrush().color(), QColor(Qt::red));
+
+    QCustomPlot transparent;
+    transparent.setBackground(QBrush(Qt::NoBrush));
+    transparent.setTheme(dark);
+    QCOMPARE(transparent.backgroundBrush(), QBrush(Qt::NoBrush));
+    transparent.setTheme(nullptr);
+}
+
+void TestTheme::anInsetTakesTheBackgroundOfThePlotItJoins()
+{
+    const auto inset = mPlot->axisRect()->addInset({ 0.5, 0.5 }, { 0.9, 0.9 });
+    QCustomPlot other;
+    const auto dark = QCPTheme::dark(&other);
+    other.setTheme(dark);
+    moveToOtherPlot(*mPlot, other, inset.get());
+    QCOMPARE(inset->backgroundBrush().color(), dark->background());
+}
+
+void TestTheme::aTitleFollowsUntilItsElementIsGivenAColour()
+{
+    const auto dark = QCPTheme::dark(mPlot);
+    mPlot->setTheme(dark);
+    mPlot->legend->setVisible(true);
+    mPlot->axisRect()->setTitle(QStringLiteral("rect"));
+    mPlot->legend->setTitle(QStringLiteral("legend"));
+    const QList<QCPTextElement*> titles { mPlot->axisRect()->titleElement().get(),
+                                          mPlot->legend->titleElement().get() };
+    for (QCPTextElement* title : titles)
+    {
+        QCOMPARE(title->textColor(), dark->foreground());
+        mPlot->replot();
+        QCOMPARE(title->textColor(), dark->foreground());
+        title->setTextColor(Qt::red);
+        mPlot->replot();
+        QCOMPARE(title->textColor(), QColor(Qt::red));
+    }
+    mPlot->setTheme(nullptr);
+    mPlot->replot();
+    for (QCPTextElement* title : titles)
+        QCOMPARE(title->textColor(), QColor(Qt::red));
+
+    // A style replaces what the element was given, and an empty one gives the title back.
+    mPlot->axisRect()->setTitle(QStringLiteral("rect"), QCPTextStyle { .color = Qt::green });
+    mPlot->legend->setTitle(QStringLiteral("legend"), QCPTextStyle { .color = Qt::green });
+    mPlot->replot();
+    for (QCPTextElement* title : titles)
+        QCOMPARE(title->textColor(), QColor(Qt::green));
+    mPlot->axisRect()->setTitle(QStringLiteral("rect"), QCPTextStyle { });
+    mPlot->legend->setTitle(QStringLiteral("legend"), QCPTextStyle { });
+    mPlot->setTheme(dark);
+    mPlot->replot();
+    for (QCPTextElement* title : titles)
+        QCOMPARE(title->textColor(), dark->foreground());
+}
+
+void TestTheme::legendRowsFollowTheirLegend()
+{
+    const auto dark = QCPTheme::dark(mPlot);
+    mPlot->legend->setTextColor(Qt::green);
+    mPlot->addGraph();
+    mPlot->addGraph();
+    mPlot->legend->item(1)->setTextColor(Qt::red);
+    mPlot->setTheme(dark);
+    QCOMPARE(mPlot->legend->item(0)->textColor(), QColor(Qt::green));
+    QCOMPARE(mPlot->legend->item(1)->textColor(), QColor(Qt::red));
+    QCOMPARE(mPlot->legend->item(0)->selectedTextColor(), dark->selection());
+
+    // Asking the legend reaches every row, as its documentation says.
+    mPlot->legend->setTextColor(Qt::yellow);
+    QCOMPARE(mPlot->legend->item(0)->textColor(), QColor(Qt::yellow));
+    QCOMPARE(mPlot->legend->item(1)->textColor(), QColor(Qt::yellow));
+}
+
+void TestTheme::aThemeSignalsOnlyWhatItMoves()
+{
+    const auto line = mPlot->add<QCPItemLine>();
+    const auto red = mPlot->add<RedLine>();
+    QSignalSpy axisMoved(mPlot->xAxis.get(), &QCPAxis::basePenChanged);
+    QSignalSpy lineMoved(line.get(), &QCPItemLine::penChanged);
+    QSignalSpy redMoved(red.get(), &QCPItemLine::penChanged);
+    mPlot->setTheme(QCPTheme::dark(mPlot));
+    mPlot->applyTheme();
+    QCOMPARE(axisMoved.count(), 1);
+    QCOMPARE(lineMoved.count(), 1);
+    QCOMPARE(redMoved.count(), 0);
 }

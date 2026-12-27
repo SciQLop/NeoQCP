@@ -295,6 +295,12 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
     mLabelPainter.setAbbreviateDecimalPowers(false);
     mLabelPainter.setCacheSize(24); // so we can cache up to 15-degree intervals, polar angular axis
                                     // uses a bit larger cache than normal axes
+    takeTheme();
+}
+
+void QCPPolarAxisAngular::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followAxisColors(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 /*! \internal
@@ -561,6 +567,7 @@ void QCPPolarAxisAngular::setTickLabelFont(const QFont& font)
 */
 void QCPPolarAxisAngular::setTickLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::TickLabel);
     if (color == mTickLabelColor)
         return;
     update();
@@ -737,6 +744,7 @@ void QCPPolarAxisAngular::setSubTickLengthOut(QCP::PixelLength outside)
 */
 void QCPPolarAxisAngular::setBasePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::BasePen);
     if (pen == mBasePen)
         return;
     update();
@@ -751,6 +759,7 @@ void QCPPolarAxisAngular::setBasePen(const QPen& pen)
 */
 void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::TickPen);
     if (pen == mTickPen)
         return;
     update();
@@ -765,6 +774,7 @@ void QCPPolarAxisAngular::setTickPen(const QPen& pen)
 */
 void QCPPolarAxisAngular::setSubTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SubTickPen);
     if (pen == mSubTickPen)
         return;
     update();
@@ -796,6 +806,7 @@ void QCPPolarAxisAngular::setLabelFont(const QFont& font)
 */
 void QCPPolarAxisAngular::setLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Text);
     if (color == mLabelColor)
         return;
     update();
@@ -876,6 +887,7 @@ void QCPPolarAxisAngular::setSelectedLabelFont(const QFont& font)
 */
 void QCPPolarAxisAngular::setSelectedTickLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickLabel);
     if (color != mSelectedTickLabelColor)
     {
         update();
@@ -892,6 +904,7 @@ void QCPPolarAxisAngular::setSelectedTickLabelColor(const QColor& color)
 */
 void QCPPolarAxisAngular::setSelectedLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
     if (color == mSelectedLabelColor)
         return;
     update();
@@ -907,6 +920,7 @@ void QCPPolarAxisAngular::setSelectedLabelColor(const QColor& color)
 */
 void QCPPolarAxisAngular::setSelectedBasePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedBasePen);
     if (pen == mSelectedBasePen)
         return;
     update();
@@ -921,6 +935,7 @@ void QCPPolarAxisAngular::setSelectedBasePen(const QPen& pen)
 */
 void QCPPolarAxisAngular::setSelectedTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickPen);
     if (pen == mSelectedTickPen)
         return;
     update();
@@ -935,6 +950,7 @@ void QCPPolarAxisAngular::setSelectedTickPen(const QPen& pen)
 */
 void QCPPolarAxisAngular::setSelectedSubTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedSubTickPen);
     if (pen == mSelectedSubTickPen)
         return;
     update();

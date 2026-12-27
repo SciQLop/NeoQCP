@@ -72,6 +72,9 @@ protected:
     // Moves one coordinate of an edge to a pixel position, whatever the edge's position type is;
     // the other coordinate is left untouched.
     static void setEdgePixel(QCPItemPosition* edge, Qt::Orientation orientation, double pixel);
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 #endif // QCP_ITEM_SPANBASE_H

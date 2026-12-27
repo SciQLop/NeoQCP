@@ -105,18 +105,29 @@ QCPGrid::QCPGrid(QCPAxis* parentAxis)
         , mSubGridVisible {}
         , mAntialiasedSubGrid {}
         , mAntialiasedZeroLine {}
+        , mPen(QColor(200, 200, 200), 0, Qt::DotLine)
+        , mSubGridPen(QColor(220, 220, 220), 0, Qt::DotLine)
+        , mZeroLinePen(QColor(200, 200, 200), 0, Qt::SolidLine)
         , mParentAxis(parentAxis)
 {
     // warning: this is called in QCPAxis constructor, so parentAxis members should not be
     // accessed/called
     setParent(parentAxis);
-    setPen(QPen(QColor(200, 200, 200), 0, Qt::DotLine));
-    setSubGridPen(QPen(QColor(220, 220, 220), 0, Qt::DotLine));
-    setZeroLinePen(QPen(QColor(200, 200, 200), 0, Qt::SolidLine));
     setSubGridVisible(false);
     setAntialiased(false);
     setAntialiasedSubGrid(false);
     setAntialiasedZeroLine(false);
+    takeTheme();
+}
+
+void QCPGrid::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    mThemedColors.follow(*this, Pen, theme.grid(), &QCPGrid::pen, &QCPGrid::setPen);
+    mThemedColors.follow(*this, SubGridPen, theme.subGrid(), &QCPGrid::subGridPen,
+                         &QCPGrid::setSubGridPen);
+    mThemedColors.follow(*this, ZeroLinePen, theme.grid(), &QCPGrid::zeroLinePen,
+                         &QCPGrid::setZeroLinePen);
 }
 
 /*!
@@ -165,6 +176,7 @@ void QCPGrid::setAntialiasedZeroLine(bool enabled)
 */
 void QCPGrid::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     if (pen == mPen)
         return;
     mPen = pen;
@@ -180,6 +192,7 @@ void QCPGrid::setPen(const QPen& pen)
 */
 void QCPGrid::setSubGridPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SubGridPen);
     if (pen == mSubGridPen)
         return;
     mSubGridPen = pen;
@@ -198,6 +211,7 @@ void QCPGrid::setSubGridPen(const QPen& pen)
 */
 void QCPGrid::setZeroLinePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::ZeroLinePen);
     if (pen == mZeroLinePen)
         return;
     mZeroLinePen = pen;
@@ -746,6 +760,12 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
         setTickLabelPadding(QCP::PixelLength { 5 });
         setLabelPadding(QCP::PixelLength { 10 });
     }
+    takeTheme();
+}
+
+void QCPAxis::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followAxisColors(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPAxis::~QCPAxis()
@@ -1071,6 +1091,7 @@ void QCPAxis::setTickLabelFont(const QFont& font)
 */
 void QCPAxis::setTickLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::TickLabel);
     if (color == mTickLabelColor)
         return;
     mTickLabelColor = color;
@@ -1258,6 +1279,7 @@ void QCPAxis::setSubTickLengthOut(QCP::PixelLength outside)
 */
 void QCPAxis::setBasePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::BasePen);
     if (pen == mBasePen)
         return;
     mBasePen = pen;
@@ -1272,6 +1294,7 @@ void QCPAxis::setBasePen(const QPen& pen)
 */
 void QCPAxis::setTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::TickPen);
     if (pen == mTickPen)
         return;
     mTickPen = pen;
@@ -1286,6 +1309,7 @@ void QCPAxis::setTickPen(const QPen& pen)
 */
 void QCPAxis::setSubTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SubTickPen);
     if (pen == mSubTickPen)
         return;
     mSubTickPen = pen;
@@ -1317,6 +1341,7 @@ void QCPAxis::setLabelFont(const QFont& font)
 */
 void QCPAxis::setLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Text);
     if (color == mLabelColor)
         return;
     mLabelColor = color;
@@ -1332,6 +1357,9 @@ void QCPAxis::setLabelColor(const QColor& color)
 */
 void QCPAxis::setColor(const QColor& color)
 {
+    using enum qcp::detail::ThemedColor;
+    for (const auto written : { Text, TickLabel, BasePen, TickPen, SubTickPen })
+        mThemedColors.claim(written);
     if (color == mLabelColor && color == mTickLabelColor && color == mBasePen.color()
         && color == mTickPen.color() && color == mSubTickPen.color())
         return;
@@ -1490,6 +1518,7 @@ void QCPAxis::setSelectedLabelFont(const QFont& font)
 */
 void QCPAxis::setSelectedTickLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickLabel);
     if (color != mSelectedTickLabelColor)
     {
         mSelectedTickLabelColor = color;
@@ -1506,6 +1535,7 @@ void QCPAxis::setSelectedTickLabelColor(const QColor& color)
 */
 void QCPAxis::setSelectedLabelColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
     if (color == mSelectedLabelColor)
         return;
     mSelectedLabelColor = color;
@@ -1520,6 +1550,7 @@ void QCPAxis::setSelectedLabelColor(const QColor& color)
 */
 void QCPAxis::setSelectedBasePen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedBasePen);
     if (pen == mSelectedBasePen)
         return;
     mSelectedBasePen = pen;
@@ -1534,6 +1565,7 @@ void QCPAxis::setSelectedBasePen(const QPen& pen)
 */
 void QCPAxis::setSelectedTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedTickPen);
     if (pen == mSelectedTickPen)
         return;
     mSelectedTickPen = pen;
@@ -1548,6 +1580,7 @@ void QCPAxis::setSelectedTickPen(const QPen& pen)
 */
 void QCPAxis::setSelectedSubTickPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedSubTickPen);
     if (pen == mSelectedSubTickPen)
         return;
     mSelectedSubTickPen = pen;

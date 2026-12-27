@@ -226,6 +226,8 @@ protected:
     friend class QCPLegend;
 
 private:
+    void followTheme(const QCPTheme& theme) override;
+
     using Outliers = qcp::Rows<QCPGraphData>;
 
     [[nodiscard]] Outliers outlierRows() const { return Outliers(mOutliers); }

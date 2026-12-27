@@ -119,11 +119,20 @@
   signals.
 */
 
-/*! \overload
+namespace
+{
+QFont sizedFont(QFont font, double pointSize)
+{
+    font.setPointSizeF(pointSize);
+    return font;
+}
 
-  Creates a new QCPTextElement instance and sets default values. The initial text is empty (\ref
-  setText).
-*/
+QFont fontOf(const QCustomPlot* plot)
+{
+    return plot ? plot->font() : QFont(QLatin1String("sans serif"), 12);
+}
+} // namespace
+
 void QCPTextElement::connectNotify(const QMetaMethod& signal)
 {
     if (mParentPlot)
@@ -131,25 +140,14 @@ void QCPTextElement::connectNotify(const QMetaMethod& signal)
     QCPLayoutElement::connectNotify(signal);
 }
 
+/*! \overload
+
+  Creates a new QCPTextElement instance and sets default values. The initial text is empty (\ref
+  setText).
+*/
 QCPTextElement::QCPTextElement(QCustomPlot* parentPlot)
-        : QCPLayoutElement(parentPlot)
-        , mText()
-        , mTextFlags(Qt::AlignCenter)
-        , mFont(QFont(QLatin1String("sans serif"), 12))
-        , // will be taken from parentPlot if available, see below
-        mTextColor(Qt::black)
-        , mSelectedFont(QFont(QLatin1String("sans serif"), 12))
-        , // will be taken from parentPlot if available, see below
-        mSelectedTextColor(Qt::blue)
-        , mSelectable(false)
-        , mSelected(false)
+        : QCPTextElement(parentPlot, QString(), fontOf(parentPlot))
 {
-    if (parentPlot)
-    {
-        mFont = parentPlot->font();
-        mSelectedFont = parentPlot->font();
-    }
-    setMargins(QMargins(2, 2, 2, 2));
 }
 
 /*! \overload
@@ -159,24 +157,8 @@ QCPTextElement::QCPTextElement(QCustomPlot* parentPlot)
   The initial text is set to \a text.
 */
 QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text)
-        : QCPLayoutElement(parentPlot)
-        , mText(text)
-        , mTextFlags(Qt::AlignCenter)
-        , mFont(QFont(QLatin1String("sans serif"), 12))
-        , // will be taken from parentPlot if available, see below
-        mTextColor(Qt::black)
-        , mSelectedFont(QFont(QLatin1String("sans serif"), 12))
-        , // will be taken from parentPlot if available, see below
-        mSelectedTextColor(Qt::blue)
-        , mSelectable(false)
-        , mSelected(false)
+        : QCPTextElement(parentPlot, text, fontOf(parentPlot))
 {
-    if (parentPlot)
-    {
-        mFont = parentPlot->font();
-        mSelectedFont = parentPlot->font();
-    }
-    setMargins(QMargins(2, 2, 2, 2));
 }
 
 /*! \overload
@@ -186,28 +168,8 @@ QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text)
   The initial text is set to \a text with \a pointSize.
 */
 QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text, double pointSize)
-        : QCPLayoutElement(parentPlot)
-        , mText(text)
-        , mTextFlags(Qt::AlignCenter)
-        , mFont(QFont(QLatin1String("sans serif"), int(pointSize)))
-        , // will be taken from parentPlot if available, see below
-        mTextColor(Qt::black)
-        , mSelectedFont(QFont(QLatin1String("sans serif"), int(pointSize)))
-        , // will be taken from parentPlot if available, see below
-        mSelectedTextColor(Qt::blue)
-        , mSelectable(false)
-        , mSelected(false)
+        : QCPTextElement(parentPlot, text, sizedFont(fontOf(parentPlot), pointSize))
 {
-    mFont.setPointSizeF(pointSize); // set here again as floating point, because constructor above
-                                    // only takes integer
-    if (parentPlot)
-    {
-        mFont = parentPlot->font();
-        mFont.setPointSizeF(pointSize);
-        mSelectedFont = parentPlot->font();
-        mSelectedFont.setPointSizeF(pointSize);
-    }
-    setMargins(QMargins(2, 2, 2, 2));
 }
 
 /*! \overload
@@ -218,19 +180,8 @@ QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text, dou
 */
 QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text,
                                const QString& fontFamily, double pointSize)
-        : QCPLayoutElement(parentPlot)
-        , mText(text)
-        , mTextFlags(Qt::AlignCenter)
-        , mFont(QFont(fontFamily, int(pointSize)))
-        , mTextColor(Qt::black)
-        , mSelectedFont(QFont(fontFamily, int(pointSize)))
-        , mSelectedTextColor(Qt::blue)
-        , mSelectable(false)
-        , mSelected(false)
+        : QCPTextElement(parentPlot, text, sizedFont(QFont(fontFamily), pointSize))
 {
-    mFont.setPointSizeF(pointSize); // set here again as floating point, because constructor above
-                                    // only takes integer
-    setMargins(QMargins(2, 2, 2, 2));
 }
 
 /*! \overload
@@ -251,6 +202,22 @@ QCPTextElement::QCPTextElement(QCustomPlot* parentPlot, const QString& text, con
         , mSelected(false)
 {
     setMargins(QMargins(2, 2, 2, 2));
+    takeTheme();
+}
+
+void QCPTextElement::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    if (!mIsATitle)
+        followColor(theme.foreground());
+    mThemedColors.follow(*this, SelectedText, theme.selection(),
+                         &QCPTextElement::selectedTextColor, &QCPTextElement::setSelectedTextColor);
+}
+
+void QCPTextElement::followColor(const QColor& color)
+{
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::Text, color, &QCPTextElement::textColor,
+                         &QCPTextElement::setTextColor);
 }
 
 /*!
@@ -318,6 +285,7 @@ void QCPTextElement::setFont(const QFont& font)
 */
 void QCPTextElement::setTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Text);
     if (color == mTextColor)
         return;
     update();
@@ -347,6 +315,7 @@ void QCPTextElement::setSelectedFont(const QFont& font)
 */
 void QCPTextElement::setSelectedTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
     if (color == mSelectedTextColor)
         return;
     update();

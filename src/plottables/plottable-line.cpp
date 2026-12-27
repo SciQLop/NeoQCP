@@ -152,7 +152,7 @@ void QCPLine::setPen(const QPen& pen)
     const bool penMoved = mPen != pen;
     mPen = pen;
     mExplicitPen = pen;
-    mPenThemed = false; // the colour is the caller's from now on
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     for (auto& c : mComponents) {
         c.pen = pen;
         c.selectedPen = defaultSelectedPen(pen);
@@ -169,7 +169,7 @@ void QCPLine::setPen(const QPen& pen)
 void QCPLine::setBrush(const QBrush& brush)
 {
     const QCPEmissionScope scope;
-    mBrushThemed = false; // a fill named here is the plottable's own, even one it already shows
+    mThemedColors.claim(qcp::detail::ThemedColor::Brush);
     // brush() is mBrush: re-filling components that drifted repaints without a brushChanged.
     const bool brushMoved = mBrush != brush;
     mBrush = brush;

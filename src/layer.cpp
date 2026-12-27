@@ -1217,7 +1217,18 @@ void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
     mPlotWatch = parentPlot;
     reportConnectionsToThePlot();
     parentPlotInitialized(mParentPlot);
+    takeTheme();
 }
+
+void QCPLayerable::takeTheme()
+{
+    // The setters signal, and a slot may delete this part or the plot: the signals wait.
+    const QCPEmissionScope scope;
+    if (const QCPTheme* const theme = themeRaw())
+        followTheme(*theme);
+}
+
+void QCPLayerable::followTheme(const QCPTheme&) { }
 
 /*! \internal
 

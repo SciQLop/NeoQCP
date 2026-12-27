@@ -193,8 +193,6 @@ QCPColorScale* QCPColorScaleHost::ensure()
             layer = mOwner->layerRaw();
         if (layer)
             mScale->setLayer(QCPHandle<QCPLayer>(layer));
-        if (plot->mTheme)
-            plot->applyThemeToAxis(mScale->axis());
         mOwner->markLayoutAppearanceDirty();
     }
     return mScale.data();

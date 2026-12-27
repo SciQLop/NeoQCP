@@ -91,6 +91,9 @@ protected:
 
     // non-virtual methods:
     [[nodiscard]] QPen mainPen() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // The fluent handle of a QCPItemCurve; see QCPItemOps for the subclass contract.

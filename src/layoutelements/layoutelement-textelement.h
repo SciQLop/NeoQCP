@@ -137,6 +137,15 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPTextElement)
+
+    void followTheme(const QCPTheme& theme) override;
+    //! Draws in \a color, unless the user gave the element a colour of its own.
+    void followColor(const QColor& color);
+    //! The title of a rect or of a legend: its owner says which colour it follows.
+    bool mIsATitle = false;
+
+    friend class QCPAxisRect;
+    friend class QCPLegend;
 };
 
 

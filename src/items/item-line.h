@@ -89,6 +89,9 @@ protected:
 
     // non-virtual methods:
     [[nodiscard]] QPen mainPen() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // Positions: start, end (coordinates in the position's current type, see QCPItemOps).

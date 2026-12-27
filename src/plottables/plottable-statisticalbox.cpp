@@ -241,8 +241,21 @@ QCPStatisticalBox::QCPStatisticalBox()
         , mMedianPen(Qt::black, 3, Qt::SolidLine, Qt::FlatCap)
         , mOutlierStyle(QCPScatterStyle::ssCircle, Qt::blue, QCP::PixelLength { 6 })
 {
-    setPen(QPen(Qt::black));
+    mPen = QPen(Qt::black);
     setBrush(Qt::NoBrush);
+}
+
+void QCPStatisticalBox::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    const QColor color = theme.foreground();
+    mThemedColors.follow(*this, Pen, color, &QCPStatisticalBox::pen, &QCPStatisticalBox::setPen);
+    mThemedColors.follow(*this, WhiskerPen, color, &QCPStatisticalBox::whiskerPen,
+                         &QCPStatisticalBox::setWhiskerPen);
+    mThemedColors.follow(*this, WhiskerBarPen, color, &QCPStatisticalBox::whiskerBarPen,
+                         &QCPStatisticalBox::setWhiskerBarPen);
+    mThemedColors.follow(*this, MedianPen, color, &QCPStatisticalBox::medianPen,
+                         &QCPStatisticalBox::setMedianPen);
 }
 
 QCPStatisticalBox::~QCPStatisticalBox()
@@ -352,6 +365,7 @@ void QCPStatisticalBox::setWhiskerWidth(double width)
 */
 void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::WhiskerPen);
     const QCPEmissionScope scope;
     if (mWhiskerPen == pen)
         return;
@@ -371,6 +385,7 @@ void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 */
 void QCPStatisticalBox::setWhiskerBarPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::WhiskerBarPen);
     const QCPEmissionScope scope;
     if (mWhiskerBarPen == pen)
         return;
@@ -400,6 +415,7 @@ void QCPStatisticalBox::setWhiskerAntialiased(bool enabled)
 */
 void QCPStatisticalBox::setMedianPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::MedianPen);
     const QCPEmissionScope scope;
     if (mMedianPen == pen)
         return;

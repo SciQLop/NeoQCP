@@ -178,6 +178,7 @@ protected:
     [[nodiscard]] QBrush mainBrush() const;
 
 private:
+    void followTheme(const QCPTheme& theme) override;
     //! The followed plottable, or null once it is gone or tearing down.
     [[nodiscard]] QCPPlottable* liveTarget() const { return mTarget.get(); }
 

@@ -146,8 +146,13 @@ QCPItemTracer::QCPItemTracer()
 
     setBrush(Qt::NoBrush);
     setSelectedBrush(Qt::NoBrush);
-    setPen(QPen(Qt::black));
-    setSelectedPen(QPen(Qt::blue, 2));
+    mPen = QPen(Qt::black);
+    mSelectedPen = QPen(Qt::blue, 2);
+}
+
+void QCPItemTracer::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followItemPens(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPItemTracer::~QCPItemTracer() { }
@@ -159,6 +164,7 @@ QCPItemTracer::~QCPItemTracer() { }
 */
 void QCPItemTracer::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;
@@ -174,6 +180,7 @@ void QCPItemTracer::setPen(const QPen& pen)
 */
 void QCPItemTracer::setSelectedPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;

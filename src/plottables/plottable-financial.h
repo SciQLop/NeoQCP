@@ -231,6 +231,9 @@ protected:
 
     friend class QCustomPlot;
     friend class QCPLegend;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 //! Sends data to a \ref QCPFinancial from any thread.

@@ -40,6 +40,7 @@
 #include "global.h"
 #include "handle-ops.h"
 #include "teardown.h"
+#include "themed-colors.h"
 Q_MOC_INCLUDE("core.h") // Qt6 needs this if using forward declared types in Q_PROPERTY
 #include "painting/paintbuffer.h"
 
@@ -404,6 +405,8 @@ protected:
     QCPLayer* mLayer;
     bool mAntialiased;
     bool mMouseTransparent = false;
+    //! The colours the user gave this part: a theme leaves them alone.
+    qcp::detail::ThemedColors mThemedColors;
 
     // introduced virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot);
@@ -435,6 +438,10 @@ protected:
     [[nodiscard]] static QCPHandle<QCPLayer> standardLayer(const QCustomPlot* plot,
                                                            const QString& name);
     void initializeParentPlot(QCustomPlot* parentPlot);
+    //! Gives this part the plot's theme where the user set no colour. It happens when the part
+    //! joins a plot and at every theme change; a class whose constructor is given the plot asks for
+    //! it at the end of that constructor.
+    void takeTheme();
     void setParentLayerable(QCPLayerable* parentLayerable);
     // Keeps its answer: moveBelow() aborts the reorder when the move was refused.
     bool moveToLayer(QCPLayer* layer, bool prepend);
@@ -460,6 +467,10 @@ private:
     void setLayerRaw(QCPLayer* layer);
     //! The plot's theme raw, for the per-object view builders (K8). Defined in layer.cpp.
     [[nodiscard]] QCPTheme* themeRaw() const;
+
+    //! Writes \a theme into the colours this class has, those the user set apart. A subclass with
+    //! colours of its own overrides it; code that draws reads QCPDrawContext::theme() instead.
+    virtual void followTheme(const QCPTheme& theme);
 
     Q_DISABLE_COPY_MOVE(QCPLayerable)
 

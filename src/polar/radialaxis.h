@@ -348,6 +348,8 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarAxisRadial)
 
+    void followTheme(const QCPTheme& theme) override;
+
     friend class QCustomPlot;
     friend class QCPPolarArea;
 };

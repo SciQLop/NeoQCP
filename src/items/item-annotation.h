@@ -91,9 +91,8 @@ protected:
     //! The text's measured glyphs, re-measured only when an input of the measurement changes.
     QSize glyphSize(const QCPTextStyle& style) const;
     [[nodiscard]] bool hiddenForItsTarget() const;
-    //! The pen the connector is drawn with: the selected one while selected, else the one set, or
-    //! the theme's foreground while the pen is a default QPen.
-    [[nodiscard]] QPen mainPen(const QColor& foreground) const;
+    //! The pen the connector is drawn with: the selected one while selected.
+    [[nodiscard]] QPen mainPen() const;
     //! Records the connector and its head: the part of \a path between the box and the target.
     void recordConnector(QCPDrawContext& context, const QTransform& frame, const QPainterPath& path,
                          const QRectF& box, double rotation, const QPen& pen) const;
@@ -110,6 +109,9 @@ protected:
 
     friend class TestAnnotation; // reads the recording's count
     friend struct AnnotationRecording; // reads the recording's commands
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 #endif // QCP_ITEM_ANNOTATION_H

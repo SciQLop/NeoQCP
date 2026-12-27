@@ -67,8 +67,19 @@ void QCPSpanItem::setSelectedBrush(const QBrush& brush)
     qcpEmit(this, mParentPlot, &QCPSpanItem::selectedBrushChanged, mSelectedBrush);
 }
 
+//! \internal The band keeps its translucent fill, which shows on a light and on a dark background.
+void QCPSpanItem::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    mThemedColors.follow(*this, BorderPen, theme.foreground(), &QCPSpanItem::borderPen,
+                         &QCPSpanItem::setBorderPen);
+    mThemedColors.follow(*this, SelectedBorderPen, theme.selection(),
+                         &QCPSpanItem::selectedBorderPen, &QCPSpanItem::setSelectedBorderPen);
+}
+
 void QCPSpanItem::setBorderPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::BorderPen);
     const QCPEmissionScope scope;
     if (pen == mBorderPen)
         return;
@@ -79,6 +90,7 @@ void QCPSpanItem::setBorderPen(const QPen& pen)
 
 void QCPSpanItem::setSelectedBorderPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedBorderPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedBorderPen)
         return;

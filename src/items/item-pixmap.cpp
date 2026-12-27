@@ -128,8 +128,14 @@ QCPItemPixmap::QCPItemPixmap()
     raw(topLeft)->set(QCP::Data { 0, 1 });
     raw(bottomRight)->set(QCP::Data { 1, 0 });
 
-    setPen(Qt::NoPen);
-    setSelectedPen(QPen(Qt::blue));
+    mPen = QPen(Qt::NoPen);
+    mSelectedPen = QPen(Qt::blue);
+}
+
+void QCPItemPixmap::followTheme(const QCPTheme& theme)
+{
+    mThemedColors.follow(*this, qcp::detail::ThemedColor::SelectedPen, theme.selection(),
+                         &QCPItemPixmap::selectedPen, &QCPItemPixmap::setSelectedPen);
 }
 
 QCPItemPixmap::~QCPItemPixmap() { }
@@ -199,6 +205,7 @@ void QCPItemPixmap::setPen(const QPen& pen)
 */
 void QCPItemPixmap::setSelectedPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;

@@ -95,8 +95,13 @@ QCPItemCurve::QCPItemCurve()
     raw(endDir)->set(QCP::Data { 0, 0.5 });
     raw(end)->set(QCP::Data { 1, 1 });
 
-    setPen(QPen(Qt::black));
-    setSelectedPen(QPen(Qt::blue, 2));
+    mPen = QPen(Qt::black);
+    mSelectedPen = QPen(Qt::blue, 2);
+}
+
+void QCPItemCurve::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followItemPens(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPItemCurve::~QCPItemCurve() { }
@@ -108,6 +113,7 @@ QCPItemCurve::~QCPItemCurve() { }
 */
 void QCPItemCurve::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;
@@ -123,6 +129,7 @@ void QCPItemCurve::setPen(const QPen& pen)
 */
 void QCPItemCurve::setSelectedPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;

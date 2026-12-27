@@ -147,6 +147,7 @@ set(NEOQCP_MOC_HEADERS
     src/axis/labelpainter.h
     src/colorgradient.h
     src/theme.h
+    src/themed-colors.h
     src/misuse.h
     src/teardown.h
     src/handle.h

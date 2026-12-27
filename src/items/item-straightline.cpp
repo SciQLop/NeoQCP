@@ -69,8 +69,13 @@ QCPItemStraightLine::QCPItemStraightLine()
     raw(point1)->set(QCP::Data { 0, 0 });
     raw(point2)->set(QCP::Data { 1, 1 });
 
-    setPen(QPen(Qt::black));
-    setSelectedPen(QPen(Qt::blue, 2));
+    mPen = QPen(Qt::black);
+    mSelectedPen = QPen(Qt::blue, 2);
+}
+
+void QCPItemStraightLine::followTheme(const QCPTheme& theme)
+{
+    qcp::detail::followItemPens(*this, mThemedColors, theme.foreground(), theme.selection());
 }
 
 QCPItemStraightLine::~QCPItemStraightLine() { }
@@ -82,6 +87,7 @@ QCPItemStraightLine::~QCPItemStraightLine() { }
 */
 void QCPItemStraightLine::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
     if (pen == mPen)
         return;
@@ -97,6 +103,7 @@ void QCPItemStraightLine::setPen(const QPen& pen)
 */
 void QCPItemStraightLine::setSelectedPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedPen);
     const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;

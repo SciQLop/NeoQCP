@@ -111,6 +111,9 @@ protected:
     //! Where the center anchor sits, in pixels.
     [[nodiscard]] QCP::Pixels centerPixel() const;
     [[nodiscard]] QPen mainPen() const;
+
+private:
+    void followTheme(const QCPTheme& theme) override;
 };
 
 // The fluent handle of a QCPItemBracket; see QCPItemOps for the subclass contract.

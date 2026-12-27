@@ -945,8 +945,8 @@ void QCPPlottable::setAntialiasedScatters(bool enabled)
 */
 void QCPPlottable::setPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Pen);
     const QCPEmissionScope scope;
-    mPenThemed = false; // a colour named here is the plottable's own, even one it already shows
     if (mPen == pen)
         return;
     update();
@@ -965,8 +965,8 @@ void QCPPlottable::setPen(const QPen& pen)
 */
 void QCPPlottable::setBrush(const QBrush& brush)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Brush);
     const QCPEmissionScope scope;
-    mBrushThemed = false; // as with the pen: naming a brush claims it
     if (mBrush == brush)
         return;
     update();
@@ -1052,8 +1052,9 @@ void QCPPlottable::applyCycleColors()
 {
     if (cycleSlots() <= 0) // the colour it draws is its own, whatever the cycle says
         return;
+    using enum qcp::detail::ThemedColor;
     bool moved = false;
-    if (mPenThemed)
+    if (!mThemedColors.claimed(Pen))
     {
         const QColor color = cycleColor();
         if (mPen.color() != color)
@@ -1063,7 +1064,7 @@ void QCPPlottable::applyCycleColors()
             qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
         }
     }
-    if (mBrushThemed && mBrush.style() != Qt::NoBrush)
+    if (!mThemedColors.claimed(Brush) && mBrush.style() != Qt::NoBrush)
     {
         QColor color = cycleColor();
         color.setAlpha(mBrush.color().alpha()); // a fill keeps the transparency it was given

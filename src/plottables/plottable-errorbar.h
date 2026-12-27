@@ -261,6 +261,8 @@ protected:
     friend class QCPLegend;
 
 private:
+    void followTheme(const QCPTheme& theme) override;
+
     qcp::detail::CountedRows mRows; // columns: minus, plus
     struct LongestError
     {

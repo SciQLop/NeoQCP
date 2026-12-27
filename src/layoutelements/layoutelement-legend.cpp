@@ -126,6 +126,22 @@ QCPLegendItem::QCPLegendItem(QCPLegend* parent)
     setMargins(QMargins(0, 0, 0, 0));
 }
 
+//! \internal A row follows its legend, which follows the theme.
+void QCPLegendItem::followTheme(const QCPTheme&)
+{
+    if (const QCPLegend* const owner = legend())
+        followLegend(*owner);
+}
+
+void QCPLegendItem::followLegend(const QCPLegend& legend)
+{
+    using enum qcp::detail::ThemedColor;
+    mThemedColors.follow(*this, Text, legend.textColor(), &QCPLegendItem::textColor,
+                         &QCPLegendItem::setTextColor);
+    mThemedColors.follow(*this, SelectedText, legend.selectedTextColor(),
+                         &QCPLegendItem::selectedTextColor, &QCPLegendItem::setSelectedTextColor);
+}
+
 /*!
   Sets the default font of this specific legend item to \a font.
 
@@ -148,6 +164,7 @@ void QCPLegendItem::setFont(const QFont& font)
 */
 void QCPLegendItem::setTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Text);
     if (mTextColor == color)
         return;
     if (mLayer)
@@ -180,6 +197,7 @@ void QCPLegendItem::setSelectedFont(const QFont& font)
 */
 void QCPLegendItem::setSelectedTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
     if (mSelectedTextColor == color)
         return;
     if (mLayer)
@@ -659,14 +677,39 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
     setSelectableParts(spLegendBox | spItems);
     setSelectedParts(spNone);
 
-    setBorderPen(QPen(Qt::black, 0));
-    setSelectedBorderPen(QPen(Qt::blue, 2));
     setIconBorderPen(Qt::NoPen);
-    setSelectedIconBorderPen(QPen(Qt::blue, 2));
-    setBrush(Qt::white);
-    setSelectedBrush(Qt::white);
-    setTextColor(Qt::black);
-    setSelectedTextColor(Qt::blue);
+    mBorderPen = QPen(Qt::black, 0);
+    mSelectedBorderPen = QPen(Qt::blue, 2);
+    mSelectedIconBorderPen = QPen(Qt::blue, 2);
+    mBrush = Qt::white;
+    mSelectedBrush = Qt::white;
+    mTextColor = Qt::black;
+    mSelectedTextColor = Qt::blue;
+}
+
+/*! \internal
+
+  The rows and the title follow the legend, so they come after its own colours.
+*/
+void QCPLegend::followTheme(const QCPTheme& theme)
+{
+    using enum qcp::detail::ThemedColor;
+    mThemedColors.follow(*this, BorderPen, theme.legendBorder(), &QCPLegend::borderPen,
+                         &QCPLegend::setBorderPen);
+    mThemedColors.follow(*this, Brush, theme.legendBackground(), &QCPLegend::brush,
+                         &QCPLegend::setBrush);
+    mThemedColors.follow(*this, SelectedBorderPen, theme.selection(),
+                         &QCPLegend::selectedBorderPen, &QCPLegend::setSelectedBorderPen);
+    mThemedColors.follow(*this, SelectedIconBorderPen, theme.selection(),
+                         &QCPLegend::selectedIconBorderPen, &QCPLegend::setSelectedIconBorderPen);
+    mThemedColors.follow(*this, SelectedBrush, theme.legendBackground(),
+                         &QCPLegend::selectedBrush, &QCPLegend::setSelectedBrush);
+    mThemedColors.follow(*this, Text, theme.foreground(), &QCPLegend::textColor,
+                         &QCPLegend::writeTextColor);
+    mThemedColors.follow(*this, SelectedText, theme.selection(), &QCPLegend::selectedTextColor,
+                         &QCPLegend::writeSelectedTextColor);
+    if (mTitle)
+        styleTitle();
 }
 
 QCPLegend::~QCPLegend()
@@ -706,6 +749,7 @@ QCPLegend::SelectableParts QCPLegend::selectedParts() const
 */
 void QCPLegend::setBorderPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::BorderPen);
     if (pen == mBorderPen)
         return;
     update();
@@ -718,6 +762,7 @@ void QCPLegend::setBorderPen(const QPen& pen)
 */
 void QCPLegend::setBrush(const QBrush& brush)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Brush);
     if (brush == mBrush)
         return;
     update();
@@ -761,17 +806,28 @@ void QCPLegend::setFont(const QFont& font)
 */
 void QCPLegend::setTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::Text);
     if (color == mTextColor)
         return;
+    for (int i = 0; i < itemCount(); ++i)
+        if (QCPLegendItem* const row = itemRaw(i))
+            row->mThemedColors.release(qcp::detail::ThemedColor::Text);
+    writeTextColor(color);
+}
+
+/*! \internal
+
+  Stores the colour and hands it to the rows that were given none of their own.
+*/
+void QCPLegend::writeTextColor(const QColor& color)
+{
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
     const QCPEmissionScope scope;
     update();
     mTextColor = color;
     for (int i = 0; i < itemCount(); ++i)
-    {
-        if (itemRaw(i))
-            itemRaw(i)->setTextColor(color);
-    }
+        if (QCPLegendItem* const row = itemRaw(i))
+            row->followLegend(*this);
     qcpEmit(this, mParentPlot, &QCPLegend::textColorChanged, textColor());
 }
 
@@ -910,6 +966,7 @@ void QCPLegend::setSelectedParts(const SelectableParts& selected)
 */
 void QCPLegend::setSelectedBorderPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedBorderPen);
     if (pen == mSelectedBorderPen)
         return;
     update();
@@ -924,6 +981,7 @@ void QCPLegend::setSelectedBorderPen(const QPen& pen)
 */
 void QCPLegend::setSelectedIconBorderPen(const QPen& pen)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedIconBorderPen);
     if (pen == mSelectedIconBorderPen)
         return;
     update();
@@ -939,6 +997,7 @@ void QCPLegend::setSelectedIconBorderPen(const QPen& pen)
 */
 void QCPLegend::setSelectedBrush(const QBrush& brush)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedBrush);
     if (brush == mSelectedBrush)
         return;
     update();
@@ -978,17 +1037,28 @@ void QCPLegend::setSelectedFont(const QFont& font)
 */
 void QCPLegend::setSelectedTextColor(const QColor& color)
 {
+    mThemedColors.claim(qcp::detail::ThemedColor::SelectedText);
     if (color == mSelectedTextColor)
         return;
+    for (int i = 0; i < itemCount(); ++i)
+        if (QCPLegendItem* const row = itemRaw(i))
+            row->mThemedColors.release(qcp::detail::ThemedColor::SelectedText);
+    writeSelectedTextColor(color);
+}
+
+/*! \internal
+
+  Stores the colour and hands it to the rows that were given none of their own.
+*/
+void QCPLegend::writeSelectedTextColor(const QColor& color)
+{
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
     const QCPEmissionScope scope;
     update();
     mSelectedTextColor = color;
     for (int i = 0; i < itemCount(); ++i)
-    {
-        if (itemRaw(i))
-            itemRaw(i)->setSelectedTextColor(color);
-    }
+        if (QCPLegendItem* const row = itemRaw(i))
+            row->followLegend(*this);
     qcpEmit(this, mParentPlot, &QCPLegend::selectedTextColorChanged, selectedTextColor());
 }
 
@@ -1318,6 +1388,7 @@ void QCPLegend::announceTitle()
 void QCPLegend::makeTitle(const QString& text)
 {
     mTitle = new QCPTextElement(mParentPlot);
+    mTitle->mIsATitle = true;
     // The legend owns its title: leaveThePlot() reaches the layerables among its QObject children,
     // so a legend taken to another plot takes its title along.
     mTitle->setParent(this);
@@ -1331,6 +1402,7 @@ void QCPLegend::makeTitle(const QString& text)
             });
     mTitle->setText(text);
     mTitle->setVisible(!text.isEmpty());
+    styleTitle();
     connect(mTitle, &QCPTextElement::textChanged, this,
             [this](const QString& changed)
             {
@@ -1348,6 +1420,8 @@ void QCPLegend::makeTitle(const QString& text)
 void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
 {
     mTitleStyle = style;
+    if (mTitle)
+        mTitle->mThemedColors.release(qcp::detail::ThemedColor::Text);
     if (title == this->title())
     {
         markLayoutAppearanceDirty();
@@ -1399,8 +1473,7 @@ void QCPLegend::styleTitle()
     const QColor color = mTitleStyle.color.isValid() ? mTitleStyle.color : mTextColor;
     if (mTitle->font() != font)
         mTitle->setFont(font);
-    if (mTitle->textColor() != color)
-        mTitle->setTextColor(color);
+    mTitle->followColor(color);
 }
 
 void QCPLegend::updateLayout(UpdatePhase phase)
