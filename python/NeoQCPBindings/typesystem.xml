@@ -19,326 +19,326 @@
             %PYARG_0 = Py_None, Py_INCREF(Py_None);
     </template>
     <!-- Injected bodies repeated across plottables, feeds and items (insert-template below). -->
-    <template name="axis_rect_settitle">
-        if (%2 != nullptr &amp;&amp; %2 != Py_None)
-        {
-        if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType&lt;QCPTextStyle&gt;(), %2))
-        {
-        PyErr_SetString(PyExc_TypeError, "style must be a QCPTextStyle or None");
-        return nullptr;
-        }
-        QCPTextStyle style;
-        Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType&lt;QCPTextStyle&gt;(), %2, &amp;style);
-        %CPPSELF-&gt;setTitle(%1, style);
-        }
-        else
-        {
-        %CPPSELF-&gt;setTitle(%1);
-        }
+    <template name="axis_rect_set_title">
+                if (%2 != nullptr &amp;&amp; %2 != Py_None)
+                {
+                    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType&lt;QCPTextStyle&gt;(), %2))
+                    {
+                        PyErr_SetString(PyExc_TypeError, "style must be a QCPTextStyle or None");
+                        return nullptr;
+                    }
+                    QCPTextStyle style;
+                    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType&lt;QCPTextStyle&gt;(), %2, &amp;style);
+                    %CPPSELF-&gt;setTitle(%1, style);
+                }
+                else
+                {
+                    %CPPSELF-&gt;setTitle(%1);
+                }
     </template>
     <template name="axis_rect_annotation">
-        const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -&gt; QCPItemAnnotation* {
-        QCPAnnotationOptions options;
-        options.connector = %4;
-        if (!penArgument(%5, options.pen))
-        return nullptr;
-        options.head = %6;
-        options.shrink = QCP::PixelLength{%7};
-        options.textStyle = %8;
-        return %CPPSELF-&gt;annotation(target, at, %3, options).get();
-        }, %1, %2);
-        if (!item)
-        return nullptr;
-        %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), *item, %CPPSELF-&gt;parentPlot());
+                const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) -&gt; QCPItemAnnotation* {
+                    QCPAnnotationOptions options;
+                    options.connector = %4;
+                    if (!penArgument(%5, options.pen))
+                        return nullptr;
+                    options.head = %6;
+                    options.shrink = QCP::PixelLength{%7};
+                    options.textStyle = %8;
+                    return %CPPSELF-&gt;annotation(target, at, %3, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), *item, %CPPSELF-&gt;parentPlot());
     </template>
-    <template name="bubbles_setdata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto values = doublesOf(%2, "values");
-        const auto sizes = doublesOf(%3, "sizes");
-        if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
-        return nullptr;
-        if (isGiven(%4)) {
-        const auto colors = doublesOf(%4, "colors");
-        if (!colors || !hasSameLength(*keys, *colors))
-        return nullptr;
-        %CPPSELF-&gt;setData(*keys, *values, *sizes, *colors, %5);
-        } else {
-        %CPPSELF-&gt;setData(*keys, *values, *sizes, %5);
-        }
+    <template name="bubbles_set_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;setData(*keys, *values, *sizes, %5);
+                }
     </template>
-    <template name="bubbles_adddata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto values = doublesOf(%2, "values");
-        const auto sizes = doublesOf(%3, "sizes");
-        if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
-        return nullptr;
-        if (isGiven(%4)) {
-        const auto colors = doublesOf(%4, "colors");
-        if (!colors || !hasSameLength(*keys, *colors))
-        return nullptr;
-        %CPPSELF-&gt;addData(*keys, *values, *sizes, *colors, %5);
-        } else {
-        %CPPSELF-&gt;addData(*keys, *values, *sizes, %5);
-        }
+    <template name="bubbles_add_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto sizes = doublesOf(%3, "sizes");
+                if (!keys || !values || !sizes || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *sizes))
+                    return nullptr;
+                if (isGiven(%4)) {
+                    const auto colors = doublesOf(%4, "colors");
+                    if (!colors || !hasSameLength(*keys, *colors))
+                        return nullptr;
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, *colors, %5);
+                } else {
+                    %CPPSELF-&gt;addData(*keys, *values, *sizes, %5);
+                }
     </template>
     <template name="axis_rect_arrow">
-        const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -&gt; QCPItemLine* {
-        QCPArrowOptions options;
-        if (!penArgument(%3, options.pen))
-        return nullptr;
-        options.head = QCPLineEnding(%4);
-        return %CPPSELF-&gt;arrow(from, to, options).get();
-        }, %1, %2);
-        if (!item)
-        return nullptr;
-        %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), *item, self);
+                const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) -&gt; QCPItemLine* {
+                    QCPArrowOptions options;
+                    if (!penArgument(%3, options.pen))
+                        return nullptr;
+                    options.head = QCPLineEnding(%4);
+                    return %CPPSELF-&gt;arrow(from, to, options).get();
+                }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), *item, self);
     </template>
-    <template name="graph_plottable1_d_setdata">
-        if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
-        return nullptr;
+    <template name="graph_rows_set_data">
+                if (!setRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
     </template>
-    <template name="graph_plottable1_d_adddata">
-        if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
-        return nullptr;
+    <template name="graph_rows_add_data">
+                if (!addRows&lt;QCPGraphData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
     </template>
-    <template name="vector_field_setdata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto values = doublesOf(%2, "values");
-        const auto us = doublesOf(%3, "u");
-        const auto vs = doublesOf(%4, "v");
-        if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
-        || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
-        return nullptr;
-        %CPPSELF-&gt;setData(*keys, *values, *us, *vs, %5);
+    <template name="vector_field_set_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;setData(*keys, *values, *us, *vs, %5);
     </template>
-    <template name="vector_field_adddata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto values = doublesOf(%2, "values");
-        const auto us = doublesOf(%3, "u");
-        const auto vs = doublesOf(%4, "v");
-        if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
-        || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
-        return nullptr;
-        %CPPSELF-&gt;addData(*keys, *values, *us, *vs, %5);
+    <template name="vector_field_add_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                %CPPSELF-&gt;addData(*keys, *values, *us, *vs, %5);
     </template>
     <template name="axis_rect_tracer">
-        QCPTracerOptions options;
-        options.style = %3;
-        options.size = QCP::PixelLength{%4};
-        if (!penArgument(%5, options.pen) || !brushArgument(%6, options.brush))
-        return nullptr;
-        QCPItemTracer* item = %CPPSELF-&gt;tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
-        %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
+                QCPTracerOptions options;
+                options.style = %3;
+                options.size = QCP::PixelLength{%4};
+                if (!penArgument(%5, options.pen) || !brushArgument(%6, options.brush))
+                    return nullptr;
+                QCPItemTracer* item = %CPPSELF-&gt;tracer(QCPHandle&lt;QCPPlottable&gt;(%1), %2, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
     </template>
-    <template name="error_bars_setdata">
-        const auto minus = doublesOf(%1, "errorMinus");
-        const auto plus = doublesOf(%2, "errorPlus");
-        if (!minus || !plus)
-        return nullptr;
-        %CPPSELF-&gt;setData(*minus, *plus);
+    <template name="error_bars_set_data_minus_plus">
+                const auto minus = doublesOf(%1, "errorMinus");
+                const auto plus = doublesOf(%2, "errorPlus");
+                if (!minus || !plus)
+                    return nullptr;
+                %CPPSELF-&gt;setData(*minus, *plus);
     </template>
-    <template name="violin_setdata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto samples = samplesPerKeyOf(%2);
-        if (!keys || !samples || !oneListPerKey(*keys, *samples))
-        return nullptr;
-        %CPPSELF-&gt;setData(*keys, *samples);
+    <template name="violin_set_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto samples = samplesPerKeyOf(%2);
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
+                    return nullptr;
+                %CPPSELF-&gt;setData(*keys, *samples);
     </template>
-    <template name="violin_adddata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto samples = samplesPerKeyOf(%2);
-        if (!keys || !samples || !oneListPerKey(*keys, *samples))
-        return nullptr;
-        %CPPSELF-&gt;addData(*keys, *samples);
+    <template name="violin_add_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto samples = samplesPerKeyOf(%2);
+                if (!keys || !samples || !oneListPerKey(*keys, *samples))
+                    return nullptr;
+                %CPPSELF-&gt;addData(*keys, *samples);
     </template>
-    <template name="stacked_areas_setdata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto columns = columnCopiesOf(%2, "columns");
-        if (!keys || !columns)
-        return nullptr;
-        %CPPSELF-&gt;setData(*keys, *columns, %3);
+    <template name="stacked_areas_set_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF-&gt;setData(*keys, *columns, %3);
     </template>
-    <template name="stacked_areas_adddata">
-        const auto keys = doublesOf(%1, "keys");
-        const auto columns = columnCopiesOf(%2, "columns");
-        if (!keys || !columns)
-        return nullptr;
-        %CPPSELF-&gt;addData(*keys, *columns, %3);
+    <template name="stacked_areas_add_data">
+                const auto keys = doublesOf(%1, "keys");
+                const auto columns = columnCopiesOf(%2, "columns");
+                if (!keys || !columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(*keys, *columns, %3);
     </template>
-    <template name="axis_ticker_category_setcategories">
-        QStringList names;
-        if (!namesOf(%1, names))
-        return nullptr;
-        %CPPSELF-&gt;setCategories(names);
+    <template name="axis_ticker_category_set_categories">
+                QStringList names;
+                if (!namesOf(%1, names))
+                    return nullptr;
+                %CPPSELF-&gt;setCategories(names);
     </template>
     <template name="axis_base_rescale">
-        QCPRescaleOptions options;
-        if (!rescaleArguments(%1, %2, options))
-        return nullptr;
-        %CPPSELF-&gt;rescale(options);
+                QCPRescaleOptions options;
+                if (!rescaleArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF-&gt;rescale(options);
     </template>
-    <template name="plottable_rescaleaxes">
-        QCPFitOptions options;
-        if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
-        return nullptr;
-        %CPPSELF-&gt;rescaleAxes(options);
+    <template name="plottable_rescale_axes">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF-&gt;rescaleAxes(options);
     </template>
-    <template name="plottable_rescalekeyaxis">
-        QCPFitOptions options;
-        if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
-        return nullptr;
-        %CPPSELF-&gt;rescaleKeyAxis(options);
+    <template name="plottable_rescale_key_axis">
+                QCPFitOptions options;
+                if (!flagArgument(%1, "onlyEnlarge", options.onlyEnlarge))
+                    return nullptr;
+                %CPPSELF-&gt;rescaleKeyAxis(options);
     </template>
-    <template name="plottable_rescalevalueaxis">
-        QCPValueFitOptions options;
-        if (!fitArguments(%1, %2, options))
-        return nullptr;
-        %CPPSELF-&gt;rescaleValueAxis(options);
+    <template name="plottable_rescale_value_axis">
+                QCPValueFitOptions options;
+                if (!fitArguments(%1, %2, options))
+                    return nullptr;
+                %CPPSELF-&gt;rescaleValueAxis(options);
     </template>
-    <template name="color_map_setcontourstyles">
-        QVector&lt;QCPContourStyle&gt; styles;
-        if (!contourStylesFromPython(%1, styles))
-        return nullptr;
-        %CPPSELF-&gt;setContourStyles(styles);
+    <template name="color_map_set_contour_styles">
+                QVector&lt;QCPContourStyle&gt; styles;
+                if (!contourStylesFromPython(%1, styles))
+                    return nullptr;
+                %CPPSELF-&gt;setContourStyles(styles);
     </template>
-    <template name="color_map_setcontourlabelformat">
-        QCPContourLabelFormat format;
-        if (!contourLabelFormatFromPython(%1, %2, format))
-        return nullptr;
-        %CPPSELF-&gt;setContourLabelFormat(format);
+    <template name="color_map_set_contour_label_format">
+                QCPContourLabelFormat format;
+                if (!contourLabelFormatFromPython(%1, %2, format))
+                    return nullptr;
+                %CPPSELF-&gt;setContourLabelFormat(format);
     </template>
     <template name="axis_rect_text">
-        const auto item = itemAtPositions([&amp;](const auto&amp; at) { return %CPPSELF-&gt;text(at, %2, %3).get(); }, %1);
-        if (!item)
-        return nullptr;
-        %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), *item, %CPPSELF-&gt;parentPlot());
+                const auto item = itemAtPositions([&amp;](const auto&amp; at) { return %CPPSELF-&gt;text(at, %2, %3).get(); }, %1);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), *item, %CPPSELF-&gt;parentPlot());
     </template>
-    <template name="error_bars_setdata_2">
-        const auto error = doublesOf(%1, "error");
-        if (!error)
-        return nullptr;
-        %CPPSELF-&gt;setData(*error);
+    <template name="error_bars_set_data_error">
+                const auto error = doublesOf(%1, "error");
+                if (!error)
+                    return nullptr;
+                %CPPSELF-&gt;setData(*error);
     </template>
-    <template name="error_bars_adddata">
-        const auto columns = addedColumnsOf({ { %1, "error" } });
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;addData(columns-&gt;at(0));
+    <template name="error_bars_add_data_error">
+                const auto columns = addedColumnsOf({ { %1, "error" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(columns-&gt;at(0));
     </template>
-    <template name="error_bars_adddata_2">
-        const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
+    <template name="error_bars_add_data_minus_plus">
+                const auto columns = addedColumnsOf({ { %1, "errorMinus" }, { %2, "errorPlus" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
     </template>
-    <template name="histogram_setdata">
-        const auto columns = appendedColumns(%1, "values");
-        if (!columns || !haveOneLength(*columns))
-        return nullptr;
-        %CPPSELF-&gt;setData(asDoubles(*columns));
+    <template name="histogram_set_data">
+                const auto columns = appendedColumns(%1, "values");
+                if (!columns || !haveOneLength(*columns))
+                    return nullptr;
+                %CPPSELF-&gt;setData(asDoubles(*columns));
     </template>
-    <template name="curve_setdata">
-        const auto columns = columnsOf({ { %1, "keys" }, { %2, "values" } });
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;setData(columns-&gt;at(0), columns-&gt;at(1));
+    <template name="curve_set_data_keys_values">
+                const auto columns = columnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;setData(columns-&gt;at(0), columns-&gt;at(1));
     </template>
-    <template name="curve_adddata">
-        const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
+    <template name="curve_add_data_keys_values">
+                const auto columns = addedColumnsOf({ { %1, "keys" }, { %2, "values" } });
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(columns-&gt;at(0), columns-&gt;at(1));
     </template>
-    <template name="intervals_setdata">
-        auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;setData(std::move(*columns));
+    <template name="intervals_set_data">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;setData(std::move(*columns));
     </template>
-    <template name="intervals_adddata">
-        auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
-        if (!columns)
-        return nullptr;
-        %CPPSELF-&gt;addData(std::move(*columns));
+    <template name="intervals_add_data">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF-&gt;addData(std::move(*columns));
     </template>
-    <template name="color_map_contourstyles">
-        %PYARG_0 = contourStylesToPython(%CPPSELF-&gt;contourStyles());
-        if (!%PYARG_0)
-        return nullptr;
+    <template name="color_map_contour_styles">
+                %PYARG_0 = contourStylesToPython(%CPPSELF-&gt;contourStyles());
+                if (!%PYARG_0)
+                    return nullptr;
     </template>
-    <template name="color_map_contourlabelformat">
-        %PYARG_0 = contourLabelFormatToPython(%CPPSELF-&gt;contourLabelFormat());
-        if (!%PYARG_0)
-        return nullptr;
+    <template name="color_map_contour_label_format">
+                %PYARG_0 = contourLabelFormatToPython(%CPPSELF-&gt;contourLabelFormat());
+                if (!%PYARG_0)
+                    return nullptr;
     </template>
-    <template name="graph_plottable1_d_rows">
-        const auto all = %CPPSELF-&gt;rows();
-        const QList&lt;QCPGraphData&gt; rows(all.begin(), all.end());
-        %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPGraphData&gt;](rows);
+    <template name="graph_rows_get_rows">
+                const auto all = %CPPSELF-&gt;rows();
+                const QList&lt;QCPGraphData&gt; rows(all.begin(), all.end());
+                %PYARG_0 = %CONVERTTOPYTHON[QList&lt;QCPGraphData&gt;](rows);
     </template>
-    <template name="layer_parentplot">
-        QCustomPlot* result = %CPPSELF-&gt;parentPlot();
-        %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, nullptr);
+    <template name="layer_parent_plot">
+                QCustomPlot* result = %CPPSELF-&gt;parentPlot();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, nullptr);
     </template>
-    <template name="q_custom_plot_layer">
-        QCPLayer* result = %CPPSELF-&gt;layer(%1);
-        %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
+    <template name="custom_plot_layer">
+                QCPLayer* result = %CPPSELF-&gt;layer(%1);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
     </template>
-    <template name="axis_rect_colorscale">
-        QCPColorScale* result = %CPPSELF-&gt;colorScale().get();
-        %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorScale_IDX]), result, self);
+    <template name="axis_rect_color_scale">
+                QCPColorScale* result = %CPPSELF-&gt;colorScale().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorScale_IDX]), result, self);
     </template>
-    <template name="bars_setdata">
-        if (!setRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
-        return nullptr;
+    <template name="bars_set_data">
+                if (!setRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
     </template>
-    <template name="bars_adddata">
-        if (!addRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
-        return nullptr;
+    <template name="bars_add_data">
+                if (!addRows&lt;QCPBarsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "values" } }, %3))
+                    return nullptr;
     </template>
-    <template name="histogram_adddata">
-        if (!addValues(*%CPPSELF, %1))
-        return nullptr;
+    <template name="histogram_add_data">
+                if (!addValues(*%CPPSELF, %1))
+                    return nullptr;
     </template>
-    <template name="statistical_box_setdata">
-        if (!setRows&lt;QCPStatisticalBoxData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
-        return nullptr;
+    <template name="statistical_box_set_data">
+                if (!setRows&lt;QCPStatisticalBoxData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
     </template>
-    <template name="statistical_box_adddata">
-        if (!addBoxes(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
-        return nullptr;
+    <template name="statistical_box_add_data">
+                if (!addBoxes(*%CPPSELF, { { %1, "keys" }, { %2, "minimum" }, { %3, "lowerQuartile" }, { %4, "median" }, { %5, "upperQuartile" }, { %6, "maximum" } }, %7))
+                    return nullptr;
     </template>
-    <template name="events_setdata">
-        if (!setRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
-        return nullptr;
+    <template name="events_set_data">
+                if (!setRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
     </template>
-    <template name="events_adddata">
-        if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
-        return nullptr;
+    <template name="events_add_data">
+                if (!addRows&lt;QCPEventsData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "lines" } }, %3))
+                    return nullptr;
     </template>
-    <template name="curve_setdata_2">
-        if (!setRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
-        return nullptr;
+    <template name="curve_set_data_t_keys_values">
+                if (!setRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
     </template>
-    <template name="curve_adddata_2">
-        if (!addRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
-        return nullptr;
+    <template name="curve_add_data_t_keys_values">
+                if (!addRows&lt;QCPCurveData&gt;(*%CPPSELF, { { %1, "t" }, { %2, "keys" }, { %3, "values" } }, %4))
+                    return nullptr;
     </template>
-    <template name="financial_setdata">
-        if (!setRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
-        return nullptr;
+    <template name="financial_set_data">
+                if (!setRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
     </template>
-    <template name="financial_adddata">
-        if (!addRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
-        return nullptr;
+    <template name="financial_add_data">
+                if (!addRows&lt;QCPFinancialData&gt;(*%CPPSELF, { { %1, "keys" }, { %2, "open" }, { %3, "high" }, { %4, "low" }, { %5, "close" } }, %6))
+                    return nullptr;
     </template>
-    <template name="polar_bars_setdata">
-        if (!setRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
-        return nullptr;
+    <template name="polar_bars_set_data">
+                if (!setRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
+                    return nullptr;
     </template>
-    <template name="polar_bars_adddata">
-        if (!addRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
-        return nullptr;
+    <template name="polar_bars_add_data">
+                if (!addRows&lt;QCPPolarBarsData&gt;(*%CPPSELF, { { %1, "angles" }, { %2, "radii" }, { %3, "widths" }, { %4, "bases" } }, %5))
+                    return nullptr;
     </template>
     <!-- The C++20 span aliases used by QCPCustomMapping's map overloads. -->
     <container-type name="std::span" type="span">
@@ -1918,7 +1918,7 @@
         <modify-function signature="closePainterSlice(QCPPainter&amp;)" remove="all"/>
         <modify-function signature="parentPlot()const" remove="all"/>
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
-            <inject-code class="target" position="beginning"><insert-template name="layer_parentplot"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="layer_parent_plot"/></inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
@@ -1997,7 +1997,7 @@
             </inject-code>
         </add-function>
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
-            <inject-code class="target" position="beginning"><insert-template name="layer_parentplot"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="layer_parent_plot"/></inject-code>
         </add-function>
     </object-type>
     <!-- Coordinate systems: the frame an area maps through. Python subclasses make their own; the
@@ -2337,7 +2337,7 @@
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <modify-function signature="setCategories(const QStringList&amp;)" remove="all"/>
         <add-function signature="setCategories(PyObject@names@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="axis_ticker_category_setcategories"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_ticker_category_set_categories"/></inject-code>
         </add-function>
         <modify-function signature="categories()const" remove="all"/>
         <add-function signature="categories()const" return-type="PyObject*">
@@ -2620,15 +2620,15 @@
         <!-- The options of a fit become keywords: onlyEnlarge and inKeyRange. -->
         <modify-function signature="rescaleAxes(const QCPFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleAxes(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescaleaxes"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_axes"/></inject-code>
         </add-function>
         <modify-function signature="rescaleKeyAxis(const QCPFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleKeyAxis(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescalekeyaxis"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_key_axis"/></inject-code>
         </add-function>
         <modify-function signature="rescaleValueAxis(const QCPValueFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleValueAxis(PyObject@onlyEnlarge@ = nullptr, PyObject@inKeyRange@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescalevalueaxis"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_value_axis"/></inject-code>
         </add-function>
     </object-type>
     <!-- QCPColorMapped/QCPLine keep the inherited draw override from QCPPlottable: both
@@ -2827,16 +2827,16 @@
         <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
         <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
         <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_setcontourstyles"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_styles"/></inject-code>
         </add-function>
         <add-function signature="contourStyles()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contourstyles"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_styles"/></inject-code>
         </add-function>
         <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_setcontourlabelformat"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_label_format"/></inject-code>
         </add-function>
         <add-function signature="contourLabelFormat()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contourlabelformat"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_label_format"/></inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPHexbin" parent-management="yes">
@@ -2985,13 +2985,13 @@
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;findEnd(%1, %2));</inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -3006,7 +3006,7 @@
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeData(%1, %2);</inject-code>
         </add-function>
         <add-function signature="rows()const" return-type="QList&lt;QCPGraphData&gt;">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_rows"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_get_rows"/></inject-code>
         </add-function>
         <add-function signature="feed()" return-type="QCPGraphPlottable1DFeed">
             <inject-code class="target" position="beginning">
@@ -3239,10 +3239,10 @@
         <modify-function signature="layer(int)const" remove="all"/>
         <modify-function signature="currentLayer()const" remove="all"/>
         <add-function signature="layer(QString@name@)const" return-type="QCPLayer*">
-            <inject-code class="target" position="beginning"><insert-template name="q_custom_plot_layer"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="custom_plot_layer"/></inject-code>
         </add-function>
         <add-function signature="layer(int@index@)const" return-type="QCPLayer*">
-            <inject-code class="target" position="beginning"><insert-template name="q_custom_plot_layer"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="custom_plot_layer"/></inject-code>
         </add-function>
         <add-function signature="currentLayer()const" return-type="QCPLayer*">
             <inject-code class="target" position="beginning">
@@ -3474,7 +3474,7 @@
              hands out the bar, as QCPAxis.grid() does. -->
         <modify-function signature="colorScale()" remove="all"/>
         <add-function signature="colorScale()" return-type="QCPColorScale*">
-            <inject-code class="target" position="beginning"><insert-template name="axis_rect_colorscale"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_rect_color_scale"/></inject-code>
         </add-function>
         <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
              QCPColorMapOptions as keywords. The gradient is a QCPColorGradient object or a preset (gradientArgument).
@@ -3589,7 +3589,7 @@
         <modify-function signature="setTitle(const QString&amp;)" remove="all"/>
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
         <add-function signature="setTitle(QString@title@, PyObject@style@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="axis_rect_settitle"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_rect_set_title"/></inject-code>
         </add-function>
         <modify-function signature="setFrame(QCPFrameOptions)" remove="all"/>
         <add-function signature="setFrame(bool@ticks@ = true, bool@grid@ = true)" return-type="void">
@@ -4077,16 +4077,16 @@
         </add-function>
         <!-- setData takes one error per point, or minus and plus. A minus and plus of different lengths is misuse. -->
         <add-function signature="setData(PyObject@error@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_setdata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_set_data_error"/></inject-code>
         </add-function>
         <add-function signature="setData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_set_data_minus_plus"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@error@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_add_data_error"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_adddata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_add_data_minus_plus"/></inject-code>
         </add-function>
         <add-function signature="feed()" return-type="QCPErrorBarsFeed">
             <inject-code class="target" position="beginning">
@@ -4118,13 +4118,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bars_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bars_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -4175,10 +4175,10 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="histogram_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="histogram_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="histogram_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="histogram_add_data"/></inject-code>
         </add-function>
         <add-function signature="feed()" return-type="QCPHistogramFeed">
             <inject-code class="target" position="beginning">
@@ -4213,13 +4213,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="statistical_box_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="statistical_box_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="statistical_box_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="statistical_box_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -4304,10 +4304,10 @@
             </inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="vector_field_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="vector_field_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="vector_field_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="vector_field_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -4372,10 +4372,10 @@
             </inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@samples@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="violin_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="violin_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@samples@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="violin_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="violin_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -4431,13 +4431,13 @@
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setDiameters(QCP::PixelLength{%1}, QCP::PixelLength{%2});</inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bubbles_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bubbles_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPBubblesData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bubbles_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bubbles_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPBubblesData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -4495,13 +4495,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="events_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="events_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPEventsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="events_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="events_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPEventsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -4550,10 +4550,10 @@
         <modify-function signature="names()const" remove="all"/>
         <modify-function signature="setNames(const QStringList&amp;)" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_add_data"/></inject-code>
         </add-function>
         <add-function signature="names()const" return-type="PyObject*">
             <inject-code class="target" position="beginning">%PYARG_0 = stringsToPython(%CPPSELF->names());</inject-code>
@@ -4616,22 +4616,22 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_setdata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_set_data_t_keys_values"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_adddata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_add_data_t_keys_values"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_set_data_keys_values"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_add_data_keys_values"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -4689,13 +4689,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="financial_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="financial_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="financial_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="financial_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -4836,16 +4836,16 @@
         <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
         <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
         <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_setcontourstyles"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_styles"/></inject-code>
         </add-function>
         <add-function signature="contourStyles()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contourstyles"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_styles"/></inject-code>
         </add-function>
         <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_setcontourlabelformat"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_label_format"/></inject-code>
         </add-function>
         <add-function signature="contourLabelFormat()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contourlabelformat"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_label_format"/></inject-code>
         </add-function>
     </object-type>
     <!-- The polar area: a layout element of the plot. Its axes and graphs come out as objects, not as the Ops forms,
@@ -4939,7 +4939,7 @@
         </add-function>
         <modify-function signature="colorScale()" remove="all"/>
         <add-function signature="colorScale()" return-type="QCPColorScale*">
-            <inject-code class="target" position="beginning"><insert-template name="axis_rect_colorscale"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_rect_color_scale"/></inject-code>
         </add-function>
 
         <!-- Items joined to the disc: their positions take QCP.Data as (angle, radius) or QCP.AxisRatio as a fraction of the area's rect. -->
@@ -5015,13 +5015,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="polar_bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="polar_bars_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPPolarBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="polar_bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="polar_bars_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPPolarBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5097,13 +5097,13 @@
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5124,7 +5124,7 @@
             </inject-code>
         </add-function>
         <add-function signature="rows()const" return-type="QList&lt;QCPGraphData&gt;">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_rows"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_get_rows"/></inject-code>
         </add-function>
         <add-function signature="feed()" return-type="QCPPolarGraphFeed">
             <inject-code class="target" position="beginning">
@@ -5135,15 +5135,15 @@
         <!-- The options of a fit become keywords: onlyEnlarge and inKeyRange. -->
         <modify-function signature="rescaleAxes(const QCPFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleAxes(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescaleaxes"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_axes"/></inject-code>
         </add-function>
         <modify-function signature="rescaleKeyAxis(const QCPFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleKeyAxis(PyObject@onlyEnlarge@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescalekeyaxis"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_key_axis"/></inject-code>
         </add-function>
         <modify-function signature="rescaleValueAxis(const QCPValueFitOptions&amp;)const" remove="all"/>
         <add-function signature="rescaleValueAxis(PyObject@onlyEnlarge@ = nullptr, PyObject@inKeyRange@ = nullptr)const" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="plottable_rescalevalueaxis"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="plottable_rescale_value_axis"/></inject-code>
         </add-function>
     </object-type>
     <!-- The polar area's grid: the area makes it, grid() hands it out. -->
@@ -5326,11 +5326,11 @@
         <modify-function signature="appendLaneBackdrops(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <add-function signature="setData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="intervals_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="intervals_set_data"/></inject-code>
         </add-function>
         <modify-function signature="addData(qcp::intervals::Columns)" remove="all"/>
         <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="intervals_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="intervals_add_data"/></inject-code>
         </add-function>
         <add-function signature="laneLayout()const" return-type="QCPLaneLayout*">
             <inject-code class="target" position="beginning">%PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPLaneLayout&gt;(), %CPPSELF->laneLayout().get(), self);</inject-code>
@@ -5425,7 +5425,7 @@
         <modify-function signature="setTitle(const QString&amp;)" remove="all"/>
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
         <add-function signature="setTitle(QString@title@, PyObject@style@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="axis_rect_settitle"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_rect_set_title"/></inject-code>
         </add-function>
         <modify-function signature="removeItem(const QCPHandle&lt;QCPLegendItem&gt;&amp;)" remove="all"/>
         <add-function signature="removeItem(QCPLegendItem*@item@)" return-type="void">
@@ -5528,7 +5528,7 @@
         <!-- Category axes: the names become a list of strings, the setter takes any sequence of strings. -->
         <modify-function signature="setCategories(const QStringList&amp;)" remove="all"/>
         <add-function signature="setCategories(PyObject@names@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="axis_ticker_category_setcategories"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="axis_ticker_category_set_categories"/></inject-code>
         </add-function>
         <modify-function signature="categories()const" remove="all"/>
         <add-function signature="categories()const" return-type="PyObject*">
@@ -5613,13 +5613,13 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bars_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bars_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPBarsData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5638,10 +5638,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@columns@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="stacked_areas_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->removeDataBefore(%1);</inject-code>
@@ -5657,10 +5657,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="events_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="events_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@lines@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="events_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="events_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5676,10 +5676,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="polar_bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="polar_bars_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@angles@, PyObject@radii@, PyObject@widths@, PyObject@bases@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="polar_bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="polar_bars_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5695,10 +5695,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bubbles_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bubbles_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@sizes@, PyObject@colors@ = nullptr, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="bubbles_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="bubbles_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5714,10 +5714,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@samples@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="violin_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="violin_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@samples@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="violin_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="violin_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5733,10 +5733,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="vector_field_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="vector_field_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, PyObject@u@, PyObject@v@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="vector_field_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="vector_field_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5752,22 +5752,22 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_setdata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_set_data_t_keys_values"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@t@, PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_adddata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_add_data_t_keys_values"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPCurveData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
         </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_set_data_keys_values"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="curve_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="curve_add_data_keys_values"/></inject-code>
         </add-function>
         <add-function signature="removeDataBefore(double@sortKey@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeDataBefore(%1);</inject-code>
@@ -5783,13 +5783,13 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="financial_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="financial_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="financial_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="financial_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPFinancialData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5808,13 +5808,13 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="statistical_box_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="statistical_box_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@minimum@, PyObject@lowerQuartile@, PyObject@median@, PyObject@upperQuartile@, PyObject@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="statistical_box_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="statistical_box_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPStatisticalBoxData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5833,13 +5833,13 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5858,13 +5858,13 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_set_data"/></inject-code>
         </add-function>
         <add-function signature="setData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;setData(%1);</inject-code>
         </add-function>
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="graph_plottable1_d_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="graph_rows_add_data"/></inject-code>
         </add-function>
         <add-function signature="addData(QList&lt;QCPGraphData&gt;@rows@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;addData(%1);</inject-code>
@@ -5883,16 +5883,16 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@error@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_setdata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_set_data_error"/></inject-code>
         </add-function>
         <add-function signature="setData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_set_data_minus_plus"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@error@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_add_data_error"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="error_bars_adddata_2"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="error_bars_add_data_minus_plus"/></inject-code>
         </add-function>
         <add-function signature="removeFirst(int@count@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeFirst(%1);</inject-code>
@@ -5902,10 +5902,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <add-function signature="setData(PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="histogram_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="histogram_set_data"/></inject-code>
         </add-function>
         <add-function signature="addData(PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="histogram_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="histogram_add_data"/></inject-code>
         </add-function>
         <add-function signature="removeFirst(int@count@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF-&gt;removeFirst(%1);</inject-code>
@@ -5916,11 +5916,11 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="setData(qcp::intervals::Columns)const" remove="all"/>
         <add-function signature="setData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="intervals_setdata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="intervals_set_data"/></inject-code>
         </add-function>
         <modify-function signature="addData(qcp::intervals::Columns)const" remove="all"/>
         <add-function signature="addData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="intervals_adddata"/></inject-code>
+            <inject-code class="target" position="beginning"><insert-template name="intervals_add_data"/></inject-code>
         </add-function>
     </value-type>
     <value-type name="QCPColorMapFeed" default-constructor="QCPColorMapFeed()">
