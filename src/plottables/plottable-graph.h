@@ -373,7 +373,7 @@ protected:
     [[nodiscard]] std::optional<double> nearestMappedPoint(const QPointF& pos,
                                                            QVariant* details) const;
     [[nodiscard]] qcp::NearestRow nearestOnMappedLine(int column, const QPointF& pos) const;
-    //! Value 0, or on a log value axis the range bound nearer zero .
+    //! Value 0, or on a log value axis the range bound nearer zero.
     [[nodiscard]] double dataSpaceBaseline() const;
     //! The value the stems of an impulse graph stand on, when that is a fixed value: nullopt when no
     //! visible component draws impulses, and on a log value axis, where the baseline is the range

@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "axis.h"
+#include "axisticker-utils.h"
 #include "axistickercategory.h"
 
 #include <algorithm>
@@ -262,6 +263,13 @@ bool QCPGrid::showsZeroLine() const
         && mParentAxis->mRange.upper > 0;
 }
 
+//! \internal Whether the zero line takes the place of the grid line at \a tick: they meet on screen.
+bool QCPGrid::isUnderZeroLine(double tick) const
+{
+    return showsZeroLine()
+        && qAbs(mParentAxis->coordToPixel(tick) - mParentAxis->coordToPixel(0)) < qcp::kSamePixel;
+}
+
 /*! \internal
 
   Draws the main grid lines and possibly a zero line with the specified painter.
@@ -284,8 +292,7 @@ void QCPGrid::drawGridLines(QCPPainter* painter) const
             : QLineF(ar->left(), t, ar->right(), t);
     };
 
-    const bool zeroLine = showsZeroLine();
-    if (zeroLine)
+    if (showsZeroLine())
     {
         applyAntialiasingHint(painter, mAntialiasedZeroLine, QCP::aeZeroLine);
         painter->setPen(mZeroLinePen);
@@ -294,9 +301,8 @@ void QCPGrid::drawGridLines(QCPPainter* painter) const
 
     applyDefaultAntialiasingHint(painter);
     painter->setPen(mPen);
-    const double epsilon = mParentAxis->range().size() * 1E-6;
     for (const double tick : std::as_const(mParentAxis->mTickVector))
-        if (!zeroLine || qAbs(tick) >= epsilon) // the zero line replaces the one of a tick there
+        if (!isUnderZeroLine(tick))
             painter->drawLine(gridLine(mParentAxis->coordToPixel(tick)));
 }
 

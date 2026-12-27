@@ -139,6 +139,7 @@ protected:
 
     // non-virtual methods:
     [[nodiscard]] bool showsZeroLine() const;
+    [[nodiscard]] bool isUnderZeroLine(double tick) const;
     void drawGridLines(QCPPainter* painter) const;
     void drawSubGridLines(QCPPainter* painter) const;
 

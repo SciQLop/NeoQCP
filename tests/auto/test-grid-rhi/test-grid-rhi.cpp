@@ -423,6 +423,28 @@ void TestGridRhi::theZeroLineIsDrawnBetweenTicks()
     QVERIFY(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()) > 0.95);
 }
 
+// Near zero in data is not near zero on screen: a wide symlog axis has ticks a pixel test keeps apart.
+void TestGridRhi::theZeroLineReplacesNoOtherTickOfASymlogAxis()
+{
+    mPlot->yAxis->grid()->setVisible(false);
+    mPlot->xAxis->grid()->setPen(QPen(Qt::black, 2));
+    mPlot->xAxis->grid()->setZeroLinePen(QPen(QColor(230, 230, 230), 2));
+    mPlot->xAxis->setScale(QCPScale::symlog(1.0));
+    mPlot->xAxis->setRange(-1e7, 1e7);
+    const QImage exported = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    QVERIFY(mPlot->xAxis->tickVector().contains(1.0));
+    QVERIFY(gridLineInk(exported, mPlot, 1, 1) > 0.95);
+    QCOMPARE(gridLineInk(exported, mPlot, 0, 1), 0.0);
+
+    if (!showAndHasRhiGrid(mPlot))
+        QSKIP("No QRhi available — the GPU grid needs a real backend");
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCoreApplication::processEvents();
+    const QImage frame = mPlot->grabFramebuffer();
+    QVERIFY(gridLineInk(frame, mPlot, 1, frame.devicePixelRatio()) > 0.95);
+    QCOMPARE(gridLineInk(frame, mPlot, 0, frame.devicePixelRatio()), 0.0);
+}
+
 void TestGridRhi::aSubTickAtZeroDoesNotHideTheZeroLineOnScreen()
 {
     if (!showAndHasRhiGrid(mPlot))

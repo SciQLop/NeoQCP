@@ -16,6 +16,7 @@ private slots:
     void dashedGridPenIsDashedOnScreen();
     void zeroLineIsNotOverdrawnOnScreen();
     void theZeroLineIsDrawnBetweenTicks();
+    void theZeroLineReplacesNoOtherTickOfASymlogAxis();
     void aSubTickAtZeroDoesNotHideTheZeroLineOnScreen();
     void theGridOnScreenFollowsItsTicksAndPen();
     void colorScaleTicksAreDrawnOnScreen();

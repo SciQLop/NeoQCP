@@ -253,7 +253,8 @@ QByteArray QCPLabelPainterPrivate::generateLabelParameterHash() const
     return result;
 }
 
-//! Forgets the cached labels when a parameter they were drawn with has changed.
+//! Forgets the cached labels when a parameter they were drawn with has changed: an axis asks before
+//! it draws its labels, once for all of them.
 void QCPLabelPainterPrivate::dropStaleLabels()
 {
     const QByteArray hash = generateLabelParameterHash();
@@ -307,7 +308,6 @@ QPolygonF QCPLabelPainterPrivate::drawLabelMaybeCached(QCPPainter* painter, cons
     if (mParentPlot->plottingHints().testFlag(QCP::phCacheLabels)
         && !painter->modes().testFlag(QCPPainter::pmNoCaching)) // label caching enabled
     {
-        dropStaleLabels();
         QByteArray key = cacheKey(text, color, rotation, side);
         CachedLabel* cachedLabel = mLabelCache.take(QString::fromUtf8(
             key)); // attempt to take label from cache (don't use object() because we want

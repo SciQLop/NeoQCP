@@ -282,19 +282,16 @@ void QCPGridRhiLayer::rebuildGeometry(float dpr, int outputHeight)
                                        halfW, 1, 0, pen);
             };
 
-            const QCPRange& range = axis->range();
             // In the order QCPGrid::draw paints them; the zero line replaces the one of a tick there.
             if (grid->subGridVisible())
             {
                 for (double subTickVal : axis->subTickVector())
                     emitGridLine(subTickVal, grid->subGridPen());
             }
-            const bool zeroLine = grid->showsZeroLine();
-            if (zeroLine)
+            if (grid->showsZeroLine())
                 emitGridLine(0.0, grid->zeroLinePen());
-            const double epsilon = range.size() * 1E-6;
             for (double tickVal : axis->tickVector())
-                if (!zeroLine || qAbs(tickVal) >= epsilon)
+                if (!grid->isUnderZeroLine(tickVal))
                     emitGridLine(tickVal, grid->pen());
         }
 

@@ -452,6 +452,7 @@ void QCPPolarAxisAngular::draw(QCPPainter* painter)
         mLabelPainter.setAnchorReference(center);
         mLabelPainter.setFont(getTickLabelFont());
         mLabelPainter.setColor(getTickLabelColor());
+        mLabelPainter.dropStaleLabels();
         const QPen ticksPen = getTickPen();
         painter->setPen(ticksPen);
         for (int i = 0; i < mTickVector.size(); ++i)

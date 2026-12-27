@@ -27,6 +27,7 @@
 #include "angularaxis.h"
 #include "polar-area.h"
 
+#include "../axis/axisticker-utils.h"
 #include "../core.h"
 #include "../painting/painter.h"
 
@@ -323,12 +324,13 @@ void QCPPolarGrid::drawZeroRing(QCPPainter* painter, const QPointF& center)
 void QCPPolarGrid::drawRadialGrid(QCPPainter* painter, const QPointF& center,
                                   const QVector<double>& coords, const QPen& pen)
 {
-    const double epsilon = mRadialAxis->range().size() * 1e-6;
+    const bool zeroRing = showsZeroRing();
+    const double zeroRadius = mRadialAxis->coordToRadius(0);
     painter->setPen(pen);
     for (const double coord : coords)
     {
         const double radius = mRadialAxis->coordToRadius(coord);
-        if (!showsZeroRing() || qAbs(coord) >= epsilon)
+        if (!zeroRing || qAbs(radius - zeroRadius) >= qcp::kSamePixel)
             painter->drawEllipse(center, radius, radius);
     }
 }
