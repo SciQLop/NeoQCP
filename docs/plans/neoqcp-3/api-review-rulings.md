@@ -41,10 +41,23 @@ data and options, wide renames.
 - `plot.xAxis` as a function, and one namespace instead of `QCP::` and `qcp::`: skipped by agreement.
 - Comparing a handle with a raw pointer: it is identity, on purpose, and documented.
 
+## Second round, 2026-12-27: less code
+
+The user said yes to two more points; design in `docs/superpowers/specs/2026-12-27-neoqcp-3-less-code-design.md`.
+
+- **Five old features are gone**: the item creation mode, the bracket decorator, `timeSeriesToOhlc()`, `saveBmp()` and
+  `QCPAxisTickerTime`. An item is drawn with a Qt event filter, not with a `mousePress` slot: the signal comes after the
+  plot has taken the press, and the plot would pan.
+- **A plain setter is one line**, `change(member, value, &Class::signal)`: store, redraw, emit. The value is stored before
+  the redraw step runs. Setters that clamp, check, or redraw nothing on purpose stay written out.
+- The helper takes no explicit object parameter: Shiboken reads the headers as C++20.
+- **Left as they are**: `feed()` of the plottables (three lines each, nothing to win) and `QCPGraphFeed` on `QCPRowsFeed`
+  (every method would be overridden).
+- **Bug found on the way**: the margin of an axis was sometimes measured with the selected label font, so the plot area
+  jumped. It is always the unselected one now.
+
 ## Open, for the user
 
-- Remove the item creation mode, the bracket decorator, `timeSeriesToOhlc`, `saveBmp`, `QCPAxisTickerTime`.
-- The duplicated-code refactors.
 - `setRange(position, size, alignment)`: the second number is a size, and the name does not say so.
 - The `Self` parameter of the ops classes; a check that every setter has its fluent form; one word each for column,
   component, owner and index; the old item position setters; the long functions.

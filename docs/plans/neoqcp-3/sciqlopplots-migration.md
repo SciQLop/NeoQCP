@@ -629,3 +629,7 @@ that no section above lists, and the behaviour changes of 5f.
 - An impulse graph's value range holds its baseline, as bars do: value 0 is a sticky value, so the fit includes it on
   a linear or symlog value axis whatever `setRescaleMargin` says. A log value axis has no zero to keep.
 - One colour map (project 3, step 3): `QCPColorMap2` is `QCPColorMap`, same calls. The outer cells are drawn whole, so a spectrogram reaches half a cell further; `setTightBoundary(true)` ends it at the centres. A `QCPColorScale` lists these maps too.
+- The item creation mode is gone. `SciQLopMultiPlotPanel::_install_span_creator` uses all of it: creator, positioner,
+  modifier, `itemCreated` and `itemCanceled`. One event filter per plot replaces it ("Draw an item with the mouse" in
+  `docs/items.md`); the previews on the other plots, the click-move-click gesture and Escape move into that filter.
+- `saveBmp()` is gone: `save_bmp` calls `saveRastered(fileName, "BMP", options)`.
