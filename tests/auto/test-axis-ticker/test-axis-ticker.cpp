@@ -93,6 +93,15 @@ void TestAxisTicker::powersOfOneAreTheStep()
     QCOMPARE(generate(ticker, QCPRange(0, 200)).major, (QVector<double> { 0, 100, 200 }));
 }
 
+void TestAxisTicker::powersBelowOneAreTheNearest()
+{
+    QCPAxisTickerFixed ticker;
+    ticker.setScaleStrategy(QCPAxisTickerFixed::ssPowers);
+    ticker.setTickStep(2);
+    QCOMPARE(generate(ticker, QCPRange(0, 0.75)).major,
+             (QVector<double> { 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75 }));
+}
+
 void TestAxisTicker::farDatesKeepTheirTicks()
 {
     QCPAxisTickerDateTime ticker;

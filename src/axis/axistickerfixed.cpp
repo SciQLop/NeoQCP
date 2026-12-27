@@ -114,7 +114,7 @@ double QCPAxisTickerFixed::getTickStep(const QCPRange& range)
         case ssPowers:
         {
             double exactStep = range.size() / double(mTickCount + qcp::kTickCountEpsilon);
-            const double power = std::trunc(qLn(exactStep) / qLn(mTickStep) + 0.5);
+            const double power = std::floor(qLn(exactStep) / qLn(mTickStep) + 0.5);
             return std::isfinite(power) ? qPow(mTickStep, power) : mTickStep; // one has no other power
         }
     }

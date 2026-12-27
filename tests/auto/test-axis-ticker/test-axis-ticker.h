@@ -10,6 +10,7 @@ private slots:
     void theWarningComesOncePerTickerUntilTheRangeFits();
     void multiplesOfATinyStepStayFinite();
     void powersOfOneAreTheStep();
+    void powersBelowOneAreTheNearest();
     void farDatesKeepTheirTicks();
     void farPiTicksKeepTheirSign();
     void longTimesFitTheirLabel();
