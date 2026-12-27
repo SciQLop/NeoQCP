@@ -443,12 +443,9 @@ void QCPAxisBase::setTicker(QSharedPointer<QCPAxisTicker> ticker)
         qcp::reportMisuse(Q_FUNC_INFO, "an axis needs a ticker");
         return;
     }
-    if (mTicker == ticker)
-        return;
-    mTicker = ticker;
     // No need to invalidate a margin cache here: the tick labels are compared per replot.
-    markAppearanceDirty();
-    qcpEmit(this, mParentPlot, &QCPAxisBase::tickerChanged, mTicker);
+    changeWith(mTicker, ticker, &QCPAxisBase::tickerChanged,
+               [this] { markAppearanceDirty(); });
 }
 
 /*!
