@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QLocale>
 
 #include <cstdio>
 
@@ -79,6 +80,9 @@ int main(int argc, char** argv)
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
+    // The figures are committed: their tick labels must not take the decimal comma of the machine
+    // that redrew them.
+    QLocale::setDefault(QLocale::c());
     QStringList args = app.arguments().mid(1);
     const QString output_dir = args.isEmpty() ? QString() : args.takeFirst();
 

@@ -105,6 +105,7 @@
 
 #include <QDir>
 #include <QFontDatabase>
+#include <QLocale>
 
 static bool shouldRun(const char* name)
 {
@@ -180,6 +181,9 @@ int main(int argc, char** argv)
     sizePointsLikeEveryPlatform();
     QApplication app(argc, argv);
     useTheBundledFont();
+    // The tick labels follow the widget's locale, the system's by default: a machine set to a
+    // French region wrote "0,8" where the reference pictures have "0.8".
+    QLocale::setDefault(QLocale::c());
     if (qEnvironmentVariableIsEmpty("QCP_TEST_CLASS")
         && !qEnvironmentVariableIsEmpty("QCP_TEST_FUNCTION"))
     {
