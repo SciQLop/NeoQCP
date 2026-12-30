@@ -3,7 +3,7 @@ requires = [
     "wheel",
     "ninja",
     "meson-python>=0.16.0",
-    "meson>=1.6,<1.13",
+    "meson>=1.13.1",
     "shiboken6==6.12.0",
     "pyside6==6.12.0",
     "shiboken6_generator==6.12.0",

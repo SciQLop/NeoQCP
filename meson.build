@@ -1,7 +1,7 @@
 project('NeoQCP', 'cpp',
   version : '2.1.1',
   default_options : ['warning_level=3', 'cpp_std=c++23,c++latest', 'buildtype=release'],
-  meson_version : '>=1.3.0',
+  meson_version : '>=1.13.1',
   license : 'GPL3',
   )
 
