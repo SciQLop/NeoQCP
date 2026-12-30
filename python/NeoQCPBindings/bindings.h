@@ -18,9 +18,11 @@
 #define QCPBubblesFeed QCPBubblesFeedTemplate
 #define QCPViolinFeed QCPViolinFeedTemplate
 #define QCPVectorFieldFeed QCPVectorFieldFeedTemplate
+// QtWidgets/QtWidgets, not <QtWidgets>: Homebrew's pkg-config adds -I<libdir>/QtWidgets.framework, where
+// <QtWidgets> is the library binary.
+#include <QtWidgets/QtWidgets>
 // QCPPlottable1D is its own base for the parser (plottable1d.h), without the 1D interface: its subclasses then
 // override nothing.
-#include <QtWidgets>
 #define override
 #endif
 #include <qcustomplot.h>
