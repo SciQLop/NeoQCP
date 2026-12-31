@@ -73,3 +73,8 @@ tests/perf/results/
 # Doxygen output for the Read the Docs API reference (docs/Doxyfile)
 docs/_api/
 docs/_build/
+
+# Meson wraps: the sources they download and the lock file (the .wrap files and packagefiles stay)
+/subprojects/*/
+!/subprojects/packagefiles/
+/subprojects/.wraplock
