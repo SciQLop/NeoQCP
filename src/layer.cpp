@@ -562,15 +562,13 @@ void QCPLayer::closePainterSlice(QCPPainter& bufferPainter)
     const QImage& image = mSliceImages[std::size_t(index)];
     QCPPlottableRhiLayer* plottables = mParentPlot ? mParentPlot->plottableRhiLayer(this) : nullptr;
     // The painter clipped every child that shared this slice, so the quad takes the whole output: a
-    // scissor of one child's rect would cut the ones painted after it. The height is the render
-    // target's, as it is for every other entry, not the buffer's: fractional ratios round apart.
-    const int outputHeight = mParentPlot ? mParentPlot->rhiOutputSize().height() : image.height();
+    // scissor of one child's rect would cut the ones painted after it.
     // A negative key never collides with a QImage cache key, and it is stable across frames: the
     // texture keeps the slice's number, not its pixels.
     if (plottables
         && plottables->addSliceImage(image, -(1 + qint64(index)),
                                      qcp::rhi::outputClip(image.size(), image.devicePixelRatio()),
-                                     image.devicePixelRatio(), outputHeight))
+                                     image.devicePixelRatio()))
         return;
     // The layer refused it: the pixels go into the buffer at their own pixels, under this layer's
     // GPU content, without the half pixel the buffer's transform would shift them by.

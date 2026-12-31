@@ -119,14 +119,14 @@ public:
       False when a rasterised command was clipped by the view it was painted for: shifting its image
       moves what it holds, it cannot reveal what the clip cut away, so the recording is replayed.
     */
-    [[nodiscard]] bool reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr, int outputHeight,
-               const QRect& clip, QPointF* delta);
+    [[nodiscard]] bool reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr,
+                             const QRect& clip, QPointF* delta);
 
     //! Drops the runs and starts a new build for \a list. Returns whether the build is kept: not
     //! when no frame could re-emit it (a recording whose commands move differently), nor for a zoom
     //! that follows a zoom.
-    [[nodiscard]] bool beginBuild(const QCPDrawList& list, const QCPTransform& transform, double dpr,
-                    int outputHeight, const QRect& clip);
+    [[nodiscard]] bool beginBuild(const QCPDrawList& list, const QCPTransform& transform,
+                                  double dpr, const QRect& clip);
 
     /*!
       Keeps \a vertices as the run a submission built; \a fillVertexCount of them are its fill.
@@ -174,7 +174,6 @@ private:
     QRect mClip;
     quint64 mList = 0;
     double mDpr = 0;
-    int mHeight = 0;
     bool mReusable = false; //!< every kept command moves alike: see beginBuild()
     bool mBuilt = false; //!< \ref mTransform is the last build's
     bool mLastBuildZoomed = false; //!< the last build scaled the one before, and none re-emitted it

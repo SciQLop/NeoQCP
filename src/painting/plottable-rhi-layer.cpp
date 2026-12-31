@@ -189,14 +189,13 @@ int QCPPlottableRhiLayer::dashUbufStride() const
 
 void QCPPlottableRhiLayer::addPlottable(std::span<const float> fillVerts,
                                         std::span<const float> strokeVerts, const QRect& clipRect,
-                                        double dpr, int outputHeight, float offsetX, float offsetY,
-                                        float alpha)
+                                        double dpr, float offsetX, float offsetY, float alpha)
 {
     if (fillVerts.empty() && strokeVerts.empty())
         return;
     PROFILE_HERE_N("QCPPlottableRhiLayer::addPlottable");
     DrawEntry entry;
-    entry.scissorRect = qcp::rhi::computeScissor(clipRect, dpr, outputHeight);
+    entry.scissorRect = qcp::rhi::deviceScissor(clipRect, dpr);
     entry.offsetX = offsetX;
     entry.offsetY = offsetY;
     entry.alpha = alpha;
@@ -232,14 +231,14 @@ bool QCPPlottableRhiLayer::extendLastSolid(const DrawEntry& entry)
 
 void QCPPlottableRhiLayer::addDashedPlottable(std::span<const float> strokeVerts,
                                               std::span<const float> dashPattern, float dashOffset,
-                                              const QRect& clipRect, double dpr, int outputHeight,
-                                              float offsetX, float offsetY, float alpha)
+                                              const QRect& clipRect, double dpr, float offsetX,
+                                              float offsetY, float alpha)
 {
     if (strokeVerts.empty())
         return;
     PROFILE_HERE_N("QCPPlottableRhiLayer::addDashedPlottable");
     DashedEntry entry;
-    entry.scissorRect = qcp::rhi::computeScissor(clipRect, dpr, outputHeight);
+    entry.scissorRect = qcp::rhi::deviceScissor(clipRect, dpr);
     entry.offsetX = offsetX;
     entry.offsetY = offsetY;
     entry.alpha = alpha;
@@ -285,21 +284,20 @@ bool QCPPlottableRhiLayer::extendLastDashed(const DashedEntry& entry)
 }
 
 bool QCPPlottableRhiLayer::addImage(const QImage& image, const QRectF& pixelRect,
-                                    const QRect& clipRect, double dpr, int outputHeight,
-                                    float offsetX, float offsetY, float alpha)
+                                    const QRect& clipRect, double dpr, float offsetX, float offsetY,
+                                    float alpha)
 {
     if (!canAddImage())
         return false;
     // A rasterised fill is already at device resolution, so its sampler never interpolates:
     // keep the linear one, as every image did before the commands had a choice.
     return addImageEntry(image, qint64(image.cacheKey()), pixelRect, { }, true, ImageKind::Raster,
-                         clipRect, dpr, outputHeight, offsetX, offsetY, alpha);
+                         clipRect, dpr, offsetX, offsetY, alpha);
 }
 
 bool QCPPlottableRhiLayer::addCommandImage(const QImage& image, const QPointF& a, const QPointF& b,
                                            const QRectF& source, bool smooth, const QRect& clipRect,
-                                           double dpr, int outputHeight, float offsetX,
-                                           float offsetY, float alpha)
+                                           double dpr, float offsetX, float offsetY, float alpha)
 {
     if (!canAddCommandImage(image.size()))
         return false;
@@ -307,26 +305,25 @@ bool QCPPlottableRhiLayer::addCommandImage(const QImage& image, const QPointF& a
     // the corners, so the quad mirrors instead of flipping back.
     const QRectF pixelRect(a, b);
     return addImageEntry(image, qint64(image.cacheKey()), pixelRect, source, smooth,
-                         ImageKind::Command, clipRect, dpr, outputHeight, offsetX, offsetY, alpha);
+                         ImageKind::Command, clipRect, dpr, offsetX, offsetY, alpha);
 }
 
 bool QCPPlottableRhiLayer::addSliceImage(const QImage& image, qint64 imageKey,
-                                         const QRect& clipRect, double dpr, int outputHeight)
+                                         const QRect& clipRect, double dpr)
 {
     if (!canAddSlice())
         return false;
     // The slice covers the output texel for texel: the quad's corners are its own bounds, and a
     // nearest sampler keeps every pixel exactly where the painter wrote it.
     const QRectF pixelRect(QPointF(0, 0), QSizeF(image.size()));
-    return addImageEntry(image, imageKey, pixelRect, { }, false, ImageKind::Slice, clipRect, dpr,
-                         outputHeight, 0, 0, 1);
+    return addImageEntry(image, imageKey, pixelRect, { }, false, ImageKind::Slice, clipRect, dpr, 0,
+                         0, 1);
 }
 
 bool QCPPlottableRhiLayer::addImageEntry(const QImage& image, qint64 imageKey,
                                          const QRectF& pixelRect, const QRectF& source, bool smooth,
                                          ImageKind kind, const QRect& clipRect, double dpr,
-                                         int outputHeight, float offsetX, float offsetY,
-                                         float alpha)
+                                         float offsetX, float offsetY, float alpha)
 {
     if (image.isNull() || mImageBroken)
         return false;
@@ -350,7 +347,7 @@ bool QCPPlottableRhiLayer::addImageEntry(const QImage& image, qint64 imageKey,
     entry.alpha = alpha;
     entry.smooth = smooth;
     entry.kind = kind;
-    entry.scissorRect = qcp::rhi::computeScissor(clipRect, dpr, outputHeight);
+    entry.scissorRect = qcp::rhi::deviceScissor(clipRect, dpr);
     mImageEntries.append(entry);
     mDrawOrder.append({ DrawKind::Image, int(mImageEntries.size()) - 1 });
     switch (kind)
@@ -834,8 +831,7 @@ void QCPPlottableRhiLayer::render(QRhiCommandBuffer* cb, const QSize& outputSize
         cb->setShaderResources(call.srb, 1, &dynamicOffset);
         const QRhiCommandBuffer::VertexInput input(call.vertices, 0);
         cb->setVertexInput(0, 1, &input);
-        cb->setScissor(
-            { call.scissor.x(), call.scissor.y(), call.scissor.width(), call.scissor.height() });
+        cb->setScissor(qcp::rhi::flipScissor(call.scissor, outputSize.height()));
         // Fill and stroke are one contiguous range: the triangles do not care which is which, so
         // one draw covers both. The image quad is four vertices.
         cb->draw(call.vertexCount, 1, call.firstVertex, 0);

@@ -125,12 +125,11 @@ int QCPScatterRhiLayer::ubufStride() const
 }
 
 void QCPScatterRhiLayer::addDraw(std::span<const float> xyz, const QCPScatterStyle& style,
-                                 const QRect& clipRect, double dpr, int outputHeight,
-                                 float offsetX, float offsetY, float alpha,
-                                 const QImage& colormapImage, int colorOffset)
+                                 const QRect& clipRect, double dpr, float offsetX, float offsetY,
+                                 float alpha, const QImage& colormapImage, int colorOffset)
 {
     DrawEntry entry;
-    entry.scissorRect = qcp::rhi::computeScissor(clipRect, dpr, outputHeight);
+    entry.scissorRect = qcp::rhi::deviceScissor(clipRect, dpr);
     entry.offsetX = offsetX;
     entry.offsetY = offsetY;
     entry.alpha = alpha;
@@ -150,7 +149,6 @@ void QCPScatterRhiLayer::addDraw(std::span<const float> xyz, const QCPScatterSty
 void QCPScatterRhiLayer::addScatter(std::span<const float> points,
                                      const QCPScatterStyle& style,
                                      const QRect& clipRect, double dpr,
-                                     int outputHeight,
                                      float offsetX, float offsetY,
                                      const QImage& colormapImage,
                                      float alpha)
@@ -158,14 +156,12 @@ void QCPScatterRhiLayer::addScatter(std::span<const float> points,
     PROFILE_HERE_N("QCPScatterRhiLayer::addScatter");
     if (points.empty() || points.size() % 3 != 0)
         return;
-    addDraw(points, style, clipRect, dpr, outputHeight, offsetX, offsetY, alpha, colormapImage,
-            -1);
+    addDraw(points, style, clipRect, dpr, offsetX, offsetY, alpha, colormapImage, -1);
 }
 
 void QCPScatterRhiLayer::addScatterColored(std::span<const float> xy, std::span<const float> rgba,
                                            const QCPScatterStyle& style, const QRect& clipRect,
-                                           double dpr, int outputHeight, float offsetX,
-                                           float offsetY, float alpha)
+                                           double dpr, float offsetX, float offsetY, float alpha)
 {
     PROFILE_HERE_N("QCPScatterRhiLayer::addScatterColored");
     const size_t n = xy.size() / 2;
@@ -180,7 +176,7 @@ void QCPScatterRhiLayer::addScatterColored(std::span<const float> xy, std::span<
     }
     const int colorOffset = static_cast<int>(mColorStaging.size() / 4);
     mColorStaging.insert(mColorStaging.end(), rgba.begin(), rgba.end());
-    addDraw(xyz, style, clipRect, dpr, outputHeight, offsetX, offsetY, alpha, {}, colorOffset);
+    addDraw(xyz, style, clipRect, dpr, offsetX, offsetY, alpha, { }, colorOffset);
 }
 
 bool QCPScatterRhiLayer::ensurePipeline(QRhiRenderPassDescriptor* rpDesc,
@@ -515,8 +511,7 @@ void QCPScatterRhiLayer::render(QRhiCommandBuffer* cb,
             cb->setVertexInput(0, 2, plainInputs, mQuadIndexBuffer, 0,
                                QRhiCommandBuffer::IndexUInt16);
 
-        cb->setScissor({entry.scissorRect.x(), entry.scissorRect.y(),
-                        entry.scissorRect.width(), entry.scissorRect.height()});
+        cb->setScissor(qcp::rhi::flipScissor(entry.scissorRect, outputSize.height()));
         cb->drawIndexed(6, entry.instanceCount, 0, 0, 0);
     }
 }

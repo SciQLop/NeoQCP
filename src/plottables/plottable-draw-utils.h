@@ -91,9 +91,9 @@ struct ExtrusionCache
 /// Adds already-extruded stroke vertices to \a layer: the dashed pipeline when \a pen is not
 /// solid, the solid one otherwise. Shared by the plottable paths and the command replay.
 /// False when a dashed pen has no dashed pipeline (it failed to build): the caller paints it.
-[[nodiscard]] bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts, const QPen& pen,
-                  float penWidth, const QRect& clipRect, double dpr, int outputHeight,
-                  const QPointF& offset = QPointF(), float alpha = 1);
+[[nodiscard]] bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts,
+                                const QPen& pen, float penWidth, const QRect& clipRect, double dpr,
+                                const QPointF& offset = QPointF(), float alpha = 1);
 
 /// Draw a polyline using the GPU path if available, otherwise QPainter.
 /// The GPU path is disabled during export (pmVectorized, pmNoCaching).

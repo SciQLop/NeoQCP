@@ -951,10 +951,10 @@ void TestColorByScalar::scatterEntriesKeepTheirOwnSizeAndMode()
     const std::vector<float> pts {10, 10, 0, 20, 20, 0};
     QImage cmap(256, 1, QImage::Format_ARGB32_Premultiplied);
     cmap.fill(Qt::red);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }), QRect(0, 0, 400, 300), 1.0, 300);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 20 }), QRect(0, 0, 400, 300), 1.0, 300,
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 10 }), QRect(0, 0, 400, 300), 1.0);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 20 }), QRect(0, 0, 400, 300), 1.0,
                      0, 0, cmap);
-    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(pts, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 6 }), QRect(0, 0, 400, 300), 1.0);
     QCOMPARE(layer.mDrawEntries.size(), 3);
     QCOMPARE(layer.mDrawEntries[0].halfSize, 5.0f);
     QCOMPARE(layer.mDrawEntries[1].halfSize, 10.0f);
@@ -972,9 +972,9 @@ void TestColorByScalar::coloredScatterStagesColoursPerMarker()
     const std::vector<float> plain {1, 1, 0};
     const std::vector<float> xy {10, 10, 20, 20};
     const std::vector<float> rgba {1, 0, 0, 1,  0, 0, 1, 1};
-    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }), QRect(0, 0, 400, 300), 1.0, 300);
+    layer.addScatter(plain, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }), QRect(0, 0, 400, 300), 1.0);
     layer.addScatterColored(xy, rgba, QCPScatterStyle(QCPScatterStyle::ssDisc,QCP::PixelLength { 8 }),
-                            QRect(0, 0, 400, 300), 1.0, 300);
+                            QRect(0, 0, 400, 300), 1.0);
     QCOMPARE(layer.mDrawEntries.size(), 2);
     const auto& e = layer.mDrawEntries[1];
     QCOMPARE(e.instanceOffset, 1);

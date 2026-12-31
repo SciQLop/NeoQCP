@@ -710,8 +710,7 @@ void TestPaintBuffer::outputClip_coversTheOutputAtFractionalRatios()
   {
     for (const QSize pixels : { QSize(400, 300), QSize(602, 451), QSize(601, 401) })
     {
-      const QRect scissor = qcp::rhi::computeScissor(qcp::rhi::outputClip(pixels, dpr), dpr,
-                                                     pixels.height());
+      const QRect scissor = qcp::rhi::deviceScissor(qcp::rhi::outputClip(pixels, dpr), dpr);
       QVERIFY2(scissor.width() >= pixels.width() && scissor.height() >= pixels.height(),
                qPrintable(QStringLiteral("dpr %1, %2x%3 output: scissor %4x%5")
                               .arg(dpr)
@@ -782,4 +781,30 @@ void TestPaintBuffer::aReassignedBufferKeepsNoStalePixels()
             red += c.alpha() > 0 && c.red() > 200 && c.green() < 80;
         }
     QCOMPARE(red, 0);
+}
+
+void TestPaintBuffer::aGrownPlotShowsItsItemsWholeOnTheFirstFrame()
+{
+    // The replot of a resize runs before QRhiWidget resizes its texture: a scissor flipped against
+    // the render target's height then would use the old one, and cut the GPU content (here an
+    // item's painter slice) above the old height until the next replot.
+    mPlot->xAxis->setRange(0, 100);
+    mPlot->yAxis->setRange(0, 100);
+    auto* span = mPlot->add<QCPItemSpan>(Qt::Vertical).get();
+    span->setRange(QCPRange(15, 35));
+    span->setBrush(QBrush(QColor(0, 100, 255)));
+    span->setBorderPen(Qt::NoPen);
+    mPlot->replot();
+    QTest::qWait(100);
+
+    mPlot->resize(800, 600);
+    QTest::qWait(300);
+    const QImage frame = mPlot->grabFramebuffer();
+    const double scale = frame.width() / double(mPlot->width());
+    const QRect rect = mPlot->axisRect()->rect();
+    const int x = int(mPlot->xAxis->coordToPixel(25) * scale);
+    const QColor top = frame.pixelColor(x, int((rect.top() + 10) * scale));
+    const QColor bottom = frame.pixelColor(x, int((rect.bottom() - 10) * scale));
+    QCOMPARE(bottom.name(), QStringLiteral("#0064ff"));
+    QCOMPARE(top.name(), QStringLiteral("#0064ff"));
 }

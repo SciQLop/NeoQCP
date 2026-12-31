@@ -33,18 +33,14 @@ public:
 
     void clear();
 
-    void addScatter(std::span<const float> points,
-                    const QCPScatterStyle& style,
-                    const QRect& clipRect, double dpr, int outputHeight,
-                    float offsetX = 0, float offsetY = 0,
-                    const QImage& colormapImage = {},
-                    float alpha = 1);
+    void addScatter(std::span<const float> points, const QCPScatterStyle& style,
+                    const QRect& clipRect, double dpr, float offsetX = 0, float offsetY = 0,
+                    const QImage& colormapImage = { }, float alpha = 1);
 
     // xy: 2 floats per marker; rgba: 4 premultiplied floats per marker.
     void addScatterColored(std::span<const float> xy, std::span<const float> rgba,
                            const QCPScatterStyle& style, const QRect& clipRect, double dpr,
-                           int outputHeight, float offsetX = 0, float offsetY = 0,
-                           float alpha = 1);
+                           float offsetX = 0, float offsetY = 0, float alpha = 1);
 
     void setAllOffsets(float offsetX, float offsetY);
     [[nodiscard]] QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
@@ -77,8 +73,8 @@ private:
     [[nodiscard]] bool createColoredPipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
     [[nodiscard]] bool uploadColors(QRhiResourceUpdateBatch* updates);
     void addDraw(std::span<const float> xyz, const QCPScatterStyle& style, const QRect& clipRect,
-                 double dpr, int outputHeight, float offsetX, float offsetY, float alpha,
-                 const QImage& colormapImage, int colorOffset);
+                 double dpr, float offsetX, float offsetY, float alpha, const QImage& colormapImage,
+                 int colorOffset);
 
     // Draws sharing a layer each keep their own marker sprite and colormap: one
     // texture pair (and its bindings) per distinct look, not one per layer.

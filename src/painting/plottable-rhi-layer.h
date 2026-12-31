@@ -21,7 +21,8 @@ public:
         float offsetX = 0; // per-draw pixel offset (applied in vertex shader)
         float offsetY = 0;
         float alpha = 1; // busy fade, multiplies the premultiplied vertex colour
-        QRect scissorRect; // in physical pixels, Y-flipped for Y-up backends
+        QRect scissorRect; // device pixels, top-left origin: flipped against the render target at
+                           // render
     };
 
     //! A dashed stroke: 7 floats per vertex (x, y, r, g, b, a, arc length in pixels).
@@ -45,21 +46,21 @@ public:
     // Geometry accumulation (called during replot)
     void clear();
     void addPlottable(std::span<const float> fillVerts, std::span<const float> strokeVerts,
-                      const QRect& clipRect, double dpr, int outputHeight, float offsetX = 0,
-                      float offsetY = 0, float alpha = 1);
+                      const QRect& clipRect, double dpr, float offsetX = 0, float offsetY = 0,
+                      float alpha = 1);
 
     // Dashed strokes have their own pipeline and vertex buffer: the solid path keeps its 6-float
     // format and pays nothing for this one.
     void addDashedPlottable(std::span<const float> strokeVerts, std::span<const float> dashPattern,
-                            float dashOffset, const QRect& clipRect, double dpr, int outputHeight,
-                            float offsetX = 0, float offsetY = 0, float alpha = 1);
+                            float dashOffset, const QRect& clipRect, double dpr, float offsetX = 0,
+                            float offsetY = 0, float alpha = 1);
 
     //! Adds \a image at \a pixelRect (device pixels) in the submission order. False when the layer
     //! cannot take another image (kMaxImages, a null image, or no image pipeline): the caller then
     //! leaves the command to the layer's painter pass. Re-adding the same image (same cache key)
     //! re-uses its texture and uploads nothing.
-    [[nodiscard]] bool addImage(const QImage& image, const QRectF& pixelRect, const QRect& clipRect, double dpr,
-                  int outputHeight, float offsetX = 0, float offsetY = 0, float alpha = 1);
+    [[nodiscard]] bool addImage(const QImage& image, const QRectF& pixelRect, const QRect& clipRect,
+                                double dpr, float offsetX = 0, float offsetY = 0, float alpha = 1);
 
     //! Adds the picture of a recorded image command: \a a is where its top-left texel lands and
     //! \a b where its bottom-right one does, in device pixels (on a reversed axis b is the smaller
@@ -68,16 +69,17 @@ public:
     //! larger than the GPU's largest texture, or no image pipeline): the caller then leaves the
     //! command to the painter.
     [[nodiscard]] bool addCommandImage(const QImage& image, const QPointF& a, const QPointF& b,
-                         const QRectF& source, bool smooth, const QRect& clipRect, double dpr,
-                         int outputHeight, float offsetX = 0, float offsetY = 0, float alpha = 1);
+                                       const QRectF& source, bool smooth, const QRect& clipRect,
+                                       double dpr, float offsetX = 0, float offsetY = 0,
+                                       float alpha = 1);
 
     //! Adds the picture of one painter slice: \a image covers the whole output at device resolution
     //! and is uploaded on every frame it is submitted, since its pixels are this frame's. \a
     //! imageKey is the slice's stable key, so its texture survives a pan and a rebuild. False when
     //! the layer cannot take it (kMaxSlices, a broken image pipeline): the caller then paints the
     //! pixels into the layer's buffer, under this layer's GPU content.
-    [[nodiscard]] bool addSliceImage(const QImage& image, qint64 imageKey, const QRect& clipRect, double dpr,
-                       int outputHeight);
+    [[nodiscard]] bool addSliceImage(const QImage& image, qint64 imageKey, const QRect& clipRect,
+                                     double dpr);
 
     //! What an image entry is: a rasterised fill the GPU cannot express, a recorded image command,
     //! or the picture of one painter slice. Each kind has its own budget.
@@ -279,8 +281,9 @@ private:
     //! The one place an image entry is created, whether a rasterised fill, a recorded command or a
     //! slice.
     [[nodiscard]] bool addImageEntry(const QImage& image, qint64 imageKey, const QRectF& pixelRect,
-                       const QRectF& source, bool smooth, ImageKind kind, const QRect& clipRect,
-                       double dpr, int outputHeight, float offsetX, float offsetY, float alpha);
+                                     const QRectF& source, bool smooth, ImageKind kind,
+                                     const QRect& clipRect, double dpr, float offsetX,
+                                     float offsetY, float alpha);
 
     void createImagePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
     [[nodiscard]] bool ensureImageTexture(ImageTexture& texture, const QSize& size);

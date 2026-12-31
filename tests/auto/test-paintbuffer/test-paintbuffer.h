@@ -41,6 +41,7 @@ private slots:
     void colormap_stallOffsetOnPan();
     void anEmptyMapsLayerCostsNoBuffer();
     void aReassignedBufferKeepsNoStalePixels();
+    void aGrownPlotShowsItsItemsWholeOnTheFirstFrame();
     void colormap_stallOffsetOnLogYPan();
     void colormap_stallOffsetNullOnZoom();
     void colormap_drawSkipsNonOverlappingStaleResample();

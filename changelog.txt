@@ -18,6 +18,10 @@ Layers.
 Dashed lines draw on desktop OpenGL and in the browser (WebGL): their shader used integer %, which GLSL 1.20 and
 GLSL ES 1.00 lack, and did not compile there.
 
+A plot that grows shows its whole content on the first frame: the GPU clip of the lines, fills and
+items was flipped against the render target's old height, so what lay above it was cut until the next
+replot.
+
 Shorter calls, and what a review of the whole library found.
   - axisRect()->twinY() and twinX() give a second value or key axis, visible, without a grid, with a range of its own.
   - plot->polarArea(row, column) gives a polar area in the place of the unused axis rect, in C++ too.

@@ -1394,17 +1394,17 @@ void TestDrawContext::zoomStreakKeepsOnlyItsFirstBuild()
     };
     const QRect clip;
     QCPRecordingCache geometry;
-    QVERIFY2(geometry.beginBuild(list, viewOf(0, 10), 1.0, kHeight, clip), "a first build keeps");
-    QVERIFY2(geometry.beginBuild(list, viewOf(0, 5), 1.0, kHeight, clip),
+    QVERIFY2(geometry.beginBuild(list, viewOf(0, 10), 1.0, clip), "a first build keeps");
+    QVERIFY2(geometry.beginBuild(list, viewOf(0, 5), 1.0, clip),
              "a zoom after a build at rest keeps");
-    QVERIFY2(!geometry.beginBuild(list, viewOf(0, 4), 1.0, kHeight, clip),
+    QVERIFY2(!geometry.beginBuild(list, viewOf(0, 4), 1.0, clip),
              "a zoom after a zoom keeps nothing");
-    QVERIFY2(geometry.beginBuild(list, viewOf(1, 5), 1.0, kHeight, clip),
+    QVERIFY2(geometry.beginBuild(list, viewOf(1, 5), 1.0, clip),
              "the pan after the streak keeps");
     geometry.commit();
     QPointF delta;
-    QVERIFY(geometry.reuse(list, viewOf(2, 6), 1.0, kHeight, clip, &delta));
-    QVERIFY2(geometry.beginBuild(list, viewOf(2, 4), 1.0, kHeight, clip),
+    QVERIFY(geometry.reuse(list, viewOf(2, 6), 1.0, clip, &delta));
+    QVERIFY2(geometry.beginBuild(list, viewOf(2, 4), 1.0, clip),
              "a zoom after a re-emitted frame keeps");
 }
 
@@ -2226,7 +2226,7 @@ void TestDrawContext::dataOffsetRectKeepsItsOffsetOnAPan()
     fixture.plot->xAxis->setRange(10, 210);
     QPointF shift;
     QVERIFY2(geometry.reuse(list, QCPTransform(fixture.plot->xAxis, fixture.plot->yAxis), 1.0,
-                            kHeight, clip, &shift),
+                            clip, &shift),
              "a pan re-emits the kept geometry instead of building it again");
     QCOMPARE(shift, QPointF(-10, 0));
 

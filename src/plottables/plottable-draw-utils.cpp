@@ -174,8 +174,8 @@ void extrudeStroke(std::span<const QPointF> pts, const QPen& pen, float penWidth
 }
 
 bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts, const QPen& pen,
-                  float penWidth, const QRect& clipRect, double dpr, int outputHeight,
-                  const QPointF& offset, float alpha)
+                  float penWidth, const QRect& clipRect, double dpr, const QPointF& offset,
+                  float alpha)
 {
     if (verts.empty())
         return false;
@@ -188,11 +188,10 @@ bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts, con
         const DashPattern pattern = dashPatternOf(pen, penWidth);
         layer.addDashedPlottable(
             verts, std::span<const float>(pattern.lengths.data(), pattern.count), pattern.offset,
-            clipRect, dpr, outputHeight, static_cast<float>(offset.x()),
-            static_cast<float>(offset.y()), alpha);
+            clipRect, dpr, static_cast<float>(offset.x()), static_cast<float>(offset.y()), alpha);
     }
     else
-        layer.addPlottable({ }, verts, clipRect, dpr, outputHeight, static_cast<float>(offset.x()),
+        layer.addPlottable({ }, verts, clipRect, dpr, static_cast<float>(offset.x()),
                            static_cast<float>(offset.y()), alpha);
     return true;
 }
@@ -219,8 +218,7 @@ bool strokePolylineCached(QCPPainter* painter, QCustomPlot* parentPlot, QCPLayer
     }
     if (cache.isEmpty())
         return false;
-    return addGpuStroke(*prl, cache.vertices, pen, penWidth, clipRect, dpr,
-                        parentPlot->rhiOutputSize().height(), gpuOffset,
+    return addGpuStroke(*prl, cache.vertices, pen, penWidth, clipRect, dpr, gpuOffset,
                         static_cast<float>(painter->opacity()));
 }
 } // namespace

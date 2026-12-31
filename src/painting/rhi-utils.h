@@ -163,16 +163,21 @@ inline QRhiVertexInputLayout strokeVertexLayout()
     return layout;
 }
 
+// The clip's device pixels, top-left origin. A draw keeps this and flips it with flipScissor() when
+// it renders: the render target's height is only known then, since a replot after a resize runs
+// before QRhiWidget resizes its texture.
+inline QRect deviceScissor(const QRect& clip, double dpr)
+{
+    return QRect(static_cast<int>(clip.x() * dpr), static_cast<int>(clip.y() * dpr),
+                 static_cast<int>(clip.width() * dpr), static_cast<int>(clip.height() * dpr));
+}
+
 // QRhiScissor always uses bottom-left origin (OpenGL convention).
 // D3D11/Vulkan/Metal backends convert to top-left internally.
-inline QRect computeScissor(const QRect& clip, double dpr, int outputHeight)
+inline QRhiScissor flipScissor(const QRect& device, int outputHeight)
 {
-    int sx = static_cast<int>(clip.x() * dpr);
-    int sy = static_cast<int>(clip.y() * dpr);
-    int sw = static_cast<int>(clip.width() * dpr);
-    int sh = static_cast<int>(clip.height() * dpr);
-    sy = outputHeight - sy - sh;
-    return QRect(sx, sy, sw, sh);
+    return QRhiScissor(device.x(), outputHeight - device.y() - device.height(), device.width(),
+                       device.height());
 }
 
 // The clip, in logical units, that covers an output of \a pixelSize: a slice is an image of the

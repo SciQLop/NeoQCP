@@ -88,7 +88,7 @@ bool mayReuseGeometry(const QCPDrawList& list)
 //! Strokes \a points on the layer, and keeps the triangles when the replay may re-emit them.
 //! \a colours, when it has one entry per point, paints each segment in its first vertex's colour.
 void addPolyline(QCPPlottableRhiLayer& layer, std::span<const QPointF> points, const QPen& pen,
-                 const QRect& clip, double dpr, int height, float alpha, bool movesWithData,
+                 const QRect& clip, double dpr, float alpha, bool movesWithData,
                  QCPRecordingCache* cache, bool closed = false, std::span<const QRgb> colours = { })
 {
     if (!qcp::canStrokeOnGpu(pen) || points.size() < 2)
@@ -100,7 +100,7 @@ void addPolyline(QCPPlottableRhiLayer& layer, std::span<const QPointF> points, c
     else
         qcp::extrudeColoredStroke(points, qcp::colorSpans(points, colours), pen, width, verts);
     const QPointF none;
-    if (!qcp::addGpuStroke(layer, verts, pen, width, clip, dpr, height, none, alpha))
+    if (!qcp::addGpuStroke(layer, verts, pen, width, clip, dpr, none, alpha))
         return; // no dashed pipeline: nothing was drawn, so nothing is kept
     if (!cache)
         return;
@@ -126,8 +126,7 @@ void appendVertex(std::vector<float>& out, const QPointF& p, const std::array<fl
 // Triangle strip between two pixel-space curves of the same length.
 void addRibbonFill(QCPPlottableRhiLayer& layer, std::span<const QPointF> upper,
                    std::span<const QPointF> lower, const QColor& color, const QRect& clip,
-                   double dpr, int height, float alpha, bool movesWithData,
-                   QCPRecordingCache* cache)
+                   double dpr, float alpha, bool movesWithData, QCPRecordingCache* cache)
 {
     const std::size_t count = std::min(upper.size(), lower.size());
     if (count < 2 || color.alpha() == 0)
@@ -161,7 +160,7 @@ void addRibbonFill(QCPPlottableRhiLayer& layer, std::span<const QPointF> upper,
         triangle(upper[i], upper[i + 1], lower[i + 1]);
         triangle(upper[i], lower[i + 1], lower[i]);
     }
-    layer.addPlottable(verts, { }, clip, dpr, height, 0, 0, alpha);
+    layer.addPlottable(verts, { }, clip, dpr, 0, 0, alpha);
     if (cache)
         cache->keepSolid(verts, int(verts.size()) / 6, movesWithData);
 }
@@ -169,14 +168,14 @@ void addRibbonFill(QCPPlottableRhiLayer& layer, std::span<const QPointF> upper,
 // A triangle fan from \a centre over the (open) \a ring: correct for any convex outline, which is
 // what a rect and an ellipse are, and cheaper than clipping a baseline tessellator to its shape.
 void fanFill(QCPPlottableRhiLayer& layer, const QPointF& centre, std::span<const QPointF> ring,
-             const QColor& color, const QRect& clip, double dpr, int height, float alpha,
-             bool movesWithData, QCPRecordingCache* cache)
+             const QColor& color, const QRect& clip, double dpr, float alpha, bool movesWithData,
+             QCPRecordingCache* cache)
 {
     const std::vector<float> verts = qcpFanFillVertices(centre, ring, color);
     if (verts.empty())
         return;
     ++fillBuilds();
-    layer.addPlottable(verts, { }, clip, dpr, height, 0, 0, alpha);
+    layer.addPlottable(verts, { }, clip, dpr, 0, 0, alpha);
     if (cache)
         cache->keepSolid(verts, int(verts.size()) / 6, movesWithData);
 }
@@ -226,7 +225,7 @@ void addRasterCommand(const QCPDrawList& list, QCPPlottableRhiLayer& layer,
         = fallback.image(listId, index, command, frame, bounds, dpr, generation, behaviour,
                          withStroke, &shift);
     const QRectF device(bounds.left() * dpr, bounds.top() * dpr, image.width(), image.height());
-    if (!layer.addImage(image, device, clip, dpr, viewport.height(), static_cast<float>(shift.x()),
+    if (!layer.addImage(image, device, clip, dpr, static_cast<float>(shift.x()),
                         static_cast<float>(shift.y()), alpha))
     {
         fallback.painterHandles(listId, index);
@@ -243,7 +242,7 @@ void addRasterCommand(const QCPDrawList& list, QCPPlottableRhiLayer& layer,
 void addCommandImage(const QCPDrawList& list, QCPPlottableRhiLayer& layer,
                      const qcp::QCPDrawCommand& variant, const QCPDrawFrame& frame,
                      qcp::QCPRasterFallback& fallback, const QRect& clip, double dpr,
-                     int outputHeight, QCPRecordingCache* cache, float alpha)
+                     QCPRecordingCache* cache, float alpha)
 {
     const auto& command = std::get<qcp::ImageCmd>(variant);
     const quint64 listId = list.id;
@@ -264,7 +263,7 @@ void addCommandImage(const QCPDrawList& list, QCPPlottableRhiLayer& layer,
     const QPointF a = qcpResolvePosition(frame, command.a);
     const QPointF b = qcpResolvePosition(frame, command.b);
     if (!layer.addCommandImage(image, a * dpr, b * dpr, command.pixels->source,
-                               command.pixels->smooth, clip, dpr, outputHeight, 0, 0, alpha))
+                               command.pixels->smooth, clip, dpr, 0, 0, alpha))
     {
         fallback.painterHandles(listId, index);
         return;
@@ -323,7 +322,7 @@ void paintWholeRecording(const QCPDrawList& list, QCPPlottableRhiLayer& layer,
 // mapped again from the resolve cache even when the plottable geometry is re-emitted.
 void addMarker(QCPScatterRhiLayer& scatter, const qcp::MarkersCmd& markers, QCPResolveCache& cache,
                const QCPDrawFrame& frame, quint64 generation, const QRect& clip, double dpr,
-               int height, float alpha)
+               float alpha)
 {
     const std::span<const QPointF> resolved
         = cache.pixels(markers.points, generation, frame.transform);
@@ -338,7 +337,7 @@ void addMarker(QCPScatterRhiLayer& scatter, const qcp::MarkersCmd& markers, QCPR
             xyz[3 * i + 1] = static_cast<float>(resolved[i].y());
             xyz[3 * i + 2] = 0.0f;
         }
-        scatter.addScatter(xyz, *markers.style, clip, dpr, height, 0, 0, {}, alpha);
+        scatter.addScatter(xyz, *markers.style, clip, dpr, 0, 0, { }, alpha);
         return;
     }
     std::vector<float>& xy = markerScratch();
@@ -357,16 +356,16 @@ void addMarker(QCPScatterRhiLayer& scatter, const qcp::MarkersCmd& markers, QCPR
             = qcp::rhi::premultipliedColor(QColor::fromRgba((*markers.colours)[i]));
         std::copy(colour.begin(), colour.end(), rgba.begin() + std::ptrdiff_t(4 * i));
     }
-    scatter.addScatterColored(xy, rgba, *markers.style, clip, dpr, height, 0, 0, alpha);
+    scatter.addScatterColored(xy, rgba, *markers.style, clip, dpr, 0, 0, alpha);
 }
 
 void addMarkers(const QCPDrawList& list, QCPScatterRhiLayer& scatter, QCPResolveCache& cache,
                 const QCPDrawFrame& frame, quint64 generation, const QRect& clip, double dpr,
-                int height, float alpha)
+                float alpha)
 {
     for (const qcp::QCPDrawCommand& command : list.commands)
         if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
-            addMarker(scatter, *markers, cache, frame, generation, clip, dpr, height, alpha);
+            addMarker(scatter, *markers, cache, frame, generation, clip, dpr, alpha);
 }
 
 //! Hands a kept recording back to the layer: one submission per run, in the recording's order,
@@ -374,7 +373,7 @@ void addMarkers(const QCPDrawList& list, QCPScatterRhiLayer& scatter, QCPResolve
 //! rasterised command is re-submitted from the raster cache, its texture untouched.
 void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlottableRhiLayer& layer,
                 qcp::QCPRasterFallback& fallback, const QCPDrawFrame& frame, quint64 generation,
-                const QRect& clip, double dpr, int height, const QPointF& delta, float alpha)
+                const QRect& clip, double dpr, const QPointF& delta, float alpha)
 {
     const std::span<const float> solid = kept.solidVertices();
     const std::span<const float> dashed = kept.dashedVertices();
@@ -390,8 +389,8 @@ void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlott
                 const std::span<const float> vertices
                     = solid.subspan(std::size_t(run.first) * 6, std::size_t(run.vertexCount) * 6);
                 const auto fill = std::size_t(run.fillVertexCount) * 6;
-                layer.addPlottable(vertices.first(fill), vertices.subspan(fill), clip, dpr, height,
-                                   offsetX, offsetY, alpha);
+                layer.addPlottable(vertices.first(fill), vertices.subspan(fill), clip, dpr, offsetX,
+                                   offsetY, alpha);
                 break;
             }
             case QCPRecordingCache::RunKind::Dashed:
@@ -400,7 +399,7 @@ void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlott
                     = dashed.subspan(std::size_t(run.first) * 7, std::size_t(run.vertexCount) * 7);
                 layer.addDashedPlottable(
                     vertices, std::span<const float>(run.pattern, std::size_t(run.patternCount)),
-                    run.dashOffset, clip, dpr, height, offsetX, offsetY, alpha);
+                    run.dashOffset, clip, dpr, offsetX, offsetY, alpha);
                 break;
             }
             case QCPRecordingCache::RunKind::Raster:
@@ -413,7 +412,7 @@ void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlott
                     behaviour, qcp::strokeGoesToRaster(command, layer.dashedAvailable()));
                 const QRectF device(run.bounds.left() * dpr, run.bounds.top() * dpr, image.width(),
                                     image.height());
-                QCP_CHECK(layer.addImage(image, device, clip, dpr, height, offsetX, offsetY, alpha),
+                QCP_CHECK(layer.addImage(image, device, clip, dpr, offsetX, offsetY, alpha),
                           "the recording's image cannot join the layer");
                 break;
             }
@@ -425,8 +424,8 @@ void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlott
                 const QPointF a(run.bounds.left() * dpr, run.bounds.top() * dpr);
                 const QPointF b(run.bounds.right() * dpr, run.bounds.bottom() * dpr);
                 if (!layer.addCommandImage(command.pixels->image, a, b, command.pixels->source,
-                                           command.pixels->smooth, clip, dpr, height, offsetX,
-                                           offsetY, alpha))
+                                           command.pixels->smooth, clip, dpr, offsetX, offsetY,
+                                           alpha))
                     fallback.painterHandles(list.id, quint64(run.index));
                 break;
             }
@@ -474,10 +473,10 @@ QCPResolveCache::pixels(const std::shared_ptr<const std::vector<QPointF>>& recor
 }
 
 bool QCPRecordingCache::reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr,
-                              int outputHeight, const QRect& clip, QPointF* delta)
+                              const QRect& clip, QPointF* delta)
 {
     const bool same = mReusable && mValid && !mClippedRaster && list.id == mList
-        && qFuzzyCompare(dpr, mDpr) && outputHeight == mHeight && clip == mClip
+        && qFuzzyCompare(dpr, mDpr) && clip == mClip
         && transform.isTranslationOf(mTransform, delta);
     if (!same)
         mValid = false;
@@ -487,7 +486,7 @@ bool QCPRecordingCache::reuse(const QCPDrawList& list, const QCPTransform& trans
 }
 
 bool QCPRecordingCache::beginBuild(const QCPDrawList& list, const QCPTransform& transform,
-                                   double dpr, int outputHeight, const QRect& clip)
+                                   double dpr, const QRect& clip)
 {
     mSolid.clear();
     mDashed.clear();
@@ -505,7 +504,6 @@ bool QCPRecordingCache::beginBuild(const QCPDrawList& list, const QCPTransform& 
     mList = list.id;
     mTransform = transform;
     mDpr = dpr;
-    mHeight = outputHeight;
     mClip = clip;
     mValid = false;
     mSpoiled = !keeps;
@@ -614,7 +612,6 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                       float alpha, int firstCommand, int lastCommand)
 {
     PROFILE_HERE_N("qcpReplayWithRhi");
-    const int outputHeight = outputSize.height();
     const QRect clip = frame.clip.isEmpty() ? QRect() : frame.clip.toAlignedRect();
     const int end = lastCommand < 0 ? int(list.commands.size()) : lastCommand;
     // A range is one run of a recording its caller splits in call order: nothing it builds can be
@@ -622,8 +619,7 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
     const bool partial = firstCommand != 0 || end != int(list.commands.size());
 
     QPointF delta;
-    if (!partial && geometry
-        && geometry->reuse(list, frame.transform, dpr, outputHeight, clip, &delta))
+    if (!partial && geometry && geometry->reuse(list, frame.transform, dpr, clip, &delta))
     {
         // The images it holds are still the layer's; when the re-recorded plottables took their
         // room, it is painted whole like a recording that does not fit when it is built.
@@ -634,9 +630,9 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
         }
         // A pan (or a frame that changed nothing): the recording is already built, it only needs
         // its data-space runs shifted. Markers live in another layer, which is rebuilt anyway.
-        replayKept(list, *geometry, plottables, fallback, frame, generation, clip, dpr,
-                   outputHeight, delta, alpha);
-        addMarkers(list, scatter, cache, frame, generation, clip, dpr, outputHeight, alpha);
+        replayKept(list, *geometry, plottables, fallback, frame, generation, clip, dpr, delta,
+                   alpha);
+        addMarkers(list, scatter, cache, frame, generation, clip, dpr, alpha);
         return;
     }
 
@@ -657,8 +653,7 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
     // The cache the build keeps into: none on a frame whose vertices no later frame can re-emit,
     // nor on a range of one.
     const bool canKeep
-        = !partial && geometry
-        && geometry->beginBuild(list, frame.transform, dpr, outputHeight, clip);
+        = !partial && geometry && geometry->beginBuild(list, frame.transform, dpr, clip);
     QCPRecordingCache* const keep = canKeep ? geometry : nullptr;
     std::vector<QPointF>& pixels = pixelScratch();
 
@@ -680,8 +675,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                                 bool closed = false, std::span<const QRgb> colours = { })
         {
             if (!strokeRaster)
-                addPolyline(plottables, points, pen, clip, dpr, outputHeight, alpha, dataOnly,
-                            keep, closed, colours);
+                addPolyline(plottables, points, pen, clip, dpr, alpha, dataOnly, keep, closed,
+                            colours);
         };
         std::visit(
             [&](const auto& cmd)
@@ -719,8 +714,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                     // Pairing upper[i] with lower[i] is only a ribbon when the two series line up;
                     // otherwise the fill is an image.
                     if (qcp::gpuCanFill(cmd.brush) && upper.size() == lower.size())
-                        addRibbonFill(plottables, upper, lower, cmd.brush.color(), clip, dpr,
-                                      outputHeight, alpha, true, keep);
+                        addRibbonFill(plottables, upper, lower, cmd.brush.color(), clip, dpr, alpha,
+                                      true, keep);
                     else
                         raster();
                 }
@@ -736,7 +731,7 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                                                                box.bottomRight(),
                                                                box.bottomLeft() };
                         fanFill(plottables, box.center(), corners, cmd.brush.color(), clip, dpr,
-                                outputHeight, alpha, dataOnly, keep);
+                                alpha, dataOnly, keep);
                     }
                     raster();
                     pixels.assign({ box.topLeft(), box.topRight(), box.bottomRight(),
@@ -750,8 +745,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                     const QRectF box = QRectF(a, b).normalized();
                     const std::vector<QPointF> ring = qcpEllipseRing(box);
                     if (qcp::gpuCanFill(cmd.brush) && !needs.fill && !strokeRaster)
-                        fanFill(plottables, box.center(), ring, cmd.brush.color(), clip, dpr,
-                                outputHeight, alpha, dataOnly, keep);
+                        fanFill(plottables, box.center(), ring, cmd.brush.color(), clip, dpr, alpha,
+                                dataOnly, keep);
                     raster();
                     stroke(qcpRingOf(ring), cmd.pen, true);
                 }
@@ -771,8 +766,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                                      2.0 * cmd.radius, 2.0 * cmd.radius);
                     const std::vector<QPointF> ring = qcpEllipseRing(box);
                     if (qcp::gpuCanFill(cmd.brush) && !needs.fill && !strokeRaster)
-                        fanFill(plottables, centre, ring, cmd.brush.color(), clip, dpr, outputHeight,
-                                alpha, dataOnly, keep);
+                        fanFill(plottables, centre, ring, cmd.brush.color(), clip, dpr, alpha,
+                                dataOnly, keep);
                     raster();
                     stroke(qcpRingOf(ring), cmd.pen, true);
                 }
@@ -804,8 +799,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                             const std::array<QPointF, 4> corners { box.topLeft(), box.topRight(),
                                                                    box.bottomRight(),
                                                                    box.bottomLeft() };
-                            fanFill(plottables, box.center(), corners, colour, clip, dpr,
-                                    outputHeight, alpha, dataOnly, keep);
+                            fanFill(plottables, box.center(), corners, colour, clip, dpr, alpha,
+                                    dataOnly, keep);
                         }
                         pixels.assign({ box.topLeft(), box.topRight(), box.bottomRight(),
                                         box.bottomLeft(), box.topLeft() });
@@ -831,8 +826,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                             = uniform ? cmd.brush.color() : QColor::fromRgba(boxes.fills[i]);
                         const std::vector<QPointF> ring = qcpEllipseRing(box);
                         if (fillEach && canFill && colour.alpha() != 0)
-                            fanFill(plottables, box.center(), ring, colour, clip, dpr, outputHeight,
-                                    alpha, dataOnly, keep);
+                            fanFill(plottables, box.center(), ring, colour, clip, dpr, alpha,
+                                    dataOnly, keep);
                         stroke(qcpRingOf(ring), cmd.pen, true);
                     }
                 }
@@ -846,7 +841,7 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                 }
                 else if constexpr (std::is_same_v<T, qcp::MarkersCmd>)
                 {
-                    addMarker(scatter, cmd, cache, frame, generation, clip, dpr, outputHeight, alpha);
+                    addMarker(scatter, cmd, cache, frame, generation, clip, dpr, alpha);
                 }
                 else if constexpr (std::is_same_v<T, qcp::ImageCmd>)
                 {
@@ -854,8 +849,8 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                     // which draws it on the PainterOnly pass; dataOnly is what commandKind()
                     // answered above.
                     if (dataOnly)
-                        addCommandImage(list, plottables, command, frame, fallback, clip, dpr,
-                                        outputHeight, keep, alpha);
+                        addCommandImage(list, plottables, command, frame, fallback, clip, dpr, keep,
+                                        alpha);
                 }
             },
             command);
