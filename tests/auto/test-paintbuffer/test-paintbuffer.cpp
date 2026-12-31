@@ -788,6 +788,8 @@ void TestPaintBuffer::aGrownPlotShowsItsItemsWholeOnTheFirstFrame()
     // The replot of a resize runs before QRhiWidget resizes its texture: a scissor flipped against
     // the render target's height then would use the old one, and cut the GPU content (here an
     // item's painter slice) above the old height until the next replot.
+    if (!mPlot->rhi())
+        QSKIP("No QRhi available - the frame comes from the GPU");
     mPlot->xAxis->setRange(0, 100);
     mPlot->yAxis->setRange(0, 100);
     auto* span = mPlot->add<QCPItemSpan>(Qt::Vertical).get();

@@ -121,7 +121,7 @@ The [migration guide](https://neoqcp.readthedocs.io/en/latest/migrating.html) li
 ## Building and testing
 
 You need Qt 6.7 or newer with Qt Shader Tools, a C++23 compiler (GCC 14, Clang 18 or Apple Clang 16,
-MSVC 17.10), Meson 1.3 or newer and Ninja.
+MSVC 17.10), Meson 1.13.1 or newer and Ninja.
 The tests and examples build with Meson:
 
 ```bash

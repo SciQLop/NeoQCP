@@ -628,6 +628,7 @@
     <rejection class="QCPLayer" field-name="mName"/>
     <rejection class="QCPLayer" field-name="mMode"/>
     <rejection class="QCPLayer" field-name="mOpenSlice"/>
+    <rejection class="QCPLayer" field-name="mOwnsPaintBuffer"/>
     <rejection class="QCPLayer" field-name="mParentPlot"/>
     <rejection class="QCPLayer" field-name="mScreenPass"/>
     <rejection class="QCPLayer" field-name="mSliceCount"/>

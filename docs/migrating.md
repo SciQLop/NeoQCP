@@ -13,7 +13,7 @@ There is no single `qcustomplot.h` / `qcustomplot.cpp` pair to drop into your pr
 - Add NeoQCP as a Meson subproject and ask for the `NeoQCP` dependency. {doc}`getting-started` shows the wrap file and the `meson.build` lines.
 - Keep including one header: `#include <qcustomplot.h>`. It pulls in everything.
 - The C++ standard is C++23 (GCC 14, Clang 18 or Apple Clang 16, MSVC 17.10). Your project needs the same
-  to include the headers; Meson 1.3 or newer builds it.
+  to include the headers; Meson 1.13.1 or newer builds it.
 - The data calls (`setData()`, `addData()`, the data constructors, `line()`, `bar()`, ...) copy the arrays
   you pass, and take over a `std::vector<double>` you `std::move` in. Only code that names the type of
   such a call (a member pointer, a subclass hiding it) changes.
