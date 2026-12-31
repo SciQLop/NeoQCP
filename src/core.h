@@ -677,10 +677,11 @@ private:
     void followAreaLayer(QCPLayerable* object, const QCPArea* area);
     //! Whether \a layer is the data layer of one of this plot's insets.
     [[nodiscard]] bool isInsetDataLayer(const QCPLayer* layer) const;
-    // Whether a layer may be replaced by a move onto an area: the object's default one ("main" for
-    // a plottable, "annotations" for an item) or an inset's data layer. A layer the user chose
-    // stays where it is.
-    [[nodiscard]] bool isDefaultOrInsetDataLayer(const QCPLayer* layer, bool item) const;
+    // Whether a layer may be replaced by a move onto an area: the object's default one (defaultLayer)
+    // or an inset's data layer. A layer the user chose stays where it is.
+    [[nodiscard]] bool isDefaultOrInsetDataLayer(const QCPLayer* layer, const QCPLayerable* object) const;
+    [[nodiscard]] QCPLayer* defaultLayer(const QCPLayerable* object) const;
+    [[nodiscard]] QCPLayer* initialLayer(const QCPPlottable* plottable) const;
     void cutAnchorLinks(QCPItem* item);
     // The ancestor watch of an aligned plot; QCPAlignmentGroup and QCPLayout call in as friends.
     static bool isAligned(const QCPLayoutElement* element);
@@ -1011,7 +1012,7 @@ protected:
     void resetPaintBuffers();
     void recordReplotTime(const QElapsedTimer& replotTimer);
     void setupPaintBuffers();
-    void assignLayerBuffers();
+    QSet<QCPAbstractPaintBuffer*> assignLayerBuffers();
     [[nodiscard]] bool bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>& buffer) const;
     [[nodiscard]] QCPAbstractPaintBuffer* createPaintBuffer(const QString& layerName);
     [[nodiscard]] bool hasInvalidatedPaintBuffers();

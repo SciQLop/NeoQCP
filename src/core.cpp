@@ -690,6 +690,10 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     // create initial layers:
     mLayers.append(new QCPLayer(this, QLatin1String("background")));
     mLayers.append(new QCPLayer(this, QLatin1String("grid")));
+    // Colour maps, under "main": a line stays over a map whatever the order they were added in.
+    // Buffered, so a pan shifts the map's texture; while it is empty it shares the buffer below
+    // (assignLayerBuffers) and costs nothing.
+    mLayers.append(new QCPLayer(this, QLatin1String("maps")));
     mLayers.append(new QCPLayer(this, QLatin1String("main")));
     mLayers.append(new QCPLayer(this, QLatin1String("annotations")));
     mLayers.append(new QCPLayer(this, QLatin1String("axes")));
@@ -700,6 +704,7 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     layer(QLatin1String("overlay"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("main"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("annotations"))->setMode(QCPLayer::lmBuffered);
+    layer(QLatin1String("maps"))->setMode(QCPLayer::lmBuffered);
 
     // create initial layout, axis rect and legend:
     createPlotLayout();
@@ -1980,7 +1985,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     // put it on a layer of its own.
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
         if (QCPLayer* own = rect->ownDataLayer();
-            own && isDefaultOrInsetDataLayer(plottable->layer(), false))
+            own && isDefaultOrInsetDataLayer(plottable->layer(), plottable))
             plottable->setLayer(QCPHandle<QCPLayer>(own));
     return true;
 }
@@ -1988,8 +1993,8 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
 /*! \internal
 
   A plottable or an item whose area changed joins the data layer of the inset it now hangs on, and
-  goes back to the layer it would have had outside one ("main" for a plottable, "annotations" for an
-  item) when it leaves: an inset's opaque background covers everything under its own layers, so the
+  goes back to the layer it would have had outside one (\ref defaultLayer: "main", "maps" for a
+  colour map, "annotations" for an item) when it leaves: an inset's opaque background covers everything under its own layers, so the
   plot's default layers would hide it. Only an object on one of those default layers, or on another
   inset's data layer, moves: a layer the user chose stays, and the inset's background covers the
   object instead.
@@ -1998,7 +2003,6 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
 {
     if (!object || isBeingDestroyed() || !object->layer())
         return;
-    const bool item = qobject_cast<QCPItem*>(object) != nullptr;
     QCPLayer* own = nullptr;
     if (const auto* rect = qobject_cast<const QCPAxisRect*>(area))
         own = rect->ownDataLayer();
@@ -2007,9 +2011,9 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     {
         if (!isInsetDataLayer(object->layer()))
             return;
-        target = item ? layer(QLatin1String("annotations")).get() : layer(QLatin1String("main")).get();
+        target = defaultLayer(object);
     }
-    else if (!isDefaultOrInsetDataLayer(object->layer(), item))
+    else if (!isDefaultOrInsetDataLayer(object->layer(), object))
         return;
     if (target && target != object->layer())
         object->setLayer(QCPHandle<QCPLayer>(target));
@@ -2020,12 +2024,43 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
   Whether a move onto an area may take \a layer away from an object: its default layer ("main" for a
   plottable, "annotations" for an item) or an inset's data layer. Anything else is the user's choice.
 */
-bool QCustomPlot::isDefaultOrInsetDataLayer(const QCPLayer* layer, bool item) const
+bool QCustomPlot::isDefaultOrInsetDataLayer(const QCPLayer* layer, const QCPLayerable* object) const
 {
     if (!layer)
         return false;
-    const QLatin1String defaultName(item ? "annotations" : "main");
-    return layer->name() == defaultName || isInsetDataLayer(layer);
+    return layer == defaultLayer(object) || isInsetDataLayer(layer);
+}
+
+/*! \internal
+
+  The layer \a object has outside an inset: "annotations" for an item, its \ref
+  QCPPlottable::defaultLayerName for a plottable ("maps" for a colour map), "main" when that layer
+  is gone. The current layer plays no part: an object leaving an inset goes back to its own layer.
+*/
+QCPLayer* QCustomPlot::defaultLayer(const QCPLayerable* object) const
+{
+    if (qobject_cast<const QCPItem*>(object))
+        return layer(QLatin1String("annotations")).get();
+    if (const auto* plottable = qobject_cast<const QCPPlottable*>(object))
+        if (const QCPHandle<QCPLayer> own = layer(plottable->defaultLayerName()))
+            return own.get();
+    return layer(QLatin1String("main")).get();
+}
+
+/*! \internal
+
+  The layer \a plottable joins when it has none: its \ref QCPPlottable::defaultLayerName ("maps" for
+  a colour map) while the current layer is still "main", the current layer otherwise. A current
+  layer the user chose wins, and so does a default layer the user removed.
+*/
+QCPLayer* QCustomPlot::initialLayer(const QCPPlottable* plottable) const
+{
+    QCPLayer* current = mCurrentLayer.get();
+    if (!plottable || !current || current->name() != QLatin1String("main"))
+        return current;
+    if (const QCPHandle<QCPLayer> wanted = layer(plottable->defaultLayerName()))
+        return wanted.get();
+    return current;
 }
 
 //! \internal
@@ -5542,9 +5577,8 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
             QCP_CHECK(legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
                       "a live legend takes every plottable it allows");
     }
-    if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
-                             // (via QCPLayerable constructor)
-        plottable->setLayerRaw(mCurrentLayer.get());
+    if (!plottable->layer()) // a plottable is built outside a plot: it has none until it joins
+        plottable->setLayerRaw(initialLayer(plottable));
     return true;
 }
 

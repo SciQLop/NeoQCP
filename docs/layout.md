@@ -211,7 +211,7 @@ It has its own four axes and an opaque background in the plot's background colou
 Its grid is painted with it, on its own background layer, not by the plot's GPU grid layer: that one draws a rect's grid far below the inset.
 It draws above everything of the parent, plottables added to the parent later included: it has its own layers above the plot's "axes" layer.
 A newer inset draws above the older ones, and an inset of an inset stays inside its parent's stack.
-A plottable or an item moved onto an inset's axes (its `setAxisRect`, an item position's `setAxisRect`) joins the inset's own data layer, so it is drawn in the inset; moved back off, it returns to the plot's `"main"` or `"annotations"` layer and goes under the inset's background.
+A plottable or an item moved onto an inset's axes (its `setAxisRect`, an item position's `setAxisRect`) joins the inset's own data layer, so it is drawn in the inset; moved back off, it returns to the plot's `"main"` (`"maps"` for a colour map) or `"annotations"` layer and goes under the inset's background.
 Only an object on one of those default layers moves: one you put on a layer of your own stays there, and the inset's background then draws over it.
 An item whose positions name different areas follows the first position that names one, so a connector from the parent into an inset measures in the parent and stays under the inset.
 The three layers are named `inset N back`, `inset N data` and `inset N axes`, N counting the insets the plot has ever made, so `plot.layer("inset 1 data")` finds one and the numbers keep their meaning after an inset is deleted.

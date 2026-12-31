@@ -510,7 +510,12 @@ void TestBuilder::addEveryPlottable()
     QVERIFY(add(plot));
     QCOMPARE(plot.plottableCount(), 1);
     QCOMPARE(plot.plottable()->keyAxis(), plot.xAxis);
-    QCOMPARE(plot.plottable()->layer(), plot.currentLayer());
+    // The current layer, "maps" for a colour map: named here, not read from defaultLayerName(), so
+    // a class that lost its override fails.
+    const QCPPlottable* added = plot.plottable().get();
+    const bool map = qobject_cast<const QCPColorMap*>(added) || qobject_cast<const QCPHistogram2D*>(added)
+        || qobject_cast<const QCPHexbin*>(added) || qobject_cast<const QCPPolarColorMap*>(added);
+    QCOMPARE(added->layer()->name(), map ? QStringLiteral("maps") : QStringLiteral("main"));
     QCOMPARE(gMisuses, 0);
 }
 

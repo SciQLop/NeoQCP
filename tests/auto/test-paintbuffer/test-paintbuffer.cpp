@@ -514,7 +514,7 @@ void TestPaintBuffer::colormap_stallOffsetOnPan()
         qcp::computeViewportOffset(mPlot->xAxis, mPlot->yAxis, oldKey, oldVal);
     QVERIFY(!expected.isNull());
     QCOMPARE(cm->stallPixelOffset(), expected);
-    QCOMPARE(mPlot->layer("main")->pixelOffset(), expected);  // layer aggregates it
+    QCOMPARE(cm->layer()->pixelOffset(), expected);  // its layer, "maps", aggregates it
 }
 
 void TestPaintBuffer::colormap_stallOffsetOnLogYPan()
@@ -721,4 +721,65 @@ void TestPaintBuffer::outputClip_coversTheOutputAtFractionalRatios()
                               .arg(scissor.height())));
     }
   }
+}
+
+void TestPaintBuffer::anEmptyMapsLayerCostsNoBuffer()
+{
+    // "maps" is buffered so a pan shifts a colour map's texture, but a plot without a map must not
+    // pay a viewport-sized buffer for it: the empty layer shares the buffer below.
+    mPlot->replot();
+    const int without = int(mPlot->mPaintBuffers.size());
+    const QCPHandle<QCPLayer> maps = mPlot->layer(QStringLiteral("maps"));
+    QVERIFY(maps);
+    QCOMPARE(maps->mPaintBuffer.toStrongRef(), mPlot->layer(QStringLiteral("grid"))->mPaintBuffer.toStrongRef());
+
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    QCOMPARE(cm->layer(), maps);
+    mPlot->replot();
+    QCOMPARE(int(mPlot->mPaintBuffers.size()), without + 1);
+    QVERIFY(maps->mPaintBuffer.toStrongRef() != mPlot->layer(QStringLiteral("grid"))->mPaintBuffer.toStrongRef());
+
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(cm));
+    mPlot->replot();
+    QCOMPARE(int(mPlot->mPaintBuffers.size()), without);
+}
+
+void TestPaintBuffer::aReassignedBufferKeepsNoStalePixels()
+{
+    // A colour map joining the empty "maps" layer gives it a buffer: the one "main" drew into
+    // until then, by position. The map is still binning, which normally keeps a buffer's old
+    // pixels to avoid a blink; here they are main's, which drew again into its new buffer, and
+    // would show twice.
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(std::vector<double> { 0, 10 }, std::vector<double> { 0, 100 });
+    graph->setPen(QPen(Qt::red, 20));
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 100);
+    mPlot->replot();
+    const QSharedPointer<QCPAbstractPaintBuffer> mainBefore
+        = mPlot->layer(QStringLiteral("main"))->mPaintBuffer.toStrongRef();
+
+    auto* cm = mPlot->add<QCPColorMap>().get();
+    std::vector<double> x { 0, 5, 10 }, y { 0, 50, 100 };
+    cm->setData(std::move(x), std::move(y), std::vector<double>(9, 1.0));
+    QVERIFY(!static_cast<QCPPlottable*>(cm)->canProduceContent());   // still binning: keeps old pixels
+    mPlot->replot();
+    const QSharedPointer<QCPAbstractPaintBuffer> maps
+        = mPlot->layer(QStringLiteral("maps"))->mPaintBuffer.toStrongRef();
+    QCOMPARE(maps, mainBefore);   // the case: maps took main's old buffer
+
+    QImage image(mPlot->viewport().size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QCPPainter painter(&image);
+        maps->draw(&painter);
+    }
+    int red = 0;
+    for (int py = 0; py < image.height(); ++py)
+        for (int px = 0; px < image.width(); ++px)
+        {
+            const QColor c = image.pixelColor(px, py);
+            red += c.alpha() > 0 && c.red() > 200 && c.green() < 80;
+        }
+    QCOMPARE(red, 0);
 }

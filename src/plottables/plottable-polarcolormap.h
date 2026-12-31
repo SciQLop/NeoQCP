@@ -130,6 +130,8 @@ public:
     {
         return stickyDataRange(side);
     }
+    //! On the "maps" layer by default: a line added before the map stays over it.
+    [[nodiscard]] QString defaultLayerName() const override { return QStringLiteral("maps"); }
 
 protected:
     void draw(QCPDrawContext& context) const override;

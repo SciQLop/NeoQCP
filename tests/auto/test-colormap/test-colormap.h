@@ -120,6 +120,8 @@ private slots:
   void aLoneCellFitsItsWholeRange();
   void everyColourMapIsListedByItsScale();
   void arrayCellEdgesPlaceUnevenCells();
+  void aMapGoesUnderTheLinesAddedBeforeIt();
+  void aMapFollowsACurrentLayerTheUserChose();
 
 private:
   QCustomPlot *mPlot;

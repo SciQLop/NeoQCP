@@ -147,6 +147,8 @@ public:
     [[nodiscard]] const void* dataSourceIdentity() const override { return mDataSource.get(); }
     //! An export bins synchronously, so the screen and export recordings differ.
     [[nodiscard]] bool resolvesForTheExport() const override { return true; }
+    //! On the "maps" layer by default: a line added before the map stays over it.
+    [[nodiscard]] QString defaultLayerName() const override { return QStringLiteral("maps"); }
     using QCPColorMapped::drawLegendIcon;
 public Q_SLOTS:
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;

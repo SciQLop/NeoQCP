@@ -205,6 +205,8 @@ public:
     // Exposed for tests: the labels the last draw placed.
     [[nodiscard]] const QVector<ContourLabel>& lastContourLabels() const { return mContours.lastLabels(); }
 
+    //! On the "maps" layer by default: a line added before the map stays over it.
+    [[nodiscard]] QString defaultLayerName() const override { return QStringLiteral("maps"); }
     using QCPColorMapped::drawLegendIcon;
     //! A hit anywhere on the cells takes the whole map.
     [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;

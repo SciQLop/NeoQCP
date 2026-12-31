@@ -62,7 +62,7 @@ Each paint buffer is a `QCPPaintBufferRhi` which wraps:
 - A `QRhiTexture*` (GPU texture, lazily created), in BGRA8 when the backend supports it so the upload needs no swizzle, RGBA8 otherwise
 - A dirty flag (`mNeedsUpload`) set when painting finishes
 
-Layers in `lmBuffered` mode get a buffer of their own; consecutive `lmLogical` layers share one. The default layers are `background`, `grid`, `main`, `annotations`, `axes`, `legend` and `overlay`, and `main`, `annotations` and `overlay` are buffered.
+Layers in `lmBuffered` mode get a buffer of their own; consecutive `lmLogical` layers share one. The default layers are `background`, `grid`, `maps`, `main`, `annotations`, `axes`, `legend` and `overlay`, and `maps`, `main`, `annotations` and `overlay` are buffered. A buffered layer with nothing on it draws into a shared buffer, like a logical layer, and gets its own at the replot after something joins it; the buffers whose layers changed are cleared and repainted, so `maps` costs nothing in a plot without a colour map.
 
 ### Phase 2: Render
 

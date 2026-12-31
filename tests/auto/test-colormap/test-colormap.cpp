@@ -2877,3 +2877,39 @@ void TestColorMap::everyColourMapIsListedByItsScale()
     QCOMPARE(maps[1].get(), cells.get());
     QCOMPARE(maps[2].get(), arrays.get());
 }
+
+void TestColorMap::aMapGoesUnderTheLinesAddedBeforeIt()
+{
+  // The Dual Y-Axis demo: a graph added first, then a map on the same axis rect. The map takes the
+  // "maps" layer, below "main", so the line is not covered.
+  QCustomPlot plot;
+  QCPGraph *graph = plot.add<QCPGraph>().get();
+  QCPColorMap *map = plot.add<QCPColorMap>().get();
+  QCPHistogram2D *histogram = plot.add<QCPHistogram2D>().get();
+  QCPHexbin *hexbin = plot.add<QCPHexbin>().get();
+  QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
+  QCOMPARE(map->layer()->name(), QStringLiteral("maps"));
+  QCOMPARE(histogram->layer()->name(), QStringLiteral("maps"));
+  QCOMPARE(hexbin->layer()->name(), QStringLiteral("maps"));
+  // A polar colour map too, in a polar area.
+  QCustomPlot polar;
+  polar.plotLayout()->clear();
+  auto *area = new QCPPolarArea(&polar);
+  QVERIFY(polar.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+  QCOMPARE(area->add<QCPPolarColorMap>()->layer()->name(), QStringLiteral("maps"));
+  QVERIFY(map->layer()->index() < graph->layer()->index());
+  // Buffered, so a pan shifts the map's texture.
+  QCOMPARE(map->layer()->mode(), QCPLayer::lmBuffered);
+}
+
+void TestColorMap::aMapFollowsACurrentLayerTheUserChose()
+{
+  QCustomPlot plot;
+  plot.addLayer(QStringLiteral("mine"));
+  plot.setCurrentLayer(QStringLiteral("mine"));
+  QCOMPARE(plot.add<QCPColorMap>()->layer()->name(), QStringLiteral("mine"));
+  // A plot without the "maps" layer puts the map on the current layer.
+  plot.setCurrentLayer(QStringLiteral("main"));
+  plot.removeLayer(plot.layer(QStringLiteral("maps")));
+  QCOMPARE(plot.add<QCPColorMap>()->layer()->name(), QStringLiteral("main"));
+}

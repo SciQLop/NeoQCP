@@ -291,6 +291,12 @@ public:
     //! a class passes its own mask to the constructor instead of overriding this.
     [[nodiscard]] QCP::Capabilities requiredCapabilities() const { return mRequiredCapabilities; }
 
+    //! The layer the plot puts this plottable on when it joins with the default current layer
+    //! ("main"): "main", or "maps" for a plottable that fills the area (a colour map), so the lines
+    //! added before it stay over it. A current layer the user chose, or a layer set on the
+    //! plottable, wins.
+    [[nodiscard]] virtual QString defaultLayerName() const { return QStringLiteral("main"); }
+
     //! What the recording occupies in data coordinates.
     [[nodiscard]] std::optional<QCPDataBox> drawnDataRange() const override;
     //! The pixel distance from \a at to the recording, or none when it missed.

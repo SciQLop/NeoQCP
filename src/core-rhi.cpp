@@ -471,12 +471,20 @@ void QCustomPlot::releaseResources()
 void QCustomPlot::setupPaintBuffers()
 {
     PROFILE_HERE;
-    assignLayerBuffers();
+    const QSet<QCPAbstractPaintBuffer*> reassigned = assignLayerBuffers();
     // resize buffers to viewport size and clear dirty ones:
     for (auto& buffer : mPaintBuffers)
     {
         buffer->setSize(viewport().size()); // may set contentDirty if size changed
-        if (buffer->contentDirty())
+        if (reassigned.contains(buffer.get()))
+        {
+            // Its pixels belong to the layers it had before: neither shifted nor kept for a
+            // plottable still waiting for its data, they would show those layers twice.
+            buffer->clear(Qt::transparent);
+            buffer->setContentDirty();
+            buffer->setInvalidated();
+        }
+        else if (buffer->contentDirty())
         {
             // Check if all layers on this buffer can skip repaint via translation.
             // If so, the old content is still valid — the compositor shifts it.
@@ -509,21 +517,31 @@ void QCustomPlot::setupPaintBuffers()
 }
 
 // Gives every layer the paint buffer it draws into, adding buffers the layers need and removing the
-// ones they no longer use.
-void QCustomPlot::assignLayerBuffers()
+// ones they no longer use. A buffered layer with nothing on it draws into a shared buffer like a
+// logical one: an empty "maps" or "annotations" layer costs no viewport-sized buffer, and gets
+// one at the replot after something joins it. Returns the buffers whose set of layers changed,
+// the one a layer left and the one it joined: their content is stale. A layer's first buffer, at
+// the first replot, does not count.
+QSet<QCPAbstractPaintBuffer*> QCustomPlot::assignLayerBuffers()
 {
+    QSet<QCPAbstractPaintBuffer*> reassigned;
     if (mPaintBuffers.isEmpty())
         mPaintBuffers.append(QSharedPointer<QCPAbstractPaintBuffer>(createPaintBuffer("default")));
 
+    const auto ownsBuffer = [](const QCPLayer* layer) {
+        return layer->mode() == QCPLayer::lmBuffered && !layer->mChildren.isEmpty();
+    };
     int bufferIndex = 0;
     for (int layerIndex = 0; layerIndex < mLayers.size(); ++layerIndex)
     {
         QCPLayer* layer = mLayers.at(layerIndex);
-        if (layer->mode() == QCPLayer::lmLogical)
+        const QSharedPointer<QCPAbstractPaintBuffer> before = layer->mPaintBuffer.toStrongRef();
+        layer->mOwnsPaintBuffer = ownsBuffer(layer);
+        if (!layer->mOwnsPaintBuffer)
         {
             layer->mPaintBuffer = mPaintBuffers.at(bufferIndex).toWeakRef();
         }
-        else if (layer->mode() == QCPLayer::lmBuffered)
+        else
         {
             ++bufferIndex;
             if (bufferIndex >= mPaintBuffers.size())
@@ -531,9 +549,8 @@ void QCustomPlot::assignLayerBuffers()
                     QSharedPointer<QCPAbstractPaintBuffer>(createPaintBuffer(layer->name())));
             layer->mPaintBuffer = mPaintBuffers.at(bufferIndex).toWeakRef();
             if (layerIndex < mLayers.size() - 1
-                && mLayers.at(layerIndex + 1)->mode()
-                    == QCPLayer::lmLogical) // not last layer, and next one is logical, so prepare
-                                            // another buffer for next layerables
+                && !ownsBuffer(mLayers.at(layerIndex + 1))) // not last layer, and next one shares,
+                                                             // so prepare another buffer for it
             {
                 ++bufferIndex;
                 if (bufferIndex >= mPaintBuffers.size())
@@ -541,10 +558,23 @@ void QCustomPlot::assignLayerBuffers()
                         createPaintBuffer(layer->name() + "_logical")));
             }
         }
+        // A layer's first buffer is no move: a new buffer is empty, and a replot that finds its
+        // plottable still busy keeps the "nothing yet" it holds instead of drawing early.
+        if (const QSharedPointer<QCPAbstractPaintBuffer> after = layer->mPaintBuffer.toStrongRef();
+            before && after != before)
+        {
+            reassigned.insert(before.get());
+            reassigned.insert(after.get());
+        }
     }
-    // remove unneeded buffers:
+    reassigned.remove(nullptr);
+    // remove unneeded buffers, and their addresses from the answer:
     while (mPaintBuffers.size() - 1 > bufferIndex)
+    {
+        reassigned.remove(mPaintBuffers.last().get());
         mPaintBuffers.removeLast();
+    }
+    return reassigned;
 }
 
 // Whether a buffer whose layers cannot all shift must be cleared. Buffers with no plottables

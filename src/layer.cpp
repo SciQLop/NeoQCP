@@ -68,14 +68,17 @@
 
   \section qcplayer-defaultlayers Default layers
 
-  Initially, QCustomPlot has seven layers: "background", "grid", "main", "annotations", "axes",
-  "legend" and "overlay" (in that order). On top is the "overlay" layer, which only contains the
+  Initially, QCustomPlot has eight layers: "background", "grid", "maps", "main", "annotations",
+  "axes", "legend" and "overlay" (in that order). On top is the "overlay" layer, which only contains the
   QCustomPlot's selection rect (\ref QCustomPlot::selectionRect). The next two layers "axes" and
   "legend" contain the default axes and legend, so they will be drawn above plottables. Below them,
   the "annotations" layer holds the items (text, lines, spans, tracers, shapes), so they are drawn
   above the data. Then comes the "main" layer. It is initially empty and set as the current layer
   (see QCustomPlot::setCurrentLayer). This means, all new plottables are created on this layer by
-  default, while new items go to "annotations" whatever the current layer is. The "grid" layer
+  default, while new items go to "annotations" whatever the current layer is. The colour maps
+  (QCPColorMap, QCPHistogram2D, QCPHexbin, QCPPolarColorMap) go to the "maps" layer below it while
+  the current layer is "main", so a graph stays over a map whatever the order they were added in
+  (\ref QCPPlottable::defaultLayerName). The "grid" layer
   contains the QCPGrid instances (which belong tightly to QCPAxis, see \ref QCPAxis::grid). The
   Axis rect background shall be drawn behind everything else, thus the default QCPAxisRect instance
   is placed on the "background" layer. Of course, the layer affiliation of the individual objects
@@ -106,8 +109,10 @@
   If the layer mode (\ref setMode) is set to \ref lmBuffered, you can replot only this specific
   layer by calling \ref replot. In certain situations this can provide better replot performance,
   compared with a full replot of all layers. Upon creation of a new layer, the layer mode is
-  initialized to \ref lmLogical. In a new \ref QCustomPlot instance, the "main", "annotations" and
-  "overlay" layers, the last containing the selection rect, are set to \ref lmBuffered.
+  initialized to \ref lmLogical. In a new \ref QCustomPlot instance, the "maps", "main",
+  "annotations" and "overlay" layers, the last containing the selection rect, are set to \ref
+  lmBuffered. A buffered layer with nothing on it draws into a shared buffer, so it costs no
+  memory until something joins it; replotting it alone then falls back to a full replot.
 */
 
 /*! \fn void QCPLayer::visibleChanged(bool visible)
@@ -213,7 +218,8 @@ void QCPLayer::setVisible(bool visible)
   Sets the rendering mode of this layer.
 
   If \a mode is set to \ref lmBuffered for a layer, it will be given a dedicated paint buffer by
-  the parent QCustomPlot instance. This means it may be replotted individually by calling \ref
+  the parent QCustomPlot instance once something is on it (until then it shares a buffer like a
+  logical layer, at no memory cost). This means it may be replotted individually by calling \ref
   QCPLayer::replot, without needing to replot all other layers.
 
   Layers which are set to \ref lmLogical (the default) are used only to define the rendering order
@@ -225,8 +231,8 @@ void QCPLayer::setVisible(bool visible)
   you should carefully choose which layers benefit from having their own paint buffer. A typical
   example would be a layer which contains certain layerables (e.g. items) that need to be changed
   and thus replotted regularly, while all other layerables on other layers stay static. By default,
-  the "main", "annotations" and topmost "overlay" (containing the selection rect) layers are in
-  mode \ref lmBuffered.
+  the "maps", "main", "annotations" and topmost "overlay" (containing the selection rect) layers
+  are in mode \ref lmBuffered.
 
   \see replot
 */
@@ -599,7 +605,7 @@ void QCPLayer::replot()
         return;
     if (plot->skipReplotsWhenHidden() && plot->wasShown() && !plot->isVisible())
         return; // deferred to the first visible replot; dirty flags preserved
-    if (mMode == lmBuffered && !plot->hasInvalidatedPaintBuffers())
+    if (mMode == lmBuffered && mOwnsPaintBuffer && !plot->hasInvalidatedPaintBuffers())
     {
         if (QSharedPointer<QCPAbstractPaintBuffer> pb = mPaintBuffer.toStrongRef())
         {

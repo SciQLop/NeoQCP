@@ -154,6 +154,9 @@ protected:
 
     // non-property members:
     QWeakPointer<QCPAbstractPaintBuffer> mPaintBuffer;
+    //! Whether mPaintBuffer is this layer's alone: a buffered layer with nothing on it shares the
+    //! buffer below (QCustomPlot::assignLayerBuffers), and a replot of it alone would clear that.
+    bool mOwnsPaintBuffer = false;
     bool mHiDpiScreenPass = false; // drawToPaintBuffer on a device pixel ratio above 1
     quint64 mDirtyGeneration = 0;
     quint64 mDrawnGeneration = 0;

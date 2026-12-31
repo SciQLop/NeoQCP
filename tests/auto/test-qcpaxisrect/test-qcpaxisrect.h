@@ -80,6 +80,7 @@ private slots:
   void anItemFollowsTheAreaItIsIn();
   void aRemovedInsetTakesItsDataWithIt();
   void aRemovedInsetHandsItsLayerBack();
+  void aPlottableLeavingAnInsetTakesItsOwnLayer();
   void aDestroyedSlotMayDeleteThePlotUnderARect();
   void aDestroyedSlotMayRemoveTheRectBeingDeleted();
   void aDestroyedSlotMayDeleteThePlotUnderTwoInsets();

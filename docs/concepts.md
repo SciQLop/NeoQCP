@@ -160,12 +160,13 @@ A layer decides drawing order.
 Layers are drawn from bottom to top.
 Inside one layer, objects are drawn in the order they were added.
 
-A new plot has seven layers, bottom to top:
+A new plot has eight layers, bottom to top:
 
 | Layer | What is on it |
 |---|---|
 | `background` | The axis rect backgrounds. |
 | `grid` | The grid lines. |
+| `maps` | Colour maps: `QCPColorMap`, `QCPHistogram2D`, `QCPHexbin`, `QCPPolarColorMap`. |
 | `main` | Plottables. This is the current layer. |
 | `annotations` | Items: text, lines, spans, tracers and shapes, above the data. |
 | `axes` | The axes, their ticks and labels. |
@@ -173,6 +174,8 @@ A new plot has seven layers, bottom to top:
 | `overlay` | The selection rectangle drawn while dragging. |
 
 New plottables go on the current layer, `main` unless you change it with `setCurrentLayer()`.
+Colour maps go on `maps` instead, so a graph stays over a map whatever the order you add them in.
+If you change the current layer, colour maps follow it like every other plottable.
 New items go on `annotations`; call `setLayer()` to move one elsewhere.
 
 ```{literalinclude} snippets/concepts.cpp

@@ -39,6 +39,8 @@ private slots:
     void colormap_panDirtiesLayerBuffer();
     void colormap_panDirtiesLayerBufferLogY();
     void colormap_stallOffsetOnPan();
+    void anEmptyMapsLayerCostsNoBuffer();
+    void aReassignedBufferKeepsNoStalePixels();
     void colormap_stallOffsetOnLogYPan();
     void colormap_stallOffsetNullOnZoom();
     void colormap_drawSkipsNonOverlappingStaleResample();

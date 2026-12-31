@@ -247,10 +247,10 @@ A cursor that follows the mouse should not repaint a million-point graph. Put it
 ![A graph with a dashed vertical cursor on its own layer](images/performance-cursor-layer.png)
 
 - A buffered <a href="api/classQCPLayer.html">QCPLayer</a> has its own paint buffer. `QCPLayer::replot()` repaints only it, without touching the other layers.
-- The `"main"` and `"overlay"` layers are buffered by default.
+- The `"maps"`, `"main"`, `"annotations"` and `"overlay"` layers are buffered by default. A buffered layer gets its paint buffer only once something is on it; until then it draws into a shared one. An empty `"maps"` layer, in a plot without a colour map, costs nothing.
 - If the layer order or a layerable's layer changed since the last full replot, `QCPLayer::replot()` falls back to a full `replot()`.
 - Use it for things that change often and are cheap to draw: a cursor, items, text, a selection rectangle.
-- Each inset adds three full-viewport paint buffers: its background layer, its data layer, and the buffer its logical axes layer draws into. At 1080p with a device pixel ratio of 2 that is about 33 MB each, near 100 MB for one inset.
+- Each inset adds up to three full-viewport paint buffers: its background layer, its data layer once something is drawn in the inset, and the buffer its logical axes layer draws into. At 1080p with a device pixel ratio of 2 that is about 33 MB each, near 100 MB for one inset with data.
 
 ### Skip work while hidden
 

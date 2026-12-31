@@ -3617,3 +3617,32 @@ void TestQCPAxisRect::aSelectedLabelDoesNotMoveTheFrame()
   mPlot->replot();
   QCOMPARE(mPlot->axisRect()->rect(), frame);
 }
+
+void TestQCPAxisRect::aPlottableLeavingAnInsetTakesItsOwnLayer()
+{
+    // Off an inset, a plottable goes back to its own default layer, "maps" for a colour map and
+    // "main" for a graph, whatever the current layer is then.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPAxisRect* parent = plot.axisRect().get();
+    auto inset = parent->addInset(QCP::AxisRatio{0.25, 0.25}, QCP::AxisRatio{0.75, 0.75});
+    auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    auto map = parent->add<QCPColorMap>();
+    QCOMPARE(map->layer()->name(), QStringLiteral("maps"));
+    qcp::ops::setAxisRect(*graph, inset);
+    qcp::ops::setAxisRect(*map, inset);
+    QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
+    QCOMPARE(map->layer()->name(), QStringLiteral("inset 1 data"));
+
+    plot.addLayer(QStringLiteral("mine"));
+    plot.setCurrentLayer(QStringLiteral("mine"));
+    qcp::ops::setAxisRect(*graph, QCPHandle<QCPAxisRect>(parent));
+    qcp::ops::setAxisRect(*map, QCPHandle<QCPAxisRect>(parent));
+    QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
+    QCOMPARE(map->layer()->name(), QStringLiteral("maps"));
+
+    // A graph the user put on "maps" chose that layer: a move onto the inset leaves it there.
+    graph->setLayer(QStringLiteral("maps"));
+    qcp::ops::setAxisRect(*graph, inset);
+    QCOMPARE(graph->layer()->name(), QStringLiteral("maps"));
+}
