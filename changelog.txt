@@ -10,7 +10,8 @@ build). No API or behaviour change in the library itself.
 Layers.
   - A colour map is drawn under the lines whatever the order they were added in. QCPColorMap, QCPHistogram2D,
         QCPHexbin and QCPPolarColorMap go on a new "maps" layer, between "grid" and "main", while the current layer
-        is "main" (QCPPlottable::defaultLayerName). A current layer you chose, or a layer you set, wins.
+        is "main" (QCPPlottable::defaultLayerName). A current layer you chose, or a layer you set, wins. An inset
+        has a layer of its own for them too, "inset N maps", between "inset N back" and "inset N data".
   - A buffered layer with nothing on it costs no paint buffer: it draws into a shared one until something joins it.
         "maps" and an empty "annotations" are free in a plot that does not use them.
   - ABI: QCPPlottable has a new virtual, defaultLayerName(), and QCPLayer a new member.
@@ -948,8 +949,8 @@ Milestone 6e (multi-panel plots). Step 1 of the panel design.
         data rect sits at axisRatio of the parent's data rect ((0, 0) top left; the new
         QCPLayoutInset::ipInnerRect placement measures it in the area's rect, not in the inset
         layout's margin-reduced one); its tick labels fall outside. It has four axes, the theme, an
-        opaque background in the plot's background colour, and its own three layers (background and
-        grid, data, axes) right above the plot's "axes" layer, where its plottables and items go:
+        opaque background in the plot's background colour, and its own four layers (background and
+        grid, maps, data, axes) right above the plot's "axes" layer, where its plottables and items go:
         it draws above everything of its parent. Its background and data layers are buffered, so
         its GPU lines stay above its background, and its grid is painted on its background layer
         instead of being taken by the plot's GPU grid layer, which draws every rect's grid far
@@ -961,7 +962,7 @@ Milestone 6e (multi-panel plots). Step 1 of the panel design.
         follows the plot's (a later QCustomPlot::setBackground() reaches it) until the inset's own
         setBackground() names one, which a theme then leaves alone; a Qt::NoBrush plot background
         leaves the inset see-through. Its own title and colour scale draw on its axes layer. The
-        three layers are named "inset N back", "inset N data" and "inset N axes", N counting the
+        four layers are named "inset N back", "inset N maps", "inset N data" and "inset N axes", N counting the
         plot's insets; a layer already named like one of them is misuse and makes no inset. It
         follows the parent and goes with it; axisRects() lists it after the cells.
   - Rescale fits the union of a link (decision 13): QCPAxisBase::rescale() on an axis linked with no

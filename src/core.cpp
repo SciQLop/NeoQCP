@@ -1995,7 +1995,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     // An inset draws above its parent: what is added to it goes to its own layer, unless the caller
     // put it on a layer of its own.
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
-        if (QCPLayer* own = rect->ownDataLayer();
+        if (QCPLayer* own = rect->ownDataLayer(plottable);
             own && isDefaultOrInsetDataLayer(plottable->layer(), plottable))
             plottable->setLayer(QCPHandle<QCPLayer>(own));
     return true;
@@ -2016,7 +2016,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
         return;
     QCPLayer* own = nullptr;
     if (const auto* rect = qobject_cast<const QCPAxisRect*>(area))
-        own = rect->ownDataLayer();
+        own = rect->ownDataLayer(object);
     QCPLayer* target = own;
     if (!target)
     {
@@ -2032,8 +2032,8 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
 
 /*! \internal
 
-  Whether a move onto an area may take \a layer away from an object: its default layer ("main" for a
-  plottable, "annotations" for an item) or an inset's data layer. Anything else is the user's choice.
+  Whether a move onto an area may take \a layer away from an object: its \ref defaultLayer or
+  an inset's maps or data layer. Anything else is the user's choice.
 */
 bool QCustomPlot::isDefaultOrInsetDataLayer(const QCPLayer* layer, const QCPLayerable* object) const
 {
@@ -2081,7 +2081,7 @@ bool QCustomPlot::isInsetDataLayer(const QCPLayer* layer) const
     if (!layer)
         return false;
     for (const QCPAxisRect* rect : axisRectsRaw())
-        if (rect->ownDataLayer() == layer)
+        if (rect->ownsDataLayer(layer))
             return true;
     return false;
 }
@@ -2219,7 +2219,7 @@ bool QCustomPlot::adopt(QCPItem* item, QCPArea* area, QCPCoordinateSystem* syste
         return false;
     // An inset draws above its parent, its items included.
     if (auto* rect = qobject_cast<QCPAxisRect*>(area))
-        if (QCPLayer* own = rect->ownDataLayer())
+        if (QCPLayer* own = rect->ownDataLayer(item))
             item->setLayer(QCPHandle<QCPLayer>(own));
     item->mRegisteredPlot = this;
     if (area)

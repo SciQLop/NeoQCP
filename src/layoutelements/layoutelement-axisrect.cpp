@@ -1512,13 +1512,14 @@ QCPLayer* QCPAxisRect::subtreeTopLayer() const
 
 /*! \internal
 
-  Gives an inset three layers: its background and grids, its plottables and items, its axes. They
+  Gives an inset four layers, as the plot has "grid", "maps", "main" and "axes": its background and
+  grids, its colour maps, its other plottables and its items, its axes. They
   sit above every inset's layers, so a newer inset draws on top of the older ones; an inset of an
   inset takes its layers above its parent's whole subtree, so it stays inside the parent's stack
-  instead of jumping over the insets made after that parent. The background and data layers are
-  buffered, so the render loop composites each one where it lands: the inset's GPU lines stay above
-  its background. The rect, its grids and its axes move there now; what is added to it later goes to
-  the middle one.
+  instead of jumping over the insets made after that parent. The background, maps and data layers
+  are buffered, so the render loop composites each one where it lands: the inset's GPU lines stay
+  above its background. The rect, its grids and its axes move there now; what is added to it later
+  goes to one of the middle two (ownDataLayer).
 */
 bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
 {
@@ -1535,11 +1536,11 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
         below = mParentPlot->mLayers.last();
     // A name counts the plot's insets, so it does not depend on where the rect landed in memory.
     const QString base = QStringLiteral("inset %1 ").arg(++mParentPlot->mInsetLayerOrdinal);
-    const QCPLayer::LayerMode modes[3]
-        = { QCPLayer::lmBuffered, QCPLayer::lmBuffered, QCPLayer::lmLogical };
-    const char* names[3] = { "back", "data", "axes" };
-    QCPLayer* made[3] = { };
-    for (int i = 0; i < 3; ++i)
+    const QCPLayer::LayerMode modes[4] = { QCPLayer::lmBuffered, QCPLayer::lmBuffered,
+                                           QCPLayer::lmBuffered, QCPLayer::lmLogical };
+    const char* names[4] = { "back", "maps", "data", "axes" };
+    QCPLayer* made[4] = { };
+    for (int i = 0; i < 4; ++i)
     {
         const QString name = base + QLatin1String(names[i]);
         if (mParentPlot->layer(name)
@@ -1557,13 +1558,13 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
         made[i]->setMode(modes[i]);
         below = made[i];
     }
-    mOwnLayers = { made[0], made[1], made[2] };
+    mOwnLayers = { .back = made[0], .maps = made[1], .data = made[2], .axes = made[3] };
     mIsInset = true;
     setLayer(QCPHandle<QCPLayer>(made[0]));
     for (QCPAxis* axis : axesRaw())
     {
         axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0]));
-        axis->setLayer(QCPHandle<QCPLayer>(made[2]));
+        axis->setLayer(QCPHandle<QCPLayer>(made[3]));
     }
     return true;
 }
@@ -1580,6 +1581,16 @@ QCPLayer* QCPAxisRect::decorationLayer() const
     return mParentPlot ? mParentPlot->layer(QLatin1String("axes")).get() : nullptr;
 }
 
+QCPLayer* QCPAxisRect::ownDataLayer(const QCPLayerable* object) const
+{
+    const auto* plottable = qobject_cast<const QCPPlottable*>(object);
+    // A layer the user removed is out of the plot at once but freed later: the QPointer still has it.
+    if (plottable && mOwnLayers.maps && !qcp::detail::goingAway(mOwnLayers.maps.data())
+        && plottable->defaultLayerName() == QLatin1String("maps"))
+        return mOwnLayers.maps.data();
+    return mOwnLayers.data.data();
+}
+
 /*! \internal
 
   Removes an inset's own layers when it goes; whatever the user moved onto them goes to the layer
@@ -1589,17 +1600,22 @@ void QCPAxisRect::removeOwnLayers()
 {
     if (!mParentPlot || qcp::detail::goingAway(mParentPlot))
         return;
-    if (mOwnLayers.data)
-        // The plot's own layers may be gone: a user who removed "main" or "annotations" gets the
-        // children on the layer the plot falls back to instead of a report.
-        for (const QCPHandle<QCPLayerable>& child : mOwnLayers.data->children())
-            if (QCPLayerable* const layerable = child.read(nullptr, nullptr).live())
-                layerable->setLayer(standardLayer(mParentPlot,
-                                                  qobject_cast<QCPItem*>(layerable)
-                                                      ? QStringLiteral("annotations")
-                                                      : QStringLiteral("main")));
-    for (QCPLayer* layer :
-         { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
+    // The plot's own layers may be gone: a user who removed "main" or "annotations" gets the
+    // children on the layer the plot falls back to instead of a report.
+    const auto defaultName = [](const QCPLayerable* layerable)
+    {
+        if (const auto* plottable = qobject_cast<const QCPPlottable*>(layerable))
+            return plottable->defaultLayerName();
+        return qobject_cast<const QCPItem*>(layerable) ? QStringLiteral("annotations")
+                                                       : QStringLiteral("main");
+    };
+    for (const QPointer<QCPLayer>& layer : { mOwnLayers.maps, mOwnLayers.data })
+        if (layer)
+            for (const QCPHandle<QCPLayerable>& child : layer->children())
+                if (QCPLayerable* const layerable = child.read(nullptr, nullptr).live())
+                    layerable->setLayer(standardLayer(mParentPlot, defaultName(layerable)));
+    for (QCPLayer* layer : { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.maps.data(),
+                             mOwnLayers.back.data() })
         if (layer)
             mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
     mOwnLayers = { };

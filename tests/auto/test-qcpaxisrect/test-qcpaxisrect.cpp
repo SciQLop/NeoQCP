@@ -1448,18 +1448,19 @@ void TestQCPAxisRect::anInsetLayerNamesAreStable()
     first.resize(400, 300);
     auto older = first.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4});
     QVERIFY(first.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.5, 0.5}));
-    const QStringList expected { QStringLiteral("inset 1 back"), QStringLiteral("inset 1 data"),
-                                 QStringLiteral("inset 1 axes"), QStringLiteral("inset 2 back"),
+    const QStringList expected { QStringLiteral("inset 1 back"), QStringLiteral("inset 1 maps"),
+                                 QStringLiteral("inset 1 data"), QStringLiteral("inset 1 axes"),
+                                 QStringLiteral("inset 2 back"), QStringLiteral("inset 2 maps"),
                                  QStringLiteral("inset 2 data"), QStringLiteral("inset 2 axes") };
     QCOMPARE(insetLayerNames(first), expected);
 
     QCustomPlot second;
     second.resize(400, 300);
     QVERIFY(second.axisRect()->addInset(QCP::AxisRatio{0.1, 0.1}, QCP::AxisRatio{0.4, 0.4}));
-    QCOMPARE(insetLayerNames(second), expected.mid(0, 3));
+    QCOMPARE(insetLayerNames(second), expected.mid(0, 4));
 
     older.remove();
-    QCOMPARE(insetLayerNames(first), expected.mid(3));
+    QCOMPARE(insetLayerNames(first), expected.mid(4));
 }
 
 
@@ -3632,7 +3633,7 @@ void TestQCPAxisRect::aPlottableLeavingAnInsetTakesItsOwnLayer()
     qcp::ops::setAxisRect(*graph, inset);
     qcp::ops::setAxisRect(*map, inset);
     QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
-    QCOMPARE(map->layer()->name(), QStringLiteral("inset 1 data"));
+    QCOMPARE(map->layer()->name(), QStringLiteral("inset 1 maps"));
 
     plot.addLayer(QStringLiteral("mine"));
     plot.setCurrentLayer(QStringLiteral("mine"));
@@ -3645,4 +3646,37 @@ void TestQCPAxisRect::aPlottableLeavingAnInsetTakesItsOwnLayer()
     graph->setLayer(QStringLiteral("maps"));
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer()->name(), QStringLiteral("maps"));
+}
+
+void TestQCPAxisRect::aMapInAnInsetGoesUnderTheLinesAddedBeforeIt()
+{
+    // One data layer for both would draw them in creation order: the map covered the line.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.8, 0.8});
+    auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    auto map = inset->add<QCPColorMap>();
+    QCOMPARE(map->layer()->name(), QStringLiteral("inset 1 maps"));
+    QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
+    QVERIFY(map->layer()->index() < graph->layer()->index());
+    QVERIFY(map->layer()->index() > inset->layer()->index());
+
+    // Without that layer the map goes on the inset's data layer, still above its background.
+    plot.removeLayer(plot.layer(QStringLiteral("inset 1 maps")));
+    QCOMPARE(inset->add<QCPColorMap>()->layer()->name(), QStringLiteral("inset 1 data"));
+}
+
+void TestQCPAxisRect::aRemovedInsetHandsAMapBackToTheMapsLayer()
+{
+    // A map of the parent's, put on the inset's layers by name: the layers it named go with the inset.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio{0.2, 0.2}, QCP::AxisRatio{0.8, 0.8});
+    auto onMaps = plot.axisRect()->add<QCPColorMap>();
+    auto onData = plot.axisRect()->add<QCPColorMap>();
+    onMaps->setLayer(QStringLiteral("inset 1 maps"));
+    onData->setLayer(QStringLiteral("inset 1 data"));
+    inset.remove();
+    QCOMPARE(onMaps->layer()->name(), QStringLiteral("maps"));
+    QCOMPARE(onData->layer()->name(), QStringLiteral("maps"));
 }

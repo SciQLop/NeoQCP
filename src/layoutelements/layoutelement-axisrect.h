@@ -783,10 +783,11 @@ protected:
     bool mIsInset = false;
 
     // An inset's own layers, right above the plot's axes layer: its background and grids, its
-    // plottables and items, its axes. Empty for a rect that is not an inset.
+    // colour maps, its other plottables and its items, its axes. Empty for a rect that is not an
+    // inset.
     struct OwnLayers
     {
-        QPointer<QCPLayer> back, data, axes;
+        QPointer<QCPLayer> back, maps, data, axes;
     } mOwnLayers;
 
     // reimplemented virtual methods:
@@ -861,8 +862,13 @@ private:
     [[nodiscard]] QCPLayer* decorationLayer() const;
     void removeOwnLayers();
 
-    // Where a plottable or an item added to this rect goes: its own data layer, if it has one.
-    QCPLayer* ownDataLayer() const { return mOwnLayers.data.data(); }
+    // Where a plottable or an item added to this rect goes, if the rect has layers of its own: the
+    // maps layer for a plottable that defaults to the plot's "maps", the data layer otherwise.
+    [[nodiscard]] QCPLayer* ownDataLayer(const QCPLayerable* object) const;
+    [[nodiscard]] bool ownsDataLayer(const QCPLayer* layer) const
+    {
+        return layer && (layer == mOwnLayers.data || layer == mOwnLayers.maps);
+    }
 
     // The axes raw, for the rect's own layout and range passes: the public lists hand out
     // handles.

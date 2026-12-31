@@ -81,6 +81,8 @@ private slots:
   void aRemovedInsetTakesItsDataWithIt();
   void aRemovedInsetHandsItsLayerBack();
   void aPlottableLeavingAnInsetTakesItsOwnLayer();
+  void aMapInAnInsetGoesUnderTheLinesAddedBeforeIt();
+  void aRemovedInsetHandsAMapBackToTheMapsLayer();
   void aDestroyedSlotMayDeleteThePlotUnderARect();
   void aDestroyedSlotMayRemoveTheRectBeingDeleted();
   void aDestroyedSlotMayDeleteThePlotUnderTwoInsets();
