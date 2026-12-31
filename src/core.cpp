@@ -1647,12 +1647,20 @@ bool QCustomPlot::gpuContentBefore(const QCPLayer* layer) const
     return false;
 }
 
-// The size the next frame renders at: QRhiWidget sizes its texture to size() * devicePixelRatio()
-// when it renders, so a replot after a resize, which runs before that, would read the old size
-// from the render target.
+// The size the next frame renders at, computed as QRhiWidget sizes its texture when it renders
+// (QRhiWidgetPrivate::ensureTexture): a replot after a resize, which runs before that, would read
+// the old size from the render target.
 QSize QCustomPlot::rhiOutputSize() const
 {
-    return renderTarget() ? size() * devicePixelRatio() : QSize();
+    if (!renderTarget() || !mRhi)
+        return QSize();
+    QSize pixels = fixedColorBufferSize();
+    if (pixels.isEmpty())
+        pixels = size() * devicePixelRatio();
+    const int minimum = mRhi->resourceLimit(QRhi::TextureSizeMin);
+    const int maximum = mRhi->resourceLimit(QRhi::TextureSizeMax);
+    return QSize(std::clamp(pixels.width(), minimum, maximum),
+                 std::clamp(pixels.height(), minimum, maximum));
 }
 
 /*!

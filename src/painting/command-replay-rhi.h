@@ -67,7 +67,7 @@ private:
   Keeps a recording's whole built geometry, so a pan re-emits it instead of building it again.
 
   One per recording. A replay that starts on the list this cache was built for, at the same device
-  pixel ratio, clip and output size, and with a transform the kept one only translates, hands every
+  pixel ratio and clip, and with a transform the kept one only translates, hands every
   run back to the layer with one delta: no extrusion, no tessellation, no mapping. The runs are
   replayed in the recording's order, so a build frame and a pan frame stack identically. Anything
   else (a zoom, a re-record, a new device pixel ratio) rebuilds everything and keeps the result. A
@@ -112,8 +112,8 @@ public:
     };
 
     /*!
-      True when the kept geometry of \a list may be re-emitted: same list, same device pixel ratio,
-      output height and clip, and \a transform a translation of the one it was built for. \a delta
+      True when the kept geometry of \a list may be re-emitted: same list, same device pixel ratio
+      and clip, and \a transform a translation of the one it was built for. \a delta
       then holds the pixels to add to the runs that move with the data.
 
       False when a rasterised command was clipped by the view it was painted for: shifting its image
