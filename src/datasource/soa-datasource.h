@@ -4,6 +4,7 @@
 #include "keeper.h"
 #include <QtGlobal>
 #include <memory>
+#include <utility>
 #include <vector>
 
 template <IndexableNumericRange KeyContainer, IndexableNumericRange ValueContainer>
@@ -142,7 +143,7 @@ private:
         // The columns stay, without rows: column 0 is there to be asked.
         for (const auto& col : mValues)
         {
-            if (std::ranges::size(col) != std::ranges::size(mKeys))
+            if (std::cmp_not_equal(std::ranges::size(col), std::ranges::size(mKeys)))
             {
                 qWarning("QCPSoADataSource: column length mismatch (%zu vs %zu keys) — dropping data",
                          static_cast<std::size_t>(std::ranges::size(col)),

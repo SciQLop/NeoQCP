@@ -13,7 +13,7 @@ namespace
 {
 int gMisuses = 0;
 
-void countMisuse(const char* where, const char* what)
+void countMisuse(const char*, const char*)
 {
     ++gMisuses;
 }

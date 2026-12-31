@@ -922,7 +922,6 @@ void TestDrawContext::errorBarsMatchesHandPainting()
             painter.setPen(kPen);
             for (std::size_t i = 0; i < centres.size(); ++i)
             {
-                const QPointF centre = pixelOf(transform, centres[i].x(), centres[i].y());
                 const QPointF above
                     = pixelOf(transform, centres[i].x(), centres[i].y() + spans[i].y());
                 const QPointF below

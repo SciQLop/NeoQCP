@@ -157,7 +157,7 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
     customPlot->plotLayout()->setRowStretchFactor(0, 2); // top row twice as tall
     bottomRow->setColumnSpacing(10_px);
 
-    auto plotIn = [customPlot](QCPAxisRect* rect, double frequency, const QColor& color)
+    auto plotIn = [](QCPAxisRect* rect, double frequency, const QColor& color)
     {
         QVector<double> x(300), y(300);
         for (int i = 0; i < 300; ++i)

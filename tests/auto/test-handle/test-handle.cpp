@@ -90,7 +90,7 @@ void pickOverload(QCPAxis*)
     gPicked = OverloadPicked::pointer;
 }
 
-void pickOverload(QObject*)
+[[maybe_unused]] void pickOverload(QObject*)
 {
     gPicked = OverloadPicked::object;
 }

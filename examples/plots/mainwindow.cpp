@@ -45,6 +45,7 @@
 #include <QEventLoop>
 #include <QMessageBox>
 #include <QMetaEnum>
+#include <QTimeZone>
 
 using namespace QCP::Literals;
 
@@ -1195,7 +1196,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   int n = 500;
   QVector<double> time(n), value1(n), value2(n);
   QDateTime start(QDate(2014, 6, 11), QTime(0, 0));
-  start.setTimeSpec(Qt::UTC);
+  start.setTimeZone(QTimeZone::UTC);
   double startTime = start.toMSecsSinceEpoch()/1000.0;
   double binSize = 3600*24; // bin data in 1 day intervals
   time[0] = startTime;

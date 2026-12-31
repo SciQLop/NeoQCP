@@ -163,7 +163,7 @@ struct WrappedColumns
     ConstColumns columns;
 };
 
-const ConstColumns& qcp_columns(const WrappedColumns& wrapped)
+[[maybe_unused]] const ConstColumns& qcp_columns(const WrappedColumns& wrapped)
 {
     return wrapped.columns;
 }
@@ -234,8 +234,8 @@ struct BuriedData
 {
 };
 
-ImmovableNumbers qcp_numbers(const BuriedData&) { return {}; }
-ImmovableColumns qcp_columns(const BuriedData&) { return {}; }
+[[maybe_unused]] ImmovableNumbers qcp_numbers(const BuriedData&) { return {}; }
+[[maybe_unused]] ImmovableColumns qcp_columns(const BuriedData&) { return {}; }
 
 //! A hook handing out its storage as a const rvalue: the adaptor owns what it gets, so it copies it.
 struct ExpiringData

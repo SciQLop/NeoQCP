@@ -196,13 +196,13 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
     {
         if (!recorded(follower))
             shares.append(QCPAxisRectGridState::Share {
-                follower,
-                follower->isIdentityFollower() ? qobject_cast<QCPAxis*>(follower->linkSource().get())
-                                               : nullptr,
-                false });
+                .follower = follower,
+                .originalSource = follower->isIdentityFollower()
+                    ? qobject_cast<QCPAxis*>(follower->linkSource().get())
+                    : nullptr });
         for (const QCPHandle<QCPAxisBase>& user : follower->identityFollowers())
             if (auto* axis = qobject_cast<QCPAxis*>(user.get()); axis && !recorded(axis))
-                shares.append(QCPAxisRectGridState::Share { axis, follower, false });
+                shares.append(QCPAxisRectGridState::Share { .follower = axis, .originalSource = follower });
     }
     for (const auto& [follower, source] : pairs)
     {

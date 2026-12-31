@@ -477,13 +477,6 @@ QPolygonF QCPItemText::anchorPolygon() const
 
 /*! \internal
 
-  Returns the point that must be given to the QPainter::drawText function (which expects the top
-  left point of the text rect), according to the position \a pos, the text bounding box \a rect and
-  the requested \a positionAlignment.
-
-
-/*! \internal
-
   Returns the point the text is drawn at, given the position \a pos, the box \a rect and the
   requested \a positionAlignment: the box's top left corner lands there.
 */

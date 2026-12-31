@@ -68,6 +68,10 @@ def make_link_flags(libs_paths):
         link_flag="-L"
     if platform.system().lower() == 'windows':
         folders = list(set(list(map(lambda l: f"{link_flag}{os.path.dirname(l)}",libs_paths))))
+    elif platform.system().lower() == 'darwin':
+        # The libraries go by their full path; a search path relative to the target's build dir
+        # would be resolved from the build root by ld, which warns that it does not exist.
+        folders = []
     else:
         folders = list(set(list(map(lambda l: f"{link_flag}{os.path.relpath(os.path.dirname(l), build_dir)}",libs_paths))))
     #libs = list(map(make_link_flag, libs_paths))

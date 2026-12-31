@@ -25,13 +25,13 @@ src_list = find_program('NeoQCPBindings/helper_scripts/src_list.py')
 shiboken_helper = find_program('NeoQCPBindings/helper_scripts/shiboken-helper.py')
 shiboken_gen = find_program('NeoQCPBindings/helper_scripts/shiboken-gen.py')
 # shiboken6 installs its CLI in the interpreter's scripts dir (the venv's bin/)
-pybin_dir = run_command(python3, '-c', 'import sysconfig; print(sysconfig.get_path("scripts"))').stdout().strip()
+pybin_dir = run_command(python3, '-c', 'import sysconfig; print(sysconfig.get_path("scripts"))', check: true).stdout().strip()
 shiboken = find_program(f'shiboken@pyside_version@', dirs: [pybin_dir])
 
 typesystem_xml = meson.current_source_dir() / 'NeoQCPBindings' / 'typesystem.xml'
 generated_srcs = run_command(python3, src_list,
     '--build-system', 'meson',
-    '--bindings', typesystem_xml).stdout().split(';')
+    '--bindings', typesystem_xml, check: true).stdout().split(';')
 # generated_srcs is computed from typesystem.xml at configure time, and meson only reruns configure
 # for files it knows about. A configure_file on the xml makes ninja reconfigure when it changes;
 # without it a newly bound type gets no wrapper until a manual reconfigure.
@@ -40,12 +40,12 @@ configure_file(input: typesystem_xml, output: 'typesystem.xml', copy: true)
 # an output edge ninja can compile a wrapper before shiboken rewrites the module header.
 generated_headers = run_command(python3, src_list,
     '--build-system', 'meson', '--headers',
-    '--bindings', typesystem_xml).stdout().split(';')
+    '--bindings', typesystem_xml, check: true).stdout().split(';')
 
 modules_arg = '--modules=' + ','.join(qt_modules)
 shiboken_build_flags = run_command(python3, shiboken_helper,
-    '--includes', modules_arg).stdout().strip('\n').split(';')
-shiboken_typesystem = run_command(python3, shiboken_helper, '--typesystem').stdout().strip('\n')
+    '--includes', modules_arg, check: true).stdout().strip('\n').split(';')
+shiboken_typesystem = run_command(python3, shiboken_helper, '--typesystem', check: true).stdout().strip('\n')
 # The link flags are computed in NeoQCP/meson.build: their rpath entries are relative to
 # the extension module's own build dir, where the .so actually lives.
 

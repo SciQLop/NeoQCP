@@ -306,9 +306,8 @@ void write(QObject* object, const char* name, const QVariant& value)
     QVERIFY2(metaProperty(object, name).write(object, value), name);
 }
 
-// The write, inside an open delivery scope of the plot when \a deferred.
-void writeMaybeDeferred(QCustomPlot* plot, QObject* object, const char* name,
-                        const QVariant& value, bool deferred)
+// The write, inside an open delivery scope when \a deferred.
+void writeMaybeDeferred(QObject* object, const char* name, const QVariant& value, bool deferred)
 {
     if (!deferred)
         return write(object, name, value);
@@ -437,7 +436,7 @@ void TestMetaSurface::spikeSlotDeletingTheObject()
     connectTrigger(target, c.property, &deleter);
     connectTrigger(target, c.property, &later);
 
-    writeMaybeDeferred(plot.get(), target, c.property, c.other, deferred);
+    writeMaybeDeferred(target, c.property, c.other, deferred);
     runDeferredDeletes(); // the removal leaves the object at once and frees it after the write
 
     QVERIFY(!alive);
@@ -461,7 +460,7 @@ void TestMetaSurface::spikeObserverDeletingTheObject()
     QUntypedBindable bindable = c.bindable(target, c.property);
     const QPropertyNotifier notifier = bindable.addNotifier([&] { c.remove(target); });
 
-    writeMaybeDeferred(plot.get(), target, c.property, c.other, deferred);
+    writeMaybeDeferred(target, c.property, c.other, deferred);
     runDeferredDeletes(); // the removal leaves the object at once and frees it after the write
 
     QVERIFY(!alive);
@@ -482,7 +481,7 @@ void TestMetaSurface::spikeSlotDeletingThePlot()
     deleter.action = [plot] { delete plot; };
     connectTrigger(target, c.property, &deleter);
 
-    writeMaybeDeferred(plot, target, c.property, c.other, deferred);
+    writeMaybeDeferred(target, c.property, c.other, deferred);
 
     QVERIFY(!alive);
 }
@@ -500,7 +499,7 @@ void TestMetaSurface::spikeObserverDeletingThePlot()
     QUntypedBindable bindable = c.bindable(target, c.property);
     const QPropertyNotifier notifier = bindable.addNotifier([plot] { delete plot; });
 
-    writeMaybeDeferred(plot, target, c.property, c.other, deferred);
+    writeMaybeDeferred(target, c.property, c.other, deferred);
 
     QVERIFY(!alive);
 }
@@ -1748,14 +1747,14 @@ void TestMetaSurface::everyWriterBesidesTheSetterNotifies()
         for (const auto& spy : moved)
             QCOMPARE(spy->count(), 0);
     }
-    for (int i = 0; i < moved.size(); ++i)
+    for (std::size_t i = 0; i < moved.size(); ++i)
         QVERIFY2(moved[i]->count() == 1, w.moved[i]);
-    for (int i = 0; i < still.size(); ++i)
+    for (std::size_t i = 0; i < still.size(); ++i)
         QVERIFY2(still[i]->count() == 0, w.still[i]);
     if (!w.idempotent)
         return;
     w.write(object);
-    for (int i = 0; i < moved.size(); ++i)
+    for (std::size_t i = 0; i < moved.size(); ++i)
         QVERIFY2(moved[i]->count() == 1, w.moved[i]);
 }
 

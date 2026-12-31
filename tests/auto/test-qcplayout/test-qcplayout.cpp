@@ -1519,7 +1519,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
 
   bool ran = false;
   bool placedWhenTheSlotRan = false;
-  const auto deleteWhatTheSlotNames = [&, this]
+  const auto deleteWhatTheSlotNames = [&]
   {
     ran = true;
     // The next-free-cell move builds its handle inside its own scope (C2): did the slot run before

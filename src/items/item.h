@@ -379,7 +379,7 @@ public:
     // introduced virtual methods:
     //! The recording: append what this item draws to \a context. Pure: an item that forgot it would
     //! otherwise compile and draw nothing.
-    virtual void draw(QCPDrawContext& context) const = 0;
+    void draw(QCPDrawContext& context) const override = 0;
 
     //! What the recording occupies in data coordinates.
     [[nodiscard]] std::optional<QCPDataBox> drawnDataRange() const override;

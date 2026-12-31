@@ -29,7 +29,7 @@ public:
         update();
     }
 
-    void setBrush(const QBrush& brush)
+    void setBrush(const QBrush& brush) override
     {
         mBrush = brush;
         update();

@@ -1063,7 +1063,10 @@ bool QCPIntervals::startGesture(const Hit& hit, const QPointF& pos)
     if (!kind)
         return false;
     const double key = keyAxisRaw()->pixelToCoord(alongCoordinate(pos));
-    Gesture g { *kind, pos, *kind == Gesture::Create ? snappedToStep(key) : key, hit.lane };
+    Gesture g { .kind = *kind,
+                .pressPos = pos,
+                .pressKey = *kind == Gesture::Create ? snappedToStep(key) : key,
+                .pressLane = hit.lane };
     g.rows = draggedRowsFor(hit, *kind);
     g.snapCandidates = snapCandidatesExcluding(g.rows);
     mGesture = std::move(g);

@@ -911,7 +911,7 @@ void TestAlignmentGroup::anAncestorThatBecameAWindowIsLeftAlone()
     QVERIFY(settle({ a, b }));
 
     // The container floats, like an undocked dock: the middle widget leaves b's chain.
-    QScopedPointer<QWidget> floating(container);
+    std::unique_ptr<QWidget> floating(container);
     container->setParent(nullptr);
     container->show();
     QVERIFY(QTest::qWaitForWindowExposed(container));
@@ -926,7 +926,7 @@ void TestAlignmentGroup::anAncestorThatBecameAWindowIsLeftAlone()
 
     // Docked again: its moves count once more.
     container->setParent(window.data());
-    floating.take();
+    (void)floating.release();
     container->move(24, 120);
     container->show();
     QVERIFY(settle({ a, b }));

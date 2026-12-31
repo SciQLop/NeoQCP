@@ -406,7 +406,7 @@ template <typename Accessor>
 void resampleImpl(
     const Accessor& acc,
     qsizetype xBegin, qsizetype xEnd, qsizetype ctxBegin, qsizetype ctxEnd,
-    const std::vector<double>& xAxis, const std::vector<double>& yAxis,
+    const std::vector<double>& xAxis,
     const std::vector<double>& xEdges, const std::vector<double>& yEdges, const QCPRange& yRange,
     int nx, int ny, qsizetype ys,
     bool variableY, const ResampleOptions& options,
@@ -592,7 +592,7 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
 
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
-                     xAxis, yAxis, xEdges, yEdges, yRange, nx, ny, ys,
+                     xAxis, xEdges, yEdges, yRange, nx, ny, ys,
                      variableY, options, src, columnsAreGiven, rowsAreGiven, alpha, src.xSize(),
                      cells.data(), outAlpha, cache);
     };

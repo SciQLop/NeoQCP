@@ -103,6 +103,7 @@ DashPattern dashPatternOf(const QPen& pen, float penWidth)
     {
         case Qt::SolidLine:
         case Qt::NoPen:
+        case Qt::MPenStyle: // the mask of the style bits, never a pen's style
             return result;
         case Qt::DashLine:
             units = { 4, 2 };

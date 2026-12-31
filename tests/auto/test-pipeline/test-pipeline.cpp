@@ -454,7 +454,7 @@ void TestPipeline::theFirstJobReportsBusyThenIdleWhenItLands()
     QCPPipelineScheduler scheduler;
     GenericPipeline pipeline(&scheduler);
     pipeline.setTransform(TransformKind::ViewportIndependent,
-        [](const QCPDataSource& src, const ViewportParams&, std::any&)
+        [](const QCPDataSource&, const ViewportParams&, std::any&)
             -> std::shared_ptr<QCPDataSource> {
             return std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
                 std::vector<double>{1, 2, 3}, std::vector<double>{4, 5, 6});

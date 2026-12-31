@@ -285,7 +285,7 @@ public:
     // introduced virtual methods:
     //! The recording: append what this plottable draws to \a context. Pure: a subclass that
     //! forgot it would otherwise compile and draw nothing; one that draws nothing says so.
-    virtual void draw(QCPDrawContext& context) const = 0;
+    void draw(QCPDrawContext& context) const override = 0;
 
     //! The flags a system must offer for this plottable to join it. Decided once, at construction:
     //! a class passes its own mask to the constructor instead of overriding this.

@@ -627,7 +627,8 @@ void Benchmark::QCPItems_Replot10k()
     int step = 0;
     QBENCHMARK
     {
-        mPlot->xAxis->setRange(0.001 * ++step, 1 + 0.001 * step);
+        ++step;
+        mPlot->xAxis->setRange(0.001 * step, 1 + 0.001 * step);
         mPlot->replot();
     }
 }
@@ -885,7 +886,8 @@ void Benchmark::QCPAxisRects_Stack8_Replot()
     int step = 0;
     QBENCHMARK
     {
-        rects[3]->axis(QCPAxis::atBottom)->setRange(0.001 * ++step, 0.7 + 0.001 * step);
+        ++step;
+        rects[3]->axis(QCPAxis::atBottom)->setRange(0.001 * step, 0.7 + 0.001 * step);
         mPlot->replot();
     }
 }
@@ -910,7 +912,8 @@ void Benchmark::QCPPlots_Stack8_Replot()
     int step = 0;
     QBENCHMARK
     {
-        changing->xAxis->setRange(0.001 * ++step, 0.7 + 0.001 * step);
+        ++step;
+        changing->xAxis->setRange(0.001 * step, 0.7 + 0.001 * step);
         changing->replot();
     }
 }
@@ -945,7 +948,8 @@ void Benchmark::QCPPlots_Stack8_Aligned_Replot()
     int step = 0;
     QBENCHMARK
     {
-        changing->xAxis->setRange(0.001 * ++step, 0.7 + 0.001 * step);
+        ++step;
+        changing->xAxis->setRange(0.001 * step, 0.7 + 0.001 * step);
         changing->replot();
     }
 }
@@ -1068,7 +1072,8 @@ void Benchmark::QCPItems_RestyleAll10k()
     int round = 0;
     QBENCHMARK_ONCE
     {
-        const QPen pen(QColor(30 * (round++ % 8), 120, 200), 1 + round % 4);
+        const int colour = round++ % 8;
+        const QPen pen(QColor(30 * colour, 120, 200), 1 + round % 4);
         for (QCPItemLine* line : lines)
             line->setPen(pen);
         mPlot->replot();

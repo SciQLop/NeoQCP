@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <iterator>
 #include <ranges>
+#include <utility>
 #include <vector>
 
 namespace qcp::detail
@@ -14,7 +15,7 @@ template <typename Keys, typename Column>
 {
     return std::ranges::all_of(keys, [](auto key) { return std::isfinite(static_cast<double>(key)); })
         && std::ranges::all_of(columns, [&](const Column& column)
-                               { return std::ranges::size(column) == std::ranges::size(keys); });
+                               { return std::cmp_equal(std::ranges::size(column), std::ranges::size(keys)); });
 }
 
 //! Sorts rows by their key, in the containers they are in. Rows of one key stay in the order they came.

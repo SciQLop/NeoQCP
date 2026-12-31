@@ -375,7 +375,7 @@ void TestPolar::aRotationDoesNotReRecord()
     graph->setPen(QPen(Qt::blue, 3));
     settle(plot);
 
-    const quint64 recordings = graph->mCore.recordingCount();
+    const int recordings = graph->mCore.recordingCount();
     const QPoint onLine = radial->coordToPixel(0, 0.8).toPoint();
     QVERIFY2(isInk(pixelAt(plot, onLine)), qPrintable(pixelAt(plot, onLine).name()));
 
@@ -420,7 +420,7 @@ void TestPolar::aNonPeriodicGraphKeepsItsWindow()
     QCOMPARE(lines.front().front().x(), 0.0);
     QCOMPARE(lines.front().back().x(), 370.0);
 
-    const quint64 recordings = graph->mCore.recordingCount();
+    const int recordings = graph->mCore.recordingCount();
     angular->setRange(10, 370);
     settle(plot);
     QVERIFY2(graph->mCore.recordingCount() > recordings, "a rotation re-records a windowed graph");

@@ -125,7 +125,7 @@ struct Row
     unsigned deletionWindows = 0;
     //! Builds the row's object with no plot at all, next to the owner that holds it. Empty for a
     //! type whose constructor takes a plot (a layer, a group).
-    std::function<void(OwnerScene&)> buildWithoutAPlot;
+    std::function<void(OwnerScene&)> buildWithoutAPlot = { };
     //! Whether that scene sets ownerIsClean: the object has an owner to answer for it with no plot
     //! anywhere, and the row runs under aDeletionWithoutAPlotLeavesItsOwnerClean. A row without one
     //! can only be asked for silence, and runs under aDeletionWithoutAPlotReportsNothing, which

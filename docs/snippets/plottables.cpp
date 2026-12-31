@@ -277,9 +277,6 @@ DOC_SNIPPET(plottables_histogram, 600, 320)
     histogram->setStyle(QCPHistogram::Style::Step);
     histogram->setNormalization(QCP::HistogramNormalization::Density);
     histogram->setData(std::move(samples));   // one histogram per column, on shared bins
-    // The bars exist only once the background binning is done.
-    QObject::connect(histogram, &QCPHistogram::histogramReady, customPlot, [customPlot] {
-    });
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("value");
     ax->yAxis().setLabel("density");

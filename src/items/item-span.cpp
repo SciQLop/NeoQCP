@@ -43,10 +43,10 @@ bool pinnedToTheRatio(const QCP::Position& at)
 
 QCPItemSpan::QCPItemSpan(Qt::Orientation orientation)
         : QCPSpanItem()
-        , mOrientation(orientation)
         , lowerEdge(createPosition(QLatin1String("lowerEdge")))
         , upperEdge(createPosition(QLatin1String("upperEdge")))
         , center(createAnchor(QLatin1String("center"), [this] { return centerPixel(); }))
+        , mOrientation(orientation)
 {
     mPositionsSignal = true; // its range reads the edges
     const QScopedValueRollback quiet(mEdgesQuiet, true);

@@ -112,13 +112,6 @@ double distanceTo(const QRectF& rect, const QPointF& at)
     return std::hypot(dx, dy);
 }
 
-std::vector<QPointF> resolve(std::span<const QCP::Position> positions, const QCPDrawFrame& frame)
-{
-    std::vector<QPointF> pixels;
-    qcpResolveInto(positions, frame, pixels);
-    return pixels;
-}
-
 std::vector<QPointF> resolve(const std::vector<QPointF>& data, const QCPDrawFrame& frame)
 {
     std::vector<QPointF> pixels;

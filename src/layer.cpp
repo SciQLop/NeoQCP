@@ -944,10 +944,10 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
         : QObject(plot)
         , mVisible(true)
         , mParentPlot(plot)
-        , mPlotWatch(plot)
         , mParentLayerable(parentLayerable)
         , mLayer(nullptr)
         , mAntialiased(true)
+        , mPlotWatch(plot)
 {
     if (mParentPlot)
     {

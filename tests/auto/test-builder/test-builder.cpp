@@ -970,7 +970,7 @@ void TestBuilder::addIntervalsWithBadColumnsLeavesThePlotUnchanged()
     qcp::intervals::Columns bad;
     bad.start = {0.0, 1.0};
     bad.stop = {1.0};
-    QVERIFY_EXCEPTION_THROWN(plot.add<QCPIntervals>(bad), std::invalid_argument);
+    QVERIFY_THROWS_EXCEPTION(std::invalid_argument, plot.add<QCPIntervals>(bad));
     QCOMPARE(plot.plottableCount(), 0);
     QCOMPARE(plot.legend->itemCount(), rows);
     QCOMPARE(gMisuses, 0);

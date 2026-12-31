@@ -2749,7 +2749,8 @@ QSize QCPAxisPainterPrivate::axisLabelSize()
 {
     const AxisLabelKey key {labelRenderer, label, labelFont, labelColor};
     if (!(mAxisLabel.key == key))
-        mAxisLabel = {key, QCPLabelRenderer::measureWith(labelRenderer.get(), labelFont, label)};
+        mAxisLabel = { .key = key,
+                       .size = QCPLabelRenderer::measureWith(labelRenderer.get(), labelFont, label) };
     return mAxisLabel.size;
 }
 

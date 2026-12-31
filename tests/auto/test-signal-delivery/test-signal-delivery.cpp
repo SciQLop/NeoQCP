@@ -316,7 +316,6 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
 
 void TestSignalDelivery::deleteInsideOwnEventReportsMisuse()
 {
-    using Kind = QCPEmissionScope::Kind;
     gMisuses = 0;
     const auto previous = qcp::setMisuseHandler(countMisuse);
     {

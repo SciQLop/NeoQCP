@@ -990,7 +990,6 @@ int rowsOfColor(const QImage& img, int x, int firstRow, int lastRow, QColor colo
     return count;
 }
 
-bool isDark(QColor c) { return c.red() < 100 && c.green() < 100 && c.blue() < 100; }
 }
 
 void TestHistogramPlottable::logBinsHonourAFixedRangeStartingAtOne()

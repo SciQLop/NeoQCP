@@ -516,7 +516,7 @@ void TestColorByScalar::deferredSetColorValuesUsesThePendingSourceSize()
 // must come along, not be dropped with the stash.
 void TestColorByScalar::turningTheDeferredSwapOffKeepsThePendingColours()
 {
-    const auto big = [this](int n)
+    const auto big = [](int n)
     {
         std::vector<double> keys(n), values(n);
         for (int i = 0; i < n; ++i)
@@ -709,14 +709,6 @@ QCPColorGradient redToBlue()
     return g;
 }
 
-qcp::ColorScalarMapper mapperFor(std::vector<double> values, QCPRange range)
-{
-    qcp::ColorScalarMapper m;
-    m.setGradient(redToBlue());
-    m.setRange(range);
-    m.setValues(std::make_shared<const std::vector<double>>(std::move(values)));
-    return m;
-}
 
 } // namespace
 
@@ -1463,7 +1455,7 @@ void TestColorByScalar::colourValuesAreCompleteBeforeTheColourScaleSignal()
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(-1, 2);
 
-    const int before = mg->mRevision;
+    const auto before = mg->mRevision;
     bool completeAtDelivery = false;
     connect(mg, &QCPColorMapped::colorScaleChanged, mPlot,
             [&completeAtDelivery, mg, before] { completeAtDelivery = mg->mRevision > before; });
@@ -1480,7 +1472,7 @@ void TestColorByScalar::uncolouringIsCompleteBeforeTheColourScaleSignal()
     mg->setColorValues(std::vector<double> { 0.0, 1.0, 0.0, 1.0 });
     QVERIFY(mg->colorScale());
 
-    const int before = mg->mRevision;
+    const auto before = mg->mRevision;
     bool completeAtDelivery = false;
     connect(mg, &QCPColorMapped::colorScaleChanged, mPlot,
             [&completeAtDelivery, mg, before] { completeAtDelivery = mg->mRevision > before; });
