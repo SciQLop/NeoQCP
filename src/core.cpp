@@ -4744,6 +4744,8 @@ void QCustomPlot::leaveEvent(QEvent* event)
 // rest (a graph's would walk its data on every move).
 std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos) const
 {
+    if (mSelectionRect && mSelectionRectMode != QCP::srmNone)
+        return std::nullopt; // a press starts a selection rect then: it drags no layerable
     const qcp::detail::PassScope pass(this);
     const QList<QCPLayer*> layers = mLayers;
     for (auto layer = layers.crbegin(); layer != layers.crend(); ++layer)
@@ -4771,19 +4773,26 @@ void QCustomPlot::updateHoverCursor(const QPointF& pos)
         clearHoverCursor();
         return;
     }
-    if (!mHoverCursorShown)
-    {
+    if (!showsHoverCursor())
         mCursorBeforeHover
             = testAttribute(Qt::WA_SetCursor) ? std::optional<QCursor>(cursor()) : std::nullopt;
-        mHoverCursorShown = true;
-    }
+    mHoverCursor = shape;
     if (cursor().shape() != *shape)
         setCursor(*shape);
 }
 
+// Whether the widget's cursor is the hover's. One set since is the user's: it is kept, and it is
+// the one to give back.
+bool QCustomPlot::showsHoverCursor() const
+{
+    return mHoverCursor && testAttribute(Qt::WA_SetCursor) && cursor().shape() == *mHoverCursor;
+}
+
 void QCustomPlot::clearHoverCursor()
 {
-    if (!std::exchange(mHoverCursorShown, false))
+    const bool shown = showsHoverCursor();
+    mHoverCursor.reset();
+    if (!shown)
         return;
     if (mCursorBeforeHover)
         setCursor(*std::exchange(mCursorBeforeHover, std::nullopt));

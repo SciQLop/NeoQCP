@@ -32,6 +32,8 @@ private slots:
     void hoverCursorFollowsTheParts();
     void thePlotShowsTheHoverCursorAndGivesTheUsersOneBack();
     void aDragKeepsThePressCursor();
+    void aSelectionRectModeShowsNoDragCursor();
+    void aCursorSetDuringTheHoverIsTheOneGivenBack();
     void multiAxisRectSpans();
     void edgesHonourTheirPositionType_data();
     void edgesHonourTheirPositionType();

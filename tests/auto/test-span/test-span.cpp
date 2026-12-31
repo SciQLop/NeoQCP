@@ -798,3 +798,42 @@ void TestSpan::aDragKeepsThePressCursor()
     sendMouse(mPlot, QEvent::MouseMove, far, Qt::NoButton);
     QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
 }
+
+void TestSpan::aSelectionRectModeShowsNoDragCursor()
+{
+    // The press starts a selection rect then, and drags no span.
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const QPoint edge(int(mPlot->xAxis->coordToPixel(3)), int(acrossMiddle(mPlot, true)));
+
+    mPlot->setSelectionRectMode(QCP::srmZoom);
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+    mPlot->setSelectionRectMode(QCP::srmNone);
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+}
+
+void TestSpan::aCursorSetDuringTheHoverIsTheOneGivenBack()
+{
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const int across = int(acrossMiddle(mPlot, true));
+    const QPoint edge(int(mPlot->xAxis->coordToPixel(3)), across);
+    const QPoint away(int(mPlot->xAxis->coordToPixel(9)), across);
+
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    mPlot->setCursor(Qt::WaitCursor);
+    sendMouse(mPlot, QEvent::MouseMove, away, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::WaitCursor);
+
+    // Hovering on does not lose it either.
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    mPlot->setCursor(Qt::CrossCursor);
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+    sendMouse(mPlot, QEvent::MouseMove, away, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+}

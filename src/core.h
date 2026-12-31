@@ -745,9 +745,9 @@ protected:
     QPointer<QCPLayerable> mMouseSignalLayerable;
     QVariant mMouseEventLayerableDetails;
     QVariant mMouseSignalLayerableDetails;
-    //! The hover cursor is the widget's cursor now, and the one it replaced, when the widget had
-    //! one of its own: the user's setCursor() comes back when the hover ends.
-    bool mHoverCursorShown = false;
+    //! The cursor the hover set, and the one it replaced, when the widget had one of its own: the
+    //! user's setCursor() comes back when the hover ends.
+    std::optional<Qt::CursorShape> mHoverCursor;
     std::optional<QCursor> mCursorBeforeHover;
     bool mReplotting;
     bool mReplotQueued;
@@ -892,6 +892,7 @@ protected:
     void releaseDrag(QMouseEvent* event);
     [[nodiscard]] std::optional<Qt::CursorShape> hoverCursorAt(const QPointF& pos) const;
     void updateHoverCursor(const QPointF& pos);
+    [[nodiscard]] bool showsHoverCursor() const;
     void clearHoverCursor();
     void clearGrabOf(const QCPLayerable* layerable);
     void grabIfOurs(QCPLayerable* layerable, const QVariant& details);
