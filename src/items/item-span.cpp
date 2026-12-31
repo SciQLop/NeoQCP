@@ -189,6 +189,25 @@ QCP::Pixels QCPItemSpan::centerPixel() const
         : QCP::Pixels { (axRect.left() + axRect.right()) * 0.5, mid };
 }
 
+std::optional<Qt::CursorShape> QCPItemSpan::hoverCursor(const QPointF& pos) const
+{
+    const std::optional<int> part = draggedPartAt(pos);
+    if (!part)
+        return std::nullopt;
+    switch (static_cast<HitPart>(*part))
+    {
+        case HitPart::LowerEdge:
+        case HitPart::UpperEdge:
+            // A vertical span's edges are vertical lines, dragged sideways.
+            return mOrientation == Qt::Vertical ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+        case HitPart::Fill:
+            return Qt::SizeAllCursor;
+        case HitPart::None:
+            break;
+    }
+    return std::nullopt;
+}
+
 void QCPItemSpan::mousePressEvent(QCPMouseEvent* event)
 {
     if (!mMovable)

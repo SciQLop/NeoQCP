@@ -4693,6 +4693,8 @@ void QCustomPlot::mouseMoveEvent(QMouseEvent* event)
     else if (mMouseEventLayerable && mMouseHasMoved) // a press that jitters is still a click, and
                                                      // a click moves no range
         mMouseEventLayerable->mouseMoveEvent(event, mMousePressPos);
+    else if (event->buttons() == Qt::NoButton) // a drag keeps the cursor its press showed
+        updateHoverCursor(event->position());
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
                      // QWidget event system, QCustomPlot wants to accept the event.
@@ -4723,9 +4725,70 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
         releaseDrag(event);
     if (alive && noAntialiasingOnDrag())
         requestReplot();
+    // The drag may have ended away from what its press grabbed, or removed it.
+    if (alive && event->buttons() == Qt::NoButton)
+        updateHoverCursor(event->position());
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
                      // QWidget event system, QCustomPlot wants to accept the event.
+}
+
+void QCustomPlot::leaveEvent(QEvent* event)
+{
+    clearHoverCursor();
+    QRhiWidget::leaveEvent(event);
+}
+
+// The cursor of the topmost layerable that offers one at \a pos. Only the layerables that drag
+// themselves answer, each with a hit test of its own: a hovering move costs no selectTest of the
+// rest (a graph's would walk its data on every move).
+std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos) const
+{
+    const qcp::detail::PassScope pass(this);
+    const QList<QCPLayer*> layers = mLayers;
+    for (auto layer = layers.crbegin(); layer != layers.crend(); ++layer)
+    {
+        const QList<QCPLayerable*> layerables = (*layer)->childrenRaw();
+        for (auto layerable = layerables.crbegin(); layerable != layerables.crend(); ++layerable)
+        {
+            if (qcp::detail::goingAway(*layerable))
+                continue;
+            // The virtual first: nearly every layerable answers none at once, and the visibility
+            // walk up its parents is paid only by one that would show a cursor.
+            const std::optional<Qt::CursorShape> shape = (*layerable)->hoverCursor(pos);
+            if (shape && (*layerable)->realVisibility() && !(*layerable)->mouseTransparent())
+                return shape;
+        }
+    }
+    return std::nullopt;
+}
+
+void QCustomPlot::updateHoverCursor(const QPointF& pos)
+{
+    const std::optional<Qt::CursorShape> shape = hoverCursorAt(pos);
+    if (!shape)
+    {
+        clearHoverCursor();
+        return;
+    }
+    if (!mHoverCursorShown)
+    {
+        mCursorBeforeHover
+            = testAttribute(Qt::WA_SetCursor) ? std::optional<QCursor>(cursor()) : std::nullopt;
+        mHoverCursorShown = true;
+    }
+    if (cursor().shape() != *shape)
+        setCursor(*shape);
+}
+
+void QCustomPlot::clearHoverCursor()
+{
+    if (!std::exchange(mHoverCursorShown, false))
+        return;
+    if (mCursorBeforeHover)
+        setCursor(*std::exchange(mCursorBeforeHover, std::nullopt));
+    else
+        unsetCursor();
 }
 
 // A click: cancels a selection rect, selects, and emits the specialized click signal.

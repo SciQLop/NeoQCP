@@ -1129,11 +1129,11 @@ void TestIntervals::cursorFollowsThePart()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout,
                                QCPIntervals::EditMode::Move | QCPIntervals::EditMode::Resize | QCPIntervals::EditMode::Create);
-    QVERIFY(iv->cursorAt(*iv->pixelOf(25, 0)) == Qt::SizeAllCursor);
-    QVERIFY(iv->cursorAt(*iv->pixelOf(10, 0) + QPointF(2, 0)) == Qt::SizeHorCursor);
-    QVERIFY(iv->cursorAt(*iv->pixelOf(50, 0)) == Qt::CrossCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(25, 0)) == Qt::SizeAllCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(10, 0) + QPointF(2, 0)) == Qt::SizeHorCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(50, 0)) == Qt::CrossCursor);
     iv->setEditable(false);
-    QVERIFY(!iv->cursorAt(*iv->pixelOf(25, 0)));
+    QVERIFY(!iv->hoverCursor(*iv->pixelOf(25, 0)));
 }
 
 namespace {

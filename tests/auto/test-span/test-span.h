@@ -28,6 +28,10 @@ private slots:
     void exportFallbackRendersSpan_data();
     void exportFallbackRendersSpan();
     void everyEditAsksForARepaint();
+    void hoverCursorFollowsTheParts_data();
+    void hoverCursorFollowsTheParts();
+    void thePlotShowsTheHoverCursorAndGivesTheUsersOneBack();
+    void aDragKeepsThePressCursor();
     void multiAxisRectSpans();
     void edgesHonourTheirPositionType_data();
     void edgesHonourTheirPositionType();

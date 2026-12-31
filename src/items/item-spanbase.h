@@ -65,6 +65,10 @@ protected:
     //! reports and drags (rangePixel) moved the other way. The span draws nothing then.
     [[nodiscard]] bool refusesAPixelOffset(const QCPItemPosition* edge) const;
 
+    //! The part a press at \a pos would drag, as the subclass's HitPart: what the press's own hit
+    //! test answers, clip included. None when the span is not movable or the press misses it.
+    [[nodiscard]] std::optional<int> draggedPartAt(const QPointF& pos) const;
+
     QBrush mainBrush() const { return mSelected ? mSelectedBrush : mBrush; }
 
     QPen mainBorderPen() const { return mSelected ? mSelectedBorderPen : mBorderPen; }

@@ -22,6 +22,12 @@ A plot that grows shows its whole content on the first frame: the GPU clip of th
 items was flipped against the render target's old height, so what lay above it was cut until the next
 replot.
 
+The cursor shows what a press would drag: a resize arrow over a span's edge, a move cross over its
+fill, and the move, resize or create cursor of editable intervals. QCPLayerable::hoverCursor() is the
+virtual a layerable answers; the plot asks only on hovering moves, and gives a cursor set with
+setCursor() back when the hover ends.
+  - ABI: QCPLayerable has a new virtual, hoverCursor(); QCPIntervals::cursorAt() is now that override.
+
 Shorter calls, and what a review of the whole library found.
   - axisRect()->twinY() and twinX() give a second value or key axis, visible, without a grid, with a range of its own.
   - plot->polarArea(row, column) gives a polar area in the place of the unused axis rect, in C++ too.

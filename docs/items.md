@@ -282,6 +282,7 @@ The mouse:
 - An edge moves by as many pixels as the mouse, whatever the type of its position. If the axis moves during the drag, the edge stays under the pointer.
 - `setMovable(false)` turns both off.
 - A drag only starts within the selection tolerance of an edge, or on a visible fill.
+- The cursor tells which: a resize arrow over an edge, a move cross over the fill.
 
 `QCPItemSpan` emits `rangeChanged()` while it moves.
 `QCPItemRSpan` emits `keyRangeChanged()` and `valueRangeChanged()`.
@@ -354,6 +355,9 @@ Override the mouse handlers and they arrive as <a href="api/classQCPMouseEvent.h
   An item that ignores it leaves the plot to pan, as a press outside the item does.
   All four handlers ignore by default, so an item that overrides none changes nothing.
 - The event gives `pixels()` and `lastPixels()` in widget pixels, `data()` and `lastData()` in the item's own axes, `moved()` for a drag that is not the press, `part()` for the part the press hit, held for the whole drag, `button()`, `buttons()` and `modifiers()`.
+- `hoverCursor(pos)`, a public virtual of every layerable, is the cursor the plot shows over the item while no button is held: the drag a press there would start.
+  The plot asks the topmost layerable first and keeps the press's cursor for the whole drag.
+  A cursor set with `setCursor()` on the plot comes back when the hover ends.
 - `createAnchor(name, function)` makes an anchor that sits wherever the function says, in any space.
   A position can hang from it with `setParentAnchor()`, so a line follows the point an item computes.
 - `changed()` is emitted once per `update()`.

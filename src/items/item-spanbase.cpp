@@ -88,6 +88,18 @@ void QCPSpanItem::setMovable(bool movable)
     qcpEmit(this, mParentPlot, &QCPSpanItem::movableChanged, mMovable);
 }
 
+std::optional<int> QCPSpanItem::draggedPartAt(const QPointF& pos) const
+{
+    if (!mMovable || !mParentPlot)
+        return std::nullopt;
+    QVariant details;
+    const double distance = selectTest(pos, false, &details);
+    // The press takes the same test, with the same bound (QCustomPlot::hitsAt).
+    if (distance < 0 || distance >= mParentPlot->selectionTolerance().px)
+        return std::nullopt;
+    return details.toInt();
+}
+
 void QCPSpanItem::setEdgePixel(QCPItemPosition* edge, Qt::Orientation orientation,
                                        double pixel)
 {

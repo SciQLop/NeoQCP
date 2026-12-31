@@ -360,3 +360,23 @@ void TestRSpan::anEdgeWithAPixelOffsetIsRefused()
     QVERIFY2(std::holds_alternative<QCP::DataOffset>(span->leftEdge->asPosition()),
              "the edge keeps the position it was given");
 }
+
+void TestRSpan::hoverCursorFollowsTheParts()
+{
+    auto span = mPlot->add<QCPItemRSpan>();
+    span->setKeyRange(QCPRange(2, 8));
+    span->setValueRange(QCPRange(3, 7));
+    mPlot->replot();
+    const auto at = [this](double key, double value)
+    { return QPointF(mPlot->xAxis->coordToPixel(key), mPlot->yAxis->coordToPixel(value)); };
+
+    QCOMPARE(span->hoverCursor(at(2, 5)), Qt::SizeHorCursor);
+    QCOMPARE(span->hoverCursor(at(8, 5)), Qt::SizeHorCursor);
+    QCOMPARE(span->hoverCursor(at(5, 3)), Qt::SizeVerCursor);
+    QCOMPARE(span->hoverCursor(at(5, 7)), Qt::SizeVerCursor);
+    QCOMPARE(span->hoverCursor(at(5, 5)), Qt::SizeAllCursor);
+    QVERIFY(!span->hoverCursor(at(9.5, 9.5)));
+
+    span->setMovable(false);
+    QVERIFY(!span->hoverCursor(at(2, 5)));
+}

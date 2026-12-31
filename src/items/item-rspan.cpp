@@ -228,6 +228,27 @@ QRectF QCPItemRSpan::anchorRect() const
         QPointF(raw(rightEdge)->pixelPosition().x(), raw(bottomEdge)->pixelPosition().y()));
 }
 
+std::optional<Qt::CursorShape> QCPItemRSpan::hoverCursor(const QPointF& pos) const
+{
+    const std::optional<int> part = draggedPartAt(pos);
+    if (!part)
+        return std::nullopt;
+    switch (static_cast<HitPart>(*part))
+    {
+        case HitPart::Left:
+        case HitPart::Right:
+            return Qt::SizeHorCursor;
+        case HitPart::Top:
+        case HitPart::Bottom:
+            return Qt::SizeVerCursor;
+        case HitPart::Fill:
+            return Qt::SizeAllCursor;
+        case HitPart::None:
+            break;
+    }
+    return std::nullopt;
+}
+
 void QCPItemRSpan::mousePressEvent(QCPMouseEvent* event)
 {
     if (!mMovable)

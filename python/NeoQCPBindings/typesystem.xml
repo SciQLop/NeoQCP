@@ -1906,6 +1906,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
+        <modify-function signature="hoverCursor(const QPointF&amp;)const" remove="all"/>
         <modify-function signature="QCPLayerable(QCustomPlot*,QString,QCPLayerable*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
@@ -2713,6 +2714,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPSpanItem" parent-management="yes" force-abstract="yes">
+        <modify-function signature="draggedPartAt(const QPointF&amp;)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- Removed for Python callers, but a Python subclass still reaches the wrapper's constructor. -->
         <modify-function signature="QCPSpanItem()" remove="all"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -4718,6 +4720,7 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemSpan" parent-management="yes">
+        <modify-function signature="hoverCursor(const QPointF&amp;)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPItemSpan(Qt::Orientation)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="HitPart" python-type="IntEnum"/>
@@ -4759,6 +4762,7 @@
         <modify-function signature="drawHtml(QCPPainter&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRSpan" parent-management="yes">
+        <modify-function signature="hoverCursor(const QPointF&amp;)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPItemRSpan()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="HitPart" python-type="IntEnum"/>
@@ -5281,7 +5285,7 @@
         <modify-function signature="categoryOrder()const" remove="all"/>
         <modify-function signature="rowNames()const" remove="all"/>
         <modify-function signature="hitTest(const QPointF&amp;)const" remove="all"/>
-        <modify-function signature="cursorAt(const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="hoverCursor(const QPointF&amp;)const" remove="all"/>
         <modify-function signature="pixelOf(double,int)const" remove="all"/>
         <add-function signature="pixelOf(double@key@, int@lane@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">

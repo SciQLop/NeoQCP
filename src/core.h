@@ -43,6 +43,7 @@
 #include "signal-delivery.h"
 #include "theme.h"
 
+#include <QCursor>
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QRhiWidget>
@@ -744,6 +745,10 @@ protected:
     QPointer<QCPLayerable> mMouseSignalLayerable;
     QVariant mMouseEventLayerableDetails;
     QVariant mMouseSignalLayerableDetails;
+    //! The hover cursor is the widget's cursor now, and the one it replaced, when the widget had
+    //! one of its own: the user's setCursor() comes back when the hover ends.
+    bool mHoverCursorShown = false;
+    std::optional<QCursor> mCursorBeforeHover;
     bool mReplotting;
     bool mReplotQueued;
     // Restarted whenever a replot() translates (skips repainting) at least one
@@ -849,6 +854,7 @@ protected:
     virtual void mousePressEvent(QMouseEvent* event) override;
     virtual void mouseMoveEvent(QMouseEvent* event) override;
     virtual void mouseReleaseEvent(QMouseEvent* event) override;
+    virtual void leaveEvent(QEvent* event) override;
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* event) override;
     virtual void keyReleaseEvent(QKeyEvent* event) override;
@@ -884,6 +890,9 @@ protected:
                              const ClickSignals& clickSignals);
     [[nodiscard]] bool emitReplotSignal(void (QCustomPlot::*signal)());
     void releaseDrag(QMouseEvent* event);
+    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursorAt(const QPointF& pos) const;
+    void updateHoverCursor(const QPointF& pos);
+    void clearHoverCursor();
     void clearGrabOf(const QCPLayerable* layerable);
     void grabIfOurs(QCPLayerable* layerable, const QVariant& details);
     void announceUserSelection();

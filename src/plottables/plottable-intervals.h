@@ -170,7 +170,9 @@ public:
     //! Snap dragged edges to these keys only (e.g. orbit events); sets the SnapMode::Times mode.
     void setSnapTimes(std::vector<double> times);
     [[nodiscard]] const std::vector<double>& snapTimes() const { return mSnapTimes; }
-    [[nodiscard]] std::optional<Qt::CursorShape> cursorAt(const QPointF& pos) const;
+
+    //! What a press at \a pos would do, when editable: move a bar, resize it, or create one.
+    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursor(const QPointF& pos) const override;
     [[nodiscard]] bool gestureActive() const { return mGesture.has_value(); }
 
     //! Takes the keys its plot offers through \ref QCustomPlot::keyPress: Escape cancels a drag,

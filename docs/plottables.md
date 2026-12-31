@@ -330,7 +330,7 @@ is reported as misuse and leaves the rows as they were. A row belongs to a key r
 ### Selection and editing
 
 With `QCP::iSelectPlottables` on, intervals can be selected with the mouse. `selectedIds()` returns their ids.
-`setEditable(true)` lets the user move and resize them. `setEditModes()` also allows changing lane, creating and deleting.
+`setEditable(true)` lets the user move and resize them, and the cursor shows which a press would do. `setEditModes()` also allows changing lane, creating and deleting.
 The plottable never changes its own data. It emits `intervalsEdited`, `intervalCreated` and `deleteRequested`, and your code calls `setData()` with the result.
 `setSnap()` snaps dragged edges to a step, to other intervals' edges, or to a list of times.
 `setForbidOverlap(true)` stops an edit at the neighbouring interval.

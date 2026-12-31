@@ -725,3 +725,76 @@ void TestSpan::bothOrientationsMatchTheirReferences()
         });
     checkReference(rectangle, "span-r.png");
 }
+
+void TestSpan::hoverCursorFollowsTheParts_data()
+{
+    addOrientationRows();
+}
+
+void TestSpan::hoverCursorFollowsTheParts()
+{
+    QFETCH(bool, vertical);
+    auto span = mPlot->add<QCPItemSpan>(orientationOf(vertical));
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    QCPAxis* axis = rangeAxis(mPlot, vertical);
+    const double across = acrossMiddle(mPlot, vertical);
+    const Qt::CursorShape resize = vertical ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across)), resize);
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(7), across)), resize);
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(5), across)),
+             Qt::SizeAllCursor);
+    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(9), across)));
+
+    span->setMovable(false); // a press there drags nothing: the cursor says nothing either
+    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across)));
+}
+
+void TestSpan::thePlotShowsTheHoverCursorAndGivesTheUsersOneBack()
+{
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const int across = int(acrossMiddle(mPlot, true));
+    const QPoint edge(int(mPlot->xAxis->coordToPixel(3)), across);
+    const QPoint away(int(mPlot->xAxis->coordToPixel(9)), across);
+
+    mPlot->setCursor(Qt::CrossCursor);
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+    sendMouse(mPlot, QEvent::MouseMove, away, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+
+    // Without a cursor of the user's, the default comes back, here when the mouse leaves.
+    mPlot->unsetCursor();
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(mPlot, &leave);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+}
+
+void TestSpan::aDragKeepsThePressCursor()
+{
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const int across = int(acrossMiddle(mPlot, true));
+    const QPoint edge(int(mPlot->xAxis->coordToPixel(3)), across);
+    const QPoint far(int(mPlot->xAxis->coordToPixel(1)), across);
+
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    sendMouse(mPlot, QEvent::MouseButtonPress, edge, Qt::LeftButton);
+    sendMouse(mPlot, QEvent::MouseMove, far, Qt::LeftButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor); // the edge follows, so does the cursor
+    QVERIFY(span->range().lower < 2);
+
+    // Released over the edge it dragged: still a resize there.
+    sendMouse(mPlot, QEvent::MouseButtonRelease, far, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+    // The span gone, the next move finds nothing to drag there: the cursor goes.
+    mPlot->removeItem(QCPHandle<QCPItem>(span.get()));
+    sendMouse(mPlot, QEvent::MouseMove, far, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+}

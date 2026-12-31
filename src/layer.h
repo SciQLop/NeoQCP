@@ -381,7 +381,18 @@ public:
 
     // introduced virtual methods:
     [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
-                              QVariant* details = nullptr) const;
+                                            QVariant* details = nullptr) const;
+
+    //! The cursor the mouse shows over this layerable at \a pos (widget pixels) while no button is
+    //! held: the shape of the drag a press there would start, a resize or a move. None where a
+    //! press drags nothing, which is the default. The plot asks on every hovering move, topmost
+    //! first, and keeps the press's cursor for the whole drag: an answer must be cheap, and must
+    //! not change the plot.
+    [[nodiscard]] virtual std::optional<Qt::CursorShape>
+    hoverCursor([[maybe_unused]] const QPointF& pos) const
+    {
+        return std::nullopt;
+    }
 
     // non-property methods:
     [[nodiscard]] bool realVisibility() const;

@@ -1271,7 +1271,7 @@ bool QCPIntervals::nudge(int keySteps, int laneSteps)
     return true;
 }
 
-std::optional<Qt::CursorShape> QCPIntervals::cursorAt(const QPointF& pos) const
+std::optional<Qt::CursorShape> QCPIntervals::hoverCursor(const QPointF& pos) const
 {
     if (!mEditable)
         return std::nullopt;

@@ -25,6 +25,7 @@ private slots:
     void logAxisDragFollowsTheMouseInPixels();
     void mixedEdgesEachMoveInTheirOwnUnit();
     void anEdgeWithAPixelOffsetIsRefused();
+    void hoverCursorFollowsTheParts();
 
 private:
     QCustomPlot* mPlot = nullptr;
