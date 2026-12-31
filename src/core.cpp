@@ -2061,8 +2061,8 @@ QCPLayer* QCustomPlot::defaultLayer(const QCPLayerable* object) const
 /*! \internal
 
   The layer \a plottable joins when it has none: its \ref QCPPlottable::defaultLayerName ("maps" for
-  a colour map) while the current layer is still "main", the current layer otherwise. A current
-  layer the user chose wins, and so does a default layer the user removed.
+  a colour map) while the current layer is "main", the current layer otherwise: also when the user
+  removed the default layer.
 */
 QCPLayer* QCustomPlot::initialLayer(const QCPPlottable* plottable) const
 {
@@ -4727,7 +4727,12 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
         requestReplot();
     // The drag may have ended away from what its press grabbed, or removed it.
     if (alive && event->buttons() == Qt::NoButton)
-        updateHoverCursor(event->position());
+    {
+        if (rect().contains(event->pos()))
+            updateHoverCursor(event->position());
+        else
+            clearHoverCursor(); // the leave came during the drag
+    }
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
                      // QWidget event system, QCustomPlot wants to accept the event.
@@ -4735,7 +4740,8 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
 
 void QCustomPlot::leaveEvent(QEvent* event)
 {
-    clearHoverCursor();
+    if (!mMouseEventLayerable) // a drag keeps the cursor its press showed, outside the plot too
+        clearHoverCursor();
     QRhiWidget::leaveEvent(event);
 }
 
@@ -4773,26 +4779,18 @@ void QCustomPlot::updateHoverCursor(const QPointF& pos)
         clearHoverCursor();
         return;
     }
-    if (!showsHoverCursor())
+    if (mHoverCursor == shape)
+        return;
+    if (!mHoverCursor)
         mCursorBeforeHover
             = testAttribute(Qt::WA_SetCursor) ? std::optional<QCursor>(cursor()) : std::nullopt;
-    mHoverCursor = shape;
-    if (cursor().shape() != *shape)
-        setCursor(*shape);
-}
-
-// Whether the widget's cursor is the hover's. One set since is the user's: it is kept, and it is
-// the one to give back.
-bool QCustomPlot::showsHoverCursor() const
-{
-    return mHoverCursor && testAttribute(Qt::WA_SetCursor) && cursor().shape() == *mHoverCursor;
+    setCursor(*shape);
+    mHoverCursor = shape; // after setCursor(): its CursorChange event resets it, see handleEvent()
 }
 
 void QCustomPlot::clearHoverCursor()
 {
-    const bool shown = showsHoverCursor();
-    mHoverCursor.reset();
-    if (!shown)
+    if (!std::exchange(mHoverCursor, std::nullopt))
         return;
     if (mCursorBeforeHover)
         setCursor(*std::exchange(mCursorBeforeHover, std::nullopt));
@@ -4948,6 +4946,9 @@ bool QCustomPlot::handleEvent(QEvent* event)
         watchAncestors();
         notifyAlignmentGroups();
     }
+    // Whoever set it: a cursor set during a hover is the user's, kept and given back.
+    if (event->type() == QEvent::CursorChange)
+        mHoverCursor.reset();
     if (mInteractions.testFlag(QCP::iGestures))
     {
         switch (event->type())

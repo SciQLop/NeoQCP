@@ -837,3 +837,38 @@ void TestSpan::aCursorSetDuringTheHoverIsTheOneGivenBack()
     sendMouse(mPlot, QEvent::MouseMove, away, Qt::NoButton);
     QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
 }
+
+void TestSpan::aCursorOfTheHoversShapeIsStillTheUsers()
+{
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const int across = int(acrossMiddle(mPlot, true));
+
+    sendMouse(mPlot, QEvent::MouseMove, QPoint(int(mPlot->xAxis->coordToPixel(3)), across), Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+    mPlot->setCursor(Qt::SizeHorCursor);
+    sendMouse(mPlot, QEvent::MouseMove, QPoint(int(mPlot->xAxis->coordToPixel(9)), across), Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+}
+
+void TestSpan::leavingMidDragKeepsThePressCursor()
+{
+    auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+    span->setRange(QCPRange(3, 7));
+    mPlot->replot();
+    const int across = int(acrossMiddle(mPlot, true));
+    const QPoint edge(int(mPlot->xAxis->coordToPixel(3)), across);
+    const QPoint outside(-20, across);
+
+    sendMouse(mPlot, QEvent::MouseMove, edge, Qt::NoButton);
+    sendMouse(mPlot, QEvent::MouseButtonPress, edge, Qt::LeftButton);
+    sendMouse(mPlot, QEvent::MouseMove, outside, Qt::LeftButton);
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(mPlot, &leave);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeHorCursor);
+
+    // No second leave comes for a release out there: the release takes the cursor back.
+    sendMouse(mPlot, QEvent::MouseButtonRelease, outside, Qt::NoButton);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+}

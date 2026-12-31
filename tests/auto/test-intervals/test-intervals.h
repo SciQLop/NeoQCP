@@ -118,6 +118,7 @@ private slots:
     void snapToStepLandsOnMultiples();
     void setDataDuringDragCancelsGesture();
     void cursorFollowsThePart();
+    void aSiblingsBarShowsNoCreateCursor();
 
     void deleteKeyRequestsTheSelectedIds();
     void arrowsNudgeBySnapStepOrOnePixel();

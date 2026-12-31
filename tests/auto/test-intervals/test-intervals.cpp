@@ -1657,6 +1657,19 @@ void TestIntervals::pressOnASiblingsBarStartsNoCreate()
     QCOMPARE(spy.count(), 0);
 }
 
+void TestIntervals::aSiblingsBarShowsNoCreateCursor()
+{
+    // The press there reaches the sibling's bar: see pressOnASiblingsBarStartsNoCreate().
+    QCPLaneLayout layout;
+    auto* a = laidOutTwoBars(mPlot, &layout);
+    auto* b = siblingOnLaneA(mPlot, &layout);
+    b->setEditable(true);
+    b->setEditModes(QCPIntervals::EditMode::Create);
+    mPlot->replot();
+    QVERIFY(!b->hoverCursor(*a->pixelOf(25, 0)));
+    QVERIFY(b->hoverCursor(*a->pixelOf(50, 0)) == Qt::CrossCursor);
+}
+
 void TestIntervals::verticalOnlyCreateEmitsNothing()
 {
     QCPLaneLayout layout;

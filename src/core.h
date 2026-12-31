@@ -892,7 +892,6 @@ protected:
     void releaseDrag(QMouseEvent* event);
     [[nodiscard]] std::optional<Qt::CursorShape> hoverCursorAt(const QPointF& pos) const;
     void updateHoverCursor(const QPointF& pos);
-    [[nodiscard]] bool showsHoverCursor() const;
     void clearHoverCursor();
     void clearGrabOf(const QCPLayerable* layerable);
     void grabIfOurs(QCPLayerable* layerable, const QVariant& details);

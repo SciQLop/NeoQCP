@@ -34,6 +34,8 @@ private slots:
     void aDragKeepsThePressCursor();
     void aSelectionRectModeShowsNoDragCursor();
     void aCursorSetDuringTheHoverIsTheOneGivenBack();
+    void aCursorOfTheHoversShapeIsStillTheUsers();
+    void leavingMidDragKeepsThePressCursor();
     void multiAxisRectSpans();
     void edgesHonourTheirPositionType_data();
     void edgesHonourTheirPositionType();

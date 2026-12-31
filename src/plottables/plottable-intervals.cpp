@@ -1275,8 +1275,9 @@ std::optional<Qt::CursorShape> QCPIntervals::hoverCursor(const QPointF& pos) con
 {
     if (!mEditable)
         return std::nullopt;
-    const auto kind = gestureKindFor(hitTest(pos));
-    if (!kind)
+    const Hit hit = hitTest(pos);
+    const auto kind = gestureKindFor(hit);
+    if (!kind || (hit.part == HitPart::Empty && siblingHasBarAt(pos))) // as mousePressEvent() has it
         return std::nullopt;
     switch (*kind)
     {
