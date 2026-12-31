@@ -4,7 +4,7 @@
 
 - Qt 6.7 or newer, with the Core, Gui, Widgets, Svg and PrintSupport modules, and Qt Shader Tools (its `qsb` compiles the shaders).
 - A C++23 compiler: GCC 14, Clang 18 or Apple Clang 16, MSVC 17.10 (Visual Studio 2022).
-- [Meson](https://mesonbuild.com/) 1.3 or newer and Ninja, or CMake 3.21 or newer.
+- [Meson](https://mesonbuild.com/) 1.13.1 or newer and Ninja, or CMake 3.21 or newer.
 
 ## Build NeoQCP
 

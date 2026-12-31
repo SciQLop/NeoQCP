@@ -175,7 +175,8 @@ A new plot has eight layers, bottom to top:
 
 New plottables go on the current layer, `main` unless you change it with `setCurrentLayer()`.
 Colour maps go on `maps` instead, so a graph stays over a map whatever the order you add them in.
-If you change the current layer, colour maps follow it like every other plottable.
+While any other layer is current, colour maps go on it like every other plottable.
+To put a map on `main`, call `setLayer("main")` on it.
 New items go on `annotations`; call `setLayer()` to move one elsewhere.
 
 ```{literalinclude} snippets/concepts.cpp

@@ -322,14 +322,8 @@ void QCustomPlot::compositeBuffer(QRhiCommandBuffer* cb, QCPPaintBufferRhi* rhiB
                                          : clipRect.united(plottable->clipRect());
         if (!clipRect.isNull())
         {
-            double dpr = bufferDevicePixelRatio();
-            int sx = static_cast<int>(clipRect.x() * dpr);
-            int sy = static_cast<int>(clipRect.y() * dpr);
-            int sw = static_cast<int>(clipRect.width() * dpr);
-            int sh = static_cast<int>(clipRect.height() * dpr);
-            if (mRhi->isYUpInFramebuffer())
-                sy = outputSize.height() - sy - sh;
-            cb->setScissor({sx, sy, sw, sh});
+            const QRect device = qcp::rhi::deviceScissor(clipRect, bufferDevicePixelRatio());
+            cb->setScissor(qcp::rhi::flipScissor(device, outputSize.height()));
         }
         else
         {

@@ -810,3 +810,51 @@ void TestPaintBuffer::aGrownPlotShowsItsItemsWholeOnTheFirstFrame()
     QCOMPARE(bottom.name(), QStringLiteral("#0064ff"));
     QCOMPARE(top.name(), QStringLiteral("#0064ff"));
 }
+
+namespace
+{
+//! Painter content, which lives in the layer's buffer, that shifts with a pan of its own accord.
+class ShiftedPaint : public QCPPlottable
+{
+public:
+    QPointF shift;
+
+    QPointF stallPixelOffset() const override { return shift; }
+    void draw(QCPDrawContext& context) const override
+    {
+        context.painter([rect = clipRect()](QCPPainter& painter, const QCPTransform&)
+                        { painter.fillRect(rect, QColor(0, 100, 255)); });
+    }
+    double selectTest(const QPointF&, bool, QVariant* = nullptr) const override { return -1; }
+    QCPRange getKeyRange(bool& found, QCP::SignDomain = QCP::sdBoth) const override
+    { found = false; return {}; }
+    QCPRange getValueRange(bool& found, QCP::SignDomain = QCP::sdBoth,
+                           const QCPRange& = QCPRange()) const override
+    { found = false; return {}; }
+};
+} // namespace
+
+void TestPaintBuffer::aPannedLayerIsClippedToItsAxisRect()
+{
+    // The compositor shifts the layer's buffer and clips it to the axis rect. The margins differ on
+    // purpose: a clip mirrored top to bottom cuts the top. It was, but for OpenGL: run this with
+    // NEOQCP_RHI_BACKEND=vulkan (or metal, d3d11) to see it.
+    if (!mPlot->rhi())
+        QSKIP("No QRhi available - the frame comes from the GPU");
+    mPlot->axisRect()->setMinimumMargins(QMargins());
+    mPlot->axisRect()->setAutoMargins(QCP::msNone);
+    mPlot->axisRect()->setMargins(QMargins(40, 10, 10, 120));
+    auto* paint = mPlot->add<ShiftedPaint>().get();
+    mPlot->replot();
+    paint->shift = QPointF(3, 0);
+    mPlot->replot();
+    QVERIFY(paint->layer()->canSkipRepaintForTranslation());
+
+    const QImage frame = mPlot->grabFramebuffer();
+    const double scale = frame.width() / double(mPlot->width());
+    const QRect rect = mPlot->axisRect()->rect();
+    const auto colour = [&](int y)
+    { return frame.pixelColor(int((rect.center().x() + 7) * scale), int(y * scale)).name(); };
+    QCOMPARE(colour(rect.bottom() - 7), QStringLiteral("#0064ff"));
+    QCOMPARE(colour(rect.top() + 7), QStringLiteral("#0064ff"));
+}

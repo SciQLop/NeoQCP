@@ -10,8 +10,8 @@ build). No API or behaviour change in the library itself.
 Layers.
   - A colour map is drawn under the lines whatever the order they were added in. QCPColorMap, QCPHistogram2D,
         QCPHexbin and QCPPolarColorMap go on a new "maps" layer, between "grid" and "main", while the current layer
-        is "main" (QCPPlottable::defaultLayerName). A current layer you chose, or a layer you set, wins. An inset
-        has a layer of its own for them too, "inset N maps", between "inset N back" and "inset N data".
+        is "main" (QCPPlottable::defaultLayerName). Any other current layer wins, and so does a layer you
+        set. An inset has a layer of its own for them too, "inset N maps", between "inset N back" and "inset N data".
   - A buffered layer with nothing on it costs no paint buffer: it draws into a shared one until something joins it.
         "maps" and an empty "annotations" are free in a plot that does not use them.
   - ABI: QCPPlottable has a new virtual, defaultLayerName(), and QCPLayer a new member.
@@ -21,7 +21,8 @@ GLSL ES 1.00 lack, and did not compile there.
 
 A plot that grows shows its whole content on the first frame: the GPU clip of the lines, fills and
 items was flipped against the render target's old height, so what lay above it was cut until the next
-replot.
+replot. On Vulkan, Metal and Direct3D, painter content that moves with a pan (a plottable that overrides
+stallPixelOffset()) is clipped to its axis rect, not to the rect mirrored top to bottom.
 
 The cursor shows what a press would drag: a resize arrow over a span's edge, a move cross over its
 fill, and the move, resize or create cursor of editable intervals. QCPLayerable::hoverCursor() is the
