@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QObject
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -26,6 +27,13 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "bindings_library" in getattr(item, "fixturenames", ()):
             item.add_marker(itanium_only)
+
+
+@pytest.fixture(autouse=True)
+def plain_methods():
+    """PySide picks true_property by the running module, but only knows modules that import PySide6 themselves. The
+    others keep the mode of the last one: a lookup from this module, which is known, sets it back."""
+    QObject.objectName
 
 
 @pytest.fixture
