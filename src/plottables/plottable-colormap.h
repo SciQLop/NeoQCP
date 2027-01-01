@@ -62,6 +62,8 @@ class QCP_LIB_DECL QCPColorMap : public QCPContoured
     Q_PROPERTY(
         bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
     Q_PROPERTY(bool interpolate READ interpolate WRITE setInterpolate NOTIFY interpolateChanged)
+    Q_PROPERTY(QCP::Interpolation interpolation READ interpolation WRITE setInterpolation NOTIFY
+                   interpolationChanged)
     /// \endcond
     friend class QCPDataLocator;
     friend class TestColorMap;
@@ -145,8 +147,11 @@ public:
     [[nodiscard]] bool tightBoundary() const { return mTightBoundary; }
 
     //! Blends the colours between the centres of the cells, which are drawn sharp otherwise.
+    void setInterpolation(QCP::Interpolation interpolation);
+    [[nodiscard]] QCP::Interpolation interpolation() const { return mInterpolation; }
+    //! Short for QCP::Interpolation::Linear, or Nearest.
     void setInterpolate(bool enabled);
-    [[nodiscard]] bool interpolate() const { return mInterpolate; }
+    [[nodiscard]] bool interpolate() const { return mInterpolation != QCP::Interpolation::Nearest; }
 
     //! Whether the colour picture is drawn: false leaves only the contour overlay on the grid.
     void setImageVisible(bool visible);
@@ -181,6 +186,7 @@ signals:
     void gapThresholdChanged(double gapThreshold);
     void tightBoundaryChanged(bool tightBoundary);
     void interpolateChanged(bool interpolate);
+    void interpolationChanged(QCP::Interpolation interpolation);
     void imageVisibleChanged(bool visible);
 
 protected:
@@ -233,7 +239,7 @@ private:
     // so background jobs never reference this object's memory.
     double mGapThreshold = 1.5;
     bool mTightBoundary = false;
-    bool mInterpolate = false;
+    QCP::Interpolation mInterpolation = QCP::Interpolation::Nearest;
     bool mImageVisible = true;
     QCPColormapPipeline mPipeline;
     uint64_t mDataGeneration = 0;
@@ -287,6 +293,10 @@ public:
     Ret setTightBoundary(bool enabled)
     {
         return this->apply([&](T& p) { p.setTightBoundary(enabled); });
+    }
+    Ret setInterpolation(QCP::Interpolation interpolation)
+    {
+        return this->apply([&](T& p) { p.setInterpolation(interpolation); });
     }
     Ret setInterpolate(bool enabled)
     {

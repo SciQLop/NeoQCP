@@ -181,6 +181,35 @@ inline bool brushArgument(PyObject* object, std::optional<QBrush>& brush)
     return true;
 }
 
+//! A sequence of brushes or colours, None for an empty one.
+inline bool brushesArgument(PyObject* object, std::vector<QBrush>& brushes)
+{
+    if (!object || object == Py_None)
+        return true;
+    if (!PySequence_Check(object))
+    {
+        PyErr_SetString(PyExc_TypeError, "brushes must be a sequence of brushes or colours");
+        return false;
+    }
+    const Py_ssize_t count = PySequence_Size(object);
+    for (Py_ssize_t i = 0; i < count; ++i)
+    {
+        PyObject* item = PySequence_GetItem(object, i);
+        std::optional<QBrush> brush;
+        const bool read = item && brushArgument(item, brush);
+        Py_XDECREF(item);
+        if (!read)
+            return false;
+        if (!brush)
+        {
+            PyErr_SetString(PyExc_TypeError, "brushes must hold brushes or colours, not None");
+            return false;
+        }
+        brushes.push_back(*brush);
+    }
+    return count >= 0;
+}
+
 // The pen a call names. None or nothing is no pen (the item's own). Anything else a QPen converts from is a
 // pen: a QPen, a Qt.PenStyle or a QColor. False with the error set when it is none of those. A pointer
 // conversion would take only a QPen, so the pen arrives as the object and converts here.

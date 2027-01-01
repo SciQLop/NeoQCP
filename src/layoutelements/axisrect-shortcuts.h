@@ -25,6 +25,7 @@
 #include "../items/item-span.h"
 #include "../items/item-straightline.h"
 #include "../items/item-text.h"
+#include "../items/item-crosshair.h"
 #include "../items/item-tracer.h"
 #include "../items/item-zoom-indicator.h"
 #include "../plottables/graph-fill.h"
@@ -972,6 +973,35 @@ inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::P
 }
 
 /*!
+  How QCPAxisRect::crosshair() makes its item: what the lines snap to (empty: they follow the mouse), whether the
+  coordinates are written, and the pen, the theme's foreground when unset.
+*/
+struct QCP_LIB_DECL QCPCrosshairOptions
+{
+    QCPHandle<QCPPlottable> plottable = { };
+    bool label = true;
+    std::optional<QPen> pen = std::nullopt;
+};
+
+inline QCPItemOps<QCPItemCrosshair, void> QCPAxisRect::crosshair()
+{
+    return crosshair(QCPCrosshairOptions { });
+}
+
+inline QCPItemOps<QCPItemCrosshair, void> QCPAxisRect::crosshair(const QCPCrosshairOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const QCPItemOps<QCPItemCrosshair, void> item = add<QCPItemCrosshair>();
+    if (!item)
+        return item;
+    item->setPlottable(options.plottable);
+    item->setLabelVisible(options.label);
+    if (options.pen)
+        item->setPen(*options.pen);
+    return item;
+}
+
+/*!
   How QCPAxisRect::tracer() styles the tracer it makes: its appearance, its size, and its pen and
   brush. The defaults are the item's own, and a pen or brush left unset keeps it.
 */
@@ -1396,6 +1426,32 @@ qcp::HandleFor<QCPVectorField> QCPAxisRect::quiver(X&& x, Y&& y, U&& u, W&& v,
     field->setData(std::move(keys), std::move(values), std::move(us), std::move(vs));
     if (options.colorByLength)
         field->rescaleDataRange();
+    return field;
+}
+
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::barbs(X&& x, Y&& y, U&& u, W&& v)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    return barbs(std::forward<X>(x), std::forward<Y>(y), std::forward<U>(u), std::forward<W>(v), QCPBarbOptions { });
+}
+
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+qcp::HandleFor<QCPVectorField> QCPAxisRect::barbs(X&& x, Y&& y, U&& u, W&& v, const QCPBarbOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(std::isfinite(options.length.px) && options.length.px > 0.0,
+                        "a barb has a finite length above 0", { });
+    const qcp::HandleFor<QCPVectorField> field
+        = quiver(std::forward<X>(x), std::forward<Y>(y), std::forward<U>(u), std::forward<W>(v),
+                 { .pivot = options.pivot, .colorByLength = options.colorByLength, .gradient = options.gradient,
+                   .name = options.name, .keyAxis = options.keyAxis, .valueAxis = options.valueAxis });
+    if (!field)
+        return field;
+    field->setShape(QCPVectorField::Shape::Barb);
+    field->setBarbLength(options.length);
+    if (options.pen)
+        field->setPen(*options.pen);
     return field;
 }
 

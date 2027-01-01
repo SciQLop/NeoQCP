@@ -2101,7 +2101,7 @@ void TestDataSource2D::aPlaneIsSmoothedToItself()
     const ArraySource source(x, y, sampled(x, y, plane));
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
         source, 0, 5, QCPRange(1, 10), QCPRange(1, 9), 37, 23,
-        { .xScale = scale, .yScale = scale, .zScale = scale, .gapThreshold = 0, .interpolate = true }));
+        { .xScale = scale, .yScale = scale, .zScale = scale, .gapThreshold = 0, .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     for (int i = 0; i < 37; ++i)
         for (int j = 0; j < 23; ++j)
@@ -2123,7 +2123,7 @@ void TestDataSource2D::smoothingStopsAtGapsAndHoles()
     {
         return std::unique_ptr<QCPColorMapData>(
             qcp::algo2d::resample(source, 0, 6, QCPRange(-0.5, 10.5), QCPRange(-0.5, 3.5), 111, 41,
-                                  { .interpolate = interpolate }));
+                                  { .interpolation = interpolate ? QCP::Interpolation::Linear : QCP::Interpolation::Nearest }));
     };
     const auto sharp = resampled(false), smooth = resampled(true);
     QVERIFY(sharp && smooth);
@@ -2143,7 +2143,7 @@ void TestDataSource2D::smoothingHoldsTheOuterValues()
 {
     const ArraySource source({ 0, 10 }, { 0, 10 }, { 1, 2, 3, 4 });
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
-        source, 0, 2, QCPRange(-5, 15), QCPRange(-5, 15), 41, 41, { .interpolate = true }));
+        source, 0, 2, QCPRange(-5, 15), QCPRange(-5, 15), 41, 41, { .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
     QCOMPARE(out->cell(QCP::CellIndex { 0, 40 }), 2.0);
@@ -2163,7 +2163,7 @@ void TestDataSource2D::smoothingAveragesDenseCells()
     }
     const ArraySource source(x, { 0, 1 }, z);
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
-        source, 0, 1000, QCPRange(0, 999), QCPRange(0, 1), 25, 3, { .interpolate = true }));
+        source, 0, 1000, QCPRange(0, 999), QCPRange(0, 1), 25, 3, { .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     for (int i = 1; i < 24; ++i)
     {
@@ -2196,7 +2196,7 @@ void TestDataSource2D::aMeanCellHidesNoGapTheSharpPictureShows()
         {
             return std::unique_ptr<QCPColorMapData>(
                 qcp::algo2d::resample(source, 0, 100, shown, QCPRange(0, 1), cells, 2,
-                                      { .interpolate = interpolate }));
+                                      { .interpolation = interpolate ? QCP::Interpolation::Linear : QCP::Interpolation::Nearest }));
         };
         const auto sharp = resampled(false), smooth = resampled(true);
         QVERIFY(sharp && smooth);
@@ -2211,7 +2211,7 @@ void TestDataSource2D::aCellWithoutAPlaceIsInNoMean()
     // Two columns in each output cell; the bright cell has no place on the value axis.
     const ArraySource source({ 0, 1, 10, 11 }, { 0, 1, qQNaN(), 1, 0, 1, 0, 1 }, { 1, 1, 1000, 1, 1, 1, 1, 1 });
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
-        source, 0, 4, QCPRange(0.5, 10.5), QCPRange(0, 1), 2, 2, { .gapThreshold = 0, .interpolate = true }));
+        source, 0, 4, QCPRange(0.5, 10.5), QCPRange(0, 1), 2, 2, { .gapThreshold = 0, .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     QCOMPARE(out->cell(QCP::CellIndex { 0, 0 }), 1.0);
 }
@@ -2221,7 +2221,7 @@ void TestDataSource2D::smoothingFollowsDriftingRows()
     // The bright channel climbs from 1 to 3: halfway between the columns it is at 2.
     const ArraySource source({ 0, 10 }, { 0, 1, 2, 2, 3, 4 }, { 0, 100, 0, 0, 100, 0 });
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
-        source, 0, 2, QCPRange(0, 10), QCPRange(0, 4), 3, 41, { .interpolate = true }));
+        source, 0, 2, QCPRange(0, 10), QCPRange(0, 4), 3, 41, { .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     QVERIFY(std::abs(out->cell(QCP::CellIndex { 0, 10 }) - 100) < 1e-9);
     QVERIFY(std::abs(out->cell(QCP::CellIndex { 1, 20 }) - 100) < 1e-9);
@@ -2235,7 +2235,7 @@ void TestDataSource2D::smoothingIsTheSameOnManyThreads()
     {
         return std::unique_ptr<QCPColorMapData>(qcp::algo2d::resample(
             source, 0, 1500, QCPRange(1, 50), QCPRange(2, 90), 160, 120,
-            { .xScale = QCPScale::log(), .interpolate = true, .forceSerial = serial }));
+            { .xScale = QCPScale::log(), .interpolation = QCP::Interpolation::Linear, .forceSerial = serial }));
     };
     const auto one = resampled(true), many = resampled(false);
     for (int i = 0; i < 160; ++i)
@@ -2261,7 +2261,7 @@ void TestDataSource2D::smoothingBlendsAlpha()
     const QCPColorMapData cells(QCP::GridSize { 2, 2 }, QCP::Extent { QCPRange(0, 10), QCPRange(0, 1) }, { 4, 8, 4, 8 }, { 200, 0, 200, 0 });
     const std::unique_ptr<QCPColorMapData> out(
         qcp::algo2d::resample(QCPGridSource2D(cells), 0, 2, QCPRange(0, 10), QCPRange(0, 1), 11, 2,
-                              { .interpolate = true }));
+                              { .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     QCOMPARE(int(out->alpha(QCP::CellIndex { 0, 0 })), 200);
     QCOMPARE(int(out->alpha(QCP::CellIndex { 5, 0 })), 100);
@@ -2273,7 +2273,7 @@ void TestDataSource2D::noAlphaNoAlphaPlane()
 {
     const QCPColorMapData cells = waves(7, 5, QCPRange(0, 1), QCPRange(0, 1));
     const std::unique_ptr<QCPColorMapData> out(qcp::algo2d::resample(
-        QCPGridSource2D(cells), 0, 7, QCPRange(0, 1), QCPRange(0, 1), 20, 20, { .interpolate = true }));
+        QCPGridSource2D(cells), 0, 7, QCPRange(0, 1), QCPRange(0, 1), 20, 20, { .interpolation = QCP::Interpolation::Linear }));
     QVERIFY(out);
     QCOMPARE(out->rawAlpha(), nullptr);
 }

@@ -215,6 +215,23 @@ Other grid tools:
 Deleting an axis rect deletes its axes, so a handle to one of them reports the object is gone.
 The default legend lives in the first rect too, and goes with it.
 
+## A broken axis
+
+`setBrokenX()` leaves a part of the x axis out. It makes one axis rect for each range you keep, side by side, with cut marks between them. `setBrokenY()` does the same upward.
+
+```{literalinclude} snippets/layout.cpp
+:start-after: // [layout_broken_axis]
+:end-before: // [/layout_broken_axis]
+:language: cpp
+:dedent:
+```
+
+![A y axis cut between small values and one outlier](images/layout-broken-axis.png)
+
+- The rects come back with the lowest range first. Give each the same data: each shows its own part.
+- The parts have one scale: the plot area of each is as large as its range. The other axis is shared.
+- Like `setAxisRectGrid()`, the call replaces the grid of the plot, and the next `setAxisRectGrid()` ends it.
+
 ## An inset
 
 An inset is a second axis rect drawn inside a first one, as matplotlib's `inset_axes`:
@@ -257,6 +274,21 @@ The indicator is an item of the parent's, so it draws on the parent's own layer 
 It is remade when the inset's ranges change and when the frame moves under it, so dragging or zooming the inset, panning the parent or resizing the plot all leave the box on the data and the connectors on the inset's corners.
 A hidden inset draws no indicator, and deleting the inset, or the indicator, leaves the other drawing nothing and crashing nothing.
 A rect that is not an inset of this one, a grid cell, an inset of another rect or an inset of another plot, is misuse: one report and an empty handle. So is no inset at all; an item made by the helper can still be given none later with `setInset(nullptr)`.
+
+## A table
+
+There is no table class: a `QCPLayoutGrid` of `QCPTextElement` is one. Put it in a row of the plot's own grid, then fill it:
+
+```{literalinclude} snippets/layout.cpp
+:start-after: // [layout_table]
+:end-before: // [/layout_table]
+:language: cpp
+:dedent:
+```
+
+![Two curves, and a table of their properties below](images/layout-table.png)
+
+The columns share the width evenly. `setColumnStretchFactors()` gives them other shares.
 
 ## Align edges with an alignment group
 

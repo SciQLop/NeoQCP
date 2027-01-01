@@ -41,6 +41,15 @@ Statistics, each with the numbers of matplotlib or scipy:
   - QCPAxisRect::kde(x, y): contours of the density of points.
   - Python: QCPGraph.setComponentFill() and setComponentErrorBars(), and their getters.
 
+More plot types and views.
+  - QCPAxisRect::barbs(): wind barbs, a shape of QCPVectorField (setShape, setBarbLength).
+  - QCPPolarArea::pie(), and QCPPolarBars::setExplode(), which moves the wedges outward.
+  - QCustomPlot::setBrokenX() and setBrokenY(): an axis with parts left out.
+  - QCustomPlot::resetView(): undoes what the mouse did to the ranges.
+  - QCPExportOptions::tight cuts the empty borders off; QCustomPlot::copyToClipboard().
+  - QCPColorMap::setInterpolation(): Nearest, Linear or Cubic. setInterpolate() stays, short for the first two.
+  - QCPAxisRect::crosshair(): lines through the point under the mouse, or the data point nearest to it.
+
 Legends.
   - QCPLegend::setPlacement(QCPLegend::Placement::Best): the side or corner where the legend covers the least data.
   - QCPLegend::setDraggable(), and setTogglesPlottables(): a click on a row hides or shows what it stands for.

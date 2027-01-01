@@ -49,12 +49,15 @@ struct Sources
     qsizetype first, last;
     double beyondFirst = 0; //!< the way from the first to the last, from 0 to 1
     bool isMean = false;
+    //! For a cubic: the distance between the two over the distance from the neighbour before the first to the last,
+    //! and from the first to the neighbour behind the last. None without such a neighbour.
+    std::optional<double> before {}, behind {};
 };
 
 //! \a positionOf gives the ascending positions of the centres [begin, end).
 template <typename PositionOf>
 std::optional<Sources> sourcesOf(const PositionOf& positionOf, qsizetype begin, qsizetype end,
-                                 double lower, double centre, double upper)
+                                 double lower, double centre, double upper, bool cubic)
 {
     const auto firstFrom = [&](double position)
     {
@@ -81,7 +84,12 @@ std::optional<Sources> sourcesOf(const PositionOf& positionOf, qsizetype begin, 
         return Sources { outer, outer };
     }
     const double from = positionOf(right - 1), to = positionOf(right);
-    return Sources { right - 1, right, (centre - from) / (to - from) };
+    Sources sources { right - 1, right, (centre - from) / (to - from) };
+    if (cubic && right - 2 >= begin)
+        sources.before = (to - from) / (to - positionOf(right - 2));
+    if (cubic && right + 1 < end)
+        sources.behind = (to - from) / (positionOf(right + 1) - from);
+    return sources;
 }
 
 template <typename BlendOf>
@@ -103,8 +111,29 @@ Blend blendOf(const Sources& sources, const BlendOf& cell)
         return cell(sources.first);
     if (sources.beyondFirst >= 1)
         return cell(sources.last);
-    Blend mixed = cell(sources.first).times(1 - sources.beyondFirst);
-    mixed.add(cell(sources.last).times(sources.beyondFirst));
+    const Blend first = cell(sources.first), last = cell(sources.last);
+    const double s = sources.beyondFirst;
+    Blend mixed = first.times(1 - s);
+    mixed.add(last.times(s));
+    if (!sources.before && !sources.behind)
+        return mixed;
+    // The cubic of Hermite, as what it adds to the straight line: nothing when both slopes are the line's.
+    const auto addBend = [&](std::optional<double> nearer, qsizetype neighbour, double side, double share)
+    {
+        if (!nearer)
+            return;
+        const Blend other = cell(neighbour);
+        if (other.isMissing() || mixed.isMissing())
+            return;
+        // The slope at a centre is that from one neighbour to the other.
+        const Blend& across = side > 0 ? last : first;
+        mixed.add(across.times(side * *nearer * share));
+        mixed.add(other.times(-side * *nearer * share));
+        mixed.add(last.times(-share));
+        mixed.add(first.times(share));
+    };
+    addBend(sources.before, sources.first - 1, 1, s * (1 - s) * (1 - s));
+    addBend(sources.behind, sources.last + 1, -1, -s * s * (1 - s));
     return mixed;
 }
 
@@ -169,14 +198,21 @@ private:
         const auto shown = [this](double value)
         { return positionIn(mXSpace, mOptions.xScale, value, mXSign); };
         const double lower = shown(mColumns.edges[at]);
-        const auto sources = sourcesOf([this](qsizetype column) { return columnPosition(column); }, mBegin,
+        auto sources = sourcesOf([this](qsizetype column) { return columnPosition(column); }, mBegin,
                                        mEnd, std::isnan(lower) ? -std::numeric_limits<double>::infinity() : lower,
-                                       shown(mColumns.centres[at]), shown(mColumns.edges[at + 1]));
+                                       shown(mColumns.centres[at]), shown(mColumns.edges[at + 1]), isCubic());
         const bool isBetweenTwo = sources && !sources->isMean && sources->first != sources->last;
         if (isBetweenTwo && !joinsNext(mSource, sources->first, mKeys, mOptions.gapThreshold))
             return std::nullopt;
+        // What is across a gap bends nothing.
+        if (sources && sources->before && !joinsNext(mSource, sources->first - 1, mKeys, mOptions.gapThreshold))
+            sources->before.reset();
+        if (sources && sources->behind && !joinsNext(mSource, sources->last, mKeys, mOptions.gapThreshold))
+            sources->behind.reset();
         return sources;
     }
+
+    [[nodiscard]] bool isCubic() const { return mOptions.interpolation == QCP::Interpolation::Cubic; }
 
     [[nodiscard]] Blend cellBlend(qsizetype column, qsizetype row) const
     {
@@ -224,7 +260,7 @@ private:
         {
             const auto sources = sourcesOf([&](qsizetype row) { return rows.positions[static_cast<std::size_t>(row)]; },
                                            0, static_cast<qsizetype>(rows.positions.size()), mRowEdges[j],
-                                           mRowCentres[j], mRowEdges[j + 1]);
+                                           mRowCentres[j], mRowEdges[j + 1], isCubic());
             if (!sources)
                 continue;
             const Blend blend = blendOf(*sources, [&](qsizetype row) { return rows.blends[static_cast<std::size_t>(row)]; });
@@ -234,7 +270,7 @@ private:
             const qsizetype index = static_cast<qsizetype>(j) * mWidth + i;
             mCells[index] = mOptions.zScale.fromScale(blend.value / blend.weight);
             if (mAlpha)
-                mAlpha[index] = static_cast<unsigned char>(std::lround(blend.weight));
+                mAlpha[index] = static_cast<unsigned char>(std::lround(std::clamp(blend.weight, 0.0, 255.0)));
         }
     }
 

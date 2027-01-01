@@ -1,17 +1,24 @@
 #ifndef QCP_AXISRECT_GRID_H
 #define QCP_AXISRECT_GRID_H
 
+#include <utility>
+#include <QPen>
+#include <QMargins>
 #include <QList>
 #include <QPointer>
 
 #include <functional>
 
 #include "global.h"
+#include "../handle.h"
 
 class QCPAlignmentGroup;
 class QCPAxis;
 class QCPAxisRect;
 class QCPLayoutGrid;
+
+class QCPItem;
+class QCPLayoutElement;
 
 /*! \brief The options of QCustomPlot::setAxisRectGrid(): the shares and the per-row/per-column
   stretch factors.
@@ -30,6 +37,28 @@ struct QCPAxisRectGridOptions
     bool shareY = false;
     QList<double> rowStretch = { };
     QList<double> columnStretch = { };
+};
+
+/*! \internal
+
+  What setBrokenX() and setBrokenY() did to the rects beside the holes, and how to undo it: the cut marks, the sides
+  that show no line, the margins made small.
+*/
+struct QCPBrokenAxisState
+{
+    struct Side
+    {
+        QPointer<QCPAxis> axis;
+        bool ticks = false, subTicks = false;
+        QPen basePen;
+    };
+    QList<QCPHandle<QCPItem>> marks;
+    QList<Side> sides;
+    QList<std::pair<QPointer<QCPLayoutElement>, QMargins>> margins;
+
+    //! \a rects ascend: cuts them where they face each other.
+    void cut(const QList<QCPHandle<QCPAxisRect>>& rects, Qt::Orientation orientation);
+    void undo();
 };
 
 /*! \internal

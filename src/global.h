@@ -162,7 +162,22 @@ enum class HistogramNormalization
 };
 
 /*!
-  Defines which number the values of the points in one bin give.
+  How a colour map fills the space between the centres of its cells.
+
+  \see QCPColorMap::setInterpolation
+*/
+enum class Interpolation
+{
+    Nearest ///< Each point has the colour of the cell it is in.
+    ,
+    Linear ///< The values are blended in a straight line from the centre of a cell to the next.
+    ,
+    Cubic ///< A smooth curve through the values at the centres, without the creases of Linear. It may pass a
+          ///< little above a peak or below a hollow.
+};
+
+/*!
+  What a cell shows of the values in it.
 
   \see QCPHexbin::setReduce
 */
@@ -530,6 +545,7 @@ Q_ENUM_NS(SignDomain)
 Q_ENUM_NS(HistogramNormalization)
 Q_ENUM_NS(ContourFill)
 Q_ENUM_NS(Reduce)
+Q_ENUM_NS(Interpolation)
 Q_ENUM_NS(MarginSide)
 Q_ENUM_NS(AntialiasedElement)
 Q_ENUM_NS(PlottingHint)

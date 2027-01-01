@@ -217,6 +217,32 @@ DOC_CODE(layout_alignment_group)
     // [/layout_alignment_group]
 }
 
+DOC_SNIPPET(layout_broken_axis, 600, 400)
+{
+    // [layout_broken_axis]
+    const std::vector<double> day { 1, 2, 3, 4, 5, 6, 7 }, counts { 12, 15, 9, 168, 14, 11, 13 };
+    for (const auto& part : customPlot->setBrokenY({ QCPRange(0, 19), QCPRange(161, 172) }))
+        part->bar(day, counts);
+    // [/layout_broken_axis]
+}
+
+DOC_SNIPPET(layout_table, 600, 400)
+{
+    // [layout_table]
+    customPlot->axisRect()->line(std::vector { 0.0, 1.0, 2.0, 3.0 }, std::vector { 0.0, 2.0, 1.0, 3.0 }, { .name = "north" });
+    customPlot->axisRect()->line(std::vector { 0.0, 1.0, 2.0, 3.0 }, std::vector { 1.0, 1.5, 2.5, 2.0 }, { .name = "south" });
+
+    const auto table = customPlot->plotLayout() // below the axis rect
+                           ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
+                           .as<QCPLayoutGrid>();
+    table->setRowSpacing(QCP::PixelLength { 2 });
+    const QList<QStringList> rows { { "", "mean", "largest" }, { "north", "1.50", "3.0" }, { "south", "1.75", "2.5" } };
+    for (int row = 0; row < rows.size(); ++row)
+        for (int column = 0; column < rows[row].size(); ++column)
+            table->addElement(row, column, std::make_unique<QCPTextElement>(customPlot, rows[row][column]));
+    // [/layout_table]
+}
+
 DOC_SNIPPET(layout_stacked_rects, 600, 460)
 {
     // [layout_stacked_rects]

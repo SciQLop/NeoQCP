@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <memory>
+#include <vector>
 
 DOC_SNIPPET(interactions_drag_zoom, 600, 360)
 {
@@ -165,6 +166,21 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     dragged->setPen(customPlot->selectionRect()->pen());
     dragged->setBrush(customPlot->selectionRect()->brush());
     // [/interactions_selection_rect]
+}
+
+DOC_SNIPPET(interactions_crosshair, 600, 360)
+{
+    // [interactions_crosshair]
+    std::vector<double> t(200), signal(200);
+    for (std::size_t i = 0; i < t.size(); ++i)
+    {
+        t[i] = double(i) / 10;
+        signal[i] = std::sin(t[i]) * std::exp(-t[i] / 10);
+    }
+    auto ax = customPlot->axisRect();
+    auto line = ax->line(t, signal);
+    ax->crosshair({ .plottable = line });
+    // [/interactions_crosshair]
 }
 
 DOC_SNIPPET(interactions_data_locator, 600, 360)

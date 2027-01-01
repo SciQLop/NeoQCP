@@ -412,6 +412,16 @@ void QCPAxisBase::setAutoscale(bool enabled)
     doMoveTarget()->applyAutoscale(enabled);
 }
 
+void QCPAxisBase::goHome()
+{
+    const std::optional<Home> home = std::exchange(mHome, std::nullopt);
+    if (!home)
+        return;
+    const QCPEmissionScope scope;
+    commitRange(home->range, RangeOrigin::Followed);
+    applyAutoscale(home->autoscale);
+}
+
 /*! \internal
 
   setAutoscale without the link redirection: the source hands its answer to every axis following it,
@@ -630,6 +640,7 @@ void QCPAxisBase::rescale(const QCPRescaleOptions& options)
     const double margin = options.margin.value_or(receivingMargin());
     QCP_CHECK_OR_RETURN(qcp::validRescaleMargin(margin),
                         "a rescale margin is a fraction: finite and not negative", );
+    doMoveTarget()->mHome.reset();
     fitData(options.onlyVisible, margin);
     applyAutoscale(false);
 }
@@ -875,6 +886,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
         unlink();
     link->decreasing = forwardUpper < forwardLower;
     mLink = link;
+    mHome.reset(); // its range is the source's now
     source->mLinkedAxes.append(this);
     mLinked = true;
     // The identity followers this axis drove follow its new source now: still one star.
@@ -1026,6 +1038,10 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
     // A range the code or the mouse asks for is an answer to "which range": from here on the axis
     // stops following its data, even when it names the range the axis already shows. Only the
     // replot's fit is no answer, and the axis keeps following through it.
+    if (origin == RangeOrigin::Derived && !doMoveTarget()->mHome)
+        doMoveTarget()->mHome = Home { doMoveTarget()->mRange, doMoveTarget()->mAutoscale };
+    else if (origin == RangeOrigin::Asked || origin == RangeOrigin::Fitted)
+        doMoveTarget()->mHome.reset();
     if (origin != RangeOrigin::Followed)
         doMoveTarget()->applyAutoscale(false);
     if (!mLink)

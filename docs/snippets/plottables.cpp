@@ -484,6 +484,37 @@ DOC_SNIPPET(plottables_violins, 600, 360)
     // [/plottables_violins]
 }
 
+DOC_SNIPPET(plottables_barbs, 600, 400)
+{
+    using namespace QCP::Literals;
+    // [plottables_barbs]
+    std::vector<double> x, y, u, v;
+    for (int i = -4; i <= 4; ++i)
+        for (int j = -3; j <= 3; ++j)
+        {
+            const double distance = std::hypot(i, j), speed = 75 * distance * std::exp(-distance / 1.5);
+            x.push_back(i);
+            y.push_back(j);
+            u.push_back(distance > 0 ? -speed * j / distance : 0);
+            v.push_back(distance > 0 ? speed * i / distance : 0);
+        }
+    auto ax = customPlot->axisRect();
+    ax->barbs(x, y, u, v, { .length = 34_px });
+    ax->xAxis()->setRange(-5, 5);
+    ax->yAxis()->setRange(-4, 4);
+    // [/plottables_barbs]
+}
+
+DOC_SNIPPET(plottables_pie, 600, 400)
+{
+    // [plottables_pie]
+    auto area = customPlot->polarArea();
+    area->pie(std::vector { 45.0, 30.0, 15.0, 10.0 },
+              { .names = { "wind", "nuclear", "hydro", "solar" }, .explode = { 0, 0, 0, 0.1 }, .shares = true });
+    area->angularAxis()->setAngle(QCP::Degrees { -90 }); // begin at the top
+    // [/plottables_pie]
+}
+
 DOC_SNIPPET(plottables_quiver, 600, 360)
 {
     // [plottables_quiver]

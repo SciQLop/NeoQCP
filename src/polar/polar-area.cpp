@@ -29,14 +29,17 @@
 #include "polargrid.h"
 #include "radialaxis.h"
 #include <QPainterPath>
+#include <QScopedValueRollback>
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <utility>
 
 #include "../coordinate-system-polar.h"
 #include "../core.h"
 #include "../items/item.h"
 #include "../layoutelements/layoutelement-colorscale.h"
+#include "../items/item-text.h"
 #include "../items/item-tracer.h"
 #include "../layoutelements/axisrect-shortcuts.h"
 #include "../misuse.h"
@@ -772,6 +775,96 @@ QCPItemTracerOps<QCPItemTracer, void> QCPPolarArea::tracer(const QCPHandle<QCPPl
     const qcp::MisuseSite site(std::source_location::current());
     return qcp::detail::tracerOn(*this, targetHandle, key, options,
                                  "the tracer's target must be on this polar area");
+}
+
+QList<QCPPolarBarsOps<QCPPolarBars>> QCPPolarArea::pieOf(const std::vector<double>& values,
+                                                         const QCPPieOptions& options)
+{
+    const auto optional = [&](auto size) { return size == 0 || std::size_t(size) == values.size(); };
+    QCP_CHECK_OR_RETURN(std::ranges::all_of(values, [](double v) { return std::isfinite(v) && v >= 0.0; }),
+                        "a share is finite and not negative", { });
+    const double sum = std::accumulate(values.begin(), values.end(), 0.0);
+    QCP_CHECK_OR_RETURN(std::isfinite(sum) && sum > 0.0, "a pie needs a value above 0", { });
+    QCP_CHECK_OR_RETURN(optional(options.names.size()) && optional(options.explode.size())
+                            && optional(options.brushes.size()),
+                        "names, explode and brushes have one entry for each value, or none", { });
+    QCP_CHECK_OR_RETURN(
+        std::ranges::all_of(options.explode, [](double d) { return std::isfinite(d) && d >= 0.0; }),
+        "a wedge moves outward by a finite distance, 0 or more", { });
+    QCP_CHECK_OR_RETURN(options.hole >= 0.0 && options.hole < 1.0, "a hole is at least 0 and less than 1", { });
+
+    const QCPEmissionScope scope;
+    const double furthest = options.explode.empty() ? 0.0 : *std::ranges::max_element(options.explode);
+    const auto angular = angularAxis();
+    const auto radial = radialAxis();
+    QCP_CHECK_OR_RETURN(angular && radial, "a pie needs both axes of its area", { });
+    angular->setVisible(false);
+    radial->setVisible(false);
+    grid()->setVisible(false);
+    radial->setRange(0, (options.names.isEmpty() ? 1.02 : 1.25) + furthest);
+
+    const QCPRange turn = angular->range();
+    QList<QCPPolarBarsOps<QCPPolarBars>> wedges;
+    double before = 0.0;
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        const double share = values[i] / sum, middle = turn.lower + (before + share / 2) * turn.size();
+        const double explode = options.explode.empty() ? 0.0 : options.explode[i];
+        before += share;
+        const auto wedge = add<QCPPolarBars>();
+        QCPPlottable* const part = wedge.read(nullptr, nullptr).live();
+        if (!part)
+            return wedges;
+        const QColor color = wedge->cycleColor();
+        wedge->setBrush(options.brushes.empty() ? QBrush(color) : options.brushes[i]);
+        wedge->setPen(options.pen.value_or(QPen(Qt::white)));
+        wedge->setExplode(explode);
+        wedge->setData(std::vector { middle }, std::vector { 1.0 }, std::vector { share * turn.size() },
+                       std::vector { options.hole });
+        wedge->setWantsLegend(!options.names.isEmpty());
+        wedges << wedge;
+        // A label goes and hides with its wedge.
+        const auto keepWith = [&](const QCPHandle<QCPItem>& label)
+        {
+            const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
+            connect(part, &QCPPlottable::visibleChanged, label.get(), &QCPItem::setVisible);
+            const auto drop = [label]
+            {
+                const QCPItem* const live = label.read(nullptr, nullptr).live();
+                if (live && !qcp::detail::goingAway(live->parentPlot().get()))
+                    label.remove();
+            };
+            connect(part, &QObject::destroyed, label.get(), drop);
+            connect(mParentPlot, &QCustomPlot::plottableRemoved, label.get(),
+                    [drop, part](const QCPPlottable* removed)
+                    {
+                        if (removed == part)
+                            drop();
+                    });
+        };
+        if (!options.names.isEmpty())
+            wedge->setName(options.names[qsizetype(i)]);
+        if (share > 0.0 && !options.names.isEmpty())
+        {
+            // The side of the text that faces the pie: left of it on the right half, none at the top.
+            const double across = std::cos(angular->coordToAngleRad(middle));
+            const auto label = text(QCP::Data { middle, 1.08 + explode }, wedge->name());
+            label->setPositionAlignment(Qt::AlignVCenter
+                                        | (across > 0.1       ? Qt::AlignLeft
+                                               : across < -0.1 ? Qt::AlignRight
+                                                               : Qt::AlignHCenter));
+            label->setClipToAxisRect(false);
+            keepWith(label);
+        }
+        if (share > 0.0 && options.shares)
+        {
+            const auto label = text(QCP::Data { middle, std::max(0.6, (1 + options.hole) / 2) + explode },
+                                    QStringLiteral("%1 %").arg(100 * share, 0, 'f', 1));
+            label->setPositionAlignment(Qt::AlignCenter);
+            keepWith(label);
+        }
+    }
+    return wedges;
 }
 
 QCPItemTextOps<QCPItemText, void> QCPPolarArea::text(QCP::Position at, const QString& text,

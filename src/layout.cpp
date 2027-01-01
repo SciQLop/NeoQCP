@@ -2375,6 +2375,35 @@ int QCPLayoutGrid::indexOf(const QCPLayoutElement* element) const
     return cell == mSpans.cend() ? -1 : rowColToIndex(cell->row, cell->column);
 }
 
+QVector<int> QCPLayoutGrid::sectionSizes(Qt::Orientation orientation, QVector<int> largest, QVector<int> smallest,
+                                         int total) const
+{
+    const bool columns = orientation == Qt::Horizontal;
+    const QVector<double> stretch = (columns ? mColumnStretchFactors : mRowStretchFactors).toVector();
+    if (mStretchInside != orientation)
+        return getSectionSizes(largest, smallest, stretch, total);
+    QVector<int> frames(stretch.size());
+    for (const auto& row : mElements)
+        for (const QCPLayoutElement* const element : row)
+            if (element)
+            {
+                const QCPGridCell cell = cellOf(const_cast<QCPLayoutElement*>(element)); // looked up, never read
+                int& frame = frames[columns ? cell.column : cell.row];
+                const QMargins margins = element->margins();
+                frame = std::max(frame, columns ? margins.left() + margins.right() : margins.top() + margins.bottom());
+            }
+    for (qsizetype i = 0; i < frames.size(); ++i)
+    {
+        largest[i] = std::max(0, largest[i] - frames[i]);
+        smallest[i] = std::max(0, smallest[i] - frames[i]);
+        total -= frames[i];
+    }
+    QVector<int> sizes = getSectionSizes(largest, smallest, stretch, std::max(0, total));
+    for (qsizetype i = 0; i < frames.size(); ++i)
+        sizes[i] += frames[i];
+    return sizes;
+}
+
 /* inherits documentation from base class */
 void QCPLayoutGrid::layoutChildren()
 {
@@ -2385,11 +2414,9 @@ void QCPLayoutGrid::layoutChildren()
     int totalRowSpacing = (rowCount() - 1) * mRowSpacing;
     int totalColSpacing = (columnCount() - 1) * mColumnSpacing;
     QVector<int> colWidths
-        = getSectionSizes(maxColWidths, minColWidths, mColumnStretchFactors.toVector(),
-                          mRect.width() - totalColSpacing);
+        = sectionSizes(Qt::Horizontal, maxColWidths, minColWidths, mRect.width() - totalColSpacing);
     QVector<int> rowHeights
-        = getSectionSizes(maxRowHeights, minRowHeights, mRowStretchFactors.toVector(),
-                          mRect.height() - totalRowSpacing);
+        = sectionSizes(Qt::Vertical, maxRowHeights, minRowHeights, mRect.height() - totalRowSpacing);
 
     QVector<int> colOffsets(columnCount()), rowOffsets(rowCount());
     int offset = mRect.left();

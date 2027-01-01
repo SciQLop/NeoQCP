@@ -619,7 +619,7 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
                  }) && ranRaw;
     if (!ranRaw)
         run(VirtualAccessor{src, ys, variableY});
-    if (options.interpolate)
+    if (options.interpolation != QCP::Interpolation::Nearest)
         smoothCells(src, xBegin, xEnd, { xAxis, xEdges }, { yAxis, yEdges },
                     options, cells.data(), outAlpha);
 

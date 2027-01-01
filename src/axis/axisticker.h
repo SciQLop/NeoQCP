@@ -91,6 +91,7 @@ protected:
                                                QChar formatChar, int precision);
 
     friend class QCPItemAxisTag; // formats an axis tag value as the axis labels it
+    friend class QCPItemCrosshair; // the same for its coordinates
 
     // non-virtual methods:
     void trimTicks(const QCPRange& range, QVector<double>& ticks, bool keepOneOutlier) const;

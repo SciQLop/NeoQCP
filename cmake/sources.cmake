@@ -59,6 +59,7 @@ set(NEOQCP_SOURCES
     src/items/item-bracket.cpp
     src/items/item-curve.cpp
     src/items/item-ellipse.cpp
+    src/items/item-crosshair.cpp
     src/items/item-zoom-indicator.cpp
     src/items/item-line.cpp
     src/items/item-pixmap.cpp
@@ -173,6 +174,7 @@ set(NEOQCP_MOC_HEADERS
     src/items/item-bracket.h
     src/items/item-curve.h
     src/items/item-ellipse.h
+    src/items/item-crosshair.h
     src/items/item-zoom-indicator.h
     src/items/item-line.h
     src/items/item-pixmap.h

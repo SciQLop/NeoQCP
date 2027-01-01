@@ -218,7 +218,7 @@ void QCPColorMap::installResampleTransform()
 {
     mPipeline.setTransform(TransformKind::ViewportDependent,
         [gapThreshold = mGapThreshold, tightBoundary = mTightBoundary,
-         interpolate = mInterpolate,
+         interpolation = mInterpolation,
          zScale = mRenderer.dataScale()](
             const QCPDataSource2D& src,
             const ViewportParams& vp,
@@ -288,7 +288,7 @@ void QCPColorMap::installResampleTransform()
                                                          .yScale = vp.valueScale,
                                                          .zScale = zScale,
                                                          .gapThreshold = gapThreshold,
-                                                         .interpolate = interpolate };
+                                                         .interpolation = interpolation };
             return std::shared_ptr<QCPColorMapData>(
                 qcp::algo2d::resample(src, xBegin, xEnd, xOut, yOut, w, h, options, &rc));
         });
@@ -319,7 +319,16 @@ void QCPColorMap::setTightBoundary(bool enabled)
 
 void QCPColorMap::setInterpolate(bool enabled)
 {
-    changeResampling(mInterpolate, enabled, &QCPColorMap::interpolateChanged);
+    setInterpolation(enabled ? QCP::Interpolation::Linear : QCP::Interpolation::Nearest);
+}
+
+void QCPColorMap::setInterpolation(QCP::Interpolation interpolation)
+{
+    const QCPEmissionScope scope;
+    const bool before = interpolate();
+    changeResampling(mInterpolation, interpolation, &QCPColorMap::interpolationChanged);
+    if (interpolate() != before)
+        qcpEmit(this, mParentPlot, &QCPColorMap::interpolateChanged, interpolate());
 }
 
 bool QCPColorMap::hasRenderedRange() const

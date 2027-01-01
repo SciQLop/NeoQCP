@@ -88,10 +88,13 @@ class QCPViolin;
 struct QCPViolinOptions;
 class QCPVectorField;
 struct QCPVectorFieldOptions;
+struct QCPBarbOptions;
 class QCPDataSource2D;
 class QCPStreamlines;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
+class QCPItemCrosshair;
+struct QCPCrosshairOptions;
 class QCPItemStraightLine;
 class QCPItemSpan;
 class QCPItemRect;
@@ -697,6 +700,11 @@ public:
     template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
     QCPVectorFieldOps<QCPVectorField, void> quiver(X&& x, Y&& y, U&& u, W&& v,
                                                    const QCPVectorFieldOptions& options);
+    //! Wind barbs at (\a x, \a y) for the wind (\a u, \a v): see \ref QCPVectorField::Shape::Barb.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+    QCPVectorFieldOps<QCPVectorField, void> barbs(X&& x, Y&& y, U&& u, W&& v);
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly U, QCPNumbersOnly W>
+    QCPVectorFieldOps<QCPVectorField, void> barbs(X&& x, Y&& y, U&& u, W&& v, const QCPBarbOptions& options);
     // Streamlines of a field (x, y, u, v) on the grid x x y, with the density and name of
     // \a options. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly U, QCPNumbersOnly V>
@@ -786,6 +794,10 @@ public:
     //! of this rect's data rect, with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
     QCPAxisRectOps<QCPAxisRect> addInset(QCP::AxisRatio topLeft, QCP::AxisRatio bottomRight);
+
+    //! Two lines through the point under the mouse, with its coordinates beside them: see QCPItemCrosshair.
+    QCPItemOps<QCPItemCrosshair, void> crosshair();
+    QCPItemOps<QCPItemCrosshair, void> crosshair(const QCPCrosshairOptions& options);
 
     //! A legend of this rect's own, in its top right corner: the plottables of this rect have their rows there, no
     //! longer in QCustomPlot::legend. Asked again, it gives the same one.

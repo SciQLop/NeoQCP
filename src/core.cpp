@@ -28,10 +28,13 @@
 #include "alignment-group.h"
 #include "construct.h"
 #include "core.h"
+#include <QGuiApplication>
+#include <QClipboard>
 #include <QScopedValueRollback>
 #include <QThread>
 #include <memory>
 #include <algorithm>
+#include <iterator>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -3200,8 +3203,58 @@ void QCustomPlot::setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOp
     const QCPEmissionScope scope;
     QCPLayoutGrid* layout = plotLayoutRaw(); // a user-deleted layout is made again
     QCP_CHECK_OR_RETURN(layout, "the plot has no layout", );
+    mBrokenAxis.undo();
+    layout->mStretchInside.reset();
     qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
                            [this] { return createAxisRect(); });
+}
+
+QList<QCPAxisRectOps<QCPAxisRect>> QCustomPlot::setBrokenX(const QList<QCPRange>& ranges)
+{
+    return breakAxis(ranges, Qt::Horizontal);
+}
+
+QList<QCPAxisRectOps<QCPAxisRect>> QCustomPlot::setBrokenY(const QList<QCPRange>& ranges)
+{
+    return breakAxis(ranges, Qt::Vertical);
+}
+
+QList<QCPAxisRectOps<QCPAxisRect>> QCustomPlot::breakAxis(const QList<QCPRange>& ranges, Qt::Orientation orientation)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    if (isBeingDestroyed())
+        return { };
+    QCP_CHECK_OR_RETURN(ranges.size() >= 2, "a broken axis needs two ranges or more", { });
+    for (qsizetype i = 0; i < ranges.size(); ++i)
+        QCP_CHECK_OR_RETURN(QCPRange::validRange(ranges[i]) && ranges[i].size() > 0
+                                && (i == 0 || ranges[i].lower >= ranges[i - 1].upper),
+                            "the ranges of a broken axis ascend and do not overlap", { });
+    const QCPEmissionScope scope;
+    const QPointer<QCustomPlot> alive(this); // the grid's slots may delete the plot
+    const bool horizontal = orientation == Qt::Horizontal;
+    const int count = int(ranges.size());
+    QList<double> stretch;
+    for (const QCPRange& range : ranges)
+        stretch << range.size();
+    if (horizontal)
+        setAxisRectGrid(1, count, { .shareY = true, .columnStretch = stretch });
+    else
+        setAxisRectGrid(count, 1, { .shareX = true, .rowStretch = { stretch.crbegin(), stretch.crend() } });
+    if (!alive)
+        return { };
+    QList<QCPAxisRectOps<QCPAxisRect>> rects;
+    for (int i = 0; i < count; ++i)
+    {
+        const auto rect = horizontal ? axisRect(0, i) : axisRect(count - 1 - i, 0);
+        if (!rect) // the grid was refused, and said why
+            return { };
+        rects << rect;
+    }
+    for (int i = 0; i < count; ++i)
+        (horizontal ? rects[i]->xAxis() : rects[i]->yAxis())->setRange(ranges[i]);
+    mBrokenAxis.cut({ rects.cbegin(), rects.cend() }, orientation);
+    plotLayoutRaw()->mStretchInside = orientation;
+    return rects;
 }
 
 /*!
@@ -3994,6 +4047,54 @@ void QCustomPlot::rescaleAxes(const QCPRescaleOptions& options)
             axis->rescale(options);
 }
 
+void QCustomPlot::resetView()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
+    const QCPEmissionScope scope;
+    for (const auto& axis : allAxes())
+        if (axis)
+            axis->goHome();
+    requestReplot();
+}
+
+void QCustomPlot::copyToClipboard(const QCPExportOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
+    if (const QPixmap picture = toPixmap(options); !picture.isNull())
+        QGuiApplication::clipboard()->setPixmap(picture);
+}
+
+QRect QCustomPlot::exportedPart(const QCPExportOptions& options)
+{
+    if (!options.tight)
+        return mViewport;
+    const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
+    QImage drawn(mViewport.size(), QImage::Format_ARGB32_Premultiplied);
+    drawn.fill(Qt::transparent);
+    QCPPainter painter;
+    if (!painter.begin(&drawn))
+        return mViewport;
+    painter.setMode(QCPPainter::pmNoCaching);
+    draw(&painter);
+    painter.end();
+    if (!alive)
+        return { };
+    QRect part;
+    for (int y = 0; y < drawn.height(); ++y)
+    {
+        const auto* line = reinterpret_cast<const QRgb*>(drawn.constScanLine(y));
+        const auto shows = [](QRgb pixel) { return qAlpha(pixel) > 0; };
+        const auto* const end = line + drawn.width();
+        const auto* const first = std::find_if(line, end, shows);
+        if (first == end)
+            continue;
+        const auto* const last = std::find_if(std::reverse_iterator(end), std::reverse_iterator(first), shows).base();
+        part |= QRect(int(first - line), y, int(last - first), 1);
+    }
+    const int margin = int(std::ceil(options.tight->px));
+    return part.isEmpty() ? mViewport : part.adjusted(-margin, -margin, margin, margin) & mViewport;
+}
+
 QList<QPointer<QCPAxisBase>> QCustomPlot::allAxes() const
 {
     QList<QPointer<QCPAxisBase>> axes;
@@ -4089,11 +4190,13 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
     pageLayout.setMode(QPageLayout::FullPageMode);
     pageLayout.setOrientation(QPageLayout::Portrait);
     pageLayout.setMargins(QMarginsF(0, 0, 0, 0));
-    pageLayout.setPageSize(
-        QPageSize(viewport().size(), QPageSize::Point, QString(), QPageSize::ExactMatch));
+    const QRect page = exportedPart(options);
+    if (!alive)
+        return false;
+    pageLayout.setPageSize(QPageSize(page.size(), QPageSize::Point, QString(), QPageSize::ExactMatch));
     printer.setPageLayout(pageLayout);
 
-    success = drawVectors(printer, options) && alive;
+    success = drawVectors(printer, options, page) && alive;
 #endif // QT_NO_PRINTER
     return success;
 }
@@ -4118,14 +4221,17 @@ bool QCustomPlot::saveSvg(const QString& fileName, const QCPExportOptions& optio
     const ExportViewport exportViewport(this, size.width(), size.height());
     QSvgGenerator svg(QSvgGenerator::SvgVersion::Svg11); // the default, Tiny 1.2, has no clipping
     svg.setFileName(fileName);
-    svg.setSize(size);
-    svg.setViewBox(QRect(QPoint(0, 0), size));
+    const QRect page = exportedPart(options);
+    if (!alive)
+        return false;
+    svg.setSize(page.size());
+    svg.setViewBox(QRect(QPoint(0, 0), page.size()));
     svg.setTitle(options.pdfTitle);
-    return drawVectors(svg, options) && alive;
+    return drawVectors(svg, options, page) && alive;
 }
 
-//! Draws the plot on \a device, a page as large as the viewport. False when the device cannot be painted.
-bool QCustomPlot::drawVectors(QPaintDevice& device, const QCPExportOptions& options)
+//! Draws the \a page part of the viewport on \a device, which is as large. False when the device cannot be painted.
+bool QCustomPlot::drawVectors(QPaintDevice& device, const QCPExportOptions& options, const QRect& page)
 {
     QCPPainter painter;
     if (!painter.begin(&device))
@@ -4133,7 +4239,7 @@ bool QCustomPlot::drawVectors(QPaintDevice& device, const QCPExportOptions& opti
     painter.setMode(QCPPainter::pmVectorized);
     painter.setMode(QCPPainter::pmNoCaching);
     painter.setMode(QCPPainter::pmNonCosmetic, options.exportPen == QCP::epNoCosmetic);
-    painter.setWindow(mViewport);
+    painter.setWindow(page);
     const QColor background = mBackgroundBrush.color();
     if (mBackgroundBrush.style() != Qt::NoBrush && background != Qt::white && background.alpha() > 0)
         painter.fillRect(viewport(), mBackgroundBrush);
@@ -6091,6 +6197,14 @@ QPixmap QCustomPlot::toPixmap(const QCPExportOptions& options)
                 != Qt::NoBrush) // solid fills were done a few lines above with QPixmap::fill
             painter.fillRect(mViewport, mBackgroundBrush);
         draw(&painter);
+        if (options.tight && alive)
+        {
+            const QRect part = exportedPart(options);
+            painter.end();
+            if (!alive)
+                return QPixmap();
+            return result.copy(QRectF(part.topLeft() * options.scale, QSizeF(part.size()) * options.scale).toAlignedRect());
+        }
     }
     painter.end();
     return result;

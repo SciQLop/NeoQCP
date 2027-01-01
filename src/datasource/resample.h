@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../global.h"
 #include "../axis/scale.h"
 #include "numeric-ranges.h"
 
@@ -48,7 +49,7 @@ struct ResampleOptions
     //! sample of an output cell does not outweigh the others; z <= 0 has no part in it.
     QCPScale zScale {};
     double gapThreshold = qcp::algo::kDefaultGapThreshold;
-    bool interpolate = false; //!< see smoothCells()
+    QCP::Interpolation interpolation = QCP::Interpolation::Nearest; //!< see smoothCells()
     bool forceSerial = false; //!< one thread, for tests that compare with the parallel result
 };
 

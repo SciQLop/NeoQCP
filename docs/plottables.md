@@ -432,6 +432,24 @@ angular width.
 
 Reference: <a href="api/classQCPPolarBars.html">QCPPolarBars</a>.
 
+### Pie charts
+
+`area->pie(values)` gives each value its share of the turn.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_pie]
+:end-before: // [/plottables_pie]
+:language: cpp
+:dedent:
+```
+
+![A pie of four shares, one moved outward](images/plottables-pie.png)
+
+- It returns one `QCPPolarBars` for each value, so each wedge has its own brush, name and legend row.
+- The first wedge begins where the angular axis does, and the others follow in its direction. `area->angularAxis()->setAngle()` turns the pie.
+- `.explode` moves wedges outward, in radii. `.hole = 0.6` makes a ring. `.shares = true` writes the percentages.
+- The call hides the axes and the grid of the area.
+
 ## Polar colour maps: QCPPolarColorMap
 
 `QCPPolarColorMap` colours a polar disc from a grid of angles and radii, one colour per cell, with
@@ -540,6 +558,23 @@ Both components share one pixel scale, so the angle of an arrow on screen is the
 - A zero vector draws a dot; a NaN in `u` or `v` draws nothing.
 - `colorByLength = true` colours the arrows from their length through the rect's colour scale; `gradient` sets its colours.
 - `setKeyArrow(length, text)` draws the key arrow of that length at the plot's scale as the legend icon and shows `text` in its row without changing the plottable's name. The arrow has its true length: take one that fits the icon, or make that wider with `legend->setIconSize()`.
+
+### Wind barbs
+
+`rect->barbs(x, y, u, v)` draws the wind as on a weather map. The staff points to where the wind comes from, and its marks add up to the speed: 50 for a triangle, 10 for a line, 5 for half a line.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_barbs]
+:end-before: // [/plottables_barbs]
+:language: cpp
+:dedent:
+```
+
+![Wind barbs around a low, faster near its centre](images/plottables-barbs.png)
+
+- All staffs have one length, `.length = 30_px` by default. The head of the staff is at the data point; `.pivot` changes that.
+- The speed is rounded to the next 5. Up to 2.5 the wind is calm, and a circle stands there.
+- It is a `QCPVectorField` with `setShape(QCPVectorField::Shape::Barb)`, so `colorByLength` and the rest work too.
 
 Reference: <a href="api/classQCPVectorField.html">QCPVectorField</a>.
 

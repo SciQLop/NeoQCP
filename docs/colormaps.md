@@ -358,6 +358,8 @@ A colour map shows each cell as a sharp block of one colour: what was measured, 
 
 ![The same 8 by 8 map, sharp and smoothed](images/colormaps-interpolation.png)
 
+`setInterpolation(QCP::Interpolation::Cubic)` goes further: a smooth curve through the values, without the creases that straight blending leaves at the centres. It may pass a little above a peak or below a hollow.
+
 The values are interpolated, then coloured. On a log axis or a log data scale they are interpolated as the scale shows them.
 Smoothing does not reach over a gap or a NaN cell: next to one, the cells stay sharp.
 `QCPHistogram2D` has no such switch: bins are meant to look like blocks.

@@ -362,7 +362,7 @@ void QCPPolarGraph::rescaleKeyAxis(const QCPFitOptions& options) const
             newRange.lower = center - keyAxis->range().size() / 2.0;
             newRange.upper = center + keyAxis->range().size() / 2.0;
         }
-        qcp::detail::commitRange(*keyAxis, newRange, QCPAxisBase::RangeOrigin::Derived);
+        qcp::detail::commitRange(*keyAxis, newRange, QCPAxisBase::RangeOrigin::Fitted);
     }
 }
 
@@ -402,7 +402,7 @@ void QCPPolarGraph::rescaleValueAxis(const QCPValueFitOptions& options) const
                 newRange.upper = center * factor;
             }
         }
-        qcp::detail::commitRange(*valueAxis, newRange, QCPAxisBase::RangeOrigin::Derived);
+        qcp::detail::commitRange(*valueAxis, newRange, QCPAxisBase::RangeOrigin::Fitted);
     }
 }
 

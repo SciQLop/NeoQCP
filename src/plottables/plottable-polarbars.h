@@ -77,6 +77,9 @@ class QCP_LIB_DECL QCPPolarBars : public QCPPlottable1D<QCPPolarBarsData>
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPPolarBars)
+    /// \cond INCLUDE_QPROPERTIES
+    Q_PROPERTY(double explode READ explode WRITE setExplode NOTIFY explodeChanged)
+    /// \endcond
 
 public:
     template <typename T>
@@ -86,6 +89,10 @@ public:
     ~QCPPolarBars() override;
 
     [[nodiscard]] QCPRowsFeed<QCPPolarBars> feed();
+
+    //! How far each wedge is moved outward, along its own angle, in units of the radial axis. A full ring stays.
+    [[nodiscard]] double explode() const { return mExplode; }
+    void setExplode(double distance);
     [[nodiscard]] QCPHandle<QCPPolarAxisAngular> angularAxis() const;
     [[nodiscard]] QCPHandle<QCPPolarAxisRadial> radialAxis() const;
 
@@ -125,6 +132,9 @@ public:
                                          QCP::SignDomain inSignDomain = QCP::sdBoth,
                                          const QCPRange& inKeyRange = QCPRange()) const override;
 
+signals:
+    void explodeChanged(double distance);
+
 protected:
     [[nodiscard]] quint64 dependencyRevision() const override;
     void draw(QCPDrawContext& context) const override;
@@ -132,6 +142,7 @@ protected:
 
 private:
     friend class TestPolarBars;
+    double mExplode = 0.0;
 };
 
 using QCPPolarBarsFeed = QCPRowsFeed<QCPPolarBars>;
@@ -144,6 +155,11 @@ class QCPPolarBarsOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPPolarBars
 public:
     using Base::Base;
     using typename Base::Ret;
+
+    Ret setExplode(double distance)
+    {
+        return this->apply([&](T& p) { p.setExplode(distance); });
+    }
 
     template <QCPNumberRange A = qcp::Doubles, QCPNumbersOnly R = qcp::Doubles,
               QCPNumbersOnly W = qcp::Doubles, QCPNumbersOnly B = qcp::Doubles>

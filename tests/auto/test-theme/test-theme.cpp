@@ -715,6 +715,7 @@ const QList<Part>& parts()
         { "tracer", added<QCPItemTracer>, itemColours },
         { "annotation", added<QCPItemAnnotation>, itemColours },
         { "zoom indicator", added<QCPItemZoomIndicator>, { { "pen", "foreground" } } },
+        { "crosshair", added<QCPItemCrosshair>, { { "pen", "foreground" } } },
         { "pixmap", added<QCPItemPixmap>, { { "selectedPen", "selection" } } },
         { "text", added<QCPItemText>,
           { { "color", "foreground" }, { "selectedColor", "selection" } } },

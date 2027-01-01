@@ -98,6 +98,7 @@
 #include "test-hexbin/test-hexbin.h"
 #include "test-trianglemap/test-trianglemap.h"
 #include "test-legend-placement/test-legend-placement.h"
+#include "test-extras/test-extras.h"
 #include "test-contour-labels/test-contour-labels.h"
 #include "test-violin/test-violin.h"
 #include "test-vector-field/test-vector-field.h"
@@ -295,6 +296,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestHexbin);
     QCPTEST(TestTriangleMap);
     QCPTEST(TestLegendPlacement);
+    QCPTEST(TestExtras);
     QCPTEST(TestContourLabels);
     QCPTEST(TestViolin);
     QCPTEST(TestVectorField);

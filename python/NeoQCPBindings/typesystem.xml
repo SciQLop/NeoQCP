@@ -1377,13 +1377,19 @@
     <!-- QCPExportOptions: the arguments of toPixmap() and save*(). Its fields are the export settings, and its
          constructor takes them as keywords with the C++ defaults. -->
     <value-type name="QCPExportOptions" default-constructor="QCPExportOptions()">
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
         <modify-function signature="QCPExportOptions(const QCPExportOptions&amp;)" remove="all"/>
         <add-function signature="QCPExportOptions()">
             <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions;</inject-code>
         </add-function>
-        <add-function signature="QCPExportOptions(QSize@size@ = QSize(), double@scale@ = 1.0, int@quality@ = -1, int@resolution@ = 96, QCP::ResolutionUnit@resolutionUnit@ = QCP::ruDotsPerInch, QCP::ExportPen@exportPen@ = QCP::epAllowCosmetic, QString@pdfCreator@ = QString(), QString@pdfTitle@ = QString())">
+        <add-function signature="QCPExportOptions(QSize@size@ = QSize(), double@scale@ = 1.0, int@quality@ = -1, int@resolution@ = 96, QCP::ResolutionUnit@resolutionUnit@ = QCP::ruDotsPerInch, QCP::ExportPen@exportPen@ = QCP::epAllowCosmetic, QString@pdfCreator@ = QString(), QString@pdfTitle@ = QString(), PyObject@tight@ = nullptr)">
             <inject-code class="target" position="beginning">
+                std::optional&lt;double> tight;
+                if (!optionalNumber(%9, tight))
+                    return -1;
                 cptr = new ::QCPExportOptions;
+                if (tight)
+                    cptr->tight = QCP::PixelLength { *tight };
                 cptr->size = %1;
                 cptr->scale = %2;
                 cptr->quality = %3;
@@ -1396,6 +1402,12 @@
         </add-function>
         <add-function signature="QCPExportOptions(QCPExportOptions@other@)">
             <inject-code class="target" position="beginning">cptr = new ::QCPExportOptions(%1);</inject-code>
+        </add-function>
+        <modify-field name="tight" remove="true"/>
+        <add-function signature="tight()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = %CPPSELF.tight ? PyFloat_FromDouble(%CPPSELF.tight->px) : Py_NewRef(Py_None);
+            </inject-code>
         </add-function>
     </value-type>
 
@@ -3320,6 +3332,30 @@
                 %CPPSELF->setAxisRectGrid(%1, %2, options);
             </inject-code>
         </add-function>
+        <!-- A list of the rects, the lowest range first. ranges: pairs of numbers. -->
+        <add-function signature="setBrokenX(QList&lt;QCPRange&gt;@ranges@)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; rect : %CPPSELF->setBrokenX(%1))
+                {
+                    PyObject* item = createdPartToPython(rect.get(), self);
+                    PyList_Append(%PYARG_0, item);
+                    Py_XDECREF(item);
+                }
+            </inject-code>
+        </add-function>
+        <!-- A list of the rects, the lowest range first. ranges: pairs of numbers. -->
+        <add-function signature="setBrokenY(QList&lt;QCPRange&gt;@ranges@)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; rect : %CPPSELF->setBrokenY(%1))
+                {
+                    PyObject* item = createdPartToPython(rect.get(), self);
+                    PyList_Append(%PYARG_0, item);
+                    Py_XDECREF(item);
+                }
+            </inject-code>
+        </add-function>
         <!-- Plot-level item creators: each item joins the plot's default axis rect, as add&lt;T&gt;() does. The plot
              keeps the item's Python wrapper alive. -->
         <add-function signature="addLine()" return-type="QCPItemLine*">
@@ -3723,6 +3759,17 @@
                 %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
+        <add-function signature="crosshair(QCPPlottable*@plottable@ = nullptr, bool@label@ = true, PyObject@pen@ = nullptr)" return-type="QCPItemCrosshair*">
+            <inject-code class="target" position="beginning">
+                QCPCrosshairOptions options;
+                if (!penArgument(%3, options.pen))
+                    return nullptr;
+                options.plottable = QCPHandle&lt;QCPPlottable>(%1);
+                options.label = %2;
+                QCPItemCrosshair* item = %CPPSELF->crosshair(options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemCrosshair_IDX]), item, self);
+            </inject-code>
+        </add-function>
         <!-- The legend of this rect alone. -->
         <add-function signature="addLegend()" return-type="QCPLegend*">
             <inject-code class="target" position="beginning">
@@ -3990,6 +4037,29 @@
                 options.keyAxis = axisHandle(%10);
                 options.valueAxis = axisHandle(%11);
                 QCPVectorField* field = %CPPSELF->quiver(*keys, *values, *us, *vs, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPVectorField_IDX]), field, self);
+            </inject-code>
+        </add-function>
+        <!-- Wind barbs: as quiver, with the length of the staff in pixels. -->
+        <add-function signature="barbs(PyObject@x@, PyObject@y@, PyObject@u@, PyObject@v@, double@length@ = 30, QCPVectorField::Pivot@pivot@ = QCPVectorField::Pivot::Tip, PyObject@pen@ = nullptr, bool@colorByLength@ = false, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPVectorField*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "x");
+                const auto values = doublesOf(%2, "y");
+                const auto us = doublesOf(%3, "u");
+                const auto vs = doublesOf(%4, "v");
+                if (!keys || !values || !us || !vs || !hasSameLength(*keys, *values)
+                    || !hasSameLength(*keys, *us) || !hasSameLength(*keys, *vs))
+                    return nullptr;
+                QCPBarbOptions options;
+                options.length = QCP::PixelLength { %5 };
+                options.pivot = %6;
+                options.colorByLength = %8;
+                if (!penArgument(%7, options.pen) || !optionalGradient(%9, options.gradient))
+                    return nullptr;
+                options.name = %10;
+                options.keyAxis = axisHandle(%11);
+                options.valueAxis = axisHandle(%12);
+                QCPVectorField* field = %CPPSELF->barbs(*keys, *values, *us, *vs, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPVectorField_IDX]), field, self);
             </inject-code>
         </add-function>
@@ -4486,6 +4556,7 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <enum-type name="Pivot" python-type="IntEnum"/>
+        <enum-type name="Shape" python-type="IntEnum"/>
         <!-- From QCPPlottable1D, a template shiboken cannot see. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
@@ -4950,6 +5021,27 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <enum-type name="TracerStyle" python-type="IntEnum"/>
     </object-type>
+    <object-type name="QCPItemCrosshair" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemCrosshair()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="plottable()const" remove="all"/>
+        <add-function signature="plottable()const" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->plottable().get());</inject-code>
+        </add-function>
+        <modify-function signature="setPlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;)" remove="all"/>
+        <add-function signature="setPlottable(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setPlottable(QCPHandle&lt;QCPPlottable>(%1));</inject-code>
+        </add-function>
+        <!-- None while the lines are hidden. -->
+        <modify-function signature="at()const" remove="all"/>
+        <add-function signature="at()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto at = %CPPSELF->at();
+                %PYARG_0 = at ? Py_BuildValue("(dd)", at->x, at->y) : Py_NewRef(Py_None);
+            </inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPItemStraightLine" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPItemStraightLine()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -5113,6 +5205,34 @@
                 options.name = %7;
                 QCPPolarBars* bars = %CPPSELF->bar(*angles, *radii, options).get();
                 %PYARG_0 = createdPartToPython(bars, self);
+            </inject-code>
+        </add-function>
+        <!-- A list of wedges, one for each value. -->
+        <add-function signature="pie(PyObject@values@, QStringList@names@ = QStringList(), PyObject@explode@ = nullptr, double@hole@ = 0.0, bool@shares@ = false, PyObject@brushes@ = nullptr, PyObject@pen@ = nullptr)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto values = doublesOf(%1, "values");
+                if (!values)
+                    return nullptr;
+                QCPPieOptions options;
+                options.names = %2;
+                if (%3 &amp;&amp; %3 != Py_None)
+                {
+                    auto explode = doublesOf(%3, "explode");
+                    if (!explode)
+                        return nullptr;
+                    options.explode.assign(explode->begin(), explode->end());
+                }
+                options.hole = %4;
+                options.shares = %5;
+                if (!brushesArgument(%6, options.brushes) || !penArgument(%7, options.pen))
+                    return nullptr;
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; wedge : %CPPSELF->pie(*values, options))
+                {
+                    PyObject* item = createdPartToPython(wedge.get(), self);
+                    PyList_Append(%PYARG_0, item);
+                    Py_XDECREF(item);
+                }
             </inject-code>
         </add-function>
         <!-- Colour maps of the polar area: angle x radius grid and the colour map options as keywords. -->
@@ -6661,6 +6781,7 @@
         <enum-type name="HistogramNormalization" python-type="IntEnum"/>
         <enum-type name="ContourFill" python-type="IntEnum"/>
         <enum-type name="Reduce" python-type="IntEnum"/>
+        <enum-type name="Interpolation" python-type="IntEnum"/>
         <enum-type name="MarginSide" python-type="IntFlag" flags="MarginSides"/>
         <enum-type name="AntialiasedElement" python-type="IntFlag" flags="AntialiasedElements"/>
         <enum-type name="PlottingHint" python-type="IntFlag" flags="PlottingHints"/>

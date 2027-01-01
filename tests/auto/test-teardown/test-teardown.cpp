@@ -1090,6 +1090,36 @@ const std::vector<Row>& teardownRows()
           },
           0u,
           plotlessItem<QCPItemZoomIndicator> },
+        // The crosshair has no positions: as the zoom indicator.
+        { QStringLiteral("QCPItemCrosshair"),
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
+          false,
+          [](QCustomPlot& plot, Scene& scene)
+          {
+              QCPItem* const item = plot.add<QCPItemCrosshair>().get();
+              scene.object = item;
+              scene.paths = {
+                  { QStringLiteral("QCustomPlot::removeItem"),
+                    [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); } },
+                  { QStringLiteral("QCPHandle::remove"),
+                    [item] { QCPHandle<QCPItem>(item).remove(); } },
+                  { QStringLiteral("QCustomPlot::take"),
+                    [&plot, item] { (void)plot.take(QCPHandle<QCPItem>(item)); } },
+                  { QStringLiteral("QCustomPlot::clearItems"), [&plot] { plot.clearItems(); } },
+              };
+              scene.removeThroughTheLibrary
+                  = [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); };
+              scene.takeOut = plotTake(plot, QCPHandle<QCPItem>(item));
+              scene.complaint = [&plot](const QString&, bool)
+              {
+                  if (plot.itemCount() != 0)
+                      return stillListed(QStringLiteral("the plot"), plot.itemCount());
+                  return QString();
+              };
+          },
+          0u,
+          plotlessItem<QCPItemCrosshair> },
         { QStringLiteral("QCPItemAxisTag"),
           { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearItems" },

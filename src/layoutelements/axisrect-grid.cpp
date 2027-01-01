@@ -1,7 +1,9 @@
 #include "axisrect-grid.h"
 
 #include "../alignment-group.h"
+#include "../construct.h" // QCPAxisRect::add()
 #include "../core.h"
+#include "../items/item-line.h"
 #include "../items/item.h"
 #include "../layout.h"
 #include "../misuse.h"
@@ -12,6 +14,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 #include <cmath>
 
 namespace
@@ -390,4 +393,77 @@ void qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
     state.options = options;
     state.rows = rows;
     state.columns = columns;
+}
+
+void QCPBrokenAxisState::undo()
+{
+    for (const auto& mark : std::exchange(marks, { }))
+        if (mark)
+            mark.remove();
+    for (const Side& side : std::exchange(sides, { }))
+        if (side.axis)
+        {
+            side.axis->setBasePen(side.basePen);
+            side.axis->setTicks(side.ticks);
+            side.axis->setSubTicks(side.subTicks);
+        }
+    for (const auto& [element, before] : std::exchange(margins, { }))
+        if (element)
+            element->setMinimumMargins(before);
+}
+
+void QCPBrokenAxisState::cut(const QList<QCPHandle<QCPAxisRect>>& rects, Qt::Orientation orientation)
+{
+    const bool horizontal = orientation == Qt::Horizontal;
+    const auto hide = [this](QCPAxis* axis)
+    {
+        if (!axis)
+            return;
+        sides << Side { .axis = axis, .ticks = axis->ticks(), .subTicks = axis->subTicks(), .basePen = axis->basePen() };
+        axis->setBasePen(Qt::NoPen); // not setVisible(false): that takes the grid along
+        axis->setTicks(false);
+        axis->setSubTicks(false);
+    };
+    const auto mark = [&](QCPAxisRect& rect, QCP::AxisRatio at, const QPen& pen)
+    {
+        const auto line = rect.add<QCPItemLine>();
+        if (!line)
+            return;
+        line->setClipToAxisRect(false); // half of it is outside
+        line->setSelectable(QCP::stNone);
+        line->setPen(pen);
+        line->start->set(at + QCP::PixelOffset { -4, 5 });
+        line->end->set(at + QCP::PixelOffset { 4, -5 });
+        marks << QCPHandle<QCPItem>(line);
+    };
+    for (qsizetype i = 0; i < rects.size(); ++i)
+    {
+        QCPAxisRect* const rect = rects[i].get();
+        if (!rect)
+            continue;
+        const bool after = i > 0, before = i + 1 < rects.size();
+        // The lines that are cut: along the axis, and on the far side when it is shown.
+        QCPAxis* const near = (horizontal ? rect->xAxis() : rect->yAxis()).get();
+        QCPAxis* const far = (horizontal ? rect->axis(QCPAxis::atTop) : rect->axis(QCPAxis::atRight)).get();
+        for (QCPAxis* axis : { near, far })
+            if (axis && axis->visible())
+                for (const auto& [cut, end] : { std::pair(after, 0.0), std::pair(before, 1.0) })
+                    if (cut)
+                        mark(*rect, horizontal ? QCP::AxisRatio { end, axis == near ? 1.0 : 0.0 }
+                                               : QCP::AxisRatio { axis == near ? 0.0 : 1.0, 1.0 - end },
+                             axis->basePen());
+        QMargins margins = rect->minimumMargins();
+        this->margins << std::pair(QPointer<QCPLayoutElement>(rect), margins);
+        if (after)
+        {
+            hide((horizontal ? rect->yAxis() : rect->xAxis()).get());
+            horizontal ? margins.setLeft(3) : margins.setBottom(3);
+        }
+        if (before)
+        {
+            hide((horizontal ? rect->axis(QCPAxis::atRight) : rect->axis(QCPAxis::atTop)).get());
+            horizontal ? margins.setRight(3) : margins.setTop(3);
+        }
+        rect->setMinimumMargins(margins);
+    }
 }

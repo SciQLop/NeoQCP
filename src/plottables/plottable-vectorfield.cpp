@@ -88,6 +88,41 @@ void QCPVectorField::setPivot(Pivot pivot)
     change(mPivot, pivot, &QCPVectorField::pivotChanged);
 }
 
+void QCPVectorField::setShape(Shape shape)
+{
+    change(mShape, shape, &QCPVectorField::shapeChanged);
+}
+
+void QCPVectorField::setBarbLength(QCP::PixelLength length)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(length.px) && length.px > 0.0, "a barb has a finite length above 0", );
+    change(mBarbLength, length, &QCPVectorField::barbLengthChanged);
+}
+
+qcp::detail::Barb qcp::detail::barbOf(double speed)
+{
+    // The proportions of matplotlib's barbs.
+    constexpr double spacing = 0.125, height = 0.4, flagWidth = 0.25;
+    Barb barb { .lines = { { QPointF(0, 0), QPointF(1, 0) } }, .flags = { } };
+    double at = 1.0;
+    int fives = int(std::nearbyint(std::min(speed, 1e6) / 5.0));
+    const bool full = fives >= 2;
+    for (; fives >= 10 && at > 0; fives -= 10)
+    {
+        if (at != 1.0)
+            at += spacing / 2;
+        barb.flags.push_back({ QPointF(at, 0), QPointF(at - flagWidth / 2, height), QPointF(at - flagWidth, 0) });
+        at -= flagWidth + spacing;
+    }
+    for (; fives >= 2 && at > 0; fives -= 2, at -= spacing)
+        barb.lines.push_back({ QPointF(at, 0), QPointF(at + flagWidth / 2, height) });
+    if (!full) // a half line alone stands off the end, or it would read as a full one
+        at -= 1.5 * spacing;
+    if (fives == 1 && at > 0)
+        barb.lines.push_back({ QPointF(at, 0), QPointF(at + flagWidth / 4, height / 2) });
+    return barb;
+}
+
 void QCPVectorField::setColorByLength(bool enabled)
 {
     const QCPEmissionScope scope;
@@ -329,7 +364,8 @@ void QCPVectorField::draw(QCPDrawContext& context) const
     const double scale = arrowScale();
     // The default scale follows both axes: a zoom of either one records again.
     [[maybe_unused]] const QCPRange values = context.valueWindow();
-    const QCPRange keys = context.keyWindow().widened(std::max(placedRows().maxMagnitude * scale, 2.0));
+    const QCPRange keys = context.keyWindow().widened(
+        mShape == Shape::Barb ? 1.2 * mBarbLength.px : std::max(placedRows().maxMagnitude * scale, 2.0));
     const bool bounded = keys.size() > 0.0;
     auto begin = bounded ? rows.findBegin(keys.lower, false) : rows.begin();
     auto end = bounded ? rows.findEnd(keys.upper, false) : rows.end();
@@ -379,6 +415,11 @@ void QCPVectorField::draw(QCPDrawContext& context) const
             dx += row.v * valueSign;
         else
             dy += row.v * valueSign;
+        if (mShape == Shape::Barb)
+        {
+            drawBarb(context, at, QPointF(dx, dy), pen, brush);
+            continue;
+        }
         dx *= scale;
         dy *= scale;
         const double lengthPx = std::hypot(dx, dy);
@@ -414,14 +455,56 @@ void QCPVectorField::draw(QCPDrawContext& context) const
     context.setDataIndex(-1);
 }
 
+void QCPVectorField::drawBarb(QCPDrawContext& context, QCP::Data at, QPointF wind, const QPen& pen,
+                              const QBrush& brush) const
+{
+    const double speed = std::hypot(wind.x(), wind.y()), length = mBarbLength.px;
+    if (speed <= 2.5)
+    {
+        context.circle(at, QCP::PixelLength { 0.15 * length }, pen, Qt::NoBrush);
+        return;
+    }
+    const QPointF way = wind / speed, side(way.y(), -way.x());
+    const double head = mPivot == Pivot::Tip ? 0.0 : mPivot == Pivot::Middle ? 0.5 : 1.0;
+    const auto place = [&](const QPointF& p)
+    {
+        const QPointF offset = length * ((head - p.x()) * way + p.y() * side);
+        return QCP::Position(at + QCP::PixelOffset { offset.x(), offset.y() });
+    };
+    const qcp::detail::Barb barb = qcp::detail::barbOf(speed);
+    for (const auto& [from, to] : barb.lines)
+        context.line(place(from), place(to), pen);
+    for (const auto& [a, b, c] : barb.flags)
+    {
+        const QCP::Position flag[3] = { place(a), place(b), place(c) };
+        context.polygon(std::span<const QCP::Position>(flag, 3), pen, brush);
+    }
+}
+
 void QCPVectorField::drawLegendIcon(QCPDrawContext& icon) const
 {
     icon.painter([this](QCPPainter& painter, const QCPTransform& transform)
                  { paintLegendIcon(&painter, qcp::unitBoxPixels(transform)); });
 }
 
+void QCPVectorField::paintLegendBarb(QCPPainter* painter, const QRectF& rect) const
+{
+    const qcp::detail::Barb barb = qcp::detail::barbOf(mKeyArrowLength > 0.0 ? mKeyArrowLength : 15.0);
+    const double length = rect.width() / 1.125; // a line at the end leans past it
+    const auto place = [&](const QPointF& p)
+    { return QPointF(rect.right() - p.x() * length, rect.center().y() + (0.2 - p.y()) * length); };
+    painter->setPen(mPen);
+    painter->setBrush(mPen.color());
+    for (const auto& [from, to] : barb.lines)
+        painter->drawLine(place(from), place(to));
+    for (const auto& [a, b, c] : barb.flags)
+        painter->drawPolygon(QPolygonF { place(a), place(b), place(c) });
+}
+
 void QCPVectorField::paintLegendIcon(QCPPainter* painter, const QRectF& rect) const
 {
+    if (mShape == Shape::Barb)
+        return paintLegendBarb(painter, rect);
     mKeyArrowScale = arrowScale();
     const double lengthPx = mKeyArrowLength * mKeyArrowScale;
     const QPointF centre = rect.center();

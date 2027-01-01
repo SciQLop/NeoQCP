@@ -1530,7 +1530,7 @@ void QCPPlottable::rescaleKeyAxis(const QCPFitOptions& options) const
             qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
                              keyAxis->receivingMargin(), options.onlyEnlarge,
                              stickyValues(QCPDrawnSide::Key)),
-            QCPAxisBase::RangeOrigin::Derived);
+            QCPAxisBase::RangeOrigin::Fitted);
 }
 
 /*!
@@ -1563,7 +1563,7 @@ void QCPPlottable::rescaleValueAxis(const QCPValueFitOptions& options) const
             qcp::fittedRange(valueAxis->scale(), newRange, valueAxis->range(),
                              valueAxis->receivingMargin(), options.onlyEnlarge,
                              stickyValues(QCPDrawnSide::Value)),
-            QCPAxisBase::RangeOrigin::Derived);
+            QCPAxisBase::RangeOrigin::Fitted);
 }
 
 QVector<double> QCPPlottable::stickyValues(QCPDrawnSide side) const

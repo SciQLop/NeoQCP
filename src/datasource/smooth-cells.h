@@ -18,7 +18,8 @@ struct OutputAxis
 //!
 //! Along each axis, first over the columns and then over the rows, an output cell that holds two or
 //! more centres of the source takes their mean. Any other lies between two centres and takes a value
-//! interpolated linearly between them, in the spaces of the axis and of the values. Beyond the outer
+//! interpolated between them, in the spaces of the axis and of the values: linearly, or with a cubic through
+//! the neighbours beyond the two as well (Catmull and Rom, for centres at any distance). Beyond the outer
 //! centres the outer value holds. The value stays as it was where one of the source cells it is made
 //! of has none, and across a gap. Alphas weigh the values and are averaged like them.
 //!

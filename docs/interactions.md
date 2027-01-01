@@ -277,6 +277,25 @@ NeoQCP turns on mouse tracking, so `mouseMove` arrives even with no button press
 
 To find which plottable is under the cursor in the first place, use `customPlot->plottableAt(pos, onlySelectable, &point)`, where `point` is a `QCPDataPoint`.
 
+## Show a crosshair
+
+`rect->crosshair()` draws two lines through the point under the mouse and writes its coordinates.
+
+```{literalinclude} snippets/interactions.cpp
+:start-after: // [interactions_crosshair]
+:end-before: // [/interactions_crosshair]
+:language: cpp
+:dedent:
+```
+
+With a plottable the lines snap to the point `QCPDataLocator` finds. Without one they follow the mouse.
+`moved()` tells when they move, and `at()` where they cross.
+
+## Go back to the first view
+
+`customPlot->resetView()` undoes what the mouse did: each axis goes back to the range it had before the first drag, wheel or zoom. Call it from a "home" button.
+A range your code sets, or a fit it asks for, is the new view to go back to.
+
 ## The busy indicator
 
 A plottable can say "my data is not ready yet".

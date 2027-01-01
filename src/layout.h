@@ -483,6 +483,12 @@ protected:
     void getMaximumRowColSizes(QVector<int>* maxColWidths, QVector<int>* maxRowHeights) const;
 
 private:
+    friend class QCustomPlot; // mStretchInside
+    //! Along this axis of a broken axis the stretch factors share the inner rects, not the outer ones: the
+    //! parts show their ranges at one scale, though only the outer ones carry labels.
+    std::optional<Qt::Orientation> mStretchInside;
+    [[nodiscard]] QVector<int> sectionSizes(Qt::Orientation orientation, QVector<int> largest, QVector<int> smallest,
+                                            int total) const;
     void stretchFactorsMoved(const QList<double>& columns, const QList<double>& rows);
     [[nodiscard]] QCPGridCell cellOf(QCPLayoutElement* element) const;
     //! The next cell the fill order and the wrap give for a rectangle of \a rowSpan rows and

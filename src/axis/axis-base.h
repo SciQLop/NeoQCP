@@ -53,9 +53,11 @@ enum class RangeOrigin
     //! The program asked for it, through one of the public setters. If the axis cannot show
     //! it, the refusal is reported and autoscale stops.
     Asked,
-    //! The library derived it: the mouse, the wheel, a gesture, a fit the plottable or the
-    //! graph ran. If the axis cannot show it, the refusal is silent and autoscale stops.
+    //! The mouse, the wheel or a gesture. If the axis cannot show it, the refusal is silent and autoscale stops.
+    //! QCustomPlot::resetView() goes back to before the first of them.
     Derived,
+    //! A fit the plottable or the graph ran. As Derived, but it is the program that asked.
+    Fitted,
     //! The replot's fit. If the axis cannot show it, the refusal is silent and the axis
     //! keeps following.
     Followed
@@ -283,6 +285,15 @@ protected:
     double mRescaleMargin = 0.05;
     //! autoscale(): whether the replot fits the range to the data, set off by the first range set.
     bool mAutoscale = true;
+    //! What the axis showed before the mouse moved it: where resetView() goes back to.
+    struct Home
+    {
+        QCPRange range;
+        bool autoscale = false;
+    };
+    std::optional<Home> mHome;
+    //! \internal Undoes what the mouse did since the program last set or fitted the range.
+    void goHome();
 
     // non-property members:
     QSharedPointer<QCPAxisTicker> mTicker;

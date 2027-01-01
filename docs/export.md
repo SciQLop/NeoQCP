@@ -76,6 +76,15 @@ Qt built without printer support (`QT_NO_PRINTER`) cannot write PDFs. `savePdf()
 
 Text stays text: the program that shows the picture needs the font, or it takes another.
 
+## Cut the empty borders off
+
+`.tight = 5_px` cuts the picture to what is drawn and leaves a margin of 5 pixels. It works for every format.
+The plot is laid out for `.size` first, so the picture is smaller than that.
+
+## Copy to the clipboard
+
+`customPlot->copyToClipboard()` puts the picture on the clipboard. It takes the options of `toPixmap()`.
+
 ## Several plots in one PDF
 
 `savePdf()` writes one page. For more, give `toPainter()` a `QPdfWriter` and call its `newPage()` between two plots, as in [Draw with your own painter](#draw-with-your-own-painter).

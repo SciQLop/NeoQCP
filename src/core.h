@@ -178,6 +178,9 @@ struct QCP_LIB_DECL QCPExportOptions
     QCP::ExportPen exportPen = QCP::epAllowCosmetic;
     QString pdfCreator { };
     QString pdfTitle { };
+    //! Cuts the empty borders off and leaves this margin around what is drawn. The plot is laid out for \c size, so
+    //! the picture is smaller.
+    std::optional<QCP::PixelLength> tight { };
 };
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
@@ -527,6 +530,13 @@ public:
     //! the kept cells and dropping the others with their plottables, items, colour scale and
     //! insets.
     void setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOptions& options = { });
+    //! An x axis with parts left out: one axis rect for each of \a ranges, side by side, as wide as its range is
+    //! large, with cut marks where a part is missing. They share the y axis. The ranges ascend and do not overlap.
+    //! Each rect needs its own plottables, and its x axis pans and zooms alone. Like \ref setAxisRectGrid, whose next
+    //! call ends it, it replaces the grid of the plot.
+    QList<QCPAxisRectOps<QCPAxisRect>> setBrokenX(const QList<QCPRange>& ranges);
+    //! The same for the y axis: one rect above the other, the lowest range at the bottom.
+    QList<QCPAxisRectOps<QCPAxisRect>> setBrokenY(const QList<QCPRange>& ranges);
     [[nodiscard]] int axisRectCount() const;
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRect(int index = 0) const;
     //! The rect in \a row and \a column of the grid; a cell holding no rect is misuse and an empty
@@ -543,6 +553,9 @@ public:
     [[nodiscard]] QCPHandle<QCPArea> areaAt(const QPointF& pos) const;
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRectAt(const QPointF& pos) const;
     Q_SLOT void rescaleAxes(const QCPRescaleOptions& options = { });
+    //! Undoes what the mouse did to the view: each axis goes back to the range it had before the first drag, wheel
+    //! or zoom since the program last set or fitted it, and follows its data again if it did then.
+    Q_SLOT void resetView();
 
     [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> selectedAxes() const;
     [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
@@ -559,6 +572,8 @@ public:
     [[nodiscard]] bool saveRastered(const QString& fileName, const char* format,
                                     const QCPExportOptions& options = { });
     [[nodiscard]] QPixmap toPixmap(const QCPExportOptions& options = { });
+    //! Puts the picture toPixmap() gives on the clipboard.
+    Q_SLOT void copyToClipboard(const QCPExportOptions& options = { });
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
     //! Draws the plot now.
     Q_SLOT void replot();
@@ -716,6 +731,8 @@ protected:
     double mBufferDevicePixelRatio;
     QPointer<QCPLayoutGrid> mPlotLayout;
     QCPAxisRectGridState mAxisRectGrid;
+    QCPBrokenAxisState mBrokenAxis;
+    QList<QCPAxisRectOps<QCPAxisRect>> breakAxis(const QList<QCPRange>& ranges, Qt::Orientation orientation);
     bool mAutoAddPlottableToLegend;
     QList<QCPPlottable*> mPlottables;
     QList<QCPPlottableGroup*> mPlottableGroups;
@@ -1092,7 +1109,9 @@ protected:
     friend class TestHitRule;
 
 private:
-    [[nodiscard]] bool drawVectors(QPaintDevice& device, const QCPExportOptions& options);
+    [[nodiscard]] bool drawVectors(QPaintDevice& device, const QCPExportOptions& options, const QRect& page);
+    //! The part of the viewport an export shows: all of it, or what is drawn and the margin of options.tight.
+    [[nodiscard]] QRect exportedPart(const QCPExportOptions& options);
     friend struct qcp::detail::Internals;
 
     // The GPU layers behind a layer and behind the grids, made on first use.

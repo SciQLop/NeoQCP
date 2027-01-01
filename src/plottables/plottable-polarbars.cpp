@@ -25,7 +25,7 @@ namespace
 {
 constexpr double kArcStepDegrees = 2.0;
 
-QPolygonF wedgePolygon(const QCPPolarBarsData& bar, double angularLower, double angularSpan)
+QPolygonF wedgePolygon(const QCPPolarBarsData& bar, double angularLower, double angularSpan, double explode)
 {
     if (!std::isfinite(bar.angle) || !std::isfinite(bar.radius) || !std::isfinite(bar.width)
         || !std::isfinite(bar.base) || !(angularSpan > 0.0))
@@ -58,6 +58,14 @@ QPolygonF wedgePolygon(const QCPPolarBarsData& bar, double angularLower, double 
         const double angle = start + (end - start) * i / steps;
         polygon << QPointF(angle, inner);
     }
+    if (explode != 0.0 && width < angularSpan)
+        for (QPointF& point : polygon)
+        {
+            // Seen from the middle of the wedge: the move is along x.
+            const double turn = (point.x() - bar.angle) / angularSpan * 2 * M_PI;
+            const double x = point.y() * std::cos(turn) + explode, y = point.y() * std::sin(turn);
+            point = QPointF(bar.angle + std::atan2(y, x) / (2 * M_PI) * angularSpan, std::hypot(x, y));
+        }
     return polygon;
 }
 
@@ -118,6 +126,13 @@ QCPHandle<QCPPolarAxisRadial> QCPPolarBars::radialAxis() const
         qobject_cast<QCPPolarAxisRadial*>(system() ? system()->valueAxis() : nullptr));
 }
 
+void QCPPolarBars::setExplode(double distance)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(distance) && distance >= 0.0,
+                        "a wedge moves outward by a finite distance, 0 or more", );
+    change(mExplode, distance, &QCPPolarBars::explodeChanged);
+}
+
 void QCPPolarBars::setData(std::vector<double> angles, std::vector<double> radii,
                            std::vector<double> widths, std::vector<double> bases,
                            bool alreadySorted)
@@ -159,7 +174,7 @@ QCPDataSelection QCPPolarBars::selectTestRect(const QRectF& rect, bool onlySelec
     const Rows rows = currentRows();
     for (qsizetype i = 0; i < rows.size(); ++i)
     {
-        const QPolygonF data = wedgePolygon(rows[i], lower, span);
+        const QPolygonF data = wedgePolygon(rows[i], lower, span, mExplode);
         if (data.isEmpty())
             continue;
         QPolygonF pixels;
@@ -255,8 +270,10 @@ QCPRange QCPPolarBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
             continue;
         if (restricted && !reachesTheKeyRange(row))
             continue;
+        // What is moved outward reaches its radius further out, whatever its width.
+        const bool moved = mExplode != 0.0 && !(wraps && std::abs(row.width) >= turn);
         add(row.base);
-        add(row.radius);
+        add(row.radius + (moved ? mExplode : 0.0));
     }
     return foundRange ? QCPRange(lower, upper) : QCPRange();
 }
@@ -279,7 +296,7 @@ void QCPPolarBars::draw(QCPDrawContext& context) const
     const Rows rows = currentRows();
     for (qsizetype i = 0; i < rows.size(); ++i)
     {
-        const QPolygonF polygon = wedgePolygon(rows[i], lower, span);
+        const QPolygonF polygon = wedgePolygon(rows[i], lower, span, mExplode);
         if (polygon.isEmpty())
             continue;
         const bool selectedRow = selectedAny && selection().contains(i);

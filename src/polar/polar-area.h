@@ -38,6 +38,10 @@
 #include "../coords.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include <QPointer>
+#include <optional>
+#include <QStringList>
+#include <QPen>
+#include <QBrush>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -60,6 +64,21 @@ struct QCPTextStyle;
 struct QCPAnnotationOptions;
 struct QCPArrowOptions;
 struct QCPTracerOptions;
+
+/*!
+  How a polar area makes a pie. The names stand beside the wedges and in the legend. \c explode moves a wedge
+  outward, in radii of the pie: one distance for each value, or none. \c hole leaves the middle free, in radii too.
+  \c shares writes the percentage in each wedge.
+*/
+struct QCP_LIB_DECL QCPPieOptions
+{
+    QStringList names = { };
+    std::vector<double> explode = { };
+    double hole = 0.0;
+    bool shares = false;
+    std::vector<QBrush> brushes = { };
+    std::optional<QPen> pen = std::nullopt;
+};
 
 // The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
 // needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
@@ -149,6 +168,17 @@ public:
         plot->setData(std::move(angleValues), std::move(radiusValues), std::move(widths),
                       std::move(bases));
         return plot;
+    }
+
+    //! A pie of \a values: each has the share of the turn it has of their sum, and is a QCPPolarBars of its own. The
+    //! first begins where the angular axis does, and the others follow it: QCPPolarAxisAngular::setAngle turns the
+    //! pie. The axes and the grid of this area are hidden.
+    template <QCPNumberRange V>
+    QList<QCPPolarBarsOps<QCPPolarBars>> pie(V&& values, const QCPPieOptions& options = { })
+    {
+        QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+        const qcp::MisuseSite site(std::source_location::current());
+        return pieOf(qcp::toDoubles(std::forward<V>(values)), options);
     }
 
     //! A colour map over the grid (\a angles, \a radii, \a z): one z value per angle and radius,
@@ -367,6 +397,7 @@ protected:
     virtual void wheelEvent(QWheelEvent* event) override;
 
 private:
+    QList<QCPPolarBarsOps<QCPPolarBars>> pieOf(const std::vector<double>& values, const QCPPieOptions& options);
     Q_DISABLE_COPY_MOVE(QCPPolarArea)
 
     // The polar graphs raw: graphs() wraps them once.

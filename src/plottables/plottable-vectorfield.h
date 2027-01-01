@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../data-adapters.h"
@@ -49,6 +50,8 @@ class QCP_LIB_DECL QCPVectorField : public QCPPlottable1D<QCPVectorFieldData, QC
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(bool colorByLength READ colorByLength WRITE setColorByLength NOTIFY
                    colorByLengthChanged)
+    Q_PROPERTY(QCPVectorField::Shape shape READ shape WRITE setShape NOTIFY shapeChanged)
+    Q_PROPERTY(QCP::PixelLength barbLength READ barbLength WRITE setBarbLength NOTIFY barbLengthChanged)
     Q_PROPERTY(QCPVectorField::Pivot pivot READ pivot WRITE setPivot NOTIFY pivotChanged)
     Q_PROPERTY(std::optional<double> unitsPerPixel READ unitsPerPixel WRITE setUnitsPerPixel NOTIFY
                    unitsPerPixelChanged)
@@ -68,6 +71,15 @@ public:
         Tip
     };
     Q_ENUM(Pivot)
+
+    //! What stands at each point.
+    enum class Shape
+    {
+        Arrow, ///< An arrow as long as its vector.
+        Barb ///< A wind barb: a staff of one length from where the wind comes, with a flag for each 50 of the
+             ///< vector's length, a full line for each 10 and a half one for 5. Up to 2.5 it is a circle.
+    };
+    Q_ENUM(Shape)
 
     QCPVectorField();
     template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly U, QCPNumbersOnly W>
@@ -117,6 +129,11 @@ public:
     {
         setUnitsPerPixel(std::optional<double>(unitsPerPixel));
     }
+    [[nodiscard]] Shape shape() const { return mShape; }
+    void setShape(Shape shape);
+    //! The length of the staff of a barb. Its flags and lines follow it.
+    [[nodiscard]] QCP::PixelLength barbLength() const { return mBarbLength; }
+    void setBarbLength(QCP::PixelLength length);
     [[nodiscard]] Pivot pivot() const { return mPivot; }
     void setPivot(Pivot pivot);
     [[nodiscard]] bool colorByLength() const { return mColorByLength; }
@@ -142,6 +159,8 @@ public:
 
 signals:
     void colorByLengthChanged(bool enabled);
+    void shapeChanged(QCPVectorField::Shape shape);
+    void barbLengthChanged(QCP::PixelLength length);
     void pivotChanged(QCPVectorField::Pivot pivot);
     void unitsPerPixelChanged(std::optional<double> unitsPerPixel);
     void keyArrowChanged();
@@ -170,10 +189,15 @@ private:
     void followKeyArrowScale();
     void dropAxisLinks();
     void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
+    void paintLegendBarb(QCPPainter* painter, const QRectF& rect) const;
+    //! \a wind: the vector in the directions of the screen, in the units of the field.
+    void drawBarb(QCPDrawContext& context, QCP::Data at, QPointF wind, const QPen& pen, const QBrush& brush) const;
 
     mutable std::optional<PlacedRows> mPlaced;
     std::optional<double> mUnitsPerPixel;
     Pivot mPivot = Pivot::Tail;
+    Shape mShape = Shape::Arrow;
+    QCP::PixelLength mBarbLength { 30 };
     bool mColorByLength = false;
     double mKeyArrowLength = 0.0;
     QString mKeyArrowText;
@@ -196,6 +220,33 @@ struct QCP_LIB_DECL QCPVectorFieldOptions
     QCPHandle<QCPAxis> valueAxis = { };
 };
 
+/*!
+  How the axis rect makes wind barbs: the length of the staff, which end of it is at the point (the head,
+  away from the flags, as on a weather map), the colours, the name and axes.
+*/
+struct QCP_LIB_DECL QCPBarbOptions
+{
+    QCP::PixelLength length { 30 };
+    QCPVectorField::Pivot pivot = QCPVectorField::Pivot::Tip;
+    std::optional<QPen> pen = std::nullopt;
+    bool colorByLength = false;
+    std::optional<QCPColorGradient> gradient = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+namespace qcp::detail
+{
+//! A wind barb for \a speed, in staff lengths: x along the staff from its head at 0 to its end at 1, y beside it.
+struct Barb
+{
+    std::vector<std::array<QPointF, 2>> lines;
+    std::vector<std::array<QPointF, 3>> flags;
+};
+[[nodiscard]] QCP_LIB_DECL Barb barbOf(double speed);
+}
+
 using QCPVectorFieldFeed = QCPRowsFeed<QCPVectorField>;
 
 template <typename T, typename Self>
@@ -211,6 +262,14 @@ public:
     Ret setUnitsPerPixel(std::optional<double> unitsPerPixel)
     {
         return this->apply([&](T& f) { f.setUnitsPerPixel(unitsPerPixel); });
+    }
+    Ret setShape(QCPVectorField::Shape shape)
+    {
+        return this->apply([&](T& f) { f.setShape(shape); });
+    }
+    Ret setBarbLength(QCP::PixelLength length)
+    {
+        return this->apply([&](T& f) { f.setBarbLength(length); });
     }
     Ret setPivot(QCPVectorField::Pivot pivot)
     {
