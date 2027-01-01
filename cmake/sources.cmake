@@ -21,6 +21,7 @@ set(NEOQCP_SOURCES
     src/painting/colormap-renderer.cpp
     src/painting/line-extruder.cpp
     src/painting/contour-extractor.cpp
+    src/painting/contour-labels.cpp
     src/painting/contour-overlay.cpp
     src/scatterstyle.cpp
     src/selection.cpp

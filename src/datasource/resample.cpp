@@ -1,5 +1,6 @@
 #include "resample.h"
 #include "abstract-datasource-2d.h"
+#include "column-gaps.h"
 #include "Profiling.hpp"
 #include "graph-resampler.h" // qcp::algo::innerPool(), innerThreadCount()
 #include <axis/range.h>
@@ -148,6 +149,34 @@ struct VirtualAccessor
     }
 };
 
+// The columns at the logarithm of their places: the accumulation then works as on a linear axis.
+template <typename Accessor>
+struct LogColumns
+{
+    static constexpr bool isLog = true;
+    const Accessor& acc;
+    int first;
+    std::vector<double> places;
+
+    LogColumns(const Accessor& accessor, int begin, int end) : acc(accessor), first(begin), places(end - begin)
+    {
+        for (int i = begin; i < end; ++i)
+            places[i - begin] = std::log10(acc.xAt(i));
+    }
+
+    double xAt(int i) const { return places[i - first]; }
+    double yAt(int i, int j) const { return acc.yAt(i, j); }
+    double zAt(int i, int j) const { return acc.zAt(i, j); }
+
+    int lowerBound(int begin, int end, double value) const
+    {
+        return first + lowerBoundRaw(places.data(), begin - first, end - first, value);
+    }
+};
+
+template <typename Accessor>
+constexpr bool isLogAccessor = requires { Accessor::isLog; };
+
 struct BinRange { int lo, hi; };
 
 // Processes target bins [xbBegin, xbEnd) only, writing into the shared
@@ -256,6 +285,13 @@ void resampleRange(
 
             double fillLo = xVal - xHalfSpacing;
             double fillHi = xVal + xHalfSpacing;
+            // Evenly spaced columns have different distances on both sides in log space: each fills
+            // its half of both, or stripes stay empty.
+            if (isLogAccessor<Accessor> && leftDist < std::numeric_limits<double>::max())
+            {
+                fillLo = xVal - leftDist * 0.5;
+                fillHi = xVal + rightDist * 0.5;
+            }
 
             if (fillHi < binLo || fillLo > binHi)
                 continue;
@@ -331,14 +367,8 @@ void resampleImpl(
     {
         for (int i = 0; i < ctxCount - 1; ++i)
         {
-            double dx = acc.xAt(ctxBegin + i + 1) - acc.xAt(ctxBegin + i);
-            double refDx = std::numeric_limits<double>::max();
-            if (i > 0)
-                refDx = std::min(refDx, acc.xAt(ctxBegin + i) - acc.xAt(ctxBegin + i - 1));
-            if (i + 2 < ctxCount)
-                refDx = std::min(refDx, acc.xAt(ctxBegin + i + 2) - acc.xAt(ctxBegin + i + 1));
-            if (refDx < std::numeric_limits<double>::max() && dx > gapThreshold * refDx)
-                gapBetween[i] = true;
+            const auto place = [&](int c) { return c >= 0 && c < ctxCount ? acc.xAt(ctxBegin + c) : std::nan(""); };
+            gapBetween[i] = isGap(place(i - 1), place(i), place(i + 1), place(i + 2), gapThreshold, isLogAccessor<Accessor>);
         }
     }
 
@@ -437,19 +467,26 @@ QCPColorMapData* resample(
     bool zLogScale,
     double gapThreshold,
     ResampleCache* cache,
-    bool forceSerial)
+    bool forceSerial,
+    bool xLogScale)
 {
     PROFILE_HERE_N("resample");
+    // A log axis has no place for these columns.
+    while (xLogScale && xBegin < xEnd && !(src.xAt(xBegin) > 0))
+        ++xBegin;
     int srcCount = xEnd - xBegin;
     if (srcCount < 2 || targetWidth < 1 || targetHeight < 1)
         return nullptr;
     if (xRange.lower >= xRange.upper || yRange.lower >= yRange.upper)
         return nullptr;
+    if (xLogScale && xRange.lower <= 0)
+        return nullptr;
 
     int nx = targetWidth;
     int ny = targetHeight;
 
-    auto xAxis = generateRange(xRange.lower, xRange.upper, nx, false);
+    const auto xPlace = [&](double x) { return xLogScale ? std::log10(x) : x; };
+    auto xAxis = generateRange(xPlace(xRange.lower), xPlace(xRange.upper), nx, false);
 
     // Reuse cached Y axis when Y parameters haven't changed (avoids pow10 on X-only pans)
     std::vector<double> yAxis;
@@ -474,7 +511,7 @@ QCPColorMapData* resample(
     int ys = src.ySize();
     bool variableY = src.yIs2D();
 
-    auto* data = new QCPColorMapData(nx, ny, {xAxis.front(), xAxis.back()},
+    auto* data = new QCPColorMapData(nx, ny, nx > 1 ? xRange : QCPRange(xRange.lower, xRange.lower),
                                               {yAxis.front(), yAxis.back()});
     if (!data->rawData())
     {
@@ -483,15 +520,23 @@ QCPColorMapData* resample(
     }
 
     int ctxBegin = std::max(0, xBegin - 1);
+    if (xLogScale && !(src.xAt(ctxBegin) > 0))
+        ctxBegin = xBegin;
     int ctxEnd = std::min(src.xSize(), xEnd + 1);
 
     auto xEdges = generateBinEdges(xAxis);
 
-    auto run = [&](const auto& acc) {
+    auto runOn = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
                      xAxis, yAxis, xEdges, nx, ny, ys,
                      yLogScale, variableY, zLogScale, gapThreshold, data->rawData(), cache,
                      forceSerial);
+    };
+    auto run = [&](const auto& acc) {
+        if (xLogScale)
+            runOn(LogColumns(acc, ctxBegin, ctxEnd));
+        else
+            runOn(acc);
     };
     bool ranRaw = false;
     if (const double* rawX = src.rawX())

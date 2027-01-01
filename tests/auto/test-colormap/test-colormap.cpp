@@ -5,6 +5,9 @@
 #include <painting/contour-extractor.h>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <limits>
+#include <cmath>
+#include <algorithm>
+#include <plottables/plottable-histogram2d.h>
 
 void TestColorMap::init()
 {
@@ -398,44 +401,35 @@ void TestColorMap::QCPColorMap2_hidesStaleQuadWhenPannedPastData()
            "stale, non-overlapping GPU quad content must be hidden, not left frozen on screen");
 }
 
-void TestColorMap::QCPContourExtractor_extractUvKeepsSourceRegistration()
+namespace
 {
-  // A grid wider than maxDim is point-sampled with stride sk; the emitted
-  // UVs must still reference the SOURCE indices (srcK/(kSize-1)) and the
-  // tail strip past the last stride multiple must stay covered.
-  constexpr int kSize = 900; // sk=3, last stride multiple 897, tail 897..899
-  constexpr int vSize = 4;
-  QCPColorMapData data(kSize, vSize, QCPRange(0, kSize - 1), QCPRange(0, vSize - 1));
-  for (int ki = 0; ki < kSize; ++ki)
-    for (int vi = 0; vi < vSize; ++vi)
-      data.setCell(ki, vi, double(ki));
-  data.recalculateDataBounds();
+std::vector<double> evenly(double from, double to, int n)
+{
+  std::vector<double> places(n);
+  for (int i = 0; i < n; ++i)
+    places[i] = from + (to - from) * i / (n - 1);
+  return places;
+}
+}
 
-  // Level mid-grid: registered to source index 450 -> u = 450/899.
-  // The old code emitted reduced-index UVs (150/299), off by ~1.1e-3.
-  {
-    const QVector<float> uv = QCPContourExtractor::extractUv(&data, {450.0});
-    QVERIFY2(!uv.isEmpty(), "mid-grid level must produce segments");
-    QVERIFY(uv.size() % 4 == 0);
-    constexpr double expected = 450.0 / 899.0;
-    for (qsizetype i = 0; i < uv.size(); i += 2)
-      QVERIFY2(qAbs(double(uv[i]) - expected) < 3e-4,
-               qPrintable(QString("u=%1, expected %2").arg(double(uv[i])).arg(expected)));
-  }
-
-  // Level inside the tail strip (past source index 897): the old code never
-  // sampled there, so it produced no segments at all.
-  {
-    const QVector<float> uv = QCPContourExtractor::extractUv(&data, {898.5});
-    QVERIFY2(!uv.isEmpty(), "tail-strip level must produce segments");
-    double maxU = 0;
-    for (qsizetype i = 0; i < uv.size(); i += 2)
-    {
-      QVERIFY2(uv[i] >= 0.0f && uv[i] <= 1.0f, "u must stay in [0,1]");
-      maxU = qMax(maxU, double(uv[i]));
-    }
-    QVERIFY2(maxU > 0.999, qPrintable(QString("maxU=%1, tail must reach u=1").arg(maxU)));
-  }
+// More cells than pixels are joined: the lines must stay on the places of the samples.
+void TestColorMap::QCPContourExtractor_joinedCellsKeepTheirPlaces()
+{
+  constexpr int n = 899;
+  const auto source = std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>>>(
+      evenly(0, n - 1, n), evenly(0, 1, 2), [] {
+        std::vector<double> z;
+        for (int i = 0; i < n; ++i)
+          z.insert(z.end(), 2, double(i));
+        return z;
+      }());
+  QCPContourExtractor::View view = QCPContourExtractor::wholeView(*source);
+  view.columns.step = 4;
+  const auto lines = QCPContourExtractor::extract(*source, { 450.0, 895.0 }, view);
+  QCOMPARE(lines.size(), std::size_t(2));
+  for (const auto& line : lines)
+    for (const QPointF& point : line.points)
+      QVERIFY2(qAbs(point.x() - line.level) < 1e-9, qPrintable(QString("%1 is at %2").arg(line.level).arg(point.x())));
 }
 
 void TestColorMap::QCPColorMapData_recalculateDataBoundsSkipsInfinite()
@@ -470,6 +464,7 @@ void settleColorMap(QCustomPlot* plot, QCPColorMap2* cm)
   plot->replot();
   QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
   QTest::qWait(50); // flush the trailing queued replot from the pipeline settling
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->visuallyBusy(), 5000); // a busy map is drawn faded
   plot->replot();
 }
 
@@ -487,51 +482,90 @@ int countRedPixels(const QImage& img)
 }
 } // namespace
 
+namespace
+{
+//! A map of \a z(x, y) over samples at \a x and \a y, with red contours two pixels wide.
+template <typename Z>
+QCPColorMap2* redContourMap(QCustomPlot* plot, std::vector<double> x, std::vector<double> y, Z z,
+                            const QVector<double>& levels)
+{
+  std::vector<double> cells;
+  for (const double key : x)
+    for (const double value : y)
+      cells.push_back(z(key, value));
+  auto* cm = new QCPColorMap2(plot->xAxis, plot->yAxis);
+  QCPColorGradient gray(QCPColorGradient::gpGrayscale);
+  gray.setNanHandling(QCPColorGradient::nhTransparent);
+  cm->setGradient(gray);
+  cm->setContourPen(QPen(Qt::red, 2));
+  cm->setContourLevels(levels);
+  cm->setData(std::move(x), std::move(y), std::move(cells));
+  return cm;
+}
+
+bool isRed(QColor c)
+{
+  return c.red() > 200 && c.green() < 90 && c.blue() < 90;
+}
+
+//! The middle of the red pixels of a row between two columns; -1 for none.
+double redColumn(const QImage& img, int row, int from, int to)
+{
+  double sum = 0;
+  int count = 0;
+  for (int px = from; px < to; ++px)
+    if (isRed(img.pixelColor(px, row)))
+    {
+      sum += px + 0.5;
+      ++count;
+    }
+  return count ? sum / count : -1;
+}
+
+double redColumn(QCustomPlot* plot, const QImage& img, double value)
+{
+  const QRect area = plot->axisRect()->rect();
+  return redColumn(img, qRound(plot->yAxis->coordToPixel(value)), area.left(), area.right());
+}
+
+double exportedRedColumn(QCustomPlot* plot, double value)
+{
+  const QImage img = plot->toPixmap().toImage(); // first: a hidden plot gets its size here
+  return redColumn(plot, img, value);
+}
+
+void showRange(QCustomPlot* plot, const QCPRange& keys, const QCPRange& values)
+{
+  plot->resize(400, 300);
+  plot->xAxis->setRange(keys);
+  plot->yAxis->setRange(values);
+}
+
+// What contourpy gives for these samples and levels is the reference: a straight line between two
+// samples crosses the level where their values say so, not where the coloured blocks meet.
+#define COMPARE_PIXELS(actual, expected, tolerance) \
+  do \
+  { \
+    const double at = (actual); /* first: an export may give the axes their pixels */ \
+    const double wanted = (expected); \
+    QVERIFY2(qAbs(at - wanted) <= (tolerance), \
+             qPrintable(QString("at pixel %1, expected %2").arg(at).arg(wanted))); \
+  } while (false)
+} // namespace
+
 void TestColorMap::QCPColorMap2_contourMirrorsReversedAxis()
 {
-  // z = x on a 5x5 grid, level at 1.0 -> vertical line at u = 0.25.
-  // Reversing the key axis flips the image; the contour UVs must mirror
-  // (u -> 1-u) instead of staying reflected against it.
-  mPlot->resize(400, 300);
-  mPlot->xAxis->setRange(0, 4);
-  mPlot->yAxis->setRange(0, 4);
-  std::vector<double> x = {0, 1, 2, 3, 4}, y = {0, 1, 2, 3, 4}, z(25, 0.0);
-  // NOTE: source Z layout is x-outer: z[xIndex * ySize + yIndex].
-  for (int ki = 0; ki < 5; ++ki)
-    for (int vi = 0; vi < 5; ++vi)
-      z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
-
-  auto* cm = new QCPColorMap2(mPlot->xAxis, mPlot->yAxis);
-  cm->setData(x, y, z);
+  // setRangeReversed() emits no signal: this replot reaches draw() with the lines already made.
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(0, 4, 5), [](double x, double) { return x; }, { 1.0 });
   settleColorMap(mPlot, cm);
-  cm->setContourLevels({1.0});
-  mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
-  QTest::qWait(50);
-  mPlot->replot();
-
-  const QVector<float> plain = cm->lastContourUv();
-  QVERIFY2(!plain.isEmpty(), "sanity: level must produce contour vertices");
-
-  // setRangeReversed() emits no signal: this replot reaches draw() with a
-  // valid cache, so only the reversal polling can trigger the rebuild.
-  // The resampled field from sparse points is a staircase (exact contour
-  // positions are resampler-dependent), so assert the mirror relationship
-  // itself: every u maps to 1-u, every v is unchanged.
+  const QImage img = mPlot->toPixmap().toImage(); // a hidden plot gets its size here
+  const double plain = mPlot->xAxis->coordToPixel(1.0);
+  COMPARE_PIXELS(redColumn(mPlot, img, 2.2), plain, 1.5);
   mPlot->xAxis->setRangeReversed(true);
   mPlot->replot();
-
-  const QVector<float> mirrored = cm->lastContourUv();
-  QCOMPARE(mirrored.size(), plain.size());
-  for (qsizetype i = 0; i < mirrored.size(); i += 2)
-  {
-    QVERIFY2(qAbs(double(mirrored[i]) - (1.0 - double(plain[i]))) < 1e-6,
-             qPrintable(QString("u=%1, expected %2 after reversal")
-                            .arg(double(mirrored[i]))
-                            .arg(1.0 - double(plain[i]))));
-    QVERIFY2(qAbs(double(mirrored[i + 1]) - double(plain[i + 1])) < 1e-6,
-             "v must be unchanged by a key-axis reversal");
-  }
+  QVERIFY(qAbs(mPlot->xAxis->coordToPixel(1.0) - plain) > 50);
+  COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2), mPlot->xAxis->coordToPixel(1.0), 1.5);
 }
 
 void TestColorMap::QCPColorMap2_contourExportDrawsFallback()
@@ -683,7 +717,7 @@ void TestColorMap::QCPColorMap2_contourDegenerateDataClearsLines()
   QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
-  QVERIFY2(!cm->lastContourUv().isEmpty(), "sanity: levels must produce contour vertices");
+  QVERIFY2(cm->lastContourLineCount() > 0, "sanity: levels must produce contour lines");
 
   // Constant data has degenerate bounds (lower == upper): the rebuild must
   // clear the previously built lines instead of leaving them stale.
@@ -692,7 +726,7 @@ void TestColorMap::QCPColorMap2_contourDegenerateDataClearsLines()
   QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
-  QVERIFY2(cm->lastContourUv().isEmpty(), "degenerate data must clear stale contour lines");
+  QVERIFY2(cm->lastContourLineCount() == 0, "degenerate data must clear stale contour lines");
   QVERIFY2(cm->lastContourLevels().isEmpty(), "degenerate data must clear resolved levels");
 }
 
@@ -801,14 +835,376 @@ void TestColorMap::QCPColorMap2_contourExportCachesFallback()
   }
   QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
 
-  QVERIFY2(cm->fallbackBuildCount() >= 1, "sanity: settling must have built the lines once");
-  // The first export marches the grid at full resolution, later ones reuse it.
   const QImage img1 = mPlot->toPixmap().toImage();
   const uint64_t buildsBefore = cm->fallbackBuildCount();
   const QImage img2 = mPlot->toPixmap().toImage();
   QCOMPARE(cm->fallbackBuildCount(), buildsBefore);
   QVERIFY2(countRedPixels(img1) > 50, "export must draw contour lines");
   QVERIFY(img1 == img2);
+}
+
+void TestColorMap::QCPColorMap2_contourGoesThroughTheSamples()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(0, 4, 5), [](double x, double) { return x; }, { 1.25 });
+  settleColorMap(mPlot, cm);
+  COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2), mPlot->xAxis->coordToPixel(1.25), 1.5);
+
+  // Zoomed in until a cell is as wide as the plot.
+  mPlot->xAxis->setRange(1, 2);
+  settleColorMap(mPlot, cm);
+  COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2), mPlot->xAxis->coordToPixel(1.25), 1.5);
+}
+
+void TestColorMap::QCPColorMap2_contourInterpolatesInTheSpaceOfALogAxis()
+{
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, { 1, 10, 100, 1e3, 1e4 }, evenly(0, 4, 5),
+                           [](double x, double) { return std::log10(x); }, { 2.25 });
+  settleColorMap(mPlot, cm);
+  COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2),
+                 mPlot->xAxis->coordToPixel(std::pow(10, 2.25)), 1.5);
+}
+
+void TestColorMap::QCPColorMap2_contourDoesNotCrossADataGap()
+{
+  showRange(mPlot, { 0, 20 }, { 0, 4 });
+  // Nothing was recorded between 4 and 15.
+  auto* cm = redContourMap(mPlot, { 0, 1, 2, 3, 4, 15, 16, 17, 18, 19, 20 }, evenly(0, 4, 5),
+                           [](double, double y) { return y; }, { 2.25 });
+  settleColorMap(mPlot, cm);
+  const QImage img = mPlot->toPixmap().toImage();
+  const auto redBetween = [&](double from, double to)
+  {
+    int red = 0;
+    const int row = qRound(mPlot->yAxis->coordToPixel(2.25));
+    for (int px = qRound(mPlot->xAxis->coordToPixel(from)); px < mPlot->xAxis->coordToPixel(to); ++px)
+      for (int dy = -2; dy <= 2; ++dy)
+        red += isRed(img.pixelColor(px, row + dy));
+    return red;
+  };
+  QVERIFY2(redBetween(1, 3) > 10, "the line is missing where there is data");
+  QCOMPARE(redBetween(6, 13), 0);
+}
+
+void TestColorMap::QCPColorMap2_contourLineHasThePenWidthOnScreen()
+{
+  mPlot->show();
+  if (!QTest::qWaitForWindowExposed(mPlot) || (QCoreApplication::processEvents(), !mPlot->rhi()))
+    QSKIP("no QRhi available in this environment");
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(0, 4, 5), [](double x, double) { return x; }, { 1.25 });
+  cm->setContourPen(QPen(Qt::red, 6));
+  settleColorMap(mPlot, cm);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  const QImage img = mPlot->grabFramebuffer();
+  const double dpr = double(img.width()) / mPlot->width();
+  const int row = qRound(mPlot->yAxis->coordToPixel(2.2) * dpr);
+  int red = 0;
+  for (int px = 0; px < img.width(); ++px)
+    red += isRed(img.pixelColor(px, row));
+  QVERIFY2(qAbs(red / dpr - 6) <= 1.5, qPrintable(QString("%1 red pixels for a pen of 6").arg(red / dpr)));
+  COMPARE_PIXELS(redColumn(img, row, 0, img.width()) / dpr, mPlot->xAxis->coordToPixel(1.25), 1.5);
+}
+
+void TestColorMap::QCPColorMap2_contourIsInPlaceOnScreen_data()
+{
+  QTest::addColumn<bool>("isLog");
+  QTest::addColumn<bool>("reversed");
+  QTest::newRow("linear") << false << false;
+  QTest::newRow("linear reversed") << false << true;
+  QTest::newRow("log") << true << false;
+  QTest::newRow("log reversed") << true << true;
+}
+
+void TestColorMap::QCPColorMap2_contourIsInPlaceOnScreen()
+{
+  QFETCH(bool, isLog);
+  QFETCH(bool, reversed);
+  mPlot->show();
+  if (!QTest::qWaitForWindowExposed(mPlot) || (QCoreApplication::processEvents(), !mPlot->rhi()))
+    QSKIP("no QRhi available in this environment");
+  const QCPRange range = isLog ? QCPRange(1, 1e4) : QCPRange(0, 4);
+  showRange(mPlot, range, range);
+  std::vector<double> places = evenly(0, 4, 5);
+  for (QCPAxis* axis : { mPlot->xAxis, mPlot->yAxis })
+  {
+    axis->setScaleType(isLog ? QCPAxis::stLogarithmic : QCPAxis::stLinear);
+    axis->setRangeReversed(reversed);
+  }
+  if (isLog)
+    std::ranges::transform(places, places.begin(), [](double v) { return std::pow(10, v); });
+  const auto place = [isLog](double v) { return isLog ? std::log10(v) : v; };
+  // Not symmetric, so that a flipped or swapped axis moves the line: x + y / 4 = 1.75
+  auto* cm = redContourMap(mPlot, places, places,
+                           [=](double x, double y) { return place(x) + place(y) / 4; }, { 1.75 });
+  cm->setContourPen(QPen(Qt::red, 3));
+  settleColorMap(mPlot, cm);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  const QImage img = mPlot->grabFramebuffer();
+  const double dpr = double(img.width()) / mPlot->width();
+  const auto coord = [isLog](double v) { return isLog ? std::pow(10, v) : v; };
+  for (const double y : { 0.6, 2.2, 3.4 })
+  {
+    const int row = qRound(mPlot->yAxis->coordToPixel(coord(y)) * dpr);
+    COMPARE_PIXELS(redColumn(img, row, 0, img.width()) / dpr, mPlot->xAxis->coordToPixel(coord(1.75 - y / 4)), 1.5);
+  }
+}
+
+void TestColorMap::contourOfJoinedCellsWithHugeValues()
+{
+  const std::vector<double> x = evenly(0, 4, 400), y = evenly(0, 4, 5);
+  std::vector<double> z;
+  for (const double key : x)
+    z.insert(z.end(), y.size(), key * 4e307);
+  const QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>> source(x, y, z);
+  auto view = QCPContourExtractor::wholeView(source, false, false);
+  view.columns.step = 8;
+  const auto lines = QCPContourExtractor::extract(source, { 1e308 }, view, {});
+  QCOMPARE(int(lines.size()), 1);
+  QVERIFY(!lines.front().points.empty());
+  for (const auto& point : lines.front().points)
+    QVERIFY2(qAbs(point.x() - 2.5) < 0.02, qPrintable(QString::number(point.x())));
+}
+
+void TestColorMap::QCPColorMap2_contourDisappearsWithTheData()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(0, 4, 5), [](double x, double) { return x; }, { 1.25 });
+  settleColorMap(mPlot, cm);
+  QVERIFY(countRedPixels(mPlot->toPixmap().toImage()) > 50);
+  cm->setData(std::vector<double> {}, std::vector<double> {}, std::vector<double> {});
+  settleColorMap(mPlot, cm);
+  QCOMPARE(countRedPixels(mPlot->toPixmap().toImage()), 0);
+  cm->setDataSource(std::shared_ptr<QCPAbstractDataSource2D> {});
+  settleColorMap(mPlot, cm);
+  QCOMPARE(countRedPixels(mPlot->toPixmap().toImage()), 0);
+  QVERIFY2(!cm->busy(), "no data, nothing to wait for");
+}
+
+void TestColorMap::QCPColorMap2_autoContourLevelsStayDuringAPan()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 10, 41), evenly(0, 4, 5), [](double x, double) { return x; }, {});
+  cm->setAutoContourLevels(4);
+  settleColorMap(mPlot, cm);
+  mPlot->toPixmap();
+  const QVector<double> before = cm->lastContourLevels();
+  QCOMPARE(before, (QVector<double> { 2, 4, 6, 8 }));
+  mPlot->xAxis->setRange(3, 7);
+  settleColorMap(mPlot, cm);
+  mPlot->toPixmap();
+  QCOMPARE(cm->lastContourLevels(), before);
+}
+
+void TestColorMap::QCPColorMap2_eachContourLineHasOneLabel()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 41), evenly(0, 4, 41),
+                           [](double x, double y) { return std::hypot(x - 2, y - 2); }, { 0.8, 1.4 });
+  cm->setContourLabelEnabled(true);
+  settleColorMap(mPlot, cm);
+  mPlot->toPixmap();
+  QVector<double> levels;
+  for (const auto& label : cm->lastContourLabels())
+  {
+    levels << label.level;
+    const double away = std::hypot(mPlot->xAxis->pixelToCoord(label.position.x()) - 2,
+                                   mPlot->yAxis->pixelToCoord(label.position.y()) - 2);
+    QVERIFY2(qAbs(away - label.level) < 0.05, qPrintable(QString("label %1 is at %2").arg(label.level).arg(away)));
+  }
+  std::ranges::sort(levels);
+  QCOMPARE(levels, (QVector<double> { 0.8, 1.4 }));
+}
+
+void TestColorMap::QCPColorMap2_contourLabelsStayOnTheDataDuringAPan()
+{
+  mPlot->show();
+  if (!QTest::qWaitForWindowExposed(mPlot) || (QCoreApplication::processEvents(), !mPlot->rhi()))
+    QSKIP("no QRhi available in this environment");
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(-4, 8, 121), evenly(-4, 8, 121),
+                           [](double x, double y) { return std::hypot(x - 2, y - 2); }, { 0.8, 1.2 });
+  cm->setContourLabelEnabled(true);
+  settleColorMap(mPlot, cm);
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  mPlot->grabFramebuffer();
+  const auto inData = [&]
+  {
+    QVector<QPointF> places;
+    for (const auto& label : cm->lastContourLabels())
+      places << QPointF(mPlot->xAxis->pixelToCoord(label.position.x()), mPlot->yAxis->pixelToCoord(label.position.y()));
+    return places;
+  };
+  const auto before = inData();
+  QCOMPARE(before.size(), 2);
+  mPlot->xAxis->setRange(0.2, 4.2);
+  settleColorMap(mPlot, cm);
+  cm->layer()->markDirty();
+  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  QVERIFY2(!cm->rhiLayer()->overlayUploadPending(), "the same labels were drawn again");
+  const auto after = inData();
+  QCOMPARE(after.size(), before.size());
+  for (int i = 0; i < after.size(); ++i)
+    QVERIFY2(QLineF(before[i], after[i]).length() < 0.01, "a label moved on its line");
+}
+
+void TestColorMap::QCPColorMap2_shortNoisyContoursHaveNoLabel()
+{
+  showRange(mPlot, { 0, 1 }, { 0, 1 });
+  auto* cm = redContourMap(mPlot, evenly(0, 1, 60), evenly(0, 1, 60),
+                           [i = 0](double, double) mutable { return double((i++ * 7919) % 101 == 0); }, { 0.5 });
+  cm->setContourLabelEnabled(true);
+  settleColorMap(mPlot, cm);
+  QVERIFY(countRedPixels(mPlot->toPixmap().toImage()) > 50);
+  QCOMPARE(cm->lastContourLabels().size(), 0);
+}
+
+void TestColorMap::QCPColorMap2_coloursFollowALogKeyAxis()
+{
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e4 }, { 0, 4 });
+  // Dark below 100, bright from there on.
+  std::vector<double> x;
+  for (int i = 0; i <= 80; ++i)
+    x.push_back(std::pow(10, i / 20.0));
+  auto* cm = redContourMap(mPlot, x, evenly(0, 4, 5), [](double key, double) { return double(key > 99); }, {});
+  cm->setDataRange(QCPRange(0, 1));
+  settleColorMap(mPlot, cm);
+  const QImage img = mPlot->toPixmap().toImage();
+  const int row = qRound(mPlot->yAxis->coordToPixel(2.2));
+  const auto grayAt = [&](double key) { return qGray(img.pixel(qRound(mPlot->xAxis->coordToPixel(key)), row)); };
+  for (const double key : { 2., 10., 40., 80. })
+    QVERIFY2(grayAt(key) < 60, qPrintable(QString("bright at x=%1").arg(key)));
+  for (const double key : { 120., 300., 1000., 8000. })
+    QVERIFY2(grayAt(key) > 200, qPrintable(QString("dark at x=%1").arg(key)));
+}
+
+void TestColorMap::QCPColorMap2_coarseColumnsOnALogKeyAxisAreNotGaps()
+{
+  mPlot->setBackground(QBrush(Qt::green));
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, { 1, 10, 100, 1e3, 1e4 }, evenly(0, 4, 5), [](double, double y) { return y; }, {});
+  settleColorMap(mPlot, cm);
+  const QImage img = mPlot->toPixmap().toImage();
+  const int row = qRound(mPlot->yAxis->coordToPixel(2.2));
+  for (int px = qRound(mPlot->xAxis->coordToPixel(1.1)); px < mPlot->xAxis->coordToPixel(9e3); ++px)
+    QVERIFY2(img.pixelColor(px, row) != QColor(Qt::green), qPrintable(QString("a hole at pixel %1").arg(px)));
+}
+
+// Frequencies are often evenly spaced and shown on a log axis.
+void TestColorMap::QCPColorMap2_evenlySpacedColumnsFillALogKeyAxis()
+{
+  mPlot->setBackground(QBrush(Qt::green));
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e3 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(1, 1000, 1000), evenly(0, 4, 5), [](double, double y) { return y; }, {});
+  cm->setDataRange(QCPRange(0, 4));
+  settleColorMap(mPlot, cm);
+  const QImage img = mPlot->toPixmap().toImage();
+  const int row = qRound(mPlot->yAxis->coordToPixel(2.2));
+  for (int px = qRound(mPlot->xAxis->coordToPixel(1.05)); px < mPlot->xAxis->coordToPixel(990); ++px)
+    QVERIFY2(qAbs(img.pixelColor(px, row).red() - 128) < 10,
+             qPrintable(QString("%1 at x=%2").arg(img.pixelColor(px, row).name()).arg(mPlot->xAxis->pixelToCoord(px))));
+}
+
+void TestColorMap::QCPColorMap2_denseColumnsKeepTheirContoursOnALogKeyAxis()
+{
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(1, 10000, 10000), evenly(0, 4, 5),
+                           [](double x, double) { return std::log10(x); }, {});
+  for (const double level : { 0.15, 0.4, 2.0, 3.7 })
+  {
+    cm->setContourLevels({ level });
+    settleColorMap(mPlot, cm);
+    COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2), mPlot->xAxis->coordToPixel(std::pow(10, level)), 1.5);
+  }
+}
+
+void TestColorMap::QCPColorMap2_denseRowsKeepTheirContoursOnALogValueAxis()
+{
+  mPlot->yAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 0, 4 }, { 1, 1e4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(1, 10000, 10000),
+                           [](double, double y) { return std::log10(y); }, {});
+  for (const double level : { 0.15, 0.4, 2.0, 3.7 })
+  {
+    cm->setContourLevels({ level });
+    settleColorMap(mPlot, cm);
+    const QImage img = mPlot->toPixmap().toImage().transformed(QTransform().rotate(-90)); // rows become columns
+    const int row = img.height() - 1 - qRound(mPlot->xAxis->coordToPixel(2.2));
+    COMPARE_PIXELS(redColumn(img, row, 0, img.width()), mPlot->yAxis->coordToPixel(std::pow(10, level)), 1.5);
+  }
+}
+
+void TestColorMap::QCPColorMap2_aRealGapOnALogKeyAxisStaysOpen()
+{
+  mPlot->setBackground(QBrush(Qt::green));
+  mPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+  showRange(mPlot, { 1, 1e3 }, { 0, 4 });
+  std::vector<double> x = evenly(1, 20, 20);
+  for (const double key : evenly(200, 1000, 801))
+    x.push_back(key);
+  auto* cm = redContourMap(mPlot, x, evenly(0, 4, 5), [](double, double y) { return y; }, { 2.2 });
+  settleColorMap(mPlot, cm);
+  const QImage img = mPlot->toPixmap().toImage();
+  QCOMPARE(img.pixelColor(qRound(mPlot->xAxis->coordToPixel(60)), qRound(mPlot->yAxis->coordToPixel(2.2))),
+           QColor(Qt::green));
+}
+
+void TestColorMap::QCPColorMap2_contoursLetGoOfTheOldData()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 5), evenly(0, 4, 5), [](double x, double) { return x; }, { 1.25 });
+  using Column = std::vector<double>;
+  auto source = std::make_shared<QCPSoADataSource2D<Column, Column, Column>>(evenly(0, 4, 5), evenly(0, 4, 5), Column(25, 2.0));
+  const std::weak_ptr<QCPAbstractDataSource2D> old = source;
+  cm->setDataSource(std::move(source));
+  settleColorMap(mPlot, cm);
+  mPlot->toPixmap();
+  cm->setContourLevels({});
+  cm->setData(evenly(0, 4, 5), evenly(0, 4, 5), std::vector<double>(25, 1.0));
+  settleColorMap(mPlot, cm);
+  QVERIFY2(old.expired(), "nothing shows the old data any more");
+}
+
+void TestColorMap::QCPColorMap2_oldContoursDoNotComeBack()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  auto* cm = redContourMap(mPlot, evenly(0, 4, 1500), evenly(0, 4, 1500), [](double x, double) { return x; }, { 1.25 });
+  settleColorMap(mPlot, cm);
+  cm->setContourLevels({ 2.25 });
+  QVERIFY2(cm->busy(), "the lines of 2.25 are being traced");
+  cm->setContourLevels({});
+  QTest::qWait(300);
+  cm->setContourLevels({ 3.25 });
+  mPlot->replot();
+  QVERIFY2(!cm->lastContourLevels().contains(2.25), "lines that were turned off are back");
+}
+
+void TestColorMap::QCPHistogram2D_contourGoesThroughTheBinCentres()
+{
+  showRange(mPlot, { 0, 4 }, { 0, 4 });
+  // Four bins a unit wide: the column centred on i + 0.5 counts i + 1 in each bin.
+  std::vector<double> keys, values;
+  for (int column = 0; column < 4; ++column)
+    for (int row = 0; row < 4; ++row)
+      for (int n = 0; n <= column; ++n)
+      {
+        keys.push_back(column == 0 ? 0 : column == 3 ? 4 : column + 0.5);
+        values.push_back(row == 0 ? 0 : row == 3 ? 4 : row + 0.5);
+      }
+  auto* hist = new QCPHistogram2D(mPlot->xAxis, mPlot->yAxis);
+  hist->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
+  hist->setBins(4, 4);
+  hist->setContourPen(QPen(Qt::red, 2));
+  hist->setContourLevels({ 1.25 });
+  hist->setData(std::move(keys), std::move(values));
+  QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+  COMPARE_PIXELS(exportedRedColumn(mPlot, 2.2), mPlot->xAxis->coordToPixel(0.75), 1.5);
 }
 
 void TestColorMap::QCPColorMapData_fillNonFiniteKeepsBoundsDegenerate()
@@ -1096,17 +1492,17 @@ void TestColorMap::QCPColorMap2_contourLinesComeBackAfterAPanAwayAndBack()
   auto* cm = contouredGpuMap(mPlot);
   if (!cm)
     QSKIP("no QRhi available in this environment");
-  QVERIFY2(cm->rhiLayer()->contourVertexCount() > 0, "sanity: the lines are on the GPU");
+  QVERIFY2(cm->rhiLayer()->contourSegmentCount() > 0, "sanity: the lines are on the GPU");
   mPlot->xAxis->setRange(1000, 1004);
   mPlot->replot();
   QVERIFY2(!cm->rhiLayer()->hasContent(), "sanity: the stale quad is hidden");
   mPlot->xAxis->setRange(0, 4);
   mPlot->replot();
   QVERIFY2(cm->rhiLayer()->hasContent(), "sanity: the image is back");
-  QVERIFY2(cm->rhiLayer()->contourVertexCount() > 0, "the contour lines must be back too");
+  QVERIFY2(cm->rhiLayer()->contourSegmentCount() > 0, "the contour lines must be back too");
 }
 
-// The label overlay is a full axis-rect texture: a repaint that changes nothing must not upload it.
+// A repaint that changes nothing must not upload it.
 void TestColorMap::QCPColorMap2_unchangedLabelsAreNotUploadedAgain()
 {
   auto* cm = contouredGpuMap(mPlot);

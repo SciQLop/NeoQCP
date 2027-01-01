@@ -3,21 +3,22 @@
 #include "rhi-utils.h"
 #include "Profiling.hpp"
 #include "../layer.h"
-#include <cstring>
 
 bool QCPColormapRhiLayer::ownerVisible() const
 {
     return !mOwner || mOwner->realVisibility();
 }
 
-// ── Contour line UBO (std140, 32 bytes) ────────────────────────────────────
+// ── Contour line UBO (std140, 48 bytes) ────────────────────────────────────
 // Must match contour_line.vert/frag ContourLineParams exactly.
 struct alignas(16) ContourLineUbo {
     float lineColor[4];   // offset  0: vec4 (premultiplied RGBA)
-    float ndcMin[2];      // offset 16: vec2
-    float ndcMax[2];      // offset 24: vec2
-};                        // total: 32
-static_assert(sizeof(ContourLineUbo) == 32);
+    float frame[4];       // offset 16: vec4
+    float outputSize[2];  // offset 32: vec2
+    float halfWidth;      // offset 40: float
+    float yFlip;          // offset 44: float
+};                        // total: 48
+static_assert(sizeof(ContourLineUbo) == 48);
 
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
@@ -42,15 +43,15 @@ void QCPColormapRhiLayer::releaseQuad(Quad& quad)
 {
     delete quad.srb;          quad.srb = nullptr;
     delete quad.vertexBuffer; quad.vertexBuffer = nullptr;
+    quad.vertexBufferTiles = 0;
     delete quad.texture;      quad.texture = nullptr;
 }
 
 void QCPColormapRhiLayer::clear()
 {
     mImage.staging = {};
-    mOverlay.staging = {};
-    mContourUvVertices.clear();
-    mLineVertexCount = 0;
+    clearOverlay();
+    clearContourLines();
 }
 
 void QCPColormapRhiLayer::invalidatePipeline()
@@ -75,26 +76,35 @@ void QCPColormapRhiLayer::setImage(const QImage& image)
         return;
     mImage.staging = image;
     mImage.textureDirty = true;
+    setQuadRect(mImageRect); // the size of its one tile may differ
 }
 
 void QCPColormapRhiLayer::setQuadRect(const QRectF& pixelRect)
 {
-    mImage.pixelRect = pixelRect;
+    mImageRect = pixelRect;
+    mImage.tiles = { { pixelRect, mImage.staging.rect() } };
     mImage.geometryDirty = true;
-    mContourUboDirty = true;
 }
 
-void QCPColormapRhiLayer::setOverlay(const QImage& image, const QRectF& pixelRect)
+void QCPColormapRhiLayer::setOverlay(const QImage& image)
 {
     mOverlay.staging = image;
     mOverlay.textureDirty = true;
-    mOverlay.pixelRect = pixelRect;
+    mOverlay.geometryDirty = true;
+}
+
+void QCPColormapRhiLayer::setOverlayTiles(const QVector<OverlayTile>& tiles)
+{
+    if (tiles == mOverlay.tiles)
+        return;
+    mOverlay.tiles = tiles;
     mOverlay.geometryDirty = true;
 }
 
 void QCPColormapRhiLayer::clearOverlay()
 {
     mOverlay.staging = {};
+    mOverlay.tiles.clear();
 }
 
 void QCPColormapRhiLayer::setPixelOffset(float offsetX, float offsetY)
@@ -105,7 +115,6 @@ void QCPColormapRhiLayer::setPixelOffset(float offsetX, float offsetY)
     mOffsetY = offsetY;
     mImage.geometryDirty = true;
     mOverlay.geometryDirty = true;
-    mContourUboDirty = true;
 }
 
 void QCPColormapRhiLayer::setScissorRect(const QRect& scissor)
@@ -113,19 +122,28 @@ void QCPColormapRhiLayer::setScissorRect(const QRect& scissor)
     mScissorRect = scissor;
 }
 
-void QCPColormapRhiLayer::setContourLines(QVector<float> uvVertices, const QColor& color)
+void QCPColormapRhiLayer::setContourLines(QVector<float> segments, quint64 id)
 {
-    mContourUvVertices = std::move(uvVertices);
-    mContourColor = color;
+    mContourSegments = std::move(segments);
+    mContourId = id;
     mContourLinesDirty = true;
-    mContourUboDirty = true;
 }
 
 void QCPColormapRhiLayer::clearContourLines()
 {
-    mContourUvVertices.clear();
-    mLineVertexCount = 0;
+    mContourSegments.clear();
+    mContourId = 0;
+    mLineCount = 0;
     mContourLinesDirty = true;
+}
+
+void QCPColormapRhiLayer::setContourPlacement(const QPointF& origin, const QPointF& end,
+                                              const QColor& color, double width)
+{
+    mContourOrigin = origin;
+    mContourEnd = end;
+    mContourColor = color;
+    mContourWidth = width;
 }
 
 // ── Pipeline creation ───────────────────────────────────────────────────────
@@ -215,13 +233,12 @@ bool QCPColormapRhiLayer::ensurePipeline(QRhiRenderPassDescriptor* rpDesc,
             mLineUbo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer,
                                         sizeof(ContourLineUbo));
             if (!mLineUbo->create()) { delete mLineUbo; mLineUbo = nullptr; return true; }
-            mContourUboDirty = true;
         }
 
         QRhiVertexInputLayout inputLayout;
-        inputLayout.setBindings({{2 * sizeof(float)}});
+        inputLayout.setBindings({{4 * sizeof(float), QRhiVertexInputBinding::PerInstance}});
         inputLayout.setAttributes({
-            {0, 0, QRhiVertexInputAttribute::Float2, 0}
+            {0, 0, QRhiVertexInputAttribute::Float4, 0}
         });
 
         auto* layoutSrb = mRhi->newShaderResourceBindings();
@@ -233,7 +250,7 @@ bool QCPColormapRhiLayer::ensurePipeline(QRhiRenderPassDescriptor* rpDesc,
         mLinePipeline = buildPipeline(mRhi, {QRhiShaderStage::Vertex, lineVert},
                                       {QRhiShaderStage::Fragment, lineFrag},
                                       layoutSrb, rpDesc, sampleCount,
-                                      QRhiGraphicsPipeline::Lines, inputLayout);
+                                      QRhiGraphicsPipeline::TriangleStrip, inputLayout);
 
         // Create real SRB for draw calls
         mLineSrb = mRhi->newShaderResourceBindings();
@@ -313,27 +330,44 @@ void QCPColormapRhiLayer::updateQuadGeometry(Quad& quad, QRhiResourceUpdateBatch
                 yFlip * ((py * dpr / h) * 2.0f - 1.0f)};
     };
 
-    const QRectF rect = quad.pixelRect.translated(mOffsetX, mOffsetY);
-    auto [x0, y0] = toNDC(rect.left(), rect.top());
-    auto [x1, y1] = toNDC(rect.right(), rect.bottom());
-    quad.ndcX0 = x0; quad.ndcY0 = y0;
-    quad.ndcX1 = x1; quad.ndcY1 = y1;
-
-    const float verts[] = {
-        x0, y0, 0.0f, 0.0f,
-        x1, y0, 1.0f, 0.0f,
-        x0, y1, 0.0f, 1.0f,
-        x1, y1, 1.0f, 1.0f,
-    };
-
-    if (!quad.vertexBuffer)
+    const float textureWidth = float(quad.staging.width());
+    const float textureHeight = float(quad.staging.height());
+    QVector<float> verts;
+    verts.reserve(quad.tiles.size() * 16);
+    for (const OverlayTile& tile : quad.tiles)
     {
-        quad.vertexBuffer = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer, sizeof(verts));
-        if (!quad.vertexBuffer->create()) { delete quad.vertexBuffer; quad.vertexBuffer = nullptr; return; }
+        const QRectF rect = tile.target.translated(mOffsetX, mOffsetY);
+        const auto [x0, y0] = toNDC(rect.left(), rect.top());
+        const auto [x1, y1] = toNDC(rect.right(), rect.bottom());
+        const float u0 = tile.source.x() / textureWidth;
+        const float v0 = tile.source.y() / textureHeight;
+        const float u1 = (tile.source.x() + tile.source.width()) / textureWidth;
+        const float v1 = (tile.source.y() + tile.source.height()) / textureHeight;
+        verts << x0 << y0 << u0 << v0
+              << x1 << y0 << u1 << v0
+              << x0 << y1 << u0 << v1
+              << x1 << y1 << u1 << v1;
+    }
+    quad.geometryDirty = false;
+    if (verts.isEmpty())
+        return;
+
+    const int bytes = int(verts.size() * sizeof(float));
+    if (!quad.vertexBuffer || quad.vertexBufferTiles < quad.tiles.size())
+    {
+        delete quad.vertexBuffer;
+        quad.vertexBufferTiles = int(quad.tiles.size());
+        quad.vertexBuffer = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer, bytes);
+        if (!quad.vertexBuffer->create())
+        {
+            delete quad.vertexBuffer;
+            quad.vertexBuffer = nullptr;
+            quad.vertexBufferTiles = 0;
+            return;
+        }
     }
 
-    updates->updateDynamicBuffer(quad.vertexBuffer, 0, sizeof(verts), verts);
-    quad.geometryDirty = false;
+    updates->updateDynamicBuffer(quad.vertexBuffer, 0, bytes, verts.constData());
 }
 
 void QCPColormapRhiLayer::uploadQuad(Quad& quad, QRhiResourceUpdateBatch* updates,
@@ -363,49 +397,52 @@ void QCPColormapRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
     if (mImage.staging.isNull())
         return;
 
-    const float oldNdc[] = { mImage.ndcX0, mImage.ndcY0, mImage.ndcX1, mImage.ndcY1 };
     uploadQuad(mImage, updates, outputSize, dpr, isYUpInNDC, compositeUbo);
     if (!mImage.texture)
         return;
-    if (std::memcmp(oldNdc, &mImage.ndcX0, sizeof(oldNdc)) != 0)
-        mContourUboDirty = true;
     uploadQuad(mOverlay, updates, outputSize, dpr, isYUpInNDC, compositeUbo);
+    uploadContourLines(updates, outputSize, dpr, isYUpInNDC);
+}
 
-    // Contour line vertex buffer
-    if (mContourLinesDirty && mLinePipeline)
+void QCPColormapRhiLayer::uploadContourLines(QRhiResourceUpdateBatch* updates, const QSize& outputSize,
+                                             float dpr, bool isYUpInNDC)
+{
+    if (!mLinePipeline || !mLineUbo)
+        return;
+    if (mContourLinesDirty)
     {
-        mLineVertexCount = mContourUvVertices.size() / 2;
-        if (mLineVertexCount > 0)
+        mContourLinesDirty = false;
+        mLineCount = int(mContourSegments.size() / 4);
+        const int bytes = int(mContourSegments.size() * sizeof(float));
+        if (mLineCount > 0 && (!mLineVbo || mLineVboSize < bytes))
         {
-            int byteSize = mContourUvVertices.size() * int(sizeof(float));
-            if (!mLineVbo || mLineVboSize < byteSize)
+            delete mLineVbo;
+            mLineVboSize = bytes;
+            mLineVbo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer, mLineVboSize);
+            if (!mLineVbo->create())
             {
                 delete mLineVbo;
-                mLineVboSize = byteSize;
-                mLineVbo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer, mLineVboSize);
-                if (!mLineVbo->create()) { delete mLineVbo; mLineVbo = nullptr; mLineVertexCount = 0; return; }
+                mLineVbo = nullptr;
+                mLineCount = 0;
             }
-            updates->updateDynamicBuffer(mLineVbo, 0, byteSize, mContourUvVertices.constData());
         }
-        mContourLinesDirty = false;
+        if (mLineCount > 0)
+            updates->updateDynamicBuffer(mLineVbo, 0, bytes, mContourSegments.constData());
     }
+    if (mLineCount == 0)
+        return;
 
-    // Contour line UBO (quad NDC bounds + color)
-    if (mContourUboDirty && mLineUbo)
-    {
-        ContourLineUbo ubo{};
-        float a = float(mContourColor.alphaF());
-        ubo.lineColor[0] = float(mContourColor.redF()) * a;
-        ubo.lineColor[1] = float(mContourColor.greenF()) * a;
-        ubo.lineColor[2] = float(mContourColor.blueF()) * a;
-        ubo.lineColor[3] = a;
-        ubo.ndcMin[0] = mImage.ndcX0;
-        ubo.ndcMin[1] = mImage.ndcY0;
-        ubo.ndcMax[0] = mImage.ndcX1;
-        ubo.ndcMax[1] = mImage.ndcY1;
-        updates->updateDynamicBuffer(mLineUbo, 0, sizeof(ubo), &ubo);
-        mContourUboDirty = false;
-    }
+    const float alpha = float(mContourColor.alphaF());
+    const ContourLineUbo ubo {
+        { float(mContourColor.redF()) * alpha, float(mContourColor.greenF()) * alpha,
+          float(mContourColor.blueF()) * alpha, alpha },
+        { float((mContourOrigin.x() + mOffsetX) * dpr), float((mContourOrigin.y() + mOffsetY) * dpr),
+          float((mContourEnd.x() + mOffsetX) * dpr), float((mContourEnd.y() + mOffsetY) * dpr) },
+        { float(outputSize.width()), float(outputSize.height()) },
+        float(mContourWidth * dpr / 2),
+        isYUpInNDC ? -1.0f : 1.0f
+    };
+    updates->updateDynamicBuffer(mLineUbo, 0, sizeof(ubo), &ubo);
 }
 
 // ── Render ──────────────────────────────────────────────────────────────────
@@ -421,7 +458,8 @@ void QCPColormapRhiLayer::drawQuad(const Quad& quad, QRhiCommandBuffer* cb, cons
     cb->setVertexInput(0, 1, &vbufBinding);
     cb->setScissor({mScissorRect.x(), mScissorRect.y(),
                     mScissorRect.width(), mScissorRect.height()});
-    cb->draw(4);
+    for (qsizetype i = 0; i < quad.tiles.size(); ++i)
+        cb->draw(4, 1, quint32(4 * i));
 }
 
 void QCPColormapRhiLayer::render(QRhiCommandBuffer* cb, const QSize& outputSize)
@@ -431,7 +469,7 @@ void QCPColormapRhiLayer::render(QRhiCommandBuffer* cb, const QSize& outputSize)
     drawQuad(mImage, cb, outputSize);
 
     // Contour lines over the image
-    if (mLinePipeline && mLineVbo && mLineSrb && mLineVertexCount > 0)
+    if (mLinePipeline && mLineVbo && mLineSrb && mLineCount > 0)
     {
         cb->setGraphicsPipeline(mLinePipeline);
         cb->setViewport({0, 0, float(outputSize.width()), float(outputSize.height())});
@@ -441,7 +479,7 @@ void QCPColormapRhiLayer::render(QRhiCommandBuffer* cb, const QSize& outputSize)
         cb->setVertexInput(0, 1, &vbufBinding);
         cb->setScissor({mScissorRect.x(), mScissorRect.y(),
                         mScissorRect.width(), mScissorRect.height()});
-        cb->draw(mLineVertexCount);
+        cb->draw(4, quint32(mLineCount));
     }
 
     // Labels over the lines

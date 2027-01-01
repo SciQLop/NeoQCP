@@ -103,7 +103,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Empty data on a multigraph.** A data source with no rows keeps the components, with their names and styles. It used to reset their number.
 - **Lane layouts.** `QCPLaneLayout` setters and `QCPIntervals::setCategoryOrder()` emit nothing, and restack nothing, when the value does not change.
 - **First colour map frame.** `QCPColorMap2` resamples one event-loop turn after it is shown or resized, not inside the paint. Exports still resample at once.
-- **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
+- **Contour segments.** `QCPContourExtractor::extract()` returns whole lines, with the connected pieces of each level, in data units. It used to return separate segments. `viewFor()` tells it which cells an axis range needs.
 
 {doc}`performance` explains the asynchronous points and what they mean for code that reads results right after `setData()`.
 

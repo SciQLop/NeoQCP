@@ -4047,7 +4047,7 @@ void TestPipeline::histogram2dContoursFollowTheCounts()
     hist->setContourPen(QPen(Qt::red, 2));
     const QImage with = mPlot->toPixmap().toImage();
     QCOMPARE(hist->lastContourLevels(), (QVector<double> { 3.0, 6.0 }));
-    QVERIFY(!hist->lastContourUv().isEmpty());
+    QVERIFY(hist->lastContourLineCount() > 0);
     QVERIFY2(redPixels(without) == 0 && redPixels(with) > 50,
              qPrintable(QString("red pixels: %1 without, %2 with").arg(redPixels(without)).arg(redPixels(with))));
 }
@@ -4065,7 +4065,7 @@ void TestPipeline::histogram2dContoursFollowTheNormalizedCounts()
     QCOMPARE(levels.size(), 3);
     for (double level : levels)
         QVERIFY2(level > 0 && level < 1, qPrintable(QString("level %1 is not a column fraction").arg(level)));
-    QVERIFY(!hist->lastContourUv().isEmpty());
+    QVERIFY(hist->lastContourLineCount() > 0);
 }
 
 // Auto levels change with the colour scale type, which does not re-bin: the labels must follow.

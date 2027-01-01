@@ -33,6 +33,8 @@ struct ResampleCache
 // If cache is non-null and the Y parameters match, reuses the cached Y axis
 // (avoids expensive pow10 recomputation on X-only pans).
 //
+// xLogScale and yLogScale space the output grid evenly in log10, as the axes show it.
+//
 // zLogScale averages log10(z) (geometric mean) so a log colour scale isn't
 // skewed toward the bin's largest sample; z <= 0 is left out of the mean.
 //
@@ -51,6 +53,7 @@ QCPColorMapData* resample(
     bool zLogScale,
     double gapThreshold,
     ResampleCache* cache = nullptr,
-    bool forceSerial = false);
+    bool forceSerial = false,
+    bool xLogScale = false);
 
 } // namespace qcp::algo2d

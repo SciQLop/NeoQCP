@@ -95,7 +95,7 @@ public:
     void setContourLabelEnabled(bool enabled);
     [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
     // Exposed for tests: see QCPColorMap2.
-    [[nodiscard]] const QVector<float>& lastContourUv() const { return mContours.lastUv(); }
+    [[nodiscard]] int lastContourLineCount() const { return mContours.lastLineCount(); }
     [[nodiscard]] QVector<double> lastContourLevels() const { return mContours.lastLevels(); }
     [[nodiscard]] const QVector<QCPContourOverlay::Label>& lastContourLabels() const
     {
@@ -125,7 +125,7 @@ protected:
     void draw(QCPPainter* painter) override;
     void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const override;
     void axesChanged() override { followAxisScales(); }
-    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    bool pipelineBusy() const override { return mPipeline.isBusy() || mContours.isBusy(); }
     bool canProduceContent() const override;
     void releaseGpuResources() override { mRenderer.releaseRhiLayer(); }
 
@@ -139,7 +139,9 @@ private:
     Normalization mNormalization = nNone;
     QCPHistogramPipeline mPipeline;
     QCPColormapRenderer mRenderer;
-    QCPContourOverlay mContours { mRenderer };
+    QCPContourOverlay mContours;
+    bool mContourCellsStale = true;
+    bool mRetraceQueued = false;
     //! The binned counts as shown, column fractions with nColumn, with the colour bounds of the
     //! non-empty columns. Rebuilt lazily after the bins or the normalization change.
     struct Shown
@@ -182,6 +184,9 @@ private:
     [[nodiscard]] const QCPColorMapData* shown() const;
     void binsChanged();
     void contoursChanged();
+    void setContourCells();
+    void retraceContours();
+    void queueRetraceContours();
     void queueRefreshBinning();
     void binForExport();
 };
