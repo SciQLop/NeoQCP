@@ -2391,6 +2391,7 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
     bool antialiasingBackup = painter->antialiasing();
     painter->setAntialiasing(
         true); // always want endings to be antialiased, even if base and ticks themselves aren't
+    painter->setPen(basePen);
     painter->setBrush(QBrush(basePen.color()));
     QCPVector2D baseLineVector(baseLine.dx(), baseLine.dy());
     if (lowerEnding.style() != QCPLineEnding::esNone)

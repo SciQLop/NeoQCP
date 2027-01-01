@@ -29,6 +29,7 @@
 #include "../core.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/painter.h"
+#include <cmath>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPFinancialData
@@ -522,11 +523,13 @@ QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double>& 
         return QCPFinancialDataContainer();
 
     QCPFinancialData currentBinData(0, value.first(), value.first(), value.first(), value.first());
-    int currentBinIndex = qFloor((time.first() - timeBinOffset) / timeBinSize + 0.5);
+    double currentBinIndex = std::floor( // beyond int range for short bins at today's date
+        (time.first() - timeBinOffset) / timeBinSize + 0.5);
     for (int i = 0; i < count; ++i)
     {
-        int index = qFloor((time.at(i) - timeBinOffset) / timeBinSize + 0.5);
-        if (currentBinIndex == index) // data point still in current bin, extend high/low:
+        const double index = std::floor((time.at(i) - timeBinOffset) / timeBinSize + 0.5);
+        // The first point opens the first bin, even at a NaN time, which equals nothing:
+        if (i == 0 || currentBinIndex == index) // data point still in current bin, extend high/low:
         {
             if (value.at(i) < currentBinData.low)
                 currentBinData.low = value.at(i);

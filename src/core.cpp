@@ -26,6 +26,7 @@
 /*! \file */
 
 #include "core.h"
+#include <algorithm>
 #include <utility>
 #include "plottables/plottable-group.h"
 #include "item-creation-state.h"
@@ -1333,7 +1334,8 @@ QCPAbstractPlottable* QCustomPlot::plottable()
 
 /*!
   Removes the specified plottable from the plot and deletes it. If necessary, the corresponding
-  legend item is also removed from the default legend (QCustomPlot::legend).
+  legend item is also removed from the default legend (QCustomPlot::legend) and from any other
+  legend in the layout of the plot.
 
   Returns true on success.
 
@@ -1353,6 +1355,9 @@ bool QCustomPlot::removePlottable(QCPAbstractPlottable* plottable)
         group->detach(plottable, false);
     // remove plottable from legend:
     plottable->removeFromLegend();
+    for (QCPLegend* other : mPlotLayout->findChildren<QCPLegend*>())
+        if (other != legend)
+            plottable->removeFromLegend(other);
     // special handling for QCPGraphs to maintain the simple graph interface:
     if (QCPGraph* graph = qobject_cast<QCPGraph*>(plottable))
         mGraphs.removeOne(graph);
@@ -4170,31 +4175,35 @@ void QCustomPlot::processRectZoom(QRect rect, [[maybe_unused]] QMouseEvent* even
   QCPLayerable::selectEvent. All other layerables receive a QCPLayerable::deselectEvent (unless the
   multi-select modifier was pressed, see \ref setMultiSelectModifier).
 
-  In this method the hit layerable is determined a second time using \ref layerableAt (after the
+  In this method the hit layerable is determined a second time using \ref layerableListAt (after the
   one in \ref mousePressEvent), because we want \a onlySelectable set to true this time. This
   implies that the mouse event grabber (mMouseEventLayerable) may be a different one from the
   clicked layerable determined here. For example, if a non-selectable layerable is in front of a
   selectable layerable at the click position, the front layerable will receive mouse events but the
-  selectable one in the back will receive the \ref QCPLayerable::selectEvent.
+  selectable one in the back will receive the \ref QCPLayerable::selectEvent. So does a layerable
+  behind one whose selection category is not enabled in \ref setInteractions.
 
   \see processRectSelection, QCPLayerable::selectTest
 */
 void QCustomPlot::processPointSelection(QMouseEvent* event)
 {
     const QPointer<QCustomPlot> alive(this); // a (de)selection slot may delete the plot
-    QVariant details;
-    const QPointer<QCPLayerable> clickedLayerable = layerableAt(event->pos(), true, &details);
+    QList<QVariant> details;
+    const QList<QCPLayerable*> candidates = layerableListAt(event->pos(), true, &details);
+    const auto clicked = std::ranges::find_if(candidates, [this](const QCPLayerable* candidate)
+        { return mInteractions.testFlag(candidate->selectionCategory()); });
+    const QPointer<QCPLayerable> clickedLayerable = clicked != candidates.end() ? *clicked : nullptr;
     bool selectionStateChanged = false;
     bool additive = mInteractions.testFlag(QCP::iMultiSelect)
         && event->modifiers().testFlag(mMultiSelectModifier);
     // deselect all other layerables if not additive selection:
     if (!additive)
         selectionStateChanged |= deselectAllExcept(clickedLayerable);
-    if (clickedLayerable && mInteractions.testFlag(clickedLayerable->selectionCategory()))
+    if (clickedLayerable)
     {
         // a layerable was actually clicked, call its selectEvent:
         bool selChanged = false;
-        clickedLayerable->selectEvent(event, additive, details, &selChanged);
+        clickedLayerable->selectEvent(event, additive, details.at(clicked - candidates.begin()), &selChanged);
         selectionStateChanged |= selChanged;
     }
     if (alive && selectionStateChanged)

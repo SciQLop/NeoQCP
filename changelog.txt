@@ -33,6 +33,18 @@ Bugfixes:
         stretched outward by up to half a bin.
   - QCPColorMap2 on a logarithmic key axis draws its columns at their place; they were spread linearly.
   - Contour lines and labels are traced in a worker thread and only move in a pan: no more slow frames.
+  - From QCustomPlot 2.1.2:
+      - Removing a plottable removes its row from every legend in the layout; a second legend crashed.
+      - QCPAxisRect::plottables, graphs and items no longer crash on a plottable or item without an axis.
+      - A click reaches an object behind one whose kind setInteractions() does not enable.
+      - QCPItemText::selectTest uses the selected font when the item is selected.
+      - QCPItemPixmap scales a pixmap with its own device pixel ratio to the right size.
+      - Debug builds with Qt 6.10 or later no longer abort on time and pi axes at very large values, on
+            tracers far outside the view, or on dense scatters of equal or missing values.
+      - QCPGraph draws no scatter for a NaN value, and thins out dense scatters next to one.
+      - QCPItemBracket no longer disappears when zoomed in until it is much wider than the view.
+      - Axis line endings have the base pen; they had the pen of the ticks.
+      - QCPFinancial::timeSeriesToOhlc handles short bins at today's date.
   - QCPGraph2 and QCPMultiGraph: dataChanged() right after setting new data no longer drops that data.
         A plot fed that way stayed on its first points.
   - Dragging a QCPItemVSpan, QCPItemHSpan or QCPItemRSpan moves each edge by the mouse delta in pixels,

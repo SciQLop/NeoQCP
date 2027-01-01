@@ -280,7 +280,7 @@ QRectF QCPItemPixmap::getFinalRect(bool* flippedHorz, bool* flippedVert) const
             topLeft.setY(p2.y());
         }
         QSizeF scaledSize = QSizeF(mPixmap.size()) / mPixmap.devicePixelRatio();
-        scaledSize.scale(newSize * mPixmap.devicePixelRatio(), mAspectRatioMode);
+        scaledSize.scale(newSize, mAspectRatioMode);
         result = QRectF(topLeft, QSizeF(std::round(scaledSize.width()), std::round(scaledSize.height())));
     }
     else

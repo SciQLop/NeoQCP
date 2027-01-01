@@ -606,6 +606,15 @@ void QCPAxisRect::setupFullAxesBox(bool connectRanges)
     }
 }
 
+namespace
+{
+// A removed axis leaves its plottables and items without one.
+bool isOn(const QCPAxis* axis, const QCPAxisRect* axisRect)
+{
+    return axis && axis->axisRect() == axisRect;
+}
+}
+
 /*!
   Returns a list of all the plottables that are associated with this axis rect.
 
@@ -621,7 +630,7 @@ QList<QCPAbstractPlottable*> QCPAxisRect::plottables() const
     QList<QCPAbstractPlottable*> result;
     for (QCPAbstractPlottable* plottable : mParentPlot->mPlottables)
     {
-        if (plottable->keyAxis()->axisRect() == this || plottable->valueAxis()->axisRect() == this)
+        if (isOn(plottable->keyAxis(), this) || isOn(plottable->valueAxis(), this))
             result.append(plottable);
     }
     return result;
@@ -641,7 +650,7 @@ QList<QCPGraph*> QCPAxisRect::graphs() const
     QList<QCPGraph*> result;
     for (QCPGraph* graph : mParentPlot->mGraphs)
     {
-        if (graph->keyAxis()->axisRect() == this || graph->valueAxis()->axisRect() == this)
+        if (isOn(graph->keyAxis(), this) || isOn(graph->valueAxis(), this))
             result.append(graph);
     }
     return result;
@@ -672,8 +681,8 @@ QList<QCPAbstractItem*> QCPAxisRect::items() const
         }
         for (QCPItemPosition* position : item->positions())
         {
-            if (position->axisRect() == this || position->keyAxis()->axisRect() == this
-                || position->valueAxis()->axisRect() == this)
+            if (position->axisRect() == this || isOn(position->keyAxis(), this)
+                || isOn(position->valueAxis(), this))
             {
                 result.append(item);
                 break;

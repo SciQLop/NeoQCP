@@ -32,6 +32,8 @@
 #include "../painting/painter.h"
 #include "../painting/line-extruder.h"
 #include "../painting/plottable-rhi-layer.h"
+#include <algorithm>
+#include <limits>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPGraphData
@@ -660,29 +662,15 @@ void QCPGraph::getScatters(QVector<QPointF>* scatters, const QCPDataRange& dataR
                               // simplifies following processing)
         std::reverse(data.begin(), data.end());
 
+    data.removeIf([](const QCPGraphData& point) { return qIsNaN(point.value); });
     scatters->resize(data.size());
-    if (keyAxis->orientation() == Qt::Vertical)
+    const bool vertical = keyAxis->orientation() == Qt::Vertical;
+    std::ranges::transform(data, scatters->begin(), [&](const QCPGraphData& point)
     {
-        for (int i = 0; i < data.size(); ++i)
-        {
-            if (!qIsNaN(data.at(i).value))
-            {
-                (*scatters)[i].setX(valueAxis->coordToPixel(data.at(i).value));
-                (*scatters)[i].setY(keyAxis->coordToPixel(data.at(i).key));
-            }
-        }
-    }
-    else
-    {
-        for (int i = 0; i < data.size(); ++i)
-        {
-            if (!qIsNaN(data.at(i).value))
-            {
-                (*scatters)[i].setX(keyAxis->coordToPixel(data.at(i).key));
-                (*scatters)[i].setY(valueAxis->coordToPixel(data.at(i).value));
-            }
-        }
-    }
+        const double key = keyAxis->coordToPixel(point.key);
+        const double value = valueAxis->coordToPixel(point.value);
+        return vertical ? QPointF(value, key) : QPointF(key, value);
+    });
 }
 
 /*! \internal
@@ -1241,6 +1229,17 @@ void QCPGraph::getOptimizedLineData(QVector<QCPGraphData>* lineData,
     }
 }
 
+namespace
+{
+// Leaves about one data point every 4 pixels of the values' span. The span is 0 when all values are
+// equal, and NaN when all are missing.
+int scatterStep(int dataCount, double valuePixelSpan)
+{
+    const double step = dataCount / (valuePixelSpan / 4.0);
+    return step > 1 && step < (std::numeric_limits<int>::max)() ? qRound(step) : 1;
+}
+}
+
 /*! \internal
 
   Returns via \a scatterData the data points that need to be visualized for this graph when
@@ -1339,16 +1338,19 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData>* scatterData,
                     + keyEpsilon) // data point is still within same pixel, so skip it and expand
                                   // value span of this pixel if necessary
             {
-                if (it->value < minValue && it->value > valueMinRange && it->value < valueMaxRange)
+                if (it->value > valueMinRange && it->value < valueMaxRange)
                 {
-                    minValue = it->value;
-                    minValueIt = it;
-                }
-                else if (it->value > maxValue && it->value > valueMinRange
-                         && it->value < valueMaxRange)
-                {
-                    maxValue = it->value;
-                    maxValueIt = it;
+                    // Negated, so that the first value after a NaN replaces it:
+                    if (!(it->value >= minValue))
+                    {
+                        minValue = it->value;
+                        minValueIt = it;
+                    }
+                    if (!(it->value <= maxValue))
+                    {
+                        maxValue = it->value;
+                        maxValueIt = it;
+                    }
                 }
                 ++intervalDataCount;
             }
@@ -1360,11 +1362,7 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData>* scatterData,
                     // certain vertical data density (this is specific to scatter plot):
                     double valuePixelSpan = qAbs(valueAxis->coordToPixel(minValue)
                                                  - valueAxis->coordToPixel(maxValue));
-                    int dataModulo = qMax(
-                        1,
-                        qRound(intervalDataCount
-                               / (valuePixelSpan / 4.0))); // approximately every 4 value pixels one
-                                                           // data point on average
+                    const int dataModulo = scatterStep(intervalDataCount, valuePixelSpan);
                     QCPGraphDataContainer::const_iterator intervalIt = currentIntervalStart;
                     int c = 0;
                     while (intervalIt != it)
@@ -1421,11 +1419,7 @@ void QCPGraph::getOptimizedScatterData(QVector<QCPGraphData>* scatterData,
             // vertical data density (this is specific to scatter plot):
             double valuePixelSpan
                 = qAbs(valueAxis->coordToPixel(minValue) - valueAxis->coordToPixel(maxValue));
-            int dataModulo = qMax(
-                1,
-                qRound(intervalDataCount
-                       / (valuePixelSpan
-                          / 4.0))); // approximately every 4 value pixels one data point on average
+            const int dataModulo = scatterStep(intervalDataCount, valuePixelSpan);
             QCPGraphDataContainer::const_iterator intervalIt = currentIntervalStart;
             int intervalItIndex = int(intervalIt - mDataContainer->constBegin());
             int c = 0;

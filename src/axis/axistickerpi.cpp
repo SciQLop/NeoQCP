@@ -25,6 +25,7 @@
 
 #include "axistickerpi.h"
 #include "axisticker-utils.h"
+#include <limits>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerPi
@@ -147,7 +148,8 @@ QString QCPAxisTickerPi::getTickLabel(double tick, const QLocale& locale, QChar 
     if (mPeriodicity > 0)
         tickInPis = fmod(tickInPis, mPeriodicity);
 
-    if (mFractionStyle != fsFloatingPoint && mPiTickStep > 0.09 && mPiTickStep < 50)
+    if (mFractionStyle != fsFloatingPoint && mPiTickStep > 0.09 && mPiTickStep < 50
+        && qAbs(tickInPis) * 1000 < (std::numeric_limits<int>::max)())
     {
         // simply construct fraction from decimal like 1.234 -> 1234/1000 and then simplify
         // fraction, smaller digits are irrelevant due to mPiTickStep conditional above
