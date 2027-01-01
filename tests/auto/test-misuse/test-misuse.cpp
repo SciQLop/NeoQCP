@@ -912,6 +912,8 @@ const std::vector<NamedEntry>& entryPoints()
           [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.tricontour(Points { 0, 1, 0 }, Points { 0, 0, 1 }, Points { 1, 2, 3 }, {}); } },
         { "tricontourf",
           [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.tricontourf(Points { 0, 1, 0 }, Points { 0, 0, 1 }, Points { 1, 2, 3 }, {}); } },
+        { "addLegend",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.addLegend(); } },
         { "stem",
           [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.stem(Points { 0, 1 }, Points { 1, 2 }, {}); } },
         { "kde",

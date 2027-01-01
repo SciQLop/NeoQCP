@@ -91,6 +91,27 @@ A legend you make yourself can take its title before it is placed in a layout. `
 It is not a cell of the legend, so item indexes do not move.
 A click on the title goes to the title element: it emits the element's `clicked()`, not `legendClick`.
 
+### Let the legend find its place
+
+`legend->setPlacement(QCPLegend::Placement::Best)` puts the legend at the side or corner where it covers the least of the data, as matplotlib's `loc="best"` does.
+
+```{literalinclude} snippets/layout.cpp
+:start-after: // [layout_best_legend]
+:end-before: // [/layout_best_legend]
+:language: cpp
+:dedent:
+```
+
+![A legend in the free corner of a plot, and a second legend in the plot below](images/layout-best-legend.png)
+
+- The place is chosen on each replot, but not while the mouse drags something. The legend stays where it is as long as no other place covers less.
+- `setDraggable(true)` lets the left button drag the legend. It then stays where it was put.
+- `setTogglesPlottables(true)` makes a click on a row hide what the row stands for, or show it again. The row stays, dimmed.
+
+### One legend per axis rect
+
+`rect->addLegend()` gives an axis rect a legend of its own. The plottables of that rect, those already there and those to come, have their rows in it and not in `plot->legend`.
+
 ## Move the legend outside the axis rect
 
 ```{literalinclude} snippets/layout.cpp

@@ -150,6 +150,7 @@ struct QCPUnlistedPlottable
 {
     QPointer<QCPPlottableGroup> group;
     std::unique_ptr<QCPLayoutElement> legendRow;
+    QPointer<QCPLegend> legend; //!< the one the row was in
 };
 
 // The bindings' hook for input events (key, mouse and wheel), called before and after the slots of each event
@@ -918,10 +919,10 @@ protected:
     virtual void draw(QCPPainter* painter);
     virtual void updateLayout();
     [[nodiscard]] bool runLayoutPass();
-    void settleAlignment(QCPLayoutGrid* layout);
     //! Places the elements before a fit that comes first: the width of a bar, say, counts in pixels.
     void layOutFirst();
     bool mLayingOutFirst = false;
+    void settleAlignment(QCPLayoutGrid* layout);
     void notifyAlignmentGroups();
     void relayoutAlignmentGroups();
     // Lays the plot out at an export size for as long as the guard lives. The widget's viewport
@@ -955,7 +956,7 @@ protected:
     [[nodiscard]] bool registerJoinedPlottable(QCPPlottable* plottable);
     //! Takes \a plottable out of every list, its group and the legend; safe to call twice.
     [[nodiscard]] QCPUnlistedPlottable unlistPlottable(QCPPlottable* plottable);
-    void deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row);
+    void deleteALegendRow(QCPUnlistedPlottable& left);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
     //! Removes each plottable in \a dying through deletePlottable, inside one scope.

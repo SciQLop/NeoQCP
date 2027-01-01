@@ -41,6 +41,12 @@ Statistics, each with the numbers of matplotlib or scipy:
   - QCPAxisRect::kde(x, y): contours of the density of points.
   - Python: QCPGraph.setComponentFill() and setComponentErrorBars(), and their getters.
 
+Legends.
+  - QCPLegend::setPlacement(QCPLegend::Placement::Best): the side or corner where the legend covers the least data.
+  - QCPLegend::setDraggable(), and setTogglesPlottables(): a click on a row hides or shows what it stands for.
+  - QCPAxisRect::addLegend(): a legend for the plottables of one axis rect.
+  - ABI: QCPLayoutElement has a new virtual, chosenAlignment(); QCPLegendItem has isShown() and toggleAt().
+
 Filled contours: QCPAxisRect::contourf(x, y, z), and setContourFill() on QCPColorMap and QCPHistogram2D.
   - The areas and the automatic levels are matplotlib's. The colour bar shows them in steps, with ticks at the levels.
   - QCPDrawContext::triangles(corners, colours) draws any number of coloured triangles without seams between them.

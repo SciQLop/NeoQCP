@@ -3730,9 +3730,8 @@ void QCPGraph::doAddToLegend(QCPLegend* legend)
 void QCPGraph::doRemoveFromLegend(QCPLegend* legend) const
 {
     if (!legend) {
-        if (mParentPlot)
-            legend = mParentPlot->legend;
-        else
+        legend = homeLegend();
+        if (!legend)
             return;
     }
     QCPPlottable::doRemoveFromLegend(legend);

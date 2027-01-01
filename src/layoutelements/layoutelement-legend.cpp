@@ -23,6 +23,7 @@
 **          Version: 2.1.1                                                **
 ****************************************************************************/
 
+#include "legend-placement.h"
 #include "layoutelement-legend.h"
 #include <cmath>
 
@@ -267,6 +268,9 @@ double QCPLegendItem::selectTest(const QPointF& pos, bool onlySelectable,
 /* inherits documentation from base class */
 void QCPLegendItem::applyDefaultAntialiasingHint(QCPPainter* painter) const
 {
+    // Each kind of row draws itself: here is where all of them pass.
+    if (const QCPLegend* owner = legend(); owner && owner->togglesPlottables() && !isShown())
+        painter->setOpacity(0.35);
     applyAntialiasingHint(painter, mAntialiased, QCP::aeLegendItems);
 }
 
@@ -1416,6 +1420,129 @@ qcp::HandleFor<QCPTextElement> QCPLegend::titleElement() const
 
   The box the title takes above the items, its own margins included; empty without one.
 */
+void QCPLegend::setPlacement(Placement placement)
+{
+    if (placement == mPlacement)
+        return;
+    const QCPEmissionScope scope;
+    mPlacement = placement;
+    if (mPlacement == Placement::Best)
+        if (QCPLayoutInset* const inset = insetRaw()) // a drag may have left it at no side
+            inset->setInsetPlacement(indexIn(*inset), QCPLayoutInset::ipBorderAligned);
+    markLayoutAppearanceDirty();
+    qcpEmit(this, mParentPlot, &QCPLegend::placementChanged, mPlacement);
+}
+
+void QCPLegend::setDraggable(bool draggable)
+{
+    if (draggable == mDraggable)
+        return;
+    const QCPEmissionScope scope;
+    mDraggable = draggable;
+    qcpEmit(this, mParentPlot, &QCPLegend::draggableChanged, mDraggable);
+}
+
+void QCPLegend::setTogglesPlottables(bool toggles)
+{
+    if (toggles == mTogglesPlottables)
+        return;
+    const QCPEmissionScope scope;
+    mTogglesPlottables = toggles;
+    update(); // the rows of what is hidden dim
+    qcpEmit(this, mParentPlot, &QCPLegend::togglesPlottablesChanged, mTogglesPlottables);
+}
+
+int QCPLegend::indexIn(const QCPLayoutInset& inset) const
+{
+    int index = 0;
+    while (index < inset.elementCount() && inset.elementAt(index).get() != this)
+        ++index;
+    return index;
+}
+
+QCPLayoutInset* QCPLegend::insetRaw() const
+{
+    return qobject_cast<QCPLayoutInset*>(layout().get());
+}
+
+Qt::Alignment QCPLegend::chosenAlignment(const QRect& area, const QSize& size, Qt::Alignment current) const
+{
+    const bool dragging = mParentPlot && mParentPlot->mMouseEventLayerable && mParentPlot->mMouseHasMoved;
+    const auto* rect = qobject_cast<const QCPAxisRect*>(insetRaw() ? insetRaw()->parentLayerable().get() : nullptr);
+    if (mPlacement != Placement::Best || dragging || !rect)
+        return current;
+    return qcp::detail::leastCovering(area, size, current, qcp::detail::drawnPoints(*rect));
+}
+
+std::optional<Qt::CursorShape> QCPLegend::hoverCursor(const QPointF& pos, Qt::KeyboardModifiers) const
+{
+    return mDraggable && insetRaw() && mOuterRect.contains(pos.toPoint()) ? std::optional(Qt::SizeAllCursor)
+                                                                          : std::nullopt;
+}
+
+void QCPLegend::moveCornerTo(const QPointF& corner)
+{
+    QCPLayoutInset* const inset = insetRaw();
+    if (!inset)
+        return;
+    const QRectF room = inset->rect();
+    const auto share = [](double at, double low, double size, double extent)
+    { return size > 0 ? std::clamp(at - low, 0.0, std::max(0.0, size - extent)) / size : 0.0; };
+    setPlacement(Placement::Fixed);
+    const int index = indexIn(*inset);
+    inset->setInsetPlacement(index, QCPLayoutInset::ipFree);
+    inset->setInsetRect(index, QRectF(share(corner.x(), room.left(), room.width(), mOuterRect.width()),
+                                      share(corner.y(), room.top(), room.height(), mOuterRect.height()), 0, 0));
+    if (mParentPlot)
+        mParentPlot->requestReplot();
+}
+
+void QCPLegend::mousePressEvent(QMouseEvent* event, const QVariant&)
+{
+    const bool takes = event->button() == Qt::LeftButton && ((mDraggable && insetRaw()) || mTogglesPlottables);
+    event->setAccepted(takes);
+    mGrab = takes ? std::optional(Grab { event->position() - QPointF(mOuterRect.topLeft()) }) : std::nullopt;
+}
+
+void QCPLegend::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
+{
+    if (!mGrab)
+        return;
+    mGrab->moves = mGrab->moves || (event->position() - startPos).manhattanLength() > 3; // as the plot tells a click
+    if (mGrab->moves && mDraggable)
+        moveCornerTo(event->position() - mGrab->offset);
+}
+
+void QCPLegend::mouseReleaseEvent(QMouseEvent* event, const QPointF&)
+{
+    const std::optional<Grab> grab = std::exchange(mGrab, std::nullopt);
+    if (!grab || grab->moves || !mTogglesPlottables)
+        return;
+    for (int i = 0; i < itemCount(); ++i)
+        if (QCPLegendItem* const row = itemRaw(i); row && row->outerRect().contains(event->position().toPoint()))
+        {
+            const QCPEmissionScope scope; // a slot may delete the row or this legend
+            const QPointer<QCustomPlot> plot(mParentPlot);
+            update();
+            row->toggleAt(event->position());
+            if (plot)
+                plot->requestReplot();
+            return;
+        }
+}
+
+bool QCPLegendItem::isShown() const
+{
+    const auto* subject = dynamic_cast<const QCPLayerable*>(representedRaw());
+    return !subject || subject->visible();
+}
+
+void QCPLegendItem::toggleAt(const QPointF&)
+{
+    if (auto* subject = dynamic_cast<QCPLayerable*>(representedRaw()))
+        subject->setVisible(!subject->visible());
+}
+
 QSize QCPLegend::titleSize() const
 {
     if (!mTitle || mTitle->text().isEmpty())

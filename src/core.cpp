@@ -32,6 +32,7 @@
 #include <QThread>
 #include <memory>
 #include <algorithm>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include "misuse.h"
@@ -1891,7 +1892,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);
             bars && bars->dataPlottable().object() == plottable)
             bars->detachDataPlottable();
-    deleteALegendRow(left.legendRow);
+    deleteALegendRow(left);
     plottable->moveToLayer(nullptr, false);
     plottable->setParentLayerable(nullptr);
     forgetSystemOf(plottable);
@@ -2318,10 +2319,13 @@ QCPUnlistedPlottable QCustomPlot::unlistPlottable(QCPPlottable* plottable)
         left.group->detach(plottable, false);
     // The row leaves here, but is not deleted: the caller retires it, so a slot on its destroyed()
     // runs when the deferred free comes.
-    if (QCPLegend* const liveLegend = legend.read(nullptr, nullptr).live())
-        if (QCPPlottableLegendItem* const row
-            = liveLegend->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
-            left.legendRow = liveLegend->take(QCPHandle<QCPLayoutElement>(row));
+    for (QCPLegend* const home : { legend.read(nullptr, nullptr).live(), plottable->mRowLegend.data() })
+        if (home && !left.legendRow && !qcp::detail::goingAway(home))
+            if (QCPPlottableLegendItem* const row = home->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
+            {
+                left.legendRow = home->take(QCPHandle<QCPLayoutElement>(row));
+                left.legend = home;
+            }
     mGraphs.removeIf([plottable](const QCPGraph* graph) { return graph == plottable; });
     mPlottables.removeOne(plottable);
     return left;
@@ -2333,14 +2337,13 @@ QCPUnlistedPlottable QCustomPlot::unlistPlottable(QCPPlottable* plottable)
   row has already left the layout, so the legend re-wraps at once; its free, and the destroyed()
   that comes with it, waits for the deferred delete like any other removal.
 */
-void QCustomPlot::deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row)
+void QCustomPlot::deleteALegendRow(QCPUnlistedPlottable& left)
 {
-    if (!row)
+    if (!left.legendRow)
         return;
-    const QPointer<QCPLegend> aliveLegend(legend.read(nullptr, nullptr).live());
-    qcp::detail::retire(std::move(row), this);
-    if (aliveLegend)
-        aliveLegend->setFillOrder(aliveLegend->fillOrder(), true);
+    qcp::detail::retire(std::move(left.legendRow), this);
+    if (left.legend)
+        left.legend->setFillOrder(left.legend->fillOrder(), true);
 }
 
 /*! \internal
@@ -2352,7 +2355,7 @@ void QCustomPlot::plottableDestroyed(QCPPlottable* plottable)
 {
     QCPUnlistedPlottable left = unlistPlottable(plottable);
     // This is the delete pass: the plottable is already going, and its row leaves with it.
-    deleteALegendRow(left.legendRow);
+    deleteALegendRow(left);
     if (left.group)
         left.group->memberLeft();
 }
@@ -3999,9 +4002,6 @@ QList<QPointer<QCPAxisBase>> QCustomPlot::allAxes() const
     return axes;
 }
 
-void QCustomPlot::fitAutoscalingAxes()
-{
-    // Only the axis that owns a range fits: a follower shows its source's range and its source's
 void QCustomPlot::layOutFirst()
 {
     if (mLayingOutFirst || mViewport.isEmpty())
@@ -4010,6 +4010,9 @@ void QCustomPlot::layOutFirst()
     std::ignore = runLayoutPass(); // no layout: no place to wait for
 }
 
+void QCustomPlot::fitAutoscalingAxes()
+{
+    // Only the axis that owns a range fits: a follower shows its source's range and its source's
     // answer, and rescale() already fits a source with the data of every identity follower.
     for (const auto& axis : allAxes())
     {
@@ -5721,15 +5724,16 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 
     mPlottables.append(plottable);
     // possibly add plottable to legend:
-    if (mAutoAddPlottableToLegend && legend && plottable->legendAllowed())
+    QCPLegend* const home = plottable->homeLegend();
+    if (mAutoAddPlottableToLegend && home && plottable->legendAllowed())
     {
-        plottable->addToLegend(QCPHandle<QCPLegend>(legend));
+        plottable->addToLegend(QCPHandle<QCPLegend>(home));
         // The legend here may be on its way out: a slot the legend's teardown runs can add a
         // plottable, and the row is then refused quietly. Every live participant answers, so the
         // row is there (or the legend already had one) or the registration is a real misuse.
-        if (!qcp::detail::goingAway(legend.get()) && !qcp::detail::goingAway(this)
+        if (!qcp::detail::goingAway(home) && !qcp::detail::goingAway(this)
             && !qcp::detail::goingAway(plottable))
-            QCP_CHECK(legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
+            QCP_CHECK(home->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
                       "a live legend takes every plottable it allows");
     }
     if (!plottable->layer()) // a plottable is built outside a plot: it has none until it joins

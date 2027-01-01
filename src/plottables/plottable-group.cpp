@@ -11,15 +11,6 @@
 
 namespace
 {
-// Whether the plottable has its row in its plot's legend. Asked before the row goes, so a later
-// restore knows to give it back.
-bool hasDefaultLegendRow(QCPPlottable* plottable)
-{
-    QCustomPlot* plot = plottable->parentPlot().get();
-    return plot && plot->legend
-           && plot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable));
-}
-
 // Same dimming as a hidden plottable's row in SciQLopPlots.
 constexpr int kHiddenRowAlpha = 90;
 
@@ -196,7 +187,9 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
         previous->detach(plottable, false); // still out of the legend; its row-on-leave stays
     else
     {
-        plottable->mRowOnLeave = hasDefaultLegendRow(plottable);
+        // Asked before the row goes, so a later restore knows to give it back.
+        QCPLegend* const home = plottable->homeLegend();
+        plottable->mRowOnLeave = home && home->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable));
         plottable->removeFromLegend();
     }
     plottable->mGroup = this;
@@ -260,7 +253,7 @@ void QCPPlottableGroup::detach(QCPPlottable* plottable, bool restoreRow)
     plottable->mGroup = nullptr;
     // A legend that is going away takes no new row, and that refusal is the answer rather than a
     // misuse: addToLegend says so quietly, so the restore asks it and reports nothing of its own.
-    if (restoreRow && plottable->mRowOnLeave && mParentPlot && mParentPlot->legend)
+    if (restoreRow && plottable->mRowOnLeave && plottable->homeLegend())
         plottable->addToLegend();
 }
 
@@ -298,17 +291,25 @@ void QCPPlottableGroup::updateLegendRow()
     // every teardown refusal is.
     if (qcp::detail::goingAway(this) || !mParentPlot)
         return;
-    QCPLegend* legend = mParentPlot->legend;
-    const bool wantsRow = legend && !membersRaw().isEmpty();
+    // The legend of its first member: the members may be in several rects.
+    const auto members = membersRaw();
+    QCPLegend* const legend = members.isEmpty() ? nullptr : members.first()->homeLegend();
+    QCPLegend* const before = mLegendRow ? mLegendRow->parentLegend().get() : nullptr;
+    const bool wantsRow = legend;
+    if (before && legend && before != legend)
+    {
+        before->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+        mLegendRow = nullptr;
+    }
     if (wantsRow && !mLegendRow)
     {
         auto row = std::make_unique<QCPPlottableGroupLegendItem>(legend, this);
         mLegendRow = row.get();
         legend->addItem(std::move(row));
     }
-    else if (!wantsRow && mLegendRow && legend)
+    else if (!wantsRow && before)
     {
-        legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+        before->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
         // The row left the legend at once and is freed later: the group names it no more, or a row
         // nothing shows would keep a member from making a new one.
         mLegendRow = nullptr;
@@ -339,7 +340,7 @@ QCPPlottable* QCPPlottableGroupLegendItem::iconMember() const
     if (!mGroup)
         return nullptr;
     const auto live = mGroup->membersRaw();
-    auto shown = std::find_if(live.cbegin(), live.cend(), isShown);
+    auto shown = std::find_if(live.cbegin(), live.cend(), ::isShown);
     if (shown != live.cend())
         return *shown;
     return live.isEmpty() ? nullptr : live.first();
@@ -431,4 +432,10 @@ QSize QCPPlottableGroupLegendItem::minimumOuterSizeHint() const
     return { iconSize.width() + legendIconTextPadding() + textSize.width()
                  + mMargins.left() + mMargins.right(),
              qMax(textSize.height(), iconSize.height()) + mMargins.top() + mMargins.bottom() };
+}
+
+void QCPPlottableGroupLegendItem::toggleAt(const QPointF&)
+{
+    if (mGroup)
+        mGroup->setVisible(!mGroup->visible());
 }

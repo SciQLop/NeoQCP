@@ -1492,6 +1492,32 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(QCP::AxisRatio topLeft,
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }
 
+QCPLegendOps<QCPLegend> QCPAxisRect::legend() const
+{
+    return QCPLegendOps<QCPLegend>(mLegend.data());
+}
+
+QCPLegendOps<QCPLegend> QCPAxisRect::addLegend()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPLegendOps<QCPLegend> { });
+    if (mLegend)
+        return legend();
+    if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
+        return { };
+    QCP_CHECK_OR_RETURN(mParentPlot, "a legend needs a rect of a live plot", QCPLegendOps<QCPLegend> { });
+    const QCPEmissionScope scope;
+    QCPLegend* const before = mParentPlot->legend.read(nullptr, nullptr).live();
+    auto made = std::make_unique<QCPLegend>();
+    mLegend = made.get();
+    mInsetLayout->addElement(std::move(made), Qt::AlignRight | Qt::AlignTop);
+    if (!before) // a plot without a legend takes the next one that joins it for its own
+        mParentPlot->legend = nullptr;
+    for (const auto& plottable : plottables())
+        if (plottable)
+            plottable->moveRow(before);
+    return legend();
+}
+
 /*! \internal
 
   The topmost layer of this rect's inset subtree: its own axes layer, or those of the insets nested

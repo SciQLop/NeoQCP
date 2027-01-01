@@ -1,7 +1,33 @@
 #include "snippets.h"
+#include <vector>
 
 #include <cmath>
 #include <numbers>
+
+DOC_SNIPPET(layout_best_legend, 600, 420)
+{
+    // [layout_best_legend]
+    std::vector<double> t(200), rise(200), fall(200);
+    for (std::size_t i = 0; i < t.size(); ++i)
+    {
+        t[i] = double(i) / 20;
+        rise[i] = 1 - std::exp(-t[i]);
+        fall[i] = std::exp(-t[i] / 2) * std::cos(4 * t[i]);
+    }
+    customPlot->setAxisRectGrid(2, 1);
+    auto top = customPlot->axisRect(0, 0), bottom = customPlot->axisRect(1, 0);
+    top->line(t, rise, { .name = "charge" });
+    customPlot->legend->setVisible(true);
+    customPlot->legend->setPlacement(QCPLegend::Placement::Best);
+    customPlot->legend->setDraggable(true);
+    customPlot->legend->setTogglesPlottables(true);
+
+    auto legend = bottom->addLegend();
+    bottom->line(t, fall, { .name = "current" });
+    legend->setPlacement(QCPLegend::Placement::Best);
+    customPlot->rescaleAxes();
+    // [/layout_best_legend]
+}
 
 DOC_SNIPPET(layout_title, 600, 380)
 {

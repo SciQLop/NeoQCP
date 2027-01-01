@@ -2988,6 +2988,26 @@ void QCPLayoutInset::setInsetRect(int index, const QRectF& rect)
     mInsetRect[index] = rect;
 }
 
+QRect qcp::detail::alignedIn(const QRect& area, const QSize& size, Qt::Alignment alignment)
+{
+    QRect placed(QPoint(int(area.x() + area.width() * 0.5 - size.width() * 0.5),
+                        int(area.y() + area.height() * 0.5 - size.height() * 0.5)), size);
+    if (alignment.testFlag(Qt::AlignLeft))
+        placed.moveLeft(area.x());
+    else if (alignment.testFlag(Qt::AlignRight))
+        placed.moveRight(area.right());
+    if (alignment.testFlag(Qt::AlignTop))
+        placed.moveTop(area.y());
+    else if (alignment.testFlag(Qt::AlignBottom))
+        placed.moveBottom(area.bottom());
+    return placed;
+}
+
+Qt::Alignment QCPLayoutElement::chosenAlignment(const QRect&, const QSize&, Qt::Alignment current) const
+{
+    return current;
+}
+
 /* inherits documentation from base class */
 void QCPLayoutInset::layoutChildren()
 {
@@ -3039,24 +3059,10 @@ void QCPLayoutInset::layoutChildren()
         }
         else if (placements.at(i) == ipBorderAligned)
         {
-            insetRect.setSize(finalMinSize);
-            Qt::Alignment al = alignments.at(i);
-            if (al.testFlag(Qt::AlignLeft))
-                insetRect.moveLeft(rect().x());
-            else if (al.testFlag(Qt::AlignRight))
-                insetRect.moveRight(rect().right());
-            else
-                insetRect.moveLeft(
-                    int(rect().x() + rect().width() * 0.5
-                        - finalMinSize.width() * 0.5)); // default to Qt::AlignHCenter
-            if (al.testFlag(Qt::AlignTop))
-                insetRect.moveTop(rect().y());
-            else if (al.testFlag(Qt::AlignBottom))
-                insetRect.moveBottom(rect().bottom());
-            else
-                insetRect.moveTop(
-                    int(rect().y() + rect().height() * 0.5
-                        - finalMinSize.height() * 0.5)); // default to Qt::AlignVCenter
+            const Qt::Alignment chosen = el->chosenAlignment(rect(), finalMinSize, alignments.at(i));
+            if (chosen != alignments.at(i) && i < mElements.size() && mElements.at(i) == el)
+                mInsetAlignment[i] = chosen;
+            insetRect = qcp::detail::alignedIn(rect(), finalMinSize, chosen);
         }
         el->setOuterRect(insetRect);
     }

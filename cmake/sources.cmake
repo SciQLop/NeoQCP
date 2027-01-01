@@ -76,6 +76,7 @@ set(NEOQCP_SOURCES
     src/layoutelements/layoutelement-axisrect.cpp
     src/layoutelements/layoutelement-colorscale.cpp
     src/layoutelements/layoutelement-legend.cpp
+    src/layoutelements/legend-placement.cpp
     src/layoutelements/layoutelement-legend-group.cpp
     src/layoutelements/layoutelement-legend-intervals.cpp
     src/layoutelements/layoutelement-textelement.cpp
@@ -199,6 +200,7 @@ set(NEOQCP_MOC_HEADERS
     src/layoutelements/layoutelement-axisrect.h
     src/layoutelements/layoutelement-colorscale.h
     src/layoutelements/layoutelement-legend.h
+    src/layoutelements/legend-placement.h
     src/layoutelements/layoutelement-legend-group.h
     src/layoutelements/layoutelement-legend-intervals.h
     src/layoutelements/layoutelement-textelement.h

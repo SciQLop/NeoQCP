@@ -48,6 +48,8 @@ signals:
 
 protected:
     void draw(QCPPainter* painter) override;
+    //! The line whose row is at \a pos, or the whole graph at the header.
+    void toggleAt(const QPointF& pos) override;
     void selectEvent(QMouseEvent* event, bool additive, const QVariant& details, bool* selectionStateChanged) override;
 
 private:

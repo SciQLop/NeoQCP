@@ -140,6 +140,8 @@ public:
     virtual void markLayoutAppearanceDirty();
     [[nodiscard]] virtual QSize minimumOuterSizeHint() const;
     [[nodiscard]] virtual QSize maximumOuterSizeHint() const;
+    //! Where an inset layout aligns this element, which \a size in \a area: \a current unless it has a better place.
+    [[nodiscard]] virtual Qt::Alignment chosenAlignment(const QRect& area, const QSize& size, Qt::Alignment current) const;
     [[nodiscard]] virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const;
 
     // reimplemented virtual methods:
@@ -501,6 +503,12 @@ private:
 
     Q_DISABLE_COPY_MOVE(QCPLayoutGrid)
 };
+
+namespace qcp::detail
+{
+//! A rect of \a size at the side or corner of \a area; centred along a direction \a alignment does not name.
+[[nodiscard]] QCP_LIB_DECL QRect alignedIn(const QRect& area, const QSize& size, Qt::Alignment alignment);
+}
 
 class QCP_LIB_DECL QCPLayoutInset : public QCPLayout
 {

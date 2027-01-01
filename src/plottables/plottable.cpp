@@ -1175,6 +1175,7 @@ void QCPPlottable::doSetSystemRaw(QCPCoordinateSystem* system)
     }
     const QCPAxis* keyBefore = keyAxisRaw();
     const QCPAxis* valueBefore = valueAxisRaw();
+    QCPLegend* const legendBefore = homeLegend();
     // A late join (registerJoinedPlottable) and the axes signal: everything waits until the frame
     // is taken, as a slot may delete this plottable or the plot.
     const QCPEmissionScope scope;
@@ -1201,6 +1202,7 @@ void QCPPlottable::doSetSystemRaw(QCPCoordinateSystem* system)
                   "the plottable cannot join its parent plot");
     update(); // the new frame's recording, then whatever follows an axis pair
     systemDidChange();
+    moveRow(legendBefore);
     qcpEmit(this, mParentPlot, &QCPPlottable::systemChanged, mSystem.get());
     axesMoved(keyBefore, valueBefore);
 }
@@ -1604,6 +1606,7 @@ void QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
     // teardown refusal is.
     if (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
         return;
+    mRowLegend = target;
     doAddToLegend(target);
 }
 
@@ -1638,11 +1641,9 @@ void QCPPlottable::setWantsLegend(bool wants)
     mWantsLegend = wants;
     if (mGroup)
         mRowOnLeave = wants;
-    else if (wants && mParentPlot && mParentPlot->legend)
+    else if (QCPLegend* const home = homeLegend(); wants && home)
         addToLegend();
-    else if (mParentPlot && mParentPlot->legend
-             && !qcp::detail::goingAway(mParentPlot->legend.get())
-             && mParentPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
+    else if (home && !qcp::detail::goingAway(home) && home->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
         removeFromLegend();
     qcpEmit(this, mParentPlot, &QCPPlottable::wantsLegendChanged, mWantsLegend);
 }
@@ -1655,8 +1656,32 @@ void QCPPlottable::setWantsLegend(bool wants)
 */
 void QCPPlottable::addToLegend()
 {
-    if (mParentPlot && mParentPlot->legend)
-        addToLegend(mParentPlot->legend);
+    if (QCPLegend* const home = homeLegend())
+        addToLegend(QCPHandle<QCPLegend>(home));
+}
+
+QCPLegend* QCPPlottable::homeLegend() const
+{
+    if (!mParentPlot)
+        return nullptr;
+    const auto* rect = mSystem ? qobject_cast<const QCPAxisRect*>(mSystem->area().get()) : nullptr;
+    QCPLegend* const own = rect && !qcp::detail::goingAway(rect) ? rect->legend().get() : nullptr;
+    return own ? own : mParentPlot->legend.read(nullptr, nullptr).live();
+}
+
+void QCPPlottable::moveRow(QCPLegend* before)
+{
+    if (mGroup)
+        return mGroup->updateLegendRow();
+    if (!before || before == homeLegend())
+        return;
+    bool hasRow = false; // of any kind: an interval plottable has one for each category
+    for (int i = 0; i < before->itemCount() && !hasRow; ++i)
+        hasRow = before->itemRaw(i) && before->itemRaw(i)->representedRaw() == this;
+    if (!hasRow)
+        return;
+    removeFromLegend(QCPHandle<QCPLegend>(before));
+    addToLegend();
 }
 
 /*! \overload
@@ -1690,8 +1715,8 @@ void QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
 */
 void QCPPlottable::removeFromLegend() const
 {
-    if (mParentPlot && mParentPlot->legend)
-        removeFromLegend(mParentPlot->legend);
+    if (QCPLegend* const home = homeLegend())
+        removeFromLegend(QCPHandle<QCPLegend>(home));
 }
 
 /*! \internal

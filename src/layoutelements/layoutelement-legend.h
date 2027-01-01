@@ -26,6 +26,7 @@
 #ifndef QCP_LAYOUTELEMENT_LEGEND_H
 #define QCP_LAYOUTELEMENT_LEGEND_H
 
+#include <optional>
 #include "../handle-fwd.h"
 #include "../coords.h"
 #include "../global.h"
@@ -126,6 +127,10 @@ protected:
     //! it, and is refused quietly. Not part of the surface: only the legend and the row itself ask.
     [[nodiscard]] virtual QCPTeardown* representedRaw() const { return nullptr; }
 
+    //! Whether what the row stands for is shown, and to hide or show it: the part of it at \a pos.
+    [[nodiscard]] virtual bool isShown() const;
+    virtual void toggleAt(const QPointF& pos);
+
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
@@ -209,6 +214,10 @@ class QCP_LIB_DECL QCPLegend : public QCPLayoutGrid
     Q_PROPERTY(QColor selectedTextColor READ selectedTextColor WRITE setSelectedTextColor NOTIFY
                    selectedTextColorChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
+    Q_PROPERTY(Placement placement READ placement WRITE setPlacement NOTIFY placementChanged)
+    Q_PROPERTY(bool draggable READ draggable WRITE setDraggable NOTIFY draggableChanged)
+    Q_PROPERTY(bool togglesPlottables READ togglesPlottables WRITE setTogglesPlottables NOTIFY
+                   togglesPlottablesChanged)
     /// \endcond
 
 public:
@@ -231,6 +240,16 @@ public:
     Q_ENUM(SelectablePart)
     Q_DECLARE_FLAGS(SelectableParts, SelectablePart)
     Q_FLAG(SelectableParts)
+
+    //! Who decides where the legend is in its axis rect.
+    enum class Placement
+    {
+        Fixed ///< The caller, with \ref QCPLayoutInset::setInsetAlignment
+        ,
+        Best ///< The side or corner where it covers the least of the data, chosen on each replot but not while the
+             ///< mouse drags something. It stays where it is as long as no other place covers less.
+    };
+    Q_ENUM(Placement)
 
     explicit QCPLegend();
     virtual ~QCPLegend() override;
@@ -299,12 +318,26 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPTextElement> titleElement() const;
     [[nodiscard]] QCPTextStyle titleStyle() const { return mTitleStyle; }
 
+    [[nodiscard]] Placement placement() const { return mPlacement; }
+    void setPlacement(Placement placement);
+    //! The left button drags the legend within its axis rect. To move it ends \ref Placement::Best.
+    [[nodiscard]] bool draggable() const { return mDraggable; }
+    void setDraggable(bool draggable);
+    //! A click on a row hides what it stands for, or shows it again: a plottable, one line of a graph, a group. The
+    //! row stays, dimmed.
+    [[nodiscard]] bool togglesPlottables() const { return mTogglesPlottables; }
+    void setTogglesPlottables(bool toggles);
+
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
     [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
     [[nodiscard]] virtual QSize maximumOuterSizeHint() const override;
     [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
+    [[nodiscard]] Qt::Alignment chosenAlignment(const QRect& area, const QSize& size,
+                                                Qt::Alignment current) const override;
+    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursor(const QPointF& pos,
+                                                             Qt::KeyboardModifiers modifiers) const override;
 
     // non-virtual methods:
     [[nodiscard]] QCPHandle<QCPLegendItem> item(int index) const;
@@ -323,6 +356,9 @@ public:
     [[nodiscard]] QList<QCPHandle<QCPLegendItem>> selectedItems() const;
 
 signals:
+    void placementChanged(QCPLegend::Placement placement);
+    void draggableChanged(bool draggable);
+    void togglesPlottablesChanged(bool togglesPlottables);
     void selectionChanged();
     void selectableChanged();
     void borderPenChanged(const QPen& borderPen);
@@ -397,6 +433,24 @@ private:
     QString mPendingTitle; // set before the legend had a plot to make the element in
 
     friend class QCustomPlot;
+    struct Grab
+    {
+        QPointF offset; // of the mouse from the corner of the legend
+        bool moves = false;
+    };
+    Placement mPlacement = Placement::Fixed;
+    bool mDraggable = false;
+    bool mTogglesPlottables = false;
+    std::optional<Grab> mGrab;
+
+    //! The inset layout it can move in, null in a layout of another kind.
+    [[nodiscard]] QCPLayoutInset* insetRaw() const;
+    [[nodiscard]] int indexIn(const QCPLayoutInset& inset) const;
+    void moveCornerTo(const QPointF& corner);
+    void mousePressEvent(QMouseEvent* event, const QVariant& details) override;
+    void mouseMoveEvent(QMouseEvent* event, const QPointF& startPos) override;
+    void mouseReleaseEvent(QMouseEvent* event, const QPointF& startPos) override;
+
     friend class QCPLegendItem;
     friend class QCPPlottable; // walks the rows raw when a name change marks them
 };
@@ -412,6 +466,18 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
+    Ret setPlacement(QCPLegend::Placement placement)
+    {
+        return this->apply([&](T& p) { p.setPlacement(placement); });
+    }
+    Ret setDraggable(bool draggable)
+    {
+        return this->apply([&](T& p) { p.setDraggable(draggable); });
+    }
+    Ret setTogglesPlottables(bool toggles)
+    {
+        return this->apply([&](T& p) { p.setTogglesPlottables(toggles); });
+    }
     Ret setBorderPen(const QPen& pen)
     {
         return this->apply([&](T& p) { p.setBorderPen(pen); });

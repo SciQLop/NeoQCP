@@ -477,6 +477,8 @@ protected:
     //! projection, the unresolved pair while there is no system, null in any other system.
     [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
+    //! The legend its row belongs in: the one of its axis rect (QCPAxisRect::addLegend), or the plot's.
+    [[nodiscard]] QCPLegend* homeLegend() const;
     //! The frame raw, for the per-object view builder.
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const { return mSystem.get(); }
 
@@ -648,6 +650,10 @@ private:
         mKeyAxis = nullptr;
         mValueAxis = nullptr;
     }
+
+    //! Takes its row, and its group's, from \a before to the legend it belongs in now.
+    void moveRow(QCPLegend* before);
+    QPointer<QCPLegend> mRowLegend; // where its row went last: a dying plottable can ask its axis rect no more
 
     friend class QCustomPlot;
     friend class QCPSelectionDecorator;

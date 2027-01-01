@@ -778,6 +778,7 @@
     <rejection class="QCPLine" field-name="mScatterSkip"/>
     <rejection class="QCPPlottable" function-name="dependentLayersRaw"/>
     <rejection class="QCPPlottable" function-name="followedPoint"/>
+    <rejection class="QCPPlottable" function-name="homeLegend"/>
     <rejection class="QCPGraph" function-name="followedPoint"/>
     <rejection class="QCPCurve" function-name="followedPoint"/>
     <rejection class="QCPPolarGraph" function-name="followedPoint"/>
@@ -873,8 +874,8 @@
     <rejection class="QCustomPlot" field-name="mUnsettledLayouts"/>
     <rejection class="QCustomPlot" field-name="mViewEpoch"/>
     <rejection class="QCustomPlot" field-name="mViewportWidgetSize"/>
-    <rejection class="QCustomPlot" field-name="mWasShown"/>
     <rejection class="QCustomPlot" field-name="mLayingOutFirst"/>
+    <rejection class="QCustomPlot" field-name="mWasShown"/>
     <rejection class="QCustomPlot" field-name="mWidgetEventDepth"/>
     <rejection class="QCustomPlot" function-name="plottablesRaw"/>
 
@@ -3722,6 +3723,19 @@
                 %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
+        <!-- The legend of this rect alone. -->
+        <add-function signature="addLegend()" return-type="QCPLegend*">
+            <inject-code class="target" position="beginning">
+                QCPLegend* result = %CPPSELF->addLegend().get();
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLegend_IDX]), result, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
+        <add-function signature="legend()const" return-type="QCPLegend*">
+            <inject-code class="target" position="beginning">
+                QCPLegend* result = %CPPSELF->legend().get();
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLegend_IDX]), result, %CPPSELF->parentPlot());
+            </inject-code>
+        </add-function>
         <!-- setFrame's options become keyword arguments (ticks, grid). -->
         <!-- setTitle's style is a keyword (style=), which needs a default. None or omitted means no style: the stored one stays. -->
         <!-- style is a Python object checked by hand so a wrong type is refused with a TypeError that names it, like belowBrush. -->
@@ -5586,6 +5600,7 @@
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <enum-type name="Placement" python-type="IntEnum"/>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
         <modify-function signature="item(int)const" remove="all"/>
         <add-function signature="item(int@index@)const" return-type="QCPLegendItem*">

@@ -197,6 +197,7 @@ COVERED = {
     "tripcolor": (lambda e: e.rect.tripcolor([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), B.QCPTriangleMap),
     "kde": (lambda e: e.rect.kde([0.0, 1.0, 2.0], [0.0, 2.0, 1.0]), B.QCPColorMap),
     "stem": (lambda e: e.rect.stem([0.0, 1.0], [1.0, 2.0]), B.QCPGraph),
+    "addLegend": (lambda e: e.rect.addLegend(), B.QCPLegend),
     "tricontour": (lambda e: e.rect.tricontour([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0], [1.5]), B.QCPTriangleMap),
     "tricontourf": (lambda e: e.rect.tricontourf([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), B.QCPTriangleMap),
     "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),

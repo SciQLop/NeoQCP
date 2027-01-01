@@ -78,6 +78,7 @@ class QCPStackedAreas;
 struct QCPStackOptions;
 class QCPEvents;
 struct QCPEventsOptions;
+class QCPLegend;
 class QCPBubbles;
 class QCPHexbin;
 class QCPTriangleMap;
@@ -786,6 +787,12 @@ public:
     //! follows this rect and goes with it.
     QCPAxisRectOps<QCPAxisRect> addInset(QCP::AxisRatio topLeft, QCP::AxisRatio bottomRight);
 
+    //! A legend of this rect's own, in its top right corner: the plottables of this rect have their rows there, no
+    //! longer in QCustomPlot::legend. Asked again, it gives the same one.
+    QCPLegendOps<QCPLegend> addLegend();
+    //! The legend addLegend() made; empty without one.
+    [[nodiscard]] QCPLegendOps<QCPLegend> legend() const;
+
     //! Whether addInset() made this rect (it has layers of its own and is not a cell of a grid).
     [[nodiscard]] bool isInset() const { return mIsInset; }
 
@@ -860,6 +867,7 @@ protected:
     QList<QCPRange> mDragStartHorzRange, mDragStartVertRange;
     QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
     QCP::AntialiasedElements mAAWheelBackup, mNotAAWheelBackup;
+    QPointer<QCPLegend> mLegend;
     bool mDragging;
     bool mWheelZooming = false;
     QTimer mWheelZoomRestoreTimer;

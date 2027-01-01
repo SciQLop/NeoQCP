@@ -157,6 +157,17 @@ double QCPGroupLegendItem::selectTest(const QPointF& pos, bool onlySelectable, Q
     return mParentPlot->selectionTolerance().px * 0.99;
 }
 
+void QCPGroupLegendItem::toggleAt(const QPointF& pos)
+{
+    QVariant details;
+    const bool hit = selectTest(pos, false, &details) >= 0;
+    const int component = hit ? details.toMap().value(QStringLiteral("componentIndex"), -1).toInt() : -1;
+    if (component >= 0 && graphRaw() && graphRaw()->visible())
+        graphRaw()->setComponentVisible(component, !graphRaw()->component(component).visible);
+    else
+        QCPPlottableLegendItem::toggleAt(pos);
+}
+
 void QCPGroupLegendItem::selectEvent([[maybe_unused]] QMouseEvent* event,
                                      [[maybe_unused]] bool additive, const QVariant& details,
                                      bool* selectionStateChanged)

@@ -81,6 +81,7 @@ private:
     bool mShown = false; // visible() as last signalled
 
     friend class QCustomPlot;
+    friend class QCPPlottable; // moveRow(): updateLegendRow()
     friend class QCPPlottableGroupLegendItem; // reads membersRaw() per legend-row draw
     friend void qcp::detail::removeObject(QCPPlottableGroup& group); // takeGroup()
 };
@@ -105,6 +106,9 @@ public:
 
 protected:
     [[nodiscard]] QCPTeardown* representedRaw() const override { return mGroup.data(); }
+    //! Its own colours dim the row of a hidden group.
+    [[nodiscard]] bool isShown() const override { return true; }
+    void toggleAt(const QPointF& pos) override;
     void draw(QCPPainter* painter) override;
     [[nodiscard]] QSize minimumOuterSizeHint() const override;
 
