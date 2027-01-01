@@ -660,6 +660,15 @@ void TestShortcutsMpl::aNotchNeedsTheSamples()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
+void TestShortcutsMpl::newNotchesAreAnnounced()
+{
+    const std::vector<double> one { 1 };
+    const auto box = mPlot->axisRect()->boxplot(one, one, one, one, one, one);
+    QSignalSpy committed(box.get(), &QCPPlottable::dataCommitted);
+    box->setNotches(one, one);
+    QCOMPARE(committed.size(), 1);
+}
+
 void TestShortcutsMpl::notchesGoWithTheirBoxes()
 {
     const std::vector<double> samples { 1, 2, 3, 4, 5, 6, 7, 8 };

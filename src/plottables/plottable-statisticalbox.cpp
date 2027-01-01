@@ -321,6 +321,7 @@ void QCPStatisticalBox::setNotches(std::vector<double> keys, std::vector<double>
         return; // refused and reported
     mNotches = std::move(notches);
     update();
+    emitDataCommitted();
 }
 
 double QCPStatisticalBox::notch(double key) const
