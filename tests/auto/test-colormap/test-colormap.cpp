@@ -2895,6 +2895,23 @@ void TestColorMap::aMapGoesUnderTheLinesAddedBeforeIt()
   QCustomPlot polar;
   polar.plotLayout()->clear();
   auto *area = new QCPPolarArea(&polar);
+
+// The grid of an axis rect added later stayed on "main", so it was drawn over the colour maps, which
+// are on "maps" below it.
+void TestColorMap::theGridOfALaterAxisRectGoesUnderItsMap()
+{
+  auto later = mPlot->add<QCPAxisRect>(0, 1);
+  const auto map = later->add<QCPColorMap>();
+  const auto extra = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
+  for (const QCPAxis* axis : { later->axis(QCPAxis::atBottom).get(), later->axis(QCPAxis::atLeft).get(), extra.get() })
+  {
+    QCOMPARE(axis->grid()->layer()->name(), QStringLiteral("grid"));
+    QVERIFY(axis->grid()->layer()->index() < map->layer()->index());
+  }
+  mPlot->addLayer(QStringLiteral("own"));
+  mPlot->setCurrentLayer(QStringLiteral("own"));
+  QCOMPARE(mPlot->axisRect()->addAxis(QCPAxis::atLeft)->grid()->layer()->name(), QStringLiteral("own"));
+}
   QVERIFY(polar.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
   QCOMPARE(area->add<QCPPolarColorMap>()->layer()->name(), QStringLiteral("maps"));
   QVERIFY(map->layer()->index() < graph->layer()->index());

@@ -122,6 +122,7 @@ private slots:
   void arrayCellEdgesPlaceUnevenCells();
   void aMapGoesUnderTheLinesAddedBeforeIt();
   void aMapFollowsACurrentLayerTheUserChose();
+  void theGridOfALaterAxisRectGoesUnderItsMap();
 
 private:
   QCustomPlot *mPlot;

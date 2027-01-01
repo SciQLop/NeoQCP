@@ -14,6 +14,8 @@ Layers.
         set. An inset has a layer of its own for them too, "inset N maps", between "inset N back" and "inset N data".
   - A buffered layer with nothing on it costs no paint buffer: it draws into a shared one until something joins it.
         "maps" and an empty "annotations" are free in a plot that does not use them.
+  - The grid of an axis added later (a second axis rect, addAxis()) goes on the "grid" layer while the current layer
+        is "main". It went on "main", over the colour maps.
   - ABI: QCPPlottable has a new virtual, defaultLayerName(), and QCPLayer a new member.
 
 Dashed lines draw on desktop OpenGL and in the browser (WebGL): their shader used integer %, which GLSL 1.20 and

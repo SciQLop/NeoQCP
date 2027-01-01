@@ -727,6 +727,9 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     // A rect being destroyed deletes its children: an axis made on it stays free-standing.
     setParent(qcp::detail::liveOrNull(parent));
     mGrid->setVisible(false);
+    // Under the colour maps too, which go on a layer below "main". Another current layer wins.
+    if (mParentPlot && mParentPlot->mCurrentLayer && mParentPlot->mCurrentLayer->name() == QLatin1String("main"))
+        mGrid->setLayer(standardLayer(mParentPlot, QLatin1String("grid")));
     setAntialiased(false);
     // The axis is on that layer already, but it goes back in front of the grid.
     if (mParentPlot && mParentPlot->mCurrentLayer)
