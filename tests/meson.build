@@ -48,6 +48,12 @@ test('check-nodiscard',
             meson.project_source_root()],
      timeout: 120)
 
+# Every picture of the guide has its place in the online gallery.
+test('check-gallery',
+     python3,
+     args: [meson.project_source_root() / 'examples' / 'wasm-gallery' / 'catalogue.py',
+            meson.project_source_root()])
+
 # A shared build on Windows hides a class without QCP_LIB_DECL.
 test('check-exports',
      python3,

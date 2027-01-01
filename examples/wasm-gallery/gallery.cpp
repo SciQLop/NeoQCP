@@ -1,18 +1,15 @@
-// The user-guide snippets, one live plot at a time.
+// The live plot of the gallery page: one user-guide snippet at a time. The list, the search and the code around
+// it are the page's own (gallery.js), which calls the functions bound at the end.
 #include "snippets.h"
 
 #include <QApplication>
-#include <QHBoxLayout>
-#include <QListWidget>
 #include <QTimer>
-#include <QUrlQuery>
+#include <QVBoxLayout>
 
-#include <algorithm>
+#include <emscripten/bind.h>
+
 #include <memory>
-
-#ifdef __EMSCRIPTEN__
-#include <emscripten/val.h>
-#endif
+#include <string>
 
 std::vector<DocSnippet>& doc_snippets()
 {
@@ -20,53 +17,29 @@ std::vector<DocSnippet>& doc_snippets()
     return all;
 }
 
-// The plot named by ?plot=<name> in the page address, so the docs can link to one plot.
-QString requested_plot()
+namespace
 {
-#ifdef __EMSCRIPTEN__
-    const auto search = emscripten::val::global("location")["search"].as<std::string>();
-    return QUrlQuery(QString::fromStdString(search).mid(1)).queryItemValue("plot");
-#else
-    return {};
-#endif
-}
-
-class Gallery : public QWidget
+class Stage : public QWidget
 {
 public:
-    Gallery()
+    Stage()
     {
-        auto* layout = new QHBoxLayout(this);
-        mList = new QListWidget;
-        mList->setMaximumWidth(260);
-        layout->addWidget(mList);
-        auto names = QStringList();
-        for (const auto& snippet : doc_snippets())
-            if (snippet.hasImage)
-                names.append(QString::fromLatin1(snippet.name));
-        // The showcase plots first, then the guide's examples.
-        std::stable_partition(names.begin(), names.end(),
-                              [](const QString& name) { return name.startsWith("gallery_"); });
-        mList->addItems(names);
-        connect(mList, &QListWidget::currentTextChanged, this, &Gallery::show_snippet);
         // An empty plot before the first show, so the window composites through QRhi from the
-        // start: switching a shown window to QRhi loses the WebGL context. The real plot comes
-        // once the window has its real size, which some plots (the orbit's 1:1 axes) depend on.
-        mPlot = std::make_unique<QCustomPlot>();
-        layout->addWidget(mPlot.get());
-        const int row = int(std::max<qsizetype>(0, names.indexOf(requested_plot())));
-        QTimer::singleShot(0, this, [this, row] { mList->setCurrentRow(row); });
+        // start: switching a shown window to QRhi loses the WebGL context. The page asks for the
+        // real one once the window has its real size, which some plots (the orbit's 1:1 axes) depend on.
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        newPlot();
     }
 
-private:
-    void show_snippet(const QString& name)
+    void show_snippet(const std::string& name)
     {
-        mPlot = std::make_unique<QCustomPlot>();
-        layout()->addWidget(mPlot.get());
+        mName = name;
+        newPlot();
         layout()->activate();
-        mPlot->setViewport(mPlot->rect());   // its resize event only comes once shown
+        mPlot->setViewport(mPlot->rect()); // its resize event only comes once shown
         for (const auto& snippet : doc_snippets())
-            if (name == QLatin1String(snippet.name))
+            if (mName == snippet.name)
                 snippet.draw(mPlot.get());
         // A snippet may have set its own interactions; every plot here can be explored, with
         // pan, wheel zoom and trackpad gestures.
@@ -75,15 +48,56 @@ private:
         mPlot->replot();
     }
 
-    QListWidget* mList = nullptr;
+    void set_dark(bool dark)
+    {
+        mDark = dark;
+        if (!mName.empty())
+            show_snippet(mName);
+    }
+
+    void reset_view() { mPlot->resetView(); }
+
+private:
+    //! The theme comes before the snippet: one that sets its own keeps it.
+    void newPlot()
+    {
+        mPlot = std::make_unique<QCustomPlot>();
+        if (mDark)
+            mPlot->setTheme(QCPTheme::dark(mPlot.get()));
+        layout()->addWidget(mPlot.get());
+    }
+
     std::unique_ptr<QCustomPlot> mPlot;
+    std::string mName;
+    bool mDark = false;
 };
+
+Stage* stage = nullptr;
+
+//! Runs \a action from Qt's event loop: the page calls from outside it.
+template <typename Action>
+void later(Action action)
+{
+    if (stage)
+        QTimer::singleShot(0, stage, std::move(action));
+}
+} // namespace
+
+EMSCRIPTEN_BINDINGS(gallery)
+{
+    emscripten::function("showPlot", +[](std::string name) { later([name] { stage->show_snippet(name); }); });
+    emscripten::function("setDark", +[](bool dark) { later([dark] { stage->set_dark(dark); }); });
+    emscripten::function("resetView", +[] { later([] { stage->reset_view(); }); });
+}
 
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
-    Gallery gallery;
-    gallery.setWindowState(Qt::WindowFullScreen);
-    gallery.show();
-    return app.exec();
+    Stage window;
+    stage = &window;
+    window.setWindowState(Qt::WindowFullScreen);
+    window.show();
+    const int result = app.exec();
+    stage = nullptr;
+    return result;
 }

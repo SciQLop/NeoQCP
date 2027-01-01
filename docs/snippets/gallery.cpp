@@ -8,6 +8,7 @@
 #include <memory>
 #include <numbers>
 #include <random>
+#include <utility>
 #include <vector>
 
 DOC_SNIPPET(gallery_space_weather, 800, 560)
@@ -145,10 +146,12 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     detailRect->yAxis().setRange(-2, 4.5);
     detailRect->xAxis().setRange(window.lower, window.upper).setLabel("time [s]");
 
-    auto marker = customPlot->add<QCPItemRect>();   // where the detail view looks
-    marker->topLeft->set(QCP::Data { window.lower - 40, 4.3 });
-    marker->bottomRight->set(QCP::Data { window.upper + 40, -1.8 });
-    marker->setPen(QPen(QColor(214, 39, 40), 1.5));
+    // Where the detail view looks: the span follows it, and dragging the span moves the view.
+    auto marker = ax->axvspan(window.lower, window.upper, { .pen = QPen(QColor(214, 39, 40), 1.5),
+                                                            .brush = QColor(214, 39, 40, 60) });
+    QObject::connect(detailRect->xAxis().get(), &QCPAxis::rangeChanged, marker.get(), &QCPItemSpan::setRange);
+    QObject::connect(marker.get(), &QCPItemSpan::rangeChanged, detailRect->xAxis().get(),
+                     qOverload<const QCPRange&>(&QCPAxis::setRange));
 
     auto note = customPlot->add<QCPItemText>();
     note->position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -299,8 +302,8 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
         bars->setBrush(QColor(187, 55, 84));
         bars->rescaleValueAxis();
     }
-    top->xAxis().setRange(xRange.lower, xRange.upper);
-    right->yAxis().setRange(yRange.lower, yRange.upper);
+    top->xAxis()->linkTo(main->xAxis());   // a pan or a zoom of one moves the other
+    right->yAxis()->linkTo(main->yAxis());
     for (QCPAxis* axis : top->axes() + right->axes())
         axis->setTickLabels(false);   // the main plot carries the numbers
     top->setAutoMargins(QCP::msLeft | QCP::msRight | QCP::msTop);
@@ -318,6 +321,45 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
     main->xAxis().setLabel("x");
     main->yAxis().setLabel("y");
     // [/gallery_joint_density]
+}
+
+DOC_SNIPPET(gallery_zoom_inset, 720, 500)
+{
+    // [gallery_zoom_inset]
+    // How long each point of the plane takes to escape, over a part of it.
+    const auto mandelbrot = [](QCPAxisRect* rect, QCPRange xs, QCPRange ys)
+    {
+        const int nx = 480, ny = 360;
+        std::vector<double> x(nx), y(ny), z;
+        for (int i = 0; i < nx; ++i)
+            x[i] = xs.lower + xs.size() * i / (nx - 1);
+        for (int j = 0; j < ny; ++j)
+            y[j] = ys.lower + ys.size() * j / (ny - 1);
+        for (double cx : x)   // z is column after column
+            for (double cy : y)
+            {
+                double a = 0, b = 0;
+                int steps = 0;
+                for (; steps < 200 && a * a + b * b < 4; ++steps)
+                    b = 2 * std::exchange(a, a * a - b * b + cx) * b + cy;
+                z.push_back(steps < 200 ? std::log(1 + steps) : 0);   // the set itself is dark
+            }
+        rect->colorMap(x, y, z, { .gradient = QCPColorGradient::gpInferno, .colorBar = false });
+        rect->xAxis().setRange(xs.lower, xs.upper);
+        rect->yAxis().setRange(ys.lower, ys.upper);
+    };
+
+    auto ax = customPlot->axisRect();
+    mandelbrot(&*ax, { -2.9, 0.9 }, { -1.3, 1.3 });
+    auto inset = ax->addInset(QCP::AxisRatio { 0.03, 0.04 }, QCP::AxisRatio { 0.4, 0.44 });
+    mandelbrot(&*inset, { -0.79, -0.70 }, { 0.05, 0.13 });
+    for (const auto& axis : inset->axes())
+    {
+        axis->setVisible(false);
+        axis->grid()->setVisible(false);
+    }
+    ax->zoomIndicator(inset, { .pen = QPen(Qt::white) });   // follows a pan or a zoom of either
+    // [/gallery_zoom_inset]
 }
 
 DOC_SNIPPET(gallery_contours, 640, 500)
@@ -758,4 +800,143 @@ DOC_SNIPPET(gallery_streamlines, 640, 440)
     ax->yAxis().setLabel("y").setRange(-3, 3);
     customPlot->legend->setVisible(true);
     // [/gallery_streamlines]
+}
+
+DOC_SNIPPET(gallery_weather_map, 720, 520)
+{
+    using namespace QCP::Literals;
+    // [gallery_weather_map]
+    // 160 stations scattered over the sea, around a low of 975 hPa.
+    std::mt19937 rng(21);
+    std::uniform_real_distribution<double> longitude(-20, 4), latitude(44, 62);
+    std::vector<double> lon, lat, pressure, east, north;
+    for (int i = 0; i < 160; ++i)
+    {
+        const double x = longitude(rng), y = latitude(rng);
+        const double dx = (x + 9) * 0.6, dy = y - 54;   // a degree of longitude is shorter here
+        const double distance = std::hypot(dx, dy);
+        const double speed = 22 * distance * std::exp(-distance / 4);   // knots
+        lon.push_back(x);
+        lat.push_back(y);
+        pressure.push_back(1016 - 41 * std::exp(-distance * distance / 40) + 0.25 * (54 - y));
+        // Counter-clockwise around a low, and a little into it.
+        east.push_back(distance > 0 ? speed * (-dy - 0.3 * dx) / distance : 0);
+        north.push_back(distance > 0 ? speed * (dx - 0.3 * dy) / distance : 0);
+    }
+
+    auto ax = customPlot->axisRect();
+    ax->setTitle("Sea-level pressure and wind");
+    ax->tricontourf(lon, lat, pressure, { .levels = 14, .gradient = QCPColorGradient::gpViridis,
+                                          .pen = QPen(QColor(255, 255, 255, 110)) });
+    ax->colorScale().setLabel("pressure (hPa)");
+    ax->barbs(lon, lat, east, north, { .length = 24_px, .pen = QPen(QColor(255, 255, 255), 1.2) });
+    ax->xAxis().setLabel("longitude (°)");
+    ax->yAxis().setLabel("latitude (°)");
+    // [/gallery_weather_map]
+}
+
+DOC_SNIPPET(gallery_density, 640, 480)
+{
+    using namespace QCP::Literals;
+    // [gallery_density]
+    std::mt19937 rng(5);
+    std::normal_distribution<double> spread(0, 1);
+    const struct { double x, y, width, height, tilt; int count; } groups[] = {
+        { 2.0, 55, 0.28, 6, 0.0, 700 }, { 4.3, 80, 0.42, 6, 8.0, 1100 } };
+    std::vector<double> x, y;
+    for (const auto& group : groups)
+        for (int i = 0; i < group.count; ++i)
+        {
+            const double along = spread(rng);
+            x.push_back(group.x + group.width * along);
+            y.push_back(group.y + group.tilt * along * 0.4 + group.height * spread(rng));
+        }
+
+    auto ax = customPlot->axisRect();
+    ax->kde(x, y, { .levels = 10, .gradient = QCPColorGradient::gpPlasma });
+    auto points = ax->scatter(x, y, { .scatterStyle = { QCPScatterStyle::ssDisc, 2_px },
+                                      .pen = QPen(QColor(255, 255, 255, 120)) });
+    ax->crosshair({ .plottable = points });   // move the mouse: it snaps to a point
+    ax->colorScale().setLabel("density");
+    ax->xAxis().setLabel("eruption (min)");
+    ax->yAxis().setLabel("wait until the next (min)");
+    // [/gallery_density]
+}
+
+DOC_SNIPPET(gallery_energy_mix, 640, 480)
+{
+    // [gallery_energy_mix]
+    auto area = customPlot->polarArea();
+    area->pie(std::vector { 38.0, 24.0, 17.0, 13.0, 8.0 },
+              { .names = { "wind", "nuclear", "gas", "hydro", "solar" },
+                .explode = { 0.06, 0, 0, 0, 0 },
+                .hole = 0.55,
+                .shares = true });
+    area->angularAxis()->setAngle(QCP::Degrees { -90 });   // begin at the top
+    // [/gallery_energy_mix]
+}
+
+DOC_SNIPPET(gallery_broken_axis, 680, 460)
+{
+    // [gallery_broken_axis]
+    const std::vector<double> day { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
+    const std::vector<double> flares { 3, 5, 4, 7, 6, 9, 84, 12, 8, 5, 4, 3 };
+    // Two parts of one axis, at the same scale: a bar is as tall as it should be.
+    const auto parts = customPlot->setBrokenY({ QCPRange(0, 15), QCPRange(78, 88) });
+    for (const auto& part : parts)
+        part->bar(day, flares, { .brush = QColor(230, 126, 34), .pen = QPen(Qt::NoPen), .width = 0.7 });
+    parts.last()->setTitle("One storm day above all the others");
+    parts.first()->xAxis().setLabel("day of the month");
+    parts.first()->yAxis().setLabel("solar flares");
+    // [/gallery_broken_axis]
+}
+
+DOC_SNIPPET(gallery_test_bench, 760, 620)
+{
+    using namespace QCP::Literals;
+    // [gallery_test_bench]
+    std::vector<double> time(1200), target(1200), speed(1200), current(1200), heat(1200);
+    for (std::size_t i = 0; i < time.size(); ++i)
+    {
+        const double t = time[i] = double(i) / 100;
+        target[i] = t < 1 ? 0 : t < 7 ? 3000 : 1500;
+        const double since = t < 1 ? 0 : t < 7 ? t - 1 : t - 7, step = t < 1 ? 0 : t < 7 ? -3000 : 1500;
+        const double ringing = step * std::exp(-1.4 * since);
+        speed[i] = target[i] + ringing * std::cos(5 * since);
+        current[i] = 4 + std::abs(ringing) / 150;
+        heat[i] = i == 0 ? 20 : heat[i - 1] + 0.0009 * (current[i] * current[i] - 0.6 * (heat[i - 1] - 20));
+    }
+
+    customPlot->setAxisRectGrid(2, 1, { .shareX = true });
+    auto top = customPlot->axisRect(0, 0), bottom = customPlot->axisRect(1, 0);
+    top->line(time, target, { .pen = QPen(Qt::gray, 1, Qt::DashLine), .name = "target" });
+    auto measured = top->line(time, speed, { .width = 2_px, .name = "measured" });
+    bottom->line(time, current, { .name = "current (A)" });
+    bottom->line(time, heat, { .name = "motor (°C)" });
+    top->yAxis().setLabel("speed (rpm)");
+    bottom->xAxis().setLabel("time (s)");
+
+    // One legend per axis rect, where it covers the least data. Drag it, or click a row to hide its line.
+    customPlot->legend->setVisible(true);
+    for (const QCPHandle<QCPLegend>& legend : { QCPHandle<QCPLegend>(customPlot->legend),
+                                               QCPHandle<QCPLegend>(bottom->addLegend()) })
+    {
+        legend->setPlacement(QCPLegend::Placement::Best);
+        legend->setDraggable(true);
+        legend->setTogglesPlottables(true);
+    }
+    top->crosshair({ .plottable = measured });
+
+    const auto largest = [](const std::vector<double>& values) { return *std::max_element(values.begin(), values.end()); };
+    const QList<QStringList> rows { { "", "largest", "at the end" },
+                                    { "speed (rpm)", QString::number(largest(speed), 'f', 0), QString::number(speed.back(), 'f', 0) },
+                                    { "current (A)", QString::number(largest(current), 'f', 1), QString::number(current.back(), 'f', 1) },
+                                    { "motor (°C)", QString::number(largest(heat), 'f', 1), QString::number(heat.back(), 'f', 1) } };
+    const auto table = customPlot->plotLayout()
+                           ->addElement(2, 0, std::make_unique<QCPLayoutGrid>())
+                           .as<QCPLayoutGrid>();
+    for (int row = 0; row < rows.size(); ++row)
+        for (int column = 0; column < rows[row].size(); ++column)
+            table->addElement(row, column, std::make_unique<QCPTextElement>(customPlot, rows[row][column]));
+    // [/gallery_test_bench]
 }
