@@ -892,6 +892,10 @@ protected:
     };
 
     void notifyAntialiasing(const AntialiasingState& before);
+    // Turns antialiasing off for a drag or a wheel zoom, when noAntialiasingOnDrag() is set. It comes
+    // back when the last gesture lets go of what this returns, and never while two overlap.
+    [[nodiscard]] std::shared_ptr<void> withoutAntialiasing();
+    std::weak_ptr<void> mWithoutAntialiasing;
     void updateGestureInput();
     [[nodiscard]] bool touchEvent(QTouchEvent* event);
     void forwardTouchAsMouse(QEvent::Type type, const QEventPoint& point, const QTouchEvent* touch);

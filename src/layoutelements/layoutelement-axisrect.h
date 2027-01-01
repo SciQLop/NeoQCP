@@ -877,11 +877,9 @@ protected:
     // The axes a drag in progress moves, one per source, snapshotted at the press.
     QList<QPointer<QCPAxis>> mDragHorzAxes, mDragVertAxes;
     QList<QCPRange> mDragStartHorzRange, mDragStartVertRange;
-    QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
-    QCP::AntialiasedElements mAAWheelBackup, mNotAAWheelBackup;
+    std::shared_ptr<void> mDragWithoutAntialiasing, mWheelWithoutAntialiasing;
     QPointer<QCPLegend> mLegend;
     bool mDragging;
-    bool mWheelZooming = false;
     QTimer mWheelZoomRestoreTimer;
     QHash<QCPAxis::AxisType, QList<QCPAxis*>> mAxes;
     QPointer<QCPTextElement> mTitle;

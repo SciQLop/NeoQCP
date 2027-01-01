@@ -408,6 +408,43 @@ void TestGestures::wheelZoomDuringADragRestoresAntialiasing()
     expectAntialiasing(on, off);
 }
 
+// Before: each rect kept its own copy of the state to restore, and the second one's was the state the
+// first one's wheel zoom had forced.
+void TestGestures::aDragAfterAWheelZoomOfAnotherRectRestoresAntialiasing()
+{
+    auto other = mPlot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(mPlot));
+    mPlot->replot();
+    const auto on = mPlot->antialiasedElements(), off = mPlot->notAntialiasedElements();
+    wheelAt(centre());
+    const QPoint c = other->rect().center();
+    const auto send = [this](QEvent::Type type, QPoint pos, Qt::MouseButtons buttons) {
+        QMouseEvent e(type, pos, mPlot->mapToGlobal(pos), Qt::LeftButton, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(mPlot, &e);
+    };
+    send(QEvent::MouseButtonPress, c, Qt::LeftButton);
+    send(QEvent::MouseMove, c + QPoint(40, 20), Qt::LeftButton);
+    QTest::qWait(400); // the first rect's restore timer fires mid-drag
+    QCOMPARE(mPlot->notAntialiasedElements().toInt(), QCP::AntialiasedElements(QCP::aeAll).toInt());
+    send(QEvent::MouseButtonRelease, c + QPoint(40, 20), Qt::NoButton);
+    expectAntialiasing(on, off);
+}
+
+// Before: an axis gave the plot its antialiasing back on the release only.
+void TestGestures::anAxisDeletedMidDragRestoresAntialiasing()
+{
+    const auto on = mPlot->antialiasedElements(), off = mPlot->notAntialiasedElements();
+    int changes = 0; // the first move turns antialiasing off, the second deletes the axis
+    connect(mPlot->xAxis, &QCPAxis::rangeChanged, this, [this, &changes] {
+        if (++changes == 2)
+            mPlot->axisRect()->removeAxis(mPlot->xAxis);
+    });
+    const QPoint onAxis(centre().toPoint().x(), mPlot->axisRect()->bottom() + 8);
+    drag(onAxis, onAxis + QPoint(40, 0));
+    QVERIFY(changes >= 2);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    expectAntialiasing(on, off);
+}
+
 // Before: the restore timer died with the rect.
 void TestGestures::wheelSlotDeletingTheAxisRectRestoresAntialiasing()
 {

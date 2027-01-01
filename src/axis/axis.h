@@ -541,7 +541,7 @@ protected:
     QCPRange mDragStartRange;
     // The axis mDragStartRange belongs to: the link's source when the strip drags a linked axis.
     QPointer<QCPAxis> mDragTarget;
-    QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
+    std::shared_ptr<void> mDragWithoutAntialiasing;
 
     // introduced virtual methods:
     [[nodiscard]] virtual int calculateMargin();

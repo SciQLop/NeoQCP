@@ -454,15 +454,8 @@ QList<QCPLayerable*> QCPPolarArea::ownedLayerables() const
 */
 void QCPPolarArea::restoreGestureAntialiasing()
 {
-    QCustomPlot* const plot = mParentPlot;
-    if (!plot || qcp::detail::goingAway(plot))
-        return;
-    if (mDragging && plot->noAntialiasingOnDrag())
-    {
-        plot->setAntialiasedElements(mAADragBackup);
-        plot->setNotAntialiasedElements(mNotAADragBackup);
-    }
     mDragging = false;
+    mDragWithoutAntialiasing.reset();
 }
 
 /* inherits documentation from base class */
@@ -620,12 +613,6 @@ void QCPPolarArea::mousePressEvent(QMouseEvent* event, [[maybe_unused]] const QV
     if (event->buttons() & Qt::LeftButton)
     {
         mDragging = true;
-        if (mParentPlot->noAntialiasingOnDrag())
-        {
-            mAADragBackup = mParentPlot->antialiasedElements();
-            mNotAADragBackup = mParentPlot->notAntialiasedElements();
-        }
-
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
             if (mAngularAxis)
@@ -700,8 +687,7 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
         }
         if (alive && doReplot)
         {
-            if (mParentPlot->noAntialiasingOnDrag())
-                mParentPlot->setNotAntialiasedElements(QCP::aeAll);
+            mDragWithoutAntialiasing = mParentPlot->withoutAntialiasing();
             mParentPlot->requestReplot();
         }
     }
@@ -711,11 +697,7 @@ void QCPPolarArea::mouseReleaseEvent([[maybe_unused]] QMouseEvent* event,
                                      [[maybe_unused]] const QPointF& startPos)
 {
     mDragging = false;
-    if (mParentPlot->noAntialiasingOnDrag())
-    {
-        mParentPlot->setAntialiasedElements(mAADragBackup);
-        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-    }
+    mDragWithoutAntialiasing.reset();
 }
 
 void QCPPolarArea::wheelEvent(QWheelEvent* event)

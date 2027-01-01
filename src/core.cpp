@@ -1212,6 +1212,29 @@ void QCustomPlot::setNotAntialiasedElement(QCP::AntialiasedElement notAntialiase
   Signals each of the two antialiasing sets that moved since \a before. Both can move in one call;
   the scope holds the first signal back while the second is queued, as its slot may delete the plot.
 */
+std::shared_ptr<void> QCustomPlot::withoutAntialiasing()
+{
+    if (!mNoAntialiasingOnDrag)
+        return {};
+    std::shared_ptr<void> held = mWithoutAntialiasing.lock();
+    if (!held)
+    {
+        const AntialiasingState before { mAntialiasedElements, mNotAntialiasedElements };
+        const auto giveBack = [plot = QPointer<QCustomPlot>(this), before](void*)
+        {
+            if (!plot || qcp::detail::goingAway(plot.data()))
+                return;
+            const QCPEmissionScope scope; // a slot may delete the plot between the two
+            plot->setAntialiasedElements(before.antialiased);
+            plot->setNotAntialiasedElements(before.notAntialiased);
+        };
+        held = std::shared_ptr<void>(this, giveBack);
+        mWithoutAntialiasing = held;
+    }
+    setNotAntialiasedElements(QCP::aeAll);
+    return held;
+}
+
 void QCustomPlot::notifyAntialiasing(const AntialiasingState& before)
 {
     const bool aaMoved = mAntialiasedElements != before.antialiased;

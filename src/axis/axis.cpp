@@ -1823,12 +1823,6 @@ void QCPAxis::mousePressEvent(QMouseEvent* event, [[maybe_unused]] const QVarian
     if (event->buttons() & Qt::LeftButton)
     {
         mDragging = true;
-        // initialize antialiasing backup in case we start dragging:
-        if (mParentPlot->noAntialiasingOnDrag())
-        {
-            mAADragBackup = mParentPlot->antialiasedElements();
-            mNotAADragBackup = mParentPlot->notAntialiasedElements();
-        }
         // Mouse range dragging interaction:
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
@@ -1892,8 +1886,7 @@ void QCPAxis::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
             || qcp::detail::goingAway(targetAlive.data()))
             return;
 
-        if (mParentPlot->noAntialiasingOnDrag())
-            mParentPlot->setNotAntialiasedElements(QCP::aeAll);
+        mDragWithoutAntialiasing = mParentPlot->withoutAntialiasing();
         mParentPlot->requestReplot();
     }
 }
@@ -1914,11 +1907,7 @@ void QCPAxis::mouseReleaseEvent([[maybe_unused]] QMouseEvent* event,
                                 [[maybe_unused]] const QPointF& startPos)
 {
     mDragging = false;
-    if (mParentPlot->noAntialiasingOnDrag())
-    {
-        mParentPlot->setAntialiasedElements(mAADragBackup);
-        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-    }
+    mDragWithoutAntialiasing.reset();
 }
 
 /*! \internal

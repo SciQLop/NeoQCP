@@ -387,7 +387,7 @@ protected:
     bool mDragging = false;
     QCPRange mDragAngularStart;
     QList<QPair<QPointer<QCPPolarAxisRadial>, QCPRange>> mDragRadialStart;
-    QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
+    std::shared_ptr<void> mDragWithoutAntialiasing;
 
     // reimplemented virtual methods:
     // events:

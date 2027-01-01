@@ -210,13 +210,12 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
     connect(&mWheelZoomRestoreTimer, &QTimer::timeout, this,
             [this]()
             {
-                if (mWheelZooming)
-                {
-                    mWheelZooming = false;
-                    mParentPlot->setAntialiasedElements(mAAWheelBackup);
-                    mParentPlot->setNotAntialiasedElements(mNotAAWheelBackup);
+                if (!mWheelWithoutAntialiasing)
+                    return;
+                const QPointer<QCPAxisRect> alive(this);
+                mWheelWithoutAntialiasing.reset();
+                if (alive && mParentPlot)
                     mParentPlot->requestReplot();
-                }
             });
 
     setMinimumSize(QSize(50, 50));
@@ -399,21 +398,9 @@ void QCPAxisRect::forgetParentPlot(QCPLayoutElement* element)
 */
 void QCPAxisRect::restoreGestureAntialiasing()
 {
-    QCustomPlot* const plot = mParentPlot;
-    if (!plot || qcp::detail::goingAway(plot))
-        return;
-    if (mWheelZooming)
-    {
-        plot->setAntialiasedElements(mAAWheelBackup);
-        plot->setNotAntialiasedElements(mNotAAWheelBackup);
-        mWheelZooming = false;
-    }
-    if (mDragging && plot->noAntialiasingOnDrag())
-    {
-        plot->setAntialiasedElements(mAADragBackup);
-        plot->setNotAntialiasedElements(mNotAADragBackup);
-    }
     mDragging = false;
+    const auto drag = std::move(mDragWithoutAntialiasing);
+    const auto wheel = std::move(mWheelWithoutAntialiasing);
 }
 
 /*! \internal
@@ -2240,14 +2227,6 @@ void QCPAxisRect::mousePressEvent(QMouseEvent* event, [[maybe_unused]] const QVa
     if (event->buttons() & Qt::LeftButton)
     {
         mDragging = true;
-        // initialize antialiasing backup in case we start dragging:
-        if (mParentPlot->noAntialiasingOnDrag())
-        {
-            // Inside a wheel zoom's restore window the plot shows the wheel's forced state.
-            mAADragBackup = mWheelZooming ? mAAWheelBackup : mParentPlot->antialiasedElements();
-            mNotAADragBackup
-                = mWheelZooming ? mNotAAWheelBackup : mParentPlot->notAntialiasedElements();
-        }
         // Mouse range dragging interaction:
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
@@ -2290,8 +2269,7 @@ void QCPAxisRect::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
 
     if (alive && mRangeDrag != 0) // if either vertical or horizontal drag was enabled, do a replot
     {
-        if (mParentPlot->noAntialiasingOnDrag())
-            mParentPlot->setNotAntialiasedElements(QCP::aeAll);
+        mDragWithoutAntialiasing = mParentPlot->withoutAntialiasing();
         mParentPlot->requestReplot();
     }
 }
@@ -2301,11 +2279,7 @@ void QCPAxisRect::mouseReleaseEvent([[maybe_unused]] QMouseEvent* event,
                                     [[maybe_unused]] const QPointF& startPos)
 {
     mDragging = false;
-    if (mParentPlot->noAntialiasingOnDrag())
-    {
-        mParentPlot->setAntialiasedElements(mAADragBackup);
-        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-    }
+    mDragWithoutAntialiasing.reset();
 }
 
 /*! \internal
@@ -2454,21 +2428,8 @@ void QCPAxisRect::wheelEvent(QWheelEvent* event)
     {
         if (mRangeZoom != 0)
         {
-            if (mParentPlot->noAntialiasingOnDrag())
-            {
-                if (!mWheelZooming)
-                {
-                    mWheelZooming = true;
-                    // During a drag the plot shows the drag's forced state.
-                    const bool dragForced = mDragging && mParentPlot->noAntialiasingOnDrag();
-                    mAAWheelBackup
-                        = dragForced ? mAADragBackup : mParentPlot->antialiasedElements();
-                    mNotAAWheelBackup
-                        = dragForced ? mNotAADragBackup : mParentPlot->notAntialiasedElements();
-                }
-                mParentPlot->setNotAntialiasedElements(QCP::aeAll);
-                mWheelZoomRestoreTimer.start();
-            }
+            mWheelWithoutAntialiasing = mParentPlot->withoutAntialiasing();
+            mWheelZoomRestoreTimer.start();
 
             const double wheelSteps = delta / 120.0;
             const QPointer<QCPAxisRect> alive(this); // a rangeChanged slot may delete this rect
