@@ -39,6 +39,7 @@ private slots:
   void aPlotlessLegendPacksAgainAfterRemoveItemByHandle();
   void aPlotlessLegendEmptiesItsGridOnClearItems();
   void aTitleSetBeforeTheLegendHasAPlotIsKept();
+  void aTitleSetWhileTheLegendIsOffItsPlotIsKept();
   void aTitleOnAnEmptyLegendSetsItsWidth();
   void aDeletedTitleIsMadeAgain();
   void aDeletedLegendTakesItsTitle();

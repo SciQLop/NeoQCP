@@ -705,6 +705,19 @@ void TestQCPLegend::aTitleSetBeforeTheLegendHasAPlotIsKept()
     QCOMPARE(title->textColor(), QColor(Qt::green));
 }
 
+void TestQCPLegend::aTitleSetWhileTheLegendIsOffItsPlotIsKept()
+{
+  QCustomPlot plot;
+  plot.legend->setTitle("before");
+  const QPointer<QCPLegend> legend = plot.legend.get();
+  auto taken = plot.axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(legend));
+  QVERIFY(taken);
+  legend->setTitle("after");
+  QCOMPARE(legend->title(), QString("after"));
+  QVERIFY(plot.plotLayout()->addElement(0, 1, std::move(taken)));
+  QCOMPARE(legend->title(), QString("after"));
+}
+
 void TestQCPLegend::aTitleOnAnEmptyLegendSetsItsWidth()
 {
     mPlot->resize(400, 300);

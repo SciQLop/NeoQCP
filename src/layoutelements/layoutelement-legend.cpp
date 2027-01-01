@@ -1331,7 +1331,7 @@ void QCPLegend::setTitle(const QString& title)
     const QCPEmissionScope scope; // a slot may delete the plot: it runs once the title is done
     if (title == this->title())
         return;
-    if (!mParentPlot)
+    if (!mParentPlot && !mTitle)
     {
         mPendingTitle = title;
         announceTitle();
