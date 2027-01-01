@@ -2,11 +2,8 @@
 #include <colorgradient.h>
 #include <axis/axis.h>
 #include <QImage>
-#include <QLineF>
-#include <QPen>
 #include <QPointer>
-#include <QPointF>
-#include <QVector>
+#include <QRectF>
 
 class QCPAbstractPlottable;
 class QCPColorScale;
@@ -57,19 +54,8 @@ public:
     const QImage& mapImage() const { return mMapImage; }
     QImage& mapImage() { return mMapImage; }
 
-    // Contour lines (UV-space vertices)
-    void setContourLines(QVector<float> uvVertices, const QColor& color);
-    void clearContour();
-    [[nodiscard]] bool hasContourOnGpu() const { return mContourOnGpu; }
-
-    // QPainter fallback for exports (pmNoCaching) and non-RHI compositing:
-    // UV segments (already mirrored like the GPU lines), mapped through the image rectangle.
-    void setContourFallback(QVector<QLineF> uvSegments, const QPen& pen);
-
-    //! The contour labels on the GPU, over the image and its lines (see QCPColormapRhiLayer).
-    void setLabelOverlay(const QImage& image, const QRectF& pixelRect);
-    void clearLabelOverlay();
-    [[nodiscard]] bool hasLabelOverlay() const;
+    //! Null before the first image on the GPU, and once it is released.
+    [[nodiscard]] QCPColormapRhiLayer* rhiLayer() const { return mRhiLayer; }
 
     // Hides whatever this colormap's GPU quad last showed. For when a caller
     // (QCPColorMap2::draw()) decides the rendered content no longer belongs
@@ -79,7 +65,6 @@ public:
 
 private:
     const QImage& flippedMapImage(Qt::Orientations flips);
-    void drawContourFallback(QCPPainter* painter, const QRectF& imageRect, const QCPAxis* keyAxis);
 
     QCPAbstractPlottable* mOwner;
     QCPColorGradient mGradient;
@@ -91,8 +76,5 @@ private:
     bool mMapImageInvalidated = true;
     QPointer<QCPColorScale> mColorScale; // the scale may be deleted first
     QCPColormapRhiLayer* mRhiLayer = nullptr;
-    bool mContourOnGpu = false;
     bool mImageOnGpu = false;
-    QVector<QLineF> mContourFallback;
-    QPen mContourFallbackPen;
 };

@@ -87,8 +87,7 @@ This also covers NaN values in z, and pixels no column reaches.
 
 ![A log-y, log-z spectrogram](images/colormaps-log.png)
 
-- A logarithmic **y** axis is supported. The rows are resampled in log space, so every channel keeps its true height on screen.
-- A logarithmic **x** axis is not: x is always resampled linearly.
+- Logarithmic **x** and **y** axes are supported. The columns and rows are resampled in log space, so every channel keeps its true place and size on screen. Columns at or below zero are left out.
 - For a logarithmic **z**, set the data scale type to `QCPAxis::stLogarithmic`, on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean.
 
 Also give each log axis a `QCPAxisTickerLog`. Changing the scale type does not change the ticker.
@@ -109,13 +108,16 @@ Also give each log axis a `QCPAxisTickerLog`. Changing the scale type does not c
 
 ![Contour lines with their levels written on them](images/colormaps-contours.png)
 
-- `setContourLevels()` takes explicit levels. `setAutoContourLevels(n)` spreads `n` levels over the data range instead.
-- `setContourPen()` sets the colour. On screen the lines are always one pixel wide: only the pen colour is used. Exports use the full pen.
+- `setContourLevels()` takes explicit levels. `setAutoContourLevels(n)` spreads `n` levels over the range of the whole data instead, so they stay the same while you pan and zoom. With a logarithmic z scale they are at equal ratios.
+- `setContourPen()` sets the colour and the width. Exports also use the rest of the pen, such as dashes.
 - `setContourLabelEnabled(true)` writes each level on its line, in the pen colour, with a thin halo so the text stays readable over the line.
-- Labels of one level are at least 120 pixels apart, and any two labels at least 30 pixels apart.
+- Each connected line has one label, where it is straight enough and long enough for the text. Labels of one level are at least 120 pixels apart, and any two labels at least 30 pixels apart.
+- A label stays at its place in the data while you pan.
 - Lines and labels follow log and reversed axes, like the image.
 
-On screen, the lines are traced on a grid of at most 300 by 300 cells, so they stay fast on large data. Exports trace the full grid.
+The lines go through the samples, as in matplotlib: between two samples they cross a level where a straight line between the two values does. On a log axis that straight line is the one you see on screen. They do not follow the edges of the coloured cells.
+
+A worker thread traces them, so they may come a moment after the colours. Cells are joined, with their mean value, only when there are more of them than pixels.
 
 ## 2D histograms
 
@@ -142,6 +144,7 @@ That is why the example connects it to the pipeline's `finished` signal.
 If you know the range in advance, `setDataRange()` works at any time.
 
 A 2D histogram draws contour lines too, with the same functions as `QCPColorMap2`: `setContourLevels()`, `setAutoContourLevels()`, `setContourPen()` and `setContourLabelEnabled()`.
+Each bin counts as a sample at its centre.
 The levels apply to the values shown. With `nColumn` those are the column fractions, not the counts.
 
 ```{literalinclude} snippets/colormaps.cpp

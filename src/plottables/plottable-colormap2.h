@@ -89,10 +89,7 @@ public:
     void setContourLevels(const QVector<double>& levels);
     [[nodiscard]] QVector<double> contourLevels() const { return mContours.levels(); }
 
-    // NOTE: only pen.color() reaches the GPU line renderer (baked into the
-    // line geometry, always a fixed hairline regardless of pen width). The
-    // full pen -- including width -- applies to the QPainter fallback used
-    // for exports (pmNoCaching) and non-RHI compositing.
+    //! Colour and width. Exports also use the rest of the pen, such as dashes.
     void setContourPen(const QPen& pen);
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
 
@@ -103,12 +100,9 @@ public:
     void setAutoContourLevels(int count);
     [[nodiscard]] int autoContourLevelCount() const { return mContours.autoLevelCount(); }
 
-    // Exposed for tests: the UV-space vertices built by the last contour
-    // rebuild (after axis-reversal mirroring). Empty when contours are
-    // inactive or the last rebuild was degenerate.
-    [[nodiscard]] const QVector<float>& lastContourUv() const { return mContours.lastUv(); }
-    // Exposed for tests: the levels the last rebuild marched (explicit
-    // levels filtered to finite values, or resolved auto levels).
+    // Exposed for tests: how many connected lines the last draw had, and their levels (the explicit
+    // ones that are finite, or the automatic ones).
+    [[nodiscard]] int lastContourLineCount() const { return mContours.lastLineCount(); }
     [[nodiscard]] QVector<double> lastContourLevels() const { return mContours.lastLevels(); }
 
     using ContourLabel = QCPContourOverlay::Label;
@@ -116,9 +110,9 @@ public:
     static constexpr double kContourLabelClearance = QCPContourOverlay::kLabelClearance;
     // Exposed for tests: the labels the last draw placed.
     [[nodiscard]] const QVector<ContourLabel>& lastContourLabels() const { return mContours.lastLabels(); }
-    // Exposed for tests: how many times the contour lines were marched. Repeated exports of one
-    // frame must not re-march the grid.
-    [[nodiscard]] uint64_t fallbackBuildCount() const { return mContours.extractionCount(); }
+    // Exposed for tests: how many exports had to trace the contour lines. Repeated exports of one
+    // frame must not do it again.
+    [[nodiscard]] uint64_t fallbackBuildCount() const { return mContours.tracesWhileDrawing(); }
 
 public Q_SLOTS:
     void setGradient(const QCPColorGradient& gradient);
@@ -138,11 +132,9 @@ Q_SIGNALS:
 protected:
     void draw(QCPPainter* painter) override;
     void drawLegendIcon(QCPPainter* painter, const QRectF& rect) const override;
-    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    bool pipelineBusy() const override { return mPipeline.isBusy() || mContours.isBusy(); }
     bool canProduceContent() const override;
     void axesChanged() override { followAxes(); }
-    // Releasing the RHI layer drops the uploaded contour lines with it; the
-    // contours see the renderer no longer holds them and upload them again.
     void releaseGpuResources() override { mRenderer.releaseRhiLayer(); }
 
 private:
@@ -161,8 +153,10 @@ private:
     bool mHasRenderedRange = false;
     QCPRange mRenderedKeyRange, mRenderedValueRange;
 
-    QCPContourOverlay mContours { mRenderer };
+    QCPContourOverlay mContours;
     void contoursChanged();
+    void setContourView();
+    void retraceContours();
 
     void onViewportChanged();
     void followAxes();

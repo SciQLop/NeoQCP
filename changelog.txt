@@ -14,17 +14,25 @@ Behaviour changes (slots that delete their sender are now safe):
         the parent widget gets it; it used to be accepted always.
 
 Other behaviour changes:
-  - QCPContourExtractor::extract() returns segments in the image's UV [0,1] space, subsampled to at
-        most 300x300 cells by default; it used to return full-resolution segments in data units.
+  - QCPContourExtractor::extract() returns whole lines in data units, each level with its connected
+        pieces; it used to return separate segments.
+  - Contour lines follow the width of the contour pen on screen too; they were always one pixel wide.
+        Each connected line has one label.
+  - Automatic contour levels come from the whole data, so they no longer change in a pan or zoom.
   - QCPColorMap2::draw queues its viewport change: the first resample after a show or resize comes one
         event-loop turn later. Exports still resample synchronously.
   - Multigraph legend icons and group rows show legendComponents() only: error-bound columns are hidden
         from the legend by default.
   - An empty (0-row) data source no longer grows or shrinks a multigraph's components.
   - A colour map exported with a reversed axis is flipped like on screen; old exports could differ.
-  - QCPColorMap2::fallbackBuildCount() counts every contour extraction, not only painter rebuilds.
+  - QCPColorMap2::fallbackBuildCount() counts the exports that had to trace the contour lines.
 
 Bugfixes:
+  - Contour lines of QCPColorMap2 and QCPHistogram2D go through the samples, as in matplotlib. They
+        followed the edges of the coloured cells, up to half a cell away, and those of a histogram were
+        stretched outward by up to half a bin.
+  - QCPColorMap2 on a logarithmic key axis draws its columns at their place; they were spread linearly.
+  - Contour lines and labels are traced in a worker thread and only move in a pan: no more slow frames.
   - QCPGraph2 and QCPMultiGraph: dataChanged() right after setting new data no longer drops that data.
         A plot fed that way stayed on its first points.
   - Dragging a QCPItemVSpan, QCPItemHSpan or QCPItemRSpan moves each edge by the mouse delta in pixels,

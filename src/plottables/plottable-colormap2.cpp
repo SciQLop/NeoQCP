@@ -9,7 +9,6 @@
 #include "plottable-colormap.h" // for QCPColorMapData
 #include <core.h>
 #include <painting/painter.h>
-#include <painting/contour-extractor.h> // kept for QPainter export fallback
 #include <layoutelements/layoutelement-colorscale.h>
 #include <layoutelements/layoutelement-axisrect.h>
 #include <axis/axis.h>
@@ -23,6 +22,7 @@ QCPColorMap2::QCPColorMap2(QCPAxis* keyAxis, QCPAxis* valueAxis)
     : QCPAbstractPlottable(keyAxis, valueAxis)
     , mPipeline(parentPlot() ? parentPlot()->pipelineScheduler() : nullptr, this)
     , mRenderer(this)
+    , mContours(mRenderer, parentPlot() ? parentPlot()->pipelineScheduler() : nullptr)
 {
     installResampleTransform();
 
@@ -30,12 +30,15 @@ QCPColorMap2::QCPColorMap2(QCPAxis* keyAxis, QCPAxis* valueAxis)
 
     connect(&mPipeline, &QCPColormapPipeline::finished,
             this, [this](uint64_t) {
-                mContours.dataChanged();
                 mRenderer.invalidateMapImage();
                 if (parentPlot())
                     parentPlot()->replot(QCustomPlot::rpQueuedReplot);
             });
     connect(&mPipeline, &QCPColormapPipeline::busyChanged,
+            this, [this](bool) { updateEffectiveBusy(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished,
+            this, [this](uint64_t) { redrawLater(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
 }
 
@@ -75,7 +78,7 @@ void QCPColorMap2::installResampleTransform()
             if (src.xSize() < 2) return nullptr;
 
             bool found = false;
-            auto xRange = src.xRange(found);
+            auto xRange = src.xRange(found, vp.keyLogScale ? QCP::sdPositive : QCP::sdBoth);
             if (!found) return nullptr;
             auto yRange = src.yRange(found);
             if (!found) return nullptr;
@@ -104,10 +107,8 @@ void QCPColorMap2::installResampleTransform()
                 return denom > 0 ? (std::log10(data.upper) - std::log10(data.lower)) / denom : 1.0;
             };
             double vpKeySz = vp.keyRange.size();
-            double xFrac = vpKeySz > 0 ? xOut.size() / vpKeySz : 1.0;
-            // NOTE: the key (X) axis is always sampled linearly here, even
-            // when vp.keyLogScale is set -- a log key axis is unsupported by
-            // this layer (image and contours alike, not just contours).
+            double xFrac = vp.keyLogScale ? logFrac(xOut, vp.keyRange)
+                                          : (vpKeySz > 0 ? xOut.size() / vpKeySz : 1.0);
             double vpValSz = vp.valueRange.size();
             double yFrac = vp.valueLogScale ? logFrac(yOut, vp.valueRange)
                                             : (vpValSz > 0 ? yOut.size() / vpValSz : 1.0);
@@ -123,7 +124,8 @@ void QCPColorMap2::installResampleTransform()
                 cache = qcp::algo2d::ResampleCache{};
             auto& rc = std::any_cast<qcp::algo2d::ResampleCache&>(cache);
             auto* raw = qcp::algo2d::resample(src, xBegin, xEnd,
-                xOut, yOut, w, h, vp.valueLogScale, zLog, gapThreshold, &rc);
+                xOut, yOut, w, h, vp.valueLogScale, zLog, gapThreshold, &rc,
+                false, vp.keyLogScale);
             return std::shared_ptr<QCPColorMapData>(raw);
         });
 }
@@ -137,8 +139,11 @@ void QCPColorMap2::setGapThreshold(double threshold)
     // Re-resample so the new threshold shows now, not on the next pan. Without
     // a source there is no job to run and onDataChanged() would bump the
     // pipeline generation for nothing, leaving isBusy() stuck true.
+    const QPointer<QCPColorMap2> alive(this); // the pipeline's busyChanged slot may delete this map
     if (mDataSource)
         mPipeline.onDataChanged();
+    if (alive)
+        retraceContours();
 }
 
 void QCPColorMap2::setDataSource(std::unique_ptr<QCPAbstractDataSource2D> source)
@@ -149,6 +154,7 @@ void QCPColorMap2::setDataSource(std::unique_ptr<QCPAbstractDataSource2D> source
 void QCPColorMap2::setDataSource(std::shared_ptr<QCPAbstractDataSource2D> source)
 {
     mDataSource = std::move(source);
+    mContours.setSource(mDataSource);
     // onViewportChanged() early-returns while mDataSource is null, so it never
     // updates the pipeline's cached viewport (mLastViewport) for any axis
     // change that happens before the first data arrives -- normal for a slow
@@ -165,11 +171,17 @@ void QCPColorMap2::setDataSource(std::shared_ptr<QCPAbstractDataSource2D> source
     onViewportChanged();
     if (alive)
         mPipeline.setSource(mDataSource);
+    if (alive)
+        retraceContours();
 }
 
 void QCPColorMap2::dataChanged()
 {
+    const QPointer<QCPColorMap2> alive(this); // the pipeline's busyChanged slot may delete this map
+    mContours.setSource(mDataSource);
     mPipeline.onDataChanged();
+    if (alive)
+        retraceContours();
 }
 
 void QCPColorMap2::setGradient(const QCPColorGradient& gradient)
@@ -236,8 +248,10 @@ void QCPColorMap2::setDataScaleType(QCPAxis::ScaleType type)
     installResampleTransform();
     if (mDataSource)
         mPipeline.onDataChanged();
+    if (alive)
+        retraceContours();
     if (!alive)
-        return; // its busyChanged slot deleted this colour map
+        return; // a busyChanged slot deleted this colour map
     redrawLater();
     const QCPRange curRange = mRenderer.dataRange();
     if (prevRange.lower != curRange.lower || prevRange.upper != curRange.upper)
@@ -288,7 +302,30 @@ void QCPColorMap2::onViewportChanged()
     auto* axisRect = mKeyAxis->axisRect();
     if (!axisRect) return;
 
+    const QPointer<QCPColorMap2> alive(this); // the pipeline's busyChanged slot may delete this map
     mPipeline.onViewportChanged(ViewportParams::fromAxes(mKeyAxis.data(), mValueAxis.data()));
+    if (alive)
+        retraceContours();
+}
+
+void QCPColorMap2::setContourView()
+{
+    if (!mContours.active() || !mDataSource || !mKeyAxis || !mValueAxis)
+        return;
+    mContours.setOptions({ .dataLog = mRenderer.dataScaleType() == QCPAxis::stLogarithmic,
+                           .gapThreshold = mGapThreshold });
+    mContours.setView(QCPContourExtractor::viewFor(
+        *mDataSource, ViewportParams::fromAxes(mKeyAxis.data(), mValueAxis.data())));
+}
+
+// Not during a paint, and last: a busyChanged slot may delete this colour map.
+void QCPColorMap2::retraceContours()
+{
+    const QPointer<QCPColorMap2> alive(this);
+    setContourView();
+    mContours.retrace();
+    if (alive)
+        updateEffectiveBusy(); // no job tells it when there is nothing left to trace
 }
 
 // A viewport change turns the pipeline busy at once, and nothing may emit during a paint: a
@@ -356,7 +393,6 @@ void QCPColorMap2::draw(QCPPainter* painter)
             {
                 // finished() only fires for async results
                 mRenderer.invalidateMapImage();
-                mContours.dataChanged();
             }
         }
         else
@@ -371,7 +407,6 @@ void QCPColorMap2::draw(QCPPainter* painter)
             // Export path: run transform synchronously since event loop is not pumped
             if (!mPipeline.runSynchronously(ViewportParams::fromAxes(mKeyAxis.data(), mValueAxis.data())))
                 return;
-            mContours.dataChanged();
             resampledData = mPipeline.result();
             if (!resampledData) return;
         }
@@ -408,8 +443,7 @@ void QCPColorMap2::draw(QCPPainter* painter)
         }
     }
 
-    bool imageWasInvalidated = mRenderer.mapImageInvalidated();
-    if (imageWasInvalidated)
+    if (mRenderer.mapImageInvalidated())
         mRenderer.updateMapImage(resampledData);
 
     if (mRenderer.mapImage().isNull())
@@ -418,14 +452,11 @@ void QCPColorMap2::draw(QCPPainter* painter)
     QCPRange keyRange = resampledData->keyRange();
     QCPRange valRange = resampledData->valueRange();
 
-    // Contours are (re)built BEFORE the renderer paints: the QPainter path
-    // (exports, non-RHI compositing) draws the fallback lines inline, so
-    // populating them after mRenderer.draw() would miss this frame.
-    mContours.update(resampledData, painter, imageWasInvalidated, mKeyAxis.data(), mValueAxis.data());
-
     applyDefaultAntialiasingHint(painter);
     mRenderer.draw(painter, mKeyAxis.data(), mValueAxis.data(), keyRange, valRange);
-    mContours.drawLabels(resampledData, painter, mKeyAxis.data(), mValueAxis.data());
+    if (painter->modes().testFlag(QCPPainter::pmNoCaching))
+        setContourView(); // an export may have another size
+    mContours.draw(painter, mKeyAxis.data(), mValueAxis.data());
 
     // Baseline for stallPixelOffset: the axes this image was just drawn against.
     mRenderedKeyRange = mKeyAxis->range();
@@ -494,6 +525,7 @@ void QCPColorMap2::contoursChanged()
         mLayer->markDirty();
     if (mParentPlot)
         mParentPlot->replot(QCustomPlot::rpQueuedReplot);
+    retraceContours();
 }
 
 void QCPColorMap2::setContourLevels(const QVector<double>& levels)

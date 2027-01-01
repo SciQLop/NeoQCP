@@ -137,19 +137,12 @@ void QCPColormapRenderer::draw(QCPPainter* painter, QCPAxis* keyAxis, QCPAxis* v
         // QPainter image drawn below (render() is only skipped by hasContent(), not
         // by re-checking the size). Export mode (pmNoCaching) never reaches here, so
         // this cannot clear content a later on-screen frame still needs.
-        //
-        // mContourOnGpu also needs to follow: updateContours() (called before draw(),
-        // see plottable-colormap2.cpp) only builds the CPU contour fallback when this
-        // is false, so leaving it true here would draw an empty or stale contour
-        // overlay on every frame the colormap stays oversized, not just this one.
         if (mRhiLayer)
             mRhiLayer->clear();
-        mContourOnGpu = false;
         mImageOnGpu = false;
     }
 
     painter->drawImage(rect, flippedMapImage(flips));
-    drawContourFallback(painter, rect, keyAxis);
 }
 
 QRectF QCPColormapRenderer::imageRect(const QCPAxis* keyAxis, const QCPAxis* valueAxis,
@@ -170,68 +163,10 @@ const QImage& QCPColormapRenderer::flippedMapImage(Qt::Orientations flips)
     return mFlippedMapImage;
 }
 
-void QCPColormapRenderer::setContourLines(QVector<float> uvVertices, const QColor& color)
-{
-    if (mRhiLayer)
-    {
-        mRhiLayer->setContourLines(std::move(uvVertices), color);
-        mContourOnGpu = true;
-    }
-}
-
-void QCPColormapRenderer::setContourFallback(QVector<QLineF> uvSegments, const QPen& pen)
-{
-    mContourFallback = std::move(uvSegments);
-    mContourFallbackPen = pen;
-}
-
-void QCPColormapRenderer::setLabelOverlay(const QImage& image, const QRectF& pixelRect)
-{
-    if (mRhiLayer)
-        mRhiLayer->setOverlay(image, pixelRect);
-}
-
-bool QCPColormapRenderer::hasLabelOverlay() const
-{
-    return mRhiLayer && mRhiLayer->hasOverlay();
-}
-
-void QCPColormapRenderer::clearLabelOverlay()
-{
-    if (mRhiLayer)
-        mRhiLayer->clearOverlay();
-}
-
-void QCPColormapRenderer::drawContourFallback(QCPPainter* painter, const QRectF& imageRect,
-                                              const QCPAxis* keyAxis)
-{
-    if (mContourFallback.isEmpty())
-        return;
-    painter->save();
-    if (const QCPAxisRect* axisRect = keyAxis->axisRect())
-        painter->setClipRect(axisRect->rect());
-    painter->setPen(mContourFallbackPen);
-    painter->setBrush(Qt::NoBrush);
-    const auto toPixel = [&](double u, double v)
-    { return QPointF(imageRect.left() + u * imageRect.width(), imageRect.top() + v * imageRect.height()); };
-    for (const QLineF& s : mContourFallback)
-        painter->drawLine(toPixel(s.x1(), s.y1()), toPixel(s.x2(), s.y2()));
-    painter->restore();
-}
-
-void QCPColormapRenderer::clearContour()
-{
-    mContourFallback.clear();
-    mContourOnGpu = false;
-    if (mRhiLayer)
-        mRhiLayer->clearContourLines();
-}
-
 void QCPColormapRenderer::clearRhiContent()
 {
     if (mRhiLayer)
         mRhiLayer->clear();
-    mContourOnGpu = false;
 }
 
 QCPColormapRhiLayer* QCPColormapRenderer::ensureRhiLayer()
@@ -248,7 +183,6 @@ QCPColormapRhiLayer* QCPColormapRenderer::ensureRhiLayer()
 
 void QCPColormapRenderer::releaseRhiLayer()
 {
-    mContourOnGpu = false;
     mImageOnGpu = false;
     if (!mRhiLayer)
         return;

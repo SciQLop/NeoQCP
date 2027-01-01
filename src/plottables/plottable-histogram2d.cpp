@@ -2,6 +2,11 @@
 #include "plottable-colormap.h" // for QCPColorMapData
 #include <core.h>
 #include <limits>
+#include <vector>
+#include <utility>
+#include <cmath>
+#include <QPointer>
+#include <datasource/soa-datasource-2d.h>
 #include <painting/painter.h>
 #include <layoutelements/layoutelement-colorscale.h>
 #include <layoutelements/layoutelement-axisrect.h>
@@ -13,6 +18,7 @@ QCPHistogram2D::QCPHistogram2D(QCPAxis* keyAxis, QCPAxis* valueAxis)
     : QCPAbstractPlottable(keyAxis, valueAxis)
     , mPipeline(parentPlot()->pipelineScheduler(), this)
     , mRenderer(this)
+    , mContours(mRenderer, parentPlot()->pipelineScheduler())
 {
     installTransform();
 
@@ -22,6 +28,10 @@ QCPHistogram2D::QCPHistogram2D(QCPAxis* keyAxis, QCPAxis* valueAxis)
                 parentPlot()->replot(QCustomPlot::rpQueuedReplot);
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
+            this, [this](bool) { updateEffectiveBusy(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished,
+            this, [this](uint64_t) { redrawLater(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
 
     followAxisScales();
@@ -224,6 +234,8 @@ void QCPHistogram2D::setDataScaleType(QCPAxis::ScaleType type)
         Q_EMIT dataRangeChanged(curRange);
     if (alive)
         Q_EMIT dataScaleTypeChanged(type);
+    if (alive)
+        retraceContours();
 }
 
 void QCPHistogram2D::redrawLater()
@@ -252,7 +264,75 @@ void QCPHistogram2D::binsChanged()
 {
     mShown.stale = true;
     mRenderer.invalidateMapImage();
-    mContours.dataChanged();
+    mContourCellsStale = true;
+    queueRetraceContours();
+}
+
+namespace
+{
+//! Values at the centres of \a n cells of equal width between the ends of \a range, as an axis of
+//! that scale shows them.
+std::vector<double> cellCentres(const QCPRange& range, int n, bool isLog)
+{
+    const double from = isLog ? std::log10(range.lower) : range.lower;
+    const double to = isLog ? std::log10(range.upper) : range.upper;
+    std::vector<double> centres(n);
+    for (int i = 0; i < n; ++i)
+    {
+        const double place = from + (to - from) * (i + 0.5) / n;
+        centres[i] = isLog ? std::pow(10.0, place) : place;
+    }
+    return centres;
+}
+
+// The ranges of the bins end on their outer edges.
+std::shared_ptr<const QCPAbstractDataSource2D> binCentres(const QCPColorMapData& bins, bool keyLog, bool valueLog)
+{
+    const int keys = bins.keySize(), values = bins.valueSize();
+    std::vector<double> cells;
+    cells.reserve(std::size_t(keys) * std::size_t(values));
+    for (int ki = 0; ki < keys; ++ki)
+        for (int vi = 0; vi < values; ++vi)
+            cells.push_back(bins.cell(ki, vi));
+    using Cells = std::vector<double>;
+    return std::make_shared<QCPSoADataSource2D<Cells, Cells, Cells>>(
+        cellCentres(bins.keyRange(), keys, keyLog), cellCentres(bins.valueRange(), values, valueLog),
+        std::move(cells));
+}
+}
+
+void QCPHistogram2D::setContourCells()
+{
+    mContours.setOptions({ .dataLog = mRenderer.dataScaleType() == QCPAxis::stLogarithmic, .gapThreshold = 0 });
+    if (!mContourCellsStale || !mContours.active())
+        return;
+    mContourCellsStale = false;
+    const auto* cells = shown();
+    const auto source = cells ? binCentres(*cells, mBinnedKeyLog, mBinnedValueLog) : nullptr;
+    if (source)
+        mContours.setView(QCPContourExtractor::wholeView(*source, mBinnedKeyLog, mBinnedValueLog));
+    mContours.setSource(source);
+}
+
+// Not during a paint, and last: a busyChanged slot may delete this histogram.
+void QCPHistogram2D::retraceContours()
+{
+    const QPointer<QCPHistogram2D> alive(this);
+    setContourCells();
+    mContours.retrace();
+    if (alive)
+        updateEffectiveBusy(); // no job tells it when there is nothing left to trace
+}
+
+// The bins may change during a paint, for an export.
+void QCPHistogram2D::queueRetraceContours()
+{
+    if (!mContours.active() || std::exchange(mRetraceQueued, true))
+        return;
+    QMetaObject::invokeMethod(this, [this] {
+        mRetraceQueued = false;
+        retraceContours();
+    }, Qt::QueuedConnection);
 }
 
 const QCPColorMapData* QCPHistogram2D::shown() const
@@ -384,8 +464,7 @@ void QCPHistogram2D::draw(QCPPainter* painter)
     if (!cells)
         return;
 
-    const bool imageWasInvalidated = mRenderer.mapImageInvalidated();
-    if (imageWasInvalidated)
+    if (mRenderer.mapImageInvalidated())
         mRenderer.updateMapImage(cells);
 
     if (mRenderer.mapImage().isNull())
@@ -393,16 +472,17 @@ void QCPHistogram2D::draw(QCPPainter* painter)
 
     const QCPRange keyRange = cells->keyRange();
     const QCPRange valueRange = cells->valueRange();
-    // Before the renderer paints: the painter path draws the contour lines with the image.
-    mContours.update(cells, painter, imageWasInvalidated, mKeyAxis.data(), mValueAxis.data());
     applyDefaultAntialiasingHint(painter);
     mRenderer.draw(painter, mKeyAxis.data(), mValueAxis.data(), keyRange, valueRange);
-    mContours.drawLabels(cells, painter, mKeyAxis.data(), mValueAxis.data());
+    if (exporting)
+        setContourCells();
+    mContours.draw(painter, mKeyAxis.data(), mValueAxis.data());
 }
 
 void QCPHistogram2D::contoursChanged()
 {
     redrawLater();
+    retraceContours();
 }
 
 void QCPHistogram2D::setContourLevels(const QVector<double>& levels)
