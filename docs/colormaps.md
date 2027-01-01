@@ -194,6 +194,29 @@ same bar, so the first map changes with it. Give the second map a colour scale o
 - No lines are drawn without a `.pen`. With one, the lines run exactly along the borders of the areas.
 - `setContourFill()` does the same for a colour map or a 2D histogram you already have: the areas then replace its picture.
 
+## Scattered points
+
+A grid is not needed. These three take one `x`, `y` and `z` for each point and join the points to triangles:
+
+- `rect->tripcolor(x, y, z)` gives each triangle the colour of the mean of its three values.
+- `rect->tricontour(x, y, z)` draws contour lines.
+- `rect->tricontourf(x, y, z)` fills the areas between levels.
+
+```{literalinclude} snippets/colormaps.cpp
+:start-after: // [colormaps_tricontourf]
+:end-before: // [/colormaps_tricontourf]
+:language: cpp
+:dedent:
+```
+
+![Filled contours between scattered points, which are drawn as dots](images/colormaps-tricontourf.png)
+
+- All three return a <a href="api/classQCPTriangleMap.html">QCPTriangleMap</a>. They take the options of `colorMap()`, `contour()` and `contourf()`.
+- The triangles are the Delaunay ones, as in matplotlib. They are made on a worker thread.
+- To use your own, pass the three point indices of each triangle after the options: `tripcolor(x, y, z, { }, { { 0, 1, 2 } })`, or `triangles=` in Python. Such a mesh may have holes. `triangles()` returns the ones in use.
+- A triangle with a NaN point or value is left out.
+- The colours span the values of the points, so a picture and the contours over it share them.
+
 ## 2D histograms
 
 <a href="api/classQCPHistogram2D.html">QCPHistogram2D</a> takes scattered points and shows how many fall in each bin.

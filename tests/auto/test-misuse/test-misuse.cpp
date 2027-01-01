@@ -904,6 +904,18 @@ const std::vector<NamedEntry>& entryPoints()
           [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
               return !r.candlestick(Points { 0, 1 }, Points { 1, 1 }, Points { 2, 2 }, Points { 0, 0 }, Points { 1, 1 }, {});
           } },
+        { "contourf",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.contourf(Points { 0, 1 }, Points { 0, 1 }, Points { 1, 2, 3, 4 }, {}); } },
+        { "tripcolor",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.tripcolor(Points { 0, 1, 0 }, Points { 0, 0, 1 }, Points { 1, 2, 3 }, {}); } },
+        { "tricontour",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.tricontour(Points { 0, 1, 0 }, Points { 0, 0, 1 }, Points { 1, 2, 3 }, {}); } },
+        { "tricontourf",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.tricontourf(Points { 0, 1, 0 }, Points { 0, 0, 1 }, Points { 1, 2, 3 }, {}); } },
+        { "stem",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.stem(Points { 0, 1 }, Points { 1, 2 }, {}); } },
+        { "kde",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.kde(Points { 0, 1, 2 }, Points { 0, 2, 1 }, {}); } },
     };
     return entries;
 }

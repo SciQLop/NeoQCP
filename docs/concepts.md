@@ -166,7 +166,7 @@ A new plot has eight layers, bottom to top:
 |---|---|
 | `background` | The axis rect backgrounds. |
 | `grid` | The grid lines. |
-| `maps` | Colour maps: `QCPColorMap`, `QCPHistogram2D`, `QCPHexbin`, `QCPPolarColorMap`. |
+| `maps` | Colour maps: `QCPColorMap`, `QCPHistogram2D`, `QCPHexbin`, `QCPTriangleMap`, `QCPPolarColorMap`. |
 | `main` | Plottables. This is the current layer. |
 | `annotations` | Items: text, lines, spans, tracers and shapes, above the data. |
 | `axes` | The axes, their ticks and labels. |

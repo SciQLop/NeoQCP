@@ -18,12 +18,14 @@
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../misuse.h"
 #include "../painting/draw-context.h"
+#include "box-stats.h"
 
 #include <QPointer>
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -49,8 +51,39 @@ struct HexKeyHash
 struct Accum
 {
     qsizetype count = 0;
-    double sum = 0;
     qsizetype finiteValues = 0;
+    double sum = 0;
+    double least = std::numeric_limits<double>::infinity();
+    double most = -std::numeric_limits<double>::infinity();
+    std::vector<double> values; // for the median only
+
+    void add(double value, QCP::Reduce reduce)
+    {
+        ++finiteValues;
+        sum += value;
+        least = std::min(least, value);
+        most = std::max(most, value);
+        if (reduce == QCP::Reduce::Median)
+            values.push_back(value);
+    }
+
+    [[nodiscard]] double reduced(QCP::Reduce reduce)
+    {
+        if (reduce == QCP::Reduce::Count)
+            return double(count);
+        if (finiteValues == 0)
+            return std::numeric_limits<double>::quiet_NaN();
+        switch (reduce)
+        {
+            case QCP::Reduce::Sum: return sum;
+            case QCP::Reduce::Minimum: return least;
+            case QCP::Reduce::Maximum: return most;
+            case QCP::Reduce::Median:
+                std::ranges::sort(values);
+                return qcp::stats::quantileOfSorted(values, 0.5);
+            default: return sum / double(finiteValues);
+        }
+    }
 };
 
 double scaleExtent(const QCPScale& scale, const QCPRange& range)
@@ -173,6 +206,19 @@ void QCPHexbin::setColumns(int columns)
     qcpEmit(this, mParentPlot, &QCPHexbin::columnsChanged, mColumns);
 }
 
+void QCPHexbin::setReduce(QCP::Reduce reduce)
+{
+    if (reduce == mReduce)
+        return;
+    const QCPEmissionScope scope;
+    update();
+    mReduce = reduce;
+    if (mFittedRange && !rangeWasSetSince(*mFittedRange))
+        mRangeToReplace = dataRange(); // other numbers: the colours fit them when the bins are there
+    refreshBinning();
+    qcpEmit(this, mParentPlot, &QCPHexbin::reduceChanged, mReduce);
+}
+
 void QCPHexbin::setMinimumCount(int minimumCount)
 {
     QCP_CHECK_OR_RETURN(minimumCount >= 0, "a hexbin minimum count cannot be negative");
@@ -218,6 +264,7 @@ QCPHexbin::Layout QCPHexbin::captureLayout() const
     if (!(layout.valueFallbackSpan > 0.0))
         layout.valueFallbackSpan = 1.0;
     layout.columns = mColumns;
+    layout.reduce = mReduce;
     layout.valid = true;
     return layout;
 }
@@ -404,14 +451,11 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
         {
             const double third = source.valueAt(1, i);
             if (std::isfinite(third))
-            {
-                cell.sum += third;
-                ++cell.finiteValues;
-            }
+                cell.add(third, layout.reduce);
         }
     }
     grid->cells.reserve(accum.size());
-    for (const auto& [hex, cell] : accum)
+    for (auto& [hex, cell] : accum)
     {
         const double centreX = x0 + (hex.lattice == 0 ? double(hex.column) : double(hex.column) + 0.5) * width;
         const double centreY = y0 + (hex.lattice == 0 ? double(hex.row) : double(hex.row) + 0.5) * height;
@@ -421,10 +465,7 @@ std::shared_ptr<QCPHexbinGrid> QCPHexbin::binHexagons(const QCPDataSource& sourc
         QCPHexbinCell bin;
         bin.centre = centreData;
         bin.count = double(cell.count);
-        bin.value = hasThird
-            ? (cell.finiteValues > 0 ? cell.sum / double(cell.finiteValues)
-                                     : std::numeric_limits<double>::quiet_NaN())
-            : double(cell.count);
+        bin.value = cell.reduced(hasThird ? layout.reduce : QCP::Reduce::Count);
         for (int corner = 0; corner < 6; ++corner)
         {
             const double angle = (30.0 + 60.0 * corner) * M_PI / 180.0;

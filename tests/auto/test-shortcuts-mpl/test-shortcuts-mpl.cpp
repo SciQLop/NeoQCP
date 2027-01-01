@@ -642,3 +642,147 @@ void TestShortcutsMpl::aTextTypesetsItsFormula()
                 ->text(QCP::Data { 0, 0 }, QStringLiteral("$x^2$"), { .color = Qt::red })
                 ->mathText());
 }
+
+void TestShortcutsMpl::boxplotNotchesMatchMatplotlib()
+{
+    const QCPHandle<QCPStatisticalBox> box = mPlot->axisRect()->boxplot(
+        std::vector<double> { 3 }, std::vector<std::vector<double>> { { 1, 2, 3, 4, 5, 6, 7, 8 } }, { .notch = true });
+    QVERIFY(box);
+    QCOMPARE(box->notch(3), 6.442775881310039 - 4.5); // boxplot_stats()'s cihi and median
+    QCOMPARE(box->notch(4), 0.0);
+}
+
+void TestShortcutsMpl::aNotchNeedsTheSamples()
+{
+    test_misuse::Scoped misuse;
+    const std::vector<double> one { 1 };
+    QVERIFY(!mPlot->axisRect()->boxplot(one, one, one, one, one, one, { .notch = true }));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+void TestShortcutsMpl::notchesGoWithTheirBoxes()
+{
+    const std::vector<double> samples { 1, 2, 3, 4, 5, 6, 7, 8 };
+    const QCPHandle<QCPStatisticalBox> box = mPlot->axisRect()->boxplot(
+        std::vector<double> { 1, 2 }, std::vector<std::vector<double>> { samples, samples }, { .notch = true });
+    QVERIFY(box);
+    box->removeData(1, 1);
+    QCOMPARE(box->notch(1), 0.0);
+    QVERIFY(box->notch(2) > 0);
+    box->setData(std::vector<QCPStatisticalBoxData> { });
+    QCOMPARE(box->notch(2), 0.0);
+
+    test_misuse::Scoped misuse;
+    box->setNotches(std::vector<double> { 1 }, std::vector<double> { -1 });
+    box->setNotches(std::vector<double> { 1, 2 }, std::vector<double> { 1 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+}
+
+void TestShortcutsMpl::stemsStandOnTheirBaseline()
+{
+    const QCPHandle<QCPGraph> stems = mPlot->axisRect()->stem(
+        std::vector<double> { 1, 2, 3 }, std::vector<double> { 4, 1, 3 }, { .baseline = 2, .pen = QPen(Qt::red, 3) });
+    QVERIFY(stems);
+    QCOMPARE(stems->lineStyle(), QCPGraph::lsImpulse);
+    QCOMPARE(stems->baseline(), 2.0);
+    mPlot->xAxis->setRange(0, 4);
+    mPlot->yAxis->setRange(0, 5);
+    const QImage image = mPlot->toPixmap(QCPExportOptions { .size = QSize(400, 300) }).toImage();
+    const auto isRed = [&](double key, double value)
+    {
+        const QColor colour = image.pixelColor(qRound(mPlot->xAxis->coordToPixel(key)),
+                                               qRound(mPlot->yAxis->coordToPixel(value)));
+        return colour.red() > 200 && colour.green() < 80;
+    };
+    QVERIFY(isRed(1, 3));
+    QVERIFY(!isRed(1, 1));
+    QVERIFY(isRed(2, 1.5)); // below the baseline: the stem hangs
+    QVERIFY(!isRed(2, 0.5));
+}
+
+void TestShortcutsMpl::aStemBaselineHoldsInTheFit()
+{
+    const QCPHandle<QCPGraph> stems
+        = mPlot->axisRect()->stem(std::vector<double> { 1, 2 }, std::vector<double> { 4, 5 }, { .baseline = -2 });
+    QVERIFY(stems);
+    bool found = false;
+    QCOMPARE(stems->getValueRange(found), QCPRange(-2, 5));
+    QVERIFY(found);
+
+    test_misuse::Scoped misuse;
+    stems->setBaseline(kNaN);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(stems->baseline(), -2.0);
+}
+
+void TestShortcutsMpl::aLogAxisStemStandsOnABaselineItShows()
+{
+    mPlot->yAxis->setScale(QCPScale::log());
+    mPlot->yAxis->setRange(0.1, 1000);
+    const QCPHandle<QCPGraph> stems
+        = mPlot->axisRect()->stem(std::vector<double> { 1 }, std::vector<double> { 100 }, { .baseline = 10 });
+    QVERIFY(stems);
+    bool found = false;
+    QCOMPARE(stems->getValueRange(found), QCPRange(10, 100));
+    stems->setBaseline(0); // a log axis has no place for it
+    QCOMPARE(stems->getValueRange(found), QCPRange(100, 100));
+}
+
+void TestShortcutsMpl::kdeMatchesScipy_data()
+{
+    QTest::addColumn<double>("bandwidth");
+    QTest::addColumn<double>("firstX");
+    QTest::addColumn<double>("lastY");
+    QTest::addColumn<QList<double>>("expected"); // at the cells below
+    // bin/stat-ref.py: gaussian_kde(points, factor) of scipy on the same grid
+    QTest::newRow("Scott") << 0.0 << -3.3177375027735465 << 44.73788848997228
+                           << QList<double> { 0.01312115687826363, 0.018568567885840367, 0.008766564458750238,
+                                              0.0015192790675409096, 3.9498342485256266e-28, 0.0061663104735099495 };
+    QTest::newRow("0.4") << 0.4 << -1.4424811740757155 << 38.33700871330445
+                         << QList<double> { 0.00798657052575119, 0.025665112390198162, 0.0033760204749341844,
+                                            0.0016289123137865691, 1.4196479115594368e-41, 0.012889512062061561 };
+}
+
+void TestShortcutsMpl::kdeMatchesScipy()
+{
+    QFETCH(double, bandwidth);
+    QFETCH(double, firstX);
+    QFETCH(double, lastY);
+    QFETCH(QList<double>, expected);
+    const std::vector<double> x { 1, 2, 2.5, 3, 4, 4.5, 6, 7, kNaN }, y { 10, 14, 11, 18, 17, 25, 22, 30, 1 };
+    const auto density
+        = qcp::stats::density2D(x, y, bandwidth > 0 ? std::optional(bandwidth) : std::nullopt, 9);
+    QCOMPARE(density.z.size(), std::size_t(81));
+    QCOMPARE(density.x.front(), firstX);
+    QCOMPARE(density.y.back(), lastY);
+    const std::pair<int, int> cells[] { { 4, 4 }, { 3, 3 }, { 5, 5 }, { 3, 4 }, { 2, 6 }, { 4, 3 } };
+    for (int i = 0; i < 6; ++i)
+    {
+        const double got = density.z[std::size_t(cells[i].first * 9 + cells[i].second)];
+        QVERIFY2(std::abs(got - expected[i]) < 1e-4, qPrintable(QString("%1: %2 %3").arg(i).arg(got).arg(expected[i])));
+    }
+}
+
+void TestShortcutsMpl::kdeIsFilledOrLines()
+{
+    const std::vector<double> x { 1, 2, 2.5, 3, 4, 4.5, 6, 7 }, y { 10, 14, 11, 18, 17, 25, 22, 30 };
+    const QCPHandle<QCPColorMap> areas = mPlot->axisRect()->kde(x, y);
+    QVERIFY(areas);
+    QCOMPARE(areas->contourFill(), QCP::ContourFill::BetweenLevels);
+    const QCPHandle<QCPColorMap> lines = mPlot->axisRect()->kde(x, y, { .filled = false });
+    QVERIFY(lines);
+    QCOMPARE(lines->contourFill(), QCP::ContourFill::None);
+}
+
+void TestShortcutsMpl::kdeRefusesWhatHasNoDensity()
+{
+    test_misuse::Scoped misuse;
+    QCPAxisRect* rect = mPlot->axisRect();
+    const std::vector<double> x { 1, 2, 3, 4 }, y { 1, 3, 2, 5 };
+    QVERIFY(!rect->kde(x, std::vector<double> { 1, 2 }));
+    QVERIFY(!rect->kde(x, x)); // on one line
+    QVERIFY(!rect->kde(std::vector<double> { 1, 2 }, std::vector<double> { 1, 3 }));
+    QVERIFY(!rect->kde(x, y, { .bandwidth = 0.0 }));
+    QVERIFY(!rect->kde(x, y, { .cells = 1 }));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(5));
+}

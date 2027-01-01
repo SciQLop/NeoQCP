@@ -382,13 +382,13 @@ void TestContourLabels::refusedContourValuesNameTheSetter_data()
                                  QStringLiteral("QCPHistogram2D") })
     {
         QTest::newRow(qPrintable(name + " styles"))
-            << name << QStringLiteral("styles") << name + QStringLiteral("::setContourStyles");
+            << name << QStringLiteral("styles") << QStringLiteral("QCPContoured::setContourStyles");
         QTest::newRow(qPrintable(name + " precision"))
             << name << QStringLiteral("precision")
-            << name + QStringLiteral("::setContourLabelFormat");
+            << QStringLiteral("QCPContoured::setContourLabelFormat");
         QTest::newRow(qPrintable(name + " format"))
             << name << QStringLiteral("format")
-            << name + QStringLiteral("::setContourLabelFormat");
+            << QStringLiteral("QCPContoured::setContourLabelFormat");
     }
 }
 
@@ -1179,4 +1179,27 @@ void TestContourLabels::flatValuesLieInAnArea()
         if (const auto* cmd = std::get_if<qcp::TrianglesCmd>(&command))
             triangles += int(cmd->colours->size());
     QCOMPARE(triangles, 4); // two rectangles
+}
+
+// The fill is traced when it is asked for, not at the next layout, and keeps the transparency of the gradient.
+void TestContourLabels::aFillTracesAtOnceInItsOwnColours()
+{
+    const std::vector<double> x { 0, 1, 2 }, y { 0, 1 }, z { 0, 0, 1, 1, 2, 2 };
+    const auto map = mPlot->axisRect()->contour(x, y, z, { .levels = { 0, 2 } });
+    settle(*mPlot, *map);
+    QCPColorGradient half;
+    half.setColorStops({ { 0, QColor(200, 100, 50, 128) }, { 1, QColor(200, 100, 50, 128) } });
+    map->setGradient(half);
+    map->setContourFill(QCP::ContourFill::BetweenLevels);
+    QVERIFY(map->busy());
+    settle(*mPlot, *map);
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
+        if (const auto* cmd = std::get_if<qcp::TrianglesCmd>(&command))
+        {
+            const QColor colour = QColor::fromRgba(cmd->colours->front());
+            QCOMPARE(colour.alpha(), 128);
+            QVERIFY(std::abs(colour.red() - 200) <= 2 && std::abs(colour.blue() - 50) <= 2);
+            return;
+        }
+    QFAIL("no area was drawn");
 }

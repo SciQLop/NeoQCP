@@ -23,7 +23,7 @@ from NeoQCP import NeoQCPBindings as B
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHexbinFeed", "QCPHistogram1DOps", "QCPPolarColorMapFeed", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPGridCell", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPColorMapFeed", "QCPConnector", "QCPHexbinFeed", "QCPTriangleMapFeed", "QCPHistogram1DOps", "QCPPolarColorMapFeed", "QCPDataBox", "QCPDataFeed", "QCPDataPoint", "QCPDataRange", "QCPGridCell", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
                  *(f"QCP{name}Data" for name in ("Bars", "Bubbles", "Curve", "ErrorBars", "Events", "Financial", "PolarBars", "StatisticalBox", "VectorField", "Violin")),
                  *(f"QCP{name}Feed" for name in ("Bars", "Curve", "ErrorBars", "Financial", "Bubbles", "Events", "GraphPlottable1D", "Histogram",
                                                  "Intervals", "PolarBars", "PolarGraph", "StackedAreas", "StatisticalBox", "VectorField", "Violin")),
@@ -194,6 +194,11 @@ COVERED = {
     "contour": (lambda e: e.rect.contour([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [1.5]), B.QCPColorMap),
     "contourf": (lambda e: e.rect.contourf([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap),
     "hexbin": (lambda e: e.rect.hexbin([0.0, 1.0], [0.0, 1.0]), B.QCPHexbin),
+    "tripcolor": (lambda e: e.rect.tripcolor([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), B.QCPTriangleMap),
+    "kde": (lambda e: e.rect.kde([0.0, 1.0, 2.0], [0.0, 2.0, 1.0]), B.QCPColorMap),
+    "stem": (lambda e: e.rect.stem([0.0, 1.0], [1.0, 2.0]), B.QCPGraph),
+    "tricontour": (lambda e: e.rect.tricontour([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0], [1.5]), B.QCPTriangleMap),
+    "tricontourf": (lambda e: e.rect.tricontourf([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]), B.QCPTriangleMap),
     "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),
     "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),
     "selectionDecorator": (lambda e: e.graph.selectionDecorator(), B.QCPSelectionDecorator),

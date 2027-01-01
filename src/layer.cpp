@@ -76,7 +76,7 @@
   above the data. Then comes the "main" layer. It is initially empty and set as the current layer
   (see QCustomPlot::setCurrentLayer). This means, all new plottables are created on this layer by
   default, while new items go to "annotations" whatever the current layer is. The colour maps
-  (QCPColorMap, QCPHistogram2D, QCPHexbin, QCPPolarColorMap) go to the "maps" layer below it while
+  (QCPColorMap, QCPHistogram2D, QCPHexbin, QCPTriangleMap, QCPPolarColorMap) go to the "maps" layer below it while
   the current layer is "main", so a graph stays over a map whatever the order they were added in
   (\ref QCPPlottable::defaultLayerName). The "grid" layer
   contains the QCPGrid instances (which belong tightly to QCPAxis, see \ref QCPAxis::grid). The

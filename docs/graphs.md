@@ -45,7 +45,7 @@ The line style says how the points are joined. The scatter style draws a marker 
 
 - `lsLine` joins the points with straight lines. It is the default.
 - `lsStepLeft` holds each value until the next point. `lsStepRight` jumps to the next value first. `lsStepCenter` changes value half way between points.
-- `lsImpulse` draws a vertical line from value 0 to each point.
+- `lsImpulse` draws a vertical line from value 0 to each point, or from the value of `setBaseline()`. `rect->stem(keys, values, { .baseline = 1 })` draws such lines with a marker at their end.
 - `lsNone` draws no line: only markers, if there is a scatter style.
 
 ## Draw markers only

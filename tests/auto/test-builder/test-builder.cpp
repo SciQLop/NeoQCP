@@ -514,7 +514,8 @@ void TestBuilder::addEveryPlottable()
     // a class that lost its override fails.
     const QCPPlottable* added = plot.plottable().get();
     const bool map = qobject_cast<const QCPColorMap*>(added) || qobject_cast<const QCPHistogram2D*>(added)
-        || qobject_cast<const QCPHexbin*>(added) || qobject_cast<const QCPPolarColorMap*>(added);
+        || qobject_cast<const QCPHexbin*>(added) || qobject_cast<const QCPTriangleMap*>(added)
+        || qobject_cast<const QCPPolarColorMap*>(added);
     QCOMPARE(added->layer()->name(), map ? QStringLiteral("maps") : QStringLiteral("main"));
     QCOMPARE(gMisuses, 0);
 }

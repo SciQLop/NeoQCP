@@ -234,6 +234,16 @@ void QCPViolin::setQuartiles(bool enabled)
     change(mQuartiles, enabled, &QCPViolin::quartilesChanged);
 }
 
+void QCPViolin::setMean(bool enabled)
+{
+    change(mMean, enabled, &QCPViolin::meanChanged);
+}
+
+void QCPViolin::setExtrema(bool enabled)
+{
+    change(mExtrema, enabled, &QCPViolin::extremaChanged);
+}
+
 void QCPViolin::setBandwidth(std::optional<double> bandwidth)
 {
     QCP_CHECK_OR_RETURN(!bandwidth || (std::isfinite(*bandwidth) && *bandwidth > 0.0),
@@ -352,23 +362,24 @@ void QCPViolin::draw(QCPDrawContext& context) const
         }
         context.setDataIndex(it.index());
         context.polygon(std::span<const QCP::Position>(points), pen, brush);
-        if (mMedian)
+        const auto mark = [&](double value)
         {
-            const double offset = densityOffsetAt(density.offsets, density.minimum, density.maximum,
-                                                  row.median)
-                * half;
-            context.line(QCP::Data { row.key - offset, row.median },
-                         QCP::Data { row.key + offset, row.median }, mPen);
-        }
+            const double offset = densityOffsetAt(density.offsets, density.minimum, density.maximum, value) * half;
+            context.line(QCP::Data { row.key - offset, value }, QCP::Data { row.key + offset, value }, mPen);
+        };
+        if (mMedian)
+            mark(row.median);
         if (mQuartiles)
-            for (double value : { row.lowerQuartile, row.upperQuartile })
-            {
-                const double offset = densityOffsetAt(density.offsets, density.minimum,
-                                                      density.maximum, value)
-                    * half;
-                context.line(QCP::Data { row.key - offset, value },
-                             QCP::Data { row.key + offset, value }, mPen);
-            }
+            for (const double value : { row.lowerQuartile, row.upperQuartile })
+                mark(value);
+        if (mMean)
+            mark(qcp::stats::meanOf(mBodies[rowIndex].samples));
+        if (mExtrema)
+        {
+            for (const double value : { row.minimum, row.maximum })
+                context.line(QCP::Data { row.key - half / 2, value }, QCP::Data { row.key + half / 2, value }, mPen);
+            context.line(QCP::Data { row.key, row.minimum }, QCP::Data { row.key, row.maximum }, mPen);
+        }
     }
     context.setDataIndex(-1);
 }

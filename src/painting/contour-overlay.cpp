@@ -84,7 +84,9 @@ bool sameSign(const QCPRange& range)
 
 bool QCPContourOverlay::setFill(QCP::ContourFill fill)
 {
-    return std::exchange(mFill, fill) != fill;
+    const bool changed = std::exchange(mFill, fill) != fill;
+    retrace();
+    return changed;
 }
 
 QVector<double> QCPContourOverlay::automaticLevels(const QCPRange& bounds, int count, const QCPScale& dataScale,
@@ -428,13 +430,42 @@ struct QCPContourOverlay::Bounds
     QCPRange range;
     bool found = false;
 
-    void find(const QCPDataSource2D& source)
+    void find(const QCPContourSource& source)
     {
-        std::call_once(once, [&] { range = source.zRange(found); });
+        std::call_once(once, [&] { range = source.valueRange(found); });
     }
 };
 
-void QCPContourOverlay::setSource(std::shared_ptr<const QCPDataSource2D> source)
+namespace
+{
+class GridContours final : public QCPContourSource
+{
+public:
+    explicit GridContours(std::shared_ptr<const QCPDataSource2D> grid) : mGrid(std::move(grid)) { }
+
+    QCPRange valueRange(bool& found) const override { return mGrid->zRange(found); }
+    QCPContourExtractor::View viewFor(const ViewportParams& viewport) const override
+    {
+        return QCPContourExtractor::viewFor(*mGrid, viewport);
+    }
+    QCPContourExtractor::Traced trace(const QVector<double>& levels, const QVector<double>& edges,
+                                      const QCPContourExtractor::View& view,
+                                      const QCPContourExtractor::Options& options) const override
+    {
+        return QCPContourExtractor::trace(*mGrid, levels, edges, view, options);
+    }
+
+private:
+    std::shared_ptr<const QCPDataSource2D> mGrid;
+};
+} // namespace
+
+void QCPContourOverlay::setSource(const std::shared_ptr<const QCPDataSource2D>& grid)
+{
+    setSource(grid ? std::make_shared<const GridContours>(grid) : std::shared_ptr<const QCPContourSource>());
+}
+
+void QCPContourOverlay::setSource(std::shared_ptr<const QCPContourSource> source)
 {
     mSource = std::move(source);
     mBounds = std::make_shared<Bounds>();
@@ -452,7 +483,7 @@ std::optional<QCPContourOverlay::Wanted> QCPContourOverlay::wanted() const
         return std::nullopt;
     const auto viewport = ViewportParams::fromAxes(mKeyAxis, mValueAxis);
     return Wanted { mSource, mLevels, mAutoCount, mOptions,
-                    QCPContourExtractor::viewFor(*mSource, viewport), mFill };
+                    mSource->viewFor(viewport), mFill };
 }
 
 namespace
@@ -503,7 +534,7 @@ QCPColorBands QCPContourOverlay::bands() const
              mFill == AndBelow || mFill == Everywhere, mFill == AndAbove || mFill == Everywhere };
 }
 
-std::shared_ptr<QCPContourTrace> QCPContourOverlay::trace(const QCPDataSource2D& source,
+std::shared_ptr<QCPContourTrace> QCPContourOverlay::trace(const QCPContourSource& source,
                                                           const Wanted& wanted, Bounds& bounds)
 {
     bounds.find(source);
@@ -511,11 +542,18 @@ std::shared_ptr<QCPContourTrace> QCPContourOverlay::trace(const QCPDataSource2D&
     result->levels = levelsOf(wanted.levels, wanted.autoCount, wanted.options.dataScale, wanted.fill, bounds);
     if (result->levels.isEmpty())
         return result;
-    auto traced = QCPContourExtractor::trace(source, result->levels, edgesOf(result->levels, wanted.fill, bounds.range),
+    auto traced = source.trace(result->levels, edgesOf(result->levels, wanted.fill, bounds.range),
                                              wanted.view, wanted.options);
     result->lines = std::move(traced.lines);
     result->areas = std::move(traced.areas);
     return result;
+}
+
+void QCPContourOverlay::freeSource()
+{
+    mPipeline.retire();
+    mPipeline.setSource(nullptr);
+    mSource.reset();
 }
 
 void QCPContourOverlay::retrace()
@@ -528,7 +566,7 @@ void QCPContourOverlay::retrace()
     const auto source = now ? std::exchange(now->source, nullptr) : nullptr;
     if (now)
         mPipeline.setTransform(TransformKind::ViewportIndependent,
-                               [now = *std::move(now), bounds = mBounds](const QCPDataSource2D& cells,
+                               [now = *std::move(now), bounds = mBounds](const QCPContourSource& cells,
                                                                          const ViewportParams&, std::any&)
                                { return trace(cells, now, *bounds); });
     mPipeline.setSource(source); // last: a slot of busyChanged may delete the owner

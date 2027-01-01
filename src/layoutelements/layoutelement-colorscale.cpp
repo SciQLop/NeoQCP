@@ -1102,7 +1102,8 @@ void QCPColorScaleAxisRectPrivate::drawBands(QCPPainter* painter) const
     const auto colourBetween = [&](double lower, double upper)
     {
         const double middle = QCPColorBands::middle(lower, upper, scale.mDataScale);
-        return QColor::fromRgba(gradient.color(std::clamp(middle, range.lower, range.upper), range, scale.mDataScale));
+        return QColor::fromRgba(qUnpremultiply(
+            gradient.color(std::clamp(middle, range.lower, range.upper), range, scale.mDataScale)));
     };
     const auto pixelOf = [&](double value)
     { return qRound(axis.coordToPixel(std::clamp(value, range.lower, range.upper))); };

@@ -24,30 +24,6 @@
   signals.
 */
 
-/*! \fn void QCPHistogram2D::contourLevelsChanged(const QVector<double>& contourLevels)
-
-  This signal is emitted when \ref contourLevels changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPHistogram2D::contourPenChanged(const QPen& contourPen)
-
-  This signal is emitted when \ref contourPen changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPHistogram2D::contourFillChanged(QCP::ContourFill contourFill)
-
-  This signal is emitted when \ref contourFill changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPHistogram2D::contourLabelEnabledChanged(bool contourLabelEnabled)
-
-  This signal is emitted when \ref contourLabelEnabled changes, after the plot delivers its deferred
-  signals.
-*/
-
 QCPHistogram2D::~QCPHistogram2D()
 {
     beginTeardown(this);
@@ -59,10 +35,11 @@ QCPHistogram2D::~QCPHistogram2D()
     // first.
     beginPartsFreed<QCPHistogram2D>();
     mDataSource.reset();
+    freeContours();
 }
 
 QCPHistogram2D::QCPHistogram2D()
-    : QCPColorMapped(true), mPipeline(nullptr, this), mRenderer(this)
+    : QCPContoured(true), mPipeline(nullptr, this), mRenderer(this)
 {
     installTransform();
 
@@ -81,19 +58,12 @@ QCPHistogram2D::QCPHistogram2D()
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
-    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this]
-            {
-                update();
-                colorBandsChanged();
-            });
-    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
 }
 
 void QCPHistogram2D::retireParts()
 {
     mPipeline.retire();
-    mContours.pipeline().retire();
-    QCPPlottable::retireParts();
+    QCPContoured::retireParts();
 }
 
 // The renderer can't reposition cells itself: a log/linear toggle needs a re-bin.
@@ -419,8 +389,7 @@ void QCPHistogram2D::draw(QCPDrawContext& context) const
                                                 : QCP::Data { keyRange.upper, valueRange.lower };
     if (!mContours.fills())
         context.image(leftTop, rightBottom, image, {}, false);
-    self->mContours.draw(context, [&, gradient = gradient()](double value) mutable
-    { return gradient.color(std::clamp(value, dataRange().lower, dataRange().upper), dataRange(), dataScale()); });
+    drawContours(context);
 }
 
 void QCPHistogram2D::drawLegendIcon(QCPDrawContext& icon) const
@@ -428,47 +397,6 @@ void QCPHistogram2D::drawLegendIcon(QCPDrawContext& icon) const
     // A gradient brush would be replayed in logical pixels, not fitted to the icon frame:
     // colourise a swatch and let the fitted frame place it.
     icon.image(QCP::Data { 0, 0 }, QCP::Data { 1, 1 }, const_cast<QCPColormapRenderer&>(mRenderer).gradientImage(32, 18));
-}
-
-void QCPHistogram2D::setContourLevels(const QVector<double>& levels)
-{
-    editContours<true>([&] { return mContours.setLevels(levels); },
-                       &QCPHistogram2D::contourLevelsChanged, levels);
-}
-
-void QCPHistogram2D::setAutoContourLevels(int count)
-{
-    editContours<true>([&] { return mContours.setAutoLevels(count); },
-                       &QCPHistogram2D::contourLevelsChanged, QVector<double>());
-}
-
-void QCPHistogram2D::setContourFill(QCP::ContourFill fill)
-{
-    editContours<true>([&] { return mContours.setFill(fill); }, &QCPHistogram2D::contourFillChanged, fill);
-}
-
-void QCPHistogram2D::setContourPen(const QPen& pen)
-{
-    editContours([&] { return mContours.setPen(pen); }, &QCPHistogram2D::contourPenChanged, pen);
-}
-
-void QCPHistogram2D::setContourStyles(const QVector<QCPContourStyle>& styles)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    editContours([&] { return mContours.setStyles(styles); }, &QCPHistogram2D::contourStylesChanged);
-}
-
-void QCPHistogram2D::setContourLabelFormat(const QCPContourLabelFormat& format)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    editContours([&] { return mContours.setLabelFormat(format); },
-                 &QCPHistogram2D::contourLabelFormatChanged);
-}
-
-void QCPHistogram2D::setContourLabelEnabled(bool enabled)
-{
-    editContours([&] { return mContours.setLabelsEnabled(enabled); },
-                 &QCPHistogram2D::contourLabelEnabledChanged, enabled);
 }
 
 QCPRange QCPHistogram2D::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const

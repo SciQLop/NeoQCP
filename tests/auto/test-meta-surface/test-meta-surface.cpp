@@ -2461,16 +2461,16 @@ const QVector<FormRow>& formRows()
         r += plainRows(&QCPPlottable::staticMetaObject, { "system", "wantsLegend" });
         r += { { &QCPPlottable::staticMetaObject, "busy", Form::Off } };
         r += plainRows(&QCPColorMap::staticMetaObject,
-                       { "gapThreshold", "tightBoundary", "interpolate", "imageVisible",
-                         "contourLevels", "contourPen", "contourStyles", "contourLabelFormat",
+                       { "gapThreshold", "tightBoundary", "interpolate", "imageVisible" });
+        r += plainRows(&QCPContoured::staticMetaObject,
+                       { "contourLevels", "contourFill", "contourPen", "contourStyles", "contourLabelFormat",
                          "contourLabelEnabled" });
         r += plainRows(&QCPGraph::staticMetaObject, { "deferredDataSwap", "gapThreshold" });
         r += plainRows(&QCPPlottableGroup::staticMetaObject, { "name", "visible" });
         r += plainRows(&QCPHistogram::staticMetaObject,
                        { "bins", "normalization", "style", "columnColors" });
         r += plainRows(&QCPHistogram2D::staticMetaObject,
-                       { "normalization", "columnNormalized", "contourLevels", "contourPen",
-                         "contourStyles", "contourLabelFormat", "contourLabelEnabled" });
+                       { "normalization", "columnNormalized" });
         r += plainRows(
             &QCPIntervals::staticMetaObject,
             { "stackMode", "forbidOverlap", "style", "selectedRows", "editable", "editModes" });

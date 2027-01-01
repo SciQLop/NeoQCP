@@ -767,3 +767,38 @@ void TestHexbin::theColoursFollowTheMinimumCount()
     hexbin->setMinimumCount(1);
     QCOMPARE(hexbin->dataRange(), QCPRange(0, 100));
 }
+
+void TestHexbin::theThirdColumnReducesAsAsked_data()
+{
+    QTest::addColumn<QCP::Reduce>("reduce");
+    QTest::addColumn<double>("expected");
+    QTest::newRow("mean") << QCP::Reduce::Mean << 4.0;
+    QTest::newRow("sum") << QCP::Reduce::Sum << 16.0;
+    QTest::newRow("minimum") << QCP::Reduce::Minimum << 1.0;
+    QTest::newRow("maximum") << QCP::Reduce::Maximum << 9.0;
+    QTest::newRow("median") << QCP::Reduce::Median << 3.0;
+    QTest::newRow("count") << QCP::Reduce::Count << 5.0;
+}
+
+void TestHexbin::theThirdColumnReducesAsAsked()
+{
+    QFETCH(QCP::Reduce, reduce);
+    QFETCH(double, expected);
+    // Five points in one bin, one of them without a value; another bin far away spreads the data.
+    const std::vector<double> x { 5, 5, 5, 5, 5, 1 }, y { 5, 5, 5, 5, 5, 1 };
+    const std::vector<double> values { 9, 1, 2, 4, std::numeric_limits<double>::quiet_NaN(), 100 };
+    mHexbin = mPlot->axisRect()->hexbin(x, y, { .columns = 8, .values = values, .reduce = reduce }).get();
+    QVERIFY(mHexbin);
+    settle(*mPlot, mHexbin);
+    const auto valueOfFive = [this]
+    {
+        for (const auto& cell : mHexbin->pipeline().result()->cells)
+            if (cell.count == 5)
+                return cell.value;
+        return -1.0;
+    };
+    QCOMPARE(valueOfFive(), expected);
+    mHexbin->setReduce(QCP::Reduce::Sum); // binned again
+    settle(*mPlot, mHexbin);
+    QCOMPARE(valueOfFive(), 16.0);
+}

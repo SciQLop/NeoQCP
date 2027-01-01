@@ -151,6 +151,26 @@ DOC_SNIPPET(colormaps_contourf, 600, 360)
     // [/colormaps_contourf]
 }
 
+DOC_SNIPPET(colormaps_tricontourf, 600, 360)
+{
+    using namespace QCP::Literals;
+    // [colormaps_tricontourf]
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<double> anywhere(-2, 2);
+    std::vector<double> x(300), y(300), z(300);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        x[i] = anywhere(rng);
+        y[i] = anywhere(rng);
+        z[i] = x[i] * std::exp(-x[i] * x[i] - y[i] * y[i]);
+    }
+
+    auto ax = customPlot->axisRect();
+    ax->tricontourf(x, y, z, { .levels = 12, .gradient = QCPColorGradient::gpCoolwarm });
+    ax->scatter(x, y, { .scatterStyle = { QCPScatterStyle::ssDisc, 3_px }, .pen = QPen(Qt::black) });
+    // [/colormaps_tricontourf]
+}
+
 DOC_SNIPPET(colormaps_histogram2d, 600, 360)
 {
     // [colormaps_histogram2d]

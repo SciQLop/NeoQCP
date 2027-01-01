@@ -17,6 +17,8 @@ namespace qcp::stats
 struct BoxStats
 {
     double minimum = 0, lowerQuartile = 0, median = 0, upperQuartile = 0, maximum = 0;
+    //! Half the height of the notch: the medians of two boxes differ when their notches do not overlap.
+    double notch = 0;
     std::vector<double> outliers;
 };
 
@@ -39,6 +41,15 @@ inline double quantileOfSorted(const std::vector<double>& sorted, double q)
     return (1.0 - t) * sorted[lower] + t * sorted[upper];
 }
 
+// Each sample is divided first: the sum of extreme samples overflows.
+inline double meanOf(const std::vector<double>& samples)
+{
+    double mean = 0;
+    for (const double sample : samples)
+        mean += sample / double(samples.size());
+    return mean;
+}
+
 // Empty when no sample is finite.
 inline std::optional<BoxStats> boxStats(std::vector<double> samples)
 {
@@ -56,6 +67,7 @@ inline std::optional<BoxStats> boxStats(std::vector<double> samples)
     stats.lowerQuartile = lowerQuartile;
     stats.median = quantileOfSorted(samples, 0.5);
     stats.upperQuartile = upperQuartile;
+    stats.notch = 1.57 * iqr / std::sqrt(double(samples.size()));
     // The fences can be infinite with extreme samples; the fallbacks keep a broken fence from
     // reading past the samples.
     const auto first = std::ranges::find_if(samples, [lowFence](double v) { return v >= lowFence; });

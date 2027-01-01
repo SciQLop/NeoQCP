@@ -41,6 +41,11 @@ static bool isAboveResampleThreshold(const QCPDataSource& src);
   signals.
 */
 
+/*! \fn void QCPGraph::baselineChanged(double baseline)
+
+  This signal is emitted when \ref baseline changes, after the plot delivers its deferred signals.
+*/
+
 /*! \fn void QCPGraph::gapThresholdChanged(double gapThreshold)
 
   This signal is emitted when \ref gapThreshold changes, after the plot delivers its deferred
@@ -98,17 +103,19 @@ bool QCPGraph::colourNeedsAScale() const
     return drawsInDataSpace() && !areaIsAxisRect() && !hasUserColorScale();
 }
 
+bool QCPGraph::showsBaseline() const
+{
+    const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
+    return !valueAxis || !valueAxis->scale().isLog() || mBaseline * (valueAxis->range().upper < 0 ? -1 : 1) > 0;
+}
+
 double QCPGraph::dataSpaceBaseline() const
 {
-    // 2.x closes toward zero: on a linear axis that is value 0, on a log axis the range bound on
-    // zero's side (upper on a negative range, lower on a positive one).
-    const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
-    if (valueAxis && valueAxis->scale().isLog())
-    {
-        const QCPRange range = valueAxis->range();
-        return range.upper < 0 ? range.upper : range.lower;
-    }
-    return 0.0;
+    if (showsBaseline())
+        return mBaseline;
+    // Towards zero: the upper bound of a negative range, the lower one of a positive range.
+    const QCPRange range = qobject_cast<const QCPAxis*>(valueAxisBase())->range();
+    return range.upper < 0 ? range.upper : range.lower;
 }
 
 std::optional<double> QCPGraph::impulseBaseline() const
@@ -123,10 +130,7 @@ std::optional<double> QCPGraph::impulseBaseline() const
         return std::nullopt;
     // On a log value axis the baseline is the current bound nearer zero, not a data value: holding
     // it in the fit would make the fit depend on the range it replaces, so it takes no part.
-    const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
-    if (valueAxis && valueAxis->scale().isLog())
-        return std::nullopt;
-    return 0.0;
+    return showsBaseline() ? std::optional(mBaseline) : std::nullopt;
 }
 
 double QCPGraph::dataSpaceFillValue(double value) const
@@ -1635,6 +1639,17 @@ void QCPGraph::setGapThreshold(double threshold)
         mExport.bins.source->setGapThreshold(threshold);
     linesChanged();
     qcpEmit(this, mParentPlot, &QCPGraph::gapThresholdChanged, mGapThreshold);
+}
+
+void QCPGraph::setBaseline(double value)
+{
+    QCP_CHECK_OR_RETURN(std::isfinite(value), "a baseline is a finite value");
+    if (value == mBaseline)
+        return;
+    const QCPEmissionScope scope;
+    mBaseline = value;
+    linesChanged();
+    qcpEmit(this, mParentPlot, &QCPGraph::baselineChanged, mBaseline);
 }
 
 void QCPGraph::lineChanged()

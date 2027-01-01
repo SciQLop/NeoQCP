@@ -692,6 +692,7 @@ def test_every_plottable_has_system_drawn_data_range_and_select_test():
     plottable_classes = [
         "QCPPlottable",
         "QCPColorMapped",
+        "QCPContoured",
         "QCPColorMap",
         "QCPColorMap",
         "QCPHistogram2D",
@@ -711,6 +712,7 @@ def test_every_plottable_has_system_drawn_data_range_and_select_test():
         "QCPBubbles",
         "QCPEvents",
         "QCPHexbin",
+        "QCPTriangleMap",
         "QCPPolarBars",
         "QCPPolarColorMap",
         "QCPStackedAreas",

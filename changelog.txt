@@ -33,10 +33,23 @@ the plot asks only on hovering moves and when a modifier key goes down or up, an
 with setCursor() back when the hover ends.
   - ABI: QCPLayerable has a new virtual, hoverCursor(); QCPIntervals::cursorAt() is now that override.
 
+Statistics, each with the numbers of matplotlib or scipy:
+  - boxplot(keys, samples, { .notch = true }) and QCPStatisticalBox::setNotches(): a box narrows round its median.
+  - QCPViolin::setMean() and setExtrema(), and the options of violin().
+  - hexbin(x, y, { .values, .reduce = QCP::Reduce::Maximum }) and QCPHexbin::setReduce(): another number than the mean.
+  - QCPAxisRect::stem(), and QCPGraph::setBaseline() for the value the impulses stand on.
+  - QCPAxisRect::kde(x, y): contours of the density of points.
+  - Python: QCPGraph.setComponentFill() and setComponentErrorBars(), and their getters.
+
 Filled contours: QCPAxisRect::contourf(x, y, z), and setContourFill() on QCPColorMap and QCPHistogram2D.
   - The areas and the automatic levels are matplotlib's. The colour bar shows them in steps, with ticks at the levels.
   - QCPDrawContext::triangles(corners, colours) draws any number of coloured triangles without seams between them.
   - ABI: QCPColorMapped has a new virtual, colorBands().
+  - The contour functions moved from QCPColorMap and QCPHistogram2D to a class they share, QCPContoured. Calls stay
+        the same; &QCPContoured::contourLevelsChanged and its siblings are the signals' names now.
+
+Values at scattered points: QCPAxisRect::tripcolor(), tricontour() and tricontourf(), and the plottable they return,
+QCPTriangleMap. It joins the points to Delaunay triangles on a worker thread, or takes triangles you have.
 
 Contours are traced on a worker thread, and a pan keeps them.
   - The lines are joined, in data units, and the ones matplotlib draws. They were separate segments on at most

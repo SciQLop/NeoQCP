@@ -96,6 +96,7 @@
 #include "test-polar-bars/test-polar-bars.h"
 #include "test-polar-colormap/test-polar-colormap.h"
 #include "test-hexbin/test-hexbin.h"
+#include "test-trianglemap/test-trianglemap.h"
 #include "test-contour-labels/test-contour-labels.h"
 #include "test-violin/test-violin.h"
 #include "test-vector-field/test-vector-field.h"
@@ -291,6 +292,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestPolarBars);
     QCPTEST(TestPolarColorMap);
     QCPTEST(TestHexbin);
+    QCPTEST(TestTriangleMap);
     QCPTEST(TestContourLabels);
     QCPTEST(TestViolin);
     QCPTEST(TestVectorField);

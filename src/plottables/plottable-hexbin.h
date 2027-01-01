@@ -39,13 +39,14 @@ class QCPHexbinFeed;
 /*!
   How QCPAxisRect::hexbin() styles the bins it makes: the number of hexagon columns across the key
   extent of the data, the smallest count a bin shows, an optional third column whose mean colours
-  each bin, the name and the axes.
+  each bin, another number than that mean, the name and the axes.
 */
 struct QCP_LIB_DECL QCPHexbinOptions
 {
     int columns = 40;
     int minimumCount = 1;
     std::optional<std::vector<double>> values = std::nullopt;
+    QCP::Reduce reduce = QCP::Reduce::Mean;
     std::optional<QCPColorGradient> gradient = std::nullopt;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
@@ -74,7 +75,7 @@ using QCPHexbinPipeline = QCPAsyncPipeline<QCPDataSource, QCPHexbinGrid>;
   key extent of the data in the axis' scale space, and the hexagon height follows the ratio of the
   rect's pixels to the ranges the axes have when showing all the data; hexagons are regular once the
   axes show all the data, and fixed in data coordinates afterwards. On a log axis they are regular
-  in the axis' own space. Colour is the count of a bin, or the mean of an optional third column,
+  in the axis' own space. Colour is the count of a bin, or the \ref reduce of an optional third column, its mean by default,
   through the rect's colour scale.
 */
 class QCP_LIB_DECL QCPHexbin : public QCPColorMapped
@@ -84,6 +85,7 @@ class QCP_LIB_DECL QCPHexbin : public QCPColorMapped
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged)
     Q_PROPERTY(int minimumCount READ minimumCount WRITE setMinimumCount NOTIFY minimumCountChanged)
+    Q_PROPERTY(QCP::Reduce reduce READ reduce WRITE setReduce NOTIFY reduceChanged)
     /// \endcond
     friend class TestHexbin;
 
@@ -127,6 +129,9 @@ public:
     [[nodiscard]] int minimumCount() const { return mMinimumCount; }
     void setColumns(int columns);
     void setMinimumCount(int minimumCount);
+    //! The number that the third column gives in each bin.
+    [[nodiscard]] QCP::Reduce reduce() const { return mReduce; }
+    void setReduce(QCP::Reduce reduce);
 
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     void rescaleDataRange() override;
@@ -150,6 +155,7 @@ public:
 signals:
     void columnsChanged(int columns);
     void minimumCountChanged(int minimumCount);
+    void reduceChanged(QCP::Reduce reduce);
     void histogramReady();
 
 public Q_SLOTS:
@@ -185,6 +191,7 @@ private:
         double keyFallbackSpan = 0;
         double valueFallbackSpan = 0;
         int columns = 0;
+        QCP::Reduce reduce = QCP::Reduce::Mean;
         bool valid = false;
     };
 
@@ -204,6 +211,7 @@ private:
     std::shared_ptr<QCPDataSource> mDataSource;
     int mColumns = 40;
     int mMinimumCount = 1;
+    QCP::Reduce mReduce = QCP::Reduce::Mean;
     QCPHexbinPipeline mPipeline;
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
@@ -295,6 +303,10 @@ public:
     Ret setMinimumCount(int minimumCount)
     {
         return this->apply([&](T& p) { p.setMinimumCount(minimumCount); });
+    }
+    Ret setReduce(QCP::Reduce reduce)
+    {
+        return this->apply([&](T& p) { p.setReduce(reduce); });
     }
     Ret setGradient(const QCPColorGradient& gradient)
     {

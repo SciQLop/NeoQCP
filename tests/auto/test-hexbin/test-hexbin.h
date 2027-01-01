@@ -38,6 +38,8 @@ private slots:
     void aFitAskedOutsideAPlotIsMade();
     void theColoursFitTheFinalBins();
     void newDataKeepTheHexagonsUntilTheNewOnesCome();
+    void theThirdColumnReducesAsAsked_data();
+    void theThirdColumnReducesAsAsked();
 
 private:
     QCustomPlot* mPlot = nullptr;

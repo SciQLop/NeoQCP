@@ -83,7 +83,19 @@ struct QCPContourTrace
     std::vector<QCPContourExtractor::ContourLine> lines;
     std::vector<QCPContourExtractor::ContourArea> areas;
 };
-using QCPContourPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPContourTrace>;
+//! What contours are traced on: a grid or a mesh. A job reads it on its own thread.
+class QCP_LIB_DECL QCPContourSource
+{
+public:
+    virtual ~QCPContourSource() = default;
+    [[nodiscard]] virtual QCPRange valueRange(bool& found) const = 0;
+    [[nodiscard]] virtual QCPContourExtractor::View viewFor(const ViewportParams& viewport) const = 0;
+    [[nodiscard]] virtual QCPContourExtractor::Traced trace(const QVector<double>& levels, const QVector<double>& edges,
+                                                            const QCPContourExtractor::View& view,
+                                                            const QCPContourExtractor::Options& options) const = 0;
+};
+
+using QCPContourPipeline = QCPAsyncPipeline<QCPContourSource, QCPContourTrace>;
 
 /*!
   Contour lines and their labels over the cells of a 2D source.
@@ -156,10 +168,13 @@ public:
     [[nodiscard]] const QCPContourPipeline& pipeline() const { return mPipeline; }
 
     //! The cells to trace; null for none. Starts nothing: call \ref retrace, outside a paint.
-    void setSource(std::shared_ptr<const QCPDataSource2D> source);
+    void setSource(std::shared_ptr<const QCPContourSource> source);
+    void setSource(const std::shared_ptr<const QCPDataSource2D>& grid);
     void setOptions(const QCPContourExtractor::Options& options);
     //! Traces when the lines are for other cells, levels, options or axes than those of now.
     void retrace();
+    //! Lets go of the source, and traces nothing any more.
+    void freeSource();
 
     //! Follows the ranges, scales and size of \a keyAxis and \a valueAxis; null for none.
     void followAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
@@ -180,7 +195,7 @@ private:
     //! Everything the lines depend on.
     struct Wanted
     {
-        std::shared_ptr<const QCPDataSource2D> source;
+        std::shared_ptr<const QCPContourSource> source;
         QVector<double> levels;
         int autoCount = 0;
         QCPContourExtractor::Options options;
@@ -195,7 +210,7 @@ private:
     {
         return !mIsNewSource && wanted == mTraced;
     }
-    [[nodiscard]] static std::shared_ptr<QCPContourTrace> trace(const QCPDataSource2D& source,
+    [[nodiscard]] static std::shared_ptr<QCPContourTrace> trace(const QCPContourSource& source,
                                                                 const Wanted& wanted, Bounds& bounds);
     [[nodiscard]] static QVector<double> levelsOf(const QVector<double>& levels, int autoCount,
                                                   const QCPScale& dataScale, QCP::ContourFill fill,
@@ -220,7 +235,7 @@ private:
     struct Placed;
     std::shared_ptr<Placed> mPlaced;
 
-    std::shared_ptr<const QCPDataSource2D> mSource;
+    std::shared_ptr<const QCPContourSource> mSource;
     QCPContourExtractor::Options mOptions;
     QPointer<QCPAxis> mKeyAxis;
     QPointer<QCPAxis> mValueAxis;

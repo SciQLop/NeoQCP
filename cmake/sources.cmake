@@ -11,6 +11,7 @@ set(NEOQCP_SOURCES
     src/core-rhi.cpp
     src/layer.cpp
     src/spatial-index.cpp
+    src/triangulation.cpp
     src/coords.cpp
     src/coordinate-system.cpp
     src/coordinate-system-polar.cpp
@@ -91,6 +92,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-draw-utils.cpp
     src/plottables/plottable-graph.cpp
     src/plottables/plottable-hexbin.cpp
+    src/plottables/plottable-trianglemap.cpp
     src/plottables/graph-fill.cpp
     src/plottables/graph-errorbars.cpp
     src/plottables/lane-layout.cpp
@@ -109,6 +111,7 @@ set(NEOQCP_SOURCES
     src/datasource/feed-channel.cpp
     src/datasource/data-feed.cpp
     src/plottables/plottable-colormapped.cpp
+    src/plottables/plottable-contoured.cpp
     src/plottables/plottable-histogram2d.cpp
     src/plottables/plottable-histogram.cpp
     src/plottables/plottable-stackedareas.cpp
@@ -118,6 +121,7 @@ set(NEOQCP_SOURCES
     src/plottables/plottable-streamlines.cpp
     src/plottables/plottable-vectorfield.cpp
     src/plottables/plottable-violin.cpp
+    src/plottables/density-2d.cpp
     src/data-locator.cpp
     src/polar/angularaxis.cpp
     src/polar/polar-area.cpp
@@ -182,6 +186,7 @@ set(NEOQCP_MOC_HEADERS
     src/items/item-mouse-event.h
     src/layer.h
     src/spatial-index.h
+    src/triangulation.h
     src/coords.h
     src/coords-custom.h
     src/coordinate-system.h
@@ -218,6 +223,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/graph-data.h
     src/plottables/plottable-graph.h
     src/plottables/plottable-hexbin.h
+    src/plottables/plottable-trianglemap.h
     src/plottables/lane-layout.h
     src/plottables/plottable-intervals.h
     src/plottables/plottable-group.h
@@ -229,6 +235,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable-streamlines.h
     src/plottables/plottable-vectorfield.h
     src/plottables/plottable-violin.h
+    src/plottables/density-2d.h
     src/datasource/pipeline-scheduler.h
     src/datasource/async-pipeline.h
     src/datasource/marker-rows.h
@@ -239,6 +246,7 @@ set(NEOQCP_MOC_HEADERS
     src/datasource/row-summary.h
     src/datasource/slot-array.h
     src/plottables/plottable-colormapped.h
+    src/plottables/plottable-contoured.h
     src/plottables/plottable-histogram2d.h
     src/plottables/plottable-histogram.h
     src/plottables/box-stats.h

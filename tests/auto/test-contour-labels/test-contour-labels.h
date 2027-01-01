@@ -43,6 +43,7 @@ private slots:
     void roundLevelsAreThoseOfMatplotlib();
     void contourfFillsBetweenItsLevels();
     void flatValuesLieInAnArea();
+    void aFillTracesAtOnceInItsOwnColours();
     void histogramLinesGoThroughTheBinCentres();
     void aReversedAxisTurnsTheLabels();
     void tracingRunsOffTheGuiThread();

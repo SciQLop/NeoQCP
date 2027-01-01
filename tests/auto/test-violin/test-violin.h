@@ -40,6 +40,7 @@ private slots:
     void removedKeysTakeTheirSamplesAlong();
     void rowsWithAndWithoutSamplesShareAKey();
     void aSlotMayDeleteTheViolinThatTakesData();
+    void meanAndExtremaAreMarked();
 
 private:
     QCustomPlot* mPlot = nullptr;

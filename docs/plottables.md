@@ -150,6 +150,7 @@ You compute these numbers yourself; the plottable only draws them.
 
 - `addData(QCPStatisticalBoxData { .key = key, .minimum = min, .lowerQuartile = q1, .median = median, .upperQuartile = q3, .maximum = max }, outliers)` adds one box. The outliers are optional.
 - `setData()` takes six vectors, for boxes without outliers.
+- `rect->boxplot(keys, samplesPerKey, { .notch = true })` computes the boxes from samples. The notch is the 95 % confidence interval of the median, as in matplotlib: when the notches of two boxes do not overlap, their medians differ. `setNotches(keys, halfHeights)` sets your own.
 - `setWidth()` sets the box width in key units, 0.5 by default. `setWhiskerWidth()` sets the end caps in key units, 0.2 by default.
 - `setMedianPen()`, `setWhiskerPen()` and `setWhiskerBarPen()` style the median, the whisker lines and the end caps.
 - `setOutlierStyle()` takes a scatter style. The default is a blue circle.
@@ -468,7 +469,7 @@ the mean of an optional third column.
 ![Two clusters of points binned into coloured hexagons](images/plottables-hexbin.png)
 
 - `rect->hexbin(x, y, { .columns = 40, .minimumCount = 1 })` makes the bins; `columns` hexagons span the key extent of the data, regular once the axes show all the data, then fixed in data coordinates.
-- `values` colours each bin by the mean of a third column instead of its count.
+- `values` colours each bin by the mean of a third column instead of its count. `.reduce = QCP::Reduce::Maximum` takes another number than the mean: `Sum`, `Minimum`, `Maximum`, `Median` or `Count`.
 - Hexagons are regular once the axes show all the data, then fixed in data coordinates; on a log axis they are regular in the axis' own space.
 - Bins are computed on the pipeline, so a million points cost no GUI thread time; the result is exposed by `pipeline()`.
 - A bin with a count below `minimumCount` is not drawn; colours follow the rect's colour scale.
@@ -495,10 +496,28 @@ into at least 1024 bins before the Gaussian convolution, and a row without sampl
 - The density is sampled at 128 points between the smallest and largest finite sample of each key.
 - The bandwidth follows Scott's rule, `sigma * n^(-1/5)` with the `n - 1` sample variance, unless `setBandwidth()` fixes it.
 - Duplicate keys keep their own rows and densities; a row from the row API without samples draws no distribution.
-- `setMedian(false)` and `setQuartiles(false)` hide the marks inside the bodies.
+- `setMedian(false)` and `setQuartiles(false)` hide the marks inside the bodies. `setMean(true)` marks the mean, and `setExtrema(true)` the smallest and the largest sample.
 - A key may be a category name, added to the category axis when unknown; clicks and rectangle selections pick the key row.
 
 Reference: <a href="api/classQCPViolin.html">QCPViolin</a>.
+
+## Density of points: kde()
+
+`rect->kde(x, y)` shows how densely scattered points lie. It puts a Gaussian on each point, adds them up, and draws the contours of the sum.
+
+```{literalinclude} snippets/plottables.cpp
+:start-after: // [plottables_kde]
+:end-before: // [/plottables_kde]
+:language: cpp
+:dedent:
+```
+
+![Filled contours of the density of two clusters of points](images/plottables-kde.png)
+
+- The result is a `QCPColorMap`: see {doc}`colormaps` for its levels, colours and labels. `.filled = false` draws lines only.
+- The density is that of scipy's `gaussian_kde`. The Gaussians have the shape of the whole cloud, times `n^(-1/6)` (Scott's rule) or the `.bandwidth` you give. Two clusters far apart look smoother than they are: give a smaller bandwidth.
+- `.cells` is the number of places each way where the density is computed, 128 at first.
+- It is computed in the call: a few milliseconds for 100,000 points, up to a tenth of a second when x and y are nearly proportional.
 
 ## Vector fields: QCPVectorField
 

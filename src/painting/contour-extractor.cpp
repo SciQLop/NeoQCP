@@ -249,38 +249,33 @@ struct Crossing
     std::array<int, 2> next { -1, -1 };
 };
 
-//! The crossings of one level. It remembers those on the borders of the last column and row, which
-//! the next cells share: no search, and each crossing is found once.
-class Level
+//! A corner of a square or of a triangle.
+struct Corner
+{
+    QPointF place;
+    double z = 0;
+};
+
+//! Where the edge between two corners reaches \a level.
+QPointF crossingOf(const Corner& from, const Corner& to, double level)
+{
+    // Half of each: the difference of two huge values of opposite sign is no finite number.
+    const double t = (level / 2 - from.z / 2) / (to.z / 2 - from.z / 2);
+    return { from.place.x() + t * (to.place.x() - from.place.x()),
+             from.place.y() + t * (to.place.y() - from.place.y()) };
+}
+
+//! The crossings of one level, and which of them a line joins.
+class Lines
 {
 public:
-    Level(double value, int rows) : mValue(value), mKeyBorders(std::size_t(rows))
-    {
-        mValueBorders.fill(std::vector<Known>(std::size_t(rows)));
-    }
+    explicit Lines(double level) : mValue(level) { }
 
     [[nodiscard]] double value() const { return mValue; }
 
-    //! Between (i, j) and (i + 1, j).
-    int alongKey(const Grid& grid, int i, int j)
+    int add(const Corner& from, const Corner& to)
     {
-        return known(mKeyBorders[std::size_t(j)], i, [&] { return add(grid, i, j, i + 1, j); });
-    }
-
-    //! Between (i, j) and (i, j + 1).
-    int alongValue(const Grid& grid, int i, int j)
-    {
-        return known(mValueBorders[std::size_t(i & 1)][std::size_t(j)], i,
-                     [&] { return add(grid, i, j, i, j + 1); });
-    }
-
-    int add(const Grid& grid, int i0, int j0, int i1, int j1)
-    {
-        const double from = grid.z[grid.at(i0, j0)], to = grid.z[grid.at(i1, j1)];
-        // Half of each: the difference of two huge values of opposite sign is no finite number.
-        const double t = (mValue / 2 - from / 2) / (to / 2 - from / 2);
-        const QPointF a = grid.place(i0, j0), b = grid.place(i1, j1);
-        mCrossings.push_back({ QPointF(a.x() + t * (b.x() - a.x()), a.y() + t * (b.y() - a.y())) });
+        mCrossings.push_back({ crossingOf(from, to, mValue) });
         return int(mCrossings.size()) - 1;
     }
 
@@ -289,7 +284,7 @@ public:
         const auto link = [this](int from, int to)
         {
             auto& next = mCrossings[std::size_t(from)].next;
-            next[next[0] < 0 ? 0 : 1] = to;
+            next[next[0] < 0 ? 0 : 1] = to; // an edge of three triangles keeps two
         };
         link(a, b);
         link(b, a);
@@ -309,19 +304,6 @@ public:
     }
 
 private:
-    struct Known
-    {
-        int column = -1;
-        int crossing = -1;
-    };
-
-    static int known(Known& border, int column, const auto& make)
-    {
-        if (border.column != column)
-            border = { column, make() };
-        return border.crossing;
-    }
-
     // A line through a cell centre crosses several borders in one place: that point counts once.
     void appendLine(std::vector<QPointF>& points, std::vector<char>& taken, int start,
                     bool closed, const View& view) const
@@ -355,6 +337,51 @@ private:
 
     double mValue;
     std::vector<Crossing> mCrossings;
+};
+
+//! Lines on a grid. It remembers the crossings on the borders of the last column and row, which the next
+//! cells share: no search, and each crossing is found once.
+class Level : public Lines
+{
+public:
+    Level(double value, int rows) : Lines(value), mKeyBorders(std::size_t(rows))
+    {
+        mValueBorders.fill(std::vector<Known>(std::size_t(rows)));
+    }
+
+    //! Between (i, j) and (i + 1, j).
+    int alongKey(const Grid& grid, int i, int j)
+    {
+        return known(mKeyBorders[std::size_t(j)], i, [&] { return add(grid, i, j, i + 1, j); });
+    }
+
+    //! Between (i, j) and (i, j + 1).
+    int alongValue(const Grid& grid, int i, int j)
+    {
+        return known(mValueBorders[std::size_t(i & 1)][std::size_t(j)], i,
+                     [&] { return add(grid, i, j, i, j + 1); });
+    }
+
+    int add(const Grid& grid, int i0, int j0, int i1, int j1)
+    {
+        return Lines::add({ grid.place(i0, j0), grid.z[grid.at(i0, j0)] },
+                          { grid.place(i1, j1), grid.z[grid.at(i1, j1)] });
+    }
+
+private:
+    struct Known
+    {
+        int column = -1;
+        int crossing = -1;
+    };
+
+    static int known(Known& border, int column, const auto& make)
+    {
+        if (border.column != column)
+            border = { column, make() };
+        return border.crossing;
+    }
+
     std::vector<Known> mKeyBorders;
     std::array<std::vector<Known>, 2> mValueBorders;
 };
@@ -426,13 +453,6 @@ struct Square
 
 // -- The areas --
 
-//! A corner of a square or of a triangle.
-struct Corner
-{
-    QPointF place;
-    double z = 0;
-};
-
 //! The part of a polygon of cells that lies in one band, as convex pieces.
 class Band
 {
@@ -460,7 +480,7 @@ public:
             const bool rises = to.z > from.z;
             for (const double level : { rises ? mLower : mUpper, rises ? mUpper : mLower })
                 if ((from.z > level) != (to.z > level))
-                    mRing.push_back(isFirst(k) ? crossing(from, to, level) : crossing(to, from, level));
+                    mRing.push_back(isFirst(k) ? crossingOf(from, to, level) : crossingOf(to, from, level));
         }
         mEdges.push_back(mRing.size());
         const int alone = count == 4 ? firstOfTwoPieces(corners) : -1;
@@ -477,14 +497,6 @@ public:
                               mRing.begin() + std::ptrdiff_t(mEdges[std::size_t(edge) + 1]));
             add(std::span<const QPointF>(mPiece));
         }
-    }
-
-    [[nodiscard]] static QPointF crossing(const Corner& from, const Corner& to, double level)
-    {
-        // Half of each: the difference of two huge values of opposite sign is no finite number.
-        const double t = (level / 2 - from.z / 2) / (to.z / 2 - from.z / 2);
-        return { from.place.x() + t * (to.place.x() - from.place.x()),
-                 from.place.y() + t * (to.place.y() - from.place.y()) };
     }
 
 private:
@@ -512,57 +524,42 @@ private:
     std::vector<QPointF> mPiece;
 };
 
-//! The areas of a grid, one list of triangles per band.
+//! One list of triangles per band.
 class Areas
 {
 public:
-    Areas(const Grid& grid, const View& view, const QVector<double>& edges) : mGrid(grid), mView(view)
+    Areas(const View& view, const QVector<double>& edges) : mView(view)
     {
         for (qsizetype i = 0; i + 1 < edges.size(); ++i)
             mBands.emplace_back(edges[i], edges[i + 1]);
         mCorners.resize(mBands.size());
     }
 
-    void addSquare(int i, int j)
+    //! Three corners, or four in order round a square, with finite values. \a ids number them: two cells
+    //! that share an edge know it by the same two.
+    void add(std::span<const Corner> corners, std::span<const int> ids)
     {
-        std::array<Corner, 4> corners;
-        std::array<int, 4> ids {};
-        std::size_t count = 0;
-        double lowest = std::numeric_limits<double>::infinity(), highest = -lowest;
-        for (int k = 0; k < 4; ++k)
-        {
-            const auto [di, dj] = Square::corner(k);
-            const std::size_t at = mGrid.at(i + di, j + dj);
-            if (!std::isfinite(mGrid.z[at]))
-                continue;
-            ids[count] = int(at);
-            corners[count++] = { mGrid.place(i + di, j + dj), mGrid.z[at] };
-            lowest = std::min(lowest, mGrid.z[at]);
-            highest = std::max(highest, mGrid.z[at]);
-        }
-        if (count < 3)
-            return;
+        const auto [lowest, highest] = std::ranges::minmax(corners, {}, &Corner::z);
         for (std::size_t b = 0; b < mBands.size(); ++b)
-        {
-            Band& band = mBands[b];
-            if (!(highest > band.lower()) || lowest > band.upper())
-                continue;
-            if (count == 4 && !mGrid.rowsDiffer && band.holds(lowest) && band.holds(highest))
-                return extendRun(b, i, j);
-            band.cut(std::span(corners).first(count),
-                     [&](int k) { return ids[std::size_t(k)] < ids[(std::size_t(k) + 1) % count]; },
-                     [&](std::span<const QPointF> piece) { addFan(b, piece); });
-        }
+            if (highest.z > mBands[b].lower() && !(lowest.z > mBands[b].upper()))
+                mBands[b].cut(corners, [&](int k) { return ids[std::size_t(k)] < ids[std::size_t(k + 1) % ids.size()]; },
+                              [&](std::span<const QPointF> piece) { addFan(b, piece); });
     }
 
-    //! Squares one above the other that lie in one band whole are one rectangle.
-    void endRun()
+    //! The band that holds all from \a lowest to \a highest, or -1.
+    [[nodiscard]] int bandOf(double lowest, double highest) const
     {
-        if (mRunBand < 0)
-            return;
-        const QPointF a = mGrid.place(mRunColumn, mRunFrom), b = mGrid.place(mRunColumn + 1, mRunTo);
-        addFan(std::size_t(mRunBand), std::array { a, QPointF(b.x(), a.y()), b, QPointF(a.x(), b.y()) });
-        mRunBand = -1;
+        const auto band = std::ranges::find_if(mBands, [&](const Band& b) { return b.holds(lowest) && b.holds(highest); });
+        return band == mBands.end() ? -1 : int(band - mBands.begin());
+    }
+
+    void addFan(std::size_t band, std::span<const QPointF> piece)
+    {
+        const auto inData = [this](const QPointF& at)
+        { return QPointF(fromSpace(mView.keys, at.x()), fromSpace(mView.values, at.y())); };
+        for (std::size_t k = 1; k + 1 < piece.size(); ++k)
+            for (const std::size_t corner : { std::size_t(0), k, k + 1 })
+                mCorners[band].push_back(inData(piece[corner]));
     }
 
     [[nodiscard]] std::vector<ContourArea> take()
@@ -576,31 +573,65 @@ public:
     }
 
 private:
-    void extendRun(std::size_t band, int i, int j)
+    const View& mView;
+    std::vector<Band> mBands;
+    std::vector<std::vector<QPointF>> mCorners;
+};
+
+//! Areas on a grid: squares one above the other that lie in one band whole are one rectangle.
+class GridAreas : public Areas
+{
+public:
+    GridAreas(const Grid& grid, const View& view, const QVector<double>& edges) : Areas(view, edges), mGrid(grid) { }
+
+    void addSquare(int i, int j)
     {
-        if (mRunBand != int(band) || mRunColumn != i || mRunTo != j)
+        std::array<Corner, 4> corners;
+        std::array<int, 4> ids {};
+        std::size_t count = 0;
+        for (int k = 0; k < 4; ++k)
+        {
+            const auto [di, dj] = Square::corner(k);
+            const std::size_t at = mGrid.at(i + di, j + dj);
+            if (!std::isfinite(mGrid.z[at]))
+                continue;
+            ids[count] = int(at);
+            corners[count++] = { mGrid.place(i + di, j + dj), mGrid.z[at] };
+        }
+        if (count < 3)
+            return;
+        const auto known = std::span(corners).first(count);
+        const auto [lowest, highest] = std::ranges::minmax(known, {}, &Corner::z);
+        const int band = count == 4 && !mGrid.rowsDiffer ? bandOf(lowest.z, highest.z) : -1;
+        if (band < 0)
+            add(known, std::span(ids).first(count));
+        else
+            extendRun(band, i, j);
+    }
+
+    void endRun()
+    {
+        if (mRunBand < 0)
+            return;
+        const QPointF a = mGrid.place(mRunColumn, mRunFrom), b = mGrid.place(mRunColumn + 1, mRunTo);
+        addFan(std::size_t(mRunBand), std::array { a, QPointF(b.x(), a.y()), b, QPointF(a.x(), b.y()) });
+        mRunBand = -1;
+    }
+
+private:
+    void extendRun(int band, int i, int j)
+    {
+        if (mRunBand != band || mRunColumn != i || mRunTo != j)
         {
             endRun();
-            mRunBand = int(band);
+            mRunBand = band;
             mRunColumn = i;
             mRunFrom = j;
         }
         mRunTo = j + 1;
     }
 
-    void addFan(std::size_t band, std::span<const QPointF> piece)
-    {
-        const auto inData = [this](const QPointF& at)
-        { return QPointF(fromSpace(mView.keys, at.x()), fromSpace(mView.values, at.y())); };
-        for (std::size_t k = 1; k + 1 < piece.size(); ++k)
-            for (const std::size_t corner : { std::size_t(0), k, k + 1 })
-                mCorners[band].push_back(inData(piece[corner]));
-    }
-
     const Grid& mGrid;
-    const View& mView;
-    std::vector<Band> mBands;
-    std::vector<std::vector<QPointF>> mCorners;
     int mRunBand = -1, mRunColumn = -1, mRunFrom = -1, mRunTo = -1;
 };
 
@@ -631,6 +662,24 @@ void traceSquare(const Square& square, std::vector<Level>& levels)
         else
             square.traceWithout(missing, *level);
     }
+}
+
+//! The finite ones, rising.
+std::vector<double> distinct(const QVector<double>& levels)
+{
+    std::vector<double> result;
+    std::ranges::copy_if(levels, std::back_inserter(result), [](double level) { return std::isfinite(level); });
+    std::ranges::sort(result);
+    const auto repeated = std::ranges::unique(result);
+    result.erase(repeated.begin(), repeated.end());
+    return result;
+}
+
+void keepLines(Traced& result, const Lines& level, const View& view)
+{
+    auto points = std::make_shared<std::vector<QPointF>>(level.lines(view));
+    if (!points->empty())
+        result.lines.push_back({ level.value(), std::move(points) });
 }
 
 } // namespace
@@ -674,13 +723,9 @@ Traced trace(const QCPDataSource2D& source, const QVector<double>& levels, const
         return result;
 
     std::vector<Level> sorted;
-    for (const double level : levels)
-        if (std::isfinite(level))
-            sorted.emplace_back(level, grid.rows);
-    std::ranges::sort(sorted, {}, &Level::value);
-    const auto repeated = std::ranges::unique(sorted, {}, &Level::value);
-    sorted.erase(repeated.begin(), repeated.end());
-    Areas areas(grid, view, edges);
+    for (const double level : distinct(levels))
+        sorted.emplace_back(level, grid.rows);
+    GridAreas areas(grid, view, edges);
 
     for (int i = 0; i + 1 < grid.columns; ++i)
     {
@@ -698,11 +743,94 @@ Traced trace(const QCPDataSource2D& source, const QVector<double>& levels, const
     result.areas = areas.take();
 
     for (const Level& level : sorted)
+        keepLines(result, level, view);
+    return result;
+}
+
+void Mesh::connect()
+{
+    struct Side
     {
-        auto points = std::make_shared<std::vector<QPointF>>(level.lines(view));
-        if (!points->empty())
-            result.lines.push_back({ level.value(), std::move(points) });
+        int from, to;
+        std::size_t triangle, k;
+    };
+    std::vector<Side> sides;
+    sides.reserve(3 * triangles.size());
+    for (std::size_t t = 0; t < triangles.size(); ++t)
+        for (std::size_t k = 0; k < 3; ++k)
+        {
+            const auto [from, to] = std::minmax({ triangles[t][k], triangles[t][(k + 1) % 3] });
+            sides.push_back({ from, to, t, k });
+        }
+    const auto ends = [](const Side& side) { return std::pair(side.from, side.to); };
+    std::ranges::sort(sides, {}, ends);
+    edges.assign(triangles.size(), {});
+    edgeCount = 0;
+    for (std::size_t i = 0; i < sides.size(); ++i)
+    {
+        edgeCount += i == 0 || ends(sides[i - 1]) != ends(sides[i]);
+        edges[sides[i].triangle][sides[i].k] = edgeCount - 1;
     }
+}
+
+View viewOfMesh(const ViewportParams& viewport)
+{
+    return { {}, {}, spanFor(viewport.keyScale, viewport.keyRange), spanFor(viewport.valueScale, viewport.valueRange) };
+}
+
+Traced trace(const Mesh& mesh, const QVector<double>& levels, const QVector<double>& edges, const View& view)
+{
+    PROFILE_HERE_N("QCPContourExtractor::trace mesh");
+    std::vector<Corner> corners(mesh.points.size());
+    std::ranges::transform(mesh.points, mesh.values, corners.begin(), [&](const QPointF& point, double value)
+                           { return Corner { { toSpace(view.keys, point.x()), toSpace(view.values, point.y()) }, value }; });
+    const auto isKnown = [&](int i)
+    {
+        const auto& [place, z] = corners[std::size_t(i)];
+        return std::isfinite(place.x()) && std::isfinite(place.y()) && std::isfinite(z);
+    };
+    std::vector<std::size_t> known;
+    for (std::size_t t = 0; t < mesh.triangles.size(); ++t)
+        if (std::ranges::all_of(mesh.triangles[t], isKnown))
+            known.push_back(t);
+
+    Traced result;
+    std::vector<int> crossings; // on each edge
+    for (const double value : distinct(levels))
+    {
+        Lines level(value);
+        crossings.assign(std::size_t(mesh.edgeCount), -1);
+        for (const std::size_t t : known)
+        {
+            std::array<int, 2> ends {};
+            std::size_t count = 0;
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                const auto [from, to] = std::minmax({ mesh.triangles[t][k], mesh.triangles[t][(k + 1) % 3] });
+                const Corner& a = corners[std::size_t(from)];
+                const Corner& b = corners[std::size_t(to)];
+                if ((a.z > value) == (b.z > value))
+                    continue;
+                int& crossing = crossings[std::size_t(mesh.edges[t][k])];
+                if (crossing < 0)
+                    crossing = level.add(a, b);
+                ends[count++] = crossing;
+            }
+            if (count == 2)
+                level.join(ends[0], ends[1]);
+        }
+        keepLines(result, level, view);
+    }
+
+    Areas areas(view, edges);
+    if (edges.size() > 1)
+        for (const std::size_t t : known)
+        {
+            const auto& [a, b, c] = mesh.triangles[t];
+            areas.add(std::array { corners[std::size_t(a)], corners[std::size_t(b)], corners[std::size_t(c)] },
+                      mesh.triangles[t]);
+        }
+    result.areas = areas.take();
     return result;
 }
 

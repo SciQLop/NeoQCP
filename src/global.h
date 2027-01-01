@@ -162,6 +162,26 @@ enum class HistogramNormalization
 };
 
 /*!
+  Defines which number the values of the points in one bin give.
+
+  \see QCPHexbin::setReduce
+*/
+enum class Reduce
+{
+    Mean
+    ,
+    Sum
+    ,
+    Minimum
+    ,
+    Maximum
+    ,
+    Median
+    ,
+    Count ///< How many points there are, whatever their values
+};
+
+/*!
   Defines which areas between contour levels are filled with one colour each.
 
   \see QCPColorMap::setContourFill, QCPHistogram2D::setContourFill, QCPAxisRect::contourf
@@ -509,6 +529,7 @@ Q_ENUM_NS(ResolutionUnit)
 Q_ENUM_NS(SignDomain)
 Q_ENUM_NS(HistogramNormalization)
 Q_ENUM_NS(ContourFill)
+Q_ENUM_NS(Reduce)
 Q_ENUM_NS(MarginSide)
 Q_ENUM_NS(AntialiasedElement)
 Q_ENUM_NS(PlottingHint)

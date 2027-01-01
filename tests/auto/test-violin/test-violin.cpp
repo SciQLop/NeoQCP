@@ -506,3 +506,27 @@ void TestViolin::aSlotMayDeleteTheViolinThatTakesData()
     violin->setData(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { { 1, 2, 3 } });
     QVERIFY(!violin);
 }
+
+void TestViolin::meanAndExtremaAreMarked()
+{
+    mViolin = mPlot->axisRect()
+                  ->violin(std::vector<double> { 0.0 }, std::vector<std::vector<double>> { { 1, 2, 6 } },
+                           { .median = false, .quartiles = false, .mean = true })
+                  .get();
+    QVERIFY(mViolin);
+    const auto lines = [this]
+    {
+        mPlot->replot();
+        int count = 0;
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(mViolin->mCore).commands)
+            count += std::holds_alternative<qcp::LineCmd>(command);
+        return count;
+    };
+    QCOMPARE(lines(), 1);
+    QSignalSpy changed(mViolin, &QCPViolin::extremaChanged);
+    mViolin->setExtrema(true);
+    QCOMPARE(lines(), 4);
+    QCOMPARE(changed.count(), 1);
+    mViolin->setMean(false);
+    QCOMPARE(lines(), 3);
+}

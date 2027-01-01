@@ -548,6 +548,7 @@
     <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
+    <rejection class="QCPGraph" field-name="mBaseline"/>
     <rejection class="QCPGraph" field-name="mBinnedView"/>
     <rejection class="QCPGraph" field-name="mBinnedBeside"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
@@ -2787,6 +2788,28 @@
             </inject-code>
         </add-function>
     </object-type>
+    <!-- The contours of a colour map, a 2-D histogram and a triangle map. -->
+    <object-type name="QCPContoured" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPContoured(bool)" remove="all"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="^setContourStyles\(.*$" remove="all"/>
+        <modify-function signature="^contourStyles\(.*$" remove="all"/>
+        <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
+        <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
+        <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_styles"/></inject-code>
+        </add-function>
+        <add-function signature="contourStyles()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_styles"/></inject-code>
+        </add-function>
+        <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_label_format"/></inject-code>
+        </add-function>
+        <add-function signature="contourLabelFormat()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_label_format"/></inject-code>
+        </add-function>
+    </object-type>
     <!-- The 2-D colour map: QCPAxisRect.colorMap() and addColorMap() return it. It shows arrays (setData below) or the
          cells of data(). -->
     <object-type name="QCPColorMap" parent-management="yes">
@@ -2808,22 +2831,6 @@
         <!-- data() is the map's cell store: it stays valid as long as the map. -->
         <add-function signature="data()" return-type="QCPColorMapData*">
             <inject-code class="target" position="beginning">%PYARG_0 = colorMapDataToPython(%CPPSELF, self);</inject-code>
-        </add-function>
-        <modify-function signature="^setContourStyles\(.*$" remove="all"/>
-        <modify-function signature="^contourStyles\(.*$" remove="all"/>
-        <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
-        <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
-        <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_styles"/></inject-code>
-        </add-function>
-        <add-function signature="contourStyles()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_styles"/></inject-code>
-        </add-function>
-        <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_label_format"/></inject-code>
-        </add-function>
-        <add-function signature="contourLabelFormat()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_label_format"/></inject-code>
         </add-function>
     </object-type>
     <object-type name="QCPHexbin" parent-management="yes">
@@ -2847,6 +2854,38 @@
             <inject-code class="target" position="beginning">
                 const QCPHexbinFeed feed = %CPPSELF-&gt;feed();
                 %PYARG_0 = %CONVERTTOPYTHON[QCPHexbinFeed](feed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPTriangleMap" parent-management="yes">
+        <modify-function signature="QCPTriangleMap()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^triangles\(.*$" remove="all"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@triangles@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto data = trianglesFromPython(%1, %2, %3, %4);
+                if (!data)
+                    return nullptr;
+                %CPPSELF->setData(std::move(data->x), std::move(data->y), std::move(data->z), std::move(data->triangles));
+            </inject-code>
+        </add-function>
+        <add-function signature="triangles()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const QCPTriangleList list = %CPPSELF->triangles();
+                %PYARG_0 = PyList_New(Py_ssize_t(list.size()));
+                for (std::size_t i = 0; %PYARG_0 &amp;&amp; i &lt; list.size(); ++i)
+                    PyList_SetItem(%PYARG_0, Py_ssize_t(i), Py_BuildValue("(iii)", list[i][0], list[i][1], list[i][2]));
+            </inject-code>
+        </add-function>
+        <add-function signature="feed()" return-type="QCPTriangleMapFeed">
+            <inject-code class="target" position="beginning">
+                const QCPTriangleMapFeed feed = %CPPSELF-&gt;feed();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPTriangleMapFeed](feed);
             </inject-code>
         </add-function>
     </object-type>
@@ -3549,10 +3588,79 @@
                 %PYARG_0 = createdPartToPython(result, self);
             </inject-code>
         </add-function>
-        <!-- Hexagonal bins of scattered points, coloured by count or by the mean of values. -->
-        <add-function signature="hexbin(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr, int@columns@ = 40, int@minimumCount@ = 1, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHexbin*">
+        <!-- Values at points that lie anywhere: coloured triangles, contour lines, the areas between them. The options are
+             those of colorMap(), contour() and contourf(); triangles is rows of three point indices, Delaunay's without. -->
+        <add-function signature="tripcolor(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), PyObject@contours@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, PyObject@triangles@ = nullptr)" return-type="QCPTriangleMap*">
             <inject-code class="target" position="beginning">
-                QCPHexbin* result = hexbinInPlace(*%CPPSELF, %1, %2, %3, %4, %5, %6, %7, %8, %9);
+                QCPColorMapOptions options;
+                QCPColorGradient gradient(QCPColorGradient::gpViridis);
+                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                    return nullptr;
+                options.gradient = gradient;
+                options.dataScale = %5;
+                options.colorBar = %6;
+                if (%7)
+                    options.dataRange = *%7;
+                options.name = %8;
+                if (!contourLevelsArgument(%9, "contours", options.contours.levels))
+                    return nullptr;
+                options.keyAxis = axisHandle(%10);
+                options.valueAxis = axisHandle(%11);
+                QCPTriangleMap* result = triangleMapInPlace(*%CPPSELF, %1, %2, %3, %12, [&amp;](auto&amp;&amp; x, auto&amp;&amp; y, auto&amp;&amp; z, auto&amp;&amp; triangles)
+                    { return %CPPSELF->tripcolor(std::move(x), std::move(y), std::move(z), options, std::move(triangles)); });
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="tricontour(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@ = nullptr, PyObject@pen@ = nullptr, PyObject@styles@ = nullptr, PyObject@labelFormat@ = nullptr, bool@labels@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, PyObject@triangles@ = nullptr)" return-type="QCPTriangleMap*">
+            <inject-code class="target" position="beginning">
+                QCPContourPlotOptions options;
+                if (!contourLevelsArgument(%4, "levels", options.levels) || !penArgument(%5, options.pen)
+                    || !contourStylesFromPython(%6, options.styles) || !contourLabelFormatFromPython(%7, nullptr, options.labelFormat))
+                    return nullptr;
+                options.labels = %8;
+                options.name = %9;
+                options.keyAxis = axisHandle(%10);
+                options.valueAxis = axisHandle(%11);
+                if (!hasLevels(options.levels))
+                    return nullptr;
+                QCPTriangleMap* result = triangleMapInPlace(*%CPPSELF, %1, %2, %3, %12, [&amp;](auto&amp;&amp; x, auto&amp;&amp; y, auto&amp;&amp; z, auto&amp;&amp; triangles)
+                    { return %CPPSELF->tricontour(std::move(x), std::move(y), std::move(z), options, std::move(triangles)); });
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="tricontourf(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@ = nullptr, QCP::ContourFill@fill@ = QCP::ContourFill::BetweenLevels, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, PyObject@pen@ = nullptr, PyObject@styles@ = nullptr, PyObject@labelFormat@ = nullptr, bool@labels@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, PyObject@triangles@ = nullptr)" return-type="QCPTriangleMap*">
+            <inject-code class="target" position="beginning">
+                QCPContourFillOptions options;
+                if (!contourLevelsArgument(%4, "levels", options.levels)
+                    || (isGiven(%6) &amp;&amp; !gradientArgument(%6, options.gradient)) || !penArgument(%10, options.pen)
+                    || !contourStylesFromPython(%11, options.styles) || !contourLabelFormatFromPython(%12, nullptr, options.labelFormat))
+                    return nullptr;
+                options.fill = %5;
+                options.dataScale = %7;
+                options.colorBar = %8;
+                if (%9)
+                    options.dataRange = *%9;
+                options.labels = %13;
+                options.name = %14;
+                options.keyAxis = axisHandle(%15);
+                options.valueAxis = axisHandle(%16);
+                if (!hasLevels(options.levels))
+                    return nullptr;
+                QCPTriangleMap* result = triangleMapInPlace(*%CPPSELF, %1, %2, %3, %17, [&amp;](auto&amp;&amp; x, auto&amp;&amp; y, auto&amp;&amp; z, auto&amp;&amp; triangles)
+                    { return %CPPSELF->tricontourf(std::move(x), std::move(y), std::move(z), options, std::move(triangles)); });
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <!-- Hexagonal bins of scattered points, coloured by count or by what reduce makes of values. -->
+        <add-function signature="hexbin(PyObject@x@, PyObject@y@, PyObject@values@ = nullptr, int@columns@ = 40, int@minimumCount@ = 1, PyObject@gradient@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, QCP::Reduce@reduce@ = QCP::Reduce::Mean)" return-type="QCPHexbin*">
+            <inject-code class="target" position="beginning">
+                QCPHexbin* result = hexbinInPlace(*%CPPSELF, %1, %2, %3, %4, %5, %6, %7, %8, %9, %10);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = createdPartToPython(result, self);
@@ -3711,6 +3819,43 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
+        <!-- A marker on a stem for each value. -->
+        <add-function signature="stem(PyObject@keys@, PyObject@values@, double@baseline@ = 0.0, QCPScatterStyle*@scatterStyle@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                QCPStemOptions options;
+                if (!keys || !values || !hasSameLength(*keys, *values) || !penArgument(%5, options.pen))
+                    return nullptr;
+                options.baseline = %3;
+                if (%4)
+                    options.scatterStyle = *%4;
+                options.name = %6;
+                options.keyAxis = axisHandle(%7);
+                options.valueAxis = axisHandle(%8);
+                QCPGraph* graph = %CPPSELF->stem(*keys, *values, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
+            </inject-code>
+        </add-function>
+        <!-- How densely the points lie: contours of a Gaussian estimate. -->
+        <add-function signature="kde(PyObject@x@, PyObject@y@, PyObject@levels@ = nullptr, bool@filled@ = true, PyObject@bandwidth@ = nullptr, int@cells@ = 128, PyObject@gradient@ = nullptr, bool@colorBar@ = true, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
+            <inject-code class="target" position="beginning">
+                const auto x = doublesOf(%1, "x");
+                const auto y = doublesOf(%2, "y");
+                QCPKdeOptions options;
+                if (!x || !y || !hasSameLength(*x, *y) || !contourLevelsArgument(%3, "levels", options.levels)
+                    || !optionalNumber(%5, options.bandwidth) || (isGiven(%7) &amp;&amp; !gradientArgument(%7, options.gradient))
+                    || !penArgument(%9, options.pen))
+                    return nullptr;
+                options.filled = %4;
+                options.cells = %6;
+                options.colorBar = %8;
+                options.name = %10;
+                options.keyAxis = axisHandle(%11);
+                options.valueAxis = axisHandle(%12);
+                %PYARG_0 = createdPartToPython(%CPPSELF->kde(*x, *y, options).get(), self);
+            </inject-code>
+        </add-function>
         <!-- errors are symmetric, or the lower errors when upper is given (the asymmetric bars). -->
         <add-function signature="errorbar(PyObject@keys@, PyObject@values@, PyObject@errors@, PyObject@upper@ = nullptr, double@capWidth@ = 6, bool@line@ = true, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
@@ -3761,7 +3906,7 @@
             </inject-code>
         </add-function>
         <!-- samples holds one array per key: each key's box is drawn from its own samples. -->
-        <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStatisticalBox*">
+        <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, bool@notch@ = false)" return-type="QCPStatisticalBox*">
             <inject-code class="target" position="beginning">
                 const auto samples = samplesPerKeyOf(%2);
                 std::optional&lt;double> width;
@@ -3776,6 +3921,7 @@
                 options.name = %6;
                 options.keyAxis = axisHandle(%7);
                 options.valueAxis = axisHandle(%8);
+                options.notch = %9;
                 QCPStatisticalBox* box = nullptr;
                 QStringList names;
                 if (stringListOf(%1, names)) {
@@ -3833,7 +3979,7 @@
             </inject-code>
         </add-function>
         <!-- Violins: keys (numbers or category names), one list of samples per key, width, bandwidth, marks and name as keywords. -->
-        <add-function signature="violin(PyObject@keys@, PyObject@samples@, double@width@ = 0.8, PyObject@bandwidth@ = nullptr, bool@median@ = true, bool@quartiles@ = true, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPViolin*">
+        <add-function signature="violin(PyObject@keys@, PyObject@samples@, double@width@ = 0.8, PyObject@bandwidth@ = nullptr, bool@median@ = true, bool@quartiles@ = true, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, bool@mean@ = false, bool@extrema@ = false)" return-type="QCPViolin*">
             <inject-code class="target" position="beginning">
                 const auto samples = samplesPerKeyOf(%2);
                 std::optional&lt;double> bandwidth;
@@ -3847,6 +3993,8 @@
                 options.name = %7;
                 options.keyAxis = axisHandle(%8);
                 options.valueAxis = axisHandle(%9);
+                options.mean = %10;
+                options.extrema = %11;
                 QStringList names;
                 QCPViolin* violin = nullptr;
                 if (stringListOf(%1, names)) {
@@ -4880,22 +5028,6 @@
                     return nullptr;
                 %CPPSELF->setData(*keys, *values);
             </inject-code>
-        </add-function>
-        <modify-function signature="^setContourStyles\(.*$" remove="all"/>
-        <modify-function signature="^contourStyles\(.*$" remove="all"/>
-        <modify-function signature="^setContourLabelFormat\(.*$" remove="all"/>
-        <modify-function signature="^contourLabelFormat\(.*$" remove="all"/>
-        <add-function signature="setContourStyles(PyObject@styles@)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_styles"/></inject-code>
-        </add-function>
-        <add-function signature="contourStyles()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_styles"/></inject-code>
-        </add-function>
-        <add-function signature="setContourLabelFormat(PyObject@format@ = nullptr, PyObject@precision@ = nullptr)" return-type="void">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_set_contour_label_format"/></inject-code>
-        </add-function>
-        <add-function signature="contourLabelFormat()const" return-type="PyObject*">
-            <inject-code class="target" position="beginning"><insert-template name="color_map_contour_label_format"/></inject-code>
         </add-function>
     </object-type>
     <!-- The polar area: a layout element of the plot. Its axes and graphs come out as objects, not as the Ops forms,
@@ -5994,6 +6126,18 @@
             </inject-code>
         </add-function>
     </value-type>
+    <value-type name="QCPTriangleMapFeed" default-constructor="QCPTriangleMapFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@triangles@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto data = trianglesFromPython(%1, %2, %3, %4);
+                if (!data)
+                    return nullptr;
+                %CPPSELF->setData(std::move(data->x), std::move(data->y), std::move(data->z), std::move(data->triangles));
+            </inject-code>
+        </add-function>
+    </value-type>
     <value-type name="QCPPolarColorMapFeed" default-constructor="QCPPolarColorMapFeed()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
@@ -6006,6 +6150,44 @@
     </value-type>
 
     <object-type name="QCPGraph" parent-management="yes">
+        <!-- The fills and error bars of the columns: each member of the C++ struct is an argument, and is read back in a dict. -->
+        <add-function signature="setComponentFill(int@owner@, double@target@ = 0.0, PyObject@brush@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QBrush> brush;
+                if (!brushArgument(%3, brush))
+                    return nullptr;
+                %CPPSELF->setComponentFill({ .owner = %1, .target = %2, .brush = brush.value_or(QBrush()) });
+            </inject-code>
+        </add-function>
+        <add-function signature="componentFill(int@owner@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto fill = %CPPSELF->componentFill(%1);
+                if (!fill)
+                    Py_RETURN_NONE;
+                %PYARG_0 = dictOf({ { "owner", PyLong_FromLong(fill->owner) }, { "target", PyFloat_FromDouble(fill->target) },
+                                    { "brush", valueToPython("QBrush", &amp;fill->brush) } });
+            </inject-code>
+        </add-function>
+        <add-function signature="setComponentErrorBars(int@value@, int@lower@, int@upper@, PyObject@pen@ = nullptr, double@capWidth@ = 6.0)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QPen> pen;
+                if (!penArgument(%4, pen))
+                    return nullptr;
+                %CPPSELF->setComponentErrorBars({ .value = %1, .lower = %2, .upper = %3, .pen = pen,
+                                                  .capWidth = QCP::PixelLength { %5 } });
+            </inject-code>
+        </add-function>
+        <add-function signature="componentErrorBars(int@value@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto bars = %CPPSELF->componentErrorBars(%1);
+                if (!bars)
+                    Py_RETURN_NONE;
+                %PYARG_0 = dictOf({ { "value", PyLong_FromLong(bars->value) }, { "lower", PyLong_FromLong(bars->lower) },
+                                    { "upper", PyLong_FromLong(bars->upper) },
+                                    { "pen", valueToPython("QPen", bars->pen ? &amp;*bars->pen : nullptr) },
+                                    { "capWidth", PyFloat_FromDouble(bars->capWidth.px) } });
+            </inject-code>
+        </add-function>
         <!-- The bool* out-argument cannot cross as a Python pointer: the hit rows are the arguments and the
              changed flag is the result. -->
         <modify-function signature="selectComponentRows(const QList&lt;QCPDataSelection&gt;&amp;,bool,bool*)" remove="all"/>
@@ -6462,6 +6644,7 @@
         <enum-type name="SignDomain" python-type="IntEnum"/>
         <enum-type name="HistogramNormalization" python-type="IntEnum"/>
         <enum-type name="ContourFill" python-type="IntEnum"/>
+        <enum-type name="Reduce" python-type="IntEnum"/>
         <enum-type name="MarginSide" python-type="IntFlag" flags="MarginSides"/>
         <enum-type name="AntialiasedElement" python-type="IntFlag" flags="AntialiasedElements"/>
         <enum-type name="PlottingHint" python-type="IntFlag" flags="PlottingHints"/>

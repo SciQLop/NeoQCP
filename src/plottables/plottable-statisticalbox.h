@@ -106,6 +106,8 @@ public:
     // getters:
     //! The outliers of the box at \a key, in the order they were given.
     [[nodiscard]] QVector<double> outliers(double key) const;
+    //! Half the height of the notch of the box at \a key; 0 without one.
+    [[nodiscard]] double notch(double key) const;
     //! The box at \a index with its whiskers and its outliers.
     [[nodiscard]] QCPRange dataValueRange(qsizetype index) const override;
 
@@ -152,6 +154,14 @@ public:
     {
         setOutliers(qcp::toDoubles(std::forward<K>(keys)),
                     qcp::toDoubles(std::forward<V>(values)));
+    }
+    //! Replaces the notches of all boxes: a box narrows to half its width at its median, over \a halfHeights
+    //! either side of it. Each belongs to the box at its key, and goes when that box or all boxes are replaced.
+    void setNotches(std::vector<double> keys, std::vector<double> halfHeights);
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    void setNotches(K&& keys, V&& halfHeights)
+    {
+        setNotches(qcp::toDoubles(std::forward<K>(keys)), qcp::toDoubles(std::forward<V>(halfHeights)));
     }
     void setWidth(double width);
     void setWhiskerWidth(double width);
@@ -244,6 +254,8 @@ private:
 
     std::shared_ptr<QCPGrowableDataSource> mOutliers
         = std::make_shared<QCPGrowableDataSource>(); // (box key, value) points
+    std::shared_ptr<QCPGrowableDataSource> mNotches
+        = std::make_shared<QCPGrowableDataSource>(); // (box key, half height) points
 };
 
 //! Sends data to a \ref QCPStatisticalBox from any thread.
@@ -281,6 +293,12 @@ public:
     {
         return this->apply([&](T& o)
                            { o.setOutliers(std::forward<K>(keys), std::forward<V>(values)); });
+    }
+
+    template <QCPNumberRange K = qcp::Doubles, QCPNumbersOnly V = qcp::Doubles>
+    Ret setNotches(K&& keys, V&& halfHeights)
+    {
+        return this->apply([&](T& o) { o.setNotches(std::forward<K>(keys), std::forward<V>(halfHeights)); });
     }
 
     Ret setWidth(double width)

@@ -6,9 +6,11 @@
 #include <qcustomplot.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -389,7 +391,8 @@ inline bool feedHexbin(const QCPHexbinFeed& feed, PyObject* x, PyObject* y, PyOb
 
 inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* third,
                                 int columns, int minimumCount, PyObject* gradient,
-                                const QString& name, QCPAxis* keyAxis, QCPAxis* valueAxis)
+                                const QString& name, QCPAxis* keyAxis, QCPAxis* valueAxis,
+                                QCP::Reduce reduce)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
     if (columns <= 0) {
@@ -415,6 +418,7 @@ inline QCPHexbin* hexbinInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyO
         return nullptr;
     plot->setColumns(columns);
     plot->setMinimumCount(minimumCount);
+    plot->setReduce(reduce);
     if (isGiven(gradient))
         plot->setGradient(colors);
     if (!name.isEmpty())
@@ -474,6 +478,67 @@ inline QCPColorMap* contourfInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y,
     if (map)
         qcp::detail::fillContours(*map, options);
     return map;
+}
+
+// One x, y and z for each point, and the corners of the triangles when given: three indices for each.
+struct NeoqcpTriangles {
+    std::vector<double> x, y, z;
+    QCPTriangleList triangles;
+};
+
+// Errors set and nullopt returned.
+inline std::optional<NeoqcpTriangles> trianglesFromPython(PyObject* x, PyObject* y, PyObject* z, PyObject* triangles)
+{
+    NeoqcpTriangles result;
+    for (const auto& [object, name, into] : { std::tuple(x, "x", &result.x), std::tuple(y, "y", &result.y), std::tuple(z, "z", &result.z) }) {
+        const auto column = neoqcpColumn(object, name);
+        if (!column)
+            return std::nullopt;
+        *into = asDoubles(column->numbers);
+    }
+    if (isGiven(triangles)) {
+        Shiboken::AutoDecRef rows(PySequence_List(triangles));
+        if (rows.isNull())
+            return std::nullopt;
+        for (Py_ssize_t i = 0; i < PyList_Size(rows.object()); ++i) {
+            Shiboken::AutoDecRef row(PySequence_List(PyList_GetItem(rows.object(), i)));
+            if (row.isNull())
+                return std::nullopt;
+            if (PyList_Size(row.object()) != 3) {
+                PyErr_SetString(PyExc_ValueError, "a triangle is three point indices");
+                return std::nullopt;
+            }
+            auto& corners = result.triangles.emplace_back();
+            for (int k = 0; k < 3; ++k) {
+                Shiboken::AutoDecRef index(PyNumber_Index(PyList_GetItem(row.object(), k)));
+                const Py_ssize_t corner = index.isNull() ? -1 : PyNumber_AsSsize_t(index.object(), PyExc_OverflowError);
+                if (PyErr_Occurred())
+                    return std::nullopt;
+                corners[std::size_t(k)] = corner < 0 || corner > std::numeric_limits<int>::max() ? -1 : int(corner);
+            }
+        }
+    }
+    if (const char* mistake = QCPTriangleData::mistakeIn(result.x.size(), result.y.size(), result.z.size(), result.triangles)) {
+        PyErr_SetString(PyExc_ValueError, mistake);
+        return std::nullopt;
+    }
+    return result;
+}
+
+// Calls draw with the points, as QCPAxisRect::tripcolor() and its two siblings take them.
+inline QCPTriangleMap* triangleMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z, PyObject* triangles,
+                                          auto&& draw)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    auto data = trianglesFromPython(x, y, z, triangles);
+    return data ? draw(std::move(data->x), std::move(data->y), std::move(data->z), std::move(data->triangles)).get() : nullptr;
+}
+
+inline bool hasLevels(const QCPContourLevels& levels)
+{
+    if (!levels.active())
+        PyErr_SetString(PyExc_ValueError, "contours need at least one level");
+    return levels.active();
 }
 
 // A contour style list, one dict per level: {"level": number, "pen": pen or None, "label": str}.

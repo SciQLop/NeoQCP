@@ -99,30 +99,6 @@
   signals.
 */
 
-/*! \fn void QCPColorMap::contourLevelsChanged(const QVector<double>& contourLevels)
-
-  This signal is emitted when \ref contourLevels changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPColorMap::contourPenChanged(const QPen& contourPen)
-
-  This signal is emitted when \ref contourPen changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPColorMap::contourFillChanged(QCP::ContourFill contourFill)
-
-  This signal is emitted when \ref contourFill changes, after the plot delivers its deferred
-  signals.
-*/
-
-/*! \fn void QCPColorMap::contourLabelEnabledChanged(bool contourLabelEnabled)
-
-  This signal is emitted when \ref contourLabelEnabled changes, after the plot delivers its deferred
-  signals.
-*/
-
 namespace
 {
 //! The range is for a grid that is only given a size: its cells show somewhere.
@@ -152,10 +128,11 @@ QCPColorMap::~QCPColorMap()
     beginPartsFreed<QCPColorMap>();
     mCells.mOwner = nullptr;
     mDataSource.reset();
+    freeContours();
 }
 
 QCPColorMap::QCPColorMap()
-    : QCPColorMapped(true), mCells(noCells()), mPipeline(nullptr, this), mRenderer(this)
+    : QCPContoured(true), mCells(noCells()), mPipeline(nullptr, this), mRenderer(this)
 {
     mCells.mOwner = this;
     mCells.mDataModified = false;
@@ -174,12 +151,6 @@ QCPColorMap::QCPColorMap()
             });
     connect(&mPipeline, &QCPColormapPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
-    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this]
-            {
-                update();
-                colorBandsChanged();
-            });
-    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
     mContours.setOptions({ .gapThreshold = mGapThreshold });
 }
 
@@ -191,8 +162,7 @@ QCPColorMap::QCPColorMap(const QCPColorMapData& cells) : QCPColorMap()
 void QCPColorMap::retireParts()
 {
     mPipeline.retire();
-    mContours.pipeline().retire();
-    QCPPlottable::retireParts();
+    QCPContoured::retireParts();
 }
 
 void QCPColorMap::systemDidChange()
@@ -562,8 +532,7 @@ void QCPColorMap::draw(QCPDrawContext& context) const
         self->recordExport(context);
     else if (const QCPColorMapData* grid = mPipeline.result())
         recordImage(context, *grid, self->mRenderer);
-    self->mContours.draw(context, [&, gradient = gradient()](double value) mutable
-    { return gradient.color(std::clamp(value, dataRange().lower, dataRange().upper), dataRange(), dataScale()); });
+    drawContours(context);
 }
 
 void QCPColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
@@ -659,45 +628,4 @@ std::optional<qcp::algo2d::CellIndex> QCPColorMap::cellAt(const QPointF& pos) co
     pixelsToCoords(pos + QPointF(1, 1), keyAfter, valueAfter);
     return qcp::algo2d::cellAt(*mDataSource, cellLayout(), key, value, QCPRange(keyBefore, keyAfter),
                                QCPRange(valueBefore, valueAfter));
-}
-
-void QCPColorMap::setContourLevels(const QVector<double>& levels)
-{
-    editContours<true>([&] { return mContours.setLevels(levels); },
-                       &QCPColorMap::contourLevelsChanged, levels);
-}
-
-void QCPColorMap::setContourFill(QCP::ContourFill fill)
-{
-    editContours<true>([&] { return mContours.setFill(fill); }, &QCPColorMap::contourFillChanged, fill);
-}
-
-void QCPColorMap::setContourPen(const QPen& pen)
-{
-    editContours([&] { return mContours.setPen(pen); }, &QCPColorMap::contourPenChanged, pen);
-}
-
-void QCPColorMap::setContourStyles(const QVector<QCPContourStyle>& styles)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    editContours([&] { return mContours.setStyles(styles); }, &QCPColorMap::contourStylesChanged);
-}
-
-void QCPColorMap::setContourLabelFormat(const QCPContourLabelFormat& format)
-{
-    const qcp::MisuseSite site(std::source_location::current());
-    editContours([&] { return mContours.setLabelFormat(format); },
-                 &QCPColorMap::contourLabelFormatChanged);
-}
-
-void QCPColorMap::setContourLabelEnabled(bool enabled)
-{
-    editContours([&] { return mContours.setLabelsEnabled(enabled); },
-                 &QCPColorMap::contourLabelEnabledChanged, enabled);
-}
-
-void QCPColorMap::setAutoContourLevels(int count)
-{
-    editContours<true>([&] { return mContours.setAutoLevels(count); },
-                       &QCPColorMap::contourLevelsChanged, QVector<double>());
 }

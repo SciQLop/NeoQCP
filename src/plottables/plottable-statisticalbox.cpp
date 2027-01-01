@@ -31,6 +31,9 @@
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/draw-context.h"
 #include "../painting/painter.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
 #include <span>
 #include <typeinfo>
@@ -159,6 +162,8 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
   the top (for maximum) and bottom (for minimum). If the whisker pen is changed, make sure to set
   the \c capStyle to \c Qt::FlatCap. Otherwise the backbone line might exceed the whisker bars by a
   few pixels due to the pen cap being not perfectly flat.
+
+  \ref setNotches narrows a box round its median.
 
   The median indicator line inside the box has its own pen, \ref setMedianPen.
 
@@ -306,6 +311,25 @@ void QCPStatisticalBox::setOutliers(std::vector<double> keys, std::vector<double
     emitDataCommitted();
 }
 
+void QCPStatisticalBox::setNotches(std::vector<double> keys, std::vector<double> halfHeights)
+{
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, halfHeights), "keys and halfHeights have different sizes");
+    QCP_CHECK_OR_RETURN(std::ranges::all_of(halfHeights, [](double h) { return std::isfinite(h) && h >= 0; }),
+                        "the half height of a notch is finite and not negative");
+    auto notches = std::make_shared<QCPGrowableDataSource>();
+    if (!notches->append(keys, { halfHeights }))
+        return; // refused and reported
+    mNotches = std::move(notches);
+    update();
+}
+
+double QCPStatisticalBox::notch(double key) const
+{
+    const Outliers all(mNotches);
+    const auto found = all.findBegin(key, false);
+    return found != all.end() && found->key == key ? found->value : 0;
+}
+
 QVector<double> QCPStatisticalBox::outliers(double key) const
 {
     const Outliers all = outlierRows();
@@ -320,6 +344,7 @@ void QCPStatisticalBox::rowsRemoved(double from, double to)
 {
     // False when no outlier was there: nothing to do.
     [[maybe_unused]] const bool removed = mOutliers->removeBetween(from, to);
+    [[maybe_unused]] const bool notchRemoved = mNotches->removeBetween(from, to);
 }
 
 /*!
@@ -601,6 +626,15 @@ static bool isDrawable(const QCPStatisticalBoxData& box)
         && qIsFinite(box.median) && qIsFinite(box.upperQuartile) && qIsFinite(box.maximum);
 }
 
+//! Half as wide at the median, as matplotlib draws it. Of few samples the notch is higher than the box.
+static std::array<QCP::Position, 10> notchedBox(const QCPStatisticalBoxData& box, double half, double notch)
+{
+    const auto at = [&](double side, double value) { return QCP::Position(QCP::Data { box.key + side * half, value }); };
+    return { at(-1, box.lowerQuartile), at(1, box.lowerQuartile), at(1, box.median - notch), at(0.5, box.median),
+             at(1, box.median + notch), at(1, box.upperQuartile), at(-1, box.upperQuartile), at(-1, box.median + notch),
+             at(-0.5, box.median), at(-1, box.median - notch) };
+}
+
 //! Boxes at one key share the outliers there: the first box that is drawn draws them.
 static bool drawsItsOutliers(const QCPPlottable1D<QCPStatisticalBoxData>::Rows& rows, qsizetype index)
 {
@@ -652,11 +686,16 @@ void QCPStatisticalBox::recordSegment(QCPDrawContext& context, const QCPDataRang
             continue;
         const double half = mWidth * 0.5;
         // The quartile box, filled with the box's brush and stroked with its pen.
-        context.rect(QCP::Data { entry.key - half, entry.upperQuartile },
-                     QCP::Data { entry.key + half, entry.lowerQuartile }, pen, brush);
+        const double notch = this->notch(entry.key);
+        if (notch > 0)
+            context.polygon(notchedBox(entry, half, notch), pen, brush);
+        else
+            context.rect(QCP::Data { entry.key - half, entry.upperQuartile },
+                         QCP::Data { entry.key + half, entry.lowerQuartile }, pen, brush);
+        const double medianHalf = notch > 0 ? half / 2 : half;
         // The median spans the box, so the box's own edges clip it: it needs no clip of its own.
-        medians.push_back(QCP::Data { entry.key - half, entry.median });
-        medians.push_back(QCP::Data { entry.key + half, entry.median });
+        medians.push_back(QCP::Data { entry.key - medianHalf, entry.median });
+        medians.push_back(QCP::Data { entry.key + medianHalf, entry.median });
         medians.push_back(QCP::Data { kNan, kNan });
         const double whiskerHalf = mWhiskerWidth * 0.5;
         backbones.push_back(QCP::Data { entry.key, entry.lowerQuartile });

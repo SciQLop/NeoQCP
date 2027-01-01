@@ -384,6 +384,7 @@ TEARDOWN_EXCLUDED = (
         "QCPColorMapped",
         "an abstract base: its destructor reaches no slot, and the colour-mapped rows prove that",
     ),
+    ("QCPContoured", "an abstract base: the QCPColorMap and QCPTriangleMap rows cover it"),
     ("QCPAxisBase", "an abstract base: the QCPAxis row covers the family"),
     ("QCPArea", "an abstract base: the QCPPolarArea row covers it"),
     ("QCPLine", "abstract, draw() stays pure: no type to build"),

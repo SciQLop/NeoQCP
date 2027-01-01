@@ -102,6 +102,7 @@ class QCP_LIB_DECL QCPGraph : public QCPLine, public QCPPlottableInterface1D
                    deferredDataSwapChanged)
     Q_PROPERTY(
         double gapThreshold READ gapThreshold WRITE setGapThreshold NOTIFY gapThresholdChanged)
+    Q_PROPERTY(double baseline READ baseline WRITE setBaseline NOTIFY baselineChanged)
     /// \endcond
 public:
     template <typename T>
@@ -297,6 +298,11 @@ public:
     void setAdaptiveSampling(bool enabled);
     // Gap detection on the lines (see QCPDataSource::setGapThreshold); 0 turns it off.
     [[nodiscard]] double gapThreshold() const { return mGapThreshold; }
+
+    //! The value the stems of \ref lsImpulse stand on, 0 at first. On a log axis, which cannot show it when it is
+    //! zero or of the other sign, they stand on the bound of the axis nearer zero.
+    [[nodiscard]] double baseline() const { return mBaseline; }
+    void setBaseline(double value);
     void setGapThreshold(double threshold);
 
     // Per-component selection
@@ -340,6 +346,7 @@ signals:
     void adaptiveSamplingChanged(bool adaptiveSampling);
     void deferredDataSwapChanged(bool deferredDataSwap);
     void gapThresholdChanged(double gapThreshold);
+    void baselineChanged(double baseline);
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
@@ -424,6 +431,9 @@ protected:
     mutable QVector<QCPDataSelection> mLastRectSelections; // per-component selections from selectTestRect
     bool mAdaptiveSampling = true;
     double mGapThreshold = qcp::algo::kDefaultGapThreshold;
+    double mBaseline = 0;
+    //! The baseline is a place on the value axis, not the bound of a log one.
+    [[nodiscard]] bool showsBaseline() const;
     QCPGraphPipeline mPipeline;
     std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
@@ -885,6 +895,11 @@ public:
     Ret setAdaptiveSampling(bool enabled)
     {
         return this->apply([&](T& o) { o.setAdaptiveSampling(enabled); });
+    }
+
+    Ret setBaseline(double value)
+    {
+        return this->apply([&](T& o) { o.setBaseline(value); });
     }
 
     Ret setGapThreshold(double threshold)

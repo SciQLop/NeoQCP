@@ -86,6 +86,8 @@ class QCPPolarGraphOps;
 template <typename T, typename Self = void>
 class QCPHexbinOps;
 template <typename T, typename Self = void>
+class QCPTriangleMapOps;
+template <typename T, typename Self = void>
 class QCPPolarBarsOps;
 template <typename T, typename Self = void>
 class QCPPolarColorMapOps;

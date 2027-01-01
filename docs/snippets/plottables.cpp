@@ -444,6 +444,26 @@ DOC_SNIPPET(plottables_hexbin, 600, 360)
     // [/plottables_hexbin]
 }
 
+DOC_SNIPPET(plottables_kde, 600, 360)
+{
+    using namespace QCP::Literals;
+    // [plottables_kde]
+    std::mt19937 rng(3);
+    std::normal_distribution<double> spread(0, 1);
+    std::vector<double> x, y;
+    for (int i = 0; i < 400; ++i)
+    {
+        const double along = spread(rng), across = 0.4 * spread(rng);
+        x.push_back(i % 3 ? along : 4 + across);
+        y.push_back(i % 3 ? along + across : 3 * across);
+    }
+
+    auto ax = customPlot->axisRect();
+    ax->kde(x, y, { .levels = 9, .bandwidth = 0.25 });
+    ax->scatter(x, y, { .scatterStyle = { QCPScatterStyle::ssDisc, 2_px }, .pen = QPen(Qt::white) });
+    // [/plottables_kde]
+}
+
 DOC_SNIPPET(plottables_violins, 600, 360)
 {
     // [plottables_violins]
@@ -458,7 +478,7 @@ DOC_SNIPPET(plottables_violins, 600, 360)
         samples[2].push_back(c(rng));
     }
     auto ax = customPlot->axisRect();
-    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true });
+    ax->violin(keys, samples, { .width = 0.8, .median = true, .quartiles = true, .extrema = true });
     ax->xAxis().setLabel("week");
     ax->yAxis().setLabel("value");
     // [/plottables_violins]

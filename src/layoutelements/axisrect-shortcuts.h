@@ -37,6 +37,7 @@
 #include "../plottables/plottable-events.h"
 #include "../plottables/plottable-financial.h"
 #include "../plottables/plottable-hexbin.h"
+#include "../plottables/plottable-trianglemap.h"
 #include "../plottables/plottable-histogram.h"
 #include "../plottables/plottable-stackedareas.h"
 #include "../plottables/plottable-statisticalbox.h"
@@ -45,6 +46,7 @@
 #include "../plottables/plottable-vectorfield.h"
 #include "../plottables/plottable-violin.h"
 #include "../plottables/box-stats.h"
+#include "../plottables/density-2d.h"
 #include "../datasource/soa-datasource.h"
 #include "construct.h"
 #include "layoutelement-axisrect.h"
@@ -52,7 +54,7 @@
 namespace qcp::detail
 {
 //! Draws the contours \a options ask for on \a map; none without levels.
-inline void applyContours(QCPColorMap& map, const QCPContourOptions& options)
+inline void applyContours(QCPContoured& map, const QCPContourOptions& options)
 {
     if (!options.levels.active())
         return;
@@ -70,7 +72,7 @@ inline void applyContours(QCPColorMap& map, const QCPContourOptions& options)
 }
 
 //! Fills between the levels \a map has, and fits its colours to them.
-inline void fillContours(QCPColorMap& map, const QCPContourFillOptions& options)
+inline void fillContours(QCPContoured& map, const QCPContourFillOptions& options)
 {
     map.setContourFill(options.fill);
     const QVector<double> levels = map.contourFillLevels();
@@ -78,7 +80,7 @@ inline void fillContours(QCPColorMap& map, const QCPContourFillOptions& options)
         map.setDataRange({ levels.first(), levels.last() });
 }
 
-inline void styleColorMap(QCPColorMap& map, const QCPColorMapOptions& options)
+inline void styleColorMap(QCPContoured& map, const QCPColorMapOptions& options)
 {
     styleColors(map, options);
     applyContours(map, options.contours);
@@ -443,6 +445,7 @@ struct BoxesOfSamples
 {
     QVector<QCPStatisticalBoxData> boxes;
     std::vector<double> outlierKeys, outlierValues;
+    std::vector<double> notchKeys, notches;
 };
 
 // One box per key that has a finite sample; a key without one gets no box.
@@ -463,6 +466,8 @@ inline BoxesOfSamples boxesOf(const std::vector<double>& keys,
                                                .median = stats->median,
                                                .upperQuartile = stats->upperQuartile,
                                                .maximum = stats->maximum });
+        made.notchKeys.push_back(key);
+        made.notches.push_back(stats->notch);
         for (const double outlier : stats->outliers)
         {
             made.outlierKeys.push_back(key);
@@ -755,6 +760,64 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::contourf(X&& x, Y&& y, Z&& z,
 }
 
 /*!
+  The values \a z at the points (\a x, \a y), which lie anywhere: each triangle between them in the colour of its
+  mean. \a triangles names the corners of each triangle; without them they are the Delaunay ones.
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+qcp::HandleFor<QCPTriangleMap> QCPAxisRect::tripcolor(X&& x, Y&& y, Z&& z, const QCPColorMapOptions& options,
+                                                      std::vector<std::array<int, 3>> triangles)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    std::vector<double> keys = qcp::toDoubles(std::forward<X>(x));
+    std::vector<double> values = qcp::toDoubles(std::forward<Y>(y));
+    std::vector<double> numbers = qcp::toDoubles(std::forward<Z>(z));
+    const char* mistake = QCPTriangleData::mistakeIn(keys.size(), values.size(), numbers.size(), triangles);
+    QCP_CHECK_OR_RETURN(!mistake, mistake, { });
+    const qcp::HandleFor<QCPTriangleMap> map = add<QCPTriangleMap>(qcp::detail::keyAxisOf(*this, options),
+                                                                   qcp::detail::valueAxisOf(*this, options));
+    if (!map)
+        return map;
+    map->setData(std::move(keys), std::move(values), std::move(numbers), std::move(triangles));
+    qcp::detail::styleColorMap(*map, options);
+    return map;
+}
+
+/*!
+  Contour lines of the values \a z at the points (\a x, \a y), which lie anywhere. \a triangles is as for tripcolor().
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+qcp::HandleFor<QCPTriangleMap> QCPAxisRect::tricontour(X&& x, Y&& y, Z&& z, const QCPContourPlotOptions& options,
+                                                       std::vector<std::array<int, 3>> triangles)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(options.levels.active(), "tricontour needs at least one level", { });
+    const qcp::HandleFor<QCPTriangleMap> map
+        = tripcolor(std::forward<X>(x), std::forward<Y>(y), std::forward<Z>(z), qcp::detail::mapOptionsOf(options),
+                    std::move(triangles));
+    if (map)
+        map->setImageVisible(false);
+    return map;
+}
+
+/*!
+  The areas between levels of the values \a z at the points (\a x, \a y), which lie anywhere. \a triangles is as for
+  tripcolor().
+*/
+template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+qcp::HandleFor<QCPTriangleMap> QCPAxisRect::tricontourf(X&& x, Y&& y, Z&& z, const QCPContourFillOptions& options,
+                                                        std::vector<std::array<int, 3>> triangles)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(options.levels.active(), "tricontourf needs at least one level", { });
+    const qcp::HandleFor<QCPTriangleMap> map
+        = tripcolor(std::forward<X>(x), std::forward<Y>(y), std::forward<Z>(z), qcp::detail::mapOptionsOf(options),
+                    std::move(triangles));
+    if (map)
+        qcp::detail::fillContours(*map, options);
+    return map;
+}
+
+/*!
   A text item at \a at, carrying \a text. \a at names its own space (data coordinates, pixels, a
   ratio of this rect, ...), and \a style is the same QCPTextStyle the drawing context takes.
 
@@ -1038,6 +1101,50 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const QStringList& names, V&& valu
 }
 
 /*!
+  A marker on a stem for each of \a values at \a keys, styled by \a options.
+*/
+template <QCPNumberRange K, QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::stem(K&& keys, V&& values, const QCPStemOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const qcp::HandleFor<QCPGraph> graph
+        = scatter(std::forward<K>(keys), std::forward<V>(values),
+                  { .scatterStyle = options.scatterStyle, .pen = options.pen, .name = options.name,
+                    .keyAxis = options.keyAxis, .valueAxis = options.valueAxis });
+    if (!graph)
+        return graph;
+    graph->setLineStyle(QCPGraph::lsImpulse);
+    graph->setBaseline(options.baseline);
+    return graph;
+}
+
+/*!
+  How densely the points (\a x, \a y) lie: a Gaussian at each, as scipy's gaussian_kde adds them, shown as contourf()
+  or contour() shows a grid. The density of all the plane is 1. Points that are not finite do not count.
+*/
+template <QCPNumbersOnly X, QCPNumbersOnly Y>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::kde(X&& x, Y&& y, const QCPKdeOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    const std::vector<double> keys = qcp::toDoubles(std::forward<X>(x));
+    const std::vector<double> values = qcp::toDoubles(std::forward<Y>(y));
+    QCP_CHECK_OR_RETURN(keys.size() == values.size(), "kde needs one y per x", { });
+    QCP_CHECK_OR_RETURN(!options.bandwidth || (std::isfinite(*options.bandwidth) && *options.bandwidth > 0),
+                        "a bandwidth must be finite and positive", { });
+    QCP_CHECK_OR_RETURN(options.cells >= 2 && options.cells <= 2048, "kde takes 2 to 2048 cells", { });
+    qcp::stats::Density2D density = qcp::stats::density2D(keys, values, options.bandwidth, options.cells);
+    QCP_CHECK_OR_RETURN(!density.z.empty(), "kde needs three points that do not lie on one line", { });
+    if (options.filled)
+        return contourf(std::move(density.x), std::move(density.y), std::move(density.z),
+                        { .levels = options.levels, .gradient = options.gradient, .colorBar = options.colorBar,
+                          .pen = options.pen, .name = options.name, .keyAxis = options.keyAxis,
+                          .valueAxis = options.valueAxis });
+    return contour(std::move(density.x), std::move(density.y), std::move(density.z),
+                   { .levels = options.levels, .pen = options.pen, .name = options.name, .keyAxis = options.keyAxis,
+                     .valueAxis = options.valueAxis });
+}
+
+/*!
   Error bars of \a errors either side of \a values at \a keys: each bar runs from value - error to
   value + error. The graph holds the value and both bounds as its three columns, and the bars are
   drawn between the two bounds through setComponentErrorBars(). A value and an error of a different
@@ -1126,6 +1233,8 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, S&& samplesPerK
     qcp::detail::BoxesOfSamples made = qcp::detail::boxesOf(keyValues, std::move(samples));
     box->setData(made.boxes);
     box->setOutliers(std::move(made.outlierKeys), std::move(made.outlierValues));
+    if (options.notch)
+        box->setNotches(std::move(made.notchKeys), std::move(made.notches));
     qcp::detail::styleBoxes(box.get(), options);
     return box;
 }
@@ -1156,6 +1265,8 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(K&& keys, MN&& minimum,
                                                       const QCPBoxOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
+    QCP_CHECK_OR_RETURN(!options.notch, "a notch needs the samples: give their lists, or call setNotches()",
+                        qcp::HandleFor<QCPStatisticalBox> { });
     const qcp::HandleFor<QCPStatisticalBox> box = add<QCPStatisticalBox>(
         qcp::detail::keyAxisOf(*this, options), qcp::detail::valueAxisOf(*this, options),
         std::forward<K>(keys), std::forward<MN>(minimum), std::forward<LQ>(lowerQuartile),
@@ -1316,6 +1427,8 @@ qcp::HandleFor<QCPViolin> QCPAxisRect::violin(K&& keys, S&& samplesPerKey,
     plot->setWidth(options.width);
     plot->setMedian(options.median);
     plot->setQuartiles(options.quartiles);
+    plot->setMean(options.mean);
+    plot->setExtrema(options.extrema);
     plot->setBandwidth(options.bandwidth);
     if (!options.name.isEmpty())
         plot->setName(options.name);
@@ -1353,6 +1466,7 @@ qcp::HandleFor<QCPHexbin> QCPAxisRect::hexbin(X&& x, Y&& y,
         return plot;
     plot->setColumns(options.columns);
     plot->setMinimumCount(options.minimumCount);
+    plot->setReduce(options.reduce);
     if (options.gradient)
         plot->setGradient(*options.gradient);
     if (!options.name.isEmpty())

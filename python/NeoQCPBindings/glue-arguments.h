@@ -4,7 +4,9 @@
 #define NEOQCP_BINDINGS_GLUE_ARGUMENTS_H
 
 #include <qcustomplot.h>
+#include <initializer_list>
 #include <optional>
+#include <utility>
 #include <vector>
 #include "glue-buffers.h"
 #include "glue-columns.h"
@@ -86,6 +88,33 @@ inline bool hasSameLength(const std::vector<double>& first, const std::vector<do
 inline bool isGiven(PyObject* object)
 {
     return object && object != Py_None;
+}
+
+// A value of a Qt type, None without one.
+inline PyObject* valueToPython(const char* type, const void* value)
+{
+    if (!value)
+        Py_RETURN_NONE;
+    SbkConverter* converter = Shiboken::Conversions::getConverter(type);
+    if (converter)
+        return Shiboken::Conversions::copyToPython(converter, value);
+    PyErr_Format(PyExc_RuntimeError, "no converter for %s", type);
+    return nullptr;
+}
+
+// Takes the references of the members. Null with the error of the first that could not be made.
+inline PyObject* dictOf(std::initializer_list<std::pair<const char*, PyObject*>> members)
+{
+    PyObject* dict = PyDict_New();
+    bool whole = dict;
+    for (const auto& [name, member] : members) {
+        whole = whole && member && PyDict_SetItemString(dict, name, member) == 0;
+        Py_XDECREF(member);
+    }
+    if (whole)
+        return dict;
+    Py_XDECREF(dict);
+    return nullptr;
 }
 
 // A number a call names, when it is given. False with the error set when it is not a number.

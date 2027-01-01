@@ -5,6 +5,7 @@
 #include <axis/range.h>
 #include <axis/scale.h>
 #include <datasource/cell-span.h>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -60,6 +61,19 @@ struct View
     bool operator==(const View&) const = default;
 };
 
+//! Triangles over points that lie anywhere.
+struct QCP_LIB_DECL Mesh
+{
+    std::vector<QPointF> points; //!< in data units
+    std::vector<double> values;  //!< of each point
+    std::vector<std::array<int, 3>> triangles;
+
+    //! Numbers the edges. Call it when the triangles are there.
+    void connect();
+    std::vector<std::array<int, 3>> edges = { }; //!< of each triangle: edge k goes from corner k to the next
+    int edgeCount = 0;
+};
+
 struct Options
 {
     QCPScale dataScale = {};  //!< the space the values of joined cells are averaged in
@@ -97,6 +111,13 @@ struct Traced
 [[nodiscard]] QCP_LIB_DECL Traced trace(const QCPDataSource2D& source, const QVector<double>& levels,
                                         const QVector<double>& edges, const View& view,
                                         const Options& options = {});
+
+//! The same for a \a mesh that is connected. The view tells the spaces of its axes.
+[[nodiscard]] QCP_LIB_DECL Traced trace(const Mesh& mesh, const QVector<double>& levels,
+                                        const QVector<double>& edges, const View& view);
+
+//! All of a mesh, for what two axes show.
+[[nodiscard]] QCP_LIB_DECL View viewOfMesh(const ViewportParams& viewport);
 
 /*!
   Round levels for values from \a lower to \a upper, in at most \a count + 1 steps: matplotlib's. The

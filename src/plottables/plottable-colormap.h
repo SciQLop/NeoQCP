@@ -26,7 +26,7 @@
 #pragma once
 #include "../handle-fwd.h"
 #include "../misuse.h"
-#include "plottable-colormapped.h"
+#include "plottable-contoured.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
 #include <datasource/cell-span.h>
@@ -51,23 +51,13 @@ class QCPDataSource2DOps;
 class TestColorMap;
 class TestPipeline;
 
-class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
+class QCP_LIB_DECL QCPColorMap : public QCPContoured
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPColorMap)
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(
         double gapThreshold READ gapThreshold WRITE setGapThreshold NOTIFY gapThresholdChanged)
-    Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
-                   contourLevelsChanged)
-    Q_PROPERTY(QCP::ContourFill contourFill READ contourFill WRITE setContourFill NOTIFY contourFillChanged)
-    Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
-    Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
-                   NOTIFY contourStylesChanged)
-    Q_PROPERTY(QCPContourLabelFormat contourLabelFormat READ contourLabelFormat WRITE
-                   setContourLabelFormat NOTIFY contourLabelFormatChanged)
-    Q_PROPERTY(bool contourLabelEnabled READ contourLabelEnabled WRITE setContourLabelEnabled NOTIFY
-                   contourLabelEnabledChanged)
     Q_PROPERTY(bool imageVisible READ imageVisible WRITE setImageVisible NOTIFY imageVisibleChanged)
     Q_PROPERTY(
         bool tightBoundary READ tightBoundary WRITE setTightBoundary NOTIFY tightBoundaryChanged)
@@ -174,46 +164,7 @@ public:
     //! An export resolves a pending resample synchronously, so the two recordings differ.
     [[nodiscard]] bool resolvesForTheExport() const override { return true; }
 
-    // Contour overlay
-    void setContourLevels(const QVector<double>& levels);
-    [[nodiscard]] QVector<double> contourLevels() const { return mContours.levels(); }
-
-    //! Fills the areas between the levels, each in the colour of its middle, in place of the picture.
-    void setContourFill(QCP::ContourFill fill);
-    [[nodiscard]] QCP::ContourFill contourFill() const { return mContours.fill(); }
-    //! The levels the filled areas lie between, automatic ones included; none when nothing is filled.
-    [[nodiscard]] QVector<double> contourFillLevels() const { return mContours.bands().levels; }
-    void setContourPen(const QPen& pen);
-    [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
-
-    //! Per-level pens and label texts; a level not listed uses contourPen() and the formatted level.
-    void setContourStyles(const QVector<QCPContourStyle>& styles);
-    [[nodiscard]] QVector<QCPContourStyle> contourStyles() const { return mContours.styles(); }
-
-    //! How labels write levels: printf-style format letter and precision.
-    void setContourLabelFormat(const QCPContourLabelFormat& format);
-    [[nodiscard]] QCPContourLabelFormat contourLabelFormat() const { return mContours.labelFormat(); }
-
-    //! Writes each contour's label on it, along the line, in the contour pen's colour.
-    void setContourLabelEnabled(bool enabled);
-    [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
-
-    void setAutoContourLevels(int count);
-    [[nodiscard]] int autoContourLevelCount() const { return mContours.autoLevelCount(); }
-
-    // Exposed for tests: the levels the last rebuild marched (explicit
-    // levels filtered to finite values, or resolved auto levels).
-    [[nodiscard]] QVector<double> lastContourLevels() const { return mContours.lastLevels(); }
-
-    using ContourLabel = QCPContourOverlay::Label;
-    static constexpr double kContourLabelSpacing = QCPContourOverlay::kLabelSpacing;
-    static constexpr double kContourLabelClearance = QCPContourOverlay::kLabelClearance;
-    // Exposed for tests: the labels the last draw placed.
-    [[nodiscard]] const QVector<ContourLabel>& lastContourLabels() const { return mContours.lastLabels(); }
-
-    //! On the "maps" layer by default: a line added before the map stays over it.
-    [[nodiscard]] QString defaultLayerName() const override { return QStringLiteral("maps"); }
-    using QCPColorMapped::drawLegendIcon;
+    using QCPContoured::drawLegendIcon;
     //! A hit anywhere on the cells takes the whole map.
     [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 public Q_SLOTS:
@@ -231,33 +182,18 @@ signals:
     void tightBoundaryChanged(bool tightBoundary);
     void interpolateChanged(bool interpolate);
     void imageVisibleChanged(bool visible);
-    void contourLevelsChanged(const QVector<double>& contourLevels);
-    void contourFillChanged(QCP::ContourFill contourFill);
-    void contourPenChanged(const QPen& contourPen);
-    void contourStylesChanged();
-    void contourLabelFormatChanged();
-    void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
     void draw(QCPDrawContext& context) const override;
-    //! Labels are turned for the directions the axes point in.
-    [[nodiscard]] quint64 dependencyRevision() const override
-    {
-        return qHashMulti(0, QCPColorMapped::dependencyRevision(), mContours.directionsOfLabels());
-    }
-    //! No colour of its own to take from the cycle: it draws its own palette or its own black.
-    [[nodiscard]] int cycleSlots() const override { return 0; }
-
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void colorMappingChanged() override;
-    bool pipelineBusy() const override { return mPipeline.isBusy() || mContours.pipeline().isBusy(); }
+    bool pipelineBusy() const override { return mPipeline.isBusy() || QCPContoured::pipelineBusy(); }
     //! Turns a resample still in flight into a no-op once this plottable has left the plot.
     void retireParts() override;
     void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
-        // Outside a plot the transforms wait, they never block.
-        for (QCPAsyncPipelineBase* pipeline : std::initializer_list<QCPAsyncPipelineBase*> { &mPipeline, &mContours.pipeline() })
-            scheduler ? pipeline->setScheduler(scheduler) : pipeline->deferJobs();
+        setSchedulerOf(mPipeline, scheduler);
+        QCPContoured::doSetPipelineScheduler(scheduler);
     }
     [[nodiscard]] bool canProduceContent() const override;
     void takeEdits() override;
@@ -304,8 +240,6 @@ private:
     bool mDataAnnounced = false;
     QCPColormapRenderer mRenderer;
 
-    [[nodiscard]] QCPColorBands colorBands() const override { return mContours.bands(); }
-    QCPContourOverlay mContours;
 
     void onViewportChanged();
     void followAxes();
@@ -318,9 +252,9 @@ private:
 
 // The fluent handle of a colour map; see QCPPlottableOps for the subclass contract.
 template <typename T, typename Self>
-class QCPColorMapOps : public QCPPlottableOps<T, qcp::OpsRet<Self, QCPColorMapOps<T>>>
+class QCPColorMapOps : public QCPContouredOps<T, qcp::OpsRet<Self, QCPColorMapOps<T>>>
 {
-    using Base = QCPPlottableOps<T, qcp::OpsRet<Self, QCPColorMapOps<T>>>;
+    using Base = QCPContouredOps<T, qcp::OpsRet<Self, QCPColorMapOps<T>>>;
 
 public:
     using typename Base::Ret;
@@ -361,52 +295,6 @@ public:
     Ret setImageVisible(bool visible)
     {
         return this->apply([&](T& p) { p.setImageVisible(visible); });
-    }
-    Ret setContourLevels(const QVector<double>& levels)
-    {
-        return this->apply([&](T& p) { p.setContourLevels(levels); });
-    }
-    Ret setAutoContourLevels(int count)
-    {
-        return this->apply([&](T& p) { p.setAutoContourLevels(count); });
-    }
-    Ret setContourFill(QCP::ContourFill fill)
-    {
-        return this->apply([&](T& p) { p.setContourFill(fill); });
-    }
-    Ret setContourPen(const QPen& pen)
-    {
-        return this->apply([&](T& p) { p.setContourPen(pen); });
-    }
-    Ret setContourStyles(const QVector<QCPContourStyle>& styles)
-    {
-        return this->apply([&](T& p) { p.setContourStyles(styles); });
-    }
-    Ret setContourLabelFormat(const QCPContourLabelFormat& format)
-    {
-        return this->apply([&](T& p) { p.setContourLabelFormat(format); });
-    }
-    Ret setContourLabelEnabled(bool enabled)
-    {
-        return this->apply([&](T& p) { p.setContourLabelEnabled(enabled); });
-    }
-    Ret setGradient(const QCPColorGradient& gradient)
-    {
-        return this->apply([&](T& p) { p.setGradient(gradient); });
-    }
-    Ret setDataRange(const QCPRange& range)
-    {
-        return this->apply([&](T& p) { p.setDataRange(range); });
-    }
-    Ret setDataScale(const QCPScale& scale)
-    {
-        return this->apply([&](T& p) { p.setDataScale(scale); });
-    }
-
-    // The scale the map follows; an empty or dead handle detaches it.
-    Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
-    {
-        return this->apply([&](T& p) { p.setColorScale(scale); });
     }
 };
 

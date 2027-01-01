@@ -55,6 +55,16 @@ private slots:
     void copiedVectorsAreLeftAlone();
     void itemsKeepWhatTheirOptionsLeaveOut();
     void aTextTypesetsItsFormula();
+    void boxplotNotchesMatchMatplotlib();
+    void aNotchNeedsTheSamples();
+    void notchesGoWithTheirBoxes();
+    void stemsStandOnTheirBaseline();
+    void aStemBaselineHoldsInTheFit();
+    void aLogAxisStemStandsOnABaselineItShows();
+    void kdeMatchesScipy_data();
+    void kdeMatchesScipy();
+    void kdeIsFilledOrLines();
+    void kdeRefusesWhatHasNoDensity();
 
 private:
     QCustomPlot* mPlot = nullptr;

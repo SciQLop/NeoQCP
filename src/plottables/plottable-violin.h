@@ -39,8 +39,8 @@ Q_DECLARE_TYPEINFO(QCPViolinData, Q_PRIMITIVE_TYPE);
   units. The bandwidth follows Scott's rule unless \ref setBandwidth fixes it; the density is
   sampled at 128 points between the smallest and largest finite sample. Each row keeps its finite
   samples beside the numeric row columns; the five-number summary and the density are computed from
-  them when rows arrive or the bandwidth changes. A row with no samples draws nothing. Median and
-  quartile marks are drawn inside the body when enabled.
+  them when rows arrive or the bandwidth changes. A row with no samples draws nothing. Median,
+  quartile and mean marks are drawn inside the body when enabled.
 */
 class QCP_LIB_DECL QCPViolin : public QCPPlottable1D<QCPViolinData>
 {
@@ -50,6 +50,8 @@ class QCP_LIB_DECL QCPViolin : public QCPPlottable1D<QCPViolinData>
     Q_PROPERTY(double width READ width WRITE setWidth NOTIFY widthChanged)
     Q_PROPERTY(bool median READ median WRITE setMedian NOTIFY medianChanged)
     Q_PROPERTY(bool quartiles READ quartiles WRITE setQuartiles NOTIFY quartilesChanged)
+    Q_PROPERTY(bool mean READ mean WRITE setMean NOTIFY meanChanged)
+    Q_PROPERTY(bool extrema READ extrema WRITE setExtrema NOTIFY extremaChanged)
     /// \endcond
 
 public:
@@ -88,6 +90,8 @@ public:
     [[nodiscard]] double width() const { return mWidth; }
     [[nodiscard]] bool median() const { return mMedian; }
     [[nodiscard]] bool quartiles() const { return mQuartiles; }
+    [[nodiscard]] bool mean() const { return mMean; }
+    [[nodiscard]] bool extrema() const { return mExtrema; }
     [[nodiscard]] std::optional<double> bandwidth() const { return mBandwidth; }
     //! The normalized density values at a row's 128 grid points, from its smallest to its largest
     //! finite sample.
@@ -96,6 +100,10 @@ public:
     void setWidth(double width);
     void setMedian(bool enabled);
     void setQuartiles(bool enabled);
+    //! Marks the mean across the body.
+    void setMean(bool enabled);
+    //! Marks the smallest and the largest sample, and joins them.
+    void setExtrema(bool enabled);
     //! A fixed Gaussian bandwidth; none follows Scott's rule.
     void setBandwidth(std::optional<double> bandwidth);
     void setBandwidth(double bandwidth) { setBandwidth(std::optional<double>(bandwidth)); }
@@ -111,6 +119,8 @@ signals:
     void widthChanged(double width);
     void medianChanged(bool median);
     void quartilesChanged(bool quartiles);
+    void meanChanged(bool mean);
+    void extremaChanged(bool extrema);
 
 protected:
     void draw(QCPDrawContext& context) const override;
@@ -144,6 +154,8 @@ private:
     double mWidth = 0.8;
     bool mMedian = true;
     bool mQuartiles = true;
+    bool mMean = false;
+    bool mExtrema = false;
     std::optional<double> mBandwidth;
     std::vector<Body> mBodies; // one per row, in the order of the rows
     std::vector<Body> mAdded; // of the rows that a data call is about to add
@@ -171,6 +183,14 @@ public:
     Ret setQuartiles(bool enabled)
     {
         return this->apply([&](T& v) { v.setQuartiles(enabled); });
+    }
+    Ret setMean(bool enabled)
+    {
+        return this->apply([&](T& v) { v.setMean(enabled); });
+    }
+    Ret setExtrema(bool enabled)
+    {
+        return this->apply([&](T& v) { v.setExtrema(enabled); });
     }
     Ret setBandwidth(std::optional<double> bandwidth)
     {

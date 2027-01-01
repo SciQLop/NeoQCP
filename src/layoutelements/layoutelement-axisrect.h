@@ -80,6 +80,7 @@ class QCPEvents;
 struct QCPEventsOptions;
 class QCPBubbles;
 class QCPHexbin;
+class QCPTriangleMap;
 struct QCPBubbleOptions;
 struct QCPHexbinOptions;
 class QCPViolin;
@@ -303,6 +304,39 @@ struct QCPScatterOptions
 };
 
 /*!
+  How QCPAxisRect::stem() styles the stems it makes: the value they stand on, the marker at their end, the pen of
+  both (unset keeps the colour the rect's cycle gives), the name and axes.
+*/
+struct QCPStemOptions
+{
+    double baseline = 0;
+    QCPScatterStyle scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc);
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::kde() shows the density it makes: as filled areas or as lines, at which levels, and how far each
+  point spreads. \a bandwidth times the standard deviation of the points is the width of the Gaussian at each point;
+  unset follows Scott's rule, n^(-1/6). \a cells is the grid the density is computed on.
+*/
+struct QCPKdeOptions
+{
+    QCPContourLevels levels = 7;
+    bool filled = true;
+    std::optional<double> bandwidth = std::nullopt;
+    int cells = 128;
+    QCPColorGradient gradient = QCPColorGradient::gpViridis;
+    bool colorBar = true;
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
   How QCPAxisRect::errorbar() styles the error bars it makes: the pen of the bars (unset takes the
   value's pen), the full width of their caps in pixels, the graph's name, and whether the values are
   joined by a line, as in matplotlib. \c line false leaves only the bars.
@@ -356,6 +390,9 @@ struct QCPViolinOptions
     std::optional<double> bandwidth = std::nullopt;
     bool median = true;
     bool quartiles = true;
+    bool mean = false;
+    //! Marks the smallest and the largest sample, and joins them.
+    bool extrema = false;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -383,6 +420,8 @@ struct QCPBoxOptions
     std::optional<double> width = std::nullopt;
     std::optional<QBrush> brush = std::nullopt;
     std::optional<QPen> pen = std::nullopt;
+    //! Narrows each box round its median, over the 95 % confidence interval of it. Needs the samples.
+    bool notch = false;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -556,6 +595,12 @@ public:
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPGraphOps<QCPGraph, void> scatter(K&& keys, V&& values,
                                         const QCPScatterOptions& options = { });
+    // A marker on a stem for each of \a values at \a keys. Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    QCPGraphOps<QCPGraph, void> stem(K&& keys, V&& values, const QCPStemOptions& options = { });
+    // How densely the points (x, y) lie, as contours of a Gaussian estimate. Defined in axisrect-shortcuts.h.
+    template <QCPNumbersOnly X, QCPNumbersOnly Y>
+    QCPColorMapOps<QCPColorMap, void> kde(X&& x, Y&& y, const QCPKdeOptions& options = { });
     //! The category form of scatter(): one marker per name, at its index on the category axis.
     template <QCPNumbersOnly V>
     QCPGraphOps<QCPGraph, void> scatter(const QStringList& names, V&& values,
@@ -617,6 +662,18 @@ public:
         requires QCPNumbersOnly<Z> || QCPColumns<Z>
     QCPColorMapOps<QCPColorMap, void> contourf(X&& x, Y&& y, Z&& z,
                                               const QCPContourFillOptions& options = { });
+    // Values at points that lie anywhere, as coloured triangles, contour lines or the areas between them. Defined in
+    // axisrect-shortcuts.h.
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+    QCPTriangleMapOps<QCPTriangleMap, void> tripcolor(X&& x, Y&& y, Z&& z, const QCPColorMapOptions& options = { },
+                                                      std::vector<std::array<int, 3>> triangles = { });
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+    QCPTriangleMapOps<QCPTriangleMap, void> tricontour(X&& x, Y&& y, Z&& z, const QCPContourPlotOptions& options = { },
+                                                       std::vector<std::array<int, 3>> triangles = { });
+    template <QCPNumberRange X, QCPNumbersOnly Y, QCPNumbersOnly Z>
+    QCPTriangleMapOps<QCPTriangleMap, void> tricontourf(X&& x, Y&& y, Z&& z,
+                                                        const QCPContourFillOptions& options = { },
+                                                        std::vector<std::array<int, 3>> triangles = { });
     // Hexagonal bins of scattered (x, y) samples, coloured by count or by the mean of
     // options.values. Defined in axisrect-shortcuts.h; the options struct is in
     // plottable-hexbin.h.

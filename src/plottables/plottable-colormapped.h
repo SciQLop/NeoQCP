@@ -114,22 +114,6 @@ protected:
     //! Pushes the gradient, data range and data scale into \a renderer, then repaints.
     void applyColorMapping(QCPColormapRenderer& renderer);
 
-    //! Runs one contour edit: a reported change repaints and emits \a signal with \a args. With \a
-    //! AlwaysRedraw it repaints even without one.
-    template <bool AlwaysRedraw = false, typename Sender, typename... SignalArgs,
-              typename... Args>
-    void editContours(auto&& edit, void (Sender::*signal)(SignalArgs...), const Args&... args)
-    {
-        const QCPEmissionScope scope;
-        const bool changed = edit();
-        if (changed || AlwaysRedraw)
-            update();
-        if (changed)
-            colorBandsChanged();
-        if (changed)
-            qcpEmit(static_cast<Sender*>(this), mParentPlot, signal, args...);
-    }
-
     //! Sets the data range to \a bounds; bounds of one value come to the middle of the range.
     void fitDataRange(const QCPRange& bounds);
 
