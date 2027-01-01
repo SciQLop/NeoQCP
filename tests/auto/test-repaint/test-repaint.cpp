@@ -2463,6 +2463,52 @@ void TestRepaint::itemWithoutPositionsFollowsANewAxis()
     QVERIFY2(layer->dirtiedAfterDraw(), "the item does not follow the axis that replaced its first one");
 }
 
+void TestRepaint::antialiasingFlagsRepaintEveryLayer()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPLayer* layer = settledLayerOf(plot, plot.axisRect()->add<DataBox>());
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+    plot.setNotAntialiasedElements(QCP::aeAll);
+    QVERIFY(layer->dirtiedAfterDraw());
+    waitUntilSettled(plot);
+    waitUntilSettled(plot);
+    plot.setNotAntialiasedElements(QCP::aeAll); // no change
+    QVERIFY(!layer->dirtiedAfterDraw());
+    plot.setNotAntialiasedElements(QCP::aeNone);
+    QVERIFY(layer->dirtiedAfterDraw());
+}
+
+void TestRepaint::aDragLeavesNoLayerJagged()
+{
+    // The item is drawn again during the drag, without antialiasing, and hangs from no axis: after
+    // the release nothing but the antialiasing says it has to be drawn once more.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const auto item = plot.add<QCPItemEllipse>();
+    item->topLeft->set(QCP::Pixels { 120, 80 });
+    item->bottomRight->set(QCP::Pixels { 260, 190 });
+    QCPLayer* layer = settledLayerOf(plot, item);
+    QVERIFY(layer);
+    const QImage before = screenOf(&plot);
+    const QPoint from(200, 150);
+    QTest::mousePress(&plot, Qt::LeftButton, { }, from);
+    for (int i = 1; i <= 4; ++i)
+    {
+        QMouseEvent move(QEvent::MouseMove, from + QPoint(10 * i, 0), plot.mapToGlobal(from + QPoint(10 * i, 0)),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&plot, &move);
+        item->update();
+        waitUntilSettled(plot);
+    }
+    QTest::mouseRelease(&plot, Qt::LeftButton, { }, from + QPoint(40, 0));
+    waitUntilSettled(plot);
+    plot.xAxis->setRange(0, 5);
+    plot.yAxis->setRange(0, 5);
+    waitUntilSettled(plot);
+    QCOMPARE(screenOf(&plot), before);
+}
+
 namespace
 {
 class CountingLine : public QCPItemLine

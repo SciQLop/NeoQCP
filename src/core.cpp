@@ -1219,6 +1219,8 @@ void QCustomPlot::notifyAntialiasing(const AntialiasingState& before)
     if (!aaMoved && !notAaMoved)
         return;
     const QCPEmissionScope scope;
+    for (QCPLayer* layer : std::as_const(mLayers))
+        layer->markDirty();
     if (aaMoved)
         qcpEmit(this, this, &QCustomPlot::antialiasedElementsChanged, mAntialiasedElements);
     if (notAaMoved)
