@@ -26,6 +26,7 @@
 #include "axistickertime.h"
 #include "axisticker-utils.h"
 #include <array>
+#include <limits>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerTime
@@ -246,8 +247,11 @@ QString QCPAxisTickerTime::getTickLabel(double tick, [[maybe_unused]] const QLoc
     for (int i = mSmallestUnit; i <= mBiggestUnit; ++i)
     {
         TimeUnit iUnit = static_cast<TimeUnit>(i);
-        replaceUnit(result, iUnit,
-                    qRound(iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit]));
+        const double value = iUnit == mBiggestUnit ? restValues[iUnit] : values[iUnit];
+        if (value < (std::numeric_limits<int>::max)())
+            replaceUnit(result, iUnit, qRound(value));
+        else // only the biggest unit gets there
+            result.replace(mFormatPattern.value(iUnit), QString::number(value, 'f', 0));
     }
     if (negative)
         result.prepend(QLatin1Char('-'));

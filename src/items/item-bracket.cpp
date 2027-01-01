@@ -28,6 +28,15 @@
 #include "../core.h"
 #include "../painting/painter.h"
 
+namespace
+{
+// In floating point: the ends of a bracket wider than the view may be beyond int range.
+bool isPoint(const QCPVector2D& left, const QCPVector2D& right)
+{
+    return (right - left).lengthSquared() < 1;
+}
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPItemBracket
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -133,7 +142,7 @@ double QCPItemBracket::selectTest(const QPointF& pos, bool onlySelectable,
     QCPVector2D p(pos);
     QCPVector2D leftVec(left->pixelPosition());
     QCPVector2D rightVec(right->pixelPosition());
-    if (leftVec.toPoint() == rightVec.toPoint())
+    if (isPoint(leftVec, rightVec))
         return -1;
 
     QCPVector2D widthVec = (rightVec - leftVec) * 0.5;
@@ -174,19 +183,19 @@ void QCPItemBracket::draw(QCPPainter* painter)
 {
     QCPVector2D leftVec(left->pixelPosition());
     QCPVector2D rightVec(right->pixelPosition());
-    if (leftVec.toPoint() == rightVec.toPoint())
+    if (isPoint(leftVec, rightVec))
         return;
 
     QCPVector2D widthVec = (rightVec - leftVec) * 0.5;
     QCPVector2D lengthVec = widthVec.perpendicular().normalized() * mLength;
     QCPVector2D centerVec = (rightVec + leftVec) * 0.5 - lengthVec;
 
-    QPolygon boundingPoly;
-    boundingPoly << leftVec.toPoint() << rightVec.toPoint() << (rightVec - lengthVec).toPoint()
-                 << (leftVec - lengthVec).toPoint();
+    QPolygonF boundingPoly;
+    boundingPoly << leftVec.toPointF() << rightVec.toPointF() << (rightVec - lengthVec).toPointF()
+                 << (leftVec - lengthVec).toPointF();
     const int clipEnlarge = qCeil(mainPen().widthF());
-    QRect clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
-    if (clip.intersects(boundingPoly.boundingRect()))
+    const QRectF clip = clipRect().adjusted(-clipEnlarge, -clipEnlarge, clipEnlarge, clipEnlarge);
+    if (clip.intersects(boundingPoly.boundingRect().adjusted(-1, -1, 1, 1))) // an empty QRectF intersects nothing
     {
         painter->setPen(mainPen());
         switch (mStyle)
@@ -260,7 +269,7 @@ QPointF QCPItemBracket::anchorPixelPosition(int anchorId) const
 {
     QCPVector2D leftVec(left->pixelPosition());
     QCPVector2D rightVec(right->pixelPosition());
-    if (leftVec.toPoint() == rightVec.toPoint())
+    if (isPoint(leftVec, rightVec))
         return leftVec.toPointF();
 
     QCPVector2D widthVec = (rightVec - leftVec) * 0.5;

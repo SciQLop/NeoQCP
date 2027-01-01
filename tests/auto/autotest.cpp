@@ -36,6 +36,7 @@
 #include "test-span-rhi/test-span-rhi.h"
 #include "test-item-position/test-item-position.h"
 #include "test-layer-removal/test-layer-removal.h"
+#include "test-upstream-fixes/test-upstream-fixes.h"
 #include "test-hidden-replot/test-hidden-replot.h"
 #include "test-color-by-scalar/test-color-by-scalar.h"
 #include "test-gradient-presets/test-gradient-presets.h"
@@ -120,6 +121,7 @@ int main(int argc, char **argv)
   QCPTEST(TestSpanRhi);
   QCPTEST(TestItemPosition);
   QCPTEST(TestLayerRemoval);
+  QCPTEST(TestUpstreamFixes);
   QCPTEST(TestHiddenReplot);
   QCPTEST(TestColorByScalar);
   QCPTEST(TestGradientPresets);

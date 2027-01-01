@@ -234,7 +234,7 @@ double QCPItemText::selectTest(const QPointF& pos, bool onlySelectable,
     inputTransform.translate(-positionPixels.x(), -positionPixels.y());
     QPointF rotatedPos = inputTransform.map(pos);
     QRect textRect = QCPLabelRenderer::measureRectWith(
-        QCPLabelRenderer::defaultRenderer(), mFont, mText, Qt::TextDontClip | mTextAlignment);
+        QCPLabelRenderer::defaultRenderer(), mainFont(), mText, Qt::TextDontClip | mTextAlignment);
     // Floating point: an item anchored far outside the view is beyond int range (SciQLop#151).
     QRectF textBoxRect = QRectF(textRect).adjusted(-mPadding.left(), -mPadding.top(),
                                                    mPadding.right(), mPadding.bottom());
@@ -263,7 +263,7 @@ void QCPItemText::draw(QCPPainter* painter)
     textBoxRect.moveTopLeft(textPos.toPoint());
     int clipPad = qCeil(mainPen().widthF());
     QRect boundingRect = textBoxRect.adjusted(-clipPad, -clipPad, clipPad, clipPad);
-    if (transform.mapRect(boundingRect).intersects(painter->transform().mapRect(clipRect())))
+    if (transform.mapRect(QRectF(boundingRect)).intersects(painter->transform().mapRect(QRectF(clipRect()))))
     {
         painter->setTransform(transform);
         if ((mainBrush().style() != Qt::NoBrush && mainBrush().color().alpha() != 0)
