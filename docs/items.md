@@ -355,7 +355,7 @@ Override the mouse handlers and they arrive as <a href="api/classQCPMouseEvent.h
   An item that ignores it leaves the plot to pan, as a press outside the item does.
   All four handlers ignore by default, so an item that overrides none changes nothing.
 - The event gives `pixels()` and `lastPixels()` in widget pixels, `data()` and `lastData()` in the item's own axes, `moved()` for a drag that is not the press, `part()` for the part the press hit, held for the whole drag, `button()`, `buttons()` and `modifiers()`.
-- `hoverCursor(pos)`, a public virtual of every layerable, is the cursor the plot shows over the item while no button is held: the drag a press there would start.
+- `hoverCursor(pos, modifiers)`, a public virtual of every layerable, is the cursor the plot shows over the item while no button is held: the drag a press there would start with those keys held.
   The plot asks the topmost layerable first and keeps the press's cursor for the whole drag.
   A cursor set with `setCursor()` on the plot comes back when the hover ends.
 - `createAnchor(name, function)` makes an anchor that sits wherever the function says, in any space.

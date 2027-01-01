@@ -741,14 +741,14 @@ void TestSpan::hoverCursorFollowsTheParts()
     const double across = acrossMiddle(mPlot, vertical);
     const Qt::CursorShape resize = vertical ? Qt::SizeHorCursor : Qt::SizeVerCursor;
 
-    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across)), resize);
-    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(7), across)), resize);
-    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(5), across)),
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across), Qt::NoModifier), resize);
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(7), across), Qt::NoModifier), resize);
+    QCOMPARE(span->hoverCursor(pointOf(vertical, axis->coordToPixel(5), across), Qt::NoModifier),
              Qt::SizeAllCursor);
-    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(9), across)));
+    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(9), across), Qt::NoModifier));
 
     span->setMovable(false); // a press there drags nothing: the cursor says nothing either
-    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across)));
+    QVERIFY(!span->hoverCursor(pointOf(vertical, axis->coordToPixel(3), across), Qt::NoModifier));
 }
 
 void TestSpan::thePlotShowsTheHoverCursorAndGivesTheUsersOneBack()

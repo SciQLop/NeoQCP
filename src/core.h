@@ -749,6 +749,8 @@ protected:
     //! user's setCursor() comes back when the hover ends.
     std::optional<Qt::CursorShape> mHoverCursor;
     std::optional<QCursor> mCursorBeforeHover;
+    //! Where the mouse hovers, none while a button is held: a modifier key changes the cursor there.
+    std::optional<QPointF> mHoverPos;
     bool mReplotting;
     bool mReplotQueued;
     // Restarted whenever a replot() translates (skips repainting) at least one
@@ -890,9 +892,11 @@ protected:
                              const ClickSignals& clickSignals);
     [[nodiscard]] bool emitReplotSignal(void (QCustomPlot::*signal)());
     void releaseDrag(QMouseEvent* event);
-    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursorAt(const QPointF& pos) const;
-    void updateHoverCursor(const QPointF& pos);
+    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursorAt(const QPointF& pos, Qt::KeyboardModifiers modifiers) const;
+    void updateHoverCursor(const QPointF& pos, Qt::KeyboardModifiers modifiers);
+    void updateHoverCursorForKey(const QKeyEvent& event);
     void clearHoverCursor();
+    void endHover();
     void clearGrabOf(const QCPLayerable* layerable);
     void grabIfOurs(QCPLayerable* layerable, const QVariant& details);
     void announceUserSelection();

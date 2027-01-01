@@ -119,6 +119,10 @@ private slots:
     void setDataDuringDragCancelsGesture();
     void cursorFollowsThePart();
     void aSiblingsBarShowsNoCreateCursor();
+    void shiftShowsTheRubberBandCursor();
+    void theCursorFollowsShiftUnderAStillMouse();
+    void shiftMidDragKeepsThePressCursor();
+    void shiftAfterTheLeaveShowsNothing();
 
     void deleteKeyRequestsTheSelectedIds();
     void arrowsNudgeBySnapStepOrOnePixel();

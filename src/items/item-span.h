@@ -51,7 +51,8 @@ public:
     Q_ENUM(HitPart)
 
     //! A resize across an edge, a move over the fill; none when the span is not movable.
-    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursor(const QPointF& pos) const override;
+    [[nodiscard]] std::optional<Qt::CursorShape>
+    hoverCursor(const QPointF& pos, Qt::KeyboardModifiers modifiers) const override;
 
 signals:
     void rangeChanged(const QCPRange& newRange);

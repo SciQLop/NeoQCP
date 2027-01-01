@@ -189,7 +189,7 @@ QCP::Pixels QCPItemSpan::centerPixel() const
         : QCP::Pixels { (axRect.left() + axRect.right()) * 0.5, mid };
 }
 
-std::optional<Qt::CursorShape> QCPItemSpan::hoverCursor(const QPointF& pos) const
+std::optional<Qt::CursorShape> QCPItemSpan::hoverCursor(const QPointF& pos, Qt::KeyboardModifiers) const
 {
     const std::optional<int> part = draggedPartAt(pos);
     if (!part)

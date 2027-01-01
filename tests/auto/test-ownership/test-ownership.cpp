@@ -890,7 +890,7 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     {
         QVERIFY(iv->selectTest(inside, false) >= 0);
         QVERIFY(!iv->selectTestRect(plot->axisRect()->rect(), false).isEmpty());
-        QVERIFY(iv->hoverCursor(inside) != Qt::ForbiddenCursor);
+        QVERIFY(iv->hoverCursor(inside, Qt::NoModifier) != Qt::ForbiddenCursor);
     }
     bool found = false;
     const QCPRange keys = iv->getKeyRange(found);

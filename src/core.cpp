@@ -4572,6 +4572,7 @@ void QCustomPlot::mouseDoubleClickEvent(QMouseEvent* event)
     deliver(this, [this, event] { emit mouseDoubleClick(event); });
     mMouseHasMoved = false;
     mMousePressPos = event->pos();
+    mHoverPos.reset();
     // A double click is the press that starts its drag: it clears the last grab like one.
     mMouseEventLayerable = nullptr;
     mMouseEventLayerableDetails.clear();
@@ -4619,6 +4620,7 @@ void QCustomPlot::mousePressEvent(QMouseEvent* event)
     // save some state to tell in releaseEvent whether it was a click:
     mMouseHasMoved = false;
     mMousePressPos = event->pos();
+    mHoverPos.reset();
 
     // A press begins a new grab, even one nothing accepts: the layerable that took the last press
     // must not go on receiving moves because this press found nothing (a lost release, a press in
@@ -4694,7 +4696,7 @@ void QCustomPlot::mouseMoveEvent(QMouseEvent* event)
                                                      // a click moves no range
         mMouseEventLayerable->mouseMoveEvent(event, mMousePressPos);
     else if (event->buttons() == Qt::NoButton) // a drag keeps the cursor its press showed
-        updateHoverCursor(event->position());
+        updateHoverCursor(event->position(), event->modifiers());
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
                      // QWidget event system, QCustomPlot wants to accept the event.
@@ -4729,9 +4731,9 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
     if (alive && event->buttons() == Qt::NoButton)
     {
         if (rect().contains(event->pos()))
-            updateHoverCursor(event->position());
+            updateHoverCursor(event->position(), event->modifiers());
         else
-            clearHoverCursor(); // the leave came during the drag
+            endHover(); // the leave came during the drag
     }
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In
@@ -4741,14 +4743,15 @@ void QCustomPlot::mouseReleaseEvent(QMouseEvent* event)
 void QCustomPlot::leaveEvent(QEvent* event)
 {
     if (!mMouseEventLayerable) // a drag keeps the cursor its press showed, outside the plot too
-        clearHoverCursor();
+        endHover();
     QRhiWidget::leaveEvent(event);
 }
 
 // The cursor of the topmost layerable that offers one at \a pos. Only the layerables that drag
 // themselves answer, each with a hit test of its own: a hovering move costs no selectTest of the
 // rest (a graph's would walk its data on every move).
-std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos) const
+std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos,
+                                                          Qt::KeyboardModifiers modifiers) const
 {
     if (mSelectionRect && mSelectionRectMode != QCP::srmNone)
         return std::nullopt; // a press starts a selection rect then: it drags no layerable
@@ -4763,7 +4766,7 @@ std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos) co
                 continue;
             // The virtual first: nearly every layerable answers none at once, and the visibility
             // walk up its parents is paid only by one that would show a cursor.
-            const std::optional<Qt::CursorShape> shape = (*layerable)->hoverCursor(pos);
+            const std::optional<Qt::CursorShape> shape = (*layerable)->hoverCursor(pos, modifiers);
             if (shape && (*layerable)->realVisibility() && !(*layerable)->mouseTransparent())
                 return shape;
         }
@@ -4771,9 +4774,30 @@ std::optional<Qt::CursorShape> QCustomPlot::hoverCursorAt(const QPointF& pos) co
     return std::nullopt;
 }
 
-void QCustomPlot::updateHoverCursor(const QPointF& pos)
+namespace
 {
-    const std::optional<Qt::CursorShape> shape = hoverCursorAt(pos);
+Qt::KeyboardModifier modifierOf(int key)
+{
+    switch (key)
+    {
+        case Qt::Key_Shift:
+            return Qt::ShiftModifier;
+        case Qt::Key_Control:
+            return Qt::ControlModifier;
+        case Qt::Key_Alt:
+            return Qt::AltModifier;
+        case Qt::Key_Meta:
+            return Qt::MetaModifier;
+        default:
+            return Qt::NoModifier;
+    }
+}
+} // namespace
+
+void QCustomPlot::updateHoverCursor(const QPointF& pos, Qt::KeyboardModifiers modifiers)
+{
+    mHoverPos = pos;
+    const std::optional<Qt::CursorShape> shape = hoverCursorAt(pos, modifiers);
     if (!shape)
     {
         clearHoverCursor();
@@ -4786,6 +4810,24 @@ void QCustomPlot::updateHoverCursor(const QPointF& pos)
             = testAttribute(Qt::WA_SetCursor) ? std::optional<QCursor>(cursor()) : std::nullopt;
     setCursor(*shape);
     mHoverCursor = shape; // after setCursor(): its CursorChange event resets it, see handleEvent()
+}
+
+// A modifier key changes what a press would do under a mouse that stays still.
+void QCustomPlot::updateHoverCursorForKey(const QKeyEvent& event)
+{
+    const Qt::KeyboardModifier modifier = modifierOf(event.key());
+    if (!mHoverPos || modifier == Qt::NoModifier)
+        return;
+    // Platforms disagree on whether the state sent with a modifier key counts the key itself.
+    const Qt::KeyboardModifiers held
+        = event.modifiers().setFlag(modifier, event.type() == QEvent::KeyPress);
+    updateHoverCursor(*mHoverPos, held);
+}
+
+void QCustomPlot::endHover()
+{
+    mHoverPos.reset();
+    clearHoverCursor();
 }
 
 void QCustomPlot::clearHoverCursor()
@@ -4949,6 +4991,8 @@ bool QCustomPlot::handleEvent(QEvent* event)
     // Whoever set it: a cursor set during a hover is the user's, kept and given back.
     if (event->type() == QEvent::CursorChange)
         mHoverCursor.reset();
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)
+        updateHoverCursorForKey(*static_cast<QKeyEvent*>(event));
     if (mInteractions.testFlag(QCP::iGestures))
     {
         switch (event->type())

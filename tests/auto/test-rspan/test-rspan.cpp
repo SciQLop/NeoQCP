@@ -370,13 +370,13 @@ void TestRSpan::hoverCursorFollowsTheParts()
     const auto at = [this](double key, double value)
     { return QPointF(mPlot->xAxis->coordToPixel(key), mPlot->yAxis->coordToPixel(value)); };
 
-    QCOMPARE(span->hoverCursor(at(2, 5)), Qt::SizeHorCursor);
-    QCOMPARE(span->hoverCursor(at(8, 5)), Qt::SizeHorCursor);
-    QCOMPARE(span->hoverCursor(at(5, 3)), Qt::SizeVerCursor);
-    QCOMPARE(span->hoverCursor(at(5, 7)), Qt::SizeVerCursor);
-    QCOMPARE(span->hoverCursor(at(5, 5)), Qt::SizeAllCursor);
-    QVERIFY(!span->hoverCursor(at(9.5, 9.5)));
+    QCOMPARE(span->hoverCursor(at(2, 5), Qt::NoModifier), Qt::SizeHorCursor);
+    QCOMPARE(span->hoverCursor(at(8, 5), Qt::NoModifier), Qt::SizeHorCursor);
+    QCOMPARE(span->hoverCursor(at(5, 3), Qt::NoModifier), Qt::SizeVerCursor);
+    QCOMPARE(span->hoverCursor(at(5, 7), Qt::NoModifier), Qt::SizeVerCursor);
+    QCOMPARE(span->hoverCursor(at(5, 5), Qt::NoModifier), Qt::SizeAllCursor);
+    QVERIFY(!span->hoverCursor(at(9.5, 9.5), Qt::NoModifier));
 
     span->setMovable(false);
-    QVERIFY(!span->hoverCursor(at(2, 5)));
+    QVERIFY(!span->hoverCursor(at(2, 5), Qt::NoModifier));
 }

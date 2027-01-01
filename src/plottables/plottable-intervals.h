@@ -171,8 +171,10 @@ public:
     void setSnapTimes(std::vector<double> times);
     [[nodiscard]] const std::vector<double>& snapTimes() const { return mSnapTimes; }
 
-    //! What a press at \a pos would do, when editable: move a bar, resize it, or create one.
-    [[nodiscard]] std::optional<Qt::CursorShape> hoverCursor(const QPointF& pos) const override;
+    //! What a press at \a pos would do: start a rubber band with Shift held, else, when editable,
+    //! move a bar, resize it, or create one.
+    [[nodiscard]] std::optional<Qt::CursorShape>
+    hoverCursor(const QPointF& pos, Qt::KeyboardModifiers modifiers) const override;
     [[nodiscard]] bool gestureActive() const { return mGesture.has_value(); }
 
     //! Takes the keys its plot offers through \ref QCustomPlot::keyPress: Escape cancels a drag,
@@ -280,6 +282,7 @@ protected:
 
     [[nodiscard]] QRectF barRect(qsizetype row) const;
     [[nodiscard]] bool siblingHasBarAt(const QPointF& pos) const;
+    [[nodiscard]] bool pressIsOurs(const Hit& hit, const QPointF& pos) const;
     [[nodiscard]] QVector<qsizetype> rowsInRect(const QRectF& rect) const;
     void drawSelection(QCPPainter* painter) const;
 

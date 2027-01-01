@@ -384,12 +384,13 @@ public:
                                             QVariant* details = nullptr) const;
 
     //! The cursor the mouse shows over this layerable at \a pos (widget pixels) while no button is
-    //! held: the shape of the drag a press there would start, a resize or a move. None where a
-    //! press drags nothing, which is the default. The plot asks on every hovering move, topmost
-    //! first, and keeps the press's cursor for the whole drag: an answer must be cheap, and must
-    //! not change the plot.
+    //! held: the shape of the drag a press there, with \a modifiers held, would start, a resize or
+    //! a move. None where a press drags nothing, which is the default. The plot asks on every
+    //! hovering move and when a modifier key goes down or up, topmost first, and keeps the press's
+    //! cursor for the whole drag: an answer must be cheap, and must not change the plot.
     [[nodiscard]] virtual std::optional<Qt::CursorShape>
-    hoverCursor([[maybe_unused]] const QPointF& pos) const
+    hoverCursor([[maybe_unused]] const QPointF& pos,
+                [[maybe_unused]] Qt::KeyboardModifiers modifiers) const
     {
         return std::nullopt;
     }

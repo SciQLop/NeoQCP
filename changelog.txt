@@ -25,9 +25,10 @@ replot. On Vulkan, Metal and Direct3D, painter content that moves with a pan (a 
 stallPixelOffset()) is clipped to its axis rect, not to the rect mirrored top to bottom.
 
 The cursor shows what a press would drag: a resize arrow over a span's edge, a move cross over its
-fill, and the move, resize or create cursor of editable intervals. QCPLayerable::hoverCursor() is the
-virtual a layerable answers; the plot asks only on hovering moves, and gives a cursor set with
-setCursor() back when the hover ends.
+fill, and the move, resize or create cursor of editable intervals. With Shift held, a timeline shows the
+cross of the rubber band a press starts. QCPLayerable::hoverCursor() is the virtual a layerable answers;
+the plot asks only on hovering moves and when a modifier key goes down or up, and gives a cursor set
+with setCursor() back when the hover ends.
   - ABI: QCPLayerable has a new virtual, hoverCursor(); QCPIntervals::cursorAt() is now that override.
 
 Shorter calls, and what a review of the whole library found.

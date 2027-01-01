@@ -1129,11 +1129,11 @@ void TestIntervals::cursorFollowsThePart()
     QCPLaneLayout layout;
     auto* iv = editableTwoBars(mPlot, &layout,
                                QCPIntervals::EditMode::Move | QCPIntervals::EditMode::Resize | QCPIntervals::EditMode::Create);
-    QVERIFY(iv->hoverCursor(*iv->pixelOf(25, 0)) == Qt::SizeAllCursor);
-    QVERIFY(iv->hoverCursor(*iv->pixelOf(10, 0) + QPointF(2, 0)) == Qt::SizeHorCursor);
-    QVERIFY(iv->hoverCursor(*iv->pixelOf(50, 0)) == Qt::CrossCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(25, 0), Qt::NoModifier) == Qt::SizeAllCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(10, 0) + QPointF(2, 0), Qt::NoModifier) == Qt::SizeHorCursor);
+    QVERIFY(iv->hoverCursor(*iv->pixelOf(50, 0), Qt::NoModifier) == Qt::CrossCursor);
     iv->setEditable(false);
-    QVERIFY(!iv->hoverCursor(*iv->pixelOf(25, 0)));
+    QVERIFY(!iv->hoverCursor(*iv->pixelOf(25, 0), Qt::NoModifier));
 }
 
 namespace {
@@ -1666,8 +1666,84 @@ void TestIntervals::aSiblingsBarShowsNoCreateCursor()
     b->setEditable(true);
     b->setEditModes(QCPIntervals::EditMode::Create);
     mPlot->replot();
-    QVERIFY(!b->hoverCursor(*a->pixelOf(25, 0)));
-    QVERIFY(b->hoverCursor(*a->pixelOf(50, 0)) == Qt::CrossCursor);
+    QVERIFY(!b->hoverCursor(*a->pixelOf(25, 0), Qt::NoModifier));
+    QVERIFY(b->hoverCursor(*a->pixelOf(50, 0), Qt::NoModifier) == Qt::CrossCursor);
+}
+
+namespace {
+void hover(QWidget* w, QPoint pos, Qt::KeyboardModifiers mods = Qt::NoModifier)
+{
+    QMouseEvent e(QEvent::MouseMove, pos, w->mapToGlobal(pos), Qt::NoButton, Qt::NoButton, mods);
+    QApplication::sendEvent(w, &e);
+}
+
+// \a state is the modifier state the platform reports with the key: some count the key itself, some do not.
+void shiftKey(QWidget* w, QEvent::Type type, Qt::KeyboardModifiers state)
+{
+    QKeyEvent e(type, Qt::Key_Shift, state);
+    QApplication::sendEvent(w, &e);
+}
+} // namespace
+
+void TestIntervals::shiftShowsTheRubberBandCursor()
+{
+    // The press there starts a rubber band: see shiftDragSelectsRowsInTheRect().
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    const QPoint bar = iv->pixelOf(25, 0)->toPoint();
+    const QPoint gap = iv->pixelOf(50, 0)->toPoint();
+    hover(mPlot, bar);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeAllCursor);
+    hover(mPlot, bar, Qt::ShiftModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+    hover(mPlot, gap, Qt::ShiftModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+    hover(mPlot, gap);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+
+    iv->setEditable(false); // the rubber band needs no editing
+    hover(mPlot, bar);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
+    hover(mPlot, bar, Qt::ShiftModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+}
+
+void TestIntervals::theCursorFollowsShiftUnderAStillMouse()
+{
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    hover(mPlot, iv->pixelOf(25, 0)->toPoint());
+    for (const Qt::KeyboardModifiers state : { Qt::NoModifier, Qt::ShiftModifier })
+    {
+        shiftKey(mPlot, QEvent::KeyPress, state);
+        QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
+        shiftKey(mPlot, QEvent::KeyRelease, state);
+        QCOMPARE(mPlot->cursor().shape(), Qt::SizeAllCursor);
+    }
+}
+
+void TestIntervals::shiftMidDragKeepsThePressCursor()
+{
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    const QPoint bar = iv->pixelOf(25, 0)->toPoint();
+    hover(mPlot, bar);
+    press(mPlot, bar);
+    shiftKey(mPlot, QEvent::KeyPress, Qt::NoModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::SizeAllCursor);
+    release(mPlot, bar, Qt::ShiftModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor); // the next press starts a rubber band
+}
+
+void TestIntervals::shiftAfterTheLeaveShowsNothing()
+{
+    QCPLaneLayout layout;
+    auto* iv = editableTwoBars(mPlot, &layout, QCPIntervals::EditMode::Move);
+    hover(mPlot, iv->pixelOf(25, 0)->toPoint());
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(mPlot, &leave);
+    shiftKey(mPlot, QEvent::KeyPress, Qt::NoModifier);
+    QCOMPARE(mPlot->cursor().shape(), Qt::ArrowCursor);
 }
 
 void TestIntervals::verticalOnlyCreateEmitsNothing()

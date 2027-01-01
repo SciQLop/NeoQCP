@@ -228,7 +228,7 @@ QRectF QCPItemRSpan::anchorRect() const
         QPointF(raw(rightEdge)->pixelPosition().x(), raw(bottomEdge)->pixelPosition().y()));
 }
 
-std::optional<Qt::CursorShape> QCPItemRSpan::hoverCursor(const QPointF& pos) const
+std::optional<Qt::CursorShape> QCPItemRSpan::hoverCursor(const QPointF& pos, Qt::KeyboardModifiers) const
 {
     const std::optional<int> part = draggedPartAt(pos);
     if (!part)

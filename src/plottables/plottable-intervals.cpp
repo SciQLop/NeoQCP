@@ -961,11 +961,16 @@ qsizetype QCPIntervals::findBegin(double, bool) const { return 0; }
 
 qsizetype QCPIntervals::findEnd(double, bool) const { return rowCount(); }
 
+// A press in an empty place goes on to the bar a sibling has there.
+bool QCPIntervals::pressIsOurs(const Hit& hit, const QPointF& pos) const
+{
+    return hit.part != HitPart::None && !(hit.part == HitPart::Empty && siblingHasBarAt(pos));
+}
+
 void QCPIntervals::mousePressEvent(QMouseEvent* event, const QVariant&)
 {
     const Hit hit = hitTest(event->pos());
-    if (event->button() != Qt::LeftButton || hit.part == HitPart::None
-        || (hit.part == HitPart::Empty && siblingHasBarAt(event->pos())))
+    if (event->button() != Qt::LeftButton || !pressIsOurs(hit, event->pos()))
     {
         event->ignore();
         return;
@@ -1271,13 +1276,18 @@ bool QCPIntervals::nudge(int keySteps, int laneSteps)
     return true;
 }
 
-std::optional<Qt::CursorShape> QCPIntervals::hoverCursor(const QPointF& pos) const
+std::optional<Qt::CursorShape> QCPIntervals::hoverCursor(const QPointF& pos, Qt::KeyboardModifiers modifiers) const
 {
-    if (!mEditable)
+    const bool rubberBand = modifiers & Qt::ShiftModifier;
+    if (!mEditable && !rubberBand)
         return std::nullopt;
     const Hit hit = hitTest(pos);
+    if (!pressIsOurs(hit, pos))
+        return std::nullopt;
+    if (rubberBand)
+        return Qt::CrossCursor;
     const auto kind = gestureKindFor(hit);
-    if (!kind || (hit.part == HitPart::Empty && siblingHasBarAt(pos))) // as mousePressEvent() has it
+    if (!kind)
         return std::nullopt;
     switch (*kind)
     {
