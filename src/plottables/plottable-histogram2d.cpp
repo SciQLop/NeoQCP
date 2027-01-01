@@ -36,6 +36,12 @@
   signals.
 */
 
+/*! \fn void QCPHistogram2D::contourFillChanged(QCP::ContourFill contourFill)
+
+  This signal is emitted when \ref contourFill changes, after the plot delivers its deferred
+  signals.
+*/
+
 /*! \fn void QCPHistogram2D::contourLabelEnabledChanged(bool contourLabelEnabled)
 
   This signal is emitted when \ref contourLabelEnabled changes, after the plot delivers its deferred
@@ -75,7 +81,11 @@ QCPHistogram2D::QCPHistogram2D()
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
-    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this] { update(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this]
+            {
+                update();
+                colorBandsChanged();
+            });
     connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
 }
 
@@ -407,8 +417,10 @@ void QCPHistogram2D::draw(QCPDrawContext& context) const
                                             : QCP::Data { keyRange.lower, valueRange.upper };
     const QCP::Data rightBottom = keyIsVertical ? QCP::Data { keyRange.lower, valueRange.upper }
                                                 : QCP::Data { keyRange.upper, valueRange.lower };
-    context.image(leftTop, rightBottom, image, {}, false);
-    self->mContours.draw(context);
+    if (!mContours.fills())
+        context.image(leftTop, rightBottom, image, {}, false);
+    self->mContours.draw(context, [&, gradient = gradient()](double value) mutable
+    { return gradient.color(std::clamp(value, dataRange().lower, dataRange().upper), dataRange(), dataScale()); });
 }
 
 void QCPHistogram2D::drawLegendIcon(QCPDrawContext& icon) const
@@ -428,6 +440,11 @@ void QCPHistogram2D::setAutoContourLevels(int count)
 {
     editContours<true>([&] { return mContours.setAutoLevels(count); },
                        &QCPHistogram2D::contourLevelsChanged, QVector<double>());
+}
+
+void QCPHistogram2D::setContourFill(QCP::ContourFill fill)
+{
+    editContours<true>([&] { return mContours.setFill(fill); }, &QCPHistogram2D::contourFillChanged, fill);
 }
 
 void QCPHistogram2D::setContourPen(const QPen& pen)

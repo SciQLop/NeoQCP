@@ -131,6 +131,28 @@ void appendVertex(std::vector<float>& out, const QPointF& p, const std::array<fl
     out.insert(out.end(), rgba.begin(), rgba.end());
 }
 
+void addTriangles(QCPPlottableRhiLayer& layer, std::span<const QPointF> corners, std::span<const QRgb> colours,
+                  const QRect& clip, double dpr, float alpha, QCPRecordingCache* cache)
+{
+    ++fillBuilds();
+    std::vector<float>& verts = fillScratch();
+    verts.clear();
+    verts.reserve(corners.size() * 6);
+    for (std::size_t i = 0; i < colours.size(); ++i)
+    {
+        if (qAlpha(colours[i]) == 0 || !std::isfinite(qcp::turnOf(corners.subspan(3 * i, 3))))
+            continue;
+        const std::array<float, 4> rgba = qcp::rhi::premultipliedColor(QColor::fromRgba(colours[i]));
+        for (const QPointF& corner : corners.subspan(3 * i, 3))
+            appendVertex(verts, corner, rgba);
+    }
+    if (verts.empty())
+        return;
+    layer.addPlottable(verts, { }, clip, dpr, 0, 0, alpha);
+    if (cache)
+        cache->keepSolid(verts, int(verts.size()) / 6, true);
+}
+
 // Triangle strip between two pixel-space curves of the same length.
 void addRibbonFill(QCPPlottableRhiLayer& layer, std::span<const QPointF> upper,
                    std::span<const QPointF> lower, const QColor& color, const QRect& clip,
@@ -772,6 +794,11 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                                       true, keep);
                     else
                         raster();
+                }
+                else if constexpr (std::is_same_v<T, qcp::TrianglesCmd>)
+                {
+                    addTriangles(plottables, cache.pixels(cmd.points, generation, frame.transform),
+                                 *cmd.colours, clip, dpr, alpha, keep);
                 }
                 else if constexpr (std::is_same_v<T, qcp::RectCmd>)
                 {

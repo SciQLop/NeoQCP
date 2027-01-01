@@ -39,6 +39,10 @@ private slots:
     void aPanTracesNothingAgain();
     void aPanKeepsTheLabelsInTheirPlaces();
     void clearedDataClearsTheLines();
+    void areasAreThoseOfMatplotlib();
+    void roundLevelsAreThoseOfMatplotlib();
+    void contourfFillsBetweenItsLevels();
+    void flatValuesLieInAnArea();
     void histogramLinesGoThroughTheBinCentres();
     void aReversedAxisTurnsTheLabels();
     void tracingRunsOffTheGuiThread();

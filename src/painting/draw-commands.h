@@ -20,6 +20,7 @@
 #include <QString>
 #include <QTransform>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 
@@ -27,6 +28,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -77,6 +79,29 @@ struct FillBetweenCmd
     std::shared_ptr<const std::vector<QPointF>> lower;
     QBrush brush;
 };
+
+//! Filled triangles in data units: three points and one colour each. Two that share an edge share its
+//! points, so nothing shows between them.
+struct TrianglesCmd
+{
+    std::shared_ptr<const std::vector<QPointF>> points;
+    std::shared_ptr<const std::vector<QRgb>> colours;
+};
+
+//! Twice the area of the triangle \a corners, positive one way round; NaN when a corner has no place.
+[[nodiscard]] inline double turnOf(std::span<const QPointF> corners)
+{
+    const QPointF u = corners[1] - corners[0], v = corners[2] - corners[0];
+    return u.x() * v.y() - u.y() * v.x();
+}
+
+[[nodiscard]] inline bool triangleContains(std::span<const QPointF> corners, const QPointF& at)
+{
+    const double a = turnOf(std::array { corners[0], corners[1], at });
+    const double b = turnOf(std::array { corners[1], corners[2], at });
+    const double c = turnOf(std::array { corners[2], corners[0], at });
+    return (a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0);
+}
 
 //! A rectangle between two corners, each in its own space.
 struct RectCmd
@@ -304,7 +329,7 @@ struct BoxedTextCmd
 using QCPDrawCommand
     = std::variant<PolylineDataCmd, PolylinePositionsCmd, PolygonCmd, FillBetweenCmd, RectCmd,
                    EllipseCmd, RectsCmd, EllipsesCmd, MarkersCmd, ErrorBarsCmd, TextCmd, PathCmd,
-                   ImageCmd, LineCmd, CircleCmd, RoundedRectCmd, BoxedTextCmd, PainterCmd>;
+                   ImageCmd, LineCmd, CircleCmd, RoundedRectCmd, BoxedTextCmd, PainterCmd, TrianglesCmd>;
 
 //! What a replay asks of a command: one visit answers every question about its kind.
 //!
@@ -353,7 +378,8 @@ template <class Space>
             using T = std::decay_t<decltype(cmd)>;
             if constexpr (std::is_same_v<T, PolylineDataCmd> || std::is_same_v<T, FillBetweenCmd>
                           || std::is_same_v<T, MarkersCmd> || std::is_same_v<T, ErrorBarsCmd>
-                          || std::is_same_v<T, RectsCmd> || std::is_same_v<T, EllipsesCmd>)
+                          || std::is_same_v<T, RectsCmd> || std::is_same_v<T, EllipsesCmd>
+                          || std::is_same_v<T, TrianglesCmd>)
                 return CommandKind { true, false, true, false }; // data by type, never mapped
             else if constexpr (std::is_same_v<T, TextCmd> || std::is_same_v<T, PathCmd>
                                || std::is_same_v<T, PainterCmd>)
@@ -420,7 +446,8 @@ template <class Space>
             using T = std::decay_t<decltype(cmd)>;
             if constexpr (std::is_same_v<T, PolylineDataCmd> || std::is_same_v<T, FillBetweenCmd>
                           || std::is_same_v<T, MarkersCmd> || std::is_same_v<T, RectsCmd>
-                          || std::is_same_v<T, EllipsesCmd> || std::is_same_v<T, PainterCmd>)
+                          || std::is_same_v<T, EllipsesCmd> || std::is_same_v<T, PainterCmd>
+                          || std::is_same_v<T, TrianglesCmd>)
                 return true; // data by type, or a callback that maps with the transform itself
             else if constexpr (std::is_same_v<T, ErrorBarsCmd>)
                 return !cmd.inPixels; // a grouped or stacked bar records where it sits, in pixels
@@ -1043,7 +1070,7 @@ struct CommandExtent
                 extent.pad = 0.0;
                 extent.cullable = true;
             }
-            else if constexpr (std::is_same_v<T, PolylineDataCmd>)
+            else if constexpr (std::is_same_v<T, PolylineDataCmd> || std::is_same_v<T, TrianglesCmd>)
             {
                 if (mapSeries)
                     extent.box = qcpDataBox(*cmd.points, frame.transform);

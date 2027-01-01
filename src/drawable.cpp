@@ -246,6 +246,24 @@ double distanceTo(const qcp::QCPDrawCommand& command, const QCPDrawFrame& frame,
                           .normalized();
                 return distanceTo(box, at);
             }
+            else if constexpr (std::is_same_v<Command, qcp::TrianglesCmd>)
+            {
+                const std::vector<QPointF> corners = resolve(*cmd.points, frame);
+                double best = kInfinity;
+                for (std::size_t i = 0; i < cmd.colours->size() && best > 0; ++i)
+                {
+                    const std::span<const QPointF> triangle = std::span(corners).subspan(3 * i, 3);
+                    const double distance
+                        = qAlpha((*cmd.colours)[i]) == 0 ? kInfinity
+                        : qcp::triangleContains(triangle, at) ? 0.0 : distanceTo(triangle, at, true);
+                    if (distance >= best)
+                        continue;
+                    best = distance;
+                    if (index)
+                        *index = int(i);
+                }
+                return best;
+            }
             else if constexpr (std::is_same_v<Command, qcp::RectsCmd>)
             {
                 // A batch is one command over many rects: the caller gets the distance to the
@@ -1027,6 +1045,7 @@ double QCPDrawnCore::pixelPad() const
                                else if constexpr (std::is_same_v<Command, qcp::TextCmd>
                                                   || std::is_same_v<Command, qcp::ImageCmd>
                                                   || std::is_same_v<Command, qcp::FillBetweenCmd>
+                                                  || std::is_same_v<Command, qcp::TrianglesCmd>
                                                   || std::is_same_v<Command, qcp::PainterCmd>)
                                    return 0.0;
                                else

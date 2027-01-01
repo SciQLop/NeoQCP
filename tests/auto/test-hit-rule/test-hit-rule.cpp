@@ -20,6 +20,17 @@ protected:
     }
 };
 
+class TwoTriangles : public QCPItem
+{
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        context.triangles(std::make_shared<std::vector<QPointF>>(
+                              std::vector<QPointF> { { 1, 1 }, { 3, 1 }, { 2, 3 }, { 6, 5 }, { 7, 9 }, { 8, 5 } }),
+                          std::make_shared<std::vector<QRgb>>(std::vector<QRgb> { qRgb(200, 0, 0), qRgb(0, 0, 200) }));
+    }
+};
+
 bool hitsContain(const QList<QCPHit>& hits, const QCPLayerable* layerable)
 {
     for (const QCPHit& hit : hits)
@@ -188,4 +199,14 @@ void TestHitRule::aWhiskerTipIsHitThroughTheIndex()
 
     const QPointF tip = pixelOf(5, 7) - QPointF(15, 0);
     QVERIFY(hitsContain(mPlot->hitsAt(tip, QCPHitAction::Select), bars));
+}
+
+void TestHitRule::aClickFindsATriangle()
+{
+    const auto item = mPlot->add<TwoTriangles>();
+    mPlot->replot();
+    QCOMPARE(item->selectTest(pixelOf(2, 2), false), 0.0);
+    QCOMPARE(item->selectTest(pixelOf(7, 7), false), 0.0);
+    QVERIFY(!mPlot->itemAt(pixelOf(4.5, 4)));
+    QCOMPARE(mPlot->itemAt(pixelOf(7, 6)), item);
 }

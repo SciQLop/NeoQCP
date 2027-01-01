@@ -657,3 +657,76 @@ void TestColorScale::aColourMapRefusesTheRangeItCannotShow()
         QCOMPARE(map->dataRange().upper, before.upper);
     }
 }
+
+// A bar for filled contours has one colour between two levels, and a tick at each.
+void TestColorScale::filledContoursGiveABarInSteps()
+{
+    const std::vector<double> x { 0, 1, 2, 3, 4 }, y { 0, 1 }, z { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
+    const auto map = mPlot->axisRect()->contourf(x, y, z, { .levels = { 0, 1, 3, 4 } });
+    settle(mPlot, map.get());
+    const auto scale = mPlot->axisRect()->colorScale();
+    const auto axis = scale->axis();
+    QCOMPARE(scale->dataRange(), QCPRange(0, 4));
+    QCOMPARE(axis->tickVector(), QVector<double>({ 0, 1, 3, 4 }));
+    const auto barAt = [&](double value)
+    {
+        const QPoint at(scale->rect().left() + 5, qRound(axis->coordToPixel(value)));
+        return mPlot->toPixmap().toImage().pixelColor(at).rgb();
+    };
+    QCPColorGradient gradient(QCPColorGradient::gpViridis);
+    QCOMPARE(barAt(1.3), gradient.color(2, QCPRange(0, 4)));
+    QCOMPARE(barAt(2.7), barAt(1.3));
+    QCOMPARE(barAt(3.5), gradient.color(3.5, QCPRange(0, 4)));
+
+    // Another set of levels, then none: the bar follows.
+    map->setContourLevels({ 0, 2, 4 });
+    mPlot->replot();
+    QCOMPARE(axis->tickVector(), QVector<double>({ 0, 2, 4 }));
+    QCOMPARE(barAt(1.5), barAt(0.5));
+    map->setContourFill(QCP::ContourFill::None);
+    mPlot->replot();
+    QVERIFY(axis->tickVector().size() > 3);
+    QVERIFY(barAt(1.5) != barAt(0.5));
+}
+
+// What goes on beyond the outer levels shows as a tip, which the bar makes room for.
+void TestColorScale::openEndsGiveTheBarTips()
+{
+    const std::vector<double> x { 0, 1, 2, 3, 4 }, y { 0, 1 }, z { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
+    const auto map = mPlot->axisRect()->contourf(x, y, z, { .levels = { 1, 2, 3 } });
+    settle(mPlot, map.get());
+    const auto scale = mPlot->axisRect()->colorScale();
+    const auto lengthOfBar = [&]
+    { return scale->axis()->coordToPixel(1) - scale->axis()->coordToPixel(3); };
+    const double whole = lengthOfBar();
+    map->setContourFill(QCP::ContourFill::AndBelow);
+    settle(mPlot, map.get());
+    const double oneTip = lengthOfBar();
+    QVERIFY(oneTip < whole);
+    map->setContourFill(QCP::ContourFill::Everywhere);
+    settle(mPlot, map.get());
+    QVERIFY(lengthOfBar() < oneTip);
+    const QImage picture = mPlot->toPixmap().toImage();
+    const auto tipAt = [&](double value, int beyond)
+    {
+        return picture.pixelColor(scale->rect().left() + scale->barWidth().px / 2,
+                                  qRound(scale->axis()->coordToPixel(value)) + beyond).rgb();
+    };
+    QCPColorGradient gradient(QCPColorGradient::gpViridis);
+    QCOMPARE(tipAt(1, 4), gradient.color(1, QCPRange(1, 3)));
+    QCOMPARE(tipAt(3, -4), gradient.color(3, QCPRange(1, 3)));
+}
+
+// Setting a ticker is the user's choice: new levels leave it.
+void TestColorScale::newLevelsKeepATickerOfTheUser()
+{
+    const std::vector<double> x { 0, 1, 2 }, y { 0, 1 }, z { 0, 0, 1, 1, 2, 2 };
+    const auto map = mPlot->axisRect()->contourf(x, y, z, { .levels = { 0, 1, 2 } });
+    const auto axis = mPlot->axisRect()->colorScale()->axis();
+    const QSharedPointer<QCPAxisTicker> mine(new QCPAxisTickerFixed);
+    axis->setTicker(mine);
+    map->setContourLevels({ 0, 2 });
+    QCOMPARE(axis->ticker(), mine);
+    map->setContourFill(QCP::ContourFill::None);
+    QCOMPARE(axis->ticker(), mine);
+}

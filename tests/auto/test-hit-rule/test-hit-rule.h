@@ -17,6 +17,7 @@ private slots:
     void topmostWithinToleranceWins();
     void spanDragStillBeatsRangeDrag();
     void aWhiskerTipIsHitThroughTheIndex();
+    void aClickFindsATriangle();
 
 private:
     QPointF pixelOf(double key, double value) const;

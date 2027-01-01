@@ -274,6 +274,14 @@ public:
     //! The area between two data-space series: \a upper forward, \a lower backward.
     void fillBetween(std::shared_ptr<const std::vector<QPointF>> upper,
                      std::shared_ptr<const std::vector<QPointF>> lower, const QBrush& brush);
+    /*!
+      Filled triangles in data coordinates, three points each, each in its entry of \a colours. The GPU
+      draws them, and a pan moves them. Triangles that share an edge must share its two points
+      exactly: then nothing shows between them. Their edges are not antialiased in an export.
+      Another number of colours than of triangles is refused through the misuse tier.
+    */
+    void triangles(std::shared_ptr<const std::vector<QPointF>> corners,
+                   std::shared_ptr<const std::vector<QRgb>> colours);
     //! An axis-aligned rectangle between two corners, each in its own space.
     void rect(QCP::Position a, QCP::Position b, const QPen& pen, const QBrush& brush = { });
     //! A rectangle given in data coordinates: x is the key, y the value, as QRectF reads them.

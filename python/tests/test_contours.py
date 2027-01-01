@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import QCPAxis, QCPColorMap, QCPHistogram2D
+from NeoQCP import QCP, QCPAxis, QCPColorGradient, QCPColorMap, QCPHistogram2D, QCPRange
 
 
 @pytest.fixture
@@ -104,3 +104,29 @@ def test_contour_label_format_round_trips(rect, index):
     assert plot.contourLabelFormat() == {"format": "e", "precision": 2}
     plot.setContourLabelFormat("g", 3)
     assert plot.contourLabelFormat() == {"format": "g", "precision": 3}
+
+
+def test_contourf_fills_between_round_levels(rect):
+    cmap = rect.contourf([0.0, 1.0], [0.0, 1.0], [-1.3, 0.0, 1.0, 2.2])
+    assert cmap.contourFill() == QCP.ContourFill.BetweenLevels
+    assert list(cmap.contourFillLevels()) == [-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+    assert cmap.dataRange() == QCPRange(-1.5, 2.5)
+    assert cmap.colorScale() is not None
+
+
+def test_contourf_takes_its_options_as_keywords(rect):
+    cmap = rect.contourf([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], levels=[1, 2, 3], fill=QCP.ContourFill.AndAbove,
+                         gradient=QCPColorGradient.gpHot, colorBar=False, dataRange=QCPRange(0, 9),
+                         pen=QPen(QColor(200, 0, 0), 2), labels=True, name="areas")
+    assert list(cmap.contourFillLevels()) == [1.0, 2.0, 3.0]
+    assert cmap.contourFill() == QCP.ContourFill.AndAbove
+    assert cmap.dataRange() == QCPRange(0, 9)
+    assert cmap.contourPen() == QPen(QColor(200, 0, 0), 2)
+    assert cmap.contourLabelEnabled() is True
+    assert cmap.colorScale() is None
+    assert cmap.name() == "areas"
+
+
+def test_contourf_needs_levels(rect):
+    with pytest.raises(ValueError):
+        rect.contourf([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], [])

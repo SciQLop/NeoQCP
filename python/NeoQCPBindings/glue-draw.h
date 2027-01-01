@@ -206,14 +206,15 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
 
 inline std::optional<std::shared_ptr<const std::vector<QRgb>>> drawColors(PyObject *object,
                                                                           const char *name,
-                                                                          std::size_t expected)
+                                                                          std::size_t expected,
+                                                                          const char *each = "point")
 {
     if (dimensionsOf(object) >= 0) {
         auto column = neoqcpColumn(object, name);
         if (!column)
             return std::nullopt;
         if (static_cast<std::size_t>(sizeOf(*column)) != expected) {
-            PyErr_Format(PyExc_ValueError, "%s must have one entry per point", name);
+            PyErr_Format(PyExc_ValueError, "%s must have one entry per %s", name, each);
             return std::nullopt;
         }
         const std::vector<double> values = asDoubles(column->numbers);
@@ -241,7 +242,7 @@ inline std::optional<std::shared_ptr<const std::vector<QRgb>>> drawColors(PyObje
         return std::nullopt;
     }
     if (static_cast<std::size_t>(PyList_Size(sequence.object())) != expected) {
-        PyErr_Format(PyExc_ValueError, "%s must have one entry per point", name);
+        PyErr_Format(PyExc_ValueError, "%s must have one entry per %s", name, each);
         return std::nullopt;
     }
     auto colors = std::make_shared<std::vector<QRgb>>();
@@ -462,6 +463,23 @@ inline bool drawFillBetween(QCPDrawContext *context, PyObject *upperObject,
     }
     if (!(*upper)->empty())
         context->fillBetween(*upper, *lower, brush);
+    return true;
+}
+
+inline bool drawTriangles(QCPDrawContext *context, PyObject *cornersObject, PyObject *colorsObject)
+{
+    auto corners = drawPoints(cornersObject, "corners");
+    if (!corners)
+        return false;
+    if ((*corners)->size() % 3 != 0) {
+        PyErr_SetString(PyExc_ValueError, "corners must have three points for each triangle");
+        return false;
+    }
+    auto colors = drawColors(colorsObject, "colors", (*corners)->size() / 3, "triangle");
+    if (!colors)
+        return false;
+    if (!(*corners)->empty())
+        context->triangles(*corners, *colors);
     return true;
 }
 

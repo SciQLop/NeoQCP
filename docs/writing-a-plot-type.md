@@ -35,6 +35,7 @@ with a label. It is a complete plot type in 71 lines that only uses public heade
   `roundedRect(a, b, 6_px, pen, brush)`, `ellipse(a, b, pen, brush)`.
 - Discs: `circle(centre, radius, pen, brush)` with the radius in data units, and
   `circle(centre, 5_px, pen, brush)` with one in pixels.
+- Coloured cells: `triangles(corners, colours)` takes three corners and one colour per triangle. Triangles that share an edge leave no seam, so they can fill an area.
 - Symbols and bars: `markers(data, style)`, `errorBars(centres, spans, pen)`.
 - Labels and pictures: `text(at, string, style)`, `text(a, b, string, style)`, `image(a, b, image)`,
   `path(origin, path, pen, brush)`.

@@ -238,6 +238,35 @@ bool outsideClip(const qcp::QCPDrawCommand& command, const QCPDrawFrame& frame)
 }
 } // namespace
 
+// Neighbours of one colour are one path, turned one way: painted one by one, or turned both ways, a
+// viewer's antialiasing shows the edges between them.
+void paintTriangles(QCPPainter& painter, std::span<const QPointF> corners, std::span<const QRgb> colours)
+{
+    const bool wasAntialiased = painter.antialiasing();
+    painter.setAntialiasing(false);
+    painter.setPen(Qt::NoPen);
+    for (std::size_t i = 0; i < colours.size();)
+    {
+        const QRgb colour = colours[i];
+        QPainterPath path;
+        path.setFillRule(Qt::WindingFill);
+        for (; i < colours.size() && colours[i] == colour; ++i)
+        {
+            const auto triangle = corners.subspan(3 * i, 3);
+            const double turn = qcp::turnOf(triangle);
+            if (!std::isfinite(turn) || turn == 0)
+                continue;
+            path.moveTo(triangle[0]);
+            path.lineTo(triangle[turn > 0 ? 1 : 2]);
+            path.lineTo(triangle[turn > 0 ? 2 : 1]);
+            path.closeSubpath();
+        }
+        painter.setBrush(QColor::fromRgba(colour));
+        painter.drawPath(path);
+    }
+    painter.setAntialiasing(wasAntialiased);
+}
+
 namespace
 {
 //! One draw per box of \a batch, rects or ellipses: the painter path of a batch command.
@@ -337,6 +366,12 @@ void paintCommand(QCPPainter& painter, const QCPDrawCommand& command, const QCPD
                 painter.setBrush(cmd.brush);
                 qcpPolygonOf(local.pixels, local.polygon);
                 painter.drawPolygon(local.polygon);
+            }
+            else if constexpr (std::is_same_v<Command, TrianglesCmd>)
+            {
+                local.pixels.resize(cmd.points->size());
+                frame.transform.map(std::span<const QPointF>(*cmd.points), std::span<QPointF>(local.pixels));
+                paintTriangles(painter, local.pixels, *cmd.colours);
             }
             else if constexpr (std::is_same_v<Command, RectCmd>)
             {

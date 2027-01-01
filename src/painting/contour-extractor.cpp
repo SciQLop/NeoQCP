@@ -7,6 +7,7 @@
 #include <datasource/async-pipeline.h>
 #include <datasource/datasource-2d.h>
 #include <limits>
+#include <span>
 #include <utility>
 
 namespace QCPContourExtractor
@@ -423,6 +424,186 @@ struct Square
     }
 };
 
+// -- The areas --
+
+//! A corner of a square or of a triangle.
+struct Corner
+{
+    QPointF place;
+    double z = 0;
+};
+
+//! The part of a polygon of cells that lies in one band, as convex pieces.
+class Band
+{
+public:
+    Band(double lower, double upper) : mLower(lower), mUpper(upper) { }
+
+    [[nodiscard]] double lower() const { return mLower; }
+    [[nodiscard]] double upper() const { return mUpper; }
+    [[nodiscard]] bool holds(double z) const { return z > mLower && !(z > mUpper); }
+
+    //! Three corners, or four in order round a square. \a isFirst tells which end of the edge from
+    //! corner k comes first in the grid: both squares beside an edge then find the same crossing.
+    void cut(std::span<const Corner> corners, auto isFirst, auto add)
+    {
+        mRing.clear();
+        mEdges.clear();
+        const int count = int(corners.size());
+        for (int k = 0; k < count; ++k)
+        {
+            mEdges.push_back(mRing.size());
+            const Corner& from = corners[std::size_t(k)];
+            const Corner& to = corners[std::size_t((k + 1) % count)];
+            if (holds(from.z))
+                mRing.push_back(from.place);
+            const bool rises = to.z > from.z;
+            for (const double level : { rises ? mLower : mUpper, rises ? mUpper : mLower })
+                if ((from.z > level) != (to.z > level))
+                    mRing.push_back(isFirst(k) ? crossing(from, to, level) : crossing(to, from, level));
+        }
+        mEdges.push_back(mRing.size());
+        const int alone = count == 4 ? firstOfTwoPieces(corners) : -1;
+        if (alone < 0)
+        {
+            add(std::span<const QPointF>(mRing));
+            return;
+        }
+        for (const int corner : { alone, alone + 2 })
+        {
+            mPiece.clear();
+            for (const int edge : { (corner + 3) % 4, corner })
+                mPiece.insert(mPiece.end(), mRing.begin() + std::ptrdiff_t(mEdges[std::size_t(edge)]),
+                              mRing.begin() + std::ptrdiff_t(mEdges[std::size_t(edge) + 1]));
+            add(std::span<const QPointF>(mPiece));
+        }
+    }
+
+    [[nodiscard]] static QPointF crossing(const Corner& from, const Corner& to, double level)
+    {
+        // Half of each: the difference of two huge values of opposite sign is no finite number.
+        const double t = (level / 2 - from.z / 2) / (to.z / 2 - from.z / 2);
+        return { from.place.x() + t * (to.place.x() - from.place.x()),
+                 from.place.y() + t * (to.place.y() - from.place.y()) };
+    }
+
+private:
+    // Two opposite corners above a level and two below, as for the lines: the mean of the four tells
+    // which pair is joined through the middle. Around the other pair the band is in two pieces.
+    [[nodiscard]] int firstOfTwoPieces(std::span<const Corner> corners) const
+    {
+        const double middle = corners[0].z / 4 + corners[1].z / 4 + corners[2].z / 4 + corners[3].z / 4;
+        for (const double level : { mLower, mUpper })
+        {
+            const auto isAbove = [&](int k) { return corners[std::size_t(k)].z > level; };
+            if (isAbove(0) != isAbove(2) || isAbove(1) != isAbove(3) || isAbove(0) == isAbove(1))
+                continue;
+            const bool joined = middle > level;
+            const bool piecesAreAbove = level == mLower;
+            if (joined != piecesAreAbove)
+                return isAbove(0) == piecesAreAbove ? 0 : 1;
+        }
+        return -1;
+    }
+
+    double mLower, mUpper;
+    std::vector<QPointF> mRing;
+    std::vector<std::size_t> mEdges; //!< where in the ring each edge starts
+    std::vector<QPointF> mPiece;
+};
+
+//! The areas of a grid, one list of triangles per band.
+class Areas
+{
+public:
+    Areas(const Grid& grid, const View& view, const QVector<double>& edges) : mGrid(grid), mView(view)
+    {
+        for (qsizetype i = 0; i + 1 < edges.size(); ++i)
+            mBands.emplace_back(edges[i], edges[i + 1]);
+        mCorners.resize(mBands.size());
+    }
+
+    void addSquare(int i, int j)
+    {
+        std::array<Corner, 4> corners;
+        std::array<int, 4> ids {};
+        std::size_t count = 0;
+        double lowest = std::numeric_limits<double>::infinity(), highest = -lowest;
+        for (int k = 0; k < 4; ++k)
+        {
+            const auto [di, dj] = Square::corner(k);
+            const std::size_t at = mGrid.at(i + di, j + dj);
+            if (!std::isfinite(mGrid.z[at]))
+                continue;
+            ids[count] = int(at);
+            corners[count++] = { mGrid.place(i + di, j + dj), mGrid.z[at] };
+            lowest = std::min(lowest, mGrid.z[at]);
+            highest = std::max(highest, mGrid.z[at]);
+        }
+        if (count < 3)
+            return;
+        for (std::size_t b = 0; b < mBands.size(); ++b)
+        {
+            Band& band = mBands[b];
+            if (!(highest > band.lower()) || lowest > band.upper())
+                continue;
+            if (count == 4 && !mGrid.rowsDiffer && band.holds(lowest) && band.holds(highest))
+                return extendRun(b, i, j);
+            band.cut(std::span(corners).first(count),
+                     [&](int k) { return ids[std::size_t(k)] < ids[(std::size_t(k) + 1) % count]; },
+                     [&](std::span<const QPointF> piece) { addFan(b, piece); });
+        }
+    }
+
+    //! Squares one above the other that lie in one band whole are one rectangle.
+    void endRun()
+    {
+        if (mRunBand < 0)
+            return;
+        const QPointF a = mGrid.place(mRunColumn, mRunFrom), b = mGrid.place(mRunColumn + 1, mRunTo);
+        addFan(std::size_t(mRunBand), std::array { a, QPointF(b.x(), a.y()), b, QPointF(a.x(), b.y()) });
+        mRunBand = -1;
+    }
+
+    [[nodiscard]] std::vector<ContourArea> take()
+    {
+        std::vector<ContourArea> areas;
+        for (std::size_t b = 0; b < mBands.size(); ++b)
+            if (!mCorners[b].empty())
+                areas.push_back({ mBands[b].lower(), mBands[b].upper(),
+                                  std::make_shared<std::vector<QPointF>>(std::move(mCorners[b])) });
+        return areas;
+    }
+
+private:
+    void extendRun(std::size_t band, int i, int j)
+    {
+        if (mRunBand != int(band) || mRunColumn != i || mRunTo != j)
+        {
+            endRun();
+            mRunBand = int(band);
+            mRunColumn = i;
+            mRunFrom = j;
+        }
+        mRunTo = j + 1;
+    }
+
+    void addFan(std::size_t band, std::span<const QPointF> piece)
+    {
+        const auto inData = [this](const QPointF& at)
+        { return QPointF(fromSpace(mView.keys, at.x()), fromSpace(mView.values, at.y())); };
+        for (std::size_t k = 1; k + 1 < piece.size(); ++k)
+            for (const std::size_t corner : { std::size_t(0), k, k + 1 })
+                mCorners[band].push_back(inData(piece[corner]));
+    }
+
+    const Grid& mGrid;
+    const View& mView;
+    std::vector<Band> mBands;
+    std::vector<std::vector<QPointF>> mCorners;
+    int mRunBand = -1, mRunColumn = -1, mRunFrom = -1, mRunTo = -1;
+};
+
 // Most squares are crossed by no level: their lowest and highest corner tell it at once.
 void traceSquare(const Square& square, std::vector<Level>& levels)
 {
@@ -480,11 +661,17 @@ View viewFor(const QCPDataSource2D& source, const ViewportParams& viewport)
 std::vector<ContourLine> extract(const QCPDataSource2D& source, const QVector<double>& levels,
                                  const View& view, const Options& options)
 {
-    PROFILE_HERE_N("QCPContourExtractor::extract");
-    std::vector<ContourLine> lines;
+    return trace(source, levels, {}, view, options).lines;
+}
+
+Traced trace(const QCPDataSource2D& source, const QVector<double>& levels, const QVector<double>& edges,
+             const View& view, const Options& options)
+{
+    PROFILE_HERE_N("QCPContourExtractor::trace");
+    Traced result;
     const Grid grid = gridOf(source, view, options);
     if (grid.columns < 2 || grid.rows < 2)
-        return lines;
+        return result;
 
     std::vector<Level> sorted;
     for (const double level : levels)
@@ -493,6 +680,7 @@ std::vector<ContourLine> extract(const QCPDataSource2D& source, const QVector<do
     std::ranges::sort(sorted, {}, &Level::value);
     const auto repeated = std::ranges::unique(sorted, {}, &Level::value);
     sorted.erase(repeated.begin(), repeated.end());
+    Areas areas(grid, view, edges);
 
     for (int i = 0; i + 1 < grid.columns; ++i)
     {
@@ -501,16 +689,47 @@ std::vector<ContourLine> extract(const QCPDataSource2D& source, const QVector<do
         const double* here = &grid.z[grid.at(i, 0)];
         const double* beside = here + grid.rows;
         for (int j = 0; j + 1 < grid.rows; ++j)
+        {
             traceSquare({ grid, i, j, { here[j], beside[j], beside[j + 1], here[j + 1] } }, sorted);
+            areas.addSquare(i, j);
+        }
     }
+    areas.endRun();
+    result.areas = areas.take();
 
     for (const Level& level : sorted)
     {
         auto points = std::make_shared<std::vector<QPointF>>(level.lines(view));
         if (!points->empty())
-            lines.push_back({ level.value(), std::move(points) });
+            result.lines.push_back({ level.value(), std::move(points) });
     }
-    return lines;
+    return result;
+}
+
+// matplotlib's MaxNLocator with its default steps, and the trimming ContourSet does.
+QVector<double> roundLevels(double lower, double upper, int count)
+{
+    const int bins = std::max(1, count + 1);
+    const double span = upper - lower, middle = lower / 2 + upper / 2;
+    if (!(span > 0) || !std::isfinite(span))
+        return {};
+    const double offset = std::abs(middle) / span < 100
+        ? 0 : std::copysign(std::pow(10.0, std::floor(std::log10(std::abs(middle)))), middle);
+    const double scale = std::pow(10.0, std::floor(std::log10(span / bins)));
+    const double from = lower - offset, to = upper - offset;
+    constexpr std::array steps { 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0 };
+    const auto wide = std::ranges::find_if(steps, [&](double step) { return step * scale >= span / bins; });
+    const double step = (wide == steps.end() ? steps.back() : *wide) * scale;
+    const double origin = std::floor(from / step) * step;
+    // A tick that misses an end by rounding only is at that end.
+    const double slack = offset == 0
+        ? 1e-10 : std::clamp(std::pow(10.0, std::log10(std::abs(offset) / step) - 12), 1e-10, 0.4999);
+    const double first = std::floor((from - origin) / step + slack);
+    const double last = std::ceil((to - origin) / step - slack);
+    QVector<double> levels;
+    for (double n = first; n <= last; ++n)
+        levels << n * step + origin + offset;
+    return levels;
 }
 
 } // namespace QCPContourExtractor

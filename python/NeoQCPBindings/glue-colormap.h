@@ -462,6 +462,20 @@ inline QCPColorMap* contourInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, 
     return map;
 }
 
+// The areas between contour levels, as QCPAxisRect::contourf() fills them. Errors set and nullptr returned.
+inline QCPColorMap* contourfInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+                                    const QCPContourFillOptions& options)
+{
+    if (!options.levels.active()) {
+        PyErr_SetString(PyExc_ValueError, "contourf needs at least one level");
+        return nullptr;
+    }
+    QCPColorMap* map = colorMapInPlace(rect, x, y, z, qcp::detail::mapOptionsOf(options));
+    if (map)
+        qcp::detail::fillContours(*map, options);
+    return map;
+}
+
 // A contour style list, one dict per level: {"level": number, "pen": pen or None, "label": str}.
 inline bool contourStylesFromPython(PyObject* object, QVector<QCPContourStyle>& out)
 {

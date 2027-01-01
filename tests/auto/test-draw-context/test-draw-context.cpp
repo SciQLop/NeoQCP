@@ -336,6 +336,57 @@ void TestDrawContext::fillBetweenMatchesHandPainting()
     QCOMPARE(replay, hand);
 }
 
+void TestDrawContext::trianglesMatchHandPainting()
+{
+    Fixture fixture;
+    QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
+                           nullptr);
+    const std::vector<QPointF> corners { { 10, 10 }, { 90, 10 }, { 50, 90 }, { 110, 20 }, { 190, 20 }, { 150, 120 } };
+    context.triangles(sharedPoints(corners),
+                      std::make_shared<std::vector<QRgb>>(std::vector<QRgb> { qRgb(200, 0, 0), qRgba(0, 0, 200, 128) }));
+    const QImage hand = painted(
+        [&corners](QCPPainter& painter, const QCPTransform& transform)
+        {
+            painter.setAntialiasing(false);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(200, 0, 0));
+            painter.drawPolygon(pixelsOf(transform, { corners.begin(), corners.begin() + 3 }));
+            painter.setBrush(QColor(0, 0, 200, 128));
+            painter.drawPolygon(pixelsOf(transform, { corners.begin() + 3, corners.end() }));
+        },
+        context.transform());
+    QCOMPARE(replayOf(context), hand);
+}
+
+// Two halves of a square, turned opposite ways, and see-through: a seam would be lighter, an overlap darker.
+void TestDrawContext::trianglesThatTouchLeaveNoSeam()
+{
+    Fixture fixture;
+    QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
+                           nullptr);
+    const QRgb colour = qRgba(0, 120, 0, 128);
+    context.triangles(sharedPoints({ { 20, 20 }, { 131, 20 }, { 131, 117 }, { 20, 20 }, { 20, 117 }, { 131, 117 } }),
+                      std::make_shared<std::vector<QRgb>>(2, colour));
+    const QImage image = replayOf(context);
+    QSet<QRgb> seen;
+    for (int y = kHeight - 110; y < kHeight - 25; ++y)
+        for (int x = 25; x < 125; ++x)
+            seen << image.pixel(x, y);
+    QCOMPARE(seen.size(), 1);
+}
+
+void TestDrawContext::trianglesNeedOneColourEach()
+{
+    Fixture fixture;
+    QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
+                           nullptr);
+    const test_misuse::Scoped misuse;
+    const auto corners = sharedPoints({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } });
+    context.triangles(corners, std::make_shared<std::vector<QRgb>>(1, qRgb(0, 0, 0)));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(context.drawList().commands.empty());
+}
+
 void TestDrawContext::rectMatchesHandPainting()
 {
     Fixture fixture;

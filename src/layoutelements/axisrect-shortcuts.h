@@ -69,6 +69,15 @@ inline void applyContours(QCPColorMap& map, const QCPContourOptions& options)
         map.setContourLabelEnabled(true);
 }
 
+//! Fills between the levels \a map has, and fits its colours to them.
+inline void fillContours(QCPColorMap& map, const QCPContourFillOptions& options)
+{
+    map.setContourFill(options.fill);
+    const QVector<double> levels = map.contourFillLevels();
+    if (!options.dataRange && levels.size() > 1)
+        map.setDataRange({ levels.first(), levels.last() });
+}
+
 inline void styleColorMap(QCPColorMap& map, const QCPColorMapOptions& options)
 {
     styleColors(map, options);
@@ -82,6 +91,22 @@ inline QCPColorMapOptions mapOptionsOf(const QCPContourPlotOptions& options)
              .name = options.name,
              .contours = { .levels = options.levels,
                            .pen = options.pen,
+                           .styles = options.styles,
+                           .labelFormat = options.labelFormat,
+                           .labels = options.labels },
+             .keyAxis = options.keyAxis,
+             .valueAxis = options.valueAxis };
+}
+
+inline QCPColorMapOptions mapOptionsOf(const QCPContourFillOptions& options)
+{
+    return { .gradient = options.gradient,
+             .dataScale = options.dataScale,
+             .colorBar = options.colorBar,
+             .dataRange = options.dataRange,
+             .name = options.name,
+             .contours = { .levels = options.levels,
+                           .pen = options.pen.value_or(QPen(Qt::NoPen)),
                            .styles = options.styles,
                            .labelFormat = options.labelFormat,
                            .labels = options.labels },
@@ -706,6 +731,26 @@ qcp::HandleFor<QCPColorMap> QCPAxisRect::contour(X&& x, Y&& y, Z&& z,
                    qcp::detail::mapOptionsOf(options));
     if (map)
         map->setImageVisible(false);
+    return map;
+}
+
+/*!
+  The areas between the levels of the grid (\a x, \a y, \a z), each in one colour, as \a options asks for. \a z is
+  flat or in columns, as for colorMap().
+*/
+template <QCPNumberRange X, QCPNumberRange Y, typename Z>
+    requires QCPNumbersOnly<Z> || QCPColumns<Z>
+qcp::HandleFor<QCPColorMap> QCPAxisRect::contourf(X&& x, Y&& y, Z&& z,
+                                                  const QCPContourFillOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, { });
+    QCP_CHECK_OR_RETURN(options.levels.active(), "contourf needs at least one level", { });
+    const qcp::HandleFor<QCPColorMap> map
+        = colorMap(std::forward<X>(x), std::forward<Y>(y), std::forward<Z>(z),
+                   qcp::detail::mapOptionsOf(options));
+    if (!map)
+        return map;
+    qcp::detail::fillContours(*map, options);
     return map;
 }
 

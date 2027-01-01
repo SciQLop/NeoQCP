@@ -72,6 +72,47 @@ bool QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
     return true;
 }
 
+namespace
+{
+//! Whether a log scale spaces \a range by decades: on either side of zero.
+bool sameSign(const QCPRange& range)
+{
+    return range.lower > 0 || range.upper < 0;
+}
+
+} // namespace
+
+bool QCPContourOverlay::setFill(QCP::ContourFill fill)
+{
+    return std::exchange(mFill, fill) != fill;
+}
+
+QVector<double> QCPContourOverlay::automaticLevels(const QCPRange& bounds, int count, const QCPScale& dataScale,
+                                                   QCP::ContourFill fill)
+{
+    using enum QCP::ContourFill;
+    const bool isLinear = dataScale.isLinear() || (dataScale.isLog() && !sameSign(bounds));
+    if (isLinear && fill != None)
+    {
+        // The outer two enclose the values, which an area that goes on beyond does not need.
+        QVector<double> levels = QCPContourExtractor::roundLevels(bounds.lower, bounds.upper, count);
+        if ((fill == AndBelow || fill == Everywhere) && !levels.isEmpty() && levels.first() <= bounds.lower)
+            levels.removeFirst();
+        if ((fill == AndAbove || fill == Everywhere) && !levels.isEmpty() && levels.last() >= bounds.upper)
+            levels.removeLast();
+        return levels;
+    }
+    const double sign = !isLinear && dataScale.isLog() && bounds.upper < 0 ? -1.0 : 1.0;
+    const auto position = [&](double value) { return isLinear ? value : dataScale.toScale(value); };
+    const double from = position(bounds.lower);
+    const double step = (position(bounds.upper) - from) / (count + 1);
+    const int outer = fill == BetweenLevels ? 0 : 1;
+    QVector<double> levels;
+    for (int i = outer; i <= count + 1 - outer; ++i)
+        levels << (isLinear ? from + i * step : sign * dataScale.fromScale(from + i * step));
+    return levels;
+}
+
 bool QCPContourOverlay::setLabelsEnabled(bool enabled)
 {
     if (enabled == mLabelsEnabled)
@@ -82,25 +123,6 @@ bool QCPContourOverlay::setLabelsEnabled(bool enabled)
 
 namespace
 {
-//! Whether a log scale spaces \a range by decades: on either side of zero.
-bool sameSign(const QCPRange& range)
-{
-    return range.lower > 0 || range.upper < 0;
-}
-
-QVector<double> automaticLevels(const QCPRange& bounds, int count, const QCPScale& dataScale)
-{
-    const bool isLinear = dataScale.isLinear() || (dataScale.isLog() && !sameSign(bounds));
-    const double sign = !isLinear && dataScale.isLog() && bounds.upper < 0 ? -1.0 : 1.0;
-    const auto position = [&](double value) { return isLinear ? value : dataScale.toScale(value); };
-    const double from = position(bounds.lower);
-    const double step = (position(bounds.upper) - from) / (count + 1);
-    QVector<double> levels;
-    for (int i = 1; i <= count; ++i)
-        levels << (isLinear ? from + i * step : sign * dataScale.fromScale(from + i * step));
-    return levels;
-}
-
 bool clipToRect(QPointF& a, QPointF& b, const QRectF& rect)
 {
     double tMin = 0.0, tMax = 1.0;
@@ -405,6 +427,11 @@ struct QCPContourOverlay::Bounds
     std::once_flag once; // an export may ask while a job does
     QCPRange range;
     bool found = false;
+
+    void find(const QCPDataSource2D& source)
+    {
+        std::call_once(once, [&] { range = source.zRange(found); });
+    }
 };
 
 void QCPContourOverlay::setSource(std::shared_ptr<const QCPDataSource2D> source)
@@ -425,23 +452,69 @@ std::optional<QCPContourOverlay::Wanted> QCPContourOverlay::wanted() const
         return std::nullopt;
     const auto viewport = ViewportParams::fromAxes(mKeyAxis, mValueAxis);
     return Wanted { mSource, mLevels, mAutoCount, mOptions,
-                    QCPContourExtractor::viewFor(*mSource, viewport) };
+                    QCPContourExtractor::viewFor(*mSource, viewport), mFill };
+}
+
+namespace
+{
+// An area holds its upper level and not its lower one. So data that start at the lowest level would be
+// left out there: that area then reaches down, as matplotlib's does.
+QVector<double> edgesOf(QVector<double> levels, QCP::ContourFill fill, const QCPRange& values)
+{
+    using enum QCP::ContourFill;
+    if (fill == None || levels.isEmpty())
+        return {};
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    if (fill == AndBelow || fill == Everywhere)
+        levels.prepend(-infinity);
+    else if (levels.first() == values.lower)
+        levels.first() = std::nextafter(levels.first(), -infinity);
+    if (fill == AndAbove || fill == Everywhere)
+        levels.append(infinity);
+    return levels;
+}
+} // namespace
+
+// Values that are all the same cross no level, but lie in an area.
+QVector<double> QCPContourOverlay::levelsOf(const QVector<double>& levels, int autoCount, const QCPScale& dataScale,
+                                            QCP::ContourFill fill, const Bounds& bounds)
+{
+    const auto& [lower, upper] = bounds.range;
+    const bool isFlat = lower >= upper;
+    if (!bounds.found || !std::isfinite(lower) || !std::isfinite(upper)
+        || (isFlat && (fill == QCP::ContourFill::None || levels.isEmpty())))
+        return {};
+    if (levels.isEmpty())
+        return automaticLevels(bounds.range, autoCount, dataScale, fill);
+    QVector<double> finite;
+    std::ranges::copy_if(levels, std::back_inserter(finite), [](double level) { return std::isfinite(level); });
+    std::ranges::sort(finite);
+    finite.erase(std::unique(finite.begin(), finite.end()), finite.end());
+    return finite;
+}
+
+QCPColorBands QCPContourOverlay::bands() const
+{
+    if (!fills() || !mSource || !mBounds)
+        return {};
+    mBounds->find(*mSource);
+    using enum QCP::ContourFill;
+    return { levelsOf(mLevels, mAutoCount, mOptions.dataScale, mFill, *mBounds),
+             mFill == AndBelow || mFill == Everywhere, mFill == AndAbove || mFill == Everywhere };
 }
 
 std::shared_ptr<QCPContourTrace> QCPContourOverlay::trace(const QCPDataSource2D& source,
                                                           const Wanted& wanted, Bounds& bounds)
 {
-    std::call_once(bounds.once, [&] { bounds.range = source.zRange(bounds.found); });
+    bounds.find(source);
     auto result = std::make_shared<QCPContourTrace>();
-    const QCPRange range = bounds.range;
-    if (!bounds.found || !std::isfinite(range.lower) || !std::isfinite(range.upper) || range.lower >= range.upper)
+    result->levels = levelsOf(wanted.levels, wanted.autoCount, wanted.options.dataScale, wanted.fill, bounds);
+    if (result->levels.isEmpty())
         return result;
-    if (wanted.levels.isEmpty())
-        result->levels = automaticLevels(range, wanted.autoCount, wanted.options.dataScale);
-    else
-        std::ranges::copy_if(wanted.levels, std::back_inserter(result->levels),
-                             [](double level) { return std::isfinite(level); });
-    result->lines = QCPContourExtractor::extract(source, result->levels, wanted.view, wanted.options);
+    auto traced = QCPContourExtractor::trace(source, result->levels, edgesOf(result->levels, wanted.fill, bounds.range),
+                                             wanted.view, wanted.options);
+    result->lines = std::move(traced.lines);
+    result->areas = std::move(traced.areas);
     return result;
 }
 
@@ -512,24 +585,37 @@ QString QCPContourOverlay::labelForLevel(double level) const
     return QString::number(level, format, qBound(0, mLabelFormat.precision, 99));
 }
 
-void QCPContourOverlay::draw(QCPDrawContext& context)
+void QCPContourOverlay::draw(QCPDrawContext& context, const std::function<QRgb(double)>& colourOf)
 {
     mLastLevels.clear();
     mLastLabels.clear();
+    const auto record = [&](const QCPContourTrace& trace)
+    {
+        drawAreas(context, trace, colourOf);
+        drawLines(context, trace);
+    };
     if (!context.exporting())
     {
         if (const auto* trace = mPipeline.result())
-            drawLines(context, *trace);
+            record(*trace);
         return;
     }
     const auto now = wanted();
     if (!now)
         return;
     if (isTraced(now) && !mPipeline.isBusy() && mPipeline.result())
-        return drawLines(context, *mPipeline.result());
+        return record(*mPipeline.result());
     std::shared_ptr<QCPContourTrace> made;
     if (qcp::detail::succeeds([&] { made = trace(*mSource, *now, *mBounds); }))
-        drawLines(context, *made);
+        record(*made);
+}
+
+void QCPContourOverlay::drawAreas(QCPDrawContext& context, const QCPContourTrace& trace,
+                                  const std::function<QRgb(double)>& colourOf) const
+{
+    for (const auto& area : trace.areas)
+        context.triangles(area.corners, std::make_shared<std::vector<QRgb>>(
+                                            area.corners->size() / 3, colourOf(QCPColorBands::middle(area.lower, area.upper, mOptions.dataScale))));
 }
 
 int QCPContourOverlay::directionsOfLabels() const
@@ -563,6 +649,8 @@ void QCPContourOverlay::drawLines(QCPDrawContext& context, const QCPContourTrace
 {
     PROFILE_HERE_N("QCPContourOverlay::drawLines");
     mLastLevels = trace.levels;
+    if (mPen.style() == Qt::NoPen && mStyles.isEmpty())
+        return;
     if (!mLabelsEnabled || trace.lines.empty() || !mKeyAxis || !mValueAxis || !mKeyAxis->axisRectRaw())
     {
         for (const auto& line : trace.lines)

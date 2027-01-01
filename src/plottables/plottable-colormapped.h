@@ -125,6 +125,8 @@ protected:
         if (changed || AlwaysRedraw)
             update();
         if (changed)
+            colorBandsChanged();
+        if (changed)
             qcpEmit(static_cast<Sender*>(this), mParentPlot, signal, args...);
     }
 
@@ -142,6 +144,8 @@ protected:
     virtual void didJoinRectScale() { }
     //! Tells the scale that showsColorScale() answers something else now.
     void scaleUseChanged();
+    //! The colour scale asks for \ref colorBands again.
+    void colorBandsChanged();
     //! Whether the scale attached is one setColorScale() picked, not the rect's.
     [[nodiscard]] bool hasUserColorScale() const;
 
@@ -171,6 +175,9 @@ private:
         User,
         None
     };
+
+    //! What the colour scale shows in steps.
+    [[nodiscard]] virtual QCPColorBands colorBands() const { return {}; }
 
     friend class QCPColorScale;
     // adopt() joins the new rect's scale through followKeyAxisRectScale(); take() leaves the scale.

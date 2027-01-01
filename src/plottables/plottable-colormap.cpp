@@ -111,6 +111,12 @@
   signals.
 */
 
+/*! \fn void QCPColorMap::contourFillChanged(QCP::ContourFill contourFill)
+
+  This signal is emitted when \ref contourFill changes, after the plot delivers its deferred
+  signals.
+*/
+
 /*! \fn void QCPColorMap::contourLabelEnabledChanged(bool contourLabelEnabled)
 
   This signal is emitted when \ref contourLabelEnabled changes, after the plot delivers its deferred
@@ -168,7 +174,11 @@ QCPColorMap::QCPColorMap()
             });
     connect(&mPipeline, &QCPColormapPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
-    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this] { update(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this]
+            {
+                update();
+                colorBandsChanged();
+            });
     connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
     mContours.setOptions({ .gapThreshold = mGapThreshold });
 }
@@ -552,13 +562,14 @@ void QCPColorMap::draw(QCPDrawContext& context) const
         self->recordExport(context);
     else if (const QCPColorMapData* grid = mPipeline.result())
         recordImage(context, *grid, self->mRenderer);
-    self->mContours.draw(context);
+    self->mContours.draw(context, [&, gradient = gradient()](double value) mutable
+    { return gradient.color(std::clamp(value, dataRange().lower, dataRange().upper), dataRange(), dataScale()); });
 }
 
 void QCPColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
                                QCPColormapRenderer& renderer) const
 {
-    if (!mImageVisible)
+    if (!mImageVisible || mContours.fills())
         return;
     const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
     if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
@@ -654,6 +665,11 @@ void QCPColorMap::setContourLevels(const QVector<double>& levels)
 {
     editContours<true>([&] { return mContours.setLevels(levels); },
                        &QCPColorMap::contourLevelsChanged, levels);
+}
+
+void QCPColorMap::setContourFill(QCP::ContourFill fill)
+{
+    editContours<true>([&] { return mContours.setFill(fill); }, &QCPColorMap::contourFillChanged, fill);
 }
 
 void QCPColorMap::setContourPen(const QPen& pen)

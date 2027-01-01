@@ -251,6 +251,29 @@ struct QCPContourPlotOptions
 };
 
 /*!
+  How QCPAxisRect::contourf() fills the areas between its levels: about seven automatic round ones when none are
+  given, which areas, the gradient and data scale, and whether the rect's colour bar shows them. Each area takes
+  the colour of the middle of its two levels, on a range from the lowest level to the highest unless \a dataRange
+  says another. No lines are drawn without a \a pen.
+*/
+struct QCPContourFillOptions
+{
+    QCPContourLevels levels = 7;
+    QCP::ContourFill fill = QCP::ContourFill::BetweenLevels;
+    QCPColorGradient gradient = QCPColorGradient::gpViridis;
+    QCPScale dataScale = QCPScale::linear();
+    bool colorBar = true;
+    std::optional<QCPRange> dataRange = std::nullopt;
+    std::optional<QPen> pen = std::nullopt;
+    QVector<QCPContourStyle> styles = { };
+    QCPContourLabelFormat labelFormat = { };
+    bool labels = false;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
   How QCPAxisRect::bar() styles the bars it makes: the brush and pen of the bars, their width in key
   units, and their name. A field left unset keeps the bars' own, as QCPLineOptions does.
 */
@@ -589,6 +612,11 @@ public:
         requires QCPNumbersOnly<Z> || QCPColumns<Z>
     QCPColorMapOps<QCPColorMap, void> contour(X&& x, Y&& y, Z&& z,
                                               const QCPContourPlotOptions& options = { });
+    // The areas between the levels of the grid (x, y, z), each in one colour, as matplotlib's contourf().
+    template <QCPNumberRange X, QCPNumberRange Y, typename Z>
+        requires QCPNumbersOnly<Z> || QCPColumns<Z>
+    QCPColorMapOps<QCPColorMap, void> contourf(X&& x, Y&& y, Z&& z,
+                                              const QCPContourFillOptions& options = { });
     // Hexagonal bins of scattered (x, y) samples, coloured by count or by the mean of
     // options.values. Defined in axisrect-shortcuts.h; the options struct is in
     // plottable-hexbin.h.

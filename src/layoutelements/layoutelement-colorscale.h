@@ -73,6 +73,7 @@ protected:
     using QCPAxisRect::wheelEvent;
     virtual void draw(QCPPainter* painter) override;
     void updateGradientImage();
+    void drawBands(QCPPainter* painter) const;
     Q_SLOT void axisSelectionChanged();
     Q_SLOT void axisSelectableChanged();
     friend class QCPColorScale;
@@ -220,6 +221,14 @@ private:
 
     // The owner reports a user or size change, which moves the margin the scale sits in.
     void usersChanged();
+    // Shows the steps its users show, when they all show the same, with a tick at each level.
+    void followBands();
+    [[nodiscard]] QCPColorBands commonBands() const;
+    void setLevelTicker();
+
+    QCPColorBands mBands;
+    QSharedPointer<QCPAxisTicker> mLevelTicker;
+    QSharedPointer<QCPAxisTicker> mReplacedTicker; // back when there are no steps any more
 
     friend class QCPAxisRect;
     friend class QCPPolarArea;

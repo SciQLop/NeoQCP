@@ -8,12 +8,14 @@
 #include <QVector>
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <vector>
 #include <painting/contour-extractor.h>
 #include "../data-adapters.h"
+#include "../colorgradient.h"
 
 class QCPDataSource2D;
 class QCPDrawContext;
@@ -79,6 +81,7 @@ struct QCPContourTrace
 {
     QVector<double> levels;
     std::vector<QCPContourExtractor::ContourLine> lines;
+    std::vector<QCPContourExtractor::ContourArea> areas;
 };
 using QCPContourPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPContourTrace>;
 
@@ -92,7 +95,7 @@ using QCPContourPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPContourTrace>;
   Labels are placed for the view and for one view on each side of it, and move with the data. So a
   pan records nothing until it leaves that window.
 */
-class QCPContourOverlay
+class QCP_LIB_DECL QCPContourOverlay
 {
 public:
     struct Label
@@ -114,6 +117,21 @@ public:
     [[nodiscard]] bool setAutoLevels(int count);
 
     [[nodiscard]] int autoLevelCount() const { return mAutoCount; }
+
+    //! Areas filled under the lines. \see QCP::ContourFill
+    [[nodiscard]] bool setFill(QCP::ContourFill fill);
+
+    [[nodiscard]] QCP::ContourFill fill() const { return mFill; }
+
+    [[nodiscard]] bool fills() const { return mFill != QCP::ContourFill::None && active(); }
+
+    //! The levels \a count stands for, for values from \a bounds: round numbers on a linear scale.
+    [[nodiscard]] static QVector<double> automaticLevels(const QCPRange& bounds, int count, const QCPScale& dataScale,
+                                                         QCP::ContourFill fill = QCP::ContourFill::None);
+
+    //! The levels of the filled areas; none when nothing is filled. Automatic levels need the range of
+    //! the values, which this finds when no trace has.
+    [[nodiscard]] QCPColorBands bands() const;
 
     [[nodiscard]] bool setPen(const QPen& pen);
 
@@ -147,8 +165,8 @@ public:
     void followAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
 
     //! Records the lines and, labels on, their labels into \a context. An export traces here what
-    //! the screen does not have.
-    void draw(QCPDrawContext& context);
+    //! the screen does not have. An area takes the colour \a colourOf gives the middle of its two levels.
+    void draw(QCPDrawContext& context, const std::function<QRgb(double)>& colourOf);
 
     //! Labels are turned for the directions the axes point in: a number for those, 0 without labels.
     [[nodiscard]] int directionsOfLabels() const;
@@ -167,6 +185,7 @@ private:
         int autoCount = 0;
         QCPContourExtractor::Options options;
         QCPContourExtractor::View view;
+        QCP::ContourFill fill = QCP::ContourFill::None;
         bool operator==(const Wanted&) const = default;
     };
     struct Bounds;
@@ -178,6 +197,11 @@ private:
     }
     [[nodiscard]] static std::shared_ptr<QCPContourTrace> trace(const QCPDataSource2D& source,
                                                                 const Wanted& wanted, Bounds& bounds);
+    [[nodiscard]] static QVector<double> levelsOf(const QVector<double>& levels, int autoCount,
+                                                  const QCPScale& dataScale, QCP::ContourFill fill,
+                                                  const Bounds& bounds);
+    void drawAreas(QCPDrawContext& context, const QCPContourTrace& trace,
+                   const std::function<QRgb(double)>& colourOf) const;
     void drawLines(QCPDrawContext& context, const QCPContourTrace& trace);
     void placeLabels(QCPDrawContext& context, const QCPContourTrace& trace);
     [[nodiscard]] QPen penForLevel(double level) const;
@@ -185,6 +209,7 @@ private:
 
     QVector<double> mLevels;
     int mAutoCount = 0;
+    QCP::ContourFill mFill = QCP::ContourFill::None;
     QPen mPen { Qt::white, 1.0 };
     QVector<QCPContourStyle> mStyles;
     QCPContourLabelFormat mLabelFormat;

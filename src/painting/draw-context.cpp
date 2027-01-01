@@ -743,6 +743,15 @@ void QCPDrawContext::fillBetween(std::shared_ptr<const std::vector<QPointF>> upp
     record(*mList, qcp::FillBetweenCmd { std::move(upper), std::move(lower), brush }, extent);
 }
 
+void QCPDrawContext::triangles(std::shared_ptr<const std::vector<QPointF>> corners,
+                               std::shared_ptr<const std::vector<QRgb>> colours)
+{
+    QCP_CHECK_OR_RETURN(corners && colours && corners->size() == 3 * colours->size(),
+                        "triangles need three corners and one colour each");
+    const Extent extent = extentOf(*corners);
+    record(*mList, qcp::TrianglesCmd { std::move(corners), std::move(colours) }, extent);
+}
+
 void QCPDrawContext::rect(QCP::Position a, QCP::Position b, const QPen& pen, const QBrush& brush)
 {
     const QCP::Position corners[] = { a, b };

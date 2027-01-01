@@ -12,6 +12,9 @@ private slots:
     void polygonMatchesHandPainting();
     void shapeEndingOutsideTheClipIsDrawn();
     void fillBetweenMatchesHandPainting();
+    void trianglesMatchHandPainting();
+    void trianglesThatTouchLeaveNoSeam();
+    void trianglesNeedOneColourEach();
     void rectMatchesHandPainting();
     void ellipseMatchesHandPainting();
     void lineMatchesHandPainting();

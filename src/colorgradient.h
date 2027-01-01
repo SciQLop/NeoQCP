@@ -29,6 +29,7 @@
 #include "axis/range.h"
 #include "axis/scale.h"
 #include "global.h"
+#include <cmath>
 
 class QCP_LIB_DECL QCPColorGradient
 {
@@ -199,6 +200,25 @@ protected:
     template <bool WithAlpha, typename Position>
     void colorizeRow(const Position& position, const double* data, const unsigned char* alpha,
                      QRgb* scanLine, int n, int dataIndexFactor);
+};
+
+/*!
+  The values a plottable shows in steps, one colour between each level and the next, for the colour scale to show
+  the same. \\a below and \\a above tell whether the steps go on beyond the outer levels. No level: no steps.
+*/
+struct QCP_LIB_DECL QCPColorBands
+{
+    QVector<double> levels; //!< rising
+    bool below = false;
+    bool above = false;
+
+    bool operator==(const QCPColorBands&) const = default;
+
+    //! The value whose colour stands for everything between \\a lower and \\a upper, which may be infinite.
+    [[nodiscard]] static double middle(double lower, double upper, const QCPScale& scale)
+    {
+        return scale.isLog() && lower > 0 ? std::sqrt(lower) * std::sqrt(upper) : lower / 2 + upper / 2;
+    }
 };
 
 #endif // QCP_COLORGRADIENT_H

@@ -110,6 +110,12 @@ void QCPColorMapped::scaleUseChanged()
         mColorScale->usersChanged();
 }
 
+void QCPColorMapped::colorBandsChanged()
+{
+    if (mColorScale)
+        mColorScale->followBands();
+}
+
 bool QCPColorMapped::hasUserColorScale() const
 {
     return mScaleChoice == ScaleChoice::User && namedColorScale();

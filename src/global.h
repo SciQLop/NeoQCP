@@ -162,6 +162,24 @@ enum class HistogramNormalization
 };
 
 /*!
+  Defines which areas between contour levels are filled with one colour each.
+
+  \see QCPColorMap::setContourFill, QCPHistogram2D::setContourFill, QCPAxisRect::contourf
+*/
+enum class ContourFill
+{
+    None ///< Only the lines
+    ,
+    BetweenLevels ///< From the lowest level to the highest
+    ,
+    AndBelow ///< Also below the lowest level
+    ,
+    AndAbove ///< Also above the highest level
+    ,
+    Everywhere ///< Below, between and above the levels
+};
+
+/*!
   Defines the sides of a rectangular entity to which margins can be applied.
 
   \see QCPLayoutElement::setAutoMargins, QCPAxisRect::setAutoMargins
@@ -490,6 +508,7 @@ Q_ENUM_NS(ExportPen)
 Q_ENUM_NS(ResolutionUnit)
 Q_ENUM_NS(SignDomain)
 Q_ENUM_NS(HistogramNormalization)
+Q_ENUM_NS(ContourFill)
 Q_ENUM_NS(MarginSide)
 Q_ENUM_NS(AntialiasedElement)
 Q_ENUM_NS(PlottingHint)

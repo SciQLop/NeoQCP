@@ -34,6 +34,7 @@ class QCP_LIB_DECL QCPHistogram2D : public QCPColorMapped
                    columnNormalizedChanged)
     Q_PROPERTY(QVector<double> contourLevels READ contourLevels WRITE setContourLevels NOTIFY
                    contourLevelsChanged)
+    Q_PROPERTY(QCP::ContourFill contourFill READ contourFill WRITE setContourFill NOTIFY contourFillChanged)
     Q_PROPERTY(QPen contourPen READ contourPen WRITE setContourPen NOTIFY contourPenChanged)
     Q_PROPERTY(QVector<QCPContourStyle> contourStyles READ contourStyles WRITE setContourStyles
                    NOTIFY contourStylesChanged)
@@ -124,6 +125,11 @@ public:
     [[nodiscard]] QVector<double> contourLevels() const { return mContours.levels(); }
     void setAutoContourLevels(int count);
     [[nodiscard]] int autoContourLevelCount() const { return mContours.autoLevelCount(); }
+    //! Fills the areas between the levels, each in the colour of its middle, in place of the picture.
+    void setContourFill(QCP::ContourFill fill);
+    [[nodiscard]] QCP::ContourFill contourFill() const { return mContours.fill(); }
+    //! The levels the filled areas lie between, automatic ones included; none when nothing is filled.
+    [[nodiscard]] QVector<double> contourFillLevels() const { return mContours.bands().levels; }
     void setContourPen(const QPen& pen);
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
     void setContourStyles(const QVector<QCPContourStyle>& styles);
@@ -165,6 +171,7 @@ signals:
     void normalizationChanged(QCP::HistogramNormalization normalization);
     void columnNormalizedChanged(bool columnNormalized);
     void contourLevelsChanged(const QVector<double>& contourLevels);
+    void contourFillChanged(QCP::ContourFill contourFill);
     void contourPenChanged(const QPen& contourPen);
     void contourStylesChanged();
     void contourLabelFormatChanged();
@@ -217,6 +224,7 @@ private:
     uint64_t mDataGeneration = 0;
     bool mDataAnnounced = false;
     QCPColormapRenderer mRenderer;
+    [[nodiscard]] QCPColorBands colorBands() const override { return mContours.bands(); }
     QCPContourOverlay mContours;
     //! The binned counts as shown, after the normalization, with the colour bounds of the
     //! non-empty cells. Rebuilt lazily after the bins or the normalization change.
@@ -307,6 +315,10 @@ public:
     Ret setAutoContourLevels(int count)
     {
         return this->apply([&](T& p) { p.setAutoContourLevels(count); });
+    }
+    Ret setContourFill(QCP::ContourFill fill)
+    {
+        return this->apply([&](T& p) { p.setContourFill(fill); });
     }
     Ret setContourPen(const QPen& pen)
     {

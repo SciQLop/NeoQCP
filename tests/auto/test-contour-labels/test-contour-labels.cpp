@@ -1094,3 +1094,89 @@ void TestContourLabels::histogramLinesGoThroughTheBinCentres()
         }
     QCOMPARE(places, (QSet<double> { 2.0, 3.0 })); // halfway between the centres 1.5, 2.5 and 3.5
 }
+
+void TestContourLabels::areasAreThoseOfMatplotlib()
+{
+    for (const ContourReference& reference : kContourReferences)
+    {
+        const QCPSoADataSource2D source(reference.x, reference.y, reference.z);
+        const QVector<double> levels(reference.levels.begin(), reference.levels.end());
+        const auto traced
+            = QCPContourExtractor::trace(source, levels, levels, QCPContourExtractor::wholeView(source));
+        for (qsizetype k = 0; k + 1 < levels.size(); ++k)
+        {
+            std::array<double, 3> found {}; // the area, and the integrals of x and of y over it
+            for (const auto& area : traced.areas)
+            {
+                if (area.lower != levels[k])
+                    continue;
+                QCOMPARE(area.upper, levels[k + 1]);
+                for (size_t i = 0; i < area.corners->size(); i += 3)
+                {
+                    const QPointF a = (*area.corners)[i], b = (*area.corners)[i + 1], c = (*area.corners)[i + 2];
+                    const double size = std::abs((b - a).x() * (c - a).y() - (b - a).y() * (c - a).x()) / 2;
+                    found[0] += size;
+                    found[1] += size * (a + b + c).x() / 3;
+                    found[2] += size * (a + b + c).y() / 3;
+                }
+            }
+            for (size_t m = 0; m < 3; ++m)
+                QVERIFY2(std::abs(found[m] - reference.areas[size_t(k)][m]) < 1e-9,
+                         qPrintable(QStringLiteral("%1, band %2, moment %3: %4 and not %5")
+                                        .arg(reference.name).arg(k).arg(m).arg(found[m])
+                                        .arg(reference.areas[size_t(k)][m])));
+        }
+    }
+}
+
+void TestContourLabels::roundLevelsAreThoseOfMatplotlib()
+{
+    for (const LevelsReference& reference : kLevelsReferences)
+    {
+        const QVector<double> levels
+            = QCPContourExtractor::roundLevels(reference.lower, reference.upper, reference.count);
+        QCOMPARE(levels.size(), qsizetype(reference.levels.size()));
+        for (qsizetype i = 0; i < levels.size(); ++i)
+            QVERIFY(std::abs(levels[i] - reference.levels[size_t(i)]) < 1e-12 * (std::abs(reference.levels[size_t(i)]) + 1e-6));
+    }
+}
+
+// Each area has the colour of the middle of its levels, and the range goes from the lowest level to the highest.
+void TestContourLabels::contourfFillsBetweenItsLevels()
+{
+    const std::vector<double> x { 0, 1, 2, 3, 4 }, y { 0, 1 }, z { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
+    const auto map = mPlot->axisRect()->contourf(x, y, z, { .levels = { 1, 2, 3 }, .colorBar = false });
+    mPlot->xAxis->setRange(0, 4);
+    mPlot->yAxis->setRange(0, 1);
+    settle(*mPlot, *map);
+    QCOMPARE(map->dataRange(), QCPRange(1, 3));
+    const auto colourAt = [&](double key)
+    {
+        const QPointF at(mPlot->xAxis->coordToPixel(key), mPlot->yAxis->coordToPixel(0.52));
+        return mPlot->toPixmap().toImage().pixelColor(at.toPoint()).rgb();
+    };
+    QCPColorGradient gradient(QCPColorGradient::gpViridis);
+    const auto expected = [&](double value) { return gradient.color(value, QCPRange(1, 3)); };
+    QCOMPARE(colourAt(0.5), qRgb(255, 255, 255));
+    QCOMPARE(colourAt(1.2), expected(1.5));
+    QCOMPARE(colourAt(1.8), expected(1.5));
+    QCOMPARE(colourAt(2.3), expected(2.5));
+    QCOMPARE(colourAt(3.5), qRgb(255, 255, 255));
+    map->setContourFill(QCP::ContourFill::Everywhere);
+    settle(*mPlot, *map);
+    QCOMPARE(colourAt(0.5), expected(1));
+    QCOMPARE(colourAt(1.5), expected(1.5));
+    QCOMPARE(colourAt(3.5), expected(3));
+}
+
+void TestContourLabels::flatValuesLieInAnArea()
+{
+    const std::vector<double> x { 0, 1, 2 }, y { 0, 1 }, z(6, 0.5);
+    const auto map = mPlot->axisRect()->contourf(x, y, z, { .levels = { 0, 1 }, .colorBar = false });
+    settle(*mPlot, *map);
+    int triangles = 0;
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
+        if (const auto* cmd = std::get_if<qcp::TrianglesCmd>(&command))
+            triangles += int(cmd->colours->size());
+    QCOMPARE(triangles, 4); // two rectangles
+}

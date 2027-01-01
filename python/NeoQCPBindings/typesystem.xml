@@ -1535,6 +1535,13 @@
                     return nullptr;
             </inject-code>
         </add-function>
+        <modify-function signature="triangles(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;)" remove="all"/>
+        <add-function signature="triangles(PyObject@corners@, PyObject@colors@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawTriangles(%CPPSELF, %1, %2))
+                    return nullptr;
+            </inject-code>
+        </add-function>
         <modify-function signature="rect(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
         <add-function signature="rect(PyObject@a@, PyObject@b@, QPen@pen@, QBrush@brush@ = QBrush())" return-type="void">
             <inject-code class="target" position="beginning">
@@ -2628,6 +2635,10 @@
         <modify-function signature="setColorScale(const QCPHandle&lt;QCPColorScale&gt;&amp;)" remove="all"/>
         <!-- The Qt property writer: it takes a raw colour scale, so it stays C++-only, like the other *Raw accessors. -->
         <modify-function signature="setColorScaleRaw(QCPColorScale*)" remove="all"/>
+        <modify-function signature="colorScale()const" remove="all"/>
+        <add-function signature="colorScale()" return-type="QCPColorScale*">
+            <inject-code class="target" position="beginning"><insert-template name="axis_rect_color_scale"/></inject-code>
+        </add-function>
         <add-function signature="setColorScale(QCPColorScale*@colorScale@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setColorScale(QCPHandle&lt;QCPColorScale&gt;(%1));</inject-code>
         </add-function>
@@ -3509,6 +3520,30 @@
                 options.keyAxis = axisHandle(%10);
                 options.valueAxis = axisHandle(%11);
                 QCPColorMap* result = contourInPlace(*%CPPSELF, %1, %2, %3, options);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <!-- The areas between contour levels, one colour each. The options of contour(), those of colorMap(), and which
+             areas are filled. -->
+        <add-function signature="contourf(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@levels@ = nullptr, QCP::ContourFill@fill@ = QCP::ContourFill::BetweenLevels, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, PyObject@pen@ = nullptr, PyObject@styles@ = nullptr, PyObject@labelFormat@ = nullptr, bool@labels@ = false, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
+            <inject-code class="target" position="beginning">
+                QCPContourFillOptions options;
+                if (!contourLevelsArgument(%4, "levels", options.levels)
+                    || (isGiven(%6) &amp;&amp; !gradientArgument(%6, options.gradient)) || !penArgument(%10, options.pen)
+                    || !contourStylesFromPython(%11, options.styles) || !contourLabelFormatFromPython(%12, nullptr, options.labelFormat))
+                    return nullptr;
+                options.fill = %5;
+                options.dataScale = %7;
+                options.colorBar = %8;
+                if (%9)
+                    options.dataRange = *%9;
+                options.labels = %13;
+                options.name = %14;
+                options.keyAxis = axisHandle(%15);
+                options.valueAxis = axisHandle(%16);
+                QCPColorMap* result = contourfInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = createdPartToPython(result, self);
@@ -6426,6 +6461,7 @@
         <enum-type name="ExportPen" python-type="IntEnum"/>
         <enum-type name="SignDomain" python-type="IntEnum"/>
         <enum-type name="HistogramNormalization" python-type="IntEnum"/>
+        <enum-type name="ContourFill" python-type="IntEnum"/>
         <enum-type name="MarginSide" python-type="IntFlag" flags="MarginSides"/>
         <enum-type name="AntialiasedElement" python-type="IntFlag" flags="AntialiasedElements"/>
         <enum-type name="PlottingHint" python-type="IntFlag" flags="PlottingHints"/>

@@ -37,6 +37,8 @@
 #include <QPointer>
 #include <algorithm>
 #include <utility>
+#include <limits>
+#include <optional>
 
 namespace
 {
@@ -388,6 +390,69 @@ void QCPColorScale::usersChanged()
 {
     if (mOwnerRect)
         mOwnerRect->markLayoutAppearanceDirty();
+    followBands();
+}
+
+namespace
+{
+//! Ticks at the levels; at some of them when there are many.
+class LevelTicker : public QCPAxisTicker
+{
+public:
+    explicit LevelTicker(const QVector<double>& levels)
+    {
+        constexpr qsizetype most = 11;
+        for (qsizetype i = 0; i < levels.size(); i += (levels.size() - 1) / most + 1)
+            mLevels << levels[i];
+    }
+
+protected:
+    int getSubTickCount(double) override { return 0; }
+    QVector<double> createTickVector(double, const QCPRange&) override { return mLevels; }
+
+private:
+    QVector<double> mLevels;
+};
+} // namespace
+
+QCPColorBands QCPColorScale::commonBands() const
+{
+    std::optional<QCPColorBands> common;
+    for (const QCPColorMapped* user : mUsers)
+    {
+        const QCPColorBands bands = user->colorBands();
+        if (common && *common != bands)
+            return {};
+        common = bands;
+    }
+    return common.value_or(QCPColorBands {});
+}
+
+void QCPColorScale::followBands()
+{
+    QCPColorBands bands = commonBands();
+    if (bands == mBands)
+        return;
+    const QCPEmissionScope scope;
+    const bool showedLevels = mLevelTicker && mColorAxis && mColorAxis.get()->ticker() == mLevelTicker;
+    const bool hadLevels = !mBands.levels.isEmpty();
+    mBands = std::move(bands);
+    update();
+    markLayoutAppearanceDirty(); // the ends take room
+    if (!mColorAxis || (hadLevels && !showedLevels))
+        return; // the user's own ticker
+    if (!mBands.levels.isEmpty())
+        setLevelTicker();
+    else if (mReplacedTicker)
+        mColorAxis.get()->setTicker(mReplacedTicker);
+}
+
+void QCPColorScale::setLevelTicker()
+{
+    if (mColorAxis.get()->ticker() != mLevelTicker)
+        mReplacedTicker = mColorAxis.get()->ticker();
+    mLevelTicker = QSharedPointer<LevelTicker>::create(mBands.levels);
+    mColorAxis.get()->setTicker(mLevelTicker);
 }
 
 /* undocumented getter */
@@ -574,8 +639,11 @@ void QCPColorScale::setDataScale(const QCPScale& scale)
         update();
         mDataScale = scale;
         // An axis already on this scale keeps its ticker: setScale would install a fresh default one.
+        const bool showsLevels = mLevelTicker && mColorAxis && mColorAxis.get()->ticker() == mLevelTicker;
         if (mColorAxis && mColorAxis.get()->scale() != mDataScale)
-            mColorAxis.get()->setScale(mDataScale);
+            mColorAxis.get()->setScale(mDataScale); // comes with a ticker of its own
+        if (showsLevels && mColorAxis.get()->ticker() != mLevelTicker)
+            setLevelTicker();
         if (mDataScale.isLog())
             setDataRange(mDataRange.sanitizedForLogScale());
         qcpEmitCurrent(this, mParentPlot, &QCPColorScale::dataScaleChanged,
@@ -850,7 +918,13 @@ void QCPColorScale::updateLayout(UpdatePhase phase)
         }
         case upLayout:
         {
-            mAxisRect.data()->setOuterRect(rect());
+            const bool vertical = QCPAxis::orientation(mType) == Qt::Vertical;
+            const int tip = (vertical ? rect().height() : rect().width()) / 20;
+            const bool reversed = mColorAxis && mColorAxis.get()->rangeReversed();
+            const int low = (reversed ? mBands.above : mBands.below) ? tip : 0;
+            const int high = (reversed ? mBands.below : mBands.above) ? tip : 0;
+            mAxisRect.data()->setOuterRect(vertical ? rect().adjusted(0, high, 0, -low)
+                                                    : rect().adjusted(low, 0, -high, 0));
             break;
         }
         default:
@@ -986,6 +1060,12 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
 */
 void QCPColorScaleAxisRectPrivate::draw(QCPPainter* painter)
 {
+    if (!mParentColorScale->mBands.levels.isEmpty() && mParentColorScale->mColorAxis)
+    {
+        drawBands(painter);
+        QCPAxisRect::draw(painter);
+        return;
+    }
     if (mGradientImageInvalidated)
         updateGradientImage();
 
@@ -1004,6 +1084,66 @@ void QCPColorScaleAxisRectPrivate::draw(QCPPainter* painter)
     painter->drawImage(rect().adjusted(0, -1, 0, -1),
                        mGradientImage.flipped(QCP::flipOrientations(mirrorHorz, mirrorVert)));
     QCPAxisRect::draw(painter);
+}
+
+/*! \internal
+
+  One colour between each level and the next, and a tip for what lies beyond the outer ones.
+*/
+void QCPColorScaleAxisRectPrivate::drawBands(QCPPainter* painter) const
+{
+    const QCPColorScale& scale = *mParentColorScale;
+    const QCPAxis& axis = *scale.mColorAxis.get();
+    const QCPRange range = axis.range();
+    const bool vertical = axis.orientation() == Qt::Vertical;
+    const QRect bar = rect().adjusted(0, -1, 0, -1);
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    QCPColorGradient gradient = scale.mGradient;
+    const auto colourBetween = [&](double lower, double upper)
+    {
+        const double middle = QCPColorBands::middle(lower, upper, scale.mDataScale);
+        return QColor::fromRgba(gradient.color(std::clamp(middle, range.lower, range.upper), range, scale.mDataScale));
+    };
+    const auto pixelOf = [&](double value)
+    { return qRound(axis.coordToPixel(std::clamp(value, range.lower, range.upper))); };
+    const auto fill = [&](double lower, double upper)
+    {
+        const auto [from, to] = std::minmax({ pixelOf(lower), pixelOf(upper) });
+        painter->fillRect(vertical ? QRect(bar.left(), from, bar.width(), to - from)
+                                   : QRect(from, bar.top(), to - from, bar.height()),
+                          colourBetween(lower, upper));
+    };
+    const auto drawTip = [&](double at, double lower, double upper, bool towardsLess)
+    {
+        const double base = pixelOf(at);
+        const double length = (vertical ? scale.rect().height() : scale.rect().width()) / 20;
+        const double tip = base + (towardsLess ? -length : length);
+        const QPolygonF corners = vertical
+            ? QPolygonF { { double(bar.left()), base }, { bar.center().x() + 0.5, tip }, { bar.right() + 1.0, base } }
+            : QPolygonF { { base, double(bar.top()) }, { tip, bar.center().y() + 0.5 }, { base, bar.bottom() + 1.0 } };
+        painter->save();
+        painter->setAntialiasing(true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(colourBetween(lower, upper));
+        painter->drawPolygon(corners);
+        painter->setPen(axis.basePen());
+        painter->drawPolyline(corners);
+        painter->restore();
+    };
+    const QVector<double>& levels = scale.mBands.levels;
+    for (qsizetype i = 0; i + 1 < levels.size(); ++i)
+        fill(levels[i], levels[i + 1]);
+    const bool lessIsFirst = (axis.pixelOrientation() > 0);
+    if (scale.mBands.below)
+    {
+        fill(-infinity, levels.first());
+        drawTip(range.lower, -infinity, levels.first(), lessIsFirst);
+    }
+    if (scale.mBands.above)
+    {
+        fill(levels.last(), infinity);
+        drawTip(range.upper, levels.last(), infinity, !lessIsFirst);
+    }
 }
 
 /*! \internal

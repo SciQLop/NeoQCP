@@ -8,6 +8,9 @@ class TestColorScale : public QObject
 private slots:
     void init();
     void cleanup();
+    void filledContoursGiveABarInSteps();
+    void openEndsGiveTheBarTips();
+    void newLevelsKeepATickerOfTheUser();
 
     // A rect makes one scale, on first use, hidden until something uses it.
     void aRectMakesItsScaleOnFirstUse();

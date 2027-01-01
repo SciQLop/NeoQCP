@@ -242,6 +242,25 @@ def test_polyline_colors_and_fill_between(qapp, tmp_path):
     _save(plot, tmp_path)
 
 
+def test_triangles(qapp, tmp_path):
+    errors = []
+
+    def draw(context):
+        corners = np.array([[1, 1], [4, 1], [1, 4], [6, 1], [9, 1], [9, 4]], dtype=float)
+        context.triangles(corners, [RED, BLUE])
+        for bad in (corners[:4], corners):
+            try:
+                context.triangles(bad, [RED])
+            except ValueError as error:
+                errors.append(str(error))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert _has_ink(image, rect, 2.0, 2.0, radius=1)
+    assert _has_ink(image, rect, 8.0, 2.0, radius=1)
+    assert errors == ["corners must have three points for each triangle", "colors must have one entry per triangle"]
+    _save(plot, tmp_path)
+
+
 def test_markers_both_forms(qapp, tmp_path):
     style = NeoQCP.QCPScatterStyle(NeoQCP.QCPScatterStyle.ssDisc, RED, 14)
 

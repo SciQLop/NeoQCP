@@ -174,7 +174,25 @@ same bar, so the first map changes with it. Give the second map a colour scale o
 - Labels of one level are at least 120 pixels apart, and any two labels at least 30 pixels apart.
 - Lines and labels follow log and reversed axes, like the image.
 
-On screen, the lines are traced on a grid of at most 300 by 300 cells, so they stay fast on large data. Exports trace the full grid.
+### Filled contours
+
+`rect->contourf(x, y, z)` gives each area between two levels one colour, as matplotlib's `contourf` does.
+
+```{literalinclude} snippets/colormaps.cpp
+:start-after: // [colormaps_contourf]
+:end-before: // [/colormaps_contourf]
+:language: cpp
+:dedent:
+```
+
+![Filled contours with a colour bar in steps](images/colormaps-contourf.png)
+
+- Without `.levels` there are about seven areas between round levels that enclose the data. `.levels` takes a list or a count as well.
+- An area has the colour of the middle of its two levels. The colours span the lowest to the highest level, unless `.dataRange` says another range.
+- Nothing is drawn outside the levels. `.fill = QCP::ContourFill::AndBelow`, `AndAbove` or `Everywhere` fills there too, and the colour bar gets a pointed end.
+- The colour bar shows the same steps, with a tick at each level. A ticker you set yourself on its axis stays.
+- No lines are drawn without a `.pen`. With one, the lines run exactly along the borders of the areas.
+- `setContourFill()` does the same for a colour map or a 2D histogram you already have: the areas then replace its picture.
 
 ## 2D histograms
 

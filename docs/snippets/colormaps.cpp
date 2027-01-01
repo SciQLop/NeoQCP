@@ -135,6 +135,22 @@ DOC_SNIPPET(colormaps_contours, 600, 360)
     // [/colormaps_contours]
 }
 
+DOC_SNIPPET(colormaps_contourf, 600, 360)
+{
+    // [colormaps_contourf]
+    const int size = 80;
+    std::vector<double> x(size), y(size), z;
+    for (int i = 0; i < size; ++i)
+        x[i] = y[i] = -3 + 6.0 * i / (size - 1);
+    for (double cx : x)   // z is column after column
+        for (double cy : y)
+            z.push_back((1 - cx / 2 + std::pow(cx, 5) + std::pow(cy, 3)) * std::exp(-cx * cx - cy * cy));
+
+    customPlot->axisRect()->contourf(x, y, z, { .fill = QCP::ContourFill::AndBelow,
+                                                .pen = QPen(Qt::black, 0.5) });
+    // [/colormaps_contourf]
+}
+
 DOC_SNIPPET(colormaps_histogram2d, 600, 360)
 {
     // [colormaps_histogram2d]
