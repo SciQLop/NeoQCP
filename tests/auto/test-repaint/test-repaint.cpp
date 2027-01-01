@@ -2479,6 +2479,24 @@ void TestRepaint::antialiasingFlagsRepaintEveryLayer()
     QVERIFY(layer->dirtiedAfterDraw());
 }
 
+void TestRepaint::anInsetsGridFollowsItsRange()
+{
+    // An inset paints its grid itself, on its own background layer, also where the GPU draws the others.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto inset = plot.axisRect()->addInset(QCP::AxisRatio { 0.4, 0.1 }, QCP::AxisRatio { 0.9, 0.6 });
+    inset->xAxis()->setRange(0, 10);
+    plot.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&plot));
+    plot.replot();
+    waitUntilSettled(plot);
+    waitUntilSettled(plot);
+    QCPLayer* const layer = inset->xAxis()->grid()->layer();
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+    inset->xAxis()->setRange(1.3, 11.3);
+    QVERIFY2(layer->dirtiedAfterDraw(), "the inset's grid stays at the old range");
+}
+
 void TestRepaint::aDragLeavesNoLayerJagged()
 {
     // The item is drawn again during the drag, without antialiasing, and hangs from no axis: after

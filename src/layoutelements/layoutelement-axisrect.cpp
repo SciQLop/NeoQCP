@@ -2468,14 +2468,13 @@ void QCPAxisRect::markAffectedLayersDirty(bool invalidate)
         }
     };
 
-    const bool gpuGrid = mParentPlot && mParentPlot->gridRhiLayer() != nullptr;
     for (const auto& axisList : mAxes)
     {
         for (QCPAxis* ax : axisList)
         {
             markOnce(ax->layerRaw());
-            // A linked axis' grid is drawn by the CPU while the GPU grid has it skipped.
-            if (QCPGrid* grid = ax->gridRaw(); grid && (!gpuGrid || ax->doLinkSource()))
+            // The GPU grid skips some: a linked axis, a rect that is an inset.
+            if (QCPGrid* grid = ax->gridRaw(); grid && !(mParentPlot && mParentPlot->gridLayerDraws(ax)))
                 markOnce(grid->layerRaw());
         }
     }

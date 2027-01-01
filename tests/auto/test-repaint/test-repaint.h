@@ -95,6 +95,7 @@ private slots:
     void itemWithoutPositionsFollowsANewAxis();
     void antialiasingFlagsRepaintEveryLayer();
     void aDragLeavesNoLayerJagged();
+    void anInsetsGridFollowsItsRange();
     void multiGraphLineStyleResetsComponents();
     void colorMapDataSettersRepaint_data();
     void colorMapDataSettersRepaint();
