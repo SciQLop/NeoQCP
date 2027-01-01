@@ -100,12 +100,6 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(0, 10);
     ax->yAxis().setRange(0, 5);
-    customPlot->replot(); // lays out the axis rect, so pixel positions are known
-
-    const double px = ax->xAxis()->coordToPixel(6);
-    const double py = ax->yAxis()->coordToPixel(2.5);
-    const double key = ax->xAxis()->pixelToCoord(px); // back to 6
-
     auto marker = customPlot->add<QCPItemTracer>();
     marker->position->set(QCP::Data { 6, 2.5 });
     marker->setStyle(QCPItemTracer::tsCircle);
@@ -114,7 +108,17 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     auto label = customPlot->add<QCPItemText>();
     label->position->set(marker->position + QCP::PixelOffset { 0, -12 });
     label->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
-    label->setText(QString("data (%1, 2.5) is pixel (%2, %3)").arg(key).arg(px).arg(py));
+
+    // After each layout pass: a resize or a pan gives the same data another pixel.
+    QObject::connect(customPlot, &QCustomPlot::afterLayout, label,
+                     [ax, label]
+                     {
+                         const double px = ax->xAxis()->coordToPixel(6);
+                         const double py = ax->yAxis()->coordToPixel(2.5);
+                         const double key = ax->xAxis()->pixelToCoord(px); // back to 6
+                         label->setText(QString("data (%1, 2.5) is pixel (%2, %3)")
+                                            .arg(key).arg(px, 0, 'f', 1).arg(py, 0, 'f', 1));
+                     });
 
     QObject::connect(customPlot, &QCustomPlot::mouseMove, customPlot,
                      [customPlot, ax](QMouseEvent* event)

@@ -283,6 +283,8 @@ DOC_SNIPPET(colormaps_interpolation, 600, 300)
         map->rescaleDataRange();
         rects[r]->xAxis().setLabel(r == 1 ? "setInterpolate(true)" : "setInterpolate(false)");
     }
+    rects[1]->xAxis()->linkTo(rects[0]->xAxis());   // both show the same part of the data
+    rects[1]->yAxis()->linkTo(rects[0]->yAxis());
     // [/colormaps_interpolation]
 }
 

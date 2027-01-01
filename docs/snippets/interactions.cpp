@@ -165,10 +165,12 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     dragged->bottomRight->set(QCP::Data { 6, -0.2 });
     dragged->setPen(customPlot->selectionRect()->pen());
     dragged->setBrush(customPlot->selectionRect()->brush());
+    QObject::connect(customPlot->selectionRect(), &QCPSelectionRect::started, dragged,
+                     [dragged] { dragged->setVisible(false); });   // a real drag takes over
     // [/interactions_selection_rect]
 }
 
-DOC_SNIPPET(interactions_crosshair, 600, 360)
+DOC_CODE(interactions_crosshair)
 {
     // [interactions_crosshair]
     std::vector<double> t(200), signal(200);
