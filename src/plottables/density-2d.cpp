@@ -40,23 +40,36 @@ Axis axisFor(const std::vector<double>& numbers, double width, double narrowest,
     return axis;
 }
 
-//! How many points each bin holds: a point counts for the four bins around it, by nearness.
-std::vector<double> binned(const std::vector<double>& x, const std::vector<double>& y, const Places& keys,
-                           const Places& values)
+//! Points in bins, one column of them for each place in x. Only [first, end) of a column holds any: of points
+//! near a line, that is a small part.
+struct Bins
 {
-    std::vector<double> counts(std::size_t(keys.count) * std::size_t(values.count));
+    std::vector<double> counts;
+    std::vector<int> first, end;
+};
+
+//! How many points each bin holds: a point counts for the four bins around it, by nearness.
+Bins binned(const std::vector<double>& x, const std::vector<double>& y, const Places& keys, const Places& values)
+{
+    Bins bins { std::vector<double>(std::size_t(keys.count) * std::size_t(values.count)),
+                std::vector<int>(std::size_t(keys.count), values.count), std::vector<int>(std::size_t(keys.count)) };
     for (std::size_t n = 0; n < x.size(); ++n)
     {
         const double u = (x[n] - keys.first) / keys.step, v = (y[n] - values.first) / values.step;
         const int i = std::min(int(u), keys.count - 2), j = std::min(int(v), values.count - 2);
         const double right = u - i, above = v - j;
-        double* corner = &counts[std::size_t(i) * std::size_t(values.count) + std::size_t(j)];
+        for (const std::size_t column : { std::size_t(i), std::size_t(i) + 1 })
+        {
+            bins.first[column] = std::min(bins.first[column], j);
+            bins.end[column] = std::max(bins.end[column], j + 2);
+        }
+        double* corner = &bins.counts[std::size_t(i) * std::size_t(values.count) + std::size_t(j)];
         corner[0] += (1 - right) * (1 - above);
         corner[1] += (1 - right) * above;
         corner[values.count] += right * (1 - above);
         corner[values.count + 1] += right * above;
     }
-    return counts;
+    return bins;
 }
 } // namespace
 
@@ -99,7 +112,7 @@ qcp::stats::Density2D qcp::stats::density2D(const std::vector<double>& x, const 
     const double widthX = std::sqrt(c.xx), widthY = std::sqrt(c.yy), narrow = std::sqrt(free);
     const Axis along = axisFor(keys, widthX, widthX * narrow, cells);
     const Axis up = axisFor(values, widthY, widthY * narrow, cells);
-    const std::vector<double> counts = binned(keys, values, along.bins, up.bins);
+    const Bins points = binned(keys, values, along.bins, up.bins);
     // To share a point between two places spreads it by a sixth of a step squared, which the Gaussian leaves out.
     const auto without = [](double variance, const Places& bins)
     { return std::max(variance - bins.step * bins.step / 6, variance / 2); };
@@ -128,9 +141,11 @@ qcp::stats::Density2D qcp::stats::density2D(const std::vector<double>& x, const 
             const double dx = di * along.bins.step;
             const double move = -slope * dx / up.bins.step, whole = std::floor(move), part = move - whole;
             const double near = std::exp(-dx * dx / (2 * xx)) * (1 - part), far = std::exp(-dx * dx / (2 * xx)) * part;
-            const double* bins = &counts[std::size_t(middle + di) * std::size_t(up.bins.count)];
+            const std::size_t from = std::size_t(middle + di);
+            const double* bins = &points.counts[from * std::size_t(up.bins.count)];
             const int first = int(whole);
-            for (int j = std::max(0, -first); j < std::min(up.bins.count, up.bins.count - first - 1); ++j)
+            const int end = std::min(points.end[from], up.bins.count - first - 1);
+            for (int j = std::max(points.first[from], -first); j < end; ++j)
             {
                 column[std::size_t(j + first)] += near * bins[j];
                 column[std::size_t(j + first + 1)] += far * bins[j];

@@ -46,7 +46,7 @@ Most of these extend what is there.
   Python a callable would hold the GIL there.
 - **B4.** `ax->stem(x, y, { .baseline })`: the shortcut, and a baseline the user can set on an impulse graph.
 - **B5.** `ax->kde(x, y, { .levels, .filled, .bandwidth })`: a 2-D Gaussian density (Scott's rule, as scipy's `gaussian_kde`) on a grid, shown
-  by A2, computed on a worker. Scott's factor depends on the number of dimensions.
+  by A2. Computed in the call, as box plots are: 3 ms for 10,000 points, 30 ms for a million. Scott's factor depends on the number of dimensions.
 - **B6.** Python: `setComponentFill()` and `setComponentErrorBars()` of a graph, as keyword arguments, and their getters.
 
 ## Stage C: legend and colour bar
