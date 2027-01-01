@@ -106,6 +106,9 @@ def _scene():
     ax.yAxis().setRange(0, 60)
     ax.xAxis().setVisible(False)
     ax.yAxis().setVisible(False)
+    for axis in ax.axes():
+        axis.grid().setVisible(False)
+    plot.setInteractions(QCP.Interaction(0))  # the mouse plays, it does not move the field
     bricks = [plot.add(Brick(QRectF(column * 100 / 12, 36 + row * 3, 100 / 12, 3),
                              QColor.fromHsv(row * 50, 160, 230)))
               for row in range(6) for column in range(12)]

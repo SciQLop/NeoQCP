@@ -150,6 +150,9 @@ def _scene():
     ax.yAxis().setRange(0, Game.height)
     ax.xAxis().setVisible(False)
     ax.yAxis().setVisible(False)
+    for axis in ax.axes():
+        axis.grid().setVisible(False)
+    plot.setInteractions(QCP.Interaction(0))  # the mouse plays, it does not move the field
     rocks = plot.add(Sprites(rock_outline, QColor(200, 200, 200)))
     bullets = plot.add(Sprites(bullet_outline, QColor(255, 220, 90)))
     ship = plot.add(Sprites(ship_outline, QColor(120, 220, 255)))
