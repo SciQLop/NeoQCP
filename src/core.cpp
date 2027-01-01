@@ -73,6 +73,7 @@
 #include "layoutelements/layoutelement-textelement.h"
 #include "layoutelements/layoutelement-colorscale.h"
 
+#include <QSvgGenerator>
 #include <QTimer>
 #include "datasource/pipeline-scheduler.h"
 
@@ -4063,17 +4064,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
     settle();
     if (!alive)
         return false;
-    int newWidth, newHeight;
-    if (options.size.isEmpty())
-    {
-        newWidth = this->width();
-        newHeight = this->height();
-    }
-    else
-    {
-        newWidth = options.size.width();
-        newHeight = options.size.height();
-    }
+    const QSize size = options.size.isEmpty() ? this->size() : options.size;
 
     QPrinter printer(QPrinter::ScreenResolution);
     printer.setOutputFileName(fileName);
@@ -4081,7 +4072,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
     printer.setColorMode(QPrinter::Color);
     printer.printEngine()->setProperty(QPrintEngine::PPK_Creator, options.pdfCreator);
     printer.printEngine()->setProperty(QPrintEngine::PPK_DocumentName, options.pdfTitle);
-    const ExportViewport exportViewport(this, newWidth, newHeight);
+    const ExportViewport exportViewport(this, size.width(), size.height());
 
     QPageLayout pageLayout;
     pageLayout.setMode(QPageLayout::FullPageMode);
@@ -4091,24 +4082,52 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName,
         QPageSize(viewport().size(), QPageSize::Point, QString(), QPageSize::ExactMatch));
     printer.setPageLayout(pageLayout);
 
-    QCPPainter printpainter;
-    if (printpainter.begin(&printer))
-    {
-        printpainter.setMode(QCPPainter::pmVectorized);
-        printpainter.setMode(QCPPainter::pmNoCaching);
-        printpainter.setMode(QCPPainter::pmNonCosmetic, options.exportPen == QCP::epNoCosmetic);
-        printpainter.setWindow(mViewport);
-        if (mBackgroundBrush.style() != Qt::NoBrush && mBackgroundBrush.color() != Qt::white
-            && mBackgroundBrush.color() != Qt::transparent
-            && mBackgroundBrush.color().alpha()
-                > 0) // draw pdf background color if not white/transparent
-            printpainter.fillRect(viewport(), mBackgroundBrush);
-        draw(&printpainter);
-        printpainter.end();
-        success = alive;
-    }
+    success = drawVectors(printer, options) && alive;
 #endif // QT_NO_PRINTER
     return success;
+}
+
+/*!
+  Saves an SVG file to \a fileName on disc: lines stay sharp at any zoom, and text stays text. The
+  picture is \a options.size pixels large; if either side of it is zero, the size of the widget is
+  used. \a options.exportPen works as for \ref savePdf, and \a options.pdfTitle is the title here too.
+
+  Returns true on success.
+
+  \see savePdf, savePng
+*/
+bool QCustomPlot::saveSvg(const QString& fileName, const QCPExportOptions& options)
+{
+    const QCPEmissionScope scope;
+    const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
+    settle();
+    if (!alive)
+        return false;
+    const QSize size = options.size.isEmpty() ? this->size() : options.size;
+    const ExportViewport exportViewport(this, size.width(), size.height());
+    QSvgGenerator svg(QSvgGenerator::SvgVersion::Svg11); // the default, Tiny 1.2, has no clipping
+    svg.setFileName(fileName);
+    svg.setSize(size);
+    svg.setViewBox(QRect(QPoint(0, 0), size));
+    svg.setTitle(options.pdfTitle);
+    return drawVectors(svg, options) && alive;
+}
+
+//! Draws the plot on \a device, a page as large as the viewport. False when the device cannot be painted.
+bool QCustomPlot::drawVectors(QPaintDevice& device, const QCPExportOptions& options)
+{
+    QCPPainter painter;
+    if (!painter.begin(&device))
+        return false;
+    painter.setMode(QCPPainter::pmVectorized);
+    painter.setMode(QCPPainter::pmNoCaching);
+    painter.setMode(QCPPainter::pmNonCosmetic, options.exportPen == QCP::epNoCosmetic);
+    painter.setWindow(mViewport);
+    const QColor background = mBackgroundBrush.color();
+    if (mBackgroundBrush.style() != Qt::NoBrush && background != Qt::white && background.alpha() > 0)
+        painter.fillRect(viewport(), mBackgroundBrush);
+    draw(&painter);
+    return painter.end();
 }
 
 /*!

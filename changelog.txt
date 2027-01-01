@@ -45,6 +45,9 @@ Contours are traced on a worker thread, and a pan keeps them.
   - Lines over a QCPHistogram2D go through the centres of its bins. They were stretched by up to half a bin at the
         edges.
 
+saveSvg() writes an SVG, with the options of savePdf(). hist() takes .normalization and .range, in Python too.
+Python gets QCPHistogram.fixedRange() and setFixedRange(), QCPFillBetween.belowBrush() and setBelowBrush().
+
 Shorter calls, and what a review of the whole library found.
   - axisRect()->twinY() and twinX() give a second value or key axis, visible, without a grid, with a range of its own.
   - plot->polarArea(row, column) gives a polar area in the place of the unused axis rect, in C++ too.

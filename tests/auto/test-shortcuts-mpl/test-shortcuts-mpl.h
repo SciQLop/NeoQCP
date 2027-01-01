@@ -23,6 +23,7 @@ private slots:
     void aDeadAxisHandleIsRefusedWithOneReport();
     void errorbarWithMismatchedErrorsIsRefused();
     void histBinsItsSamples();
+    void histTakesItsNormalizationAndRange();
     void histLeavesNaNOut();
     void histOfNoSamplesIsEmpty();
     void histOfIdenticalSamplesHasOneBin();

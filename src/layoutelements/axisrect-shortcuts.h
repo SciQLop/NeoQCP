@@ -1049,6 +1049,8 @@ qcp::HandleFor<QCPHistogram> QCPAxisRect::hist(const S& samples, const QCPHistOp
     if (!histogram)
         return histogram;
     histogram->setBins(options.bins);
+    histogram->setNormalization(options.normalization);
+    histogram->setFixedRange(options.range);
     if (std::vector<double> values = qcp::stats::finiteValues(qcp::toDoubles(samples)); !values.empty())
         histogram->setData(std::move(values));
     qcp::detail::styleHist(histogram.get(), options);

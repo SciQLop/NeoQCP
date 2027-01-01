@@ -111,7 +111,7 @@ def test_legend_visibility_toggles(plot):
     assert legend.visible
 
 
-@pytest.mark.parametrize("save", ["savePng", "saveJpg", "savePdf"])
+@pytest.mark.parametrize("save", ["savePng", "saveJpg", "savePdf", "saveSvg"])
 def test_export_writes_a_file(plot, tmp_path, save):
     path = tmp_path / f"plot.{save[4:].lower()}"
     assert getattr(plot, save)(str(path))

@@ -295,12 +295,15 @@ struct QCPErrorbarOptions
 };
 
 /*!
-  How QCPAxisRect::hist() styles the histogram it makes: the number of bins, the brush and pen of
-  the bars, and the name. Unset brush and pen keep the plottable colour the rect's cycle gives.
+  How QCPAxisRect::hist() makes its histogram: the number of bins, what their heights mean, the range
+  the bins share (unset: all the samples), the brush and pen of the bars, and the name. Unset brush and
+  pen keep the plottable colour the rect's cycle gives.
 */
 struct QCPHistOptions
 {
     int bins = 10;
+    QCP::HistogramNormalization normalization = QCP::HistogramNormalization::Count;
+    std::optional<QCPRange> range = std::nullopt;
     std::optional<QBrush> brush = std::nullopt;
     std::optional<QPen> pen = std::nullopt;
     QString name = { };

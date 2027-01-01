@@ -151,6 +151,9 @@ Rows of `QCPErrorBars` and `QCPHistogram` have no key. Both drop their oldest ro
 A histogram takes a 1-D array, or a 2-D one with one column per component, and counts it on a worker.
 `dataCommitted` tells you when the bars are there. Then `histogram.histogram()` has their `edges()` and `heights()`.
 
+`rect.hist(samples, bins=30, normalization=QCP.HistogramNormalization.Density)` bins samples and draws the histogram. `range=QCPRange(0, 10)`
+sets the range the bins share.
+
 ## Data from a worker thread
 
 Only the GUI thread may touch a plot. Call `graph.feed()` on the GUI thread, and give the feed to your worker.

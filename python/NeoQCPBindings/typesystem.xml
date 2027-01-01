@@ -2887,9 +2887,28 @@
     </object-type>
     <object-type name="QCPFillBetween" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
         <modify-function signature="QCPFillBetween()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="belowBrush()const" remove="all"/>
+        <modify-function signature="setBelowBrush(std::optional&lt;QBrush&gt;)" remove="all"/>
+        <add-function signature="belowBrush()const" return-type="QBrush">
+            <inject-code class="target" position="beginning">
+                const std::optional&lt;QBrush&gt; brush = %CPPSELF-&gt;belowBrush();
+                if (!brush)
+                    Py_RETURN_NONE;
+                %PYARG_0 = %CONVERTTOPYTHON[QBrush](*brush);
+            </inject-code>
+        </add-function>
+        <add-function signature="setBelowBrush(PyObject@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%1, brush))
+                    return nullptr;
+                %CPPSELF-&gt;setBelowBrush(brush);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
@@ -3685,7 +3704,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
-        <add-function signature="hist(PyObject@samples@, int@bins@ = 10, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHistogram*">
+        <add-function signature="hist(PyObject@samples@, int@bins@ = 10, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr, QCP::HistogramNormalization@normalization@ = QCP::HistogramNormalization::Count, QCPRange*@range@ = nullptr)" return-type="QCPHistogram*">
             <inject-code class="target" position="beginning">
                 const auto samples = doublesOf(%1, "samples");
                 if (!samples)
@@ -3699,6 +3718,9 @@
                 options.name = %5;
                 options.keyAxis = axisHandle(%6);
                 options.valueAxis = axisHandle(%7);
+                options.normalization = %8;
+                if (%9)
+                    options.range = *%9;
                 QCPHistogram* histogram = %CPPSELF->hist(*samples, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPHistogram_IDX]), histogram, self);
             </inject-code>
@@ -4150,6 +4172,21 @@
         <modify-function signature="^setData\(.*$" remove="all"/>
         <modify-function signature="^addData\(.*$" remove="all"/>
         <modify-function signature="feed()" remove="all"/>
+        <modify-function signature="fixedRange()const" remove="all"/>
+        <modify-function signature="setFixedRange(std::optional&lt;QCPRange&gt;)" remove="all"/>
+        <add-function signature="fixedRange()const" return-type="QCPRange">
+            <inject-code class="target" position="beginning">
+                const std::optional&lt;QCPRange&gt; range = %CPPSELF-&gt;fixedRange();
+                if (!range)
+                    Py_RETURN_NONE;
+                %PYARG_0 = %CONVERTTOPYTHON[QCPRange](*range);
+            </inject-code>
+        </add-function>
+        <add-function signature="setFixedRange(QCPRange*@range@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                %CPPSELF-&gt;setFixedRange(%1 ? std::optional&lt;QCPRange&gt;(*%1) : std::nullopt);
+            </inject-code>
+        </add-function>
         <add-function signature="setData(PyObject@values@)" return-type="void">
             <inject-code class="target" position="beginning"><insert-template name="histogram_set_data"/></inject-code>
         </add-function>

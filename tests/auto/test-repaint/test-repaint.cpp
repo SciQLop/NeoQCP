@@ -40,6 +40,7 @@
 #include "polar/polargrid.h"
 #include "reference-image.h"
 #include <QTemporaryDir>
+#include <QXmlStreamReader>
 #include <QtWidgets/qtestsupport_widgets.h>
 #include <algorithm>
 #include <array>
@@ -251,6 +252,11 @@ QImage exportWith(QCustomPlot& plot, const QString& how, const QString& dir)
         plot.toPainter(&painter, 400, 300);
         painter.end();
         return pixmap.toImage();
+    }
+    if (how == QLatin1String("saveSvg"))
+    {
+        [[maybe_unused]] const bool saved = plot.saveSvg(dir + QStringLiteral("/plot.svg"), { .size = QSize(400, 300) });
+        return { };
     }
     [[maybe_unused]] const bool saved = plot.savePdf(dir + QStringLiteral("/plot.pdf"), QCPExportOptions { .size = QSize(400, 300) });
     return { }; // the caller checks the file
@@ -605,6 +611,7 @@ void TestRepaint::exportSettlesFirst_data()
     QTest::newRow("toPixmap") << QStringLiteral("toPixmap");
     QTest::newRow("savePng") << QStringLiteral("savePng");
     QTest::newRow("savePdf") << QStringLiteral("savePdf");
+    QTest::newRow("saveSvg") << QStringLiteral("saveSvg");
     QTest::newRow("toPainter") << QStringLiteral("toPainter");
 }
 
@@ -627,12 +634,55 @@ void TestRepaint::exportSettlesFirst()
     QVERIFY(plot->isReplotQueued()); // the screen catches up next turn
     if (how == QLatin1String("savePdf"))
         QVERIFY(QFileInfo(dir.path() + QStringLiteral("/plot.pdf")).size() > 0);
+    else if (how == QLatin1String("saveSvg"))
+    {
+        QFile svg(dir.path() + QStringLiteral("/plot.svg"));
+        QVERIFY(svg.open(QIODevice::ReadOnly));
+        const QByteArray text = svg.readAll();
+        QVERIFY(text.contains("#0000ff"));
+        QVERIFY(!text.contains("#ff0000"));
+    }
     else
     {
         QVERIFY(!image.isNull());
         QVERIFY(pixelsOfColor(image, newColor) > 50);
         QCOMPARE(pixelsOfColor(image, Qt::red), 0);
     }
+}
+
+void TestRepaint::anSvgKeepsItsTextAndItsClip()
+{
+    QTemporaryDir dir;
+    auto plot = settledPlot();
+    plot->xAxis->setLabel(QStringLiteral("time"));
+    const QString path = dir.filePath(QStringLiteral("plot.svg"));
+    QVERIFY(plot->saveSvg(path, { .size = QSize(500, 250), .pdfTitle = QStringLiteral("a title") }));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QXmlStreamReader svg(&file);
+    QString viewBox, title;
+    QStringList words;
+    int clips = 0;
+    while (!svg.atEnd())
+    {
+        if (svg.readNext() != QXmlStreamReader::StartElement)
+            continue;
+        const QString name = svg.name().toString();
+        clips += name == QLatin1String("clipPath");
+        if (name == QLatin1String("svg"))
+            viewBox = svg.attributes().value(QLatin1String("viewBox")).toString();
+        else if (name == QLatin1String("title"))
+            title = svg.readElementText();
+        else if (name == QLatin1String("text"))
+            words << svg.readElementText().trimmed();
+    }
+    QVERIFY2(!svg.hasError(), qPrintable(svg.errorString()));
+    QCOMPARE(viewBox, QStringLiteral("0 0 500 250"));
+    QCOMPARE(title, QStringLiteral("a title"));
+    QVERIFY2(words.contains(QStringLiteral("time")), qPrintable(words.join(u'|')));
+    QVERIFY(clips > 0);
+    QVERIFY(!plot->saveSvg(dir.filePath(QStringLiteral("no/such/folder.svg"))));
+    QVERIFY(plot->viewport().size() != QSize(500, 250));
 }
 
 void TestRepaint::exportShowsReadyStagedData()

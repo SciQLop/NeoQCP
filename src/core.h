@@ -549,6 +549,8 @@ public:
 
     Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName,
                                            const QCPExportOptions& options = { });
+    Q_INVOKABLE [[nodiscard]] bool saveSvg(const QString& fileName,
+                                           const QCPExportOptions& options = { });
     Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName,
                                            const QCPExportOptions& options = { });
     Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName,
@@ -1086,6 +1088,7 @@ protected:
     friend class TestHitRule;
 
 private:
+    [[nodiscard]] bool drawVectors(QPaintDevice& device, const QCPExportOptions& options);
     friend struct qcp::detail::Internals;
 
     // The GPU layers behind a layer and behind the grids, made on first use.

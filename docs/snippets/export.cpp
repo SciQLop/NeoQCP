@@ -52,6 +52,17 @@ DOC_SNIPPET(export_pdf, 600, 360)
     // [/export_pdf]
 }
 
+DOC_CODE(export_svg)
+{
+    // [export_svg]
+    customPlot->axisRect()->line(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 0, 1, 4, 9 });
+
+    QTemporaryDir dir;
+    if (!customPlot->saveSvg(dir.filePath("squares.svg"), { .size = QSize(600, 360), .pdfTitle = "Squares" }))
+        qWarning() << "could not write the SVG";
+    // [/export_svg]
+}
+
 DOC_CODE(export_formats)
 {
     // [export_formats]

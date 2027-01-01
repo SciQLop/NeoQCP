@@ -3108,6 +3108,8 @@ const QVector<InvokableRow>& invokables()
         { &QCustomPlot::staticMetaObject,
           "savePdf(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
+          "saveSvg(QString,QCPExportOptions)" },
+        { &QCustomPlot::staticMetaObject,
           "savePng(QString,QCPExportOptions)" },
         { &QCustomPlot::staticMetaObject,
           "saveJpg(QString,QCPExportOptions)" },

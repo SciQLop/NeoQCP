@@ -24,6 +24,7 @@ private slots:
     void syncReplotCancelsTheQueuedOne();
     void exportSettlesFirst_data();
     void exportSettlesFirst();
+    void anSvgKeepsItsTextAndItsClip();
 
     void anExportStacksACallOrderInsideOneRecording();
     void anExportStacksTwoItemsInAddOrder();

@@ -9,10 +9,9 @@ from PySide6.QtGui import QBrush, QColor, QPen
 
 import NeoQCP
 
-from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
-                    QCPItemAnnotation, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemText,
-                    QCPItemTracer,
-                    QCPPolarArea, QCPStatisticalBox, QCPTextStyle, QCustomPlot)
+from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemAnnotation,
+                    QCPItemEllipse, QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemText,
+                    QCPItemTracer, QCPPolarArea, QCPRange, QCPStatisticalBox, QCPTextStyle, QCustomPlot)
 
 
 @pytest.fixture
@@ -48,6 +47,20 @@ def test_hist_bins_the_samples(rect):
     hist = rect.hist([0.1, 0.5, 0.9, 1.5], bins=4)
     assert isinstance(hist, QCPHistogram)
     assert hist.bins() == 4
+
+
+def test_hist_takes_its_normalization_and_range(rect):
+    hist = rect.hist([0.5, 1.5, 1.6, 3.5], bins=4, range=QCPRange(0, 8),
+                     normalization=QCP.HistogramNormalization.Density)
+    assert hist.normalization() == QCP.HistogramNormalization.Density
+    assert (hist.fixedRange().lower, hist.fixedRange().upper) == (0, 8)
+    plain = rect.hist([0.5, 1.5], range=None)
+    assert plain.normalization() == QCP.HistogramNormalization.Count
+    assert plain.fixedRange() is None
+    plain.setFixedRange(QCPRange(0, 8))
+    assert plain.fixedRange().upper == 8
+    plain.setFixedRange(None)
+    assert plain.fixedRange() is None
 
 
 def test_boxplot_has_one_box_per_key_with_samples(rect):

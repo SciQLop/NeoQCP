@@ -135,6 +135,16 @@ void TestShortcutsMpl::histBinsItsSamples()
     QCOMPARE(histogram->histogram()->heights[0].size(), std::size_t(4));
 }
 
+void TestShortcutsMpl::histTakesItsNormalizationAndRange()
+{
+    const QCPHandle<QCPHistogram> histogram = mPlot->axisRect()->hist(
+        std::vector<double> { 0.5, 1.5, 1.6, 3.5 },
+        { .bins = 4, .normalization = QCP::HistogramNormalization::Density, .range = QCPRange(0, 8) });
+    QVERIFY(histogram);
+    QVERIFY(waitForHistogram(histogram.get()));
+    QCOMPARE(histogram->histogram()->heights[0], (std::vector<double> { 0.375, 0.125, 0, 0 }));
+}
+
 void TestShortcutsMpl::histLeavesNaNOut()
 {
     QCPAxisRect* rect = mPlot->axisRect();

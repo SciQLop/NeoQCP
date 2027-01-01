@@ -1,6 +1,6 @@
 # Export
 
-A plot can be saved as PNG, JPEG, BMP or PDF, rendered to a `QPixmap`, or drawn with your own painter.
+A plot can be saved as PNG, JPEG, BMP, PDF or SVG, rendered to a `QPixmap`, or drawn with your own painter.
 None of these needs the plot on screen. A plot that was never shown exports just as well.
 This page shows each route, what the size and scale parameters do, and how an export differs from what the screen shows.
 
@@ -61,6 +61,24 @@ The images on this page were made exactly like this: 600 × 360 at scale 2.
 - Colour maps are embedded as images, even in a PDF.
 
 Qt built without printer support (`QT_NO_PRINTER`) cannot write PDFs. `savePdf()` then returns `false`.
+
+## Save an SVG
+
+`saveSvg()` writes vector graphics too, for a web page or a vector editor. It takes the same options as `savePdf()`.
+`.size` is in pixels, and `.pdfTitle` is the title of the picture.
+
+```{literalinclude} snippets/export.cpp
+:start-after: // [export_svg]
+:end-before: // [/export_svg]
+:language: cpp
+:dedent:
+```
+
+Text stays text: the program that shows the picture needs the font, or it takes another.
+
+## Several plots in one PDF
+
+`savePdf()` writes one page. For more, give `toPainter()` a `QPdfWriter` and call its `newPage()` between two plots, as in [Draw with your own painter](#draw-with-your-own-painter).
 
 ## Render to a pixmap
 
