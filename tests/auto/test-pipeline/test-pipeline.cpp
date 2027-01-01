@@ -5330,6 +5330,7 @@ void TestPipeline::zoomRebuildsTheContourLabelTile()
     hist->setContourLabelEnabled(true);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
+    QTRY_VERIFY(!hist->busy());
     mPlot->replot();
     QVERIFY(!hist->lastContourLabels().isEmpty());
     const int recordings = hist->mCore.recordingCount();
@@ -5346,6 +5347,7 @@ void TestPipeline::zoomKeepsTheContourRecordingWithoutLabels()
     hist->setAutoContourLevels(3);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
+    QTRY_VERIFY(!hist->busy());
     mPlot->replot();
     const int recordings = hist->mCore.recordingCount();
 

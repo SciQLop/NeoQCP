@@ -1,19 +1,20 @@
 #include "contour-overlay.h"
 #include <Profiling.hpp>
-#include <QFontMetricsF>
+#include <QLineF>
 #include <QtMath>
 #include <algorithm>
 #include <axis/axis.h>
 #include <cmath>
 #include <core.h>
 #include <layoutelements/layoutelement-axisrect.h>
-#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
-#include <datasource/colormap-data.h>
+#include <datasource/datasource-2d.h>
 #include <misuse.h>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -23,7 +24,7 @@ bool QCPContourOverlay::setLevels(const QVector<double>& levels)
     const bool changed = mLevels != levels;
     mLevels = levels;
     mAutoCount = 0;
-    invalidate();
+    retrace();
     return changed;
 }
 
@@ -33,7 +34,7 @@ bool QCPContourOverlay::setAutoLevels(int count)
     const bool changed = !mLevels.isEmpty();
     mAutoCount = qMax(0, count);
     mLevels.clear();
-    invalidate();
+    retrace();
     return changed;
 }
 
@@ -42,7 +43,7 @@ bool QCPContourOverlay::setPen(const QPen& pen)
     if (pen == mPen)
         return false;
     mPen = pen;
-    invalidate();
+    mPlaced.reset();
     return true;
 }
 
@@ -53,7 +54,7 @@ bool QCPContourOverlay::setStyles(const QVector<QCPContourStyle>& styles)
     if (styles == mStyles)
         return false;
     mStyles = styles;
-    invalidate();
+    mPlaced.reset();
     return true;
 }
 
@@ -67,7 +68,7 @@ bool QCPContourOverlay::setLabelFormat(const QCPContourLabelFormat& format)
     if (mLabelFormat == format)
         return false;
     mLabelFormat = format;
-    invalidate();
+    mPlaced.reset();
     return true;
 }
 
@@ -87,58 +88,17 @@ bool sameSign(const QCPRange& range)
     return range.lower > 0 || range.upper < 0;
 }
 
-bool drawable(const QCPColorMapData* grid)
+QVector<double> automaticLevels(const QCPRange& bounds, int count, const QCPScale& dataScale)
 {
-    if (!grid || grid->keySize() < 2 || grid->valueSize() < 2)
-        return false;
-    const QCPRange bounds = grid->dataBounds();
-    const double keySpan = grid->keyRange().size();
-    const double valueSpan = grid->valueRange().size();
-    return bounds.lower < bounds.upper && std::isfinite(bounds.lower) && std::isfinite(bounds.upper)
-        && keySpan > 0 && valueSpan > 0 && std::isfinite(keySpan) && std::isfinite(valueSpan);
-}
-
-QRectF gridRect(const QCPColorMapData* grid, const QCPAxis* keyAxis, const QCPAxis* valueAxis)
-{
-    const QCPRange keys = grid->keyRange();
-    const QCPRange values = grid->valueRange();
-    if (keyAxis->orientation() == Qt::Vertical)
-        return QRectF(QPointF(valueAxis->coordToPixel(values.upper), keyAxis->coordToPixel(keys.lower)),
-                      QPointF(valueAxis->coordToPixel(values.lower), keyAxis->coordToPixel(keys.upper)));
-    return QRectF(QPointF(keyAxis->coordToPixel(keys.lower), valueAxis->coordToPixel(values.upper)),
-                  QPointF(keyAxis->coordToPixel(keys.upper), valueAxis->coordToPixel(values.lower)));
-}
-
-QPointF dataPoint(const QCPColorMapData* grid, const QLineF& segment, bool second,
-                  const QCPScale& keyScale, const QCPScale& valueScale)
-{
-    const QCPRange keys = grid->keyRange();
-    const QCPRange values = grid->valueRange();
-    const double u = second ? segment.x2() : segment.x1();
-    const double v = second ? segment.y2() : segment.y1();
-    const double key = keyScale.isLog() && sameSign(keys)
-        ? keys.lower * std::pow(keys.upper / keys.lower, u)
-        : (keyScale.isSymlog()
-               ? keyScale.fromScale(keyScale.toScale(keys.lower)
-                                    + u * (keyScale.toScale(keys.upper)
-                                           - keyScale.toScale(keys.lower)))
-               : keys.lower + u * keys.size());
-    const double value = valueScale.isLog() && sameSign(values)
-        ? values.upper * std::pow(values.lower / values.upper, v)
-        : (valueScale.isSymlog()
-               ? valueScale.fromScale(valueScale.toScale(values.upper)
-                                      + v * (valueScale.toScale(values.lower)
-                                             - valueScale.toScale(values.upper)))
-               : values.upper - v * values.size());
-    return QPointF(key, value);
-}
-
-QPointF gridToPixel(const QRectF& imageRect, bool keyIsVertical, double u, double v)
-{
-    return keyIsVertical
-        ? QPointF(imageRect.left() + v * imageRect.width(), imageRect.top() + u * imageRect.height())
-        : QPointF(imageRect.left() + u * imageRect.width(),
-                  imageRect.top() + v * imageRect.height());
+    const bool isLinear = dataScale.isLinear() || (dataScale.isLog() && !sameSign(bounds));
+    const double sign = !isLinear && dataScale.isLog() && bounds.upper < 0 ? -1.0 : 1.0;
+    const auto position = [&](double value) { return isLinear ? value : dataScale.toScale(value); };
+    const double from = position(bounds.lower);
+    const double step = (position(bounds.upper) - from) / (count + 1);
+    QVector<double> levels;
+    for (int i = 1; i <= count; ++i)
+        levels << (isLinear ? from + i * step : sign * dataScale.fromScale(from + i * step));
+    return levels;
 }
 
 bool clipToRect(QPointF& a, QPointF& b, const QRectF& rect)
@@ -167,6 +127,7 @@ bool clipToRect(QPointF& a, QPointF& b, const QRectF& rect)
         b = start + delta * tMax;
     return true;
 }
+
 //! The pixels of a contour line without a gap, no more than kSpotStep apart where it is straight.
 using Strand = std::vector<QPointF>;
 constexpr double kSpotStep = 4.0;
@@ -182,25 +143,24 @@ struct LabelSpot
 
 double pixelsBetween(const QPointF& a, const QPointF& b)
 {
-    return std::hypot(b.x() - a.x(), b.y() - a.y());
+    const QPointF way = b - a; // not std::hypot: pixels do not overflow, and it takes much longer
+    return std::sqrt(QPointF::dotProduct(way, way));
 }
 
-template <typename Segments>
-std::vector<Strand> visibleStrands(const Segments& segments, const QRectF& imageRect,
-                                   bool keyIsVertical, const QRectF& visible)
+//! The parts of a line that lie in \a visible, with a point every few pixels.
+std::vector<Strand> visibleStrands(std::span<const QPointF> line, const QRectF& visible)
 {
     std::vector<Strand> strands;
-    for (const auto& segment : segments)
+    for (std::size_t i = 1; i < line.size(); ++i)
     {
-        QPointF a = gridToPixel(imageRect, keyIsVertical, segment.a.x(), segment.a.y());
-        QPointF b = gridToPixel(imageRect, keyIsVertical, segment.b.x(), segment.b.y());
+        QPointF a = line[i - 1], b = line[i];
         if (!clipToRect(a, b, visible))
             continue;
         if (strands.empty() || pixelsBetween(strands.back().back(), a) > 1e-3)
             strands.push_back({ a });
         const int steps = std::max(1, qCeil(pixelsBetween(a, b) / kSpotStep));
-        for (int i = 1; i <= steps; ++i)
-            strands.back().push_back(a + (b - a) * i / steps);
+        for (int k = 1; k <= steps; ++k)
+            strands.back().push_back(a + (b - a) * k / steps);
     }
     return strands;
 }
@@ -259,140 +219,273 @@ void appendSpots(std::vector<LabelSpot>& spots, const Strand& strand, const QSiz
         sinceLast += pixelsBetween(strand[first], strand[first + 1]);
     }
 }
+
+QRectF boxOf(std::span<const QPointF> points)
+{
+    double left = qInf(), right = -qInf(), top = qInf(), bottom = -qInf();
+    for (const QPointF& point : points)
+    {
+        left = std::min(left, point.x());
+        right = std::max(right, point.x());
+        top = std::min(top, point.y());
+        bottom = std::max(bottom, point.y());
+    }
+    return QRectF(QPointF(left, top), QPointF(right, bottom));
+}
+
+//! The best place on \a line of a label that \a fits beside the others.
+std::optional<LabelSpot> spotFor(std::span<const QPointF> line, const QRectF& box, const QSizeF& size,
+                                 const QRectF& visible, const auto& fits)
+{
+    // A label lies along its line: one that spans less than the text has no room for it.
+    const double width = std::min(box.right(), visible.right()) - std::max(box.left(), visible.left());
+    const double height = std::min(box.bottom(), visible.bottom()) - std::max(box.top(), visible.top());
+    if (width < 0 || height < 0 || std::hypot(width, height) < size.width())
+        return std::nullopt;
+    std::vector<LabelSpot> spots;
+    for (const Strand& strand : visibleStrands(line, visible))
+        appendSpots(spots, strand, size);
+    std::ranges::stable_sort(spots, {}, &LabelSpot::rank);
+    const auto spot = std::ranges::find_if(
+        spots, [&](const LabelSpot& at) { return visible.contains(at.box) && fits(at.box.center()); });
+    return spot != spots.end() ? std::optional(*spot) : std::nullopt;
+}
+
+//! The pieces of \a points, which NaN points part: where each starts and ends.
+std::vector<std::pair<std::size_t, std::size_t>> piecesOf(std::span<const QPointF> points)
+{
+    std::vector<std::pair<std::size_t, std::size_t>> pieces;
+    for (std::size_t begin = 0; begin < points.size();)
+    {
+        std::size_t end = begin;
+        while (end < points.size() && !std::isnan(points[end].x()))
+            ++end;
+        pieces.emplace_back(begin, end);
+        begin = end + 1;
+    }
+    return pieces;
+}
+
+//! The turned box a label takes out of its line, a little larger than its text.
+struct Cut
+{
+    QPointF centre;
+    QPointF direction;
+    double halfWidth = 0;
+    double halfHeight = 0;
+
+    Cut(const LabelSpot& spot, const QSizeF& text)
+        : centre(spot.box.center())
+        , direction(std::cos(qDegreesToRadians(spot.angle)), std::sin(qDegreesToRadians(spot.angle)))
+        , halfWidth(text.width() / 2 + 3.0)
+        , halfHeight(text.height() / 2 + 2.0)
+    {
+    }
+
+    //! In the label's own frame, where the box is upright and centred on zero.
+    [[nodiscard]] QPointF local(const QPointF& point) const
+    {
+        const QPointF offset = point - centre;
+        return { QPointF::dotProduct(offset, direction),
+                 QPointF::dotProduct(offset, QPointF(-direction.y(), direction.x())) };
+    }
+
+    [[nodiscard]] bool mayTouch(const QRectF& box) const
+    {
+        const double reach = std::hypot(halfWidth, halfHeight);
+        return box.left() <= centre.x() + reach && box.right() >= centre.x() - reach
+            && box.top() <= centre.y() + reach && box.bottom() >= centre.y() - reach;
+    }
+
+    //! Which part of the way from \a a to \a b is under the label; 1 to 0 for none.
+    [[nodiscard]] std::pair<double, double> hidden(const QPointF& a, const QPointF& b) const
+    {
+        const QPointF from = local(a), way = local(b) - from;
+        double begin = 0, end = 1;
+        const auto clip = [&](double start, double delta, double limit)
+        {
+            if (std::abs(delta) < 1e-12)
+            {
+                if (std::abs(start) > limit)
+                    end = -1;
+                return;
+            }
+            const auto [first, second] = std::minmax({ (-limit - start) / delta, (limit - start) / delta });
+            begin = std::max(begin, first);
+            end = std::min(end, second);
+        };
+        clip(from.x(), way.x(), halfWidth);
+        clip(from.y(), way.y(), halfHeight);
+        return begin < end ? std::pair(begin, end) : std::pair(1.0, 0.0);
+    }
+};
+
+//! Writes a line without what its labels hide. A point that stays is the data's own, and only the
+//! new ends are turned back from pixels.
+class CutLine
+{
+public:
+    CutLine(std::vector<QPointF>& out, const std::vector<Cut>& cuts, const QCPTransform& frame)
+        : mOut(out), mCuts(cuts), mFrame(frame)
+    {
+    }
+
+    void append(std::span<const QPointF> data, std::span<const QPointF> pixels)
+    {
+        const QRectF box = boxOf(pixels);
+        mNear.clear();
+        std::ranges::copy_if(mCuts, std::back_inserter(mNear), [&](const Cut& cut) { return cut.mayTouch(box); });
+        partFromLast();
+        if (mNear.empty())
+        {
+            mOut.insert(mOut.end(), data.begin(), data.end());
+            return;
+        }
+        mIsJoined = false;
+        for (std::size_t i = 1; i < data.size(); ++i)
+            appendSegment(data[i - 1], data[i], pixels[i - 1], pixels[i]);
+    }
+
+private:
+    void appendSegment(const QPointF& dataA, const QPointF& dataB, const QPointF& a, const QPointF& b)
+    {
+        mHidden.clear();
+        for (const Cut& cut : mNear)
+            if (const auto part = cut.hidden(a, b); part.first < part.second)
+                mHidden.push_back(part);
+        std::ranges::sort(mHidden);
+        const auto pointAt = [&](double t)
+        {
+            if (t <= 0 || t >= 1)
+                return t <= 0 ? dataA : dataB;
+            const QCP::Data at = mFrame.inverse(a + (b - a) * t);
+            return QPointF(at.x, at.y);
+        };
+        const auto show = [&](double from, double to)
+        {
+            if (to - from < 1e-9)
+                return;
+            if (!mIsJoined)
+            {
+                partFromLast();
+                mOut.push_back(pointAt(from));
+            }
+            mOut.push_back(pointAt(to));
+            mIsJoined = true;
+        };
+        double from = 0;
+        for (const auto& [begin, end] : mHidden)
+        {
+            show(from, begin);
+            mIsJoined = false;
+            from = std::max(from, end);
+        }
+        show(from, 1);
+    }
+
+    void partFromLast()
+    {
+        if (!mOut.empty() && !std::isnan(mOut.back().x()))
+            mOut.emplace_back(qQNaN(), qQNaN());
+    }
+
+    std::vector<QPointF>& mOut;
+    const std::vector<Cut>& mCuts;
+    const QCPTransform& mFrame;
+    std::vector<Cut> mNear;
+    std::vector<std::pair<double, double>> mHidden;
+    bool mIsJoined = false; //!< the last point written is where the next segment starts
+};
 } // namespace
 
-QVector<double> QCPContourOverlay::resolveLevels(const QCPColorMapData* grid,
-                                                 const QCPScale& dataScale) const
+// -- Tracing --
+
+struct QCPContourOverlay::Bounds
 {
-    QVector<double> levels;
-    if (!mLevels.isEmpty())
-    {
-        std::copy_if(mLevels.cbegin(), mLevels.cend(), std::back_inserter(levels),
-                     [](double level) { return std::isfinite(level); });
-        return levels;
-    }
-    const QCPRange bounds = grid->dataBounds();
-    if (dataScale.isLog() && sameSign(bounds))
-    {
-        const double ratio = std::pow(bounds.upper / bounds.lower, 1.0 / (mAutoCount + 1));
-        for (int i = 1; i <= mAutoCount; ++i)
-            levels.append(bounds.lower * std::pow(ratio, i));
-    }
-    else if (dataScale.isSymlog())
-    {
-        const double lo = dataScale.toScale(bounds.lower);
-        const double step = (dataScale.toScale(bounds.upper) - lo) / (mAutoCount + 1);
-        for (int i = 1; i <= mAutoCount; ++i)
-            levels.append(dataScale.fromScale(lo + i * step));
-    }
+    std::once_flag once; // an export may ask while a job does
+    QCPRange range;
+    bool found = false;
+};
+
+void QCPContourOverlay::setSource(std::shared_ptr<const QCPDataSource2D> source)
+{
+    mSource = std::move(source);
+    mBounds = std::make_shared<Bounds>();
+    mIsNewSource = true; // the same source may hold other values now, and none clears the lines
+}
+
+void QCPContourOverlay::setOptions(const QCPContourExtractor::Options& options)
+{
+    mOptions = options;
+}
+
+std::optional<QCPContourOverlay::Wanted> QCPContourOverlay::wanted() const
+{
+    if (!active() || !mSource || !mKeyAxis || !mValueAxis || !mKeyAxis->axisRectRaw())
+        return std::nullopt;
+    const auto viewport = ViewportParams::fromAxes(mKeyAxis, mValueAxis);
+    return Wanted { mSource, mLevels, mAutoCount, mOptions,
+                    QCPContourExtractor::viewFor(*mSource, viewport) };
+}
+
+std::shared_ptr<QCPContourTrace> QCPContourOverlay::trace(const QCPDataSource2D& source,
+                                                          const Wanted& wanted, Bounds& bounds)
+{
+    std::call_once(bounds.once, [&] { bounds.range = source.zRange(bounds.found); });
+    auto result = std::make_shared<QCPContourTrace>();
+    const QCPRange range = bounds.range;
+    if (!bounds.found || !std::isfinite(range.lower) || !std::isfinite(range.upper) || range.lower >= range.upper)
+        return result;
+    if (wanted.levels.isEmpty())
+        result->levels = automaticLevels(range, wanted.autoCount, wanted.options.dataScale);
     else
-    {
-        const double step = (bounds.upper - bounds.lower) / (mAutoCount + 1);
-        for (int i = 1; i <= mAutoCount; ++i)
-            levels.append(bounds.lower + i * step);
-    }
-    return levels;
+        std::ranges::copy_if(wanted.levels, std::back_inserter(result->levels),
+                             [](double level) { return std::isfinite(level); });
+    result->lines = QCPContourExtractor::extract(source, result->levels, wanted.view, wanted.options);
+    return result;
 }
 
-const QCPContourOverlay::Lines& QCPContourOverlay::linesFor(const QCPColorMapData* grid,
-                                                            const Key& key, bool exporting)
+void QCPContourOverlay::retrace()
 {
-    for (const Lines& cached : mCache)
-        if (cached.key == key)
-            return cached;
-    PROFILE_HERE_N("QCPContourOverlay::extract");
-    Lines& slot = mCache[exporting ? 1 : 0];
-    slot.key = key;
-    slot.lines = QCPContourExtractor::extract(grid, key.levels, key.maxDim);
-    slot.chains = buildChains(slot.lines);
-    return slot;
+    auto now = wanted();
+    if (isTraced(now))
+        return;
+    mIsNewSource = false;
+    mTraced = now;
+    const auto source = now ? std::exchange(now->source, nullptr) : nullptr;
+    if (now)
+        mPipeline.setTransform(TransformKind::ViewportIndependent,
+                               [now = *std::move(now), bounds = mBounds](const QCPDataSource2D& cells,
+                                                                         const ViewportParams&, std::any&)
+                               { return trace(cells, now, *bounds); });
+    mPipeline.setSource(source); // last: a slot of busyChanged may delete the owner
 }
 
-QVector<QCPContourOverlay::Chain> QCPContourOverlay::buildChains(
-    const QVector<QCPContourExtractor::ContourLine>& lines) const
+void QCPContourOverlay::followAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
 {
-    QVector<Chain> chains;
-    for (const QCPContourExtractor::ContourLine& line : lines)
+    for (const auto& link : std::exchange(mLinks, {}))
+        QObject::disconnect(link);
+    mKeyAxis = keyAxis;
+    mValueAxis = valueAxis;
+    for (QCPAxis* axis : { keyAxis, valueAxis })
     {
-        QVector<ChainSegment> segments;
-        segments.reserve(line.segments.size());
-        for (const QLineF& segment : line.segments)
-            if (QLineF(segment.p1(), segment.p2()).length() > 1e-12)
-                segments.append({ segment.p1(), segment.p2() });
-        if (segments.isEmpty())
+        if (!axis)
             continue;
-        const auto keyOf = [](const QPointF& point)
-        {
-            return std::pair<qint64, qint64> { qRound64(point.x() * 1e8), qRound64(point.y() * 1e8) };
-        };
-        std::map<std::pair<qint64, qint64>, std::vector<std::pair<int, int>>> incidence;
-        for (int i = 0; i < int(segments.size()); ++i)
-        {
-            incidence[keyOf(segments[std::size_t(i)].a)].push_back({ i, 0 });
-            incidence[keyOf(segments[std::size_t(i)].b)].push_back({ i, 1 });
-        }
-        QVector<bool> used(segments.size(), false);
-        const auto unusedAt = [&](const std::pair<qint64, qint64>& key)
-            -> std::optional<std::pair<int, int>>
-        {
-            const auto found = incidence.find(key);
-            if (found == incidence.end())
-                return std::nullopt;
-            for (const auto& entry : found->second)
-                if (!used[std::size_t(entry.first)])
-                    return entry;
-            return std::nullopt;
-        };
-        for (int start = 0; start < int(segments.size()); ++start)
-        {
-            if (used[std::size_t(start)])
-                continue;
-            used[std::size_t(start)] = true;
-            QVector<ChainSegment> forward;
-            forward.append(segments[std::size_t(start)]);
-            auto forwardKey = keyOf(segments[std::size_t(start)].b);
-            while (const auto next = unusedAt(forwardKey))
-            {
-                const int index = next->first;
-                const int end = next->second;
-                used[std::size_t(index)] = true;
-                const ChainSegment& segment = segments[std::size_t(index)];
-                if (end == 0)
-                {
-                    forward.append({ segment.a, segment.b });
-                    forwardKey = keyOf(segment.b);
-                }
-                else
-                {
-                    forward.append({ segment.b, segment.a });
-                    forwardKey = keyOf(segment.a);
-                }
-            }
-            QVector<ChainSegment> backward;
-            auto backwardKey = keyOf(segments[std::size_t(start)].a);
-            while (const auto next = unusedAt(backwardKey))
-            {
-                const int index = next->first;
-                const int end = next->second;
-                used[std::size_t(index)] = true;
-                const ChainSegment& segment = segments[std::size_t(index)];
-                if (end == 1)
-                {
-                    backward.prepend({ segment.a, segment.b });
-                    backwardKey = keyOf(segment.a);
-                }
-                else
-                {
-                    backward.prepend({ segment.b, segment.a });
-                    backwardKey = keyOf(segment.b);
-                }
-            }
-            backward += forward;
-            chains.append({ line.level, backward });
-        }
+        mLinks << QObject::connect(axis, &QCPAxis::rangeChanged, &mPipeline, [this] { retrace(); })
+               << QObject::connect(axis, &QCPAxis::scaleChanged, &mPipeline, [this] { retrace(); });
     }
-    return chains;
+    // A resize changes how many cells a pixel shows, and no axis tells it. Later, for a layout can be
+    // part of a paint.
+    if (QCustomPlot* plot = keyAxis ? keyAxis->parentPlot().get() : nullptr)
+        mLinks << QObject::connect(plot, &QCustomPlot::afterLayout, &mPipeline, [this]
+        {
+            if (!isTraced(wanted()))
+                QMetaObject::invokeMethod(&mPipeline, [this] { retrace(); }, Qt::QueuedConnection);
+        });
+    retrace();
 }
+
+// -- Drawing --
 
 QPen QCPContourOverlay::penForLevel(double level) const
 {
@@ -419,237 +512,169 @@ QString QCPContourOverlay::labelForLevel(double level) const
     return QString::number(level, format, qBound(0, mLabelFormat.precision, 99));
 }
 
-void QCPContourOverlay::clear()
+void QCPContourOverlay::draw(QCPDrawContext& context)
 {
-    mDrawn = nullptr;
     mLastLevels.clear();
     mLastLabels.clear();
+    if (!context.exporting())
+    {
+        if (const auto* trace = mPipeline.result())
+            drawLines(context, *trace);
+        return;
+    }
+    const auto now = wanted();
+    if (!now)
+        return;
+    if (isTraced(now) && !mPipeline.isBusy() && mPipeline.result())
+        return drawLines(context, *mPipeline.result());
+    std::shared_ptr<QCPContourTrace> made;
+    if (qcp::detail::succeeds([&] { made = trace(*mSource, *now, *mBounds); }))
+        drawLines(context, *made);
 }
 
-QVector<QCPContourOverlay::PlacedLabel> QCPContourOverlay::placeLabels(
-    const QCPColorMapData* grid, const Lines& lines, const QCPAxis* keyAxis,
-    const QCPAxis* valueAxis)
+int QCPContourOverlay::directionsOfLabels() const
 {
-    QVector<PlacedLabel> placed;
-    if (!keyAxis || !valueAxis || !keyAxis->axisRectRaw())
-        return placed;
-    const bool keyIsVertical = keyAxis->orientation() == Qt::Vertical;
-    const QRectF imageRect = gridRect(grid, keyAxis, valueAxis);
-    const QRectF visible = imageRect.normalized().intersected(keyAxis->axisRectRaw()->rect());
-    if (visible.isEmpty())
-        return placed;
+    if (!mLabelsEnabled || !mKeyAxis || !mValueAxis)
+        return 0;
+    return (mKeyAxis->orientation() == Qt::Vertical ? 20 : 10) + 3 * mKeyAxis->pixelOrientation()
+        + mValueAxis->pixelOrientation();
+}
 
-    for (const Chain& chain : lines.chains)
+struct QCPContourOverlay::Placed
+{
+    struct Text
     {
-        const QPen pen = penForLevel(chain.level);
+        double level;
+        QCP::Data at;
+        QString text;
         QCPTextStyle style;
-        style.font = QFont();
+        QSize size;
+    };
+    std::vector<std::pair<std::shared_ptr<const std::vector<QPointF>>, QPen>> lines;
+    std::vector<Text> texts;
+    // What it is good for.
+    std::vector<std::shared_ptr<const std::vector<QPointF>>> uncut;
+    std::optional<QCPKeyWindow> keys;
+    std::optional<QCPKeyWindow> values;
+    int directions = 0;
+};
+
+void QCPContourOverlay::drawLines(QCPDrawContext& context, const QCPContourTrace& trace)
+{
+    PROFILE_HERE_N("QCPContourOverlay::drawLines");
+    mLastLevels = trace.levels;
+    if (!mLabelsEnabled || trace.lines.empty() || !mKeyAxis || !mValueAxis || !mKeyAxis->axisRectRaw())
+    {
+        for (const auto& line : trace.lines)
+            context.polyline(line.points, penForLevel(line.level));
+        return;
+    }
+    const auto isStillGood = [&]
+    {
+        return mPlaced && mPlaced->keys && mPlaced->directions == directionsOfLabels()
+            && std::ranges::equal(mPlaced->uncut, trace.lines, {}, {}, &QCPContourExtractor::ContourLine::points)
+            && !qcpLeftTheWindow(mKeyAxis, mPlaced->keys) && !qcpLeftTheWindow(mValueAxis, mPlaced->values);
+    };
+    if (!context.exporting() && isStillGood())
+        context.keepWindows(*mPlaced->keys, *mPlaced->values);
+    else
+        placeLabels(context, trace);
+    for (const auto& [points, pen] : mPlaced->lines)
+        context.polyline(points, pen);
+    const QCPTransform frame(mKeyAxis, mValueAxis);
+    const QRectF view = mKeyAxis->axisRectRaw()->rect();
+    for (const auto& text : mPlaced->texts)
+    {
+        context.text(text.at, text.text, text.style, text.size);
+        const QCP::Pixels at = frame.map(text.at);
+        if (view.contains(QPointF(at.x, at.y)))
+            mLastLabels.append({ text.level, QPointF(at.x, at.y) });
+    }
+}
+
+void QCPContourOverlay::placeLabels(QCPDrawContext& context, const QCPContourTrace& trace)
+{
+    PROFILE_HERE_N("QCPContourOverlay::placeLabels");
+    mPlaced = std::make_shared<Placed>();
+    mPlaced->directions = directionsOfLabels();
+    for (const auto& line : trace.lines)
+        mPlaced->uncut.push_back(line.points);
+
+    const QCPTransform frame(mKeyAxis, mValueAxis);
+    const QRectF view = mKeyAxis->axisRectRaw()->rect();
+    // The view first: a line that shows has its label where it can be read at once.
+    std::vector<QRectF> places { view };
+    if (!context.exporting())
+    {
+        context.spareZooms();
+        const QCPRange keys = context.keyWindow().keys;
+        const QCPRange values = context.valueWindow();
+        mPlaced->keys = context.drawList().keyWindow;
+        mPlaced->values = context.drawList().valueWindow;
+        const QCP::Pixels a = frame.map(QCP::Data { keys.lower, values.lower });
+        const QCP::Pixels b = frame.map(QCP::Data { keys.upper, values.upper });
+        const QRectF window = QRectF(QPointF(a.x, a.y), QPointF(b.x, b.y)).normalized();
+        for (const int i : { -1, 0, 1 })
+            for (const int j : { -1, 0, 1 })
+                if (i != 0 || j != 0)
+                    places.push_back(view.translated(i * view.width(), j * view.height()).intersected(window));
+    }
+
+    std::vector<Label> taken;
+    std::vector<QPointF> pixels;
+    for (const auto& line : trace.lines)
+    {
+        const QPen pen = penForLevel(line.level);
+        const QString text = labelForLevel(line.level);
+        QCPTextStyle style;
+        // Hinting fits letters to the pixel grid, which turned letters do not follow. It takes most of
+        // the time here, for each angle has letters of its own.
+        style.font.setHintingPreference(QFont::PreferNoHinting);
         style.color = pen.color();
         style.alignment = Qt::AlignCenter;
         style.textFlags = Qt::AlignCenter;
-        const QString text = labelForLevel(chain.level);
-        const QSize glyphSize = qcpMeasureText(style, text);
-        std::vector<LabelSpot> spots;
-        for (const Strand& strand : visibleStrands(chain.segments, imageRect, keyIsVertical, visible))
-            appendSpots(spots, strand, glyphSize);
-        std::ranges::stable_sort(spots, {}, &LabelSpot::rank);
-        const auto spot = std::ranges::find_if(
-            spots, [&](const LabelSpot& at)
-            { return visible.contains(at.box) && labelFits(at.box.center(), chain.level); });
-        if (spot == spots.end())
-            continue;
-        placed.append(PlacedLabel { chain.level, spot->box.center(), text, glyphSize, spot->angle, pen });
-        mLastLabels.append({ chain.level, spot->box.center() });
-    }
-    return placed;
-}
-
-void QCPContourOverlay::update(const QCPColorMapData* grid, QCPDrawContext& context,
-                               const QCPScale& dataScale, const QCPAxis* keyAxis,
-                               const QCPAxis* valueAxis)
-{
-    if (!active() || !drawable(grid) || !keyAxis || !valueAxis)
-    {
-        clear();
-        return;
-    }
-    const bool exportMode = context.exporting();
-    const int fullDim = std::max(grid->keySize(), grid->valueSize());
-    Key key { mGeneration, resolveLevels(grid, dataScale), std::min(kScreenMaxDim, fullDim) };
-    mDrawn = &linesFor(grid, key, false);
-    if (exportMode)
-    {
-        key.maxDim = fullDim;
-        mDrawn = &linesFor(grid, key, true);
-    }
-    mLastLevels = key.levels;
-    mLastLabels.clear();
-    QVector<PlacedLabel> placed;
-    if (mLabelsEnabled && keyAxis->axisRectRaw() && !mDrawn->lines.isEmpty())
-    {
-        context.noteTransformDependency(); // also without a label: there may be room after a zoom
-        placed = placeLabels(grid, *mDrawn, keyAxis, valueAxis);
-    }
-    recordLines(context, grid, *mDrawn, keyAxis->scale(), valueAxis->scale(), placed);
-    recordLabels(context, placed);
-}
-
-void QCPContourOverlay::recordLines(QCPDrawContext& context, const QCPColorMapData* grid,
-                                    const Lines& lines, const QCPScale& keyScale,
-                                    const QCPScale& valueScale,
-                                    const QVector<PlacedLabel>& labels) const
-{
-    struct Cut
-    {
-        QPointF position;
-        QPointF direction;
-        QPointF normal;
-        double halfWidth = 0;
-        double halfHeight = 0;
-    };
-    std::map<double, std::vector<Cut>> cuts;
-    for (const PlacedLabel& label : labels)
-    {
-        const double radians = label.angle * M_PI / 180.0;
-        const QPointF direction(std::cos(radians), std::sin(radians));
-        cuts[label.level].push_back({ label.position, direction, QPointF(-direction.y(), direction.x()),
-                                     label.glyphSize.width() * 0.5 + 3.0,
-                                     label.glyphSize.height() * 0.5 + 2.0 });
-    }
-    const QCPTransform pixelFrame = labels.isEmpty() ? QCPTransform() : context.transform();
-    for (const QCPContourExtractor::ContourLine& line : lines.lines)
-    {
-        auto points = std::make_shared<std::vector<QPointF>>();
-        points->reserve(size_t(line.segments.size()) * 3);
-        const QPen pen = penForLevel(line.level);
-        const auto foundCuts = cuts.find(line.level);
-        const bool hasLevelLabels = foundCuts != cuts.end();
-        const std::vector<Cut> noCuts;
-        const std::vector<Cut>& levelCuts = hasLevelLabels ? foundCuts->second : noCuts;
-        for (const QLineF& segment : line.segments)
+        const QSize size = qcpMeasureText(style, text);
+        const auto fits = [&](const QPointF& at)
         {
-            if (segment.x1() == segment.x2() && segment.y1() == segment.y2())
-                continue;
-            const QPointF dataA = dataPoint(grid, segment, false, keyScale, valueScale);
-            const QPointF dataB = dataPoint(grid, segment, true, keyScale, valueScale);
-            if (!hasLevelLabels)
+            return std::ranges::none_of(taken, [&](const Label& other)
             {
-                if (!points->empty())
-                    points->emplace_back(qQNaN(), qQNaN());
-                points->push_back(dataA);
-                points->push_back(dataB);
-                continue;
-            }
-            struct Piece
+                const double distance = pixelsBetween(other.position, at);
+                return distance < kLabelClearance || (other.level == line.level && distance < kLabelSpacing);
+            });
+        };
+
+        const std::span<const QPointF> data(*line.points);
+        pixels.resize(data.size());
+        frame.map(data, pixels);
+        const auto pieces = piecesOf(data);
+        std::vector<Cut> cuts;
+        for (const auto& [begin, end] : pieces)
+        {
+            const auto piece = std::span<const QPointF>(pixels).subspan(begin, end - begin);
+            const QRectF box = boxOf(piece);
+            for (const QRectF& place : places)
             {
-                QPointF a, b;
-            };
-            const auto toPixel = [&](const QPointF& point)
-            {
-                const QCP::Pixels pixel = pixelFrame.map(QCP::Data { point.x(), point.y() });
-                return QPointF(pixel.x, pixel.y);
-            };
-            QVector<Piece> pieces { { toPixel(dataA), toPixel(dataB) } };
-            bool cut = false;
-            for (const Cut& label : levelCuts)
-            {
-                QVector<Piece> remaining;
-                for (const Piece& piece : pieces)
-                {
-                    const auto local = [&](const QPointF& point)
-                    {
-                        const QPointF offset = point - label.position;
-                        return QPointF(QPointF::dotProduct(offset, label.direction),
-                                       QPointF::dotProduct(offset, label.normal));
-                    };
-                    const QPointF localA = local(piece.a);
-                    const QPointF localB = local(piece.b);
-                    double tMin = 0.0, tMax = 1.0;
-                    bool intersects = true;
-                    const auto clipAxis = [&](double start, double delta, double limit)
-                    {
-                        if (std::abs(delta) < 1e-12)
-                        {
-                            if (start < -limit || start > limit)
-                                intersects = false;
-                            return;
-                        }
-                        double first = (-limit - start) / delta;
-                        double second = (limit - start) / delta;
-                        if (first > second)
-                            std::swap(first, second);
-                        tMin = std::max(tMin, first);
-                        tMax = std::min(tMax, second);
-                        if (tMin >= tMax)
-                            intersects = false;
-                    };
-                    clipAxis(localA.x(), localB.x() - localA.x(), label.halfWidth);
-                    if (intersects)
-                        clipAxis(localA.y(), localB.y() - localA.y(), label.halfHeight);
-                    if (!intersects)
-                    {
-                        remaining.append(piece);
-                        continue;
-                    }
-                    // A piece wholly under the label leaves nothing.
-                    cut = true;
-                    const QPointF delta = piece.b - piece.a;
-                    if (tMin > 1e-9)
-                        remaining.append({ piece.a, piece.a + delta * tMin });
-                    if (tMax < 1.0 - 1e-9)
-                        remaining.append({ piece.a + delta * tMax, piece.b });
-                }
-                pieces = remaining;
-            }
-            if (!cut)
-            {
-                if (!points->empty())
-                    points->emplace_back(qQNaN(), qQNaN());
-                points->push_back(dataA);
-                points->push_back(dataB);
-                continue;
-            }
-            for (const Piece& piece : pieces)
-            {
-                const QCP::Data first = pixelFrame.inverse(piece.a);
-                const QCP::Data second = pixelFrame.inverse(piece.b);
-                if (!std::isfinite(first.x) || !std::isfinite(first.y) || !std::isfinite(second.x)
-                    || !std::isfinite(second.y))
+                const auto spot = spotFor(piece, box, size, place, fits);
+                if (!spot)
                     continue;
-                if (!points->empty())
-                    points->emplace_back(qQNaN(), qQNaN());
-                points->push_back(QPointF(first.x, first.y));
-                points->push_back(QPointF(second.x, second.y));
+                const QPointF centre = spot->box.center();
+                taken.push_back({ line.level, centre });
+                cuts.emplace_back(*spot, size);
+                style.rotation = QCP::Degrees { spot->angle };
+                mPlaced->texts.push_back({ line.level, frame.inverse(centre), text, style, size });
             }
         }
-        if (!points->empty())
-            context.polyline(points, pen);
+        if (cuts.empty())
+        {
+            mPlaced->lines.emplace_back(line.points, pen);
+            continue;
+        }
+        auto points = std::make_shared<std::vector<QPointF>>();
+        points->reserve(data.size() + 4 * cuts.size());
+        CutLine cutLine(*points, cuts, frame);
+        for (const auto& [begin, end] : pieces)
+            cutLine.append(data.subspan(begin, end - begin),
+                           std::span<const QPointF>(pixels).subspan(begin, end - begin));
+        mPlaced->lines.emplace_back(std::move(points), pen);
     }
-}
-
-void QCPContourOverlay::recordLabels(QCPDrawContext& context,
-                                     const QVector<PlacedLabel>& labels) const
-{
-    for (const PlacedLabel& label : labels)
-    {
-        QCPTextStyle style;
-        style.font = QFont();
-        style.color = label.pen.color();
-        style.alignment = Qt::AlignCenter;
-        style.textFlags = Qt::AlignCenter;
-        style.rotation = QCP::Degrees { label.angle };
-        context.text(QCP::Pixels { label.position.x(), label.position.y() }, label.text, style,
-                     label.glyphSize);
-    }
-}
-
-bool QCPContourOverlay::labelFits(const QPointF& at, double level) const
-{
-    return std::none_of(mLastLabels.cbegin(), mLastLabels.cend(),
-                        [&](const Label& placed)
-                        {
-                            const double d = QLineF(placed.position, at).length();
-                            return d < kLabelClearance
-                                || (placed.level == level && d < kLabelSpacing);
-                        });
 }

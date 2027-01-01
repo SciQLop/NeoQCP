@@ -660,6 +660,12 @@ QCPRange QCPDrawContext::valueWindow() const
     return mList->valueWindow->keys;
 }
 
+void QCPDrawContext::keepWindows(const QCPKeyWindow& keys, const QCPKeyWindow& values)
+{
+    mList->keyWindow = keys;
+    mList->valueWindow = values;
+}
+
 QCPDrawList QCPDrawContext::takeDrawList()
 {
     return std::move(*mList);

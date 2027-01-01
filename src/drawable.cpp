@@ -684,8 +684,10 @@ bool zoomedSince(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
     return qAbs(pixelsPerScale / window->pixelsPerScale - 1.0) > std::max(1e-9, roundingOfASpan(*axis));
 }
 
+}
+
 // A window promises its range and scale: a pan inside it is a translation.
-bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
+bool qcpLeftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window)
 {
     if (!window)
         return false;
@@ -693,7 +695,6 @@ bool leftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& windo
         return true;
     const QCPRange shown = axis->range();
     return shown.lower < window->keys.lower || shown.upper > window->keys.upper;
-}
 }
 
 bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
@@ -712,8 +713,8 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
     const bool everyFrame = mState->recording.everyFrame
         && (!view.plot || mState->recordedFrame != Internals::frameEpoch(*view.plot));
     // Most recordings only ask for a key window: a value zoom resolves their commands again, no more.
-    const bool windowStale = leftTheWindow(view.keyAxis, mState->recording.keyWindow)
-        || leftTheWindow(view.valueAxis, mState->recording.valueWindow);
+    const bool windowStale = qcpLeftTheWindow(view.keyAxis, mState->recording.keyWindow)
+        || qcpLeftTheWindow(view.valueAxis, mState->recording.valueWindow);
     return everyFrame
         || factsAreStale(recorded, mGeneration, epoch, itemsEpoch, object.dependencyRevision(),
                          object.dataSourceIdentity())

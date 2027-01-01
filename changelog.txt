@@ -33,6 +33,18 @@ the plot asks only on hovering moves and when a modifier key goes down or up, an
 with setCursor() back when the hover ends.
   - ABI: QCPLayerable has a new virtual, hoverCursor(); QCPIntervals::cursorAt() is now that override.
 
+Contours are traced on a worker thread, and a pan keeps them.
+  - The lines are joined, in data units, and the ones matplotlib draws. They were separate segments on at most
+        300 by 300 blocks, so a coarse grid had steps and a fine one lost detail. A line never crosses a gap in the data.
+  - A grid with more cells than pixels is traced on joined cells, and again on finer ones after a zoom.
+  - A pan moves the lines and the labels. Both were made again in each frame, with other angles. On an AMD card, a
+        pan step of 10 levels with labels on 500 by 500 cells took 47 ms and takes 16; on noisy data, 122 and 33.
+  - Automatic levels follow all the data, not the part in view: they changed during a pan.
+  - Breaking: QCPContourExtractor::extract() takes a View and Options and returns a ContourLine per level.
+  - A label outside the view is not painted. The triangles of a line that is drawn again after a pan are kept.
+  - Lines over a QCPHistogram2D go through the centres of its bins. They were stretched by up to half a bin at the
+        edges.
+
 Shorter calls, and what a review of the whole library found.
   - axisRect()->twinY() and twinX() give a second value or key axis, visible, without a grid, with a range of its own.
   - plot->polarArea(row, column) gives a polar area in the place of the unused axis rect, in C++ too.

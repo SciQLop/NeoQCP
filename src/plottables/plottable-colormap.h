@@ -233,20 +233,24 @@ signals:
 
 protected:
     void draw(QCPDrawContext& context) const override;
+    //! Labels are turned for the directions the axes point in.
+    [[nodiscard]] quint64 dependencyRevision() const override
+    {
+        return qHashMulti(0, QCPColorMapped::dependencyRevision(), mContours.directionsOfLabels());
+    }
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
 
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void colorMappingChanged() override;
-    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    bool pipelineBusy() const override { return mPipeline.isBusy() || mContours.pipeline().isBusy(); }
     //! Turns a resample still in flight into a no-op once this plottable has left the plot.
     void retireParts() override;
     void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
-        if (scheduler)
-            mPipeline.setScheduler(scheduler);
-        else
-            mPipeline.deferJobs(); // outside a plot the transforms wait, they never block
+        // Outside a plot the transforms wait, they never block.
+        for (QCPAsyncPipelineBase* pipeline : std::initializer_list<QCPAsyncPipelineBase*> { &mPipeline, &mContours.pipeline() })
+            scheduler ? pipeline->setScheduler(scheduler) : pipeline->deferJobs();
     }
     [[nodiscard]] bool canProduceContent() const override;
     void takeEdits() override;
@@ -256,8 +260,7 @@ protected:
 
 private:
     [[nodiscard]] bool needsAnotherImage() const;
-    void recordImage(QCPDrawContext& context, const QCPColorMapData& grid, QCPColormapRenderer& renderer,
-                     QCPContourOverlay& contours) const;
+    void recordImage(QCPDrawContext& context, const QCPColorMapData& grid, QCPColormapRenderer& renderer) const;
     //! Made for the export's own size, beside what the screen shows.
     void recordExport(QCPDrawContext& context);
     void installResampleTransform();

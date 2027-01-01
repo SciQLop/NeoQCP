@@ -99,6 +99,9 @@ struct QCP_LIB_DECL QCPKeyWindow
     [[nodiscard]] QCPRange widened(double pixels) const;
 };
 
+//! Whether \a axis shows another scale than \a window was made for, or a part outside it.
+[[nodiscard]] bool qcpLeftTheWindow(const QCPAxis* axis, const std::optional<QCPKeyWindow>& window);
+
 //! The key axis' pixels per data unit, as a magnitude; 0 when the range has no extent.
 [[nodiscard]] QCP_LIB_DECL double qcpKeyPixelsPerUnit(const QCPAxis* keyAxis);
 
@@ -348,6 +351,7 @@ private:
     friend class QCPGraph; //!< spares zooms, as does the next one
     friend class QCPFillBetween;
     friend class QCPStackedAreas;
+    friend class QCPContourOverlay;
 
     const QCPAxis* mKeyAxis = nullptr;
     const QCPAxis* mValueAxis = nullptr;
@@ -365,6 +369,8 @@ private:
     //! recording before: the next frame of a zoom makes the recording again. For a drawing whose cost
     //! follows the window, and that nothing far beside the view reaches into.
     void spareZooms() { mSparesZooms = true; }
+    //! For a recording made of what an earlier one placed: it is good where that one was, no further.
+    void keepWindows(const QCPKeyWindow& keys, const QCPKeyWindow& values);
     [[nodiscard]] double reach(bool zooms) const;
     //! How far keyWindow() goes beside the view, in view widths.
     [[nodiscard]] double keyReach() const { return reach(mKeysZoom); }

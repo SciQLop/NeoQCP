@@ -1445,6 +1445,50 @@ void TestDrawContext::resolveCacheIgnoresAReusedAddress()
     Q_UNUSED(address);
 }
 
+// A new image under the contours made a new recording, and its unchanged lines were made into
+// triangles again.
+void TestDrawContext::aPanKeepsTheTrianglesOfAStroke()
+{
+    Fixture fixture;
+    const auto line = std::make_shared<std::vector<QPointF>>(
+        std::vector<QPointF> { { 1, 2 }, { 3, 4 }, { qQNaN(), qQNaN() }, { 3, 1 }, { 4, 2 }, { 5, 1 } });
+    QCPResolveCache cache;
+    std::vector<float> kept;
+    const auto stroke = [&](const QPen& pen)
+    {
+        const QCPTransform transform(fixture.plot->xAxis, fixture.plot->yAxis);
+        cache.beginReplay();
+        const auto pixels = cache.pixels(line, 1, transform);
+        cache.stroke(line, pixels, transform, pen, 2.0f, kept);
+        std::vector<float> fresh;
+        qcp::extrudeStroke(pixels, pen, 2.0f, fresh);
+        return kept.size() == fresh.size()
+            && std::ranges::equal(kept, fresh, [](float a, float b) { return std::abs(a - b) < 1e-2f; });
+    };
+    for (const QPen& pen : { QPen(Qt::red), QPen(Qt::red, 1, Qt::DashLine) })
+    {
+        const quint64 before = cache.extrusionCount();
+        for (int i = 0; i < 6; ++i)
+        {
+            const QCPRange range = fixture.plot->xAxis->range();
+            fixture.plot->xAxis->setRange(range.lower + 0.25, range.upper + 0.25);
+            QVERIFY(stroke(pen));
+        }
+        QCOMPARE(cache.extrusionCount() - before, 2); // the second one is kept
+    }
+    const QPen pen(Qt::red, 1, Qt::DashLine);
+    quint64 made = cache.extrusionCount();
+    (*line)[1] = { 3, 9 }; // edited where it is
+    cache.beginReplay();
+    const QCPTransform transform(fixture.plot->xAxis, fixture.plot->yAxis);
+    cache.stroke(line, cache.pixels(line, 2, transform), transform, pen, 2.0f, kept);
+    QCOMPARE(cache.extrusionCount(), ++made);
+    fixture.plot->xAxis->setRange(0, 2); // a zoom
+    cache.stroke(line, cache.pixels(line, 2, { fixture.plot->xAxis, fixture.plot->yAxis }),
+                 { fixture.plot->xAxis, fixture.plot->yAxis }, pen, 2.0f, kept);
+    QCOMPARE(cache.extrusionCount(), ++made);
+}
+
 void TestDrawContext::resolveCacheEvictsUnusedEntries()
 {
     Fixture fixture;

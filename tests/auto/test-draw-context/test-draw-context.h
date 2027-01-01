@@ -46,6 +46,7 @@ private slots:
     void drawListIsCompact();
     void resolveCacheSurvivesNewEntries();
     void resolveCacheIgnoresAReusedAddress();
+    void aPanKeepsTheTrianglesOfAStroke();
     void resolveCacheEvictsUnusedEntries();
     void dashLengthsIncludeTheCaps();
     void emptyCustomDashIsSolid();

@@ -157,7 +157,6 @@ QCPColorMap::QCPColorMap()
 
     connect(&mPipeline, &QCPColormapPipeline::finished,
             this, [this](uint64_t generation) {
-                mContours.dataChanged();
                 mRenderer.invalidateMapImage();
                 update(); // marking schedules the repaint
                 if (generation >= mDataGeneration && !mDataAnnounced)
@@ -169,6 +168,9 @@ QCPColorMap::QCPColorMap()
             });
     connect(&mPipeline, &QCPColormapPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this] { update(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
+    mContours.setOptions({ .gapThreshold = mGapThreshold });
 }
 
 QCPColorMap::QCPColorMap(const QCPColorMapData& cells) : QCPColorMap()
@@ -179,6 +181,7 @@ QCPColorMap::QCPColorMap(const QCPColorMapData& cells) : QCPColorMap()
 void QCPColorMap::retireParts()
 {
     mPipeline.retire();
+    mContours.pipeline().retire();
     QCPPlottable::retireParts();
 }
 
@@ -205,6 +208,7 @@ void QCPColorMap::didLeavePlot()
     disconnect(mListensToLayout);
     for (const auto& link : std::exchange(mAxisLinks, {}))
         disconnect(link);
+    mContours.followAxes(nullptr, nullptr);
 }
 
 void QCPColorMap::followAxes()
@@ -221,7 +225,10 @@ void QCPColorMap::followAxes()
         mAxisLinks << connect(axis, &QCPAxis::scaleChanged, this,
                               &QCPColorMap::onViewportChanged);
     }
+    const QPointer<QCPColorMap> alive(this); // a slot of either pipeline may delete this colour map
     onViewportChanged(); // the resample was made for the old axes
+    if (alive)
+        mContours.followAxes(keyAxisRaw(), valueAxisRaw());
 }
 
 // The transform runs on the scheduler's pool, possibly after this plottable is
@@ -350,8 +357,12 @@ void QCPColorMap::setImageVisible(bool visible)
 void QCPColorMap::resampleAgain()
 {
     installResampleTransform();
+    mContours.setOptions({ .dataScale = mRenderer.dataScale(), .gapThreshold = mGapThreshold });
+    const QPointer<QCPColorMap> alive(this);
     if (mDataSource)
         mPipeline.onDataChanged();
+    if (alive)
+        mContours.retrace();
 }
 
 QCPDataSource2DOps QCPColorMap::dataSource() const
@@ -415,6 +426,7 @@ void QCPColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
     if (!source)
         update(); // no job will land and repaint
     mDataSource = std::move(source);
+    mContours.setSource(mDataSource);
     mKnownBounds.reset();
     // The view may have changed while there was nothing to show, unheard of: the first job of this
     // data must be for the view of now. A view that is known needs no job of its own.
@@ -431,6 +443,7 @@ void QCPColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
         return;
     mDataGeneration = mPipeline.currentGeneration();
     mDataAnnounced = false;
+    mContours.retrace();
 }
 
 QCPRange QCPColorMap::colorDataBounds(bool& found) const
@@ -490,12 +503,10 @@ void QCPColorMap::recordExport(QCPDrawContext& context)
     {
         QCPColormapRenderer renderer = mRenderer;
         renderer.updateMapImage(grid.get(), keyAxisRaw()->orientation() == Qt::Vertical);
-        mContours.dataChanged();
-        recordImage(context, *grid, renderer, mContours);
-        mContours.dataChanged(); // the screen shows another grid
+        recordImage(context, *grid, renderer);
     }
     else if (mPipeline.result() && !mPipeline.resultIsOfOlderData())
-        recordImage(context, *mPipeline.result(), mRenderer, mContours);
+        recordImage(context, *mPipeline.result(), mRenderer);
 }
 
 void QCPColorMap::onViewportChanged()
@@ -540,37 +551,36 @@ void QCPColorMap::draw(QCPDrawContext& context) const
     if (context.exporting())
         self->recordExport(context);
     else if (const QCPColorMapData* grid = mPipeline.result())
-        recordImage(context, *grid, self->mRenderer, self->mContours);
+        recordImage(context, *grid, self->mRenderer);
+    self->mContours.draw(context);
 }
 
 void QCPColorMap::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
-                               QCPColormapRenderer& renderer, QCPContourOverlay& contours) const
+                               QCPColormapRenderer& renderer) const
 {
-    if (mImageVisible)
+    if (!mImageVisible)
+        return;
+    const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
+    if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
+        renderer.updateMapImage(&grid, keyIsVertical);
+    const QImage& image = renderer.mapImage();
+    if (!image.isNull())
     {
-        const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
-        if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
-            renderer.updateMapImage(&grid, keyIsVertical);
-        const QImage& image = renderer.mapImage();
-        if (!image.isNull())
-        {
-            const QCPRange keyRange = grid.keyRange();
-            const QCPRange valRange = grid.valueRange();
+        const QCPRange keyRange = grid.keyRange();
+        const QCPRange valRange = grid.valueRange();
 
-            // The grid carries its own data corners, so a pan moves the texture and a zoom stretches
-            // it: the picture on a linear and on a log value axis alike. A vertical key axis puts
-            // the key down the screen, so the transposed picture takes its corners with the key on
-            // y.
-            const QCP::Data leftTop = keyIsVertical
-                ? QCP::Data { keyRange.upper, valRange.lower }
-                : QCP::Data { keyRange.lower, valRange.upper };
-            const QCP::Data rightBottom = keyIsVertical
-                ? QCP::Data { keyRange.lower, valRange.upper }
-                : QCP::Data { keyRange.upper, valRange.lower };
-            context.image(leftTop, rightBottom, image, {}, false);
-        }
+        // The grid carries its own data corners, so a pan moves the texture and a zoom stretches
+        // it: the picture on a linear and on a log value axis alike. A vertical key axis puts
+        // the key down the screen, so the transposed picture takes its corners with the key on
+        // y.
+        const QCP::Data leftTop = keyIsVertical
+            ? QCP::Data { keyRange.upper, valRange.lower }
+            : QCP::Data { keyRange.lower, valRange.upper };
+        const QCP::Data rightBottom = keyIsVertical
+            ? QCP::Data { keyRange.lower, valRange.upper }
+            : QCP::Data { keyRange.upper, valRange.lower };
+        context.image(leftTop, rightBottom, image, {}, false);
     }
-    contours.update(&grid, context, dataScale(), keyAxisRaw(), valueAxisRaw());
 }
 
 void QCPColorMap::drawLegendIcon(QCPDrawContext& icon) const

@@ -6,6 +6,7 @@
 #include <set>
 #include "reference-image.h"
 #include <QMainWindow>
+#include <datasource/soa-datasource-2d.h>
 #include <painting/contour-extractor.h>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <algorithm>
@@ -261,7 +262,7 @@ void TestColorMap::QCPColorMap_contourSettersScheduleReplot()
   cm->setData(x, y, z);
   cm->setAutoContourLevels(3);
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50); // flush any trailing queued replot from the pipeline settling
 
   {
@@ -311,7 +312,7 @@ void TestColorMap::QCPColorMap_hidesStaleQuadWhenPannedPastData()
   std::vector<double> z(25, 1.0);
   cm->setData(x, y, z);
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50); // flush the trailing queued replot from the pipeline settling
   mPlot->replot();
   QCoreApplication::processEvents();
@@ -337,44 +338,25 @@ void TestColorMap::QCPColorMap_hidesStaleQuadWhenPannedPastData()
            "the stale grid must lie outside the panned axes, where nothing can show it");
 }
 
-void TestColorMap::QCPContourExtractor_extractUvKeepsSourceRegistration()
+// More columns than pixels are joined: the lines still lie where the source's own cells put them, and
+// the columns after the last whole group are covered.
+void TestColorMap::QCPContourExtractor_joinedColumnsKeepTheirPlaces()
 {
-  // A grid wider than maxDim is point-sampled with stride sk; the emitted
-  // UVs must still reference the SOURCE indices (srcK/(kSize-1)) and the
-  // tail strip past the last stride multiple must stay covered.
-  constexpr int kSize = 900; // sk=3, last stride multiple 897, tail 897..899
-  constexpr int vSize = 4;
-  QCPColorMapData data(QCP::GridSize { kSize, vSize }, QCP::Extent { QCPRange(0, kSize - 1), QCPRange(0, vSize - 1) });
+  constexpr int kSize = 899; // groups of 4: the last one has 3 columns
+  QVector<double> x, z;
   for (int ki = 0; ki < kSize; ++ki)
-    for (int vi = 0; vi < vSize; ++vi)
-      data.setCell(QCP::CellIndex { ki, vi }, double(ki));
-  data.recalculateDataBounds();
-
-  // Level mid-grid: registered to source index 450 -> u = 450/899.
-  // The old code emitted reduced-index UVs (150/299), off by ~1.1e-3.
   {
-    const QVector<float> uv = QCPContourExtractor::extractUv(&data, {450.0});
-    QVERIFY2(!uv.isEmpty(), "mid-grid level must produce segments");
-    QVERIFY(uv.size() % 4 == 0);
-    constexpr double expected = 450.0 / 899.0;
-    for (qsizetype i = 0; i < uv.size(); i += 2)
-      QVERIFY2(qAbs(double(uv[i]) - expected) < 3e-4,
-               qPrintable(QString("u=%1, expected %2").arg(double(uv[i])).arg(expected)));
+    x << ki;
+    z << ki << ki << ki << ki;
   }
-
-  // Level inside the tail strip (past source index 897): the old code never
-  // sampled there, so it produced no segments at all.
-  {
-    const QVector<float> uv = QCPContourExtractor::extractUv(&data, {898.5});
-    QVERIFY2(!uv.isEmpty(), "tail-strip level must produce segments");
-    double maxU = 0;
-    for (qsizetype i = 0; i < uv.size(); i += 2)
-    {
-      QVERIFY2(uv[i] >= 0.0f && uv[i] <= 1.0f, "u must stay in [0,1]");
-      maxU = qMax(maxU, double(uv[i]));
-    }
-    QVERIFY2(maxU > 0.999, qPrintable(QString("maxU=%1, tail must reach u=1").arg(maxU)));
-  }
+  const QCPSoADataSource2D source(x, QVector<double> { 0, 1, 2, 3 }, z);
+  QCPContourExtractor::View view = QCPContourExtractor::wholeView(source);
+  view.columns.step = 4;
+  const auto lines = QCPContourExtractor::extract(source, { 450.0, 896.5 }, view);
+  QCOMPARE(lines.size(), size_t(2));
+  for (const auto& line : lines)
+    for (const QPointF& point : *line.points)
+      QVERIFY2(qAbs(point.x() - line.level) < 1e-9, qPrintable(QString("x=%1, expected %2").arg(point.x()).arg(line.level)));
 }
 
 void TestColorMap::QCPColorMapData_recalculateDataBoundsSkipsInfinite()
@@ -407,7 +389,7 @@ bool fontDrawsGlyphs()
 void settleColorMap(QCustomPlot* plot, QCPColorMap* cm)
 {
   plot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50); // flush the trailing queued replot from the pipeline settling
   plot->replot();
 }
@@ -2063,7 +2045,7 @@ void TestColorMap::contoursAreDataPolylines()
   }
   QCOMPARE(images, 1);
   QCOMPARE(lines, 3);
-  QVERIFY2(nanSeparates, "segments of one level are separated by a NaN");
+  QVERIFY2(!nanSeparates, "a straight line is one piece");
 }
 
 // The lines are GPU commands recorded after the image: on a screen they must land on top of it.
@@ -2895,23 +2877,6 @@ void TestColorMap::aMapGoesUnderTheLinesAddedBeforeIt()
   QCustomPlot polar;
   polar.plotLayout()->clear();
   auto *area = new QCPPolarArea(&polar);
-
-// The grid of an axis rect added later stayed on "main", so it was drawn over the colour maps, which
-// are on "maps" below it.
-void TestColorMap::theGridOfALaterAxisRectGoesUnderItsMap()
-{
-  auto later = mPlot->add<QCPAxisRect>(0, 1);
-  const auto map = later->add<QCPColorMap>();
-  const auto extra = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
-  for (const QCPAxis* axis : { later->axis(QCPAxis::atBottom).get(), later->axis(QCPAxis::atLeft).get(), extra.get() })
-  {
-    QCOMPARE(axis->grid()->layer()->name(), QStringLiteral("grid"));
-    QVERIFY(axis->grid()->layer()->index() < map->layer()->index());
-  }
-  mPlot->addLayer(QStringLiteral("own"));
-  mPlot->setCurrentLayer(QStringLiteral("own"));
-  QCOMPARE(mPlot->axisRect()->addAxis(QCPAxis::atLeft)->grid()->layer()->name(), QStringLiteral("own"));
-}
   QVERIFY(polar.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
   QCOMPARE(area->add<QCPPolarColorMap>()->layer()->name(), QStringLiteral("maps"));
   QVERIFY(map->layer()->index() < graph->layer()->index());
@@ -2929,4 +2894,21 @@ void TestColorMap::aMapFollowsACurrentLayerTheUserChose()
   plot.setCurrentLayer(QStringLiteral("main"));
   plot.removeLayer(plot.layer(QStringLiteral("maps")));
   QCOMPARE(plot.add<QCPColorMap>()->layer()->name(), QStringLiteral("main"));
+}
+
+// The grid of an axis rect added later stayed on "main", so it was drawn over the colour maps, which
+// are on "maps" below it.
+void TestColorMap::theGridOfALaterAxisRectGoesUnderItsMap()
+{
+  auto later = mPlot->add<QCPAxisRect>(0, 1);
+  const auto map = later->add<QCPColorMap>();
+  const auto extra = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
+  for (const QCPAxis* axis : { later->axis(QCPAxis::atBottom).get(), later->axis(QCPAxis::atLeft).get(), extra.get() })
+  {
+    QCOMPARE(axis->grid()->layer()->name(), QStringLiteral("grid"));
+    QVERIFY(axis->grid()->layer()->index() < map->layer()->index());
+  }
+  mPlot->addLayer(QStringLiteral("own"));
+  mPlot->setCurrentLayer(QStringLiteral("own"));
+  QCOMPARE(mPlot->axisRect()->addAxis(QCPAxis::atLeft)->grid()->layer()->name(), QStringLiteral("own"));
 }

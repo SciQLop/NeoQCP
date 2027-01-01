@@ -1,7 +1,12 @@
 #include "contour-extractor.h"
-#include <datasource/colormap-data.h>
+#include <Profiling.hpp>
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
+#include <datasource/async-pipeline.h>
+#include <datasource/datasource-2d.h>
+#include <limits>
 #include <utility>
 
 namespace QCPContourExtractor
@@ -9,159 +14,503 @@ namespace QCPContourExtractor
 
 namespace
 {
+using qcp::algo2d::AxisSpace;
 
-struct Cell { double v0, v1, v2, v3; };
-struct Pt { double x, y; };
+constexpr double kNone = std::numeric_limits<double>::quiet_NaN();
 
-inline double lerp1d(double a, double va, double b, double vb, double level)
+// -- The view --
+
+// A step is a power of two and its groups start at a multiple of it: the joined cells stay the same
+// ones while the view moves, so the lines do not flicker.
+qsizetype stepFor(qsizetype visible, int pixels)
 {
-    double t = (vb == va) ? 0.5 : (level - va) / (vb - va);
-    return a + t * (b - a);
+    const auto shown = std::size_t(std::max(1, pixels));
+    return qsizetype(std::bit_ceil((std::size_t(std::max<qsizetype>(visible, 1)) + shown - 1) / shown));
 }
 
-inline Pt lerpPt(const Pt& a, double va, const Pt& b, double vb, double level)
+// The window moves by whole chunks the size of the view and reaches half a view beyond it.
+Cells cellsFor(qsizetype count, qsizetype visibleBegin, qsizetype visibleEnd, int pixels)
 {
-    return {lerp1d(a.x, va, b.x, vb, level), lerp1d(a.y, va, b.y, vb, level)};
+    const qsizetype visible = std::max<qsizetype>(1, visibleEnd - visibleBegin);
+    const qsizetype step = stepFor(visible, pixels);
+    if (count / step <= 4 * qsizetype(std::max(1, pixels)))
+        return { 0, count, step };
+    const qsizetype chunk = qsizetype(std::bit_ceil(std::size_t(std::max(visible, step))));
+    const qsizetype begin = std::max<qsizetype>(0, visibleBegin - chunk / 2) / chunk * chunk;
+    const qsizetype end = (visibleEnd + chunk / 2 + chunk - 1) / chunk * chunk;
+    return { std::min(begin, count), std::min(end, count), step };
 }
 
-// Shared marching-squares core. Corners: pBL=v0, pBR=v1, pTR=v2, pTL=v3
-// (bits 1/2/4/8). emit() receives one segment's endpoints per call.
-// Saddle cells (cases 5/10) use the cell-center-average heuristic: a
-// deterministic, documented approximation, not the bilinear asymptotic
-// decider. The average is scaled per corner first so four huge finite
-// values can't overflow the sum into infinity and flip the branch.
-template<typename EmitFn>
-inline void marchCell(const Pt& pBL, const Pt& pBR, const Pt& pTR, const Pt& pTL,
-                      const Cell& c, double level, EmitFn&& sink)
+AxisSpan spanFor(const QCPScale& scale, const QCPRange& visible)
 {
-    int idx = 0;
-    if (c.v0 >= level) idx |= 1;
-    if (c.v1 >= level) idx |= 2;
-    if (c.v2 >= level) idx |= 4;
-    if (c.v3 >= level) idx |= 8;
+    const AxisSpace space = qcp::algo2d::axisSpace(scale, visible);
+    return { scale, space, space == AxisSpace::Log && visible.upper < 0 ? -1.0 : 1.0 };
+}
 
-    if (idx == 0 || idx == 15)
-        return;
-
-    // Edge crossings: bottom(v0→v1), right(v1→v2), top(v3→v2), left(v0→v3)
-    const Pt b = lerpPt(pBL, c.v0, pBR, c.v1, level);
-    const Pt r = lerpPt(pBR, c.v1, pTR, c.v2, level);
-    const Pt t = lerpPt(pTL, c.v3, pTR, c.v2, level);
-    const Pt l = lerpPt(pBL, c.v0, pTL, c.v3, level);
-
-    auto seg = [&](const Pt& a, const Pt& b2) { sink(a, b2); };
-
-    switch (idx)
+// The rows a visible part of the axis lies on or between. They may come in any order.
+// simplify: reads every row, on the GUI thread, each time the view moves. A million rows take some
+// milliseconds; for more, learn once per source whether the rows are sorted, and search them.
+std::pair<qsizetype, qsizetype> visibleRows(const QCPDataSource2D& source, qsizetype column,
+                                            const QCPRange& visible)
+{
+    qsizetype first = source.ySize(), end = 0;
+    for (qsizetype j = 0; j + 1 < source.ySize(); ++j)
     {
-        case  1: case 14: seg(b, l); break;
-        case  2: case 13: seg(b, r); break;
-        case  3: case 12: seg(l, r); break;
-        case  4: case 11: seg(r, t); break;
-        case  6: case  9: seg(b, t); break;
-        case  7: case  8: seg(l, t); break;
-        case 5:
-        {
-            double center = c.v0 * 0.25 + c.v1 * 0.25 + c.v2 * 0.25 + c.v3 * 0.25;
-            if (center >= level) { seg(b, r); seg(l, t); }
-            else                 { seg(b, l); seg(r, t); }
-            break;
-        }
-        case 10:
-        {
-            double center = c.v0 * 0.25 + c.v1 * 0.25 + c.v2 * 0.25 + c.v3 * 0.25;
-            if (center >= level) { seg(b, l); seg(r, t); }
-            else                 { seg(b, r); seg(l, t); }
-            break;
-        }
+        const double a = source.yAt(column, j), b = source.yAt(column, j + 1);
+        if (std::min(a, b) > visible.upper || std::max(a, b) < visible.lower)
+            continue;
+        first = std::min(first, j);
+        end = j + 2;
     }
+    return { std::min(first, end), end };
 }
 
-// March one level over the grid, point-sampling every sk/sv-th sample.
-// pos(sK, sV) maps a source sample to output coordinates. The coarse cell
-// count ck = (kSize-2)/sk+2 with per-cell clamping (min(ci*sk, kSize-1))
-// keeps full coverage: the last coarse cell always ends at the final
-// row/column, so no tail strip is dropped and UVs stay registered to the
-// source indices they were sampled from.
-template<typename PosFn, typename EmitFn>
-void marchCells(const double* raw, int kSize, int vSize, int sk, int sv,
-                double level, PosFn&& pos, EmitFn&& sink)
+// -- The cells --
+
+double toSpace(const AxisSpan& axis, double value)
 {
-    if (!std::isfinite(level))
-        return;
-    const int ck = (kSize - 2) / sk + 2;
-    const int cv = (vSize - 2) / sv + 2;
-    for (int ci = 0; ci < ck - 1; ++ci)
+    switch (axis.space)
     {
-        const int sK0 = std::min(ci * sk, kSize - 1);
-        const int sK1 = std::min((ci + 1) * sk, kSize - 1);
-        for (int cj = 0; cj < cv - 1; ++cj)
+        case AxisSpace::Linear: return value;
+        case AxisSpace::Log: return value * axis.sign > 0 ? axis.scale.toScale(value) : kNone;
+        case AxisSpace::Scale: break;
+    }
+    return axis.scale.toScale(value);
+}
+
+double fromSpace(const AxisSpan& axis, double position)
+{
+    switch (axis.space)
+    {
+        case AxisSpace::Linear: return position;
+        case AxisSpace::Log: return axis.sign * axis.scale.fromScale(position);
+        case AxisSpace::Scale: break;
+    }
+    return axis.scale.fromScale(position);
+}
+
+struct Mean
+{
+    double sum = 0;
+    int count = 0;
+    void add(double value)
+    {
+        if (!std::isfinite(value))
+            return;
+        sum += value;
+        ++count;
+    }
+    [[nodiscard]] double value() const { return count > 0 ? sum / count : kNone; }
+};
+
+using Groups = std::vector<std::pair<qsizetype, qsizetype>>;
+
+Groups groupsOf(const Cells& cells)
+{
+    Groups groups;
+    for (qsizetype begin = cells.begin; begin < cells.end;)
+    {
+        const qsizetype end = std::min((begin / cells.step + 1) * cells.step, cells.end);
+        groups.emplace_back(begin, end);
+        begin = end;
+    }
+    return groups;
+}
+
+//! Whether nothing was recorded between column \a i and the next one.
+bool gapAfter(const QCPDataSource2D& source, qsizetype i, const AxisSpan& keys, double threshold)
+{
+    if (threshold <= 0 || source.xSize() < 3 || i + 1 >= source.xSize())
+        return false;
+    const qcp::algo2d::ColumnStep step { i > 0 ? source.xAt(i - 1) : kNone, source.xAt(i),
+                                         source.xAt(i + 1),
+                                         i + 2 < source.xSize() ? source.xAt(i + 2) : kNone };
+    return qcp::algo2d::isGap(step, keys.space, keys.scale, threshold);
+}
+
+//! The joined cells, column by column, at places in the space of their axis.
+struct Grid
+{
+    int columns = 0;
+    int rows = 0;
+    bool rowsDiffer = false; //!< each column has y places of its own
+    std::vector<double> x;
+    std::vector<double> y;
+    std::vector<double> z;
+    std::vector<char> gap; //!< after each column
+
+    [[nodiscard]] std::size_t at(int i, int j) const
+    {
+        return std::size_t(i) * std::size_t(rows) + std::size_t(j);
+    }
+    [[nodiscard]] QPointF place(int i, int j) const
+    {
+        return { x[std::size_t(i)], y[rowsDiffer ? at(i, j) : std::size_t(j)] };
+    }
+};
+
+// A group of columns never goes over a gap: it ends there, and another starts.
+Groups columnGroups(const QCPDataSource2D& source, const View& view, double threshold,
+                    std::vector<char>& gaps)
+{
+    Groups groups;
+    for (const auto& [begin, end] : groupsOf(view.columns))
+    {
+        qsizetype from = begin;
+        for (qsizetype i = begin; i < end; ++i)
         {
-            const int sV0 = std::min(cj * sv, vSize - 1);
-            const int sV1 = std::min((cj + 1) * sv, vSize - 1);
-
-            // raw layout: mData[vi * kSize + ki]
-            const double z00 = raw[sV0 * kSize + sK0];
-            const double z10 = raw[sV0 * kSize + sK1];
-            const double z11 = raw[sV1 * kSize + sK1];
-            const double z01 = raw[sV1 * kSize + sK0];
-
-            if (!std::isfinite(z00) || !std::isfinite(z10) ||
-                !std::isfinite(z11) || !std::isfinite(z01))
+            const bool gap = gapAfter(source, i, view.keys, threshold);
+            if (!gap && i + 1 < end)
                 continue;
-
-            marchCell(pos(sK0, sV0), pos(sK1, sV0), pos(sK1, sV1), pos(sK0, sV1),
-                      {z00, z10, z11, z01}, level, sink);
+            groups.emplace_back(from, i + 1);
+            gaps.push_back(gap);
+            from = i + 1;
         }
     }
+    return groups;
 }
 
-} // anonymous namespace
-
-QVector<ContourLine> extract(const QCPColorMapData* data, const QVector<double>& levels,
-                             int maxDim)
+double meanOf(const QCPDataSource2D& source, std::pair<qsizetype, qsizetype> columns,
+              std::pair<qsizetype, qsizetype> rows, const QCPScale& dataScale)
 {
-    QVector<ContourLine> result;
-    if (!data || levels.isEmpty())
-        return result;
+    if (columns.second - columns.first == 1 && rows.second - rows.first == 1)
+        return source.zAt(columns.first, rows.first);
+    // As the picture does: a log scale has no place for a value at or below zero, unless there is
+    // nothing else.
+    Mean shown, refused;
+    for (qsizetype i = columns.first; i < columns.second; ++i)
+        for (qsizetype j = rows.first; j < rows.second; ++j)
+        {
+            const double value = source.zAt(i, j);
+            if (dataScale.isLog() && value <= 0)
+                refused.add(value);
+            else
+                shown.add(dataScale.toScale(value));
+        }
+    return shown.count > 0 ? dataScale.fromScale(shown.value()) : refused.value();
+}
 
-    const int kSize = data->keySize();
-    const int vSize = data->valueSize();
-    if (kSize < 2 || vSize < 2)
-        return result;
+Grid gridOf(const QCPDataSource2D& source, const View& view, const Options& options)
+{
+    Grid grid;
+    const Groups columns = columnGroups(source, view, options.gapThreshold, grid.gap);
+    const Groups rows = groupsOf(view.rows);
+    grid.columns = int(columns.size());
+    grid.rows = int(rows.size());
+    grid.rowsDiffer = source.yIs2D();
+    if (grid.columns < 2 || grid.rows < 2)
+        return grid;
 
-    const double* raw = data->rawData();
-    maxDim = std::max(2, maxDim);
-    const int sk = kSize > maxDim ? kSize / maxDim : 1;
-    const int sv = vSize > maxDim ? vSize / maxDim : 1;
-    auto pos = [&](int sK, int sV) -> Pt {
-        return {double(sK) / (kSize - 1), 1.0 - double(sV) / (vSize - 1)};
+    const auto appendRowPlaces = [&](qsizetype column)
+    {
+        for (const auto& [begin, end] : rows)
+        {
+            Mean place;
+            for (qsizetype j = begin; j < end; ++j)
+                place.add(toSpace(view.values, source.yAt(column, j)));
+            grid.y.push_back(place.value());
+        }
+    };
+    if (!grid.rowsDiffer)
+        appendRowPlaces(columns.front().first);
+    grid.z.reserve(columns.size() * rows.size());
+    for (const auto& group : columns)
+    {
+        Mean place;
+        for (qsizetype i = group.first; i < group.second; ++i)
+            place.add(toSpace(view.keys, source.xAt(i)));
+        grid.x.push_back(place.value());
+        // simplify: the y places of a group's middle column, when columns differ in them. The mean
+        // of each row over the group would follow a steep drift more closely.
+        if (grid.rowsDiffer)
+            appendRowPlaces((group.first + group.second) / 2);
+        for (const auto& row : rows)
+            grid.z.push_back(meanOf(source, group, row, options.dataScale));
+    }
+    // A cell without a place has no value to draw either.
+    for (int i = 0; i < grid.columns; ++i)
+        for (int j = 0; j < grid.rows; ++j)
+        {
+            const QPointF place = grid.place(i, j);
+            if (!std::isfinite(place.x()) || !std::isfinite(place.y()))
+                grid.z[grid.at(i, j)] = kNone;
+        }
+    return grid;
+}
+
+// -- The lines --
+
+//! Where a line crosses the border between two cells. Two cells share a border, so a crossing has
+//! two neighbours at most.
+struct Crossing
+{
+    QPointF place;
+    std::array<int, 2> next { -1, -1 };
+};
+
+//! The crossings of one level. It remembers those on the borders of the last column and row, which
+//! the next cells share: no search, and each crossing is found once.
+class Level
+{
+public:
+    Level(double value, int rows) : mValue(value), mKeyBorders(std::size_t(rows))
+    {
+        mValueBorders.fill(std::vector<Known>(std::size_t(rows)));
+    }
+
+    [[nodiscard]] double value() const { return mValue; }
+
+    //! Between (i, j) and (i + 1, j).
+    int alongKey(const Grid& grid, int i, int j)
+    {
+        return known(mKeyBorders[std::size_t(j)], i, [&] { return add(grid, i, j, i + 1, j); });
+    }
+
+    //! Between (i, j) and (i, j + 1).
+    int alongValue(const Grid& grid, int i, int j)
+    {
+        return known(mValueBorders[std::size_t(i & 1)][std::size_t(j)], i,
+                     [&] { return add(grid, i, j, i, j + 1); });
+    }
+
+    int add(const Grid& grid, int i0, int j0, int i1, int j1)
+    {
+        const double from = grid.z[grid.at(i0, j0)], to = grid.z[grid.at(i1, j1)];
+        // Half of each: the difference of two huge values of opposite sign is no finite number.
+        const double t = (mValue / 2 - from / 2) / (to / 2 - from / 2);
+        const QPointF a = grid.place(i0, j0), b = grid.place(i1, j1);
+        mCrossings.push_back({ QPointF(a.x() + t * (b.x() - a.x()), a.y() + t * (b.y() - a.y())) });
+        return int(mCrossings.size()) - 1;
+    }
+
+    void join(int a, int b)
+    {
+        const auto link = [this](int from, int to)
+        {
+            auto& next = mCrossings[std::size_t(from)].next;
+            next[next[0] < 0 ? 0 : 1] = to;
+        };
+        link(a, b);
+        link(b, a);
+    }
+
+    //! In data units: the open lines, each from one of its ends, then the closed ones.
+    [[nodiscard]] std::vector<QPointF> lines(const View& view) const
+    {
+        std::vector<QPointF> points;
+        points.reserve(mCrossings.size() + mCrossings.size() / 8);
+        std::vector<char> taken(mCrossings.size(), false);
+        for (const bool closed : { false, true })
+            for (int start = 0; start < int(mCrossings.size()); ++start)
+                if (!taken[std::size_t(start)] && (closed || mCrossings[std::size_t(start)].next[1] < 0))
+                    appendLine(points, taken, start, closed, view);
+        return points;
+    }
+
+private:
+    struct Known
+    {
+        int column = -1;
+        int crossing = -1;
     };
 
-    result.reserve(levels.size());
-    for (double level : levels)
+    static int known(Known& border, int column, const auto& make)
     {
-        ContourLine cl;
-        cl.level = level;
-        marchCells(raw, kSize, vSize, sk, sv, level, pos,
-                   [&](const Pt& a, const Pt& b) { cl.segments.append(QLineF(a.x, a.y, b.x, b.y)); });
-        if (!cl.segments.isEmpty())
-            result.append(std::move(cl));
+        if (border.column != column)
+            border = { column, make() };
+        return border.crossing;
     }
-    return result;
+
+    // A line through a cell centre crosses several borders in one place: that point counts once.
+    void appendLine(std::vector<QPointF>& points, std::vector<char>& taken, int start,
+                    bool closed, const View& view) const
+    {
+        const std::size_t before = points.size();
+        if (!points.empty())
+            points.emplace_back(kNone, kNone);
+        const std::size_t first = points.size();
+        const auto append = [&](int crossing)
+        {
+            const QPointF& at = mCrossings[std::size_t(crossing)].place;
+            const QPointF point(fromSpace(view.keys, at.x()), fromSpace(view.values, at.y()));
+            if (points.size() == first || points.back().x() != point.x() || points.back().y() != point.y())
+                points.push_back(point);
+        };
+        for (int at = start; at >= 0;)
+        {
+            taken[std::size_t(at)] = true;
+            append(at);
+            const auto& next = mCrossings[std::size_t(at)].next;
+            at = -1;
+            for (const int candidate : next)
+                if (candidate >= 0 && !taken[std::size_t(candidate)])
+                    at = candidate;
+        }
+        if (closed)
+            append(start);
+        if (points.size() - first < 2)
+            points.resize(before);
+    }
+
+    double mValue;
+    std::vector<Crossing> mCrossings;
+    std::vector<Known> mKeyBorders;
+    std::array<std::vector<Known>, 2> mValueBorders;
+};
+
+//! Four neighbouring cells. Corner k and corner k + 1 share border k.
+struct Square
+{
+    const Grid& grid;
+    int i, j;
+    std::array<double, 4> z;
+
+    [[nodiscard]] static std::pair<int, int> corner(int k)
+    {
+        constexpr std::array<std::pair<int, int>, 4> corners { { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } } };
+        return corners[std::size_t(k & 3)];
+    }
+    [[nodiscard]] double value(int k) const { return z[std::size_t(k & 3)]; }
+
+    int crossing(Level& level, int border) const
+    {
+        switch (border & 3)
+        {
+            case 0: return level.alongKey(grid, i, j);
+            case 1: return level.alongValue(grid, i + 1, j);
+            case 2: return level.alongKey(grid, i, j + 1);
+            default: return level.alongValue(grid, i, j);
+        }
+    }
+
+    // Two opposite corners above and two below: the mean of the four tells which pair is joined
+    // through the middle. The line goes round each corner of the other pair.
+    void trace(Level& level) const
+    {
+        const auto isAbove = [&](int k) { return value(k) > level.value(); };
+        std::array<int, 4> crossed {};
+        int count = 0;
+        for (int k = 0; k < 4; ++k)
+            if (isAbove(k) != isAbove(k + 1))
+                crossed[std::size_t(count++)] = k;
+        if (count == 2)
+            level.join(crossing(level, crossed[0]), crossing(level, crossed[1]));
+        if (count != 4)
+            return;
+        const double middle = z[0] / 4 + z[1] / 4 + z[2] / 4 + z[3] / 4;
+        const int alone = isAbove(0) == (middle > level.value()) ? 1 : 0;
+        level.join(crossing(level, alone + 3), crossing(level, alone));
+        level.join(crossing(level, alone + 1), crossing(level, alone + 2));
+    }
+
+    //! Through the triangle the other corners make. Nothing else shares its long side.
+    void traceWithout(int missing, Level& level) const
+    {
+        const auto isAbove = [&](int k) { return value(k) > level.value(); };
+        std::array<int, 2> ends {};
+        int count = 0;
+        for (const int k : { missing + 1, missing + 2 })
+            if (isAbove(k) != isAbove(k + 1))
+                ends[std::size_t(count++)] = crossing(level, k);
+        if (count == 0)
+            return;
+        if (count == 1)
+        {
+            const auto from = corner(missing + 3), to = corner(missing + 1);
+            ends[1] = level.add(grid, i + from.first, j + from.second, i + to.first, j + to.second);
+        }
+        level.join(ends[0], ends[1]);
+    }
+};
+
+// Most squares are crossed by no level: their lowest and highest corner tell it at once.
+void traceSquare(const Square& square, std::vector<Level>& levels)
+{
+    int finite = 0, missing = -1;
+    double lowest = std::numeric_limits<double>::infinity(), highest = -lowest;
+    for (int k = 0; k < 4; ++k)
+    {
+        const double value = square.value(k);
+        if (!std::isfinite(value))
+        {
+            missing = k;
+            continue;
+        }
+        ++finite;
+        lowest = std::min(lowest, value);
+        highest = std::max(highest, value);
+    }
+    if (finite < 3)
+        return;
+    for (auto level = std::ranges::lower_bound(levels, lowest, {}, &Level::value);
+         level != levels.end() && level->value() < highest; ++level)
+    {
+        if (missing < 0)
+            square.trace(*level);
+        else
+            square.traceWithout(missing, *level);
+    }
 }
 
-QVector<float> flatten(const QVector<ContourLine>& lines)
+} // namespace
+
+View wholeView(const QCPDataSource2D& source)
 {
-    QVector<float> out;
-    for (const auto& line : lines)
-        for (const QLineF& s : line.segments)
-            out << float(s.x1()) << float(s.y1()) << float(s.x2()) << float(s.y2());
-    return out;
+    return { { 0, source.xSize() }, { 0, source.ySize() } };
 }
 
-QVector<float> extractUv(const QCPColorMapData* data, const QVector<double>& levels, int maxDim)
+View viewFor(const QCPDataSource2D& source, const ViewportParams& viewport)
 {
-    return flatten(extract(data, levels, maxDim));
+    const qsizetype columns = source.xSize();
+    const qsizetype rows = source.ySize();
+    View view { { 0, columns }, { 0, rows }, spanFor(viewport.keyScale, viewport.keyRange),
+                spanFor(viewport.valueScale, viewport.valueRange) };
+    if (columns < 2 || rows < 2)
+        return view;
+    const qsizetype from = source.findXBegin(viewport.keyRange.lower);
+    const qsizetype to = std::max(from, source.findXEnd(viewport.keyRange.upper));
+    view.columns = cellsFor(columns, from, to, viewport.plotWidthPx);
+    const auto [low, high] = visibleRows(source, std::min((from + to) / 2, columns - 1), viewport.valueRange);
+    view.rows = cellsFor(rows, low, high, viewport.plotHeightPx);
+    if (source.yIs2D()) // the rows one column shows are not those of another
+        view.rows = { 0, rows, view.rows.step };
+    return view;
+}
+
+std::vector<ContourLine> extract(const QCPDataSource2D& source, const QVector<double>& levels,
+                                 const View& view, const Options& options)
+{
+    PROFILE_HERE_N("QCPContourExtractor::extract");
+    std::vector<ContourLine> lines;
+    const Grid grid = gridOf(source, view, options);
+    if (grid.columns < 2 || grid.rows < 2)
+        return lines;
+
+    std::vector<Level> sorted;
+    for (const double level : levels)
+        if (std::isfinite(level))
+            sorted.emplace_back(level, grid.rows);
+    std::ranges::sort(sorted, {}, &Level::value);
+    const auto repeated = std::ranges::unique(sorted, {}, &Level::value);
+    sorted.erase(repeated.begin(), repeated.end());
+
+    for (int i = 0; i + 1 < grid.columns; ++i)
+    {
+        if (grid.gap[std::size_t(i)])
+            continue;
+        const double* here = &grid.z[grid.at(i, 0)];
+        const double* beside = here + grid.rows;
+        for (int j = 0; j + 1 < grid.rows; ++j)
+            traceSquare({ grid, i, j, { here[j], beside[j], beside[j + 1], here[j + 1] } }, sorted);
+    }
+
+    for (const Level& level : sorted)
+    {
+        auto points = std::make_shared<std::vector<QPointF>>(level.lines(view));
+        if (!points->empty())
+            lines.push_back({ level.value(), std::move(points) });
+    }
+    return lines;
 }
 
 } // namespace QCPContourExtractor

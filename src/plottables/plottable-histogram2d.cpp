@@ -8,6 +8,7 @@
 #include <painting/draw-context.h>
 #include <layoutelements/layoutelement-axisrect.h>
 #include <axis/axis.h>
+#include <datasource/grid-source-2d.h>
 #include <datasource/histogram-binner.h>
 #include <Profiling.hpp>
 
@@ -61,9 +62,10 @@ QCPHistogram2D::QCPHistogram2D()
 
     connect(&mPipeline, &QCPHistogramPipeline::finished,
             this, [this](uint64_t generation) {
-                invalidateShown();
-                update(); // marking schedules the repaint
                 const QCPEmissionScope scope;
+                invalidateShown();
+                mContours.retrace();
+                update(); // marking schedules the repaint
                 qcpEmit(this, mParentPlot, &QCPHistogram2D::histogramReady);
                 if (generation >= mDataGeneration && !mDataAnnounced)
                 {
@@ -73,11 +75,14 @@ QCPHistogram2D::QCPHistogram2D()
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::finished, this, [this] { update(); });
+    connect(&mContours.pipeline(), &QCPContourPipeline::busyChanged, this, [this] { updateEffectiveBusy(); });
 }
 
 void QCPHistogram2D::retireParts()
 {
     mPipeline.retire();
+    mContours.pipeline().retire();
     QCPPlottable::retireParts();
 }
 
@@ -199,6 +204,7 @@ void QCPHistogram2D::setNormalization(QCP::HistogramNormalization norm)
     update();
     mNormalization = norm;
     invalidateShown();
+    mContours.retrace();
     qcpEmit(this, mParentPlot, &QCPHistogram2D::normalizationChanged, mNormalization);
 }
 
@@ -210,12 +216,15 @@ void QCPHistogram2D::setColumnNormalized(bool normalized)
     update();
     mColumnNormalized = normalized;
     invalidateShown();
+    mContours.retrace();
     qcpEmit(this, mParentPlot, &QCPHistogram2D::columnNormalizedChanged, mColumnNormalized);
 }
 
 void QCPHistogram2D::colorMappingChanged()
 {
     applyColorMapping(mRenderer);
+    mContours.setOptions({ .dataScale = dataScale() });
+    mContours.retrace();
 }
 
 const QCPColorMapData* QCPHistogram2D::binned() const
@@ -237,7 +246,9 @@ void QCPHistogram2D::invalidateShown()
 {
     mShown.stale = true;
     mRenderer.invalidateMapImage();
-    mContours.dataChanged();
+    const auto* cells = shown();
+    mContours.setSource(cells ? std::make_shared<QCPGridSource2D>(*cells, mBinnedKeyScale, mBinnedValueScale)
+                              : nullptr);
 }
 
 const QCPColorMapData* QCPHistogram2D::shown() const
@@ -346,6 +357,7 @@ bool QCPHistogram2D::binForExport()
     // A job still running may have the old scales: it must not replace these cells.
     mPipeline.supersedeEarlierJobs();
     invalidateShown();
+    QMetaObject::invokeMethod(this, [this] { mContours.retrace(); }, Qt::QueuedConnection);
     if (mDataAnnounced)
         return true;
     mDataAnnounced = true;
@@ -396,7 +408,7 @@ void QCPHistogram2D::draw(QCPDrawContext& context) const
     const QCP::Data rightBottom = keyIsVertical ? QCP::Data { keyRange.lower, valueRange.upper }
                                                 : QCP::Data { keyRange.upper, valueRange.lower };
     context.image(leftTop, rightBottom, image, {}, false);
-    self->mContours.update(cells, context, dataScale(), keyAxisRaw(), valueAxisRaw());
+    self->mContours.draw(context);
 }
 
 void QCPHistogram2D::drawLegendIcon(QCPDrawContext& icon) const

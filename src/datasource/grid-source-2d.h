@@ -11,6 +11,15 @@
 class QCPGridSource2D final : public QCPDataSource2D
 {
 public:
+    //! Bins side by side, all as wide on \a keyScale and as high on \a valueScale: the ranges of \a cells
+    //! are their outer edges, and each bin lies at its centre.
+    QCPGridSource2D(QCPColorMapData cells, const QCPScale& keyScale, const QCPScale& valueScale)
+        : mCells(std::move(cells))
+        , mX(centresOf(mCells.keyRange(), mCells.keySize(), keyScale))
+        , mY(centresOf(mCells.valueRange(), mCells.valueSize(), valueScale))
+    {
+    }
+
     explicit QCPGridSource2D(QCPColorMapData cells)
         : mCells(std::move(cells)), mX(mCells.keySize()), mY(mCells.valueSize())
     {
@@ -70,6 +79,15 @@ public:
     [[nodiscard]] QCPRange loneRow() const override { return mCells.valueRange(); }
 
 private:
+    [[nodiscard]] static std::vector<double> centresOf(const QCPRange& edges, int bins, const QCPScale& scale)
+    {
+        const double lower = scale.toScale(edges.lower), upper = scale.toScale(edges.upper);
+        std::vector<double> centres(static_cast<std::size_t>(bins));
+        for (int i = 0; i < bins; ++i)
+            centres[static_cast<std::size_t>(i)] = scale.fromScale(lower + (i + 0.5) / bins * (upper - lower));
+        return centres;
+    }
+
     //! A lone cell covers its whole range, so a fit takes the range and not the centre.
     [[nodiscard]] static std::vector<double> endsOf(const std::vector<double>& centres, const QCPRange& range)
     {

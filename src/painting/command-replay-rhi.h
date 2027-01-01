@@ -4,11 +4,13 @@
 #include "draw-commands.h"
 
 #include <QColor>
+#include <QPen>
 #include <QPointF>
 #include <QRectF>
 #include <QSize>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -42,6 +44,18 @@ public:
     pixels(const std::shared_ptr<const std::vector<QPointF>>& recording, quint64 generation,
            const QCPTransform& transform);
 
+    /*!
+      Writes the triangles that stroke \a recording, mapped to \a pixels through \a transform, into
+      \a out. Points drawn again after a pan keep their triangles, also in another recording: the
+      contours over an image are the same when only the image is new.
+    */
+    void stroke(const std::shared_ptr<const std::vector<QPointF>>& recording,
+                std::span<const QPointF> pixels, const QCPTransform& transform, const QPen& pen,
+                float width, std::vector<float>& out);
+
+    //! Test hook: how many times stroke() had to make the triangles.
+    [[nodiscard]] quint64 extrusionCount() const { return mExtrusions; }
+
     //! Test hook: how many recordings the cache holds.
     [[nodiscard]] int entryCount() const { return int(mEntries.size()); }
 
@@ -49,18 +63,30 @@ public:
     [[nodiscard]] quint64 remapCount() const { return mRemaps; }
 
 private:
+    //! Kept from the second time on: most points are drawn by one recording only.
+    struct Stroke
+    {
+        QPen pen;
+        float width = 0;
+        QCPTransform transform;
+        std::vector<QPointF> points; //!< a copy: the owner may edit the recorded ones and update()
+        std::vector<float> vertices;
+    };
+
     struct Entry
     {
         std::weak_ptr<const std::vector<QPointF>> recording;
         quint64 generation = 0;
         QCPTransform transform;
         std::vector<QPointF> pixels;
+        std::optional<Stroke> stroke;
         bool used = false;
     };
 
     // A deque keeps every entry (and the span handed out from it) at a stable address.
     std::deque<Entry> mEntries;
     quint64 mRemaps = 0;
+    quint64 mExtrusions = 0;
 };
 
 /*!

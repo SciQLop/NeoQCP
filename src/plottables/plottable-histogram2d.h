@@ -172,27 +172,36 @@ signals:
 
 protected:
     void draw(QCPDrawContext& context) const override;
+    //! Labels are turned for the directions the axes point in.
+    [[nodiscard]] quint64 dependencyRevision() const override
+    {
+        return qHashMulti(0, QCPColorMapped::dependencyRevision(), mContours.directionsOfLabels());
+    }
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
 
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void colorMappingChanged() override;
 
-    void systemDidChange() override { followAxisScales(); }
+    void systemDidChange() override
+    {
+        followAxisScales();
+        mContours.followAxes(keyAxisRaw(), valueAxisRaw());
+    }
     void didLeavePlot() override
     {
         disconnect(mKeyScaleLink);
         disconnect(mValueScaleLink);
+        mContours.followAxes(nullptr, nullptr);
     }
-    bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    bool pipelineBusy() const override { return mPipeline.isBusy() || mContours.pipeline().isBusy(); }
     //! Turns a binning still in flight into a no-op once this plottable has left the plot.
     void retireParts() override;
     void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
-        if (scheduler)
-            mPipeline.setScheduler(scheduler);
-        else
-            mPipeline.deferJobs(); // outside a plot the transforms wait, they never block
+        // Outside a plot the transforms wait, they never block.
+        for (QCPAsyncPipelineBase* pipeline : std::initializer_list<QCPAsyncPipelineBase*> { &mPipeline, &mContours.pipeline() })
+            scheduler ? pipeline->setScheduler(scheduler) : pipeline->deferJobs();
     }
     [[nodiscard]] bool canProduceContent() const override;
 

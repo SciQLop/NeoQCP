@@ -158,6 +158,14 @@ void replayText(const qcp::TextCmd& cmd, QCPPainter& painter, const QCPDrawFrame
     if (style.rotation.degrees != 0.0)
         painter.rotate(style.rotation.degrees);
     const qcp::QCPTextLayout layout = qcpTextLayout(style, cmd.glyphSize);
+    // Labels are recorded for a whole pan: most are beside the view. Letters may lean out of their box.
+    const double lean = cmd.glyphSize.height();
+    const QRectF reach = QRectF(layout.box).united(QRectF(layout.glyphs)).adjusted(-lean, -lean, lean, lean);
+    if (painter.hasClipping() && !painter.clipBoundingRect().intersects(reach))
+    {
+        painter.restore();
+        return;
+    }
     if (style.brush.style() != Qt::NoBrush || style.pen.style() != Qt::NoPen)
     {
         painter.setPen(style.pen);

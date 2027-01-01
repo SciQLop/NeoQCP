@@ -32,6 +32,25 @@ private slots:
     void shortSegmentsUnderALabelAreNotDrawn();
     void histogramLabelsAppearAfterAZoom();
     void everyRingWithRoomGetsALabel();
+    void linesAreThoseOfMatplotlib_data();
+    void linesAreThoseOfMatplotlib();
+    void coarseCellsGiveStraightLinesNotStairs();
+    void aClosedLineEndsOnItsFirstPoint();
+    void aPanTracesNothingAgain();
+    void aPanKeepsTheLabelsInTheirPlaces();
+    void clearedDataClearsTheLines();
+    void histogramLinesGoThroughTheBinCentres();
+    void aReversedAxisTurnsTheLabels();
+    void tracingRunsOffTheGuiThread();
+    void moreCellsThanPixelsAreJoinedUntilAZoom();
+    void aZoomBetweenTwoRowsKeepsTheLine();
+    void noLineCrossesAGap();
+    void joinedColumnsStopAtAGap();
+    void automaticLevelsStayDuringAPan();
+    void newCellsGiveNewLines();
+    void anExportTracesWhatTheScreenHasNot();
+    void contoursTurnedOffDrawNothing();
+    void deletingTheMapWhileItTracesIsSafe();
 
 private:
     QCPColorMap* mapWithData(const QVector<double>& x, const QVector<double>& y,

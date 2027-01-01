@@ -2,6 +2,9 @@
 #include "internals.h"
 
 #include "../misuse-recorder.h"
+#include "contour-reference.h"
+#include "datasource/soa-datasource-2d.h"
+#include "painting/contour-extractor.h"
 #include "painting/draw-commands.h"
 #include "qcustomplot.h"
 
@@ -21,7 +24,7 @@ void settle(QCustomPlot& plot, QCPColorMap& map)
     {
         plot.replot();
         QCoreApplication::processEvents();
-        if (map.pipeline().result() && !map.pipeline().isBusy())
+        if (map.pipeline().result() && !map.busy())
             break;
         QTest::qWait(1);
     }
@@ -66,6 +69,72 @@ void checkContourRefusal(Plottable& plottable, const QString& setter, const QStr
     QCOMPARE(levelsSpy.count(), 0);
     QCOMPARE(penSpy.count(), 0);
     QCOMPARE(labelEnabledSpy.count(), 0);
+}
+using Points = std::shared_ptr<const std::vector<QPointF>>;
+
+//! What the last recording draws, one entry per level.
+std::vector<Points> recordedLines(const QCPDrawnCore& core)
+{
+    std::vector<Points> lines;
+    for (const qcp::QCPDrawCommand& command : Internals::recordedList(core).commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            lines.push_back(line->points);
+    return lines;
+}
+
+using Line = std::vector<QPointF>;
+
+std::vector<Line> piecesOf(const std::vector<QPointF>& points)
+{
+    std::vector<Line> pieces(1);
+    for (const QPointF& point : points)
+        if (std::isnan(point.x()))
+            pieces.emplace_back();
+        else
+            pieces.back().push_back(point);
+    return pieces;
+}
+
+// Two tracers start a line at either end, and a ring anywhere: each line becomes its sorted points.
+std::vector<std::vector<std::pair<double, double>>> comparable(const std::vector<Line>& lines)
+{
+    const auto rounded = [](double value) { return std::round(value * 1e9) / 1e9 + 0.0; };
+    std::vector<std::vector<std::pair<double, double>>> result;
+    for (const Line& line : lines)
+    {
+        auto& points = result.emplace_back();
+        for (const QPointF& point : line)
+            points.emplace_back(rounded(point.x()), rounded(point.y()));
+        std::ranges::sort(points);
+        points.erase(std::ranges::unique(points).begin(), points.end());
+        if (points.size() < 2)
+            result.pop_back();
+    }
+    std::ranges::sort(result);
+    return result;
+}
+
+double hills(double x, double y)
+{
+    return std::sin(1.3 * x) * std::cos(0.9 * y) + 0.1 * x * y;
+}
+
+struct Surface
+{
+    QVector<double> x, y, z;
+};
+
+Surface surface(int columns, int rows, auto&& value)
+{
+    Surface made;
+    for (int i = 0; i < columns; ++i)
+        made.x << 4.0 * i / (columns - 1);
+    for (int j = 0; j < rows; ++j)
+        made.y << 4.0 * j / (rows - 1);
+    for (const double x : std::as_const(made.x))
+        for (const double y : std::as_const(made.y))
+            made.z << value(x, y);
+    return made;
 }
 } // namespace
 
@@ -119,7 +188,7 @@ void TestContourLabels::labelsAreTextCommandsAndLineIsCut()
         {
             ++textCommands;
             QCOMPARE(text->text, QStringLiteral("2.5"));
-            QVERIFY(std::holds_alternative<QCP::Pixels>(text->at));
+            QVERIFY(std::holds_alternative<QCP::Data>(text->at)); // it moves with the data
             QVERIFY(std::abs(text->style->rotation.degrees) <= 90.0);
         }
         else if (std::get_if<qcp::ImageCmd>(&command))
@@ -604,15 +673,16 @@ void TestContourLabels::histogramLabelsAppearAfterAZoom()
     }
     auto* histogram = mPlot->add<QCPHistogram2D>().get();
     histogram->setData(keys, values);
-    histogram->setContourLevels({ 1.0 });
+    histogram->setContourLevels({ 0.5 }); // around 1.0 the rings are smaller than a label
     histogram->setContourLabelEnabled(true);
-    QTRY_VERIFY(!histogram->pipeline().isBusy());
+    QTRY_VERIFY(!histogram->busy());
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setRange(0, 1);
     mPlot->replot();
     QVERIFY(histogram->lastContourLabels().isEmpty());
     mPlot->xAxis->setRange(100, 200);
     mPlot->yAxis->setRange(100, 200);
+    QTRY_VERIFY(!histogram->busy());
     mPlot->replot();
     QVERIFY(!histogram->lastContourLabels().isEmpty());
 }
@@ -638,4 +708,389 @@ void TestContourLabels::everyRingWithRoomGetsALabel()
         labelled << label.level;
     std::ranges::sort(labelled);
     QCOMPARE(labelled, (QVector<double> { 2.4, 2.6, 2.8, 3.0, 3.2 }));
+}
+
+void TestContourLabels::linesAreThoseOfMatplotlib_data()
+{
+    QTest::addColumn<int>("index");
+    for (int i = 0; i < int(kContourReferences.size()); ++i)
+        QTest::newRow(kContourReferences[size_t(i)].name) << i;
+}
+
+// Made once with contourpy: see make-contour-reference.py.
+void TestContourLabels::linesAreThoseOfMatplotlib()
+{
+    QFETCH(int, index);
+    const ContourReference& reference = kContourReferences[size_t(index)];
+    const QCPSoADataSource2D source(reference.x, reference.y, reference.z);
+    const QVector<double> levels(reference.levels.begin(), reference.levels.end());
+    const auto traced
+        = QCPContourExtractor::extract(source, levels, QCPContourExtractor::wholeView(source));
+    for (size_t k = 0; k < reference.levels.size(); ++k)
+    {
+        std::vector<Line> expected;
+        for (const auto& numbers : reference.lines[k])
+        {
+            Line& line = expected.emplace_back();
+            for (size_t i = 0; i < numbers.size(); i += 2)
+                line.emplace_back(numbers[i], numbers[i + 1]);
+        }
+        const auto found = std::ranges::find(traced, reference.levels[k], &QCPContourExtractor::ContourLine::level);
+        const auto lines = found != traced.end() ? piecesOf(*found->points) : std::vector<Line>();
+        QCOMPARE(comparable(lines).size(), comparable(expected).size());
+        QVERIFY2(comparable(lines) == comparable(expected),
+                 qPrintable(QStringLiteral("level %1 differs").arg(reference.levels[k])));
+    }
+}
+
+// The lines went around the pixel blocks of the resampled picture. They cross the cells where the
+// value between two centres is the level.
+void TestContourLabels::coarseCellsGiveStraightLinesNotStairs()
+{
+    const Surface grid = surface(20, 15, hills);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 0.3 });
+    settle(*mPlot, *map);
+    const auto lines = recordedLines(map->mCore);
+    QCOMPARE(lines.size(), size_t(1));
+    const double dx = 4.0 / 19, dy = 4.0 / 14;
+    int points = 0;
+    for (const QPointF& point : *lines[0])
+    {
+        if (std::isnan(point.x()))
+            continue;
+        ++points;
+        const double i = point.x() / dx, j = point.y() / dy;
+        const int left = std::min(int(i + 1e-9), 18), low = std::min(int(j + 1e-9), 13);
+        const double u = i - left, v = j - low;
+        const auto z = [&](int a, int b) { return grid.z[(left + a) * 15 + low + b]; };
+        const double value = (1 - u) * (1 - v) * z(0, 0) + u * (1 - v) * z(1, 0) + (1 - u) * v * z(0, 1)
+            + u * v * z(1, 1);
+        QVERIFY2(std::abs(value - 0.3) < 1e-9,
+                 qPrintable(QStringLiteral("%1 at (%2, %3)").arg(value).arg(point.x()).arg(point.y())));
+    }
+    QVERIFY(points > 20);
+}
+
+void TestContourLabels::aClosedLineEndsOnItsFirstPoint()
+{
+    const Surface grid = surface(41, 41, [](double x, double y) { return std::hypot(x - 2, y - 2); });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 1.0 });
+    settle(*mPlot, *map);
+    const auto lines = recordedLines(map->mCore);
+    QCOMPARE(lines.size(), size_t(1));
+    const auto pieces = piecesOf(*lines[0]);
+    QCOMPARE(pieces.size(), size_t(1));
+    QCOMPARE(pieces[0].front(), pieces[0].back());
+}
+
+void TestContourLabels::aPanTracesNothingAgain()
+{
+    const Surface grid = surface(60, 40, hills);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 0.3 });
+    settle(*mPlot, *map);
+    const auto before = recordedLines(map->mCore);
+    QCOMPARE(before.size(), size_t(1));
+    mPlot->xAxis->setRange(0.5, 4.5);
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore), before);
+    mPlot->xAxis->setRange(1, 2);
+    mPlot->yAxis->setRange(1, 2);
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore), before);
+}
+
+// A pan moved no line, yet it placed every label again, each at a slightly other angle: every letter
+// was made again in every frame.
+void TestContourLabels::aPanKeepsTheLabelsInTheirPlaces()
+{
+    const Surface grid = surface(60, 40, hills);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 0.3, 0.7 });
+    map->setContourLabelEnabled(true);
+    mPlot->xAxis->setRange(1, 3);
+    mPlot->yAxis->setRange(1, 3);
+    settle(*mPlot, *map);
+    settle(*mPlot, *map); // the first pan after a zoom makes the wide window
+    mPlot->xAxis->setRange(1.01, 3.01);
+    settle(*mPlot, *map);
+    const auto before = recordedLines(map->mCore);
+    const QPointF first = map->lastContourLabels().first().position;
+    mPlot->xAxis->setRange(1.21, 3.21);
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore), before);
+    const double moved = mPlot->xAxis->coordToPixel(1.0) - mPlot->xAxis->coordToPixel(1.2);
+    const auto& labels = map->lastContourLabels();
+    QVERIFY(std::ranges::any_of(labels, [&](const auto& label)
+            { return QLineF(label.position, first + QPointF(moved, 0)).length() < 0.5; }));
+    mPlot->xAxis->setRange(-3, -1); // out of the window: nothing there
+    settle(*mPlot, *map);
+    QVERIFY(map->lastContourLabels().isEmpty());
+}
+
+void TestContourLabels::aReversedAxisTurnsTheLabels()
+{
+    const Surface grid = surface(30, 30, [](double x, double y) { return x + 0.5 * y; });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 3.0 });
+    map->setContourLabelEnabled(true);
+    settle(*mPlot, *map);
+    const auto angle = [&]
+    {
+        for (const qcp::QCPDrawCommand& command : Internals::recordedList(map->mCore).commands)
+            if (const auto* text = std::get_if<qcp::TextCmd>(&command))
+                return text->style->rotation.degrees;
+        return 0.0;
+    };
+    const double before = angle();
+    QVERIFY(std::abs(before) > 10);
+    mPlot->xAxis->setRangeReversed(true);
+    settle(*mPlot, *map);
+    QVERIFY(std::abs(angle() + before) < 1);
+}
+
+namespace
+{
+//! Counts the values read on the thread that made it, which a replot must not ask for.
+class WatchedSource final : public QCPDataSource2D
+{
+public:
+    explicit WatchedSource(const Surface& grid) : mGrid(grid) { }
+    [[nodiscard]] qsizetype xSize() const override { return mGrid.x.size(); }
+    [[nodiscard]] qsizetype ySize() const override { return mGrid.y.size(); }
+    [[nodiscard]] bool yIs2D() const override { return false; }
+    [[nodiscard]] double xAt(qsizetype i) const override { return mGrid.x[i]; }
+    [[nodiscard]] double yAt(qsizetype, qsizetype j) const override { return mGrid.y[j]; }
+    [[nodiscard]] double zAt(qsizetype i, qsizetype j) const override
+    {
+        if (QThread::currentThread() == mHome)
+            ++readsAtHome;
+        else
+            ++readsElsewhere;
+        return mGrid.z[i * ySize() + j];
+    }
+    [[nodiscard]] QCPRange xRange(bool& found, QCP::SignDomain) const override { found = true; return { 0, 4 }; }
+    [[nodiscard]] QCPRange yRange(bool& found, QCP::SignDomain) const override { found = true; return { 0, 4 }; }
+    [[nodiscard]] QCPRange zRange(bool& found, qsizetype, qsizetype) const override { found = true; return { -1, 3 }; }
+    [[nodiscard]] qsizetype findXBegin(double) const override { return 0; }
+    [[nodiscard]] qsizetype findXEnd(double) const override { return xSize(); }
+
+    mutable std::atomic<int> readsAtHome = 0;
+    mutable std::atomic<int> readsElsewhere = 0;
+
+private:
+    Surface mGrid;
+    QThread* mHome = QThread::currentThread();
+};
+}
+
+void TestContourLabels::tracingRunsOffTheGuiThread()
+{
+    const auto source = std::make_shared<WatchedSource>(surface(50, 50, hills));
+    auto* map = mPlot->add<QCPColorMap>().get();
+    map->setDataSource(source);
+    settle(*mPlot, *map);
+    source->readsAtHome = 0;
+    source->readsElsewhere = 0;
+    map->setContourLevels({ 0.3, 0.7 });
+    map->setContourLabelEnabled(true);
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore).size(), size_t(2));
+    QCOMPARE(source->readsAtHome.load(), 0);
+    QVERIFY(source->readsElsewhere.load() >= 2500); // the source's own cells, not the picture's
+}
+
+void TestContourLabels::moreCellsThanPixelsAreJoinedUntilAZoom()
+{
+    const int n = 3000;
+    const Surface grid = surface(n, 40, [](double x, double y) { return x + 0.01 * y; });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 2.0 });
+    settle(*mPlot, *map);
+    const auto joined = recordedLines(map->mCore);
+    QCOMPARE(joined.size(), size_t(1));
+    for (const QPointF& point : *joined[0])
+        QVERIFY(std::abs(point.x() + 0.01 * point.y() - 2.0) < 1e-6);
+
+    mPlot->xAxis->setRange(1.95, 2.05);
+    settle(*mPlot, *map);
+    const auto zoomed = recordedLines(map->mCore);
+    QCOMPARE(zoomed.size(), size_t(1));
+    QVERIFY2(zoomed[0]->size() > joined[0]->size(), "a zoom shows each cell");
+}
+
+void TestContourLabels::aZoomBetweenTwoRowsKeepsTheLine()
+{
+    const Surface grid = surface(30, 5000, [](double, double y) { return y; });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    const double step = 4.0 / 4999;
+    map->setContourLevels({ 2000.5 * step });
+    mPlot->yAxis->setRange(2000.4 * step, 2000.6 * step);
+    settle(*mPlot, *map);
+    const auto lines = recordedLines(map->mCore);
+    QCOMPARE(lines.size(), size_t(1));
+    QVERIFY(std::abs(lines[0]->front().y() - 2000.5 * step) < 1e-9);
+}
+
+void TestContourLabels::noLineCrossesAGap()
+{
+    Surface grid = surface(20, 5, [](double, double y) { return y; });
+    for (int i = 10; i < 20; ++i)
+        grid.x[i] += 3;
+    mPlot->xAxis->setRange(0, 7);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 1.5 });
+    settle(*mPlot, *map);
+    const auto lines = recordedLines(map->mCore);
+    QCOMPARE(lines.size(), size_t(1));
+    QCOMPARE(piecesOf(*lines[0]).size(), size_t(2));
+    map->setGapThreshold(0);
+    settle(*mPlot, *map);
+    QCOMPARE(piecesOf(*recordedLines(map->mCore)[0]).size(), size_t(1));
+}
+
+void TestContourLabels::joinedColumnsStopAtAGap()
+{
+    Surface grid = surface(4001, 5, [](double, double y) { return y; });
+    for (int i = 2001; i < 4001; ++i) // no multiple of the step
+        grid.x[i] += 3;
+    mPlot->xAxis->setRange(0, 7);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 1.5 });
+    settle(*mPlot, *map);
+    const auto pieces = piecesOf(*recordedLines(map->mCore).at(0));
+    QCOMPARE(pieces.size(), size_t(2));
+    for (const Line& piece : pieces)
+        for (const QPointF& point : piece)
+            QVERIFY(point.x() <= 2.0 + 1e-9 || point.x() >= 5.0);
+}
+
+// They came from the visible part, so each pan moved every line to another level.
+void TestContourLabels::automaticLevelsStayDuringAPan()
+{
+    const Surface grid = surface(50, 50, [](double x, double y) { return x * y; });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setAutoContourLevels(4);
+    settle(*mPlot, *map);
+    const QVector<double> levels = map->lastContourLevels();
+    QCOMPARE(levels.size(), 4);
+    QCOMPARE(levels.first(), 16.0 / 5);
+    mPlot->xAxis->setRange(-2, 2);
+    settle(*mPlot, *map);
+    QCOMPARE(map->lastContourLevels(), levels);
+}
+
+void TestContourLabels::newCellsGiveNewLines()
+{
+    const Surface grid = surface(20, 20, [](double x, double) { return x; });
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 1.0 });
+    settle(*mPlot, *map);
+    QVERIFY(std::abs(recordedLines(map->mCore).at(0)->front().x() - 1.0) < 1e-9);
+    QVector<double> lower = grid.z;
+    for (double& value : lower)
+        value -= 2;
+    map->setData(grid.x, grid.y, lower);
+    settle(*mPlot, *map);
+    QVERIFY(std::abs(recordedLines(map->mCore).at(0)->front().x() - 3.0) < 1e-9);
+}
+
+void TestContourLabels::anExportTracesWhatTheScreenHasNot()
+{
+    const Surface grid = surface(30, 30, [](double x, double) { return x; });
+    auto* map = mPlot->add<QCPColorMap>().get();
+    map->setData(grid.x, grid.y, grid.z);
+    map->setImageVisible(false);
+    map->setContourLevels({ 2.0 });
+    map->setContourPen(QPen(Qt::red, 3));
+    const QImage picture = mPlot->toPixmap().toImage();
+    int red = 0;
+    for (int y = 0; y < picture.height(); ++y)
+        for (int x = 0; x < picture.width(); ++x)
+            red += picture.pixelColor(x, y) == QColor(Qt::red);
+    QVERIFY2(red > 100, qPrintable(QString::number(red)));
+}
+
+void TestContourLabels::contoursTurnedOffDrawNothing()
+{
+    const Surface grid = surface(20, 20, hills);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 0.3 });
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore).size(), size_t(1));
+    map->setContourLevels({});
+    settle(*mPlot, *map);
+    QVERIFY(recordedLines(map->mCore).empty());
+    QVERIFY(map->lastContourLevels().isEmpty());
+    QVERIFY(!map->busy());
+}
+
+void TestContourLabels::deletingTheMapWhileItTracesIsSafe()
+{
+    const Surface grid = surface(800, 800, hills);
+    for (int i = 0; i < 5; ++i)
+    {
+        auto* map = mPlot->add<QCPColorMap>().get();
+        map->setData(grid.x, grid.y, grid.z);
+        map->setAutoContourLevels(10);
+        mPlot->replot();
+        connect(map, &QCPPlottable::busyChanged, mPlot, [this] { mPlot->removePlottable(0); });
+        map->setContourLevels({ 0.3 });
+        QTRY_COMPARE(mPlot->plottableCount(), 0);
+    }
+    QTest::qWait(50);
+}
+
+// Nothing was wanted any more, as before the first data, so the lines on screen were left there.
+void TestContourLabels::clearedDataClearsTheLines()
+{
+    const Surface grid = surface(60, 40, hills);
+    QCPColorMap* map = mapWithData(grid.x, grid.y, grid.z);
+    map->setContourLevels({ 0.3 });
+    settle(*mPlot, *map);
+    QCOMPARE(recordedLines(map->mCore).size(), std::size_t(1));
+    map->setDataSource(std::shared_ptr<QCPDataSource2D>());
+    QTRY_VERIFY(!map->busy());
+    mPlot->replot();
+    QVERIFY(recordedLines(map->mCore).empty());
+    // Also while the lines are still being traced.
+    map->setData(grid.x, grid.y, grid.z);
+    map->setDataSource(std::shared_ptr<QCPDataSource2D>());
+    QTRY_VERIFY(!map->busy());
+    mPlot->replot();
+    QVERIFY(recordedLines(map->mCore).empty());
+}
+
+// The range of the bins is that of their outer edges. The first and the last bin were put on them, so
+// the lines were stretched by half a bin at each end.
+void TestContourLabels::histogramLinesGoThroughTheBinCentres()
+{
+    // Counts 1, 1, 3, 1, 1 along the keys, in bins one wide from 0 to 5, on two rows of bins.
+    QVector<double> keys, values;
+    for (const double value : { 0.0, 2.0 })
+        for (const double key : { 0.0, 1.5, 2.2, 2.5, 2.8, 3.5, 5.0 })
+        {
+            keys << key;
+            values << value;
+        }
+    auto* histogram = mPlot->add<QCPHistogram2D>().get();
+    histogram->setBins(QCP::GridSize { 5, 2 });
+    histogram->setData(keys, values);
+    histogram->setContourLevels({ 2.0, 2.0 });
+    mPlot->xAxis->setRange(0, 5);
+    mPlot->yAxis->setRange(0, 2);
+    QTRY_VERIFY(!histogram->busy());
+    mPlot->replot();
+    const auto lines = recordedLines(histogram->mCore);
+    QCOMPARE(lines.size(), std::size_t(1)); // a level given twice is drawn once
+    QSet<double> places;
+    for (const QPointF& point : *lines[0])
+        if (!std::isnan(point.x()))
+        {
+            places << std::round(point.x() * 1e6) / 1e6;
+            QVERIFY(point.y() > 0.5 - 1e-9 && point.y() < 1.5 + 1e-9);
+        }
+    QCOMPARE(places, (QSet<double> { 2.0, 3.0 })); // halfway between the centres 1.5, 2.5 and 3.5
 }

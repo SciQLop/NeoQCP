@@ -19,7 +19,7 @@ private slots:
   void QCPColorMap_selectTestMissReturnsNegativeOne();
   void QCPColorMap_contourSettersScheduleReplot();
   void QCPColorMap_hidesStaleQuadWhenPannedPastData();
-  void QCPContourExtractor_extractUvKeepsSourceRegistration();
+  void QCPContourExtractor_joinedColumnsKeepTheirPlaces();
   void QCPColorMapData_recalculateDataBoundsSkipsInfinite();
   void QCPColorMap_contourMirrorsReversedAxis();
   void QCPColorMap_contourExportDrawsFallback();

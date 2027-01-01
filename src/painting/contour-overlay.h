@@ -3,20 +3,20 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
-#include <QSize>
+#include <QPointer>
 #include <QString>
 #include <QVector>
 #include <axis/axis.h>
-#include <cstdint>
+#include <datasource/async-pipeline.h>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <vector>
 #include <painting/contour-extractor.h>
 #include "../data-adapters.h"
 
-class QCPColorMapData;
+class QCPDataSource2D;
 class QCPDrawContext;
-class QPainter;
 
 //! How one contour level is drawn and labelled: its own pen and text when set, else the contour
 //! pen and the formatted level.
@@ -74,11 +74,24 @@ struct QCPContourOptions
     bool labels = false;
 };
 
-//! Contour lines and their labels over a colourised grid.
-//!
-//! The lines are recorded as data-space polylines, so a pan, an axis scale change or a reversal
-//! need no rebuild. Labels are text commands recorded once over the lines, with the line cut
-//! under each label's box.
+//! What one tracing job gives.
+struct QCPContourTrace
+{
+    QVector<double> levels;
+    std::vector<QCPContourExtractor::ContourLine> lines;
+};
+using QCPContourPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPContourTrace>;
+
+/*!
+  Contour lines and their labels over the cells of a 2D source.
+
+  A worker thread traces the lines through the source's own cells. They are recorded in data units,
+  so a pan or a zoom only draws them elsewhere. They are traced again for other cells, levels or axis
+  scales, and when a zoom shows a source with more cells than pixels in another detail.
+
+  Labels are placed for the view and for one view on each side of it, and move with the data. So a
+  pan records nothing until it leaves that window.
+*/
 class QCPContourOverlay
 {
 public:
@@ -91,10 +104,6 @@ public:
     //! Pixels between two labels of one level, and between any two labels.
     static constexpr double kLabelSpacing = 120.0;
     static constexpr double kLabelClearance = 30.0;
-    //! Grid cells marched per dimension on screen; exports march the full grid.
-    static constexpr int kScreenMaxDim = 300;
-
-    QCPContourOverlay() = default;
 
     // The setters return whether the value they report moved: an equal pen, style, format or flag
     // is left alone; the levels always apply, since they also choose between automatic and explicit.
@@ -124,12 +133,25 @@ public:
 
     [[nodiscard]] bool active() const { return !mLevels.isEmpty() || mAutoCount > 0; }
 
-    //! A new grid replaces the old one.
-    void dataChanged() { ++mGeneration; }
+    //! Where the tracing runs. Its finished() asks for a repaint, its isBusy() is part of the owner's.
+    [[nodiscard]] QCPContourPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] const QCPContourPipeline& pipeline() const { return mPipeline; }
 
-    //! Records the lines of \a grid and, labels on, their labels into \a context.
-    void update(const QCPColorMapData* grid, QCPDrawContext& context, const QCPScale& dataScale,
-                const QCPAxis* keyAxis, const QCPAxis* valueAxis);
+    //! The cells to trace; null for none. Starts nothing: call \ref retrace, outside a paint.
+    void setSource(std::shared_ptr<const QCPDataSource2D> source);
+    void setOptions(const QCPContourExtractor::Options& options);
+    //! Traces when the lines are for other cells, levels, options or axes than those of now.
+    void retrace();
+
+    //! Follows the ranges, scales and size of \a keyAxis and \a valueAxis; null for none.
+    void followAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
+
+    //! Records the lines and, labels on, their labels into \a context. An export traces here what
+    //! the screen does not have.
+    void draw(QCPDrawContext& context);
+
+    //! Labels are turned for the directions the axes point in: a number for those, 0 without labels.
+    [[nodiscard]] int directionsOfLabels() const;
 
     // Exposed for tests: the levels of the last recording and the labels it placed.
     [[nodiscard]] QVector<double> lastLevels() const { return mLastLevels; }
@@ -137,61 +159,29 @@ public:
     [[nodiscard]] const QVector<Label>& lastLabels() const { return mLastLabels; }
 
 private:
-    struct Key
+    //! Everything the lines depend on.
+    struct Wanted
     {
-        uint64_t generation = 0;
+        std::shared_ptr<const QCPDataSource2D> source;
         QVector<double> levels;
-        int maxDim = 0;
-        bool operator==(const Key&) const = default;
+        int autoCount = 0;
+        QCPContourExtractor::Options options;
+        QCPContourExtractor::View view;
+        bool operator==(const Wanted&) const = default;
     };
+    struct Bounds;
 
-    struct ChainSegment
+    [[nodiscard]] std::optional<Wanted> wanted() const;
+    [[nodiscard]] bool isTraced(const std::optional<Wanted>& wanted) const
     {
-        QPointF a;
-        QPointF b;
-    };
-
-    struct Chain
-    {
-        double level = 0;
-        QVector<ChainSegment> segments;
-    };
-
-    struct Lines
-    {
-        Key key;
-        QVector<QCPContourExtractor::ContourLine> lines;
-        QVector<Chain> chains;
-    };
-
-    struct PlacedLabel
-    {
-        double level = 0;
-        QPointF position;
-        QString text;
-        QSize glyphSize;
-        double angle = 0;
-        QPen pen;
-    };
-
-    [[nodiscard]] QVector<double> resolveLevels(const QCPColorMapData* grid,
-                                                const QCPScale& dataScale) const;
-    [[nodiscard]] const Lines& linesFor(const QCPColorMapData* grid, const Key& key, bool exporting);
-    [[nodiscard]] QVector<Chain> buildChains(const QVector<QCPContourExtractor::ContourLine>& lines) const;
+        return !mIsNewSource && wanted == mTraced;
+    }
+    [[nodiscard]] static std::shared_ptr<QCPContourTrace> trace(const QCPDataSource2D& source,
+                                                                const Wanted& wanted, Bounds& bounds);
+    void drawLines(QCPDrawContext& context, const QCPContourTrace& trace);
+    void placeLabels(QCPDrawContext& context, const QCPContourTrace& trace);
     [[nodiscard]] QPen penForLevel(double level) const;
     [[nodiscard]] QString labelForLevel(double level) const;
-    [[nodiscard]] QVector<PlacedLabel> placeLabels(const QCPColorMapData* grid, const Lines& lines,
-                                                   const QCPAxis* keyAxis,
-                                                   const QCPAxis* valueAxis);
-    void recordLines(QCPDrawContext& context, const QCPColorMapData* grid, const Lines& lines,
-                     const QCPScale& keyScale, const QCPScale& valueScale,
-                     const QVector<PlacedLabel>& labels) const;
-    void recordLabels(QCPDrawContext& context, const QVector<PlacedLabel>& labels) const;
-    void clear();
-
-    void invalidate() { ++mGeneration; }
-
-    [[nodiscard]] bool labelFits(const QPointF& at, double level) const;
 
     QVector<double> mLevels;
     int mAutoCount = 0;
@@ -200,11 +190,22 @@ private:
     QCPContourLabelFormat mLabelFormat;
     bool mLabelsEnabled = false;
 
-    uint64_t mGeneration = 1;
-    //! One slot for the screen resolution, one for exports: switching between them re-marches
-    //! nothing.
-    Lines mCache[2];
-    const Lines* mDrawn = nullptr;
+    //! The lines cut under their labels, kept while they are good: the picture under them changes
+    //! more often than they do.
+    struct Placed;
+    std::shared_ptr<Placed> mPlaced;
+
+    std::shared_ptr<const QCPDataSource2D> mSource;
+    QCPContourExtractor::Options mOptions;
+    QPointer<QCPAxis> mKeyAxis;
+    QPointer<QCPAxis> mValueAxis;
+    QList<QMetaObject::Connection> mLinks;
+    //! Read from the whole source once, by the first job that needs it.
+    std::shared_ptr<Bounds> mBounds;
+    std::optional<Wanted> mTraced; //!< what the running job, or the last one, was for
+    bool mIsNewSource = false; //!< set since then
+    QCPContourPipeline mPipeline { nullptr };
+
     QVector<double> mLastLevels;
     QVector<Label> mLastLabels;
 };

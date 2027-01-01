@@ -16,7 +16,7 @@ These parts are drawn by GPU shaders:
 - Solid lines of `QCPGraph` and `QCPCurve`. The polyline is cut into triangles on the CPU; `QCPGraph` keeps those triangles across pans.
 - Solid-brush fills (under a graph, between columns, between graphs), error bars and error bands of a `QCPGraph`.
 - Scatter symbols of `QCPGraph`, as instanced sprites.
-- `QCPColorMap` and `QCPHistogram2D` images, their contour lines and contour labels.
+- `QCPColorMap` and `QCPHistogram2D` images, and contour labels. The contour lines are GPU lines, kept during a pan.
 - `QCPHistogram` bars.
 - Grid lines and tick marks.
 - What a plottable or an item records as lines, rectangles, ellipses, polygons, scatter symbols or error bars: `QCPBars`, `QCPErrorBars`, `QCPFinancial`, `QCPStatisticalBox`, `QCPIntervals` bars, and the spans, lines, rectangles, ellipses and tracers among the items.

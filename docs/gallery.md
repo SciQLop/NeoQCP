@@ -216,7 +216,7 @@ Try it online
 
 The electric potential of two charges and a small dipole, with 16 contour lines.
 
-- `QCPColorMap` draws the contour lines itself, on the GPU ({doc}`colormaps`).
+- `QCPColorMap` traces the contour lines itself, on a worker thread, and draws them on the GPU ({doc}`colormaps`).
 - A diverging gradient with a range symmetric around zero makes positive and negative regions read at a glance.
 
 ![An electric potential with contour lines](images/gallery-contours.png)

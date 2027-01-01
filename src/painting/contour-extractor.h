@@ -1,37 +1,78 @@
 #pragma once
-#include <QLineF>
+#include <QPointF>
+#include <QSize>
 #include <QVector>
+#include <axis/range.h>
+#include <axis/scale.h>
+#include <datasource/cell-span.h>
+#include <memory>
+#include <vector>
 
-class QCPColorMapData;
+class QCPDataSource2D;
+struct ViewportParams;
 
+//! Traces contour lines through the cell centres of a 2D source, as matplotlib does.
 namespace QCPContourExtractor
 {
 
-struct ContourLine
+//! The lines of one level in data units: pieces parted by a NaN point. A closed piece ends on its
+//! first point.
+struct QCP_LIB_DECL ContourLine
 {
-    double level;
-    QVector<QLineF> segments;
+    double level = 0;
+    std::shared_ptr<const std::vector<QPointF>> points;
 };
 
-//! The contour lines of each level, in UV [0,1] space (see below), subsampling the grid to at
-//! most maxDim×maxDim cells. Levels without a crossing are left out.
-//!
-//! UV convention: u = keyIndex/(keySize-1), v = 1 - valueIndex/(valueSize-1), i.e. the image's
-//! own space: it maps to pixels through the rectangle the image is drawn into, which is right
-//! for any axis scale (a log axis has log-spaced rows, stretched uniformly like the image).
-//! Subsampling is point sampling (every sk/sv-th sample, no aggregation):
-//! an explicit accuracy/speed tradeoff, and the last coarse cell is clamped
-//! to the final row/column so the tail strip stays covered.
-//! Saddle cells (cases 5/10) use the cell-center-average heuristic, not the
-//! bilinear asymptotic decider -- deterministic, documented approximation.
-[[nodiscard]] QVector<ContourLine> extract(const QCPColorMapData* data, const QVector<double>& levels,
-                             int maxDim = 300);
+//! Which columns (or rows) are traced. Each \a step of them count as one cell with their mean value.
+struct Cells
+{
+    qsizetype begin = 0;
+    qsizetype end = 0;
+    qsizetype step = 1;
+    bool operator==(const Cells&) const = default;
+};
 
-//! Flat (u1,v1, u2,v2, ...) pairs for GL_LINES.
-[[nodiscard]] QVector<float> flatten(const QVector<ContourLine>& lines);
+//! The space in which a line crosses between two cells of one axis.
+struct AxisSpan
+{
+    QCPScale scale = {};
+    qcp::algo2d::AxisSpace space = qcp::algo2d::AxisSpace::Linear;
+    double sign = 1; //!< of the values a log axis shows
+    bool operator==(const AxisSpan&) const = default;
+};
 
-[[nodiscard]] QVector<float> extractUv(const QCPColorMapData* data,
-                         const QVector<double>& levels,
-                         int maxDim = 300);
+//! What is traced of a source, and how. Equal views give equal lines.
+struct View
+{
+    Cells columns;
+    Cells rows;
+    AxisSpan keys = {};
+    AxisSpan values = {};
+    bool operator==(const View&) const = default;
+};
+
+struct Options
+{
+    QCPScale dataScale = {};  //!< the space the values of joined cells are averaged in
+    double gapThreshold = 0;  //!< no line crosses such a gap between two columns; 0 for none
+    bool operator==(const Options&) const = default;
+};
+
+//! Every cell of \a source, with linear axes.
+[[nodiscard]] QCP_LIB_DECL View wholeView(const QCPDataSource2D& source);
+
+/*!
+  The view to trace for what two axes show. Cells are joined only when there are more of them than
+  pixels. A view covers the whole source, or some way beyond the visible part when that is much
+  larger, so a small pan gives an equal view.
+*/
+[[nodiscard]] QCP_LIB_DECL View viewFor(const QCPDataSource2D& source, const ViewportParams& viewport);
+
+//! The lines of each of \a levels that crosses the cells of \a view, from the lowest to the highest.
+//! Where one corner of four is not finite, the lines go through the triangle of the others.
+[[nodiscard]] QCP_LIB_DECL std::vector<ContourLine> extract(const QCPDataSource2D& source,
+                                                            const QVector<double>& levels,
+                                                            const View& view,
+                                                            const Options& options = {});
 
 } // namespace QCPContourExtractor

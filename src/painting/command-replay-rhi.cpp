@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 #include <QDebug>
 
@@ -85,20 +86,10 @@ bool mayReuseGeometry(const QCPDrawList& list)
     return !kept || allMove || (allStay && !list.transformDependent);
 }
 
-//! Strokes \a points on the layer, and keeps the triangles when the replay may re-emit them.
-//! \a colours, when it has one entry per point, paints each segment in its first vertex's colour.
-void addPolyline(QCPPlottableRhiLayer& layer, std::span<const QPointF> points, const QPen& pen,
-                 const QRect& clip, double dpr, float alpha, bool movesWithData,
-                 QCPRecordingCache* cache, bool closed = false, std::span<const QRgb> colours = { })
+//! Draws a stroke's triangles on the layer, and keeps them when the replay may re-emit them.
+void addStroke(QCPPlottableRhiLayer& layer, const std::vector<float>& verts, const QPen& pen, float width,
+               const QRect& clip, double dpr, float alpha, bool movesWithData, QCPRecordingCache* cache)
 {
-    if (!qcp::canStrokeOnGpu(pen) || points.size() < 2)
-        return;
-    const float width = qcp::extrusionPenWidth(pen, dpr);
-    std::vector<float>& verts = strokeScratch();
-    if (colours.empty())
-        qcp::extrudeStroke(points, pen, width, verts, closed);
-    else
-        qcp::extrudeColoredStroke(points, qcp::colorSpans(points, colours), pen, width, verts);
     const QPointF none;
     if (!qcp::addGpuStroke(layer, verts, pen, width, clip, dpr, none, alpha))
         return; // no dashed pipeline: nothing was drawn, so nothing is kept
@@ -113,6 +104,23 @@ void addPolyline(QCPPlottableRhiLayer& layer, std::span<const QPointF> points, c
     }
     else
         cache->keepSolid(verts, 0, movesWithData);
+}
+
+//! Strokes \a points on the layer. \a colours, when it has one entry per point, paints each segment in
+//! its first vertex's colour.
+void addPolyline(QCPPlottableRhiLayer& layer, std::span<const QPointF> points, const QPen& pen,
+                 const QRect& clip, double dpr, float alpha, bool movesWithData,
+                 QCPRecordingCache* cache, bool closed = false, std::span<const QRgb> colours = { })
+{
+    if (!qcp::canStrokeOnGpu(pen) || points.size() < 2)
+        return;
+    const float width = qcp::extrusionPenWidth(pen, dpr);
+    std::vector<float>& verts = strokeScratch();
+    if (colours.empty())
+        qcp::extrudeStroke(points, pen, width, verts, closed);
+    else
+        qcp::extrudeColoredStroke(points, qcp::colorSpans(points, colours), pen, width, verts);
+    addStroke(layer, verts, pen, width, clip, dpr, alpha, movesWithData, cache);
 }
 
 // One vertex of a triangle list: its pixels, then its colour.
@@ -472,6 +480,46 @@ QCPResolveCache::pixels(const std::shared_ptr<const std::vector<QPointF>>& recor
     return std::span<const QPointF>(entry.pixels);
 }
 
+void QCPResolveCache::stroke(const std::shared_ptr<const std::vector<QPointF>>& recording,
+                             std::span<const QPointF> pixels, const QCPTransform& transform,
+                             const QPen& pen, float width, std::vector<float>& out)
+{
+    const auto entry = std::ranges::find_if(
+        mEntries, [&](const Entry& e) { return e.recording.lock() == recording; });
+    std::optional<Stroke>* const kept = entry == mEntries.end() ? nullptr : &entry->stroke;
+    QPointF moved;
+    const bool again = kept && *kept && (*kept)->width == width && (*kept)->pen == pen
+        && transform.isTranslationOf((*kept)->transform, &moved)
+        && moved.manhattanLength() < 65536; // further than that, a float has no exact pixels left
+    // As bytes: a NaN parts the line, and equals nothing.
+    const auto isUnchanged = [&](const std::vector<QPointF>& points)
+    {
+        return points.size() == recording->size()
+            && std::memcmp(points.data(), recording->data(), points.size() * sizeof(QPointF)) == 0;
+    };
+    if (again && isUnchanged((*kept)->points))
+    {
+        out = (*kept)->vertices;
+        const std::size_t stride = qcp::isDashed(pen) ? 7 : 6;
+        for (std::size_t i = 0; i + 1 < out.size(); i += stride)
+        {
+            out[i] += static_cast<float>(moved.x());
+            out[i + 1] += static_cast<float>(moved.y());
+        }
+        return;
+    }
+    qcp::extrudeStroke(pixels, pen, width, out, false);
+    ++mExtrusions;
+    if (!kept)
+        return;
+    *kept = Stroke { pen, width, transform, { }, { } };
+    if (again)
+    {
+        (*kept)->points = *recording;
+        (*kept)->vertices = out;
+    }
+}
+
 bool QCPRecordingCache::reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr,
                               const QRect& clip, QPointF* delta)
 {
@@ -687,9 +735,15 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
                     const std::span<const QPointF> resolved
                         = cache.pixels(cmd.points, generation, frame.transform);
                     raster();
-                    stroke(resolved, cmd.pen, false,
-                           cmd.colours ? std::span<const QRgb>(*cmd.colours)
-                                       : std::span<const QRgb>());
+                    if (cmd.colours)
+                        stroke(resolved, cmd.pen, false, *cmd.colours);
+                    else if (!strokeRaster && qcp::canStrokeOnGpu(cmd.pen) && resolved.size() > 1)
+                    {
+                        const float width = qcp::extrusionPenWidth(cmd.pen, dpr);
+                        std::vector<float>& verts = strokeScratch();
+                        cache.stroke(cmd.points, resolved, frame.transform, cmd.pen, width, verts);
+                        addStroke(plottables, verts, cmd.pen, width, clip, dpr, alpha, dataOnly, keep);
+                    }
                 }
                 else if constexpr (std::is_same_v<T, qcp::PolylinePositionsCmd>)
                 {
