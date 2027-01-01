@@ -1191,7 +1191,7 @@ QCPColorMap* shownWideMap(QCustomPlot* plot)
     const auto isSettled = [&]
     {
         const auto view = ViewportParams::fromAxes(plot->xAxis.get(), plot->yAxis.get());
-        return map->pipeline().result() && !map->pipeline().isBusy() && !plot->isReplotQueued()
+        return map->pipeline().result() && !map->busy() && !plot->isReplotQueued()
             && map->pipeline().resultViewport() == view;
     };
     return QTest::qWaitFor(isSettled, 5000) ? map : nullptr;
@@ -1217,6 +1217,7 @@ void TestPipeline::anExportLeavesTheColourMapOnScreen()
         map->setContourLabelEnabled(true);
     }
     mPlot->replot();
+    QTRY_VERIFY(!map->busy() && !mPlot->isReplotQueued()); // the lines come from a job of their own
     const QCPColorMapData* shown = map->pipeline().result();
     const ViewportParams viewport = map->pipeline().resultViewport();
     const QImage before = pictureOf(*map);
@@ -1226,7 +1227,7 @@ void TestPipeline::anExportLeavesTheColourMapOnScreen()
     QVERIFY(map->pipeline().resultViewport() == viewport);
     QCOMPARE(pictureOf(*map), before);
 
-    QTRY_VERIFY(!map->pipeline().isBusy() && !mPlot->isReplotQueued());
+    QTRY_VERIFY(!map->busy() && !mPlot->isReplotQueued());
     QVERIFY(map->pipeline().resultViewport() == viewport);
     QCOMPARE(pictureOf(*map), before);
 

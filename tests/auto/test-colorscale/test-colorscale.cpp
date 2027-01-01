@@ -22,7 +22,7 @@ QCPColorMap* mapWithRange(QCPAxis* keyAxis, QCPAxis* valueAxis, double zMin, dou
 void settle(QCustomPlot* plot, QCPColorMap* map)
 {
     plot->replot();
-    QTRY_VERIFY_WITH_TIMEOUT(!map->pipeline().isBusy(), 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!map->busy(), 2000);
     QTest::qWait(50);
     plot->replot();
 }

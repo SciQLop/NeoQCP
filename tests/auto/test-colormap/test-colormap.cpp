@@ -450,7 +450,7 @@ void TestColorMap::QCPColorMap_contourMirrorsReversedAxis()
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0});
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
 
@@ -508,7 +508,7 @@ void TestColorMap::QCPColorMap_contourExportDrawsFallback()
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 2));
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50);
 
   const QPixmap pm = mPlot->toPixmap();
@@ -538,7 +538,7 @@ void TestColorMap::QCPColorMap_contourExportFollowsALogValueAxis()
   cm->setContourLevels({1.0, 2.0});
   cm->setContourPen(QPen(Qt::red, 2));
   cm->setContourLabelEnabled(true);
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
 
   const QImage img = mPlot->toPixmap().toImage();
   const auto isRed = [](QColor c) { return c.red() > 200 && c.green() < 80 && c.blue() < 80; };
@@ -660,7 +660,7 @@ void TestColorMap::QCPColorMap_contourDegenerateDataClearsLines()
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0, 3.0});
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
   const auto lineCount = [](const QCPDrawnCore& core)
@@ -676,7 +676,7 @@ void TestColorMap::QCPColorMap_contourDegenerateDataClearsLines()
   // clear the previously built lines instead of leaving them stale.
   cm->setData(x, y, std::vector<double>(25, 1.0));
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
   QVERIFY2(lineCount(cm->mCore) == 0, "degenerate data must clear stale contour lines");
@@ -701,7 +701,7 @@ void TestColorMap::QCPColorMap_autoContourLevelsGeometricInLogScale()
   cm->setDataScale(QCPScale::log());
   cm->setAutoContourLevels(3);
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
 
@@ -777,7 +777,7 @@ void TestColorMap::QCPColorMap_contourExportCachesFallback()
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 2));
   settleColorMap(mPlot, cm);
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
 
   const QImage img1 = mPlot->toPixmap().toImage();
   const quint64 recordings = cm->mCore.recordingCount();
@@ -870,7 +870,7 @@ void TestColorMap::QCPColorMap_drawEmitsNoBusyChange()
   QCoreApplication::sendPostedEvents();
   QTRY_VERIFY_WITH_TIMEOUT(busyChanges > 0, 2000); // sanity: the sharper resample did run
   QCOMPARE(busyChangesMidReplot, 0);
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
 }
 
 namespace {
@@ -1314,7 +1314,7 @@ void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
     hist->setColorScale(QCPHandle<QCPColorScale>(scale));
     hist->setBins(QCP::GridSize { 1, 1 });
     hist->setData(std::vector<double>(9, 0.5), std::vector<double>(9, 0.5));
-    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->busy(), 2000);
     QTRY_VERIFY_WITH_TIMEOUT(hist->pipeline().result() != nullptr, 2000);
 
     scale->rescaleDataRange({ .onlyVisible = false });
@@ -1532,7 +1532,7 @@ void TestColorMap::QCPColorMap_contourLabelsDrawSpacedInsideThePlot()
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 1));
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
 
   const QImage without = mPlot->toPixmap().toImage();
   QVERIFY(cm->lastContourLabels().isEmpty());
@@ -1975,7 +1975,7 @@ void TestColorMap::aPanDoesNotRecolour()
   }
   QCOMPARE(cm->mRenderer.buildCount(), builds);
   QCOMPARE(cm->mCore.recordingCount(), recordings);
-  QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 2000);
 
   auto* hist = mPlot->add<QCPHistogram2D>().get();
   std::vector<double> keys(5000), values(5000);
@@ -1987,7 +1987,7 @@ void TestColorMap::aPanDoesNotRecolour()
   hist->setBins(QCP::GridSize { 20, 20 });
   hist->setData(std::move(keys), std::move(values));
   mPlot->replot();
-  QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!hist->busy(), 2000);
   QTest::qWait(50);
   mPlot->replot();
   const int histBuilds = hist->mRenderer.buildCount();
@@ -1999,7 +1999,7 @@ void TestColorMap::aPanDoesNotRecolour()
   }
   QCOMPARE(hist->mRenderer.buildCount(), histBuilds);
   QCOMPARE(hist->mCore.recordingCount(), histRecordings);
-  QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+  QTRY_VERIFY_WITH_TIMEOUT(!hist->busy(), 2000);
 }
 
 // Each contour level is one polyline of data points, its segments NaN-separated, drawn over the
