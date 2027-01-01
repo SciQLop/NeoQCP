@@ -33,6 +33,14 @@ the plot asks only on hovering moves and when a modifier key goes down or up, an
 with setCursor() back when the hover ends.
   - ABI: QCPLayerable has a new virtual, hoverCursor(); QCPIntervals::cursorAt() is now that override.
 
+Everything follows a pan.
+  - An item without positions (a zoom indicator, a crosshair, an item that only implements draw()) stayed where it
+        was when nothing else repainted its layer.
+  - The grid lines of an inset stayed when setRange() moved its axes.
+  - A colour map shows no blank edge while it is dragged: its image reaches a quarter of the view further.
+  - Texts and arrows on a layer no axis moves stayed jagged after a drag. So did the whole plot, after a wheel zoom on
+        one axis rect and a drag on another right behind it.
+
 Statistics, each with the numbers of matplotlib or scipy:
   - boxplot(keys, samples, { .notch = true }) and QCPStatisticalBox::setNotches(): a box narrows round its median.
   - QCPViolin::setMean() and setExtrema(), and the options of violin().
