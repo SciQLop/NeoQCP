@@ -874,6 +874,7 @@
     <rejection class="QCustomPlot" field-name="mViewEpoch"/>
     <rejection class="QCustomPlot" field-name="mViewportWidgetSize"/>
     <rejection class="QCustomPlot" field-name="mWasShown"/>
+    <rejection class="QCustomPlot" field-name="mLayingOutFirst"/>
     <rejection class="QCustomPlot" field-name="mWidgetEventDepth"/>
     <rejection class="QCustomPlot" function-name="plottablesRaw"/>
 

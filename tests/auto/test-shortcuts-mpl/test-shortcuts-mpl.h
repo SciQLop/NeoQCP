@@ -57,6 +57,7 @@ private slots:
     void aTextTypesetsItsFormula();
     void boxplotNotchesMatchMatplotlib();
     void aNotchNeedsTheSamples();
+    void barsFitWithTheirWidthBeforeTheFirstReplot();
     void newNotchesAreAnnounced();
     void notchesGoWithTheirBoxes();
     void stemsStandOnTheirBaseline();

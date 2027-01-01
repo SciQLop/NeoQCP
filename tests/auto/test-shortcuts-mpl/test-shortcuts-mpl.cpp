@@ -660,6 +660,34 @@ void TestShortcutsMpl::aNotchNeedsTheSamples()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
+// The width of a bar is known in pixels, which a plot has only once it is laid out.
+void TestShortcutsMpl::barsFitWithTheirWidthBeforeTheFirstReplot()
+{
+    const std::vector<double> days { 1, 2, 3, 4, 5, 6, 7 };
+    const auto shown = [&](const auto& fit)
+    {
+        QCustomPlot plot;
+        plot.resize(600, 400);
+        plot.axisRect()->bar(days, days, { .width = 0.8 });
+        fit(plot);
+        return plot.xAxis->range();
+    };
+    const auto replot = [](QCustomPlot& plot) { plot.replot(); };
+    const double upper = 7.4 + 0.05 * 6.8; // the margin is a twentieth of the span
+    QVERIFY2(std::abs(shown(replot).upper - upper) < 0.01, qPrintable(QString::number(shown(replot).upper)));
+    QVERIFY(std::abs(shown(replot).lower - (8 - upper)) < 0.01);
+    QVERIFY(std::abs(shown([](QCustomPlot& plot) { plot.rescaleAxes(); }).upper - upper) < 0.01);
+
+    // Two side by side: each half as wide, beside the key.
+    QCustomPlot plot;
+    plot.resize(600, 400);
+    const auto group = plot.add<QCPBarsGroup>();
+    for (int i = 0; i < 2; ++i)
+        group->append(plot.axisRect()->bar(days, days, { .width = 0.4 }));
+    plot.replot();
+    QVERIFY(plot.xAxis->range().upper > 7.4);
+}
+
 void TestShortcutsMpl::newNotchesAreAnnounced()
 {
     const std::vector<double> one { 1 };

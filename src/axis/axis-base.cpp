@@ -660,6 +660,9 @@ void QCPAxisBase::fitData(bool onlyVisiblePlottables, double margin)
     bool haveRange = false;
     const auto include = [&](const QCPAxisBase* axis)
     {
+        if (const auto placed = axis->area();
+            placed && mParentPlot && placed->rect().isEmpty() && !axis->plottables().isEmpty())
+            mParentPlot->layOutFirst();
         QCPRange range;
         if (!axis->ownDataRange(onlyVisiblePlottables, signDomain, range, sticky))
             return;

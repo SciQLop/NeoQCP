@@ -919,6 +919,9 @@ protected:
     virtual void updateLayout();
     [[nodiscard]] bool runLayoutPass();
     void settleAlignment(QCPLayoutGrid* layout);
+    //! Places the elements before a fit that comes first: the width of a bar, say, counts in pixels.
+    void layOutFirst();
+    bool mLayingOutFirst = false;
     void notifyAlignmentGroups();
     void relayoutAlignmentGroups();
     // Lays the plot out at an export size for as long as the guard lives. The widget's viewport

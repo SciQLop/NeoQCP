@@ -4002,6 +4002,14 @@ QList<QPointer<QCPAxisBase>> QCustomPlot::allAxes() const
 void QCustomPlot::fitAutoscalingAxes()
 {
     // Only the axis that owns a range fits: a follower shows its source's range and its source's
+void QCustomPlot::layOutFirst()
+{
+    if (mLayingOutFirst || mViewport.isEmpty())
+        return;
+    const QScopedValueRollback running(mLayingOutFirst, true); // an element may fit an axis as it is placed
+    std::ignore = runLayoutPass(); // no layout: no place to wait for
+}
+
     // answer, and rescale() already fits a source with the data of every identity follower.
     for (const auto& axis : allAxes())
     {
