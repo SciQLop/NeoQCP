@@ -69,6 +69,8 @@ private slots:
   void cellsAreOneImageWithWholeOuterCells();
   void colourMapIsOneImageCommand();
   void aPanDoesNotRecolour();
+  void theImageReachesBeyondTheView_data();
+  void theImageReachesBeyondTheView();
   void contoursAreDataPolylines();
   void contoursDrawOverTheImageOnTheGpu();
   void histogram2DExportBeforeTheFirstBinHasTheImage();

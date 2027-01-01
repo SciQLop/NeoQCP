@@ -1320,7 +1320,7 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
     const QCPColorMapData* r = nullptr;
     QTRY_VERIFY_WITH_TIMEOUT((r = cm->pipeline().result()) && r->valueSize() > 8, 3000);
 
-    const QCPRange axisRange = mPlot->yAxis->range();
+    const QCPRange axisRange = r->valueRange(); // the grid reaches beyond the view
     const double axisSpan = symlog.toScale(axisRange.upper) - symlog.toScale(axisRange.lower);
     for (int boundary = 0; boundary < 3; ++boundary)
     {
@@ -1401,7 +1401,7 @@ void TestDataSource2D::colormapKeyAxisFollowsTheScale()
         plot.replot();
         const QCPColorMapData* r = nullptr;
         QTRY_VERIFY_WITH_TIMEOUT((r = cm->pipeline().result()) && r->keySize() > 8, 3000);
-        const QCPRange axisRange = plot.xAxis->range();
+        const QCPRange axisRange = r->keyRange(); // the grid reaches beyond the view
         const double axisSpan = scale.toScale(axisRange.upper) - scale.toScale(axisRange.lower);
         for (int boundary = 0; boundary + 1 < int(x.size()); ++boundary)
         {

@@ -824,14 +824,14 @@ void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap()
 
   // All the data: not the bounds of the resampled view, which averaging
   // narrows and which change with the zoom. A ramp over far more columns than pixels.
-  std::vector<double> manyX(4000), twoY = {0, 1}, ramp(4000 * 2);
-  for (int i = 0; i < 4000; ++i)
+  std::vector<double> manyX(20000), twoY = {0, 1}, ramp(20000 * 2);
+  for (int i = 0; i < 20000; ++i)
   {
     manyX[i] = i;
-    ramp[i] = ramp[4000 + i] = 10.0 * i / 3999;
+    ramp[i] = ramp[20000 + i] = 10.0 * i / 19999;
   }
   cm->setData(manyX, twoY, ramp);
-  mPlot->xAxis->setRange(0, 4000);
+  mPlot->xAxis->setRange(0, 20000);
   mPlot->yAxis->setRange(0, 1);
   mPlot->replot();
   QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 5000);
@@ -1088,8 +1088,9 @@ void TestColorMap::anOlderJobDoesNotReplaceASynchronousResult()
           [&] { delivered << map->pipeline().resultViewport().keyRange; });
   QTRY_VERIFY(!map->pipeline().isBusy());
   QCoreApplication::processEvents();
-  QVERIFY2(!delivered.contains(older), "an older job replaced the newer result");
-  QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
+  QVERIFY2(std::ranges::none_of(delivered, [&](const QCPRange& range) { return range.lower <= older.lower; }),
+           "an older job replaced the newer result");
+  QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(1.25, 5.75)); // a quarter view beside [2, 5]
 }
 
 // The jobs for the screen are still on their way: the export draws the range of now, by itself.
@@ -1105,7 +1106,7 @@ void TestColorMap::colourMapExportWhileJobsRunDrawsTheLatestRange()
   QCOMPARE(map->pipeline().result(), shown);
 
   QTRY_VERIFY(!map->pipeline().isBusy());
-  QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
+  QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(1.25, 5.75));
   QCOMPARE(exported, mPlot->toPixmap(QCPExportOptions { .size = QSize(200, 200) }).toImage());
 }
 
@@ -1568,14 +1569,14 @@ void TestColorMap::QCPColorMap_contourLabelsDrawSpacedInsideThePlot()
 void TestColorMap::QCPColorMap_rescaleFitsAllTheData()
 {
   auto* cm = mPlot->add<QCPColorMap>().get();
-  std::vector<double> manyX(4000), twoY = {0, 1}, ramp(4000 * 2);
-  for (int i = 0; i < 4000; ++i)
+  std::vector<double> manyX(20000), twoY = {0, 1}, ramp(20000 * 2);
+  for (int i = 0; i < 20000; ++i)
   {
     manyX[i] = i;
-    ramp[i] = ramp[4000 + i] = 10.0 * i / 3999;
+    ramp[i] = ramp[20000 + i] = 10.0 * i / 19999;
   }
   cm->setData(manyX, twoY, ramp);
-  mPlot->xAxis->setRange(0, 4000);
+  mPlot->xAxis->setRange(0, 20000);
   mPlot->yAxis->setRange(0, 1);
   mPlot->replot();
   QTRY_VERIFY_WITH_TIMEOUT(!cm->busy(), 5000);
@@ -2911,4 +2912,34 @@ void TestColorMap::theGridOfALaterAxisRectGoesUnderItsMap()
   mPlot->addLayer(QStringLiteral("own"));
   mPlot->setCurrentLayer(QStringLiteral("own"));
   QCOMPARE(mPlot->axisRect()->addAxis(QCPAxis::atLeft)->grid()->layer()->name(), QStringLiteral("own"));
+}
+
+void TestColorMap::theImageReachesBeyondTheView_data()
+{
+  QTest::addColumn<QCPScale>("scale");
+  QTest::newRow("linear") << QCPScale::linear();
+  QTest::newRow("log") << QCPScale::log();
+}
+
+// A pan shows the last image, shifted, until the next one is made: it must not end at the old view.
+void TestColorMap::theImageReachesBeyondTheView()
+{
+  QFETCH(QCPScale, scale);
+  QCustomPlot plot;
+  plot.resize(400, 300);
+  std::vector<double> x, y, z(200 * 200, 1.0);
+  for (int i = 1; i <= 200; ++i)
+  {
+    x.push_back(i);
+    y.push_back(i);
+  }
+  plot.xAxis->setScale(scale);
+  plot.xAxis->setRange(50, 100);
+  plot.yAxis->setRange(50, 100);
+  const auto map = plot.axisRect()->colorMap(x, y, z);
+  plot.replot();
+  QVERIFY(QTest::qWaitFor([&] { return map->pipeline().result() && !map->pipeline().isBusy(); }));
+  const QCPRange keys = map->pipeline().result()->keyRange(), values = map->pipeline().result()->valueRange();
+  QVERIFY2(keys.lower < 45 && keys.upper > 108, qPrintable(QStringLiteral("%1 %2").arg(keys.lower).arg(keys.upper)));
+  QVERIFY2(values.lower < 40 && values.upper > 110, qPrintable(QStringLiteral("%1 %2").arg(values.lower).arg(values.upper)));
 }

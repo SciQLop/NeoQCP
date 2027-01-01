@@ -247,6 +247,7 @@ private:
     QCPColormapRenderer mRenderer;
 
 
+    [[nodiscard]] ViewportParams viewportWithReach() const;
     void onViewportChanged();
     void followAxes();
     QList<QMetaObject::Connection> mAxisLinks;

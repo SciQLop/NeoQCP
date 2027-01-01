@@ -1190,9 +1190,13 @@ QCPColorMap* shownWideMap(QCustomPlot* plot)
     plot->replot();
     const auto isSettled = [&]
     {
+        // The image reaches a quarter view beside the view, at the same cells per pixel.
         const auto view = ViewportParams::fromAxes(plot->xAxis.get(), plot->yAxis.get());
+        const auto made = map->pipeline().resultViewport();
         return map->pipeline().result() && !map->busy() && !plot->isReplotQueued()
-            && map->pipeline().resultViewport() == view;
+            && made.keyRange.contains(view.keyRange.lower) && made.keyRange.contains(view.keyRange.upper)
+            && made.plotWidthPx == qRound(1.5 * view.plotWidthPx)
+            && made.plotHeightPx == qRound(1.5 * view.plotHeightPx);
     };
     return QTest::qWaitFor(isSettled, 5000) ? map : nullptr;
 }
@@ -1299,7 +1303,7 @@ void TestPipeline::colormapResamplesForTheRangeOfANewKeyAxis()
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(2, 7);
-    QCOMPARE(cm->pipeline().lastViewport().keyRange, QCPRange(2, 7));
+    QCOMPARE(cm->pipeline().lastViewport().keyRange, QCPRange(0.75, 8.25)); // a quarter view beside
 }
 
 void TestPipeline::colormapResamplesForTheRangeOfANewValueAxis()
@@ -1307,7 +1311,7 @@ void TestPipeline::colormapResamplesForTheRangeOfANewValueAxis()
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->yAxis2->setRange(2, 7);
-    QCOMPARE(cm->pipeline().lastViewport().valueRange, QCPRange(2, 7));
+    QCOMPARE(cm->pipeline().lastViewport().valueRange, QCPRange(0.75, 8.25));
 }
 
 // Ranges and scales are set before the swap: no signal fires at the swap itself.

@@ -36,6 +36,7 @@
 #include <axis/axis.h>
 #include <layer.h>
 #include <datasource/data-feed.h>
+#include <datasource/graph-resampler.h>
 #include <datasource/grid-source-2d.h>
 #include <datasource/resample.h>
 #include <Profiling.hpp>
@@ -420,7 +421,7 @@ void QCPColorMap::showSource(std::shared_ptr<QCPDataSource2D> source)
     // The view may have changed while there was nothing to show, unheard of: the first job of this
     // data must be for the view of now. A view that is known needs no job of its own.
     const bool viewIsNew = keyAxisRaw() && valueAxisRaw()
-        && mPipeline.lastViewport() != ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
+        && mPipeline.lastViewport() != viewportWithReach();
     // The pipeline's busyChanged slot may delete this colour map.
     const QPointer<QCPColorMap> alive(this);
     if (viewIsNew)
@@ -476,7 +477,7 @@ bool QCPColorMap::needsAnotherImage() const
 {
     if (!mDataSource || !keyAxisRaw() || !valueAxisRaw() || mPipeline.isBusy())
         return false;
-    const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
+    const auto now = viewportWithReach();
     const auto made = mPipeline.resultViewport();
     if (!mPipeline.result())
         return now != made;
@@ -487,8 +488,7 @@ bool QCPColorMap::needsAnotherImage() const
 void QCPColorMap::recordExport(QCPDrawContext& context)
 {
     const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
-    const bool isOnScreen = mPipeline.result() && !mPipeline.isBusy() && mPipeline.resultViewport() == now;
-    if (const auto grid = isOnScreen ? nullptr : mPipeline.makeFor(now))
+    if (const auto grid = mPipeline.makeFor(now))
     {
         QCPColormapRenderer renderer = mRenderer;
         renderer.updateMapImage(grid.get(), keyAxisRaw()->orientation() == Qt::Vertical);
@@ -498,13 +498,26 @@ void QCPColorMap::recordExport(QCPDrawContext& context)
         recordImage(context, *mPipeline.result(), mRenderer);
 }
 
+// The view and a quarter of it on each side, at the same cells per pixel: the image of the last job
+// is shifted until the next one lands, and would leave its edge blank.
+ViewportParams QCPColorMap::viewportWithReach() const
+{
+    constexpr double beside = 0.25;
+    ViewportParams view = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
+    view.keyRange = qcp::algo::lineCacheKeyRange(view.keyRange, view.keyScale, beside);
+    view.valueRange = qcp::algo::lineCacheKeyRange(view.valueRange, view.valueScale, beside);
+    view.plotWidthPx = qRound(view.plotWidthPx * (1 + 2 * beside));
+    view.plotHeightPx = qRound(view.plotHeightPx * (1 + 2 * beside));
+    return view;
+}
+
 void QCPColorMap::onViewportChanged()
 {
     if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource) return;
     auto* axisRect = axisRectOf(keyAxisRaw());
     if (!axisRect) return;
 
-    mPipeline.onViewportChanged(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw()));
+    mPipeline.onViewportChanged(viewportWithReach());
 }
 
 // A viewport change turns the pipeline busy at once, and nothing may emit during a paint: a
