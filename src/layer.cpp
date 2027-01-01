@@ -1651,6 +1651,16 @@ void QCPLayer::collectItemFrames(QCPItem* item, std::vector<QPointer<QCPAxis>>& 
         if (!current || std::find(seen.cbegin(), seen.cend(), current) != seen.cend())
             continue;
         seen.push_back(current);
+        // An item without positions measures in the frame its recording replays in.
+        if (current->positionsRaw().isEmpty())
+        {
+            const QCPDrawnView view = current->view();
+            addOnce(axes, const_cast<QCPAxis*>(view.keyAxis));
+            addOnce(axes, const_cast<QCPAxis*>(view.valueAxis));
+            addOnce(systems, const_cast<QCPCoordinateSystem*>(view.system));
+            addOnce(areas, const_cast<QCPArea*>(view.area));
+            addOnce(areas, const_cast<QCPArea*>(view.clipArea));
+        }
         for (QCPItemPosition* position : current->positionsRaw())
         {
             addOnce(axes, position->keyAxisRaw());

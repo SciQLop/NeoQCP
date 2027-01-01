@@ -1986,6 +1986,7 @@ void QCPItem::setClipToAxisRect(bool clip)
     mClipToAxisRect = clip;
     if (mClipToAxisRect)
         setParentLayerable(mClipArea.get());
+    noteFramesChanged();
     qcpEmit(this, mParentPlot, &QCPItem::clipToAxisRectChanged, clipToAxisRect());
 }
 

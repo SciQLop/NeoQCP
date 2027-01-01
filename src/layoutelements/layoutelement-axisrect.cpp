@@ -754,6 +754,10 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
         newAxis->setUpperEnding(QCPLineEnding(QCPLineEnding::esHalfBar,QCP::PixelLength { 6 },QCP::PixelLength { 10 }, invert));
     }
     mAxes[type].append(newAxis);
+    // An item without positions measures on the rect's first axes, which this one may be.
+    if (mParentPlot)
+        for (QCPLayer* layer : std::as_const(mParentPlot->mLayers))
+            layer->invalidateItemFrames();
 
     // reset convenience axis pointers on parent QCustomPlot if they are unset:
     if (mParentPlot && mParentPlot->axisRectCount() > 0 && mParentPlot->axisRect(0) == this)
@@ -949,7 +953,10 @@ bool QCPAxisRect::unlistAxis(QCPAxis* axis)
                 // build, not linger with a dead QPointer until some unrelated change rebuilds it.
                 for (QCPLayer* layer : std::as_const(plot->mLayers))
                     if (layer->itemsUseAxis(axis))
+                    {
                         layer->invalidateItemIndex();
+                        layer->invalidateItemFrames();
+                    }
             }
             plot->axisRemoved(axis);
         }

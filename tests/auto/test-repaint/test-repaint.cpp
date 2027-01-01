@@ -2355,6 +2355,116 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
 
 namespace
 {
+//! An item that only says what it draws, in data: it has no position to read an axis from.
+class DataBox : public QCPItem
+{
+public:
+    void draw(QCPDrawContext& context) const override
+    {
+        context.rect(QCP::Data { 2, 2 }, QCP::Data { 4, 4 }, QPen(Qt::black));
+    }
+};
+
+QCPHandle<QCPItem> itemWithoutPositions(const QString& kind, QCPAxisRect& rect)
+{
+    if (kind == QLatin1String("own draw"))
+        return rect.add<DataBox>();
+    if (kind == QLatin1String("crosshair"))
+        return rect.crosshair();
+    const auto inset = rect.addInset(QCP::AxisRatio { 0.5, 0.05 }, QCP::AxisRatio { 0.95, 0.5 });
+    return rect.zoomIndicator(inset);
+}
+
+//! The layer of \a item, its own and painted: only what \a item follows may mark it.
+QCPLayer* settledLayerOf(QCustomPlot& plot, const QCPHandle<QCPItem>& item)
+{
+    if (!plot.layer(QStringLiteral("own")))
+        plot.addLayer(QStringLiteral("own"));
+    if (!item)
+        return nullptr;
+    item->setLayer(QStringLiteral("own"));
+    plot.replot();
+    waitUntilSettled(plot);
+    waitUntilSettled(plot);
+    return plot.layer(QStringLiteral("own")).get();
+}
+}
+
+void TestRepaint::itemWithoutPositionsFollowsItsRect_data()
+{
+    QTest::addColumn<QString>("kind");
+    for (const char* kind : { "own draw", "crosshair", "zoom indicator" })
+        QTest::newRow(kind) << QString::fromLatin1(kind);
+}
+
+void TestRepaint::itemWithoutPositionsFollowsItsRect()
+{
+    QFETCH(QString, kind);
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPLayer* layer = settledLayerOf(plot, itemWithoutPositions(kind, *plot.axisRect()));
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+
+    plot.xAxis->setRange(1, 6);
+    QVERIFY2(layer->dirtiedAfterDraw(), "a pan along x left the item where it was");
+    waitUntilSettled(plot);
+    waitUntilSettled(plot);
+    QVERIFY(!layer->dirtiedAfterDraw());
+    plot.yAxis->setRange(1, 6);
+    QVERIFY2(layer->dirtiedAfterDraw(), "a pan along y left the item where it was");
+}
+
+void TestRepaint::itemWithoutPositionsFollowsItsDisc()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto* area = new QCPPolarArea(&plot);
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
+    const auto item = plot.add<DataBox>();
+    item->setClipArea(QCPHandle<QCPArea>(area));
+    QCPLayer* layer = settledLayerOf(plot, item);
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+
+    area->radialAxis()->setRange(0, 9);
+    QVERIFY2(layer->dirtiedAfterDraw(), "a radial pan left the item where it was");
+}
+
+void TestRepaint::itemWithoutPositionsFollowsItsNewRect()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.setAxisRectGrid(2, 1);
+    const auto first = plot.axisRect(0, 0), second = plot.axisRect(1, 0);
+    const auto item = first->add<DataBox>();
+    item->setClipAxisRect(second);
+    QCPLayer* layer = settledLayerOf(plot, item);
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+
+    first->xAxis()->setRange(1, 6);
+    QVERIFY2(!layer->dirtiedAfterDraw(), "the rect the item left still repaints it");
+    second->xAxis()->setRange(1, 6);
+    QVERIFY2(layer->dirtiedAfterDraw(), "the item does not follow the rect it moved to");
+}
+
+void TestRepaint::itemWithoutPositionsFollowsANewAxis()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const auto rect = plot.axisRect();
+    const auto item = rect->add<DataBox>();
+    QVERIFY(settledLayerOf(plot, item));
+    rect->removeAxis(rect->xAxis());
+    const auto axis = rect->addAxis(QCPAxis::atBottom);
+    QVERIFY(axis);
+    QCPLayer* layer = settledLayerOf(plot, item);
+    QVERIFY(layer && !layer->dirtiedAfterDraw());
+
+    axis->setRange(1, 6);
+    QVERIFY2(layer->dirtiedAfterDraw(), "the item does not follow the axis that replaced its first one");
+}
+
+namespace
+{
 class CountingLine : public QCPItemLine
 {
 public:

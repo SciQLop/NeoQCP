@@ -88,6 +88,11 @@ private slots:
     void rangeChangeMarksOnlyLayersUsingTheAxis();
     void setAxesMovesTheLayerToTheNewAxis();
     void itemTakenAndAddedKeepsAxes();
+    void itemWithoutPositionsFollowsItsRect_data();
+    void itemWithoutPositionsFollowsItsRect();
+    void itemWithoutPositionsFollowsItsDisc();
+    void itemWithoutPositionsFollowsItsNewRect();
+    void itemWithoutPositionsFollowsANewAxis();
     void multiGraphLineStyleResetsComponents();
     void colorMapDataSettersRepaint_data();
     void colorMapDataSettersRepaint();
